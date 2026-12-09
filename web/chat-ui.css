@@ -229,6 +229,11 @@ button.sm.showall{margin-top:6px}
 .seg button.member.claude{color:var(--claude);background:var(--claude-bg)}.seg button.member.codex{color:var(--codex);background:var(--codex-bg)}.seg button.member.antigravity{color:var(--agy);background:var(--agy-bg)}
 .seg button.member:before{content:"✓ "}
 #multiHint{flex:1 1 220px;white-space:normal;overflow:visible;line-height:1.4}
+/* 울트라코드 on/off beside the effort picker; lit in Claude's colour while on */
+button.tb.ultra{height:30px;padding:0 10px;color:var(--muted)}
+button.tb.ultra:hover{color:var(--text)}
+button.tb.ultra.on{background:var(--claude);border-color:var(--claude);color:var(--on-accent);font-weight:600}
+button.tb.ultra.on:hover{background:var(--claude);filter:brightness(1.08)}
 button.mic{width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--text);font-size:16px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}
 button.mic:hover{background:var(--hover)}
 button.mic.on{background:color-mix(in srgb,var(--danger) 18%,transparent);animation:pulse 1.2s infinite}
@@ -386,7 +391,7 @@ mark{background:color-mix(in srgb,#f5c542 60%,transparent);color:inherit;border-
 }
 @media (pointer:coarse){
   select,input[type=search],input[type=text]{min-height:36px}
-  .cbar select,.seg button{height:36px}
+  .cbar select,.seg button,.cbar button.tb{height:36px}
   button.tb,.search input,.side-head input[type=search]{height:36px}
   .menu .mi,.menu button.sm,.menu a.sm{min-height:40px}
   button.more{width:34px;height:30px}

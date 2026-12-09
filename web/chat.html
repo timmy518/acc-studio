@@ -85,16 +85,15 @@
         <span class="copt keep" id="multiPick" style="display:none"></span>
         <label class="f copt keep" id="modelWrap">모델 <select id="model"></select></label>
         <label class="f copt keep" id="effortWrap">강도 <select id="effort"></select></label>
+        <button class="tb ultra" id="ultraBtn" type="button" aria-pressed="false" title="Claude Code의 다중 에이전트 워크플로(ultracode)를 허용하는 키워드를 요청 앞에 붙입니다. 여러 에이전트가 돌아 한도를 많이 씁니다">⚡ 울트라코드</button>
         <label class="f copt">권한 <select id="mode">
           <option value="safe">안전 · 명령은 물어봄</option>
           <option value="auto">자동 · 묻지 않고 실행</option>
           <option value="readonly">읽기만</option>
           <option value="plan">계획만</option>
         </select></label>
-        <span class="menuwrap up left copt"><button class="tb" data-menu title="울트라코드, 스냅샷, 토론 모드" style="height:30px">옵션 ▾</button>
+        <span class="menuwrap up left copt"><button class="tb" data-menu title="스냅샷, 토론 모드" style="height:30px">옵션 ▾</button>
           <div class="menu" style="min-width:290px">
-            <label class="mi" id="ultraWrap" title="Claude Code의 다중 에이전트 워크플로(ultracode)를 허용하는 키워드를 요청 앞에 붙입니다. 여러 에이전트가 돌아 한도를 많이 씁니다"><input type="checkbox" id="ultracode"><span class="tx">울트라코드<small>Claude 다중 에이전트 허용 · 한도를 많이 씀</small></span></label>
-            <div class="sep"></div>
             <button class="mi" id="snapBtn"><span class="ic">📸</span><span class="tx">스냅샷<small>이 폴더의 턴 전 상태 목록과 되돌리기</small></span></button>
             <button class="mi" id="debateBtn"><span class="ic">🗣</span><span class="tx">토론 모드<small>입력한 주제로 두 모델이 번갈아 토론</small></span></button>
           </div></span>
@@ -848,11 +847,14 @@ function setAgent(a){state.agent=a;const multi=a==='both',m=multi?multiList():[]
   $('#modelWrap').style.display=$('#effortWrap').style.display=multi?'none':'';$('#multiPick').style.display=multi?'':'none';
   const h=$('#multiHint');h.style.display=multi?'':'none';
   if(multi){h.textContent=T('모델 이름을 눌러 넣고 뺍니다');h.title=T('{0}에게 함께 보냅니다. 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상). 모델·강도는 옆의 칸에서 모델별로 고릅니다.', multiNames());fillMulti()}else fillModels(); // which models are in is already shown on the buttons
-  $('#ultraWrap').style.display=(a==='claude'||(multi&&m.includes('claude')))?'':'none';updateBanner();updateSess();updateGoBtn()}
-$('#ultracode').checked=lsGet('agentchat.ultracode')==='1';$('#ultracode').addEventListener('change',()=>lsSet('agentchat.ultracode',$('#ultracode').checked?'1':'0'));
+  $('#ultraBtn').style.display=(a==='claude'||(multi&&m.includes('claude')))?'':'none';updateBanner();updateSess();updateGoBtn()}
+/* 울트라코드: an on/off button beside the effort picker, shown while Claude is picked (alone or among 여러 모델). Stored in agentchat.ultracode as before; agentBody puts ultracode on Claude's request. */
+function ultraOn(){return $('#ultraBtn').getAttribute('aria-pressed')==='true'}
+function ultraSet(on){const b=$('#ultraBtn');b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('on',!!on)}
+ultraSet(lsGet('agentchat.ultracode')==='1');$('#ultraBtn').addEventListener('click',()=>{ultraSet(!ultraOn());lsSet('agentchat.ultracode',ultraOn()?'1':'0')});
 $('#agClaude').onclick=()=>pickAgent('claude');$('#agCodex').onclick=()=>pickAgent('codex');$('#agAgy').onclick=()=>pickAgent('antigravity');$('#agBoth').onclick=()=>setAgent(state.agent==='both'?multiList()[0]:'both');
 async function postSend(body){const r=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(body)});if(r.status===401){location.href='/login';return{error:T('로그인이 필요합니다')}}const t=await r.text();try{return t?JSON.parse(t):{error:T('서버 응답이 비었습니다 (HTTP {0} · 재시작 중일 수 있으니 잠시 뒤 다시 시도하세요)', r.status)}}catch(e){return{error:T('서버 응답 오류 (HTTP {0}', r.status)+'): '+t.slice(0,120)}}}
-function agentBody(a,text){const useResume=state.fresh?false:$('#resume').checked;const b={agent:a,text,cwd:$('#folder').value.trim(),mode:$('#mode').value,resume:useResume,attachments:state.attachments.map(x=>({path:x.path,name:x.name,type:x.type}))};if(a==='claude')b.ultracode=$('#ultracode').checked;if(state.agent==='both'){b.model=lsGet('agentchat.model.'+a);b.effort=lsGet('agentchat.effort.'+a)}else if(a==='antigravity'){b.model=agySlug($('#model').value,$('#effort').value);b.effort=''}else{b.model=$('#model').value;b.effort=$('#effort').value}if(state.sel&&useResume)b.sessionId=state.sel.root;if(!state.sel&&projState.newProj)b.project=projState.newProj;return b}
+function agentBody(a,text){const useResume=state.fresh?false:$('#resume').checked;const b={agent:a,text,cwd:$('#folder').value.trim(),mode:$('#mode').value,resume:useResume,attachments:state.attachments.map(x=>({path:x.path,name:x.name,type:x.type}))};if(a==='claude')b.ultracode=ultraOn();if(state.agent==='both'){b.model=lsGet('agentchat.model.'+a);b.effort=lsGet('agentchat.effort.'+a)}else if(a==='antigravity'){b.model=agySlug($('#model').value,$('#effort').value);b.effort=''}else{b.model=$('#model').value;b.effort=$('#effort').value}if(state.sel&&useResume)b.sessionId=state.sel.root;if(!state.sel&&projState.newProj)b.project=projState.newProj;return b}
 async function reviewByOther(e,to){
   const target=to||reviewTargetOf(e.agent);
   const conv=state.convs.find(x=>x.members.includes(e.session_id));

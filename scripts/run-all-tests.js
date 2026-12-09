@@ -72,6 +72,7 @@ const SUITES = [
   ['page/conversation-routing', 'browser', s('tests/page/conversation-routing-test.cjs'), { needs: ['chrome'] }],
   ['page/studio-layout', 'browser', t('tests/page/studio-layout-test.js'), { needs: ['chrome'] }],
   ['page/live-cards', 'browser', s('tests/page/live-cards-test.cjs'), { needs: ['chrome'] }],
+  ['page/composer-bar', 'browser', s('tests/page/composer-bar-test.cjs'), { needs: ['chrome'] }],
   ['backup-hardening', 'tools', t('tests/backup-hardening-test.js')],
   ['backup-jj', 'tools', t('tests/backup-jj-test.js')],
   ['studio-native', 'tools', t('tests/studio-native-test.js')],
