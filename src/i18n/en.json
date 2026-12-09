@@ -99,7 +99,7 @@
  "{0} (토론: 조회 자동 허용)": "{0} (debate: lookups auto-allowed)",
  "{0} (편집 자동 허용)": "{0} (edit auto-allowed)",
  "{0} {1} 분기 작업 {2}: {3}": "{0} {1} branch task {2}: {3}",
- "{0} · 주간": "{0} · weekly",
+ "{0} · 주간": "{0} · Weekly",
  "{0} → 이 PC의 Claude CLI 로그인이 만료됐습니다. 터미널에서 claude auth login 을 실행해 다시 로그인하면 됩니다.": "{0} → The Claude CLI sign-in on this PC has expired. Run claude auth login in a terminal to sign in again.",
  "{0} → 터미널에서 agy 를 실행해 다시 로그인해 주세요.": "{0} → Run agy in a terminal to sign in again.",
  "{0} 경로는 절대 경로여야 합니다 (예: D:\\agentchat-backups 또는 \\\\NAS\\share\\backups).": "The {0} path must be absolute (e.g. D:\\agentchat-backups or \\\\NAS\\share\\backups).",

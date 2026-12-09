@@ -164,6 +164,7 @@ What the display means:
 - **A faded number** — a value recorded more than 26 hours ago.
 - **None** — that plan does not have that window (5-hour or weekly).
 - The usage panel also shows Codex's plan name and credit balance, whether Claude is using extra usage, and whether the last Claude limit check failed.
+- **Claude's window names** — **5-hour** and **Weekly** count all models together; a row with a model name, such as **Fable · Weekly**, is a weekly window that counts that model on its own (it shows in the usage panel, not in the header badge). A turn's limit event names the same window by Claude Code's internal name (such as `seven_day_overage_included`, at present Fable's weekly window); the server files it under the name `/usage` uses, so one window is one row and the newer value stays. A window under an internal name the server does not know is not shown.
 
 The limit values are saved in `usage-limits.json` in the state folder and survive a server restart.
 

@@ -6,7 +6,9 @@
 // with its own temp folder for log, state and CLAUDE_CONFIG_DIR (the fake `claude -p /usage` writes .claude.json there, never in the
 // real home folder). No model is called and the production server is not touched. Three short runs:
 //   A  a stale stored figure: marked stale, exactly one /usage check, the new figures stored and served, then no more checks while
-//      they are fresh; a later turn's rate_limit_event that carries one window keeps the others
+//      they are fresh; a later turn's rate_limit_event that carries one window keeps the others; an event's
+//      seven_day_overage_included lands on the "Fable · 주간" window /usage reported (one window, the newer figure), a type the code
+//      does not know is left out
 //   B  a restart accepted: nothing is started in the half second before the exit
 //   C  a failing check: it backs off (next try 30 minutes later) and is not retried meanwhile
 // Usage: node tests/limits/claude-limits-test.js [path to a live-view.js]      Exit code 0 = all checks passed.
@@ -100,6 +102,14 @@ async function stop(run, ST) {
   check('A: a turn\'s rate_limit_event updates the window it carries', !!merged, JSON.stringify([sent.status, (await lim()).claude]).slice(0, 400));
   check('A: …and keeps the windows it does not carry, each with its own record time', (mw['Fable · 주간'] || {}).pct === 20 && (mw['Fable · 주간'] || {}).at === fableAt && Date.parse((mw.seven_day || {}).at) > Date.parse(fableAt || 0), JSON.stringify(mw).slice(0, 400));
   check('A: a turn through the window refreshes the figure, so no extra check is made', usageCalls(ST).length === 1, String(usageCalls(ST).length));
+  // a turn whose event names the Fable week by its internal type, plus a type this code does not know
+  fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify({ usage: USAGE, delay: { claude: 200 }, rateLimit: { status: 'allowed', resetsAt: reset, rateLimitType: 'seven_day', utilization: 0.82, isUsingOverage: false,
+    unifiedWindows: { seven_day: { utilization: 0.82, resetsAt: reset, status: 'allowed' }, seven_day_overage_included: { utilization: 0.25, resetsAt: reset, status: 'allowed' }, seven_day_cowork: { utilization: 0.3, resetsAt: reset, status: 'allowed' } } } }));
+  await call('POST', '/api/send', { agent: 'claude', text: 'hello again', cwd: path.join(ST, 'work').replace(/\\/g, '/'), mode: 'readonly', resume: false });
+  const inc = await until(async () => { const c = (await lim()).claude; return c && ((c.windows || {}).seven_day || {}).pct === 82 ? c : null; }, 15000);
+  const iw = (inc && inc.windows) || {};
+  check('A: an event\'s seven_day_overage_included updates the "Fable · 주간" window /usage reported: one window, the newer figure', (iw['Fable · 주간'] || {}).pct === 25 && (iw['Fable · 주간'] || {}).status === 'allowed' && Date.parse((iw['Fable · 주간'] || {}).at) > Date.parse(fableAt || 0), JSON.stringify(iw).slice(0, 500));
+  check('A: …no window is served under an internal name, and a type the code does not know is left out', JSON.stringify(Object.keys(iw).sort()) === JSON.stringify(['Fable · 주간', 'seven_day']), JSON.stringify(Object.keys(iw)));
   await stop(run, ST);
 
   // ---- B: an accepted restart starts nothing ----
@@ -140,6 +150,32 @@ async function stop(run, ST) {
   for (let i = 0; i < 3; i++) await lim();
   await sleep(1000);
   check('D: a second request soon after starts no second run', usageCalls(ST).length === 1, String(usageCalls(ST).length));
+  await stop(run, ST);
+
+  // ---- E: figures stored before the mapping (the Fable week twice, once under its internal name) are cleaned on load ----
+  ST = folder({ usage: USAGE, delay: { claude: 200, usage: 300 } });
+  const resetE = iso(Date.now() + 5 * DAY), newer = iso(Date.now() - 60000), older = iso(Date.now() - 41 * 60000);
+  fs.writeFileSync(path.join(ST, 'state', 'usage-limits.json'), JSON.stringify({ claude: { at: newer, status: 'allowed', overage: false, source: '이 창의 Claude 턴', windows: {
+    seven_day: { pct: 61, resetsAt: resetE, status: 'allowed', at: newer }, 'Fable · 주간': { pct: 9, resetsAt: resetE, at: older },
+    seven_day_overage_included: { pct: 11, resetsAt: resetE, status: 'allowed', at: newer }, seven_day_cowork: { pct: 5, resetsAt: resetE, at: newer } } }, codex: null, antigravity: null }));
+  fs.writeFileSync(path.join(ST, 'state', 'webchat-sessions.json'), JSON.stringify({ byFolder: {}, settings: { autoName: false, snapshots: false, codexRunner: 'exec', defaults: { claude: { model: 'fable' } } } }));
+  run = await start(ST);
+  const ew = ((await lim()).claude || {}).windows || {};
+  check('E: one Fable week after the load, holding the newer of the two figures', (ew['Fable · 주간'] || {}).pct === 11 && (ew['Fable · 주간'] || {}).at === newer, JSON.stringify(ew).slice(0, 400));
+  check('E: …and nothing under an internal name or an unknown type', JSON.stringify(Object.keys(ew).sort()) === JSON.stringify(['Fable · 주간', 'seven_day']), JSON.stringify(Object.keys(ew)));
+  let storedE = {}; try { storedE = JSON.parse(fs.readFileSync(path.join(ST, 'state', 'usage-limits.json'), 'utf8')).claude || {}; } catch (e) { /* the check says so */ }
+  check('E: the stored file is cleaned as well', JSON.stringify(Object.keys(storedE.windows || {}).sort()) === JSON.stringify(['Fable · 주간', 'seven_day']), JSON.stringify(storedE.windows).slice(0, 300));
+  const mc = (((await call('POST', '/api/agent/conversations', {})).json || {}).models || []).find(x => x.agent === 'claude') || {};
+  check('E: list_conversations shows the Fable week once, by its name, for a Fable default', JSON.stringify(mc.left) === JSON.stringify({ seven_day: '39%', 'Fable · 주간': '89%' }), JSON.stringify(mc));
+  // an event that names only a type this code does not know changes nothing
+  const rsE = Math.round((Date.now() + 5 * DAY) / 1000);
+  fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify({ usage: USAGE, delay: { claude: 200 }, rateLimit: { status: 'allowed', resetsAt: rsE, rateLimitType: 'seven_day_cowork', utilization: 0.5, isUsingOverage: false } }));
+  const sentE = await call('POST', '/api/send', { agent: 'claude', text: 'hello', cwd: path.join(ST, 'work').replace(/\\/g, '/'), mode: 'readonly', resume: false });
+  const jobE = sentE.json && sentE.json.jobId;
+  await until(async () => ((await call('POST', '/api/agent/job', { id: jobE })).json || {}).status === 'done', 15000);
+  await sleep(300);
+  const uw = ((await lim()).claude || {}).windows || {};
+  check('E: an event with only an unknown type adds no window and leaves the figures as they were', JSON.stringify(Object.keys(uw).sort()) === JSON.stringify(['Fable · 주간', 'seven_day']) && (uw.seven_day || {}).at === newer, JSON.stringify([sentE.status, uw]).slice(0, 400));
   await stop(run, ST);
 
   console.log(out.join('\n'));

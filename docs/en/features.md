@@ -531,7 +531,7 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 - **Where**: **Tools ▾** → **📊 Usage**, or the limit badges.
 - **Contents**:
   - Period choice 7, 14 or 30 days (default 14), **Close**.
-  - **Subscription limits**: per model the update time, plan, credit balance, whether overage is in use, and the use and reset time of each window (5-hour, weekly and others).
+  - **Subscription limits**: per model the update time, plan, credit balance, whether overage is in use, and the use and reset time of each window (5-hour, weekly and others). For Claude, **5-hour** and **Weekly** count all models together; below them, one row per weekly window that counts a single model (such as **Fable · Weekly**).
   - **Turns · tokens** table: number of turns, input (including cache) and output for today, 7 days and all time. Rows for Claude, Codex, Antigravity and helper (Haiku: automatic titles, summaries, digests).
   - **API-equivalent cost, last 7 days · USD estimate**: Claude (including helper), GPT (Codex), Gemini (Antigravity).
   - **Turns per day** bars (coloured by model), the **By model** table (turns, input, output, time, cost), and the **Recent turns** table.

@@ -2341,6 +2341,32 @@ let usageLog = [];
 try { usageLog = fs.readFileSync(USAGE_FILE, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(r => r && r.ts); } catch (e) { /* none yet */ }
 const limits = { claude: null, codex: null, antigravity: null };
 try { Object.assign(limits, JSON.parse(fs.readFileSync(LIMITS_FILE, 'utf8'))); } catch (e) { /* none yet */ }
+// Claude's windows are stored under the names its /usage reading uses ("five_hour", "seven_day", "Fable · 주간"). A rate_limit_event names
+// them by Claude Code's internal types, which are mapped onto those names so that one limit is one window. seven_day_overage_included is
+// the weekly limit of the model a plan meters on its own beside the all-model week: Fable on 2026-12-09 (the CLI's own strings "You've
+// reached your Fable limit for this week" and "overage-included models"; its reset time was that of the "Fable · 주간" of /usage, and its
+// figure rose while a Fable turn ran). It takes the name of the one per-model weekly window the stored figures hold, else "Fable · 주간".
+// A type this code does not know is left out: under a made-up label it could show one limit twice again, and its raw name means nothing
+// to the user.
+const CLAUDE_EVENT_WINDOWS = { five_hour: 'five_hour', seven_day: 'seven_day', seven_day_opus: 'Opus · 주간', seven_day_sonnet: 'Sonnet · 주간' };
+function claudeWindowName(type, have) {
+  if (CLAUDE_EVENT_WINDOWS[type]) return CLAUDE_EVENT_WINDOWS[type];
+  if (/ · (5시간|주간)$/.test(type)) return type;
+  if (type !== 'seven_day_overage_included') return null;
+  const own = Object.keys(have || {}).filter(k => / · 주간$/.test(k) && !/^(Opus|Sonnet) · /.test(k));
+  return own.length === 1 ? own[0] : 'Fable · 주간';
+}
+// renames and drops as above; two readings of one limit keep the newer one (by its record time, else the entry's)
+function claudeNamedWindows(ws, have, at) {
+  const out = {}, t = w => Date.parse((w && w.at) || at || '') || 0;
+  for (const [k, w] of Object.entries(ws || {})) { const name = w && claudeWindowName(k, have); if (name && (!out[name] || t(w) >= t(out[name]))) out[name] = w; }
+  return out;
+}
+// figures stored before this mapping may hold one limit twice ("seven_day_overage_included" beside "Fable · 주간"): cleaned on load
+if (limits.claude && limits.claude.windows) {
+  const ws = claudeNamedWindows(limits.claude.windows, limits.claude.windows, limits.claude.at);
+  if (Object.keys(ws).join('\n') !== Object.keys(limits.claude.windows).join('\n')) { limits.claude.windows = ws; try { fs.writeFileSync(LIMITS_FILE, JSON.stringify(limits, null, 1)); } catch (e) { /* memory only */ } }
+}
 // cost: total_cost_usd as the CLI reports it, which is the running total of the whole session (a resumed session carries its earlier
 // turns), not this turn's own cost; usageReport charges each turn what that total grew by (claudeTurnCosts).
 function claudeUsage(job, o) {
@@ -2392,12 +2418,15 @@ function noteLimits(agent, lim, full) {
   return lim;
 }
 const epochIso = s => (s ? new Date(Number(s) * (Number(s) < 1e12 ? 1000 : 1)).toISOString() : null);
-// Claude Code reports its subscription windows in rate_limit_event (utilization 0..1, resetsAt in epoch seconds).
+// Claude Code reports its subscription windows in rate_limit_event (utilization 0..1, resetsAt in epoch seconds), named as above.
+// null when the event names no window this code knows: it then changes nothing (nor does it make the stored figure look fresh).
 function normalizeClaudeLimits(info) {
   const windows = {};
   for (const [k, w] of Object.entries(info.unifiedWindows || {})) windows[k] = { pct: Math.round((Number(w.utilization) || 0) * 1000) / 10, resetsAt: epochIso(w.resetsAt), status: w.status || '' };
   if (!Object.keys(windows).length && info.rateLimitType) windows[info.rateLimitType] = { pct: Math.round((Number(info.utilization) || 0) * 1000) / 10, resetsAt: epochIso(info.resetsAt), status: info.status || '' };
-  return { at: new Date().toISOString(), windows, status: info.status || '', overage: !!info.isUsingOverage, source: '이 창의 Claude 턴' };
+  const named = claudeNamedWindows(windows, limits.claude && limits.claude.windows);
+  if (!Object.keys(named).length) return null;
+  return { at: new Date().toISOString(), windows: named, status: info.status || '', overage: !!info.isUsingOverage, source: '이 창의 Claude 턴' };
 }
 // Claude's plan usage without a model call: `claude -p /usage` answers with no turn (num_turns 0, no tokens) and the CLI writes what
 // it fetched into .claude.json (cachedUsageUtilization). Interactive Claude Code sessions refresh that entry too, so it is read
@@ -2448,7 +2477,7 @@ function claudeLimitsRefresh(minAge) {
       { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) });
   } catch (e) { return done(false, T('Claude CLI를 띄우지 못함')); }
   let buf = '', result = null, over = false, evented = false;
-  const onLine = line => { let o; try { o = JSON.parse(line); } catch (e) { return; } if (o.type === 'rate_limit_event' && o.rate_limit_info) { noteLimits('claude', normalizeClaudeLimits(o.rate_limit_info)); evented = true; } else if (o.type === 'result') result = o; };
+  const onLine = line => { let o; try { o = JSON.parse(line); } catch (e) { return; } if (o.type === 'rate_limit_event' && o.rate_limit_info) { const l = normalizeClaudeLimits(o.rate_limit_info); if (l) { noteLimits('claude', l); evented = true; } } else if (o.type === 'result') result = o; };
   const timer = setTimeout(() => { try { child.kill(); } catch (e) { /* ignore */ } }, 90000);
   child.stdout.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) onLine(line); } });
   child.stderr.on('data', () => {});
@@ -2688,7 +2717,9 @@ function limitView(lim, extra) {
   for (const [k, w] of Object.entries(lim.windows || {})) if (w) windows[k] = { ...w, at: w.at || lim.at, stale: !!(w.resetsAt && Date.parse(w.resetsAt) <= now) };
   return { ...lim, windows, ...(extra || {}) };
 }
-function limitLine(lim) { return lim && lim.windows ? Object.entries(limitView(lim).windows).map(([k, w]) => `${k === 'five_hour' ? T('5시간') : k === 'seven_day' ? T('주간') : k} ${w.stale ? '—' : Math.round(w.pct || 0) + '%'}`).join(' · ') : '-'; }
+// window names in the server's language ("Fable · 주간" → "Fable · Weekly"); the stored names stay Korean
+const winLabel = k => (k === 'five_hour' ? T('5시간') : k === 'seven_day' ? T('주간') : k.replace(/ · (5시간|주간)$/, (m, w) => ' · ' + (w === '5시간' ? T('5시간') : T('주간'))));
+function limitLine(lim) { return lim && lim.windows ? Object.entries(limitView(lim).windows).map(([k, w]) => `${winLabel(k)} ${w.stale ? '—' : Math.round(w.pct || 0) + '%'}`).join(' · ') : '-'; }
 const kstCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
 function kstDay(ts) {
   const date = new Date(ts);
