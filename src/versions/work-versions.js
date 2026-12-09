@@ -59,7 +59,7 @@ function isExcludedAutoPath(absPath, extraExcludes = []) {
   const parts = low.split('/').filter(Boolean);
   if (parts.some(p => /^(?:\.git|\.jj|\.dolt|node_modules|\.venv|venv|__pycache__|\.ssh|\.aws|\.gnupg|\.codex|\.claude|\.gemini|agentchat-secrets|agentchat-backup|handoff|접속용 비밀번호)$/.test(p))) return true;
   const base = path.basename(resolved);
-  if (sensitive(base) || /^(?:비밀번호\.txt|login-auth\.json|webchat-logins\.json|secrets\.enc\.json|backup-settings\.json|option-a\.local\.json|master\.key)$/i.test(base) || /\.(?:sqlite|sqlite3|sqlite-wal|sqlite-shm|agbackup|agpack)$/i.test(base)) return true;
+  if (sensitive(base) || /^(?:password\.txt|비밀번호\.txt|login-auth\.json|webchat-logins\.json|secrets\.enc\.json|backup-settings\.json|option-a\.local\.json|master\.key)$/i.test(base) || /\.(?:sqlite|sqlite3|sqlite-wal|sqlite-shm|agbackup|agpack)$/i.test(base)) return true;
   for (const ex of extraExcludes) {
     if (!ex) continue;
     try { if (inside(path.resolve(ex), resolved)) return true; } catch {}

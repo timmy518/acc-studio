@@ -54,6 +54,7 @@ const SUITES = [
   ['turn-end', 'window', s('tests/turn-end/turn-end-test.js')],
   ['server-guard', 'window', s('tests/server-guard/guard-test.js')],
   ['login-trust', 'window', s('tests/login-trust/login-trust-test.js')],
+  ['token-files', 'window', s('tests/token-files/server-test.js')],
   ['limits/claude', 'window', s('tests/limits/claude-limits-test.js')],
   ['claude-cli', 'window', s('tests/claude-cli/claude-cli-test.js')],
   ['usage-cost', 'window', s('tests/usage/usage-cost-test.js')],

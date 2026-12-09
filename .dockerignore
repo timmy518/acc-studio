@@ -9,6 +9,7 @@ deploy/backups/
 deploy/.env
 handoff/
 tests/
+access/
 접속용 비밀번호/
 agentchat-secrets/
 # secrets and data files in any folder, not only at the top (a bare *.sqlite matches the top folder only)

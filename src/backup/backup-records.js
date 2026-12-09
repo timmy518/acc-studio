@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SECRET = /^(?:webchat-logins\.json|login-auth\.json|secrets\.enc\.json|master\.key|webchat-token\.txt|비밀번호\.txt)$/i;
+const SECRET = /^(?:webchat-logins\.json|login-auth\.json|secrets\.enc\.json|master\.key|webchat-token\.txt|password\.txt|비밀번호\.txt)$/i;
 const RECORD_FILE = /\.(?:json|jsonl|md|txt)$/i;
 const HANDOFF_TREES = ['uploads', 'digests', 'imported'];
 

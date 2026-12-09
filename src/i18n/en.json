@@ -594,5 +594,6 @@
  "🧩 압축 손실 복구 인덱스 주입 · 활성 결정/제약 {0}건 · 색인 {1}건 ({2})": "🧩 Injected the compaction recovery index · {0} active {0|decision/constraint|decisions/constraints} · {1} indexed ({2})",
  "🧳 이어가던 세션의 컨텍스트가 약 {0}K 토큰이라(기준 {1}K) 새 세션으로 이어갑니다 · 맞춤 묶음 약 {2}K 토큰": "🧳 The resumed session's context is about {0}K tokens (threshold {1}K), so it continues in a new session · tailored pack about {2}K tokens",
  "비밀번호": "Password",
- "비밀번호: MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt 첫 줄": "The password is the first line of the password file in the server folder."
+ "비밀번호: 프로그램 폴더의 {0} 첫 줄": "Password: the first line of {0} in the program folder",
+ "비밀번호: 서버 PC의 {0} 첫 줄": "Password: the first line of {0} on the server PC"
 }

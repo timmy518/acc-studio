@@ -10,6 +10,9 @@ const {sensitive} = require('./version-inputs');
 
 const maxBytes = Number(process.env.WORK_MAX_FILE_BYTES) || 512 * 1024 * 1024;
 const chunkBytes = 1024 * 1024;
+// The sign-in password folder (<program folder>\access, or LIVE_VIEW_TOKEN_DIR) is left out by its full path (live-view.js passes
+// it in), not by the name "access", which project folders use too; password.txt is caught by `privateFile` in any folder.
+// 접속용 비밀번호 is its name up to 1.3.0.
 const skip = /^(?:\.git|\.jj|\.dolt|node_modules|__pycache__|\.venv|\.ssh|\.aws|\.gnupg|\.codex|\.claude|\.gemini|\.config|appdata|handoff|backups?|agentchat-secrets|접속용 비밀번호|lab-data|\.env|\.kube|\.docker)$/i;
 const privateFile = /(?:password|비밀번호|credentials|secrets?|master\.key|login-auth|webchat-logins|option-a\.local|worker-models-cache|\.sqlite(?:3)?(?:-wal|-shm)?$)/i;
 const unknown = Symbol('unobserved');

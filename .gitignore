@@ -1,4 +1,6 @@
-# Plaintext passwords, session cookies, tokens & keys
+# Plaintext passwords, session cookies, tokens & keys (access/ is the sign-in password folder; 접속용 비밀번호/ its name up to 1.3.0)
+/access/
+password.txt
 접속용 비밀번호/
 비밀번호.txt
 webchat-logins.json

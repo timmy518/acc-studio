@@ -76,7 +76,7 @@ if (WORK_AREA_DIR) {
   if (process.env.WORK_VERSION_LIBRARY) { try { fs.mkdirSync(process.env.WORK_VERSION_LIBRARY, { recursive: true }); } catch {} }
 }
 const versions = WORK_AREA_DIR ? new (require('../versions/work-versions').WorkVersions)(WORK_STATE_DIR, WORK_AREA_DIR) : null;
-const fileJournal = (versions && process.env.WORK_ENABLE_FILE_JOURNAL === '1') ? new (require('../versions/file-journal').FileJournal)(versions,[path.basename(path.dirname(LOG)).toLowerCase()==='handoff'?path.dirname(LOG):LOG,STATE_DIR,process.env.AGENTCHAT_MASTER_KEY_FILE,process.env.AGENTCHAT_VAULT_FILE,process.env.NAS_BACKUP_DIR,process.env.NAS_CATALOG_DIR,process.env.WORK_VERSION_LIBRARY,process.env.LIVE_VIEW_TOKEN_DIR]) : null;
+const fileJournal = (versions && process.env.WORK_ENABLE_FILE_JOURNAL === '1') ? new (require('../versions/file-journal').FileJournal)(versions,[path.basename(path.dirname(LOG)).toLowerCase()==='handoff'?path.dirname(LOG):LOG,STATE_DIR,process.env.AGENTCHAT_MASTER_KEY_FILE,process.env.AGENTCHAT_VAULT_FILE,process.env.NAS_BACKUP_DIR,process.env.NAS_CATALOG_DIR,process.env.WORK_VERSION_LIBRARY,process.env.LIVE_VIEW_TOKEN_DIR||path.join(APP_ROOT,'access'),path.join(APP_ROOT,'접속용 비밀번호')]) : null;
 if(versions)versions.fileJournal=fileJournal;
 // Per-turn context ("버전별 컨텍스트", src/studio/ops/turn-context.js): every turn's whole context as one version, its tool calls as
 // numbered entries, tables of contents, a code map and selective reading (turn_context tool). It shares the version store's
@@ -164,23 +164,28 @@ const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 // ---------- access from other devices: loopback needs nothing; anything else needs the shared password cookie ----------
 const crypto = require('crypto');
 const loginAuth = require('../auth/login-auth');
-// The password other devices type lives in its own folder next to this script: MCP\접속용 비밀번호\비밀번호.txt (first line).
+// The password other devices type lives in its own folder next to this script: <program folder>\access\password.txt (first line),
+// with README.txt beside it; LIVE_VIEW_TOKEN_DIR names another folder. Until 1.3.0 the folder and files had Korean names
+// (접속용 비밀번호\비밀번호.txt, 읽어주세요.txt): src/server/token-files.js moves them on the first start and keeps the password.
 // In NAS / hash mode (`LIVE_VIEW_AUTH_MODE=hash` or `login-auth.json` present), ONLY an irreversible scrypt hash is stored.
-const TOKEN_DIR = process.env.LIVE_VIEW_TOKEN_DIR || path.join(APP_ROOT, '접속용 비밀번호');
-const TOKEN_FILE = path.join(TOKEN_DIR, '비밀번호.txt');
+const tokenFiles = require('./token-files');
+const TOKEN_DIR = process.env.LIVE_VIEW_TOKEN_DIR || path.join(APP_ROOT, tokenFiles.DIR);
+const TOKEN_PLACE = tokenFiles.settle(TOKEN_DIR);
+for (const note of TOKEN_PLACE.notes) console.log('접속 비밀번호 파일: ' + note);
+const TOKEN_FILE = TOKEN_PLACE.file; // password.txt; the old file only when password.txt could not be written
 const OLD_TOKEN_FILE = path.join(STATE_DIR, 'webchat-token.txt'); // where it used to be; moved on first start
 const HASH_AUTH = process.env.LIVE_VIEW_AUTH_MODE === 'hash' || loginAuth.authStatus(STATE_DIR).hasPassword;
 function writeTokenReadme() {
-  try { fs.writeFileSync(path.join(TOKEN_DIR, '읽어주세요.txt'), ['비밀번호.txt 의 첫 줄이 다른 기기에서 ACC Studio에 들어올 때 넣는 비밀번호입니다.', '- 바꾸고 싶으면 이 파일의 첫 줄을 원하는 문자열로 고쳐 저장하면 됩니다. 서버가 자동으로 다시 읽고, 다른 기기는 다시 로그인하게 됩니다.', '- 대화창 머리글의 「🔑 접속」에서도 보고 바꿀 수 있습니다.', '- 이 PC에서 여는 창은 비밀번호 없이 열립니다.', ''].join('\r\n')); } catch (e) { /* ignore */ }
+  try { fs.writeFileSync(TOKEN_PLACE.readme, tokenFiles.README_TEXT); } catch (e) { /* ignore */ }
 }
 function loadToken() {
   if (HASH_AUTH) return '';
   if (process.env.LIVE_VIEW_TOKEN) return process.env.LIVE_VIEW_TOKEN.trim();
-  try { const t = fs.readFileSync(TOKEN_FILE, 'utf8').split(/\r?\n/)[0].trim(); if (t) return t; } catch (e) { /* none yet */ }
+  try { const t = fs.readFileSync(TOKEN_FILE, 'utf8').split(/\r?\n/)[0].trim(); if (t) { if (!fs.existsSync(TOKEN_PLACE.readme)) writeTokenReadme(); return t; } } catch (e) { /* none yet */ }
   let t = '';
   try { t = fs.readFileSync(OLD_TOKEN_FILE, 'utf8').split(/\r?\n/)[0].trim(); } catch (e) { /* no old file */ } // keep the password devices already know
   if (!t) t = crypto.randomBytes(9).toString('base64url');
-  try { fs.mkdirSync(TOKEN_DIR, { recursive: true }); fs.writeFileSync(TOKEN_FILE, t + '\r\n'); writeTokenReadme(); if (fs.existsSync(OLD_TOKEN_FILE)) fs.unlinkSync(OLD_TOKEN_FILE); } catch (e) { /* memory only */ }
+  try { fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true }); fs.writeFileSync(TOKEN_FILE, t + '\r\n'); writeTokenReadme(); if (fs.existsSync(OLD_TOKEN_FILE)) fs.unlinkSync(OLD_TOKEN_FILE); } catch (e) { /* memory only */ }
   return t;
 }
 let TOKEN = loadToken();
@@ -237,15 +242,22 @@ const LOGIN_GLOBAL_LIMIT = (() => { const v = process.env.AGENTCHAT_LOGIN_GLOBAL
 const loginLimit = require('./login-limit').createLoginLimiter({ globalMax: LOGIN_GLOBAL_LIMIT });
 const tooMany = (res, gate) => { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: false, error: 'too many attempts', scope: gate.scope })); };
 const failNote = f => (f.until ? ' → 15분 잠금' : '') + (f.all ? ` · 모든 주소를 합쳐 15분 안에 ${LOGIN_GLOBAL_LIMIT}회 틀려 15분 동안 다른 기기의 로그인을 모두 막습니다` : '');
-function rotateToken() { if (HASH_AUTH) throw Error('단방향 해시 모드에서는 비밀번호 변경 또는 set-password를 사용하세요'); TOKEN = crypto.randomBytes(12).toString('base64url'); try { fs.mkdirSync(TOKEN_DIR, { recursive: true }); fs.writeFileSync(TOKEN_FILE, TOKEN + '\r\n'); tokenMtime = fs.statSync(TOKEN_FILE).mtimeMs; writeTokenReadme(); } catch (e) { /* memory only */ } logins = {}; saveLogins(); return TOKEN; }
+function rotateToken() { if (HASH_AUTH) throw Error('단방향 해시 모드에서는 비밀번호 변경 또는 set-password를 사용하세요'); TOKEN = crypto.randomBytes(12).toString('base64url'); try { fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true }); fs.writeFileSync(TOKEN_FILE, TOKEN + '\r\n'); tokenMtime = fs.statSync(TOKEN_FILE).mtimeMs; writeTokenReadme(); } catch (e) { /* memory only */ } logins = {}; saveLogins(); return TOKEN; }
 function lanAddresses() { const out = []; for (const [name, list] of Object.entries(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push({ name, address: i.address }); return out; }
 const lpEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const lpH = (s, ...v) => i18n.fill(lpEsc(T(s)), v); // translated text for HTML; values go in as they are
 const lpJs = s => JSON.stringify(T(s)); // translated text as a script string
+// Where the password file is, for the sign-in screen: relative to the program folder, or its last folders only (the screen is
+// seen before signing in, so it never shows the whole path with the user name).
+const tokenHint = () => {
+  const rel = path.relative(APP_ROOT, TOKEN_FILE);
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return lpH('비밀번호: 프로그램 폴더의 {0} 첫 줄', `<code>${lpEsc(rel)}</code>`);
+  return lpH('비밀번호: 서버 PC의 {0} 첫 줄', `<code>${lpEsc(['…', ...TOKEN_FILE.split(/[\\/]/).slice(-3)].join(path.sep))}</code>`);
+};
 const loginPage = () => `<!doctype html><html lang="${i18n.current()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${lpH('ACC Studio · 비밀번호')}</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#15161a;color:#ecebe6;font:15px -apple-system,"Segoe UI","Malgun Gothic",sans-serif}.box{background:#1e2026;border:1px solid #2e3038;border-radius:14px;padding:22px 24px;width:min(92vw,380px)}h1{font-size:16px;margin:0 0 12px}input{width:100%;box-sizing:border-box;font:inherit;padding:9px 10px;border:1px solid #2e3038;border-radius:8px;background:#15161a;color:#ecebe6;margin-top:8px}button{margin-top:10px;width:100%;font:inherit;font-weight:700;padding:10px;border:0;border-radius:9px;background:#7ea2ff;color:#fff;cursor:pointer}button.sec{background:#2a2d36;color:#d6d5d0;font-weight:500}.lnk{display:inline-block;margin-top:12px;color:#9bb7ff;font-size:12px;cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;width:auto}p{color:#9a978f;font-size:12px;margin:10px 0 0;line-height:1.5}.err{color:#ff8a8a}.codebox{background:#12141a;border:1px solid #3c4660;border-radius:10px;padding:12px;margin-top:12px;text-align:center}.codebox code{display:block;font-size:16px;letter-spacing:1.2px;color:#ffd27e;margin:8px 0;user-select:all}</style></head>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#15161a;color:#ecebe6;font:15px -apple-system,"Segoe UI","Malgun Gothic",sans-serif}.box{background:#1e2026;border:1px solid #2e3038;border-radius:14px;padding:22px 24px;width:min(92vw,380px)}h1{font-size:16px;margin:0 0 12px}input{width:100%;box-sizing:border-box;font:inherit;padding:9px 10px;border:1px solid #2e3038;border-radius:8px;background:#15161a;color:#ecebe6;margin-top:8px}button{margin-top:10px;width:100%;font:inherit;font-weight:700;padding:10px;border:0;border-radius:9px;background:#7ea2ff;color:#fff;cursor:pointer}button.sec{background:#2a2d36;color:#d6d5d0;font-weight:500}.lnk{display:inline-block;margin-top:12px;color:#9bb7ff;font-size:12px;cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;width:auto}p{color:#9a978f;font-size:12px;margin:10px 0 0;line-height:1.5}.err{color:#ff8a8a}.codebox{background:#12141a;border:1px solid #3c4660;border-radius:10px;padding:12px;margin-top:12px;text-align:center}.codebox code{display:block;font-size:16px;letter-spacing:1.2px;color:#ffd27e;margin:8px 0;user-select:all}p code{font-family:Consolas,"Cascadia Mono",Menlo,monospace}</style></head>
 <body><div class="box"><h1>ACC Studio — Agent Chat & Code</h1>
-<form id="f"><input id="t" type="password" placeholder="${HASH_AUTH ? lpH('접속 비밀번호') : lpH('비밀번호')}" autocomplete="current-password" autofocus>${HASH_AUTH ? '' : `<p>${lpH('비밀번호: MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt 첫 줄')}</p>`}<button>${lpH('들어가기')}</button><p id="m" class="err"></p>${HASH_AUTH ? `<button type="button" class="lnk" id="showRec">${lpH('비밀번호를 잊으셨나요? 복구 코드로 재설정')}</button>` : ''}</form>
+<form id="f"><input id="t" type="password" placeholder="${HASH_AUTH ? lpH('접속 비밀번호') : lpH('비밀번호')}" autocomplete="current-password" autofocus>${HASH_AUTH ? '' : `<p id="hint">${tokenHint()}</p>`}<button>${lpH('들어가기')}</button><p id="m" class="err"></p>${HASH_AUTH ? `<button type="button" class="lnk" id="showRec">${lpH('비밀번호를 잊으셨나요? 복구 코드로 재설정')}</button>` : ''}</form>
 ${HASH_AUTH ? `<form id="rf" style="display:none"><p style="margin-top:0">${lpH('발급받아 둔 1회용 복구 코드로 새 비밀번호를 바로 설정할 수 있습니다.')}</p><input id="rc" type="text" placeholder="${lpH('복구 코드 (XXXX-XXXX-XXXX-XXXX)')}" autocomplete="off"><input id="np1" type="password" placeholder="${lpH('새 비밀번호 (6자 이상)')}" autocomplete="new-password"><input id="np2" type="password" placeholder="${lpH('새 비밀번호 확인')}" autocomplete="new-password"><button>${lpH('비밀번호 재설정')}</button><button type="button" class="sec" id="backLogin">${lpH('로그인으로 돌아가기')}</button><p id="rm" class="err"></p><p>${lpH('복구 코드도 분실했다면 Synology DSM Container Manager 터미널에서 {0}로 즉시 재설정할 수 있습니다.', '<code>node /app/nas-deploy/vault-cli.js set-password</code>')}</p></form><div id="recDone" style="display:none"><p style="color:#8ee5a1;font-weight:700;margin-top:0">${lpH('✅ 비밀번호가 재설정되었고 로그인되었습니다.')}</p><div class="codebox"><div style="font-size:12px;color:#b8c1d9">${lpH('새 1회용 비상 복구 코드 (지금 한 번만 표시됩니다)')}</div><code id="newCode"></code><button type="button" class="sec" id="copyCode">${lpH('복구 코드 복사')}</button></div><button type="button" id="goHome">${lpH('대화창으로 들어가기')}</button></div>` : ''}
 </div>
 <script>const f=document.getElementById('f'),rf=document.getElementById('rf'),rd=document.getElementById('recDone');
@@ -914,7 +926,7 @@ const TURN_FILES = path.join(path.dirname(LOG), 'turn-files.jsonl');
 const AUTO_EXCLUDES = [
   path.basename(path.dirname(LOG)).toLowerCase() === 'handoff' ? path.dirname(LOG) : LOG,
   STATE_DIR, process.env.AGENTCHAT_MASTER_KEY_FILE && path.dirname(process.env.AGENTCHAT_MASTER_KEY_FILE),
-  process.env.NAS_BACKUP_DIR, process.env.LIVE_VIEW_TOKEN_DIR || path.join(APP_ROOT, '접속용 비밀번호'),
+  process.env.NAS_BACKUP_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR),
   fs.existsSync(path.join(APP_ROOT, 'option-a.local.json')) ? APP_ROOT : null
 ].filter(Boolean);
 function captureTouchedBefore(job, file) {

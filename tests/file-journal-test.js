@@ -90,7 +90,7 @@ test('creation, binary multi-block save, empty file and deletion round-trip byte
 
 test('private, out-of-scope, linked, and directory paths do not enter the journal', t => {
   const {cwd,dir,journal,start}=fixture(t), turn=start();
-  for(const rel of ['.env','secrets.enc.json','login-auth.json','node_modules/n.txt','.ssh/key','handoff/state/config.txt','접속용 비밀번호/비밀번호.txt']) {
+  for(const rel of ['.env','secrets.enc.json','login-auth.json','node_modules/n.txt','.ssh/key','handoff/state/config.txt','접속용 비밀번호/비밀번호.txt','access/password.txt']) {
     const file=path.join(cwd,rel);
     fs.mkdirSync(path.dirname(file),{recursive:true});
     fs.writeFileSync(file,'fixture');
