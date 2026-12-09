@@ -2,7 +2,7 @@
 
 [English](../en/how-it-works.md) | **한국어**
 
-> 기준: 2026-12-09 · 1.1.0
+> 기준: 2026-12-10 · 1.2.0
 
 ACC Studio는 Node 서버 하나(`src/server/live-view.js`)가 이 PC에 설치된 Claude Code·Codex·Antigravity CLI를 프로세스로 띄워 돌리고, 그 출력을 브라우저에 실시간으로 넘기는 프로그램입니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다. 이 문서는 요청 하나가 들어와서 답과 기록으로 남기까지 무엇이 어떤 순서로 일어나는지, 그리고 그 결과가 어느 파일에 남는지를 설명합니다.
 
@@ -255,7 +255,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 화면의 **대화** 하나는 CLI **세션** 여러 개를 묶은 것입니다. CLI는 회사마다 자기 세션 번호를 따로 매기므로, 한 대화에서 Claude와 Codex가 번갈아 답하면 세션이 최소 두 개 생깁니다.
 
 - 묶음 정보는 `webchat-sessions.json`의 `links`에 있습니다. "세션 → 대화의 첫 세션(뿌리)" 형태입니다. 뿌리 세션의 번호가 곧 대화 번호입니다.
-- 대화 목록은 공유 기록(`handoff.jsonl`)에 나온 세션과 각 CLI의 세션 파일을 합쳐 만든 뒤, 같은 뿌리끼리 묶어 보여 줍니다. 그래서 창 밖에서 만든 세션도 목록에 나옵니다. Codex의 하위 에이전트 세션은 부모 대화 밑에 붙습니다.
+- 대화 목록은 공유 기록(`handoff.jsonl`)에 나온 세션과 각 CLI의 세션 파일을 합쳐 만든 뒤, 같은 뿌리끼리 묶어 보여 줍니다. 그래서 창 밖에서 만든 세션도 목록에 나옵니다. Codex가 스스로 띄운 하위 에이전트 세션(보조 세션)은 따로 대화가 되지 않고 부모 대화 줄 아래에 접혀 붙습니다. 서버는 Codex 세션 파일 첫 줄의 `source.subagent.thread_spawn`(부모 세션 id와 이름)으로 보조 세션을 알아보고, 화면은 그 작업 로그를 `/api/child-session-log`로 80건씩 읽습니다.
 
 **같은 모델로 이어 보낼 때.** 대화를 고르고 보내면 서버는 그 대화에서 이 모델이 마지막으로 쓴 세션을 이어 갑니다(Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). CLI가 자기 세션에 앞 대화를 모두 갖고 있으므로 서버는 대화 기록을 다시 보내지 않습니다. 다만 그 모델의 마지막 답 뒤에 다른 모델이 답한 것이 있으면 그 부분만 `[그 사이 이 대화에서 오간 내용]`으로 붙입니다.
 
@@ -273,6 +273,15 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 **앱에서 열려 있을 수 있는 Claude 세션.** 창이 만들지 않은 Claude 세션(데스크톱 앱이나 터미널에서 시작한 세션)을 이어 갈 때는 항상 `--fork-session`을 붙여 새 세션으로 갈라서 이어받습니다. 원래 세션 파일에 두 프로그램이 동시에 쓰지 않게 하려는 것입니다. 갈라진 새 세션은 창이 만든 세션으로 기록되므로 그다음 턴부터는 그대로 이어 갑니다. Codex와 Antigravity 세션에는 이 처리가 없습니다.
 
 **긴 세션을 새 세션으로 바꾸는 기준.** 이어 가려는 세션의 마지막 모델 호출이 실은 컨텍스트가 기준(기본 200,000토큰, 설정 `contextResetTokens`, 0이면 끔)을 넘었으면 그 세션을 이어 가지 않습니다(`maybeStartFresh`). 같은 대화 안에서 같은 모델의 새 세션을 만들고, `[이어받은 맥락 묶음]`을 맨 앞에 넣습니다. 묶음에는 최근 턴, 목차, 관련 파일 메모, 지금까지의 결정이 들어 있고, 그 밖의 것은 모델이 `turn_context` 도구로 엽니다. 화면에는 `🧳 이어가던 세션의 컨텍스트가 약 …K 토큰이라 … 새 세션으로 이어갑니다` 알림이 뜹니다. 포크·토론·분기 턴에는 적용하지 않습니다. 묶음을 만드는 방식은 [design/context-versions.md](design/context-versions.md)에 있습니다.
+
+**대화를 지울 때.** 화면의 「🗑 대화 삭제」는 `POST /api/delete`(본문 `{root}`)를 부릅니다. 서버는 먼저 그 대화가 바쁜지(실행·대기 중인 턴, 답을 기다리는 승인 카드, 토론, 팀 실행, 곧 시작할 자동 검토, 되돌리기·요약)와 예약·팀이 그 대화를 쓰는지 보고, 하나라도 걸리면 409로 거절합니다. 통과하면 다음 순서로 지웁니다.
+
+1. 대화에 속한 세션마다 삭제 표시(`sessions.deleted[세션] = 삭제 시각`)를 두고 대화별 상태(이름·고정·숨김·요약·검토·역할·연결·폴더별 마지막 세션 등)를 지운 뒤, `webchat-sessions.json`을 다른 저장소보다 먼저 저장합니다. 이때부터 그 세션의 기록 가운데 삭제 시각까지의 것은 공유 기록을 읽을 때도, 대화 목록을 만들 때도 빠집니다. 각 CLI의 세션 파일이 남아 있어도 목록에 다시 나오지 않고, 삭제 시각 뒤에 같은 세션에 생긴 기록만 새 대화로 보입니다. 삭제 표시는 지우지 않고 계속 둡니다.
+2. 열린 모든 화면에 SSE `conv.deleted`(대화 번호와 세션 목록)를 보냅니다. 화면은 목록·기록·초안에서 그 대화를 뺍니다.
+3. 할 정리를 `sessions.deletePending`에 적고 하나씩 지웁니다: 공유 기록과 나뉜 예전 기록 파일의 줄, `turn-files.jsonl`의 줄, `steps/<세션>.jsonl`, 작업 기록 DB의 턴 기록(`tc_turns`와 그 단계·파일 참조·검색 색인·연결), 프로젝트 지정(훅용 지도도 다시 씀), 다른 기록이 쓰지 않는 `uploads` 안의 첨부. 공유 기록은 훅이 다른 프로세스에서 언제든 덧붙이고 NAS에 있을 수도 있어서, 한 번 읽은 것을 믿지 않습니다. 읽기 전후의 크기와 수정 시각을 비교하고, 같은 폴더의 임시 파일에 쓴 뒤 그동안 아무것도 덧붙지 않았을 때만 바꿔 끼웁니다(바뀌었으면 처음부터 다시, 5번까지). 정리하는 동안에는 서버 다시 시작을 거절합니다.
+4. 다 끝낸 항목은 `deletePending`에서 뺍니다. 끝내지 못한 항목은 남겨 두었다가 다음 서버 시작 3초 뒤에 다시 합니다.
+
+일부러 남기는 것: 각 CLI의 세션 파일, 작업 버전(프로젝트의 파일 기록)과 스냅샷, 사용량 기록, 하루 요약, 백업, `merge-log.jsonl`, 작업 기록 DB의 공용 내용 저장소(`objects` 표). 화면 기준의 설명은 [features.md](features.md#311-대화-삭제)에 있습니다.
 
 ## 공유 기록과 훅
 
@@ -347,7 +356,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | 공유 대화 기록 | `<기록 폴더>/handoff.jsonl`. 30MB를 넘으면 `handoff-YYYYMMDD-HHMM.jsonl`로 이름을 바꾸고 새로 시작(1시간마다 확인) | 훅, 일부는 서버 |
 | 훅이 거른 항목 진단 | `<기록 폴더>/skipped.log` (100KB까지) | 훅 |
 | 아직 기록 전인 요청 | `%TEMP%\agents-handoff\` (`AGENTS_HANDOFF_PENDING`) | 훅 |
-| 대화 묶음·폴더별 마지막 세션·이름·고정·역할·검토·설정 | `<상태 폴더>/webchat-sessions.json` | 서버 |
+| 대화 묶음·폴더별 마지막 세션·이름·고정·역할·검토·설정, 지운 대화의 삭제 표시(`deleted`)와 남은 정리(`deletePending`) | `<상태 폴더>/webchat-sessions.json` | 서버 |
 | 작업 과정(답 위의 단계 목록) | `<상태 폴더>/steps/<세션>.jsonl` | 서버 |
 | 턴별 바뀐 파일 | `<기록 폴더>/turn-files.jsonl` | 서버 |
 | 사용량 | `<상태 폴더>/usage.jsonl`, 구독 한도 `usage-limits.json` | 서버 |
@@ -396,10 +405,10 @@ API 묶음입니다(전부 나열하지 않았습니다).
 
 | 묶음 | 예 | 하는 일 |
 |---|---|---|
-| 실시간·조회 | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns` | SSE, 공유 기록, 대화 목록, 서버 정보, 작업 과정, 바뀐 파일, 차이, 사용량, 턴 컨텍스트 |
+| 실시간·조회 | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns`, `/api/child-session-log` | SSE, 공유 기록, 대화 목록, 서버 정보, 작업 과정, 바뀐 파일, 차이, 사용량, 턴 컨텍스트, 보조 세션 작업 로그 |
 | 턴 실행 | `/api/send`, `/api/stop`, `/api/preempt`, `/api/relay`, `/api/fork`, `/api/team*`, `/api/debate*`, `/api/review`, `/api/schedule*`, `/api/digest*`, `/api/summarize` | 보내기, 멈추기, 전환, 전달, 포크, 팀, 토론, 자동 검토, 예약, 요약 |
 | 승인 | `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list` | 카드 열기, 답하기, 목록 |
-| 대화 관리 | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open` | 새 대화(폴더의 마지막 세션 잊기), 이름, 고정·숨김, 역할, 대화 합치기·떼기, 프로젝트 지정, 내보내기, 세션을 터미널이나 앱에서 열기(이 PC에서만) |
+| 대화 관리 | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open`, `/api/delete`, `/api/deleted` | 새 대화(폴더의 마지막 세션 잊기), 이름, 고정·숨김, 역할, 대화 합치기·떼기, 프로젝트 지정, 내보내기, 세션을 터미널이나 앱에서 열기(이 PC에서만), 대화 삭제, 그 세션의 대화가 지워졌는지(작업 기록 화면이 씀) |
 | 설정 | `/api/setting`, `/api/instructions`, `/api/projects`, `/api/project-folder` | 설정, 고정 지시문, 프로젝트 등록부 |
 | 모델 전용 | `/api/agent/*` | MCP 서버가 부르는 창 도구 |
 | 작업 기록 | `/api/work-versions/*` | 작업 기록, 프로젝트 등록, 백업, 자동 푸시 상태, 금고 상태 |
@@ -482,6 +491,8 @@ flowchart TB
 - `src/server/codex-appserver.js` — Codex app-server 실행, 권한 정책, `turn/steer`
 - `src/server/agent-messages.js`, `src/server/claude-inbox.js` — 실행 중인 턴에 메시지 넣기
 - `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`
+- `src/server/conversation-delete.js` — 대화를 지울 때 기록 파일을 안전하게 다시 쓰기(`guardedRewrite`), 삭제 표시 판정, 첨부 경로; `src/studio/ops/turn-context.js`의 `deleteTurns` — 턴 기록 지우기
+- `src/server/codex-child-sessions.js` — 보조 세션 알아보기와 작업 로그 읽기
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`, `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`
 - `src/versions/work-versions.js` — DB 파일 이름, 자동 푸시 예약
 - `src/backup/backup-automatic.js` — 백업 트리거와 대기열

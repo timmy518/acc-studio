@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-settings.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 Besides coding, you can ask the models in this window, in plain words, to do things about the window itself: change its settings, read other conversations and send them messages, split work with another company's model, or find and open past records. This document explains, from the user's point of view, what you can ask for, what happens on screen when you do, and how far it goes. Details such as tool names and arguments are in [Internal tools models use](agent-tools.md).
 
@@ -159,7 +159,7 @@ These are not covered by the `settings` tool. The tool's `list` also reports the
 - Automatic backup and the secret vault (Tools ▾ → Automatic backup · secret vault)
 - The Codex **Always allow** list (Tools ▾ → 🛡 Codex approvals)
 - Values saved per browser: the finish notification and theme under ⚙ **This device**, and the model, effort and permission chosen in the composer
-- Anything else not in the key list: the access password and login management (Tools ▾ → 🔑 Access), reverting snapshots, actions such as fork and forward, and settings made only through environment variables and launch arguments ([Environment variables, launch arguments and settings files](settings-env.md))
+- Anything else not in the key list: the access password and login management (Tools ▾ → 🔑 Access), reverting snapshots, deleting a conversation (**⋮** → **🗑 Delete conversation**), actions such as fork and forward, and settings made only through environment variables and launch arguments ([Environment variables, launch arguments and settings files](settings-env.md))
 
 All settings and where to change them are in the [full list of settings](settings.md).
 
@@ -259,7 +259,7 @@ The permission of a branch work turn cannot exceed that of the turn that handed 
 
 **What agents cannot do with the tools**
 - The settings and actions listed in [What can be changed only on screen](#what-can-be-changed-only-on-screen).
-- Creating or starting schedules, teams and debates, registering projects, backup and restore, reverting snapshots.
+- Creating or starting schedules, teams and debates, registering projects, backup and restore, reverting snapshots, deleting a conversation.
 - Delegating to the same model as itself, stopping its own conversation.
 - Changing settings in turns the user did not send directly (delegation, forward, team, debate, automatic review, schedule and branch turns).
 - Handing work to a model with no quota left, or to a CLI not installed on this PC.
@@ -273,7 +273,7 @@ The permission of a branch work turn cannot exceed that of the turn that handed 
 | Safe | The above work, but settings changes, branch merges and context record changes bring up a card every time. For Claude and Antigravity, the tool calls themselves — sending messages, notes, delegation — may also bring up cards ([Internal tools models use](agent-tools.md#approval-handling-per-model)) |
 | Auto | Runs without asking. Only "asks under Auto too" settings and merges in projects that require human review bring up cards |
 
-**An Auto turn can call the server without going through the tools.** The server does not ask for a password on requests from the same PC (127.0.0.1). So an Auto turn, which runs commands without asking, can call the server API (for example, saving settings) directly with a shell command. That bypasses the `settings` tool's approval card and the "asks under Auto too" rule. Use Auto only for work you trust. Details are in [Permissions and approval cards](permissions.md) and [Login, remote access and secret vault](security.md).
+**An Auto turn can call the server without going through the tools.** The server does not ask for a password on requests from the same PC (127.0.0.1). So an Auto turn, which runs commands without asking, can call the server API (for example, saving settings or deleting a conversation) directly with a shell command. That bypasses the `settings` tool's approval card and the "asks under Auto too" rule. Use Auto only for work you trust. Details are in [Permissions and approval cards](permissions.md) and [Login, remote access and secret vault](security.md).
 
 **Other cautions**
 - A setting changed by a model is the same as one changed on screen. Windows opened on other devices show the same value (except the ⚙ **This device** items).

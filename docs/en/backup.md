@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/backup.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 ACC Studio automatically backs up the work history database and the conversation records. With no settings at all it backs up to a folder on this PC, and you can add a NAS shared folder or an external disk as an **Extra location**. A backup is made of "points", which hold only what changed, and occasional "full backups". Restoring is done with a command, not on screen.
 
@@ -283,6 +283,7 @@ You can also make a single full backup file by hand with `npm run backup -- crea
 - While a backup or restore is running, another backup or restore cannot start (**Another backup or restore is in progress.**).
 - Backup files and temporary files must not be inside the materials folder ("Keep the backup file and temporary folder outside the materials folder").
 - Backup queue records more than 90 days old are deleted by cleanup. This has nothing to do with the backup files themselves.
+- **A deleted conversation stays in older backups.** **🗑 Delete conversation** removes only the current records ([features.md](features.md#311-deleting-a-conversation)). The points and full backups made before the delete still hold the conversation's records (shared record, state files, steps, attachments, turn records in the work record DB), and they go when the retention rules (section 6) delete those points. Points made after the delete do not include them. But the pack bundles in `store/` are never deleted, so content chunks already in them (such as long tool outputs) stay at that location. The work record DB's shared content store does not delete a deleted conversation's long bodies either.
 
 ## Related documents
 

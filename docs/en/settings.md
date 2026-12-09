@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 This document collects every setting you can change on screen, grouped by where you change it. For each item it gives what it does, the default, the values you can choose, when the change takes effect, where it is saved, and whether you can hand it to an agent. Values that are not on screen and can only be changed through environment variables or files are in [settings-env.md](settings-env.md).
 
@@ -233,6 +233,8 @@ When you pick a conversation in the list on the left, that conversation's banner
 | Rename | The name shown in the conversation list | Automatic title (when titling is on) | Up to 80 characters. Empty means the automatic title | Right away | Server | `conversation.name` |
 | Pin / Unpin | Puts it in the **Pinned** group at the top of the list | Unpinned | Pinned, unpinned | Right away | Server | `conversation.pinned` |
 | Hide / Unhide | Hides it from the list. Turn on **Hidden conversations** above the list to see it again | Shown | Hidden, shown | Right away | Server | `conversation.hidden` |
+
+**🗑 Delete conversation** at the bottom of the same menu is not a setting but an action that removes records, so it is not in this table. It has no agent key either, so models cannot delete conversations. What goes and what stays is in [features.md](features.md#311-deleting-a-conversation).
 
 ### 4-2. 🔍 Auto review and Review settings
 

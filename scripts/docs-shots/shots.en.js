@@ -46,7 +46,17 @@ module.exports = {
   },
   'chat-conv-menu': {
     title: 'Conversation list · the ⋮ menu of a row',
-    desc: 'The ✏️, 📌, 🗄 and ⋮ buttons that appear when the mouse is over a conversation row, and the menu ⋮ opens: "Work history of this conversation", "Changes per turn (diff)", "Rename", "Unpin" (this row is pinned; others show "Pin"), "Hide from list".'
+    desc: 'The ✏️, 📌, 🗄 and ⋮ buttons that appear when the mouse is over a conversation row, and the menu ⋮ opens: "Work history of this conversation", "Changes per turn (diff)", "Rename", "Unpin" (this row is pinned; others show "Pin"), "Hide from list", and below a line at the bottom "🗑 Delete conversation".'
+  },
+  'chat-child-sessions': {
+    title: 'Conversation list · helper sessions',
+    desc: '"3 helper sessions" unfolded under the row of the conversation "README install guide". Each session Codex started by itself in this conversation gets a row, and a session started by a helper session (test-runner) is indented. The row whose work log is open (install-review) is marked like a chosen conversation.',
+    how: 'Staged: the helper sessions\' Codex session files (rollouts) were written into the demo home folder just before the shot and removed after it'
+  },
+  'chat-child-log': {
+    title: 'Helper session work log panel',
+    desc: 'The panel on the right opened by clicking the helper session "install-review": "install-review · Work log" and "Close" at the top, the note "Helper session of README install guide", step rows like the work steps of an answer card (Work started, Delegated task, Agent message, Tool call, Run command with its exit code (a failure with ✕), Message between agents, Final answer, Work finished) with a time on each row, and "N work records" and "Refresh" at the bottom. It reads again every 5 seconds while open.',
+    how: 'Staged: the helper sessions\' Codex session files (rollouts) were written into the demo home folder just before the shot and removed after it'
   },
   'chat-banner': {
     title: 'The chosen conversation\'s bar',
@@ -54,7 +64,8 @@ module.exports = {
   },
   'chat-banner-menu': {
     title: '"Conversation ▾"',
-    desc: 'The chosen conversation\'s "Conversation ▾" opened: Rename, Work history, Pin, Hide, Export (.md), Summarize, Snapshots, Review settings, Fork, Forward, Role, Project, and "Open elsewhere" (terminal, app).'
+    desc: 'The chosen conversation\'s "Conversation ▾" opened: Rename, Work history, Pin, Hide, Export (.md), Summarize, Snapshots, Review settings, Fork, Forward, Role, Project, "Open elsewhere" (terminal, app), and below a line at the bottom "🗑 Delete conversation".',
+    how: 'Staged: for this conversation the menu is longer than its height limit (560 px) and scrolls inside, so the limit was lifted for the shot to show every item at once'
   },
   'chat-composer': {
     title: 'Composer',
@@ -94,7 +105,7 @@ module.exports = {
   },
   'chat-card-answer-menu': {
     title: 'Answer card and the ⋯ menu',
-    desc: 'The Antigravity answer card (an answer with a table) of the conversation "Dependency check" and its ⋯ menu: Ask Claude to review, Ask Codex to review, Copy resume command, In terminal, Changed files, ⏪ Revert, 🔀 Fork here, 📨 To another conversation, 🔁 Reuse the same request, 📋 Work history. ("Select this conversation" appears only in Show all.)'
+    desc: 'The Antigravity answer card (an answer with a table) of the conversation "Dependency check" and its ⋯ menu: Ask Claude to review, Ask Codex to review, Copy session ID, In terminal, Changed files, ⏪ Revert, 🔀 Fork here, 📨 To another conversation, 🔁 Reuse the same request, 📋 Work history. ("Select this conversation" appears only in Show all.)'
   },
   'chat-steps-closed': {
     title: '"Steps" folded',
@@ -238,6 +249,10 @@ module.exports = {
   'chat-dialog-text': {
     title: 'Text input dialog',
     desc: 'A dialog that takes text, such as rename: the text box, "Cancel" and "OK" (Enter also confirms).'
+  },
+  'chat-dialog-delete': {
+    title: 'Delete conversation dialog',
+    desc: 'The dialog "🗑 Delete conversation" in "Conversation ▾" (or a row\'s ⋮) opens: "Delete the conversation “Fix the cart total bug”?", what goes (what this window keeps of the conversation: requests, answers, work steps, turn records, attached files; it cannot be undone) and what stays (the session files each CLI keeps, the projects\' file version history), "Cancel" and a red "Delete".'
   },
 
   // ---------------- phone · login ----------------

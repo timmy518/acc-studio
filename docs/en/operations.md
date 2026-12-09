@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -214,7 +214,7 @@ The rates are in the code (`apiRates` and `claudeRates` in `src/server/live-view
 | Server log | The server's standard output and errors. With `npm start`, that terminal; in the author's setup, `server.log` and `server.err` in the loop folder |
 | Conversation record | `<data>\handoff\handoff.jsonl`. Past 30 MB it is split into `handoff-<date>-<time>.jsonl` |
 | State folder | `<data>\handoff\state\` |
-| ⚙ settings, conversation names, pins, hides, schedules and so on | `webchat-sessions.json` in the state folder |
+| ⚙ settings, conversation names, pins, hides, schedules, tombstones of deleted conversations and so on | `webchat-sessions.json` in the state folder |
 | Usage per turn | `usage.jsonl` in the state folder (one line per turn, including the `ok` value) |
 | Subscription limits | `usage-limits.json` in the state folder |
 | Snapshot list | `snapshots.json` in the state folder |
@@ -244,6 +244,7 @@ When the server starts, it prints the actual paths to the console (the record fi
 | A request you sent is refused with "Folder not found: …" | The folder in the 📁 field or in ⚙ **Working folder** does not exist on disk | Put an existing folder in the 📁 field, or fix ⚙ → **When the window first opens** → **Working folder** ([getting-started.md](getting-started.md#1-working-folder-when-the-window-first-opens)) |
 | The server or the worker ends right away and prints `ACC Studio에는 Node.js 24 이상이 필요합니다(지금 …)` followed by "ACC Studio needs Node.js 24 or later (found …)" | The Node version is lower than 24 (it uses the built-in `node:sqlite`) | Install Node.js 24 LTS from https://nodejs.org and run it again |
 | The server stops as soon as it starts, with `이미 <포트> 포트로 서버가 돌고 있어` ("a server is already running on port …") or `다른 프로그램이 쓰고 있어` ("another program is using it") | The port is in use (exit code 3). A server is already running, or `start`, `start:pc` and `lab` were started together | If one is already running, open that address in the browser. To use them together, give them different ports |
+| **🗑 Delete conversation** is refused with a notice that says what to finish first | The conversation has a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary, or a schedule (**Continue the same conversation**) or a team uses it | Delete again after that ends or is stopped, or after removing that schedule or team or pointing it at another conversation ([features.md](features.md#311-deleting-a-conversation)) |
 | The address does not open from another device | The server listens only on `127.0.0.1` (no `--lan`) | Start it again with `--lan`. Use the address on the console line `다른 기기에서 열기` ("open from another device"). Network settings such as the firewall are not handled by this program |
 | "Too many attempts. Try again in 15 minutes, or recover or reset the password." on another device | 10 wrong tries from that address within 15 minutes locked it for 15 minutes | Wait 15 minutes. The lock is only in memory, so restarting the server also lifts it ([security.md](security.md#failure-lock)) |
 | Pressing a button on a screen reached through a proxy gives `forbidden` or does nothing | The server blocks a request with 403 when its `Origin` differs from `Host`. It happens when the proxy rewrites the original `Host` | Set the proxy to pass the original `Host` header unchanged (a condition confirmed in the code; no specific proxy product's settings were checked) |

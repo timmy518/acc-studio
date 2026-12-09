@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/cluster.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 The cluster connects other PCs or laptops as "workers" so that the server can run jobs on those devices. Its main use is a setup where a NAS runs the server around the clock in Docker and hands the actual model runs to a PC worker that is switched on. You do not need it when you use a single PC.
 

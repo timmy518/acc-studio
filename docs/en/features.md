@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -135,7 +135,7 @@ The composer sits at the very bottom of the screen. From top to bottom: the mode
 - **Where**: the left side of the screen. On narrow screens (900 px wide or less) it is hidden; open it with **☰** at the left of the header.
 - **What you see**: **All (every model)** at the top, and below it the conversations grouped under **Pinned**, **Today**, **Yesterday**, **Last 7 days**, **Last 30 days** and **Older**. Each row shows tags for the models that took part, the name, the folder, the last time and the number of records, and where it applies, **Cross-conversation** (several models took part), **Made in this window**, **Imported copy**, **🔀 Fork ← original** and **🎭 role name**. A dot blinks while an answer is being made.
 - **Unread count**: the number of answers you have not seen yet is shown on the conversation row, on **☰** and in the browser tab title. **Mark all read** clears them all. Read marks are saved only in this browser.
-- **Helper sessions**: if Codex started sub-sessions on its own, **Helper sessions (n)** appears below the conversation row. Unfold it and click a name to open that session's work log window, which reads new records every 5 seconds. It has **Show next records**, **Refresh** and **Close**.
+- **Helper sessions**: if Codex started sessions of its own (sub-agents) in this conversation, a line **▶ n helper sessions** appears right below the conversation row. Click it to unfold one row per helper session; a session started by a helper session is indented below it. Click a name to open that session's work log in the panel on the right (**(name) · Work log**); its row is then marked like a chosen conversation. Like the **Steps** of an answer card, the log shows one step per row with its time: **Run command · exit code n** (a failure with a red ✕), **File changes**, **Tool call**, **Delegated task**, **Agent message**, **Message between agents**, **Final answer**, **Work started**, **Work finished** and **Work stopped**. Click a row to unfold it. It reads up to 80 records at a time; if there are more, **Show next records** reads on. Once everything is read, it reads new records every 5 seconds while the panel is open (the button is then **Refresh**). **Close**, Esc or opening another panel stops the reading. The log shows neither the model's reasoning nor raw tool input, and text that looks like a secret is masked. Helper sessions do not appear in the conversation list on their own. Pictures are in the [screen guide](screens.md#conversation-list).
 - **Keep in mind**: the list is read from the server again every 15 seconds. It shows up to the 200 most recent conversations.
 
 ### 3.2 New conversation
@@ -173,13 +173,14 @@ The composer sits at the very bottom of the screen. From top to bottom: the mode
 
 - **Where**: **📌** (pin to top / unpin) and **🗄** (hide from list; **↩** for a hidden conversation) on the conversation row, the **⋮** menu, or **Pin** and **Hide** in **Conversation ▾**.
 - **What happens**: a pinned conversation goes to the **Pinned** group at the top of the list. A hidden conversation leaves the list. Turn on **Hidden conversations** above the list to see them again (marked **(hidden)**).
-- **Keep in mind**: saved on the server. The unread count of hidden conversations is not included in the tab title total. Hidden conversations also do not appear in the target lists for forwarding and teams.
+- **Keep in mind**: saved on the server. The unread count of hidden conversations is not included in the tab title total. Hidden conversations also do not appear in the target lists for forwarding and teams. Hiding only takes a conversation out of the list and keeps its records. To remove the records too, use [3.11 Deleting a conversation](#311-deleting-a-conversation).
 
 ### 3.8 The ⋮ menu of a conversation row
 
 - **📋 Work history of this conversation**: opens `/versions#c=<conversation ID>`.
 - **🔀 Changes per turn (diff)**: opens `/versions?view=versions`.
 - **✏️ Rename**, **📌 Pin to top / Unpin**, **🗄 Hide from list / ↩ Unhide**.
+- **🗑 Delete conversation** at the very end, below a line: [3.11](#311-deleting-a-conversation).
 
 ### 3.9 Conversation ▾ (conversation banner)
 
@@ -187,7 +188,7 @@ The composer sits at the very bottom of the screen. From top to bottom: the mode
   <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ opened: menu items, the Open elsewhere group, and the 🔍 Auto review box on the banner" width="100%">
 </p>
 
-When you select a conversation, a banner appears above the records. The banner keeps the conversation name, the **🔍 Auto review** box, **Conversation ▾** and **✕ Show all**; everything else goes into the menu. At phone width (640 px or less), **🔍 Auto review** also moves to the top of the menu.
+When you select a conversation, a banner appears above the records. The banner keeps the conversation name, the **🔍 Auto review** box, **Conversation ▾** and **✕ Show all**; everything else goes into the menu. At phone width (640 px or less), **🔍 Auto review** also moves to the top of the menu. The menu opens to at most 72% of the screen height (560 px at most) and scrolls inside when it is longer, so in a conversation with several models you have to scroll down to **🗑 Delete conversation** at the bottom (the picture above was taken with this limit lifted).
 
 | Menu item | What it does | Described in |
 |---|---|---|
@@ -203,12 +204,45 @@ When you select a conversation, a banner appears above the records. The banner k
 | **🎭 Role** | This conversation's role | [7.2](#72-roles) |
 | **🗂 Project: …** | Assign this conversation's project | [Projects](projects.md) |
 | Open elsewhere: **Claude in terminal**, **Codex in terminal**, **Antigravity in terminal**, **Open in Claude app**, **Hand over to Claude app**, **Open in Codex app** | Open in other apps | [Section 12](#12-opening-in-other-apps) |
+| **🗑 Delete conversation** (at the bottom, below a line) | Delete this conversation | [3.11](#311-deleting-a-conversation) |
 
 ### 3.10 Export and summary
 
 - **Export**: **Export (.md)** in **Conversation ▾**. Downloads an `.md` file with the conversation name, folder, session list, export time and all records (who, when, what). Times are written in UTC.
 - **Summary**: **Summarize** in **Conversation ▾**. Haiku summarizes the conversation records in five lines or fewer (what was decided, what was made, what is left). The summary shows as a **📝 Summary** card below the banner and is saved on the server, and the button changes to **Summarize again**. One call.
 - **Keep in mind**: the summary is based on the shared record this window keeps. While a summary is being made, a server restart is refused.
+
+### 3.11 Deleting a conversation
+
+<p align="center">
+  <img src="../images/en/dark/chat-dialog-delete.png" alt="The delete conversation dialog: what goes and what stays, Cancel and a red Delete" width="480">
+</p>
+
+- **Where**: **🗑 Delete conversation** at the bottom of a conversation row's **⋮** menu, or at the bottom of **Conversation ▾**. A hidden conversation can be deleted too, after turning on **Hidden conversations** above the list.
+- **What happens**: a dialog asks **Delete the conversation “(name)”?**. Press the red **Delete** and the server deletes the conversation; it disappears at once from the list and the records in every other window open on the same server (other devices too). If it was the selected conversation, the view goes back to show all and **Conversation deleted** appears. In this dialog the focus starts on **Cancel**, so Enter and Esc cancel. Enter deletes only after you move the focus to **Delete**.
+- **What goes**: for every session of the conversation (the sessions of every model that took part, sessions continued in a new session, sessions of delegated and branch turns):
+  - the requests, answers and notes in the shared record, including the older record files split off past 30 MB (`handoff-….jsonl`);
+  - the lines in the **Changed files** record (`turn-files.jsonl`) and the step files (`state/steps/<session>.jsonl`);
+  - the turn records in the work record DB (turn context: steps, file references, search index, links to and from other conversations);
+  - the per-conversation state: name, pin, hide, automatic title, summary, automatic review settings, role, fork mark, conversation links, project assignment, any **Keep allowing this tool for this task** given to its sessions, and the last session remembered per folder (so a new message in that folder does not continue a deleted session);
+  - the files attached to its requests, only when they are inside the `uploads` folder and no other record uses them;
+  - in the browser: the conversation's draft, its unsent attachment list, its read marks and the remembered last conversation, in the windows open at the time.
+- **What stays**: the session files each CLI keeps in its own folder (you can still open the session in a terminal or the CLI's app, but it does not come back to the window's list), the file versions and file journal of the work record (**Timeline per project**), snapshots, the usage records (the totals in 📊 Usage), the daily digests, the merge notes (`merge-log.jsonl`) and the backups. Opening a version made by a deleted conversation in the work record shows **💬 (deleted conversation)** instead of **💬 Combined record of this conversation** ([Work record](version-control.md#36-timeline-per-project-and-version-details)).
+- **When it is refused**: in these cases the server does not delete and shows the reason in a notice:
+  - the conversation has a turn running or waiting in the queue;
+  - an approval card is waiting for your answer;
+  - a debate in this conversation, or a team run it takes part in, is going on;
+  - an automatic review is about to start, or other work for this conversation such as a restore or a summary is under way;
+  - a ⏰ schedule uses this conversation with **Continue the same conversation**, or a 🤝 team has it as a member. Remove that schedule or team, or point it at another conversation, first.
+- **Keep in mind**:
+  - It cannot be undone. The backup points made before the delete still hold it, until the backup retention rules delete those points ([Automatic backup and restore](backup.md#11-things-to-know)).
+  - Forks stay (a fork is a conversation of its own).
+  - If you go on with the same session in a terminal or an app after the delete, it shows up in the list as a new conversation that holds only the new records. The records up to the time of the delete do not come back.
+  - While the clean-up runs (usually a moment), a server restart is refused. If the clean-up is cut short (the server stops, say), it is finished at the next start. In between, the deleted conversation's records stay hidden.
+  - Long bodies (such as long tool outputs) that are in the work record DB's shared content store stay. Other versions or turns can share the same content, so it is not deleted, and there is no clean-up yet for content nothing uses.
+  - Records the hooks wrote to the working folder's `.agents/handoff.jsonl` while the shared record could not be written (the NAS was cut off) are not deleted. If they are moved into the shared record later, those up to the time of the delete stay hidden.
+  - A draft of the conversation left in a window that was not open at the time (another browser or device) stays in that browser.
+  - Models cannot delete conversations. Neither the `settings` tool nor the conversation tools offer it. An Auto turn can still call the server API directly with a command, so that path is not closed ([What you can hand to the agents](agent-settings.md#part-4-limits-and-cautions)).
 
 ---
 
@@ -390,7 +424,7 @@ At the right of a record card's head are **⧉** (copy content) and **⋯** (thi
 |---|---|---|
 | **Select this conversation** | All cards | Selects the conversation this card belongs to. |
 | **Ask Claude to review**, **Ask Codex to review**, **Ask Antigravity to review** | Answer cards (except the model's own) | Quotes that answer and sends a "review this" request to that model as a new turn in the same conversation. The permission is the composer's value. |
-| **Copy resume command** | All cards | Copies a command that continues that session. For Codex it is `codex exec resume <ID> "Continue from where you left off"`, for Antigravity `agy --conversation <ID>`, and for Claude the sentence "Continue Claude session <ID> from where it left off". |
+| **Copy session ID** | All cards | Copies only a reference to that card's session: `Claude session <ID>` (for Codex `Codex session <ID>`, for Antigravity `Antigravity session <ID>`). No command and no sentence after it. Paste it into another conversation's input box or give it to another model to point at "this session". The window's tools find a conversation from the full ID of any of its sessions ([Internal tools the models use](agent-tools.md#how-the-tools-are-attached-and-common-rules)). To continue the session in a terminal, use **In terminal**. |
 | **In terminal** | Answer cards | Opens that session again in a terminal ([section 12](#12-opening-in-other-apps)). |
 | **Changed files** | Answer cards | Shows below the card the file changes recorded within 2 minutes before and after that turn. Click a file name for its diff. Only turns sent from this window are recorded. |
 | **⏪ Revert** | Answer cards | Returns the folder to the snapshot from before that turn started ([section 9](#9-snapshots-and-reverting)). |
@@ -652,9 +686,11 @@ The following features have a route on the server but no button in the chat wind
 
 ## Code references
 
-- `web/chat.html` (composer, conversation list, banner and conversation menu, turn cards, progress cards, all panels, approval cards, shortcuts, drafts and history, new version reload)
-- `web/chat-ui.js` (theme, helper session list and work log window, copy)
+- `web/chat.html` (composer, conversation list, banner and conversation menu, turn cards, progress cards, all panels, approval cards, shortcuts, drafts and history, new version reload, copy session ID `sessionRef`, deleting a conversation `deleteConv` and `dropConv`)
+- `web/chat-ui.js` (theme, helper session list and work log panel `childSessionList`, `showChildLog`, `childStep`, copy)
 - `web/chat-ui.css` (narrow screen layout: 1180, 900 and 640 px, touch screens)
-- `src/server/live-view.js` (all routes: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `prepareCross`, `maybeStartFresh`, `maybeAutoReview`, `maybeAutoName`, `summarize`, `runSchedule`, `runDigest`, `tickSchedules`, `blockedBy`, `preemptJob`, `openElsewhere`, `handOffToClaudeApp`, `restartBlocker`, `busyReason`, and `send`, `delegate` and `note` under `/api/agent/*`)
+- `src/server/live-view.js` (all routes: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `prepareCross`, `maybeStartFresh`, `maybeAutoReview`, `maybeAutoName`, `summarize`, `runSchedule`, `runDigest`, `tickSchedules`, `blockedBy`, `preemptJob`, `openElsewhere`, `handOffToClaudeApp`, `restartBlocker`, `busyReason`, `deleteConversation` and `purgeDeleted`, and `send`, `delegate` and `note` under `/api/agent/*`)
+- `src/server/conversation-delete.js` (rewriting record files safely when deleting, finding attachment paths)
+- `src/server/codex-child-sessions.js` (reading the helper session list and work logs)
 - `src/server/agent-messages.js` (questions and answers between running turns, 20-minute limit)
 - `src/server/agent-settings.js` (list of settings keys)

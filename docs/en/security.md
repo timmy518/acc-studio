@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/security.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 A window opened on this PC opens without signing in; other devices must sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan` and `--proxy` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing.
 
@@ -218,7 +218,7 @@ The sign-in password does not go into the vault (the hash method uses `login-aut
 
 ## Model turns running on the same PC
 
-Model turns run on this PC, so they can call the server API through `127.0.0.1`, and those requests pass without signing in. This means a turn under the **Auto** permission could call the settings API with a command, or change the sign-in password with the vault command. What each permission blocks is in [permissions.md](permissions.md).
+Model turns run on this PC, so they can call the server API through `127.0.0.1`, and those requests pass without signing in. This means a turn under the **Auto** permission could call the settings API with a command, delete a conversation (`/api/delete`), or change the sign-in password with the vault command. What each permission blocks is in [permissions.md](permissions.md).
 
 ## Files you must not commit
 

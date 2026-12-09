@@ -194,6 +194,13 @@ test('쿠폰이 없으면 그대로', () => {
       schedule: { name: '아침 테스트 점검', text: 'npm test를 돌리고 실패한 테스트가 있으면 원인을 요약해 줘.' }, digest: '일일 다이제스트',
       team: { name: '구현과 검토', a: { name: '구현', prompt: '요청을 구현한다' }, b: { name: '검토', prompt: '바뀐 부분을 검토한다' } },
       search: '메모',
+      // the helper sessions Codex starts by itself in 「README 설치 안내」 (capture.js writeHelpers; b is started by a)
+      helpers: {
+        a: { name: '설치절-검토', task: 'README의 설치 절이 package.json의 스크립트와 맞는지 확인하라. 고치지 말고 다른 점만 보고하라.', say: 'package.json과 README.md를 먼저 읽겠습니다.',
+          reply: '시험-실행 결과: 테스트 12개 통과, 실패 없음.', final: '설치 절의 명령은 package.json과 맞습니다. Node 24 이상이 필요하다는 문장만 빠져 있습니다.' },
+        b: { name: '시험-실행', task: 'npm test를 돌리고 결과만 알려라.', final: '테스트 12개 통과, 실패 없음.' },
+        c: { name: '예제-확인', task: 'README의 실행 예제를 그대로 따라 해 보고 틀린 곳을 고쳐라.', say: '예제 명령을 차례로 실행합니다.', final: '예제의 테스트 명령을 npm test로 고쳤습니다.' }
+      },
       // pieces of the demo conversations the shots look for (a card that contains this text)
       m: {
         fixUser: '수량을 반영', fixReq: '원인을 찾아서', fixAnswer: '원인은', couponReq: '할인 쿠폰 계산에도',
@@ -391,6 +398,12 @@ test('no coupon leaves the total as it is', () => {
       schedule: { name: 'Morning test check', text: 'Run npm test and, if any test fails, sum up why.' }, digest: 'Daily digest',
       team: { name: 'Build and review', a: { name: 'Build', prompt: 'Implement the request' }, b: { name: 'Review', prompt: 'Review what changed' } },
       search: 'notes',
+      helpers: {
+        a: { name: 'install-review', task: 'Check that the README install section matches the scripts in package.json. Do not fix anything; report only what differs.', say: 'Reading package.json and README.md first.',
+          reply: 'test-runner result: 12 tests passed, none failed.', final: 'The install commands match package.json. Only the sentence that Node 24 or later is required is missing.' },
+        b: { name: 'test-runner', task: 'Run npm test and report only the result.', final: '12 tests passed, none failed.' },
+        c: { name: 'example-check', task: 'Follow the run examples in the README as written and fix what is wrong.', say: 'Running the example commands one by one.', final: 'Changed the example test command to npm test.' }
+      },
       m: {
         fixUser: 'account for quantity', fixReq: 'find the cause', fixAnswer: 'The cause was', couponReq: 'discount coupon calculation',
         coverage: 'coverage', coverageThink: 'coverage command', deploy: 'staging server', rounding: 'round amounts', rounding2: 'whole won',

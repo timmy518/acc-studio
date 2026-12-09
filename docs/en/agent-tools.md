@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -61,7 +61,7 @@ All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js
 
 - Each time a turn starts, the server launches `agentchat-mcp.js` for that turn alone and passes the turn ID (`AGENT_CHAT_JOB`) and the server port (`AGENT_CHAT_PORT`) as environment variables. Every tool is a thin passage to this PC's server at `/api/agent/*` (branches use `/api/work-branch`). The server uses the turn ID to know "which model in which conversation is calling". The arguments added for each CLI are in [MCP server setup](mcp.md).
 - The conditional tools are turned on by environment variables the server passes. `settings` is listed when `AGENT_CHAT_SETTINGS=1`, `turn_context` when `AGENT_CHAT_TURN_CONTEXT=1`, `work_branch` when `WORK_BRANCH_KEY` is set, `context_index` when `WORK_CONTEXT_INDEX=1`, and `work_version` when `WORK_CAP` is set.
-- The `conversation` argument, which points to a conversation, takes a conversation name, a role name, or a conversation ID (6 or more leading characters). If the name matches exactly one conversation, or a partial name matches only one, that conversation is chosen. If several match, the tool returns the candidates (name, first 8 characters of the ID, role, folder) and asks for the ID instead. Hidden conversations do not appear in `list_conversations` (except your own).
+- The `conversation` argument, which points to a conversation, takes a conversation name, a role name, a conversation ID (6 or more leading characters), or the full ID of any session of that conversation. When the user pastes the text **Copy session ID** in a card's **⋯** menu copies (`Claude session <id>` and the like), the model finds the conversation by that ID. The search covers the same latest 200 conversations as the list. If the name matches exactly one conversation, or a partial name matches only one, that conversation is chosen. If several match, the tool returns the candidates (name, first 8 characters of the ID, role, folder) and asks for the ID instead. Hidden conversations do not appear in `list_conversations` (except your own). A conversation the user deleted cannot be found by any tool, and there is no tool for a model to delete a conversation.
 - Passing your own conversation to `send_to_conversation`, `leave_note` or `stop_conversation` is refused, with two exceptions. When another model is in the same conversation, `send_to_conversation` can send to that model by setting `agent`; and in a conversation several models share, `leave_note` can leave a note in your own conversation.
 - Results come back as JSON text. On failure, `error` holds a reason in Korean, worded so the model passes it on to the user as is.
 

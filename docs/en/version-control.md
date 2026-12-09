@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/version-control.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 For every turn sent from the chat window, ACC Studio keeps the request, the prompt actually sent to the model, the steps (the input and output of each tool call), the answer, and the before/after contents of files together as one unit. This document calls that unit a "version", and the collection of versions the "work record". It runs separately from git and works even when the folder has no git repository. This document explains, in order, what is recorded and when, what you find where on the `/versions` screen, how to work again from a past point, and what you cannot see.
 
@@ -318,7 +318,7 @@ Clicking **Timeline per project** at the top left, or coming in through **Open v
 
 **Right version details** (top to bottom)
 
-1. Banner: the folder name and full path, **💬 Combined record of this conversation** (goes to that conversation's combined record), **＋ Register this folder as a project (local only)** for unregistered folders, and **Open parent work** if there is a parent version.
+1. Banner: the folder name and full path, **💬 Combined record of this conversation** (goes to that conversation's combined record; if that conversation was deleted, **💬 (deleted conversation)** appears instead, not a link, with the tooltip **The conversation that made this version was deleted**. Deleting a conversation keeps the versions and file contents it made in this view; it only leaves the **Combined record per conversation** list), **＋ Register this folder as a project (local only)** for unregistered folders, and **Open parent work** if there is a parent version.
 2. The **User → <model>** card: the original request and the time it was sent.
 3. The model card: status (green **Succeeded**, red **Failed or stopped**), end time, **Run history (n)**, answer, error.
    - **Run history** is the event list of a tracked-folder turn. It shows, with times: **Work started**, **Session linked**, **Run environment** (the model and tool list the CLI reported), **Approval request**, **Approval response**, **Run note**, **Same folder used at once**, **Extra context forwarded**, tool steps, **Tool result · <state> · Exit code n** (first 4,000 characters of the body; beyond that, **(only part of the output saved)**), and **<model> edit tools finished · <file>**.

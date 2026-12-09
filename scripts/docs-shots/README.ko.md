@@ -28,7 +28,7 @@ node scripts/docs-shots/capture.js --both-themes --only …   표시와 관계�
 ```
 
 - 출력: 그림마다 `docs/images/<언어>/dark/<이름>.png`, 표시한 그림은 `docs/images/<언어>/light/<이름>.png`도, 언어마다 `docs/images/<언어>/catalog.md` 하나. 그림 목록은 매번 `shots.js`(한국어)와 `shots.en.js`(영어)에서 다시 씁니다.
-- 걸리는 시간: 이 PC에서 언어마다 약 9분이고, 언어마다 다크 87장과 표시한 그림의 라이트입니다. 옵션 없이 돌리면 한국어를 끝낸 뒤 영어를 찍습니다.
+- 걸리는 시간: 이 PC에서 언어마다 약 9분이고, 언어마다 다크 90장과 표시한 그림의 라이트입니다. 옵션 없이 돌리면 한국어를 끝낸 뒤 영어를 찍습니다.
 - `--only` 없이 돌리면 `shots.js`에 더는 없는 그림 파일을 그 언어의 폴더에서 지웁니다.
 - 표시를 뗀 그림을 찍으면 그 그림의 라이트 파일을 지웁니다. `--both-themes`로 찍으면 아무것도 지우지 않으므로, 표시 없는 그림의 라이트 파일은 쓰이지 않는 파일로 남고 지울 때까지 `npm run docs:check`가 알립니다.
 - `--reuse`는 띄워 둔 서버와 같은 언어로만 찍습니다(`--lang`을 다르게 주면 거절합니다). 해시 비밀번호 그림(`server: 'hash'`)은 서버를 다시 띄워야 해서 `--reuse`로는 찍을 수 없습니다.
@@ -45,6 +45,7 @@ node scripts/docs-shots/capture.js --both-themes --only …   표시와 관계�
 3. `demo-server.js`로 서버(`src/server/live-view.js`)를 포트 47881에 띄웁니다. 이 래퍼는 컴퓨터 이름을 `DEMO-PC`로, 계정 이름을 `demo`로, 네트워크 주소를 `192.0.2.20`으로 바꿉니다. 또 `AGENTCHAT_PROJECTS_SEED`를 없는 파일로 정해, 이 PC의 `projects.local.json`이 있어도 시연 서버의 등록부에 들어가지 않게 합니다. 서버의 환경변수도 꼭 필요한 것만 남기고 홈 폴더를 `W:\_demo\home`으로 돌립니다(이 PC의 Claude·Codex 세션 목록을 가져오지 않게).
 4. `capture.js`의 `seed()`가 서버 API로 시연 대화를 만듭니다: Claude 버그 수정·쿠폰 테스트·Codex에게 위임, 세 모델에 함께 보낸 질문과 알림, Codex README 수정과 Claude 자동 검토, Antigravity 의존성 점검, 실패한 Codex 턴, 고정한 대화, 숨긴 대화, 등록하지 않은 폴더(`W:\shop-docs`)의 대화(긴 명령 출력, 다른 대화에 남긴 알림), 고정 지시문, 예약, 팀, 프로젝트 묶음.
    모델의 행동은 `world.js`의 시나리오대로 `demo-cli.js`(가짜 claude/codex/agy)가 흉내 냅니다. 파일 수정·명령 출력·승인 요청·설정 변경·위임·알림이 실제 서버 경로로 들어갑니다.
+   보조 세션 그림(`chat-child-sessions`, `chat-child-log`)의 자료는 `seed()`가 아니라 찍기 직전에 만듭니다. 준비 단계 `{ helpers: 'readme' }`가 「README 설치 안내」의 Codex 세션 아래에 보조 세션 세 개의 Codex 세션 파일(rollout)을 `W:\_demo\home\.codex\sessions`에 쓰고, `{ helpers: null }`이 찍은 뒤 지웁니다(이름과 글은 `world.js`의 `D.helpers`). 그래서 다른 그림에는 보조 세션이 나오지 않습니다.
 5. 헤드리스 Edge를 DevTools 프로토콜(CDP)로 몰아 `shots.js`의 그림을 차례로 찍습니다. 그림마다 브라우저 저장소를 비운 깨끗한 페이지에서 준비 단계를 한 번 거친 뒤, 다크 테마로 찍습니다. 표시한 그림은 라이트 테마로 먼저 찍고 테마만 다크로 바꿔 같은 상태를 한 번 더 찍으며, 두 테마 사이에 잘라 낼 영역이 움직이면 경고합니다.
 6. 승인 카드·실행 중 카드처럼 「지금 진행 중」이어야 하는 그림(`live: true`)은 뒤쪽에 찍고, 그때 기다리는 턴을 띄웁니다.
 7. `server: 'hash'`인 그림(해시 비밀번호 로그인)은 맨 끝에 찍습니다. 그 전에 시연 비밀번호를 해시(`login-auth.json`)로 저장하고 서버를 한 번 다시 띄웁니다.

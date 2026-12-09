@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/projects.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 Two different things in this program are called a "project". One is a **project** that groups several folders (set per conversation). The other is a **work-record registered folder**, a folder the work record watches on every turn (this is where the auto-push setting lives). This document explains where you create and change each of them, what changes once a folder is registered, the conditions and commit format of GitHub auto-push, and what a first-time user should know.
 

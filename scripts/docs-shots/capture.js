@@ -14,7 +14,7 @@
 //   node scripts/docs-shots/capture.js --both-themes --only a  take these shots in light and dark whatever their marking (ad hoc:
 //                                                      a light picture of an unmarked shot is unused, and docs:check reports it)
 // See README.md beside this file.
-const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http'), crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const { world } = require('./world');
 const { launch } = require('./cdp');
@@ -279,6 +279,47 @@ async function switchToHash(st) {
   hashMode = true;
 }
 
+// ---------- helper sessions (the sessions Codex starts by itself inside a conversation) ----------
+// The server lists them from Codex's own rollout files (<home>\.codex\sessions\**\rollout-*.jsonl, codex-child-sessions.js): a
+// file whose first line is session_meta with source.subagent.thread_spawn = { parent_thread_id, agent_path } is a helper of the
+// session parent_thread_id, and its later lines are the work log. The helper shots write such files for the Codex session of a
+// demo conversation just before they are taken ({ helpers: 'readme' }) and remove them afterwards ({ helpers: null }), so that no
+// other picture shows them. The names and texts are the run language's (world.js D.helpers).
+let STATE = null; // the demo state folder of the current run (W:\_demo)
+let helperFiles = [];
+function writeHelpers(key) {
+  removeHelpers();
+  const parent = C[key], H = W.D.helpers;
+  if (!parent || !STATE) { log('  ! helpers: no conversation', key); return; }
+  const dir = path.join(STATE, 'home', '.codex', 'sessions', '2026', '12', '10');
+  fs.mkdirSync(dir, { recursive: true });
+  let t = Date.now() - 40 * 60e3;
+  const ts = () => new Date(t += 23000).toISOString();
+  const meta = (id, from, name) => ({ type: 'session_meta', timestamp: ts(), payload: { id, cwd: PROJECT, originator: 'codex_cli', parent_thread_id: from, source: { subagent: { thread_spawn: { parent_thread_id: from, agent_path: '/root/' + name } } } } });
+  const ev = (type, extra) => ({ type: 'event_msg', timestamp: ts(), payload: { type, ...extra } });
+  const say = (text, phase = 'commentary') => ({ type: 'response_item', timestamp: ts(), payload: { type: 'message', role: 'assistant', phase, content: [{ type: 'output_text', text }] } });
+  const cmd = (exit, parsed) => ev('item_completed', { item: { type: 'CommandExecution', exit_code: exit, parsed_cmd: parsed } });
+  const call = name => ({ type: 'response_item', timestamp: ts(), payload: { type: 'function_call', name } });
+  const msg = (kind, text) => ({ type: 'response_item', timestamp: ts(), payload: { type: 'agent_message', content: [{ type: 'input_text', text: `Message Type: ${kind}\nFrom: /root\nPayload:\n${text}` }] } });
+  const a = crypto.randomUUID(), b = crypto.randomUUID(), c = crypto.randomUUID();
+  const files = [
+    [c, [meta(c, parent, H.c.name), ev('task_started'), msg('NEW_TASK', H.c.task), say(H.c.say), cmd(0, [{ type: 'unknown', name: 'npm install' }]), cmd(0, [{ type: 'unknown', name: 'npm test' }]),
+      ev('item_completed', { item: { type: 'FileChange', status: 'completed', changes: { 'README.md': {} } } }), say(H.c.final, 'final_answer'), ev('task_complete')]],
+    [b, [meta(b, a, H.b.name), ev('task_started'), msg('NEW_TASK', H.b.task), cmd(0, [{ type: 'unknown', name: 'npm test' }]), say(H.b.final, 'final_answer'), ev('task_complete')]],
+    [a, [meta(a, parent, H.a.name), ev('task_started'), msg('NEW_TASK', H.a.task), say(H.a.say), call('shell'),
+      cmd(0, [{ type: 'read', path: 'package.json' }, { type: 'read', path: 'README.md' }]), cmd(1, [{ type: 'unknown', name: 'npm run lint' }]),
+      msg('MESSAGE', H.a.reply), cmd(0, [{ type: 'search', name: 'rg "node" README.md' }]), say(H.a.final, 'final_answer'), ev('task_complete')]]
+  ];
+  // the list shows the newest file first: a (with b under it), then c
+  files.forEach(([id, rows], i) => {
+    const f = path.join(dir, `rollout-2026-12-10T09-0${i}-00-${id}.jsonl`);
+    fs.writeFileSync(f, rows.map(r => JSON.stringify(r)).join('\n') + '\n');
+    const at = new Date(Date.now() - (3 - i) * 60e3); fs.utimesSync(f, at, at);
+    helperFiles.push(f);
+  });
+}
+function removeHelpers() { for (const f of helperFiles) { try { fs.unlinkSync(f); } catch (e) { /* gone */ } } helperFiles = []; }
+
 // ---------- shooting ----------
 function resolveUrl(u) { return BASE + String(u).replace(/@([a-z]+)/g, (m, k) => encodeURIComponent(C[k] || '')); }
 const OVERLAY = `(marks) => {
@@ -325,6 +366,7 @@ async function runPrep(page, steps) {
       if (!ok && !s.optional) log('  ! prep click found nothing:', s.click, what(s));
     } else if (s.eval) { const r = await page.evaluate(s.eval); if (r !== undefined) dbg('eval →', String(r).slice(0, 600)); }
     else if (s.post) await post(s.post, s.body || {});
+    else if ('helpers' in s) { if (s.helpers) writeHelpers(s.helpers); else removeHelpers(); }
     else if (s.files) { // put files into an <input type=file> as if they were picked
       const doc = await page.send('DOM.getDocument', { depth: 0 });
       const q = await page.send('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: s.files.sel });
@@ -516,7 +558,7 @@ async function shootAll(st) {
 }
 function resetRun() {
   events.length = 0; for (const k of Object.keys(C)) delete C[k];
-  live = { started: false, ids: [] }; hashMode = false; PROJECT = null;
+  live = { started: false, ids: [] }; hashMode = false; PROJECT = null; STATE = null; helperFiles = [];
 }
 async function runLang(lang) {
   resetRun();
@@ -524,6 +566,7 @@ async function runLang(lang) {
   log(`==== ${lang}: ${lang === 'en' ? 'English' : 'Korean'} window and demo ====`);
   setupDrive();
   const st = path.join(DRIVE + '\\', '_demo');
+  STATE = st;
   PROJECT = path.join(DRIVE + '\\', 'shop-cart');
   log('demo drive', DRIVE, '→', ROOT);
   writeDemoFiles(st, PROJECT);
@@ -550,7 +593,7 @@ async function main() {
     const lang = saved.lang || 'ko';
     if (LANG_ARG && LANG_ARG !== 'all' && LANG_ARG !== lang) throw Error(`--reuse: the running demo server is in ${lang}, not ${LANG_ARG}`);
     resetRun(); useLang(lang);
-    PROJECT = saved.project; Object.assign(C, saved.C);
+    PROJECT = saved.project; Object.assign(C, saved.C); STATE = st;
     listen(); await sleep(300);
     results.push({ lang, ...(await shootAll(st)) });
     writeCatalog(lang);

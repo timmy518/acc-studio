@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/README.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 These are the 18 detailed docs of ACC Studio. The Korean edition with the same content and structure is in the [Korean detailed docs](../ko/README.md) under the same file names. To go back to the top-level README, open the [English README](../../README.md) or the [Korean README](../../README.ko.md). The list of screenshots used in the docs is in the [screenshot list](../images/en/catalog.md) (screenshots are in the dark theme; the few used where the docs explain the theme also come in light).
 

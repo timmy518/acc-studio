@@ -4,6 +4,27 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.2.0 — 2026-12-10
+
+### Added
+
+- **Deleting a conversation.** A conversation row's **⋮** menu and **Conversation ▾** now end with **🗑 Delete conversation**. After a confirmation dialog with a red **Delete**, it removes what this window keeps of the conversation: the requests, answers and notes in the shared record (including the older record files split off from it), the **Changed files** record, the steps, the turn records in the work record DB, the per-conversation state such as name, pin, hide, role and project assignment, and attached files no other record uses. Each CLI's session files, the projects' file version history, the usage records, the daily digests and the backups stay. It is refused, with the reason, while the conversation has a turn running or waiting, an approval card waiting for an answer, a debate or a team run, or while a schedule or a team uses it. Models have no tool to delete a conversation. Details are in [Features 3.11](docs/en/features.md#311-deleting-a-conversation).
+
+### Changed behaviour
+
+- **Copy resume command is now Copy session ID.** In a card's **⋯** menu it now copies only `Claude session <ID>` (the same form for Codex and Antigravity), with no CLI command and no sentence after it. Use it to point another conversation or another model at that session. The window's tools find a conversation from the full ID of any of its sessions. To continue the session in a terminal, use **In terminal**.
+- **Helper sessions look like the window's other lists and panels.** The sessions Codex starts by itself unfold one per row under **▶ n helper sessions** below the conversation row (a session started by a helper session is indented), and clicking a name opens its work log in the panel on the right instead of a dialog. The log shows one step per row with its time, like the **Steps** of an answer card, and reads again every 5 seconds while it is open.
+
+### Documentation
+
+- The documentation shows each screen as one picture in the dark theme. Only the pictures used where the docs explain the theme (such as "Phone width and the dark theme" in the screen guide) stay as a light and dark pair.
+- The rule that every push changing behaviour, screens, settings or tools carries the matching change to the README, the detailed docs and the affected screenshots, in both languages and in the same push, is now written in [AGENTS.md](AGENTS.md) and the README. It holds without the owner having to ask.
+- The detailed docs and screenshots were brought up to the features above (the delete conversation dialog, the helper session list and work log panel, a row's ⋮ menu, **Conversation ▾**, a card's ⋯ menu).
+
+### Fixed
+
+<!-- filled in after merging the other work branch -->
+
 ## 1.1.0 — 2026-12-09
 
 ### Check these yourself

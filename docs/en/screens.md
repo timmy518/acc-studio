@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/screens.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
 This document shows, with screenshots and numbers, where everything is on each screen. Detailed usage is in the documents linked from each area.
@@ -125,7 +125,19 @@ When you turn on **Hidden conversations**, the conversations you hid from the li
   <img src="../images/en/dark/chat-conv-menu.png" alt="The ⋮ menu of a conversation row" width="405">
 </p>
 
-When you hover over a row, ✏️ (rename), 📌 (pin), 🗄 (hide) and ⋮ appear at its bottom right. On the selected conversation's row these buttons are always visible. ⋮ holds **📋 Work history of this conversation**, **🔀 Changes per turn (diff)**, rename, pin and hide.
+When you hover over a row, ✏️ (rename), 📌 (pin), 🗄 (hide) and ⋮ appear at its bottom right. On the selected conversation's row these buttons are always visible. ⋮ holds **📋 Work history of this conversation**, **🔀 Changes per turn (diff)**, rename, pin and hide, and at the very end, below a line, a red **🗑 Delete conversation** (it opens a [confirmation dialog](#confirmation-and-text-input-dialogs); what goes and what stays is in [features.md](features.md#311-deleting-a-conversation)).
+
+<p align="center">
+  <img src="../images/en/dark/chat-child-sessions.png" alt="Helper sessions: &quot;3 helper sessions&quot; unfolded under a conversation row" width="295">
+</p>
+
+If Codex started sessions of its own in this conversation (helper sessions), a line **▶ n helper sessions** is added below the conversation row. Click it to unfold one row per helper session; a session started by a helper session is indented one step. Click a name to open that session's work log in the panel on the right; its row is then marked like a chosen conversation. Reloading the page folds the list again.
+
+<p align="center">
+  <img src="../images/en/dark/chat-child-log.png" alt="Helper session work log panel" width="464">
+</p>
+
+The work log panel: **(name) · Work log** and **Close** at the top, **Helper session of (conversation name)** below. The step rows look like the steps of an answer card, each with its time (a failed command has a red ✕). Click a row to unfold it. At the bottom are **N work records** and **Refresh** (**Show next records** when more records are left to read). While the panel is open it reads new records every 5 seconds; closing it or opening another panel stops that. Details are in [features.md](features.md#31-conversation-list).
 
 ### The selected conversation's bar and Conversation ▾
 
@@ -142,7 +154,7 @@ When you select a conversation, this bar sits at the very top of the conversatio
   <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾" width="100%">
 </p>
 
-What is in **Conversation ▾**: rename, 📋 work history, pin, hide, export (.md), summarize, 📸 Snapshots, review settings, 🔀 Fork, 📨 Forward, 🎭 Role, 🗂 Projects, and under **Open elsewhere**: **Claude in terminal**, **Codex in terminal**, **Antigravity in terminal**, **Hand over to Claude app** (or **Open in Claude app**) and **Open in Codex app**. Only the items for the models in the conversation are shown. At phone width the 🔍 Auto review choice also moves into this menu.
+What is in **Conversation ▾**: rename, 📋 work history, pin, hide, export (.md), summarize, 📸 Snapshots, review settings, 🔀 Fork, 📨 Forward, 🎭 Role, 🗂 Projects, and under **Open elsewhere**: **Claude in terminal**, **Codex in terminal**, **Antigravity in terminal**, **Hand over to Claude app** (or **Open in Claude app**) and **Open in Codex app**, and at the bottom, below a line, a red **🗑 Delete conversation**. Only the items for the models in the conversation are shown. At phone width the 🔍 Auto review choice also moves into this menu. The menu opens to at most 72% of the screen height (560 px at most) and scrolls inside when it is longer. In the two-model conversation above you have to scroll down to see **🗑 Delete conversation** (the picture was taken with this limit lifted to show every item).
 What each item does is described in [features.md](features.md).
 
 ### Composer
@@ -217,7 +229,7 @@ The card on the right. At its top are the sender → receiving model and the tim
   <img src="../images/en/dark/chat-card-answer-menu.png" alt="Answer card and the ⋯ menu" width="100%">
 </p>
 
-The ⋯ menu of an answer card holds **Ask (another model) to review**, **Copy resume command**, **In terminal**, **Changed files**, **⏪ Revert**, **🔀 Fork here**, **📨 To another conversation**, **🔁 Reuse the same request** and **📋 Work history** (a request card has **✏️ Put back in the input box**). In the all view with no conversation selected, **Select this conversation** also appears. Long answers are folded, and **Show all** expands them.
+The ⋯ menu of an answer card holds **Ask (another model) to review**, **Copy session ID** (copies only a reference to the session, in the form `Claude session <ID>`), **In terminal**, **Changed files**, **⏪ Revert**, **🔀 Fork here**, **📨 To another conversation**, **🔁 Reuse the same request** and **📋 Work history** (a request card has **✏️ Put back in the input box**). In the all view with no conversation selected, **Select this conversation** also appears. Long answers are folded, and **Show all** expands them.
 
 **Steps**
 
@@ -341,6 +353,7 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 | Auto review settings | **Conversation ▾** → **Review settings** | Review permission, models and prompt | [features.md](features.md) |
 | 📨 Forward to another conversation | 📨 button, the answer's ⋯ menu, **Conversation ▾** → **📨 Forward** | Sends content and an instruction to another conversation as a new turn | [features.md](features.md) |
 | 🎭 Role | **Conversation ▾** → **🎭 Role** | The conversation's role name and role instructions | [features.md](features.md) |
+| Helper session work log | A helper session's name below a conversation row | The work steps of a Codex helper session, read again every 5 seconds | [features.md](features.md#31-conversation-list) |
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings" width="464">
@@ -443,6 +456,12 @@ Auto review settings: **Review permission** (read-only by default), model and ef
 </p>
 
 Before things that are a hassle to undo, such as setting a conversation's project, registering a folder or deleting a project, a dialog asks once more. Press **Cancel** or **Continue**. Esc cancels and Enter continues.
+
+<p align="center">
+  <img src="../images/en/dark/chat-dialog-delete.png" alt="Delete conversation dialog" width="480">
+</p>
+
+The dialog of **🗑 Delete conversation** says what goes and what stays, and its **Delete** button is red. In this dialog the focus starts on **Cancel**, so Enter and Esc cancel. Enter deletes only after you move the focus to **Delete**.
 
 <p align="center">
   <img src="../images/en/dark/chat-dialog-text.png" alt="Text input dialog" width="480">
@@ -603,7 +622,7 @@ Address `/versions?view=versions`. A view that lists **only the turns that chang
 </p>
 
 1. **Turn list**: request, model, project (**· auto** marks an unregistered folder), **N files**, result, time. Above it are **Search requests, projects and changed files**, the model filter and the project filter, and past 200 entries **Show earlier records** appears.
-2. **Working folder row**: folder name and path, **💬 Combined record of this conversation**, **＋ Register this folder as a project (local only)** for an unregistered folder, and **Open parent work** if there is an earlier turn.
+2. **Working folder row**: folder name and path, **💬 Combined record of this conversation** (**💬 (deleted conversation)**, not a link, if that conversation was deleted), **＋ Register this folder as a project (local only)** for an unregistered folder, and **Open parent work** if there is an earlier turn.
 3. **Request card**: this turn's request.
 4. **Result card**: result, finish time, **Run history (N)**, answer, error. If several jobs overlapped in the same folder, a note says so.
 5. **Code changes**: the same code comparison as in the [changes diff](#what-you-see-inside-a-turn-card) above.
@@ -746,7 +765,8 @@ A project row with auto-push turned on and public repository pushes allowed. It 
 ## Source code
 
 - `web/chat.html`: the whole chat window (top bar, conversation list, the selected conversation's bar `updateBanner`·`bannerMenu`, cards `card`·`tidyCard`·`liveCard`, steps `stepsHead`·`stepRow`, approval cards `approvalCard`, panels, `askBox`)
-- `web/chat-ui.css`: rows that fold at phone width (`#composer:not(.open) .copt`)
+- `web/chat-ui.css`: rows that fold at phone width (`#composer:not(.open) .copt`), the menu height limit (`.menu`)
+- `web/chat-ui.js`: helper session list and work log panel (`childSessionList`, `showChildLog`, `childStep`)
 - `src/server/live-view.js`: access rules per address (`authed`, `isLoopback`, `workRemoteOk`, `backupAdminOk`), login screen `LOGIN_PAGE`, approval requests `/api/approval/ask`·`approvalAsk`, settings change and branch merge cards
 - `src/server/chat-page.js`: chat window title
 - `web/versions.html`: work record (combined record per conversation `conversationHistory`, steps `renderSteps`·`paintTerm`, timeline `load`·`show`, run history `timeline`)

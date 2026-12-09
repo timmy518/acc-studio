@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-09 · v1.1.0
+> As of 2026-12-10 · v1.2.0
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -255,7 +255,7 @@ Automatic backup runs outside this sequence. The moment a successful turn's resu
 One **conversation** on screen groups several CLI **sessions**. Each vendor's CLI numbers its own sessions, so if Claude and Codex take turns answering in one conversation, there are at least two sessions.
 
 - The grouping is in `links` in `webchat-sessions.json`, in the form "session → the conversation's first session (root)". The root session's ID is the conversation ID.
-- The conversation list is built by combining the sessions that appear in the shared record (`handoff.jsonl`) with each CLI's session files, then grouping those with the same root. That is why sessions created outside the window also appear in the list. Codex sub-agent sessions are attached under their parent conversation.
+- The conversation list is built by combining the sessions that appear in the shared record (`handoff.jsonl`) with each CLI's session files, then grouping those with the same root. That is why sessions created outside the window also appear in the list. Sub-agent sessions Codex starts by itself (helper sessions) do not become conversations of their own; they fold under the parent conversation's row. The server recognizes a helper session by `source.subagent.thread_spawn` (the parent session id and a name) in the first line of the Codex session file, and the screen reads its work log 80 records at a time from `/api/child-session-log`.
 
 **Sending to the same model again.** When you pick a conversation and send, the server continues the session this model last used in that conversation (Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). The CLI holds the whole earlier conversation in its own session, so the server does not resend the conversation history. However, if another model answered after this model's last answer, only that part is added as `[그 사이 이 대화에서 오간 내용]` ("what was exchanged in this conversation in the meantime").
 
@@ -273,6 +273,15 @@ One **conversation** on screen groups several CLI **sessions**. Each vendor's CL
 **Claude sessions that may be open in an app.** When continuing a Claude session the window did not create (one started in the desktop app or a terminal), the server always adds `--fork-session` and takes it over as a new forked session. This keeps two programs from writing to the original session file at the same time. The new forked session is recorded as a session created by the window, so from the next turn on it is continued as is. Codex and Antigravity sessions get no such treatment.
 
 **When a long session is replaced by a new one.** If the last model call of the session about to be continued actually had a context over the threshold (200,000 tokens by default, setting `contextResetTokens`, 0 turns it off), that session is not continued (`maybeStartFresh`). A new session of the same model is created within the same conversation, with a `[이어받은 맥락 묶음]` ("carried-over context pack") at the very front. The pack holds the recent turns, a table of contents, notes on related files and the decisions so far; anything else the model opens with the `turn_context` tool. The screen shows a `🧳 The resumed session's context is about …K tokens … so it continues in a new session` note. This does not apply to fork, debate or branch turns. How the pack is made is in [design/context-versions.md](design/context-versions.md).
+
+**When a conversation is deleted.** **🗑 Delete conversation** on the screen calls `POST /api/delete` (body `{root}`). The server first checks whether the conversation is busy (a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary) and whether a schedule or a team uses it; if anything applies, it refuses with 409. Otherwise it deletes in this order.
+
+1. For every session of the conversation it sets a tombstone (`sessions.deleted[session] = time of the delete`), removes the per-conversation state (name, pin, hide, summary, review, role, links, last session per folder and so on), and saves `webchat-sessions.json` before any other store is touched. From then on, the session's records up to the time of the delete are left out both when the shared record is read and when the conversation list is built. Even though each CLI's session files are still there, it does not come back to the list; only records made on the same session after the delete show up, as a new conversation. Tombstones are kept for good.
+2. It sends SSE `conv.deleted` (the conversation number and its sessions) to every open screen. The screens drop the conversation from the list, the records and the drafts.
+3. It writes the clean-up still to do into `sessions.deletePending` and works through it: the lines in the shared record and in the older record files split off from it, the lines in `turn-files.jsonl`, `steps/<session>.jsonl`, the turn records in the work record DB (`tc_turns` with their entries, file references, search index and links), the project assignment (the hooks' map is rewritten too), and attachments inside `uploads` that no other record uses. The shared record is appended to by the hooks from other processes at any time and may sit on a NAS, so a single read is never trusted: the size and modification time are compared before and after reading, the rest is written to a temporary file in the same folder, and it is swapped in only when nothing was appended meanwhile (otherwise it starts over, up to 5 times). While the clean-up runs, a server restart is refused.
+4. Items that are done leave `deletePending`. Unfinished ones stay and are done again 3 seconds after the next server start.
+
+Kept on purpose: each CLI's session files, the work versions (the projects' file history) and snapshots, the usage records, the daily digests, the backups, `merge-log.jsonl`, and the work record DB's shared content store (the `objects` table). The description from the screen's side is in [features.md](features.md#311-deleting-a-conversation).
 
 ## Shared record and hooks
 
@@ -347,7 +356,7 @@ The default locations in the table below are for starting with `npm start` (`bin
 | Shared conversation record | `<record folder>/handoff.jsonl`. Past 30 MB it is renamed to `handoff-YYYYMMDD-HHMM.jsonl` and a new one starts (checked every hour) | Hooks, partly the server |
 | Diagnostics for entries the hooks skipped | `<record folder>/skipped.log` (up to 100 KB) | Hooks |
 | Requests not yet recorded | `%TEMP%\agents-handoff\` (`AGENTS_HANDOFF_PENDING`) | Hooks |
-| Conversation grouping, last session per folder, names, pins, roles, reviews, settings | `<state folder>/webchat-sessions.json` | Server |
+| Conversation grouping, last session per folder, names, pins, roles, reviews, settings, tombstones of deleted conversations (`deleted`) and clean-up still to do (`deletePending`) | `<state folder>/webchat-sessions.json` | Server |
 | Steps (the list of steps above the answer) | `<state folder>/steps/<session>.jsonl` | Server |
 | Changed files per turn | `<record folder>/turn-files.jsonl` | Server |
 | Usage | `<state folder>/usage.jsonl`, subscription limits in `usage-limits.json` | Server |
@@ -396,10 +405,10 @@ API groups (not a complete list).
 
 | Group | Examples | What it does |
 |---|---|---|
-| Live and lookup | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns` | SSE, shared record, conversation list, server info, steps, changed files, diffs, usage, turn context |
+| Live and lookup | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns`, `/api/child-session-log` | SSE, shared record, conversation list, server info, steps, changed files, diffs, usage, turn context, helper session work logs |
 | Running turns | `/api/send`, `/api/stop`, `/api/preempt`, `/api/relay`, `/api/fork`, `/api/team*`, `/api/debate*`, `/api/review`, `/api/schedule*`, `/api/digest*`, `/api/summarize` | Send, stop, preempt, relay, fork, team, debate, auto review, schedule, summaries |
 | Approvals | `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list` | Open a card, answer, list |
-| Conversation management | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open` | New conversation (forget the folder's last session), name, pin and hide, role, join and split conversations, assign a project, export, open a session in a terminal or app (this PC only) |
+| Conversation management | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open`, `/api/delete`, `/api/deleted` | New conversation (forget the folder's last session), name, pin and hide, role, join and split conversations, assign a project, export, open a session in a terminal or app (this PC only), delete a conversation, whether a session's conversation was deleted (used by the work record screen) |
 | Settings | `/api/setting`, `/api/instructions`, `/api/projects`, `/api/project-folder` | Settings, fixed instructions, project registry |
 | Models only | `/api/agent/*` | Window tools called by the MCP servers |
 | Work record | `/api/work-versions/*` | Work record, project registration, backup, auto-push status, vault status |
@@ -482,6 +491,8 @@ flowchart TB
 - `src/server/codex-appserver.js` — running Codex app-server, permission policy, `turn/steer`
 - `src/server/agent-messages.js`, `src/server/claude-inbox.js` — putting messages into running turns
 - `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`
+- `src/server/conversation-delete.js` — rewriting record files safely when a conversation is deleted (`guardedRewrite`), the tombstone test, attachment paths; `deleteTurns` in `src/studio/ops/turn-context.js` — removing turn records
+- `src/server/codex-child-sessions.js` — recognizing helper sessions and reading their work logs
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`, `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`
 - `src/versions/work-versions.js` — DB file name, auto-push scheduling
 - `src/backup/backup-automatic.js` — backup trigger and queue

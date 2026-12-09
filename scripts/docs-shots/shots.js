@@ -17,6 +17,7 @@
 //            · { eval: js } · { hover: selector } · { tap: selector } (a real mouse click) · { files: { sel, paths } } (an <input type=file>)
 //            · { post: '/api/…', body } (straight to the demo server) · { send: { agent, text, conv, mode } } (a new turn)
 //            · { files: { sel, paths } }: '@attach' in a path is the demo's attachment folder, '@project' the project folder
+//            · { helpers: 'readme' } writes Codex helper sessions for that demo conversation, { helpers: null } removes them (capture.js)
 //            · { wait: ms } alone just waits; every step waits `wait` ms afterwards (default 350)
 //   after    steps after the shot (e.g. put a setting back)
 //   clip     selector (several joined with |) whose box is cut out (with `pad`), [{ sel, text?, last? }], or { x, y, width, height };
@@ -100,12 +101,28 @@ return [
     desc: '「대화 찾기」에 「메모」를 넣고 「숨긴 대화」를 켠 모습. 숨긴 대화가 「(숨김)」 표시와 함께 보입니다.' },
   { name: 'chat-conv-menu', title: '대화 목록 · 항목의 ⋮ 메뉴', url: '/', prep: [{ hover: '#convs .conv:nth-child(3)' }, { tap: '#convs .conv:nth-child(3) button[data-cmenu]' }],
     clip: '#convs .conv:nth-child(3)|.conv-pop-menu', pad: 6,
-    desc: '대화 항목 위에 마우스를 올리면 나오는 ✏️·📌·🗄·⋮ 단추와, ⋮를 눌러 연 메뉴(작업 기록, 턴별 변경 이력, 이름 바꾸기, 고정, 숨기기).' },
+    desc: '대화 항목 위에 마우스를 올리면 나오는 ✏️·📌·🗄·⋮ 단추와, ⋮를 눌러 연 메뉴(작업 기록, 턴별 변경 이력, 이름 바꾸기, 고정 해제(이 줄은 고정된 대화), 숨기기, 맨 아래 구분선 아래의 「🗑 대화 삭제」).' },
+  // the helper sessions exist only for these two shots (written just before, removed after: capture.js writeHelpers)
+  { name: 'chat-child-sessions', title: '대화 목록 · 보조 세션', url: '/#c=@readme',
+    prep: [{ helpers: 'readme', wait: 600 }, { eval: 'location.reload()', wait: 3500 }, { click: '#convs .child-sessions > summary' }, { click: '#convs .child-sessions button[data-child]', text: D.helpers.a.name, wait: 1500 }],
+    after: [{ helpers: null }],
+    clip: [{ sel: '#convs .conv', text: D.names.readme }, { sel: '#convs .child-sessions' }], pad: 6,
+    desc: '대화 「README 설치 안내」 줄 아래의 「보조 세션 3개」를 펼친 모습. Codex가 이 대화에서 스스로 띄운 세션이 한 줄씩 나오고, 보조 세션이 띄운 세션(시험-실행)은 들여 써집니다. 작업 로그를 연 줄(설치절-검토)은 고른 대화처럼 표시됩니다.',
+    how: '재현: 보조 세션의 Codex 세션 파일(rollout)을 시연 홈 폴더에 찍기 직전에 만들고 찍은 뒤 지움' },
+  { name: 'chat-child-log', title: '보조 세션 작업 로그 패널', url: '/#c=@readme', height: 1300,
+    prep: [{ helpers: 'readme', wait: 600 }, { eval: 'location.reload()', wait: 3500 }, { click: '#convs .child-sessions > summary' }, { click: '#convs .child-sessions button[data-child]', text: D.helpers.a.name, wait: 600 },
+      { waitFor: '#childPanel .step', ms: 8000 }, { wait: 800 }],
+    after: [{ helpers: null }],
+    clip: '#childPanel', pad: 0,
+    desc: '보조 세션 「설치절-검토」를 눌러 연 오른쪽 패널. 머리의 「설치절-검토 · 작업 로그」와 「닫기」, 안내 「README 설치 안내의 보조 세션」, 답변 카드의 작업 과정과 같은 단계 줄(작업 시작, 위임받은 작업, 에이전트 메시지, 도구 호출, 명령 실행과 종료 코드(실패는 ✕), 에이전트 간 메시지, 최종 답변, 작업 완료)과 줄마다 시각, 맨 아래 「작업 기록 N건」과 「새로고침」. 열려 있는 동안 5초마다 다시 읽습니다.',
+    how: '재현: 보조 세션의 Codex 세션 파일(rollout)을 시연 홈 폴더에 찍기 직전에 만들고 찍은 뒤 지움' },
   { name: 'chat-banner', title: '고른 대화의 줄', url: '/#c=@fix', clip: '#banner', pad: 4,
     desc: '대화를 고르면 대화 영역 위에 뜨는 줄. 모델 꼬리표와 이름, 폴더·세션 수·첫 요청, 🔍 자동 검토 선택, 「대화 메뉴 ▾」, 「전체 보기」.' },
-  { name: 'chat-banner-menu', title: '「대화 메뉴 ▾」', url: '/#c=@fix', height: 1100, prep: [{ click: '#banner .menuwrap > button[data-menu]' }],
+  // the menu is taller than its own limit (560 px) for a conversation of two models and scrolls; the limit is lifted for the shot
+  { name: 'chat-banner-menu', title: '「대화 메뉴 ▾」', url: '/#c=@fix', height: 1100, prep: [{ click: '#banner .menuwrap > button[data-menu]' }, { eval: `document.querySelector('#banner .menuwrap .menu').style.maxHeight = 'none'` }],
+    how: '재현: 이 대화에서는 메뉴가 높이 제한(560px)보다 길어 안에서 스크롤되므로, 찍을 때만 제한을 풀어 항목 전체를 한 번에 찍음',
     clip: '#banner|#banner .menuwrap .menu', pad: 6,
-    desc: '고른 대화 줄의 「대화 메뉴 ▾」를 연 모습. 이름 바꾸기, 작업 기록, 고정, 숨기기, 내보내기(.md), 요약, 스냅샷, 검토 설정, 포크, 전달, 역할, 프로젝트, 그리고 「다른 곳에서 열기」(터미널·앱).' },
+    desc: '고른 대화 줄의 「대화 메뉴 ▾」를 연 모습. 이름 바꾸기, 작업 기록, 고정, 숨기기, 내보내기(.md), 요약, 스냅샷, 검토 설정, 포크, 전달, 역할, 프로젝트, 「다른 곳에서 열기」(터미널·앱), 맨 아래 구분선 아래의 「🗑 대화 삭제」.' },
   { name: 'chat-composer', title: '입력줄', url: '/#c=@fix', clip: '#composer', pad: 0,
     desc: '입력줄. 받는 모델 단추(Claude·GPT (Codex)·Antigravity·여러 모델), 모델·강도·권한 선택, 「옵션 ▾」, 보낼 대화, 입력칸과 📎 첨부·📨 다른 대화로·🎤 음성 입력·보내기, 아래 폴더 줄(📁 작업 폴더, 이어서, 세션, 새 대화, 📌 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.)' },
   { name: 'chat-composer-options', title: '입력줄 · 「옵션 ▾」', url: '/#c=@fix', prep: [{ click: '#composer .cbar .menuwrap > button[data-menu]' }],
@@ -136,7 +153,7 @@ return [
   { name: 'chat-card-answer-menu', title: '답변 카드와 ⋯ 메뉴', url: '/#c=@outdated', height: 1000,
     prep: [{ scroll: '#scroll', to: '#list .card.antigravity:not(.user)', offset: 90 }, { click: '#list .card.antigravity:not(.user) .meta .menuwrap > button.more' }],
     clip: [{ sel: '#list .card.antigravity:not(.user)' }, { sel: '#list .card .menuwrap.open .menu' }], pad: 6,
-    desc: '대화 「의존성 점검」의 Antigravity 답변 카드(표가 든 답)와 ⋯ 메뉴: Claude에게·Codex에게 검토시키기, 이어가기 명령 복사, 터미널로, 바뀐 파일, ⏪ 되돌리기, 🔀 여기서 포크, 📨 다른 대화로, 🔁 같은 요청 다시 넣기, 📋 작업 기록. (「이 대화 선택」은 전체 보기에서만 나옵니다.)' },
+    desc: '대화 「의존성 점검」의 Antigravity 답변 카드(표가 든 답)와 ⋯ 메뉴: Claude에게·Codex에게 검토시키기, 세션 ID 복사, 터미널로, 바뀐 파일, ⏪ 되돌리기, 🔀 여기서 포크, 📨 다른 대화로, 🔁 같은 요청 다시 넣기, 📋 작업 기록. (「이 대화 선택」은 전체 보기에서만 나옵니다.)' },
   { name: 'chat-steps-closed', title: '「작업 과정」 접힘', url: '/#c=@fix', prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }],
     clip: [{ sel: '#list .card.claude:not(.user)', text: D.m.fixAnswer }], pad: 6, desc: '답변 카드 위쪽의 「▶ 작업 과정 · N단계 · 걸린 시간」 줄(접힌 상태)과 아래 「📝 바뀐 파일」 줄.' },
   { name: 'chat-steps-open', title: '「작업 과정」 펼침', url: '/#c=@fix',
@@ -240,6 +257,10 @@ return [
     clip: '.ask .askb', pad: 10, desc: '등록·지정처럼 되돌리기 번거로운 일을 하기 전에 한 번 더 묻는 창(여기서는 대화의 프로젝트 지정). 「취소」·「계속」.' },
   { name: 'chat-dialog-text', title: '글 입력 대화상자', url: '/#c=@fix', prep: [{ click: '#convs .conv.sel button[data-rename]', wait: 700 }],
     clip: '.ask .askb', pad: 10, desc: '이름 바꾸기처럼 글을 받는 창. 입력칸, 「취소」·「확인」(Enter로도 확인).' },
+  // opened and never confirmed: the next shot starts from a fresh page
+  { name: 'chat-dialog-delete', title: '대화 삭제 확인 창', url: '/#c=@fix', height: 1100, prep: [{ click: '#banner .menuwrap > button[data-menu]' }, { click: '#delSel', wait: 700 }],
+    clip: '.ask .askb', pad: 10,
+    desc: '「대화 메뉴 ▾」(또는 대화 줄의 ⋮)에서 「🗑 대화 삭제」를 누르면 뜨는 창. 「「장바구니 합계 버그 수정」 대화를 삭제할까요?」, 지우는 것(이 창에 남은 요청·답변·작업 과정·턴 기록·첨부 파일, 되돌릴 수 없음)과 남는 것(각 CLI가 보관하는 세션 파일, 프로젝트의 파일 버전 기록), 「취소」와 빨간 「삭제」.' },
 
   // ---------------- 휴대폰 · 로그인 ----------------
   { name: 'chat-mobile', title: '휴대폰 폭 대화창', url: '/#c=@fix', width: 375, height: 760, prep: [{ scroll: '#scroll', to: 'bottom' }],
