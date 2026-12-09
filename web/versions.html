@@ -2,8 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1e2026" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b0d10">
 <title>작업 기록 · ACC Studio</title>
 <link rel="stylesheet" href="/chat-ui.css">
 <script src="/i18n.js"></script>
@@ -12,43 +11,43 @@
 <script src="/versions/code-diff.js"></script>
 <style>
 [hidden]{display:none!important}
-header a.back{height:32px;border-radius:8px;padding:0 11px;font-size:13px}
+header a.back{height:26px;padding:0 9px;font-size:13px}
 .side-heading{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 8px}
 .side-heading h2{font-size:14px;margin:0}
 .history-views{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.history-views [aria-current="page"]{font-weight:700;background:var(--sel)}
+.history-views [aria-current="page"]{font-weight:700;background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .side-filters{display:flex;flex-direction:column;gap:5px;margin-top:6px}
 .side-filters select{width:100%;font-size:12px}
 .side-filters label.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none}
-.chg-pill{display:inline-block;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
-.proj-chip{display:inline-block;padding:1px 6px;border-radius:5px;font-size:11px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+.chg-pill{display:inline-block;padding:0 5px;font-size:11px;font-weight:700;background:var(--sel);color:var(--accent)}
+.proj-chip{display:inline-block;padding:0 5px;font-size:11px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
 .proj-chip.auto{border-style:dashed;color:var(--muted)}
 .conv-head-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
 .conv-head-bar h2{margin:0;margin-right:auto}
 .chip-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.chip-row button.sm.on{background:var(--sel);border-color:var(--accent);color:var(--accent);font-weight:700}
+.chip-row button.sm.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
 .inline-diff-host{margin-top:8px}
 .activity-text{white-space:pre-wrap;overflow-wrap:anywhere}
 #runAgent{max-width:65%;margin-left:auto}
 #sideClose{display:none}
 #side #list{padding-top:0}
-#side .conv{display:block;width:100%;text-align:left;background:transparent;color:var(--text)}
+#side .conv{display:block;width:100%;text-align:left;background:transparent;color:var(--text);border:0;border-left:2px solid transparent}
 #side .conv:hover{background:var(--hover)}
-#side .conv.sel{background:var(--sel)}
+#side .conv.sel{background:var(--sel);border-left-color:var(--accent)}
 .conv .t{overflow-wrap:anywhere}
 .conv .m time{margin-left:auto}
 #more{margin:6px 0}
 #item{min-width:0}
 #item a:not(.sm){color:var(--accent);text-underline-offset:2px}
-#item h2{font-size:15px;margin:0 0 8px}
-#item h3{font-size:13px;margin:12px 0 5px}
+#item h2{font-size:14px;margin:0 0 8px;color:var(--bright)}
+#item h3{font-size:12px;margin:12px 0 5px;color:var(--accent)}
 #item .record-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 #item .record-actions>button,#item .record-actions>a{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #item .record-section{margin:8px 0;border-top:1px solid var(--line);padding-top:7px;min-width:0}
 #item .record-section>summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:13px;overflow-wrap:anywhere}
 #item .record-section>summary:hover,#item .record-section[open]>summary{color:var(--text)}
 #item .record-section .record-section{border:0;padding:0 0 0 8px}
-#item pre:not(.body pre){background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:46vh;margin:6px 0}
+#item pre:not(.body pre){background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:8px 10px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:46vh;margin:6px 0}
 #item pre:empty::after{content:' ';white-space:pre}
 #item .diff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .diff>div,.field{min-width:0}
@@ -57,24 +56,24 @@ header a.back{height:32px;border-radius:8px;padding:0 11px;font-size:13px}
 #item .meta{margin-top:0}
 #item .warn,#message{color:var(--warn)}
 .outcome[data-ok="true"]{color:var(--live)}.outcome[data-ok="false"]{color:var(--danger)}
-.field{display:block;color:var(--muted);font-size:12.5px;margin:8px 0}
+.field{display:block;color:var(--muted);font-size:12px;margin:8px 0}
 .field input,.field textarea{display:block;width:100%;margin-top:3px}
 .field textarea{resize:vertical}
 .event-list{list-style:none;margin:6px 0 10px 3px;border-left:2px solid var(--line);padding:0 0 0 12px}
 .event-list li{padding:5px 0;overflow-wrap:anywhere}
-.event-list time{color:var(--muted);font-size:11.5px;margin-right:8px}
-.event-list strong{font-weight:600;font-size:13px}
+.event-list time{color:var(--muted);font-size:11px;margin-right:8px}
+.event-list strong{font-weight:700;font-size:13px}
 /* 수행 단계 (대화별 통합 기록): one terminal-like box per tool call, what it was given on top and what came back below */
 .step-list{list-style:none;margin:8px 0 4px;padding:0;display:flex;flex-direction:column;gap:12px}
 .step-list>li{min-width:0}
 .step-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:13px}
-.step-head strong{font-weight:600;overflow-wrap:anywhere;min-width:0}
-.step-head .st{font-size:11px;line-height:1.55;padding:0 7px;border:1px solid currentColor;border-radius:999px;white-space:nowrap}
+.step-head strong{font-weight:700;overflow-wrap:anywhere;min-width:0}
+.step-head .st{font-size:11px;line-height:1.55;padding:0 5px;border:1px solid currentColor;white-space:nowrap}
 .step-head .st.fail{color:var(--danger)}.step-head .st.stop,.step-head .st.run{color:var(--warn)}
-.step-head .ms{font-size:11.5px;color:var(--muted);white-space:nowrap}
-.term{margin-top:5px;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
+.step-head .ms{font-size:11px;color:var(--muted);white-space:nowrap}
+.term{margin-top:5px;border:1px solid var(--line);background:var(--bg);overflow:hidden}
 .step-list li[data-state="fail"] .term{border-color:color-mix(in srgb,var(--danger) 45%,var(--line))}
-#item .step-list .term pre{margin:0;border:0;border-radius:0;background:transparent;padding:7px 11px;max-height:none;font:12.5px/1.55 ui-monospace,Consolas,"D2Coding",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#item .step-list .term pre{margin:0;border:0;background:transparent;padding:7px 11px;max-height:none;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 #item .step-list .term pre+pre{border-top:1px dashed var(--line)}
 #item .step-list .term .term-in.exec::before{content:'> ';color:var(--accent);font-weight:700}
 #item .step-list .term .term-out,#item .step-list .term .term-diff{max-height:15em;overflow:auto}
@@ -82,18 +81,18 @@ header a.back{height:32px;border-radius:8px;padding:0 11px;font-size:13px}
 #item .step-list .term .full{max-height:60vh}
 #item .step-list .term .term-diff{word-break:break-all} /* wrap at the edge like a terminal, so a "- " never sits alone on a line */
 .term-diff .del{color:var(--danger)}.term-diff .add{color:var(--live)}.term-diff .hd{color:var(--muted)}
-.term-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 11px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.term-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 11px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
 .say-text{padding:1px 0 1px 10px;border-left:2px solid var(--line);color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
-.say-kind{display:block;font-size:11px;font-weight:600}
+.say-kind{display:block;font-size:11px;font-weight:700}
 #item .step-note{margin:8px 0 0;font-size:12px}
 #message:not(:empty){padding:7px 16px;background:var(--panel2);border-bottom:1px solid var(--line);font-size:13px}
 #message:empty{display:none}
 @media (max-width:900px){#sideClose{display:inline-flex}}
-@media (max-width:640px){#item .diff{grid-template-columns:minmax(0,1fr)}header a.back{padding:0 8px}.record-section{max-width:100%}}
+@media (max-width:640px){#item .diff{grid-template-columns:minmax(0,1fr)}header a.back{padding:0 8px;height:34px}.record-section{max-width:100%}}
 header .refresh-icon{display:none}
 @media (max-width:420px){
   header{gap:4px;padding-inline:6px}
-  header #refresh{width:32px;justify-content:center;padding:0}
+  header #refresh{width:36px;justify-content:center;padding:0}
   header #refresh .refresh-text{display:none}
   header #refresh .refresh-icon{display:inline;font-size:18px}
 }

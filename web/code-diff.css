@@ -1,4 +1,4 @@
-.code-diff-card{--ins-bg:color-mix(in srgb,var(--live) 13%,var(--panel));--del-bg:color-mix(in srgb,var(--danger) 12%,var(--panel));min-width:0}
+.code-diff-card{min-width:0}
 .diff-heading,.diff-list-heading,.patch-bar,.patch-title,.diff-base,.diff-pages,.diff-switches,.diff-counts{display:flex;align-items:center;gap:8px}
 .diff-heading,.diff-list-heading,.patch-bar{justify-content:space-between;flex-wrap:wrap}
 #item .diff-heading h2{margin:0;display:flex;align-items:center;gap:6px}
@@ -8,34 +8,32 @@
 .diff-base select{font-size:12px;max-width:100%}
 .diff-base select:disabled{color:var(--text);opacity:1}
 .diff-list-heading{font-size:13px;margin:12px 0 5px}
-.diff-files,.patch-file{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel);min-width:0}
+.diff-files,.patch-file{border:1px solid var(--line);overflow:hidden;background:var(--panel);min-width:0}
 .diff-file{display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px;background:var(--panel);border:0;border-bottom:1px solid var(--line);color:var(--text);text-align:left}
 .diff-file:last-child{border-bottom:0}
 .diff-file:hover{background:var(--hover)}
-.diff-file[aria-pressed=true]{background:var(--sel);box-shadow:inset 3px 0 var(--accent)}
+.diff-file[aria-pressed=true]{background:var(--sel);box-shadow:inset 2px 0 var(--accent)}
 .diff-file:focus-visible{outline-offset:-3px}
 .file-status,.diff-counts,.diff-format{flex:none}
-.file-status{font-size:11px;font-weight:650;padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--panel2)}
+.file-status{font-size:11px;font-weight:700;padding:0 5px;border:1px solid var(--line2);background:var(--panel2)}
 .file-status.added,.diff-insert-count{color:var(--live)}
 .file-status.deleted,.diff-delete-count{color:var(--danger)}
 .file-status.unknown{color:var(--warn)}
-.file-path,.patch-title strong{min-width:0;overflow-wrap:anywhere;font:13px/1.4 ui-monospace,Consolas,monospace}
+.file-path,.patch-title strong{min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
 .file-path{flex:1}
-.diff-counts{gap:6px;font:600 12px/1.4 ui-monospace,Consolas,monospace}
+.diff-counts{gap:6px;font-size:12px;line-height:1.4;font-weight:700}
 .patch-file{margin-top:9px}
 .patch-bar{background:var(--panel2);padding:7px 9px}
 .patch-title{min-width:0;flex-wrap:wrap}
-.patch-title strong{font-weight:600}
+.patch-title strong{font-weight:700;color:var(--bright)}
 .diff-switches{gap:0;flex-wrap:wrap}
-#item .diff-switches .sm{border:1px solid var(--line);border-radius:0;margin:0;background:var(--panel);font-size:12px}
-#item .diff-switches .sm:first-child{border-radius:5px 0 0 5px}
-#item .diff-switches .sm:last-child{border-radius:0 5px 5px 0}
+#item .diff-switches .sm{border:1px solid var(--line2);margin:0;background:transparent;color:var(--muted);font-size:12px}
 #item .diff-switches .sm+.sm{margin-left:-1px}
-#item .diff-switches .sm[aria-pressed=true]{color:var(--accent);background:var(--sel);font-weight:600}
+#item .diff-switches .sm[aria-pressed=true]{color:var(--on-accent);background:var(--accent);border-color:var(--accent);font-weight:700}
 .patch-scroll{overflow:auto;width:100%}
-.patch-table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--panel);font:12px/1.6 ui-monospace,Consolas,monospace;direction:ltr;text-align:left}
+.patch-table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--panel);font-size:12px;line-height:1.6;direction:ltr;text-align:left}
 .patch-table col.number{width:5.5ch}.patch-table col.marker{width:2.4ch}
-.patch-table th{font:500 11px/1.5 system-ui,sans-serif;background:var(--panel2);color:var(--muted);text-align:left;border-block:1px solid var(--line);padding:3px 4px}
+.patch-table th{font-size:11px;line-height:1.5;font-weight:400;background:var(--panel2);color:var(--muted);text-align:left;border-block:1px solid var(--line);padding:3px 4px}
 .patch-table th[colspan="3"]+th,.patch-table td:nth-child(4).line-num{border-left:1px solid var(--line)}
 .patch-table td{vertical-align:top;padding:0}
 .patch-table .hunk{background:var(--sel);color:var(--accent);padding:4px 8px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -46,9 +44,9 @@
 .patch-table .line-text:empty::before{content:' ';white-space:pre}
 .patch-table .insert{background:var(--ins-bg)}.patch-table .delete{background:var(--del-bg)}.patch-table .pad{background:var(--panel2)}
 .patch-table .insert.sign{color:var(--live)}.patch-table .delete.sign{color:var(--danger)}
-.patch-table mark{color:inherit;border-radius:2px;background:transparent}
+.patch-table mark{color:inherit;background:transparent}
 .patch-table .insert mark{background:color-mix(in srgb,var(--live) 33%,var(--panel))}
 .patch-table .delete mark{background:color-mix(in srgb,var(--danger) 30%,var(--panel))}
-.patch-table .end-note{display:block;color:var(--muted);font:italic 11px/1.5 system-ui,sans-serif}
+.patch-table .end-note{display:block;color:var(--muted);font-size:11px;line-height:1.5}
 .patch-body>.diff-message,.patch-more,.patch-body>.sm,.source-pair{margin:8px}
 @media (max-width:640px){.patch-table{font-size:11.5px}.patch-table col.number{width:4.5ch}.patch-table col.marker{width:2ch}.patch-bar{gap:6px}.file-path{font-size:12px}.diff-base{gap:4px}.diff-file{padding:6px 8px}}
