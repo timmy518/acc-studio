@@ -11,12 +11,20 @@
 - 훅을 자동으로 등록해 주지 않는다. 대화 본문은 공유 기록에서만 읽으므로 훅이 없으면 끝난 턴이 화면에 남지 않는다.
 - `npm run start:pc`: 훅은 `AGENTS_HANDOFF_DIR`가 없으면 프로그램 폴더에 쓰는데, 서버는 `%LOCALAPPDATA%` 쪽 기록만 읽는다.
 - `npm run start:pc`와 `npm run lab`이 둘 다 47862를 써서 함께 띄우면 부딪힌다(`start:pc`에 `PORT`를 따로 줘야 한다).
-- 「서버 다시 시작」 단추는 비밀번호 파일 방식 + 이 PC 창 + `--lan`/`--proxy`일 때만 보인다. 거절 문구는 저장소에 없는 vbs를 가리킨다(영어 화면도 같은 vbs 이름).
+- 「서버 다시 시작」 단추는 비밀번호 파일 방식 + 이 PC 창 + `--lan`/`--proxy`/`--tunnel-port`일 때만 보인다. 거절 문구는 저장소에 없는 vbs를 가리킨다(영어 화면도 같은 vbs 이름).
 - 로그인 화면과 🔑 접속 패널이 `/app/nas-deploy/vault-cli.js`를 안내한다(실제는 `deploy/vault-cli.js`, 컨테이너 안에서는 `/app/deploy/vault-cli.js`). 한국어 로그인 화면의 비밀번호 칸 아래 안내 줄에 작성자 폴더 이름 "MCP 폴더"가 남아 있다(영어 화면은 "The password is the first line of the password file in the server folder.").
 - 다른 사람의 등록 프로젝트에서는 자동 푸시가 여전히 폴더 맨 위에 `.agentchat-project.json`(GitHub 저장소 이름 포함)을 쓰고, 그 저장소의 `.gitignore`에 없으면 함께 커밋한다. 모든 프로젝트에서 이 파일을 그만 쓸지는 정하지 않았다.
 - NAS 첫 시작(`ensure-nas-tokens`)이 무작위 로그인 비밀번호를 정하고 어디에도 보여 주지 않는다.
 - `/cluster`의 연결 명령은 토큰 자리가 항상 `<CLUSTER_TOKEN>`이다(서버가 `clusterTokenHint`를 보내지 않음). PC 서버는 `CLUSTER_TOKEN`이 없으면 시작할 때마다 임의 값을 만들어 다른 기기 워커가 붙을 수 없는데, `clusterTokenConfigured`는 항상 true다.
 - 작업 기록이 "프로젝트 영역"으로 보는 바탕 화면 아래 묶음 폴더 이름 두 개(작성자 환경)가 코드에 박혀 있다(`src/versions/work-versions.js`, 근거는 `docs/ko/version-control.md` 2.2절).
+
+### 밖에서 접속 (1.3.0에서 남은 것)
+
+- 실제 Tailscale Serve·Funnel 연결로 시험하지 않았다. 서버 판정은 Tailscale 소스가 붙이는 헤더를 흉내 낸 요청으로만 시험했다(`tests/login-trust`). Funnel·Serve를 거친 실시간 갱신(SSE)도 확인하지 않았다.
+- 믿는 프록시의 기본값이 사설망 주소 전부라, `--lan --proxy`(`npm run start:pc` 포함)에서 같은 네트워크의 기기가 `X-Forwarded-For`를 꾸며 주소별 잠금을 피할 수 있다. 모든 주소를 합친 제한만 남는다. 프록시 주소를 화면이나 첫 실행 설정에서 정하게 할지는 정하지 않았다.
+- 모든 주소를 합친 제한은 누군가 계속 틀리면 주인의 새 기기 로그인도 막는다. QR 1회용 코드나 이 PC에서의 승인처럼 비밀번호 없이 기기를 붙이는 길이 없다.
+- 「🔑 접속」에 기기별 목록과 기기 하나만 끊는 단추가 없다(로그인 기록에는 주소와 브라우저 정보가 있다).
+- 서버 콘솔의 로그인·잠금 문구가 한국어로만 나온다.
 
 ### 화면과 실제가 다른 것
 

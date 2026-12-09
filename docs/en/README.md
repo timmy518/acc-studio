@@ -2,9 +2,9 @@
 
 **English** | [한국어](../ko/README.md)
 
-> As of 2026-12-10 · v1.2.1
+> As of 2026-12-10 · v1.3.0
 
-These are the 18 detailed docs of ACC Studio. The Korean edition with the same content and structure is in the [Korean detailed docs](../ko/README.md) under the same file names. To go back to the top-level README, open the [English README](../../README.md) or the [Korean README](../../README.ko.md). The list of screenshots used in the docs is in the [screenshot list](../images/en/catalog.md) (screenshots are in the dark theme; the few used where the docs explain the theme also come in light).
+These are the 19 detailed docs of ACC Studio. The Korean edition with the same content and structure is in the [Korean detailed docs](../ko/README.md) under the same file names. To go back to the top-level README, open the [English README](../../README.md) or the [Korean README](../../README.ko.md). The list of screenshots used in the docs is in the [screenshot list](../images/en/catalog.md) (screenshots are in the dark theme; the few used where the docs explain the theme also come in light).
 
 ## If you are new, read them in this order
 
@@ -48,7 +48,8 @@ After that, pick the docs you need from the list below.
 
 ## Operations and security
 
-- [security.md](security.md) — Login, remote access, secret vault. Login cookies and failure lockout, the two password methods, `--lan` and `--proxy`, files never to commit.
+- [remote-access.md](remote-access.md) — Access from outside. How to choose between the same network, the Tailscale app, Tailscale Funnel and a NAS reverse proxy, and the setup steps for each. You download connection programs yourself from their official sites.
+- [security.md](security.md) — Login, remote access, secret vault. What counts as this PC, login cookies and failure lockout, the two password methods, `--lan`, `--proxy` and `--tunnel-port`, files never to commit.
 - [cluster.md](cluster.md) — Multi-device cluster and NAS Docker. Connecting workers, how jobs are sent and received, NAS Docker setup, Git Smart HTTP and WebDAV.
 - [operations.md](operations.md) — Operations and troubleshooting. Keeping the server running, **Restart server**, Claude CLI auto-update, billing caution, logs, troubleshooting table, tests.
 

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/environment.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.3.0
 
 This document describes, as it is, the setup the person who made ACC Studio uses every day. The server and the three CLIs run on one PC, and a NAS holds a copy of the program, the conversation records, materials and an extra backup. All measurements in the other documents (backup time, size and so on) are from this PC.
 
@@ -176,7 +176,7 @@ How to register them and the format are in [getting-started.md](getting-started.
 
 ## Access from outside the home
 
-- **Main route:** Synology's reverse proxy (HTTPS) passes requests that arrive at the outside address to port `47831` of the PC server. The server runs with `--proxy`, so it treats requests with forwarding headers as other devices and asks for the password. When forwarded over HTTPS, the sign-in cookie gets `Secure`.
+- **Main route:** Synology's reverse proxy (HTTPS) passes requests that arrive at the outside address to port `47831` of the PC server. The server runs with `--proxy`, so it counts wrong passwords by the last `X-Forwarded-For` value, the visitor's address the proxy appended. When forwarded over HTTPS, the sign-in cookie gets `Secure`. Requests with forwarding headers count as other devices and are asked for the password. The trusted proxies are the default (every private-network address); `AGENTCHAT_TRUSTED_PROXIES` is not set. The setup steps are in [remote-access.md](remote-access.md#through-a-nas-reverse-proxy).
 - **Backup route:** Tailscale is installed on the PC. The server listens on all addresses with `--lan`, so it also opens at the Tailscale address, and asks for the password there too.
 - **Sign-in method:** the password file method (`authMode: token`). Windows on this PC open without a password.
 - **Phone:** the same address is opened in the phone browser.

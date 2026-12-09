@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.3.0
 
 This document collects every setting you can change on screen, grouped by where you change it. For each item it gives what it does, the default, the values you can choose, when the change takes effect, where it is saved, and whether you can hand it to an agent. Values that are not on screen and can only be changed through environment variables or files are in [settings-env.md](settings-env.md).
 
@@ -387,7 +387,7 @@ If **⚠ Claude memory folders overlap** shows at the top of the panel, two fold
 
 ### 5-6. 🔑 Access
 
-**🔑 Access** appears in the menu only in these cases: the window was opened on this PC and the server was started with `--lan` or `--proxy`, or the sign-in method is the hash method. A window opened remotely shows **Sign out** instead. The panel content and sign-in behaviour are covered by [security.md](security.md); only the parts that are settings are listed here.
+**🔑 Access** appears in the menu only in these cases: the window was opened on this PC and the server was started with `--lan`, `--proxy` or `--tunnel-port`, or the sign-in method is the hash method. A window opened remotely shows **Sign out** instead. The panel content and sign-in behaviour are covered by [security.md](security.md); only the parts that are settings are listed here.
 
 | Name (on screen) | What it does | Saved in | Agent |
 |---|---|---|---|

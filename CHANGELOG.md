@@ -4,6 +4,25 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.3.0 — 2026-12-10
+
+### Security fixes
+
+- **Requests through a tunnel on the same PC no longer count as this PC.** The server let requests from `127.0.0.1` in without a password and looked at forwarding headers only with `--proxy`. So with a tunnel running on the same PC (Tailscale Funnel and so on) and no `--proxy`, outside visitors got in without a password and could even get the password shown in **🔑 Access** and the actions only this PC may do. Now a request counts as this PC only when it comes from `127.0.0.1`, its address-bar name is `localhost`, `127.0.0.1` or `[::1]`, and it carries no forwarding header at all.
+- **The sign-in lock can no longer be dodged.** Under `--proxy` the client address was read from `CF-Connecting-IP` or the first `X-Forwarded-For` value, so a visitor could change that value on every try and dodge the per-address lock. Now headers are read only on requests from a trusted proxy (`AGENTCHAT_TRUSTED_PROXIES`, by default this PC and the private-network addresses), and the last `X-Forwarded-For` value, the one the proxy appended, is used.
+- **A cookie holding the password itself no longer signs in.** On a server started without `--proxy`, the cookie value was compared with the password on every request without counting failures, so the password could be guessed with no lock. A device still signed in with one of those very old cookies signs in once more.
+
+### Added
+
+- **Tunnel port `--tunnel-port=<port>` (environment variable `AGENTCHAT_TUNNEL_PORT`).** The server listens once more on `127.0.0.1:<port>`, and every request on that port counts as another device, whatever it carries. Point a tunnel on this PC at it and outside visitors never count as this PC, even through TCP forwarding that adds no headers.
+- **A failure limit over all addresses.** 30 wrong passwords within 15 minutes (`AGENTCHAT_LOGIN_GLOBAL_LIMIT`, `0` turns it off) refuse every new sign-in from other devices for 15 minutes. Devices already signed in and this PC's window keep working. The per-address lock now counts IPv6 addresses per /64.
+- `AGENTCHAT_CLIENT_IP_HEADER` for proxies that give the visitor's address in another header.
+
+### Docs
+
+- New guide [Access from outside](docs/en/remote-access.md): how to choose between the same network, the Tailscale app, Tailscale Funnel and a NAS reverse proxy, and the setup steps for each. Tailscale is used through its official app, downloaded by the user; ACC Studio contains no Tailscale code.
+- [Sign-in, outside access and the secret vault](docs/en/security.md), [environment variables and launch arguments](docs/en/settings-env.md), [installation and first setup](docs/en/getting-started.md) and the docs that point to them now match the new behaviour.
+
 ## 1.2.1 — 2026-12-10
 
 ### Fixed

@@ -2,9 +2,9 @@
 
 **English** | [한국어](../ko/security.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.3.0
 
-A window opened on this PC opens without signing in; other devices must sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan` and `--proxy` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing.
+A window opened on this PC opens without signing in; other devices must sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan`, `--proxy` and `--tunnel-port` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing. The routes for reaching the window from a phone or from outside (same network, Tailscale, Funnel, NAS reverse proxy) are in [remote-access.md](remote-access.md).
 
 ## Contents
 
@@ -28,7 +28,13 @@ A window opened on this PC opens without signing in; other devices must sign in 
 
 ## Who opens it without signing in
 
-- **A browser on this PC:** requests from `127.0.0.1` or `::1` pass without signing in. However, if the server runs with `--proxy` and the request carries a forwarding header (one of `X-Forwarded-For`, `CF-Connecting-IP`, `X-Real-IP`), it is treated as another device even if it came from this PC. This blocks requests that came through a reverse proxy or tunnel on the same PC.
+- **A browser or helper on this PC:** only a request that meets all of these passes without signing in and may do the things only this PC can do (**Always allow**, **Restart server**, seeing or renewing the password, the automatic backup settings and so on):
+  - it came from `127.0.0.1` (any 127.x) or `::1`;
+  - its `Host` header (the address-bar name) is `localhost`, `127.0.0.1` or `[::1]`. A browser on this PC always sends one of these, while an HTTP proxy or tunnel on the same PC passes on the outside name the visitor typed. This also stops web pages that rebind their own name to 127.0.0.1 (DNS rebinding);
+  - it carries no forwarding header at all (`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `Via`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP`, `Tailscale-Funnel-Request` and so on), with or without `--proxy`;
+  - it did not arrive on the tunnel port (`--tunnel-port`). A request on the tunnel port is another device, whatever it carries.
+
+  Up to 1.2.1 coming from `127.0.0.1` was enough, and forwarding headers were looked at only with `--proxy`. So a tunnel on the same PC used without `--proxy` let outside visitors in without a password and even handed them the password shown in **🔑 Access**.
 - **Other devices:** need a sign-in cookie. Without one, the screen address (`/`) redirects to the sign-in screen (`/login`), and the API returns 401.
 - If the server listens only on `127.0.0.1` without `--lan`, other devices cannot connect at all.
 
@@ -47,23 +53,24 @@ A window opened on this PC opens without signing in; other devices must sign in 
 | Name | `agentchat` |
 | Value | A random session ID (24 bytes) made fresh at every sign-in. The password itself is never put in the cookie |
 | Attributes | `HttpOnly`, `SameSite=Lax`, `Path=/` |
-| `Secure` | Only when the server runs with `--proxy` and the proxy added `X-Forwarded-Proto: https` |
+| `Secure` | Only when a request under `--proxy` or on the tunnel port came through a trusted proxy and the proxy added `X-Forwarded-Proto: https` |
 | Lifetime | 30 days from sign-in. It is not extended while in use |
 | Stored in | `webchat-logins.json` in the server state folder (creation time, client address, first 120 characters of the browser info, last use time) |
 
 - The last use time is rewritten at most once every 10 minutes.
-- With the password file method and no `--proxy`, a cookie whose value equals the password also passes, to stay compatible with the old method.
+- Only a sign-in session ID passes. Up to 1.2.1, with the password file method and no `--proxy`, a cookie whose value equaled the password passed too. That path compared the password on every request without counting failures, so the password could be guessed with no lock; it was removed in 1.3.0.
 - The sign-in session file is not included in automatic backup ([backup.md](backup.md)).
 
 ## Failure lock
 
-- **10 failures from the same address within 15 minutes** lock that address for **15 minutes**. The "5 times" in the old README is wrong.
+- **10 failures from the same address within 15 minutes** lock that address for **15 minutes**. IPv6 addresses that share their first 64 bits (/64) count as one address, because one home connection usually gets a whole /64 and could change address on every try. The "5 times" in the old README is wrong.
+- **30 failures from all addresses together within 15 minutes** refuse every password entry from other devices for **15 minutes** (the right password too). This stops guessing that keeps changing address. The cost is that while someone keeps failing, no new device can sign in. Devices already signed in and this PC's window keep working. The environment variable `AGENTCHAT_LOGIN_GLOBAL_LIMIT` changes the count; `0` turns it off.
 - While locked, sign-in requests are refused with 429, and the screen shows **Too many attempts. Try again in 15 minutes, or recover or reset the password.**
-- With the hash method, failed recovery code entries count toward the same total.
-- Signing in with the right password clears that address's failure count.
+- With the hash method, failed recovery code entries count toward the same totals.
+- Signing in with the right password clears that address's failure count (the count over all addresses stays).
 - The lock record lives only in server memory. Restarting the server clears it. With the hash method, a change to the password file (`login-auth.json`) also lifts every lock.
-- The "address" is usually the IP of the connecting device. With `--proxy`, the value of the forwarding header is used ([--lan and --proxy](#--lan-and---proxy)).
-- The server console prints `로그인 실패 N회: <address>` ("sign-in failure N times") and, when it locks, `→ 15분 잠금` ("15-minute lock").
+- The "address" is usually the IP of the connecting device. When a request under `--proxy` or on the tunnel port came through a trusted proxy, the last `X-Forwarded-For` value, the one the proxy appended, is used ([Client address and trusted proxies](#client-address-and-trusted-proxies)).
+- The server console prints `로그인 실패 N회: <address>` ("sign-in failure N times") and, when it locks, `→ 15분 잠금` ("15-minute lock"). When the limit over all addresses is reached, `· 모든 주소를 합쳐 15분 안에 30회 틀려 15분 동안 다른 기기의 로그인을 모두 막습니다` ("30 failures from all addresses within 15 minutes: every sign-in from other devices is held for 15 minutes") is added.
 
 ## Managing signed-in devices (🔑 Access)
 
@@ -165,18 +172,24 @@ node deploy/vault-cli.js <command> [item name] [--state <state folder>] [--maste
 | Argument | Equivalent environment variable | What it does |
 |---|---|---|
 | `--lan` | `LIVE_VIEW_HOST=0.0.0.0` (or `::`) | Listens on every address. Devices on the same network or VPN can connect, and signing in is required. The console and **🔑 Access** show this PC's network addresses |
-| `--proxy` | `LIVE_VIEW_PROXY=1` | Assumes a reverse proxy or tunnel in front. Requests with forwarding headers need signing in even if they came from this PC, the client address is read from the forwarding headers, and the cookie gets `Secure` when forwarded over HTTPS |
+| `--proxy` | `LIVE_VIEW_PROXY=1` | Assumes a reverse proxy in front. For requests from a trusted proxy address, the client address is read from the header the proxy appended, and the cookie gets `Secure` when forwarded over HTTPS. What counts as this PC does not depend on this argument (a request with forwarding headers is always another device) |
+| `--tunnel-port=<port>` | `AGENTCHAT_TUNNEL_PORT=<port>` | Listens once more on `127.0.0.1:<port>`. Every request on this port counts as another device. Point tunnels running on this PC (Tailscale Serve or Funnel, cloudflared and so on) at it. On this port the client address is read from the tunnel's header even without `--proxy`. Join the value with `=` (with a space the server does not start). The server port itself is not accepted |
 
 Without `--lan`, giving a specific address in `LIVE_VIEW_HOST` makes the server listen only on that address. The defaults for each way of running are in [getting-started.md](getting-started.md#four-ways-to-run). `npm run start:pc` always starts with `--lan --proxy`.
 
-### Cautions when turning on --proxy
+### Client address and trusted proxies
 
-When `--proxy` is on, the server reads the client address **from request headers**, in the order `CF-Connecting-IP`, the first value of `X-Forwarded-For`, then `X-Real-IP`. The sender can write those headers however it likes.
+When `--proxy` is on or a request arrived on the tunnel port, the server reads the client address from request headers only if the connection comes from a **trusted proxy**. For every other request it ignores the headers and uses the connection's own address.
 
-- With a proxy in front, the proxy fills these headers, so there is little problem (whether the proxy overwrites incoming headers depends on the proxy's settings; not confirmed).
-- **If you turn on `--proxy` without a proxy in front**, a device on the same network can change the `X-Forwarded-For` value on every request to pose as a different address each time. The failure lock counts per address, so this way it can avoid the 10-failure lock and keep trying passwords.
-- So turn on `--proxy` only when there is a proxy or tunnel in front. If you only use the same network or a VPN, use only `--lan`.
-- Conversely, if you use a proxy running on the same PC and leave out `--proxy`, every outside request that came through the proxy looks as if it came from `127.0.0.1` and passes without signing in. If you run a proxy or tunnel on the same PC, always turn on `--proxy`.
+- **Trusted proxies:** the addresses or ranges listed, comma separated, in the environment variable `AGENTCHAT_TRUSTED_PROXIES` (for example `192.0.2.10, 198.51.100.0/24`). Without it, every private-network address is trusted (10.x, 172.16–31.x, 192.168.x, 100.64–127.x, link-local, IPv6 private and link-local). This PC (loopback) is always trusted. Values that cannot be read as addresses are left out and reported in the server console.
+- **Header read:** by default the **last value** of `X-Forwarded-For`. That is the value the proxy right in front appended or wrote; anything further left can be written freely by the visitor. If the proxy gives the address only in one other header, put that name in `AGENTCHAT_CLIENT_IP_HEADER` (for example `cf-connecting-ip`, `x-real-ip`).
+- Up to 1.2.1 the server read `CF-Connecting-IP`, the **first value** of `X-Forwarded-For`, then `X-Real-IP`, without checking whether the connection came from a proxy. So even behind a proxy, a visitor could change that value on every try and dodge the per-address lock.
+
+Cautions:
+
+- With the default trusted proxies (all private addresses) and `--lan`, a device on the same network can connect to the server directly and dodge the per-address lock by making up `X-Forwarded-For`. Narrow the list by putting the proxy's address in `AGENTCHAT_TRUSTED_PROXIES`. The limit over all addresses still applies.
+- Without a proxy in front, do not turn on `--proxy`. If you only use the same network or a VPN, use only `--lan`.
+- Requests that came through an HTTP proxy or tunnel on the same PC count as other devices with or without `--proxy`. A tunnel that passes raw TCP through (`tailscale funnel --tcp`, `ssh -R` and so on) cannot be noticed by the server, so always point it at the tunnel port ([remote-access.md](remote-access.md)).
 
 ## Request forgery protection
 
@@ -266,6 +279,7 @@ This check looks only for set patterns. It cannot find things like people's name
 
 ## Related documents
 
+- [remote-access.md](remote-access.md) — access from outside: same network, Tailscale, Funnel, NAS reverse proxy
 - [getting-started.md](getting-started.md) — connecting from other devices
 - [permissions.md](permissions.md) — permissions and approval cards, API access by turns on the same PC
 - [backup.md](backup.md) — the backup passphrase and the vault key
@@ -276,7 +290,9 @@ This check looks only for set patterns. It cannot find things like people's name
 
 ## Source code
 
-- `src/server/live-view.js` — the access password file (`loadToken`, `currentToken`, `rotateToken`), the hash method (`HASH_AUTH`, `syncAuthHash`), `isLoopback`, `clientIp` and `isHttps`, cookies and sign-in sessions (`LOGIN_TTL`, `loginOk`, `authed`), the failure lock (`loginAllowed`, `loginFailed`), the sign-in screen (`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, access information in `/api/meta`, `sameOrigin`, response headers
+- `src/server/live-view.js` — the access password file (`loadToken`, `currentToken`, `rotateToken`), the hash method (`HASH_AUTH`, `syncAuthHash`), `TRUST_PROXY`, `TUNNEL_PORT` and listening on the tunnel port, cookies and sign-in sessions (`LOGIN_TTL`, `loginOk`, `authed`), the failure limits (`loginLimit`, `LOGIN_GLOBAL_LIMIT`), the sign-in screen (`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, access information in `/api/meta`, `sameOrigin`, response headers
+- `src/server/request-trust.js` — what counts as this PC (`isLocal`), trusted proxies, the client address (`clientIp`), `isHttps`
+- `src/server/login-limit.js` — per-address and overall failure limits, IPv6 per /64
 - `src/auth/login-auth.js` — scrypt hashing, recovery codes
 - `src/auth/secret-vault.js` — the vault, master key location and permissions, secrets in the backup settings
 - `deploy/vault-cli.js` — vault commands

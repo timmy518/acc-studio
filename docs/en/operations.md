@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.3.0
 
 This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -77,7 +77,7 @@ The console messages are in Korean only.
 - It is the **Restart server** button at the bottom of the **Tools ▾** → **🔑 Access** panel.
 - The button shows only when all of these conditions hold.
   - It is **a window opened on this PC** (other devices do not have this button, and requests from them are refused with 403).
-  - The server runs with `--lan` or `--proxy`. With neither, the **🔑 Access** menu itself does not show.
+  - The server runs with `--lan`, `--proxy` or `--tunnel-port`. With none of them, the **🔑 Access** menu itself does not show.
   - The sign-in method is the **password file method**. The **🔑 Access** panel of the hash method has no such button.
 - So if you started `npm start` without arguments, or you use the hash method, you cannot restart from the screen. In that case stop the server in the terminal and start it again.
 
@@ -247,9 +247,9 @@ When the server starts, it prints the actual paths to the console (the record fi
 | The server stops as soon as it starts, with `이미 <포트> 포트로 서버가 돌고 있어` ("a server is already running on port …") or `다른 프로그램이 쓰고 있어` ("another program is using it") | The port is in use (exit code 3). A server is already running, or `start`, `start:pc` and `lab` were started together | If one is already running, open that address in the browser. To use them together, give them different ports |
 | **🗑 Delete conversation** is refused with a notice that says what to finish first | The conversation has a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary, or a schedule (**Continue the same conversation**) or a team uses it | Delete again after that ends or is stopped, or after removing that schedule or team or pointing it at another conversation ([features.md](features.md#311-deleting-a-conversation)) |
 | The address does not open from another device | The server listens only on `127.0.0.1` (no `--lan`) | Start it again with `--lan`. Use the address on the console line `다른 기기에서 열기` ("open from another device"). Network settings such as the firewall are not handled by this program |
-| "Too many attempts. Try again in 15 minutes, or recover or reset the password." on another device | 10 wrong tries from that address within 15 minutes locked it for 15 minutes | Wait 15 minutes. The lock is only in memory, so restarting the server also lifts it ([security.md](security.md#failure-lock)) |
+| "Too many attempts. Try again in 15 minutes, or recover or reset the password." on another device | 10 wrong tries from that address within 15 minutes, or 30 from all addresses together, locked sign-in for 15 minutes | Wait 15 minutes. The lock is only in memory, so restarting the server also lifts it. If it was the limit over all addresses, someone may be guessing the password: read the console's `로그인 실패` ("sign-in failure") lines and change the password ([security.md](security.md#failure-lock)) |
 | Pressing a button on a screen reached through a proxy gives `forbidden` or does nothing | The server blocks a request with 403 when its `Origin` differs from `Host`. It happens when the proxy rewrites the original `Host` | Set the proxy to pass the original `Host` header unchanged (a condition confirmed in the code; no specific proxy product's settings were checked) |
-| **Restart server** does not show | Not a window on this PC, no `--lan` or `--proxy`, or the hash method | See the conditions in [Restart server](#where-it-is). Restart it from the terminal |
+| **Restart server** does not show | Not a window on this PC, no `--lan`, `--proxy` or `--tunnel-port`, or the hash method | See the conditions in [Restart server](#where-it-is). Restart it from the terminal |
 | **Restart server** is refused with "The auto-start loop is not running…" | `AGENT_CHAT_LOOP_PID` is not set or that process does not exist | Build a loop, or restart from the terminal |
 | No approval card appears and things run right away | The permission is **Auto** | Switch to **Safe** ([permissions.md](permissions.md)) |
 | No approval card appears and Codex commands are denied | **Decline without asking (old behaviour)** was chosen in **🛡 Codex approvals** | Switch to **Show a card in this window** |

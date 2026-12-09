@@ -2,9 +2,9 @@
 
 [English](../en/README.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.2.1
+> 기준: 2026-12-10 · 1.3.0
 
-ACC Studio의 상세 문서 18개입니다. 같은 내용과 구조의 영어판은 [영어판 상세 문서](../en/README.md)에 같은 파일 이름으로 있습니다. 저장소 맨 위 README로 돌아가려면 [한국어 README](../../README.ko.md) 또는 [English README](../../README.md)를 여세요. 문서에 들어간 화면 그림의 목록은 [그림 목록](../images/ko/catalog.md)에 있습니다(그림은 다크 테마이고, 테마를 설명하는 곳에 쓰는 몇 장만 라이트도 있음).
+ACC Studio의 상세 문서 19개입니다. 같은 내용과 구조의 영어판은 [영어판 상세 문서](../en/README.md)에 같은 파일 이름으로 있습니다. 저장소 맨 위 README로 돌아가려면 [한국어 README](../../README.ko.md) 또는 [English README](../../README.md)를 여세요. 문서에 들어간 화면 그림의 목록은 [그림 목록](../images/ko/catalog.md)에 있습니다(그림은 다크 테마이고, 테마를 설명하는 곳에 쓰는 몇 장만 라이트도 있음).
 
 ## 처음이라면 이 순서로 읽으세요
 
@@ -48,7 +48,8 @@ ACC Studio의 상세 문서 18개입니다. 같은 내용과 구조의 영어판
 
 ## 운영·보안
 
-- [security.md](security.md) — 로그인·외부 접속·암호 금고. 로그인 쿠키와 실패 잠금, 비밀번호 방식 두 가지, `--lan`·`--proxy`, 커밋하면 안 되는 파일.
+- [remote-access.md](remote-access.md) — 밖에서 접속하기. 같은 네트워크, Tailscale 앱, Tailscale Funnel, NAS 역방향 프록시 중 고르는 법과 길마다 설정 순서. 연결 프로그램은 공식 앱을 직접 받아 씁니다.
+- [security.md](security.md) — 로그인·외부 접속·암호 금고. 이 PC 판정, 로그인 쿠키와 실패 잠금, 비밀번호 방식 두 가지, `--lan`·`--proxy`·`--tunnel-port`, 커밋하면 안 되는 파일.
 - [cluster.md](cluster.md) — 다기기 클러스터와 NAS Docker. 워커 연결, 작업을 보내고 받는 방식, NAS Docker 구성, Git Smart HTTP·WebDAV.
 - [operations.md](operations.md) — 운영과 문제 해결. 서버 상시 실행, 「서버 다시 시작」, Claude CLI 자동 업데이트, 과금 주의, 로그, 문제 해결 표, 시험.
 

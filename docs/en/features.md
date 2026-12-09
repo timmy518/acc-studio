@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.3.0
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -603,7 +603,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 - 900 px wide or less: the conversation list is hidden; open it with **☰**.
 - 640 px wide or less: the title text is hidden, the model buttons take a whole row, and the permission, options and folder rows unfold with **Permission · folder ▾**. The extra details on the banner are hidden, and **🔍 Auto review** moves into **Conversation ▾**.
 - On touch screens, buttons and input boxes get bigger.
-- To connect from other devices, start the server with `--lan` or `--proxy` and sign in with the password ([Sign-in, outside access and secret vault](security.md)).
+- To connect from other devices, start the server with whichever of `--lan`, `--proxy` or `--tunnel-port` fits and sign in with the password ([Access from outside](remote-access.md), [Sign-in, outside access and secret vault](security.md)).
 
 ### 13.5 Other conveniences
 
@@ -628,7 +628,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 ### 15.1 The 🔑 Access panel
 
-- **Where**: **Tools ▾** → **🔑 Access**. This item is shown only in a window opened on this PC when the server was started with `--lan` or `--proxy`, or when the one-way hash sign-in method is used.
+- **Where**: **Tools ▾** → **🔑 Access**. This item is shown only in a window opened on this PC when the server was started with `--lan`, `--proxy` or `--tunnel-port`, or when the one-way hash sign-in method is used.
 - **Password file method (default)**: the current password and **Copy**, the number of signed-in devices, the password file location, the list of addresses on the same network, **Make a new password (signs out every device)** and **Restart server**. Another device opens the address and enters the password once, and stays signed in for 30 days.
 - **One-way hash method**: the number of signed-in devices, whether a recovery code is registered, **Sign out all other devices**, **Change password** (current and new password, 6 characters or more), **Issue recovery code** / **Issue a new recovery code (the old one stops working)**. This method's panel has no **Restart server** button.
 - Sign-in methods, lockout rules (10 wrong tries within 15 minutes locks that address for 15 minutes) and recovery are covered by [Sign-in, outside access and secret vault](security.md).

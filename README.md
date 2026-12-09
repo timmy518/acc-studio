@@ -156,7 +156,7 @@ Change if needed:
 | `npm run lab` | `127.0.0.1:47862` (fixed) | `<program folder>\lab-data\` | Trying it for the first time |
 | `npm run worker` | No server | `%LOCALAPPDATA%\agentchat-worker\` | Attaching this PC as a worker to a NAS coordinator |
 
-`npm run start:pc` and `npm run lab` both use 47862, so to run them together give `start:pc` a different `PORT`. To connect from other devices, use `npm start -- 47862 --lan` on the same network; from outside, use a VPN (`--lan`) or a reverse proxy or tunnel (`--lan --proxy`). Turn on `--proxy` only when a proxy sits in front ([security.md](docs/en/security.md)).
+`npm run start:pc` and `npm run lab` both use 47862, so to run them together give `start:pc` a different `PORT`. To connect from other devices, use `npm start -- 47862 --lan` on the same network. From outside, use the Tailscale app or Tailscale Funnel (point the tunnel on this PC at a tunnel port opened with `--tunnel-port=47864`), or a reverse proxy on another device such as a NAS (`--lan --proxy`). You download connection programs yourself from each service's official site ([Access from outside](docs/en/remote-access.md)).
 
 ## Documentation guide
 
@@ -178,7 +178,8 @@ The detailed docs are in [docs/en/](docs/en/README.md), and the Korean edition w
 | | Asking in plain words to change settings, handle other conversations and models, find records | [agent-settings.md](docs/en/agent-settings.md) What you can hand to agents |
 | Settings | Every setting changed on screen: defaults, allowed values, when it takes effect | [settings.md](docs/en/settings.md) Full settings list |
 | | Run commands and arguments, every environment variable, locations of settings and state files | [settings-env.md](docs/en/settings-env.md) Environment variables, arguments, settings files |
-| Operations and security | Login and failure lockout, `--lan` and `--proxy`, secret vault, files never to commit | [security.md](docs/en/security.md) Login, remote access, secret vault |
+| Operations and security | Routes for reaching the window from a phone or from outside: same network, Tailscale app, Funnel, NAS reverse proxy | [remote-access.md](docs/en/remote-access.md) Access from outside |
+| | What counts as this PC, login and failure lockout, `--lan`, `--proxy` and `--tunnel-port`, secret vault, files never to commit | [security.md](docs/en/security.md) Login, remote access, secret vault |
 | | Attaching other PCs as workers, NAS Docker setup, Git Smart HTTP and WebDAV | [cluster.md](docs/en/cluster.md) Multi-device cluster and NAS Docker |
 | | Keeping the server running, **Restart server**, billing caution, logs, troubleshooting, tests | [operations.md](docs/en/operations.md) Operations and troubleshooting |
 

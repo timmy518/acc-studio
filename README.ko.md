@@ -156,7 +156,7 @@ npm start
 | `npm run lab` | `127.0.0.1:47862` (고정) | `<프로그램 폴더>\lab-data\` | 처음 시험할 때 |
 | `npm run worker` | 서버 없음 | `%LOCALAPPDATA%\agentchat-worker\` | NAS 조정 서버에 이 PC를 워커로 붙일 때 |
 
-`npm run start:pc`와 `npm run lab`은 둘 다 47862를 쓰므로, 함께 띄우려면 `start:pc`에 `PORT`를 따로 줍니다. 다른 기기에서 접속하려면 같은 네트워크는 `npm start -- 47862 --lan`, 밖에서는 VPN(`--lan`)이나 역방향 프록시·터널(`--lan --proxy`)을 씁니다. `--proxy`는 앞에 프록시가 있을 때만 켭니다([security.md](docs/ko/security.md)).
+`npm run start:pc`와 `npm run lab`은 둘 다 47862를 쓰므로, 함께 띄우려면 `start:pc`에 `PORT`를 따로 줍니다. 다른 기기에서 접속하려면 같은 네트워크는 `npm start -- 47862 --lan`을 씁니다. 밖에서는 Tailscale 앱이나 Tailscale Funnel(이 PC의 터널을 `--tunnel-port=47864`로 연 터널 포트로 보냄), 또는 NAS 같은 다른 기기의 역방향 프록시(`--lan --proxy`)를 씁니다. 연결 프로그램은 각 서비스의 공식 앱을 직접 받아 씁니다([밖에서 접속하기](docs/ko/remote-access.md)).
 
 ## 문서 안내
 
@@ -178,7 +178,8 @@ npm start
 | | 설정 맡기기, 다른 대화·다른 모델 다루기, 기록 찾기를 말로 시키는 법 | [agent-settings.md](docs/ko/agent-settings.md) 에이전트에게 맡길 수 있는 일 |
 | 설정 | 화면에서 바꾸는 설정 전부: 기본값, 고를 수 있는 값, 적용 시점 | [settings.md](docs/ko/settings.md) 설정 전체 목록 |
 | | 실행 명령과 인수, 환경변수 전부, 설정 파일과 상태 파일의 위치 | [settings-env.md](docs/ko/settings-env.md) 환경변수·실행 인수·설정 파일 |
-| 운영·보안 | 로그인과 실패 잠금, `--lan`·`--proxy`, 암호 금고, 커밋하면 안 되는 파일 | [security.md](docs/ko/security.md) 로그인·외부 접속·암호 금고 |
+| 운영·보안 | 휴대폰 등 밖에서 접속하는 길: 같은 네트워크, Tailscale 앱, Funnel, NAS 역방향 프록시 | [remote-access.md](docs/ko/remote-access.md) 밖에서 접속하기 |
+| | 이 PC 판정, 로그인과 실패 잠금, `--lan`·`--proxy`·`--tunnel-port`, 암호 금고, 커밋하면 안 되는 파일 | [security.md](docs/ko/security.md) 로그인·외부 접속·암호 금고 |
 | | 다른 PC를 워커로 붙이기, NAS Docker 구성, Git Smart HTTP·WebDAV | [cluster.md](docs/ko/cluster.md) 다기기 클러스터와 NAS Docker |
 | | 서버 상시 실행, 「서버 다시 시작」, 과금 주의, 로그, 문제 해결, 시험 | [operations.md](docs/ko/operations.md) 운영과 문제 해결 |
 

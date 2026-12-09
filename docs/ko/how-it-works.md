@@ -2,7 +2,7 @@
 
 [English](../en/how-it-works.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.2.0
+> 기준: 2026-12-10 · 1.3.0
 
 ACC Studio는 Node 서버 하나(`src/server/live-view.js`)가 이 PC에 설치된 Claude Code·Codex·Antigravity CLI를 프로세스로 띄워 돌리고, 그 출력을 브라우저에 실시간으로 넘기는 프로그램입니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다. 이 문서는 요청 하나가 들어와서 답과 기록으로 남기까지 무엇이 어떤 순서로 일어나는지, 그리고 그 결과가 어느 파일에 남는지를 설명합니다.
 
@@ -421,7 +421,7 @@ API 묶음입니다(전부 나열하지 않았습니다).
 
 - `Origin` 헤더가 있으면 `Host`와 같은 출처여야 합니다. 다르면 403입니다.
 - POST에는 `X-Agent-Chat: 1` 헤더가 있어야 합니다. 없으면 403입니다(로그인 POST 등 몇 개는 예외지만 화면은 모두 붙여 보냅니다).
-- 이 PC(127.0.0.1)에서 온 요청은 로그인이 필요 없습니다. `--proxy` 모드에서는 전달 헤더(`X-Forwarded-For` 등)가 붙은 요청을 이 PC로 보지 않습니다. 다른 기기는 `agentchat` 쿠키가 있어야 합니다.
+- 이 PC(127.0.0.1)에서 `localhost` 같은 이름으로 온 요청은 로그인이 필요 없습니다. 전달 헤더(`X-Forwarded-For` 등)가 붙었거나 터널 포트로 들어온 요청은 이 PC로 보지 않습니다([security.md](security.md#누가-로그인-없이-여는지)). 다른 기기는 `agentchat` 쿠키가 있어야 합니다.
 - 워커용 클러스터 API와 `/work-git/`은 이 PC가 아니면 `X-Cluster-Token` 헤더(또는 `Authorization: Bearer`)가 필요합니다.
 
 ```bash

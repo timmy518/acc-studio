@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings-env.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.3.0
 
 This document gathers the settings that are not on any screen: the commands and arguments that start the server, every environment variable the code reads, and where the configuration and state files the program creates and reads are kept. Settings you change on screen are in [settings.md](settings.md).
 
@@ -49,16 +49,17 @@ These are the scripts in `package.json` and the files under `bin/`. Run all of t
 
 ## 2. Server launch arguments
 
-Pass them as `npm start -- <arguments>` or `node bin/server.js <arguments>`. There are only these three.
+Pass them as `npm start -- <arguments>` or `node bin/server.js <arguments>`. There are only these four.
 
 | Argument | Effect | Matching environment variable | Precedence |
 |---|---|---|---|
 | A number (for example `47831`) | Opens on that port | `PORT` | Number argument > `PORT` > 47862 |
 | `--lan` | Accepts connections on every network address (0.0.0.0). Other devices on the same network can connect, and they must sign in with the password | `LIVE_VIEW_HOST=0.0.0.0` or `::` | Either one turns it on |
-| `--proxy` | Assumes the server runs behind a reverse proxy or tunnel: requests carrying a forwarding header (`X-Forwarded-For`, `CF-Connecting-IP`, `X-Real-IP`) are treated as remote even when they come from 127.0.0.1, so they must sign in. If the proxy forwards over https, the cookie gets Secure | `LIVE_VIEW_PROXY=1` | Either one turns it on |
+| `--proxy` | Assumes a reverse proxy in front. For requests from a trusted proxy (`AGENTCHAT_TRUSTED_PROXIES`) the client address is read from the last `X-Forwarded-For` value, and if the proxy forwards over https the cookie gets Secure. A request carrying a forwarding header always counts as another device, with or without this argument | `LIVE_VIEW_PROXY=1` | Either one turns it on |
+| `--tunnel-port=<port>` | Listens once more on `127.0.0.1:<port>` and counts every request on that port as another device. Point tunnels running on this PC (Tailscale Serve or Funnel and so on) at it. Join the value with `=` | `AGENTCHAT_TUNNEL_PORT` | The argument wins. With a space or an invalid value the server does not start |
 
 - Giving `LIVE_VIEW_HOST` another address without `--lan` makes the server accept connections only on that address.
-- If you turn on `--proxy` with no proxy in front, a device on the same network can fake its address with a header and dodge the sign-in lock. Turn it on only when you use a proxy. Access security is covered in [security.md](security.md).
+- If you turn on `--proxy` with no proxy in front, a device on the same network can fake its address with a header and dodge the per-address sign-in lock. Turn it on only when you use a proxy, and narrow it by putting the proxy's address in `AGENTCHAT_TRUSTED_PROXIES`. Access security is covered in [security.md](security.md), the routes from outside in [remote-access.md](remote-access.md).
 
 ## 3. Values set automatically by each way of running
 
@@ -150,6 +151,10 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 | `PORT` | 47862 | Server port | Server, launchers, NAS | A number argument wins |
 | `LIVE_VIEW_HOST` | 127.0.0.1 | Listening address. `0.0.0.0` or `::` is the same as `--lan` | Server, launchers, NAS | None |
 | `LIVE_VIEW_PROXY` | None | `1` is the same as `--proxy` | Server | None |
+| `AGENTCHAT_TUNNEL_PORT` | None | The same as `--tunnel-port=<port>`: the `127.0.0.1` port a tunnel on this PC forwards to | Server | The argument wins |
+| `AGENTCHAT_TRUSTED_PROXIES` | None (this PC and every private-network address) | Addresses or ranges of the proxies whose client-address header is trusted, comma separated (for example `192.0.2.10, 198.51.100.0/24`). This PC (loopback) is always trusted | Server | None |
+| `AGENTCHAT_CLIENT_IP_HEADER` | `x-forwarded-for` | The header in which a trusted proxy puts the visitor's address. For `x-forwarded-for` the last value is read; for any other name (for example `cf-connecting-ip`, `x-real-ip`) the first value | Server | None |
+| `AGENTCHAT_LOGIN_GLOBAL_LIMIT` | 30 | When this many wrong passwords from all addresses together fall within 15 minutes, every sign-in from other devices is refused for 15 minutes. `0` turns it off | Server | None |
 | `LIVE_VIEW_AUTH_MODE` | None (password file method) | `hash` means hash sign-in. The hash method is also used when `<state folder>/login-auth.json` exists | Server, launchers | None |
 | `LIVE_VIEW_TOKEN` | None | The password to use at startup with the password file method. The first password for the NAS launch | Server, NAS | If the password file exists, the server switches to the file's value the first time it checks (code behaviour). In practice it is used only when there is no file |
 | `LIVE_VIEW_TOKEN_DIR` | `<program folder>/접속용 비밀번호` | Folder of the password file (`비밀번호.txt`, "password.txt") | Server, launchers, NAS | **Make a new password (signs out every device)** in **🔑 Access** edits the file in this folder |

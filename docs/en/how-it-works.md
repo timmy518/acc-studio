@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.3.0
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -421,7 +421,7 @@ What to keep in mind when calling it directly on this PC:
 
 - If there is an `Origin` header, it must be the same origin as `Host`. Otherwise you get 403.
 - POST requests must carry the `X-Agent-Chat: 1` header. Without it you get 403 (a few, such as the sign-in POST, are exceptions, but the pages always send it).
-- Requests from this PC (127.0.0.1) need no sign-in. In `--proxy` mode, a request with forwarding headers (`X-Forwarded-For` and so on) is not treated as coming from this PC. Other devices need the `agentchat` cookie.
+- Requests from this PC (127.0.0.1) under a name such as `localhost` need no sign-in. A request with forwarding headers (`X-Forwarded-For` and so on) or one that arrived on the tunnel port is not treated as coming from this PC ([security.md](security.md#who-opens-it-without-signing-in)). Other devices need the `agentchat` cookie.
 - The cluster API for workers and `/work-git/` need the `X-Cluster-Token` header (or `Authorization: Bearer`) unless the request comes from this PC.
 
 ```bash

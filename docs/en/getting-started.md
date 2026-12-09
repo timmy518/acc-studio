@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/getting-started.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.3.0
 
 Follow this document from the top and you will get the program, send your first message and look at the work record. It also states plainly what a first-time user has to set up by hand (hook registration) and what you change only if you need to (the default working folder, pre-loading a project list). It then covers the four ways to run the server, connecting from other devices, updating and removing.
 
@@ -295,10 +295,10 @@ The example files are created only when the `lab-data\projects\demo` folder does
 ## Connecting from other devices
 
 - **Same network (Wi-Fi, LAN):** add `--lan`, as in `npm start -- 47862 --lan`, and the server listens on every address. The console prints `다른 기기에서 열기(같은 네트워크): http://<PC 주소>:47862` ("open from another device (same network)"). Another device enters the password once and stays signed in for 30 days.
-- **From outside:** there are two routes.
-  - Come in through a VPN (for example Tailscale) as if on the same network. The server needs only `--lan`.
-  - Put a reverse proxy or tunnel in front (the NAS's reverse proxy, cloudflared and so on). In that case start with `--lan --proxy`. Turn on `--proxy` only when there is a proxy in front.
-- **Password:** the first time the server starts (whatever the access options), a random password is created in `<program folder>\접속용 비밀번호\비밀번호.txt`. On a server started with `--lan` or `--proxy`, open **Tools ▾** → **🔑 Access** in a window on this PC to view, copy and regenerate it. You can also edit the first line of the file to a password of your choice.
+- **From outside:** pick the Tailscale app, Tailscale Funnel or a NAS reverse proxy. You download the connection program yourself from each service's official site. The launch arguments and setup steps for each route are in [remote-access.md](remote-access.md).
+  - For a tunnel running on this PC (Tailscale Serve or Funnel, cloudflared and so on), open a tunnel port, as in `--tunnel-port=47864`, and point the tunnel at it. Requests on the tunnel port are always asked for the password.
+  - For a reverse proxy running on another device (a NAS and so on), start with `--lan --proxy`. Turn on `--proxy` only when there is a proxy in front.
+- **Password:** the first time the server starts (whatever the access options), a random password is created in `<program folder>\접속용 비밀번호\비밀번호.txt`. On a server started with `--lan`, `--proxy` or `--tunnel-port`, open **Tools ▾** → **🔑 Access** in a window on this PC to view, copy and regenerate it. You can also edit the first line of the file to a password of your choice.
 
 The hash-method password, the failure lock and the caveats of `--proxy` are in [security.md](security.md).
 
