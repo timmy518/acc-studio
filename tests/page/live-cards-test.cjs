@@ -2,6 +2,8 @@
 // The running and finished turn cards in the real page, in headless Chrome; every API is fake, no server or model runs.
 //   1. scrolling: a reader who scrolled up (the page or a running card's step list) stays there whatever comes in, and the view
 //      follows again once they are back at the bottom or press ↓
+//   3. a stopped or failed turn: 「■ 중지됨」 / 「✕ 실패」, under its request in time order (inside the group of a send to several models),
+//      no 「기록 대기」, the same after a reload (drawn from the turn records), old records guessed from their reason
 // Usage: node tests/page/live-cards-test.cjs [path to a live-view.js]
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
 const {execFile}=require('node:child_process'),{promisify}=require('node:util');
@@ -10,7 +12,7 @@ const web=fs.existsSync(path.join(path.dirname(file),'web','chat-ui.js'))?path.j
 const page=require('./read-page').readPage(file);
 const pre=`<script>
 window.testErrors=[];window.addEventListener('error',e=>testErrors.push(e.message));
-window.testConvs=[{root:'conv-a',members:['sess-a'],agents:['claude','codex'],latest:{claude:'sess-a'},agent:'claude',name:'Cards',cwd:'C:/work',project:'work',last_ts:'2026-12-10T01:00:00Z',webchat:true}];
+window.testConvs=[{root:'conv-a',members:['sess-a','sess-b'],agents:['claude','codex'],latest:{claude:'sess-a'},agent:'claude',name:'Cards',cwd:'C:/work',project:'work',last_ts:'2026-12-10T01:00:00Z',webchat:true}];
 window.fakeEntries=[];window.fakeSteps=[];window.fakeTurns={};
 window.EventSource=class {constructor(){this.handlers={};window.lastTestStream=this}addEventListener(name,fn){this.handlers[name]=fn}close(){}};
 window.fetch=async(url,opts)=>{
@@ -85,6 +87,57 @@ try{
  check('a redrawn list keeps the place of a reader who scrolled up',Math.abs(sc.scrollTop-top2)<=1,[sc.scrollTop,top2]);
  $('#jump').onclick();onEvent('job.text',{jobId:'run1',text:'\\n\\n'+long(3),delta:true});await frames(2);
  check('the ↓ button follows again',state.atBottom===true&&bottomGap(sc)<=2,[state.atBottom,bottomGap(sc)]);
+ // ---- 3. a stopped or failed turn stays under its request, in time order, and comes back after a reload ----
+ const iso=ms=>new Date(t0+ms).toISOString();
+ const recOf=(id,o)=>({session_id:'sess-a',jobId:id,agent:'claude',ok:false,stepCount:0,tail:'',ms:1000,...o});
+ const order=()=>[...$('#list').querySelectorAll('.card')].map(c=>(c.classList.contains('user')?'U:':c.classList.contains('ended')?'E:':'A:')+(c.querySelector('.body')?c.querySelector('.body').textContent.trim().slice(0,24):''));
+ fakeSteps.push(recOf('run1',{ts:iso(14*60000),started:start,end:'stopped',error:'사용자가 중단',request:'running request',text:'so far',tail:'so far',stepCount:41}));
+ fakeTurns.run1=Array.from({length:41},(_,n)=>({n,kind:'tool',tool:'Bash',label:'command '+n,state:'done'}));
+ onEvent('job.done',{jobId:'run1',agent:'claude',ok:false,end:'stopped',error:'사용자가 중단',sessionId:'sess-a',root:'conv-a',finishedAt:iso(14*60000)});
+ await until(()=>$('#list [data-endjob="run1"]')&&!$('#live-run1'),'the stopped card to move into the list');
+ const e1=$('#list [data-endjob="run1"]');
+ check('a stopped card reads 「■ 중지됨」 in grey, not 실패',e1.querySelector('.endtag.stopped')&&e1.querySelector('.endtag').textContent==='■ 중지됨'&&!e1.textContent.includes('실패'),e1.querySelector('.meta').textContent);
+ check('it keeps its reason, the text it had and its steps',e1.textContent.includes('사용자가 중단')&&e1.querySelector('.body').textContent.includes('so far')&&e1.querySelector('.steps .ttl').textContent.includes('41'),e1.textContent.slice(0,200));
+ check('it sits right under its request',e1.previousElementSibling&&e1.previousElementSibling.classList.contains('user')&&e1.previousElementSibling.textContent.includes('running request'),order());
+ check('nothing of it is left at the bottom, and no 「기록 대기」',!$('#live').querySelector('.card:not(.off)')&&!$('#scroll').textContent.includes('기록 대기'),$('#live').innerHTML.slice(0,200));
+ fakeEntries.push({role:'user',agent:'claude',session_id:'sess-a',ts:iso(15*60000),summary:'next question'},{role:'assistant',agent:'claude',session_id:'sess-a',ts:iso(15*60000+20000),summary:'next answer'});
+ await poll();await tick();
+ let o=order();
+ check('later turns come after it, not under it',o.indexOf('E:so far')>=0&&o.indexOf('E:so far')<o.indexOf('U:next question')&&o.indexOf('U:next question')<o.indexOf('A:next answer'),o.slice(-5));
+ // a send to two models: Codex fails while Claude still works, then Claude answers
+ onEvent('job.start',{jobId:'g1',agent:'claude',group:'grp',root:'conv-a',sessionId:'sess-a',startedAt:iso(16*60000),text:'group request'});
+ onEvent('job.start',{jobId:'g2',agent:'codex',group:'grp',root:'conv-a',sessionId:'sess-b',startedAt:iso(16*60000),text:'group request'});
+ fakeSteps.push(recOf('g2',{session_id:'sess-b',agent:'codex',ts:iso(16*60000+5000),started:iso(16*60000),end:'error',error:'종료 코드 1. boom',request:'group request',text:''}));
+ onEvent('job.done',{jobId:'g2',agent:'codex',ok:false,end:'error',error:'종료 코드 1. boom',sessionId:'sess-b',root:'conv-a',finishedAt:iso(16*60000+5000)});
+ await tick();await tick();await tick();
+ check('a failed card reads 「✕ 실패」 in red',$('#live-g2 .endtag.failed')&&$('#live-g2 .endtag').textContent==='✕ 실패'&&!$('#live-g2').textContent.includes('중지됨'),$('#live-g2')&&$('#live-g2 .meta').textContent);
+ check('while the other model of the same send still works, it waits beside it',$('#live-g2')&&!$('#list [data-endjob="g2"]'));
+ fakeEntries.push({role:'user',agent:'claude',session_id:'sess-a',ts:iso(16*60000+1000),summary:'group request'},{role:'assistant',agent:'claude',session_id:'sess-a',ts:iso(16*60000+30000),summary:'group answer'});
+ onEvent('job.done',{jobId:'g1',agent:'claude',ok:true,end:'ok',sessionId:'sess-a',root:'conv-a',finishedAt:iso(16*60000+30000),finalText:'group answer'});
+ await poll();await until(()=>$('#list [data-endjob="g2"]')&&!$('#live-g2')&&!$('#live-g1'),'the group to settle');
+ const g=$('#list [data-endjob="g2"]').closest('.cmp');
+ check('the failed answer joins the other answers of the same request',g&&g.querySelectorAll(':scope > .card').length===2&&g.previousElementSibling.classList.contains('user')&&g.previousElementSibling.textContent.includes('Codex'),order().slice(-4));
+ check('the request shows once',[...$('#list').querySelectorAll('.card.user')].filter(c=>c.textContent.includes('group request')).length===1,order());
+ // the stopped request's own record arrives later (with the next finished turn): it folds into the card that is there
+ fakeEntries.push({role:'user',agent:'claude',session_id:'sess-a',ts:new Date(Date.parse(start)+800).toISOString(),summary:'running request'});
+ await poll();await tick();
+ check('a late record of the stopped request does not add a second request card',[...$('#list').querySelectorAll('.card.user')].filter(c=>c.textContent.includes('running request')).length===1,order());
+ // a reload: nothing live is left, the list is drawn from the records again
+ const before=order();
+ for(const id of Object.keys(state.jobs))delete state.jobs[id];$('#live').innerHTML='';state.stepCache={};state.entries=[];state.lastTs='';state.polledOnce=false;await poll();
+ await until(()=>$('#list [data-endjob="run1"]')&&$('#list [data-endjob="g2"]'),'the cards after a reload');
+ const after=order();
+ check('after a reload the same cards are back in the same places',JSON.stringify(after)===JSON.stringify(before),[before.slice(-9),after.slice(-9)]);
+ check('with the same marks',$('#list [data-endjob="run1"] .endtag.stopped')&&$('#list [data-endjob="g2"] .endtag.failed')&&$('#list [data-endjob="g2"]').closest('.cmp'));
+ // records from before the server named the end: guessed from the reason
+ fakeSteps.push(recOf('old1',{ts:iso(17*60000),started:iso(17*60000-3000),error:'Stopped by the user',request:'old stop'}),recOf('old2',{ts:iso(18*60000),started:iso(18*60000-3000),error:'boom',request:'old fail'}),recOf('old3',{ts:iso(19*60000),started:iso(19*60000-3000),error:'',request:''}));
+ state.stepCache={};render();await until(()=>$('#list [data-endjob="old3"]'),'the old records');
+ check('an old record whose reason says stopped reads 중지됨',$('#list [data-endjob="old1"] .endtag.stopped'));
+ check('an old record with another reason reads 실패',$('#list [data-endjob="old2"] .endtag.failed'));
+ check('an old record with nothing kept reads 실패 and still has its place',$('#list [data-endjob="old3"] .endtag.failed')&&order().indexOf('E:')>=0);
+ await selectConv(null);await tick();
+ check('leaving the conversation leaves no card of it behind',!$('#list [data-endjob]')&&!$('#live').querySelector('.card:not(.off)'));
+ await selectConv(testConvs[0]);await until(()=>$('#list [data-endjob="run1"]'),'the cards on coming back');
  check('No browser runtime errors',testErrors.length===0,testErrors);
 }catch(e){results.push({name:'test exception',ok:false,info:e.stack})}
 const out=document.createElement('pre');out.id='cards-result';out.textContent=JSON.stringify(results);document.body.appendChild(out);

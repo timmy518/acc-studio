@@ -280,9 +280,9 @@ function foldLiveUser(e,div){const k=sendKey(e.summary),t=new Date(e.ts).getTime
     const mine=(u.dataset.jobs||'').split(' ').filter(Boolean).some(id=>{const j=state.jobs[id];return j&&(j.sessionId===e.session_id||(j.root&&j.root===r))});if(!mine)continue;
     for(const a of (u.dataset.uagents||'').split(',').filter(Boolean))whoLabel(div,a);u.style.display='none'}}
 function card(e){
-  if(e.role==='note'){const nd=document.createElement('div');nd.className='card note '+(e.agent||'');nd.innerHTML=T('<div class="meta"><span class="who">💬 알림</span><span>{0}', kst(e.ts))+'</span><span>📁 '+esc(e.project||'?')+'</span><button class="sm" data-pick="'+esc(e.session_id||'')+T('" data-agent="{0}">이 대화 선택</button></div><div class="body">{1}', esc(e.agent||''), md(e.summary||''))+'</div>';return nd}
+  if(e.role==='note'){const nd=document.createElement('div');nd.className='card note '+(e.agent||'');nd.dataset.ts=e.ts||'';nd.innerHTML=T('<div class="meta"><span class="who">💬 알림</span><span>{0}', kst(e.ts))+'</span><span>📁 '+esc(e.project||'?')+'</span><button class="sm" data-pick="'+esc(e.session_id||'')+T('" data-agent="{0}">이 대화 선택</button></div><div class="body">{1}', esc(e.agent||''), md(e.summary||''))+'</div>';return nd}
   const who=e.role==='user'?(sender(e.summary)+' → '+NAME[e.agent]):NAME[e.agent];
-  const div=document.createElement('div');div.className='card '+(e.agent||'')+(e.role==='user'?' user':'');div.dataset.sid=e.session_id||'';div.dataset.agent=e.agent||'';
+  const div=document.createElement('div');div.className='card '+(e.agent||'')+(e.role==='user'?' user':'');div.dataset.sid=e.session_id||'';div.dataset.agent=e.agent||'';div.dataset.ts=e.ts||'';
   const long=String(e.summary||'').length>1200;
   div.innerHTML='<div class="meta"><span class="who '+(e.agent||'')+'">'+esc(who)+'</span><span>'+kst(e.ts)+'</span>'+(e.host?'<span class="ctx">'+esc(e.host)+'</span>':'')+'<span class="ctx">📁 '+esc(e.project||'?')+'</span><span class="ctx" title="'+T('{0}">세션 {1}', esc(e.session_id||''), esc(shortId(e.session_id)))+'</span><button class="sm" data-pick="'+esc(e.session_id||'')+T('" data-agent="{0}">이 대화 선택</button>{1}', esc(e.agent||''), (e.role!=='user'?Object.keys(NAME).filter(a=>a!==e.agent&&!(a==='antigravity'&&state.meta&&state.meta.agy===false)).map(a=>'<button class="sm" data-review="'+a+'">'+T('{0}에게 검토시키기</button>', NAME[a])).join(''):''))+'<button class="sm" data-cmd="'+esc(sessionRef(e))+'" title="'+esc(T('이 세션을 가리키는 ID를 복사합니다. 다른 대화나 모델에게 붙여 넣어 이 세션을 가리킬 때 씁니다'))+'">'+esc(T('세션 ID 복사'))+'</button>'+(long?T('<button class="sm" data-more="1">전체 보기</button>'):'')+'</div><div class="body'+(long?' clamp':'')+'">'+md(e.role==='user'?userText(e.summary):e.summary||'')+'</div>';
   div.querySelectorAll('button[data-review]').forEach(rv=>rv.onclick=()=>{rv.textContent=T('보냈습니다');reviewByOther(e,rv.dataset.review)});
@@ -372,6 +372,7 @@ function render() {
   for (let i = first; i < entries.length; i++) {
     const e = entries[i];
     if (e.role === 'user') {
+      if (endedReq(e)) continue;
       const existing = sameSend(e);
       if (existing) { whoLabel(existing, e.agent); ultraChip(existing, e); continue; }
     }
@@ -389,6 +390,7 @@ function render() {
   groupAnswers(); markHits();
   if (state.atBottom) scrollBottom();
   else if (keepTop != null) scroller.scrollTop = keepTop; /* read further up: the rebuilt list stays where the reader was */
+  drawEnded();
 }
 function showEarlierHistory() {
   if (!$('#list .earlier-history')) return;
@@ -399,7 +401,7 @@ function showEarlierHistory() {
   scroller.scrollTop = top + scroller.scrollHeight - height;
   state.previousScrollTop = scroller.scrollTop;
 }
-function append(newOnes){if(!routeViewReady())return;const list=$('#list');if(state.fresh&&!state.sel){renderConvs();return}let added=0;for(const e of newOnes){if(!passes(e))continue;if(e.role==='user'){const u=sameSend(e);if(u){whoLabel(u,e.agent);ultraChip(u,e);foldLiveUser(e,u);continue}}if(list.querySelector('.empty'))list.innerHTML='';const last=[...list.querySelectorAll('.day')].pop();const d=kday(e.ts);if(!last||last.textContent!==d){const h=document.createElement('div');h.className='day';h.textContent=d;list.appendChild(h)}const c=card(e);putCard(list,c,e);if(e.role==='user'){noteUser(e,c);foldLiveUser(e,c)}added++}if(added){groupAnswers();if(state.atBottom)scrollBottom();else{state.unseen+=added;$('#jump').textContent=T('새 항목 {0}개 ↓', state.unseen);$('#jump').classList.remove('quiet');$('#jump').style.display='block'}}
+function append(newOnes){if(!routeViewReady())return;const list=$('#list');if(state.fresh&&!state.sel){renderConvs();return}let added=0;for(const e of newOnes){if(!passes(e))continue;if(e.role==='user'){if(endedReq(e))continue;const u=sameSend(e);if(u){whoLabel(u,e.agent);ultraChip(u,e);foldLiveUser(e,u);continue}}if(list.querySelector('.empty'))list.innerHTML='';const last=[...list.querySelectorAll('.day')].pop();const d=kday(e.ts);if(!last||last.textContent!==d){const h=document.createElement('div');h.className='day';h.textContent=d;list.appendChild(h)}const c=card(e);putCard(list,c,e);if(e.role==='user'){noteUser(e,c);foldLiveUser(e,c)}added++}if(added){groupAnswers();if(state.atBottom)scrollBottom();else{state.unseen+=added;$('#jump').textContent=T('새 항목 {0}개 ↓', state.unseen);$('#jump').classList.remove('quiet');$('#jump').style.display='block'}}
   if(!document.hidden&&state.atBottom){for(const e of newOnes)if(passes(e))markSeen(rootOfEntry(e),e.ts)}else renderConvs()}
 function scrollBottom(){const m=$('#scroll');m.scrollTop=m.scrollHeight}
 // ---- following the newest line: only the reader's own scrolling (wheel, touch, keys, the scroll bar) stops or resumes it ----
@@ -1114,7 +1116,7 @@ function attachSteps(div,e){if(!e.session_id)return;div._stepEntry=e;const norm=
   div._stepLookup = lookup;
   lookup.then(recs=>{if(!div.isConnected || div._stepLookup !== lookup)return;const t0=new Date(e.ts).getTime();const end=norm(e.summary).slice(-40);let best=null,bd=1e15,exact=false;
     for(const r of recs){const hasSteps=r.stepCount || (r.steps&&r.steps.length),hasVers=r.versions&&r.versions.length;if(r.session_id!==e.session_id||(!hasSteps&&!hasVers))continue;const dd=Math.abs(new Date(r.ts).getTime()-t0);if(dd>180000)continue;
-      const same=!!end&&!!r.tail&&norm(r.tail).endsWith(end);if((same&&!exact)||(same===exact&&dd<bd)){best=r;bd=dd;exact=same}}
+      const same=!!end&&!!r.tail&&norm(r.tail).endsWith(end);if(r.ok===false&&!same)continue; /* a stopped or failed turn has a card of its own (drawEnded) */if((same&&!exact)||(same===exact&&dd<bd)){best=r;bd=dd;exact=same}}
     if(!best||(!exact&&bd>20000))return;
     const key = JSON.stringify([best.session_id, best.ts, best.jobId || '']);
     if (div._stepKey && div._stepKey !== key) {
@@ -1172,7 +1174,7 @@ function onEvent(type,d){
   }
   if(type==='job.done'){const c=liveCard(j);const endCls=endClass(d);c.querySelector('.who').textContent=NAME[j.agent]+(d.ok?T(' · 완료'):'');if(!d.ok)endMark(c,endCls);
     const sb0=c.querySelector('.steps');if(sb0 && !liveJobVisible(j)){j.stepsDirty=true}else if(sb0){sb0.classList.remove('open');stepsPaint(sb0,j.steps||[],false,j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0)}
-    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);const pb=c.querySelector('button[data-preempt]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;row.textContent=(endCls==='failed'?'⚠ ':'')+d.error;t.appendChild(row)}
+    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);if(!d.ok&&state.sel&&state.stepCache&&liveJobVisible(j))delete state.stepCache[state.sel.root]; /* its record is new: drawEnded reads it */const pb=c.querySelector('button[data-preempt]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;row.textContent=(endCls==='failed'?'⚠ ':'')+d.error;t.appendChild(row)}
     if(d.finalText&&!j.textAcc){j.textAcc=d.finalText;j.bodyDirty=true;if(liveJobVisible(j))paintPendingLive(j,c)}
     else if(d.ok&&!d.finalText&&!j.textAcc){const t=c.querySelector('.tools');const row=document.createElement('div');row.textContent=T('⚠ 답변이 비어 있습니다');t.appendChild(row)}
     if(d.usage){const t=c.querySelector('.tools');const row=document.createElement('div');const u=d.usage;const ms=j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0;row.textContent=T('📊 {0}입력 {1}{2} · 출력 {3}', (ms>0?fmtMs(ms)+' · ':''), fmtTok((u.input||0)+(u.cached||0)+(u.cache_write||0)), (u.cached?T(' (캐시 {0}', fmtTok(u.cached))+')':''), fmtTok(u.output||0))+(u.model?' · '+u.model:'');t.appendChild(row)}
@@ -1182,7 +1184,7 @@ function onEvent(type,d){
     announce(j.agent,endCls,d.ok?(d.finalText||j.textAcc||''):(d.error||''));
     loadMeta();loadConvs();
     if(!Object.values(state.jobs).some(x=>x.status!=='done'))$('#stop').style.display='none';
-    setTimeout(()=>{const still=document.getElementById('live-'+d.jobId);if(still){still.classList.remove('live');still.querySelector('.js').textContent+=T(' · 기록 대기')}},8000);
+    if(d.ok)setTimeout(()=>{const still=document.getElementById('live-'+d.jobId);if(still){still.classList.remove('live');still.querySelector('.js').textContent+=T(' · 기록 대기')}},8000); /* a stopped or failed turn waits for no record: drawEnded moves it */
   }
 }
 // How a finished turn reads (x: a job.done event or a turn record): ok, stopped (「■ 중지됨」: the user stopped it, a new request took its
@@ -1192,6 +1194,59 @@ function endClass(x){if(x.ok)return 'ok';const e=x.end||guessEnd(x.error);return
 function guessEnd(err){const s=String(err||'');if(/시간 초과|timed out/i.test(s))return 'timeout';if(/새 요청으로 전환|replaced by a new request/i.test(s))return 'preempted';if(/대기 중 취소|Cancelled while queued/i.test(s))return 'cancelled';if(/사용자가 중단|Stopped by the user|토론 중단|Debate stopped|팀 작업 중단|Team task stopped|다른 대화의 요청으로 중단|Stopped at another conversation|보내기 전에 중단됨|Stopped before sending/i.test(s))return 'stopped';return 'error'}
 function endTag(cls){const s=document.createElement('span');s.className='endtag '+cls;s.textContent=cls==='stopped'?T('■ 중지됨'):T('✕ 실패');return s}
 function endMark(card,cls){card.classList.add('ended',cls);card.classList.remove('live');const w=card.querySelector('.meta .who');if(w&&!card.querySelector('.meta .endtag'))w.after(endTag(cls))}
+// ---- turns that were stopped or failed: the card stays under its request, in time order, and is drawn again after a reload ----
+// The server keeps such a turn in its step record (ok:false, end, error, request, text; /api/steps?view=summary). Once no other model of the
+// same send is still running, the finished live card gives way to the card drawn from that record. The request itself often has no record
+// yet (the CLIs write a stopped request only with their next finished turn), so the card then brings a request card of its own; a record
+// of that request arriving later folds into it (endedReq).
+function endedReq(e){const a=state.ucards&&state.ucards.get(sendKey(e.summary));if(!a)return null;const t=new Date(e.ts).getTime(),r=pageRoot(e.session_id);for(const x of a){if(x.el.isConnected&&Math.abs(t-x.t)<=120000&&pageRoot(x.sid)===r&&(x.el.dataset.endagents||'').split(' ').includes(e.agent))return x.el}return null}
+function sendSettled(id){for(const u of document.querySelectorAll('#live .card.user')){const ids=(u.dataset.jobs||'').split(' ').filter(Boolean);if(ids.includes(id)&&ids.some(x=>x!==id&&state.jobs[x]&&state.jobs[x].status!=='done'))return false}return true}
+function endedCard(r){const cls=endClass(r);const div=document.createElement('div');div.className='card ended '+cls+' '+(r.agent||'');
+  div.dataset.endjob=r.jobId;div.dataset.agent=r.agent||'';div.dataset.sid=r.session_id||'';div.dataset.ts=r.ts||'';
+  div.innerHTML='<div class="meta"><span class="who '+esc(r.agent||'')+'">'+esc(NAME[r.agent]||r.agent||'')+'</span><span>'+kst(r.ts)+'</span></div><div class="body"></div><div class="tools"></div>';
+  div.querySelector('.who').after(endTag(cls));
+  if(r.text)div.querySelector('.body').innerHTML=md(r.text);
+  if(r.error){const row=document.createElement('div');row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+r.error;div.querySelector('.tools').appendChild(row)}
+  if(r.stepCount)div.insertBefore(historicalStepsBox(r),div.querySelector('.body'));
+  if(r.request){const rq=document.createElement('button');rq.className='sm';rq.textContent=T('🔁 같은 요청 다시 넣기');rq.title=T('이 답을 받은 요청 글을 입력칸에 넣습니다. 보내면 같은 대화에 새 턴으로 들어갑니다');div.querySelector('.meta').appendChild(rq);
+    rq.onclick=()=>{const t=$('#text');t.value=userText(r.request).replace(/\n\n\[첨부 파일\]\n[\s\S]*$/,'');fitText();draftSave();t.focus();toast(T('입력칸에 넣었습니다. 고친 뒤 보내면 됩니다'))}}
+  div._raw=r.text||'';tidyCard(div);return div}
+// the place in the list for something at time ts that has no request card above it: before the first card that is later, under the right day
+function listAt(ts){const list=$('#list'),t=Date.parse(ts);const empty=list.querySelector(':scope > .empty');if(empty)empty.remove();
+  let at=null;for(const c of list.children){if(Date.parse(c.dataset.ts||'')>t){at=c;break}}
+  if(at&&at.previousElementSibling&&at.previousElementSibling.classList.contains('day'))at=at.previousElementSibling;
+  let p=at?at.previousElementSibling:list.lastElementChild;while(p&&!p.classList.contains('day'))p=p.previousElementSibling;
+  if(!p||p.textContent!==kday(ts)){const h=document.createElement('div');h.className='day';h.textContent=kday(ts);list.insertBefore(h,at)}
+  return at}
+// right under its request, after the answers to the same send that came before it (inside their group when they have one)
+function endedAfter(req,div,r){const t=Date.parse(r.ts);let n=req.nextElementSibling;
+  if(n&&n.classList.contains('cmp')){const after=[...n.querySelectorAll(':scope > .card')].find(c=>Date.parse(c.dataset.ts||'')>t);if(after)n.insertBefore(div,after);else n.appendChild(div);cmpLabel(n);return}
+  while(n&&!n.classList.contains('user')&&!n.classList.contains('day')&&!n.classList.contains('cmp')&&!(Date.parse(n.dataset.ts||'')>t))n=n.nextElementSibling;
+  req.parentNode.insertBefore(div,n)}
+// a stopped turn whose answer was recorded all the same: the mark goes on that answer
+function endedOnAnswer(r){if(!r.tail)return false;const norm=x=>String(x||'').replace(/\s+/g,' ').trim(),tail=norm(r.tail).slice(-40),t0=Date.parse(r.started||r.ts)-5000,t1=Date.parse(r.ts)+120000;
+  for(const c of document.querySelectorAll('#list .card:not(.user):not(.note):not(.ended)')){const ct=Date.parse(c.dataset.ts||'');if(c.dataset.agent!==r.agent||c.dataset.sid!==r.session_id||!(ct>=t0&&ct<=t1)||!norm(c._raw).endsWith(tail))continue;
+    if(!c.querySelector('.meta .endtag')){const cls=endClass(r);c.classList.add('ended',cls);c.querySelector('.meta .who').after(endTag(cls));c.dataset.endjob=r.jobId;if(r.error){const w=document.createElement('div'),row=document.createElement('div');w.className='tools';row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+r.error;w.appendChild(row);c.appendChild(w)}}
+    return true}
+  return false}
+function endedPut(r){const k=sendKey(r.request||''),t=Date.parse(r.started||r.ts),root=pageRoot(r.session_id);let req=null;
+  for(const x of (k&&state.ucards&&state.ucards.get(k))||[]){if(x.el.isConnected&&Math.abs(x.t-t)<=120000&&pageRoot(x.sid)===root){req=x.el;break}}
+  if(!req&&k&&state.f.user){const e={role:'user',agent:r.agent,session_id:r.session_id,ts:r.started||r.ts,summary:r.request,project:(state.sel&&state.sel.project)||'',cwd:(state.sel&&state.sel.cwd)||''};
+    req=card(e);req.dataset.endreq=r.jobId;$('#list').insertBefore(req,listAt(e.ts));noteUser(e,req);foldLiveUser(e,req)}
+  const div=endedCard(r);
+  if(req){whoLabel(req,r.agent);req.dataset.endagents=((req.dataset.endagents||'')+' '+r.agent).trim();endedAfter(req,div,r)}
+  else $('#list').insertBefore(div,listAt(r.ts))}
+function drawEnded(){if(!state.sel||!routeViewReady())return;const root=state.sel.root,lookup=stepsOf(root);
+  lookup.then(recs=>{if(!state.sel||state.sel.root!==root)return;let changed=false;
+    const older=$('#list .earlier-history')?Date.parse(($('#list .card[data-ts]')||{dataset:{}}).dataset.ts||''):NaN; /* turns before the shown part of a long conversation wait for 「이전 기록 더 보기」 */
+    for(const r of recs.filter(x=>x&&x.ok===false&&x.jobId).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)))){
+      if(!passes({role:'assistant',agent:r.agent,session_id:r.session_id,summary:(r.text||'')+' '+(r.request||''),project:(state.sel&&state.sel.project)||''}))continue;
+      if(Date.parse(r.ts)<older)continue;
+      const j=state.jobs[r.jobId];
+      if(j){if(j.status!=='done'||!sendSettled(r.jobId))continue;retireLiveCard(r.jobId,j);changed=true}
+      if(document.querySelector('#list [data-endjob="'+CSS.escape(r.jobId)+'"]')||endedOnAnswer(r))continue;
+      endedPut(r);changed=true}
+    if(changed){groupAnswers();if(state.atBottom)scrollBottom()}})}
 function dropLiveUser(id){for(const u of document.querySelectorAll('#live .card.user')){const ids=(u.dataset.jobs||'').split(' ').filter(Boolean);if(!ids.includes(id))continue;const left=ids.filter(x=>x!==id);if(left.length)u.dataset.jobs=left.join(' ');else u.remove()}}
 function retireLiveCard(id,j){const a=document.getElementById('live-'+id);if(a){const openDiff=a.querySelector('.diffbox');if(openDiff){const target=[...document.querySelectorAll('#list .card:not(.user):not(.note)')].reverse().find(c=>c.dataset.agent===j.agent&&(!j.sessionId||c.dataset.sid===j.sessionId));if(target)target.appendChild(openDiff)}a.remove()}dropLiveUser(id);delete state.jobs[id]}
 function hasRecordedReply(job,entry){
@@ -1617,7 +1672,7 @@ function liveFilter(){const sel=state.sel,fresh=state.fresh&&!sel;
   for(const c of document.querySelectorAll('#live > .card')){let ok=true;if(c.id.indexOf('live-')===0)ok=mine(c.id.slice(5));else if(c.dataset.jobs)ok=c.dataset.jobs.split(' ').filter(Boolean).some(mine);c.classList.toggle('off',!ok);if(ok && c.id.startsWith('live-')){const j=state.jobs[c.id.slice(5)];if(j && (j.stepsDirty || j.bodyDirty || j.pendingActivity))paintPendingLive(j,c)}}}
 // A finished turn whose record is already on the page gives up its running card. settleLive does this when the record arrives after the
 // turn is reported done; this covers the record arriving first, or coming in through opening the conversation.
-function settleDone(){settleLive(state.entries)}
+function settleDone(){settleLive(state.entries);drawEnded()}
 // how long a running turn has taken, on its card
 setInterval(()=>{for(const id of Object.keys(state.jobs)){const j=state.jobs[id];if(j.status!=='running'||!j.startedAt)continue;const c=document.getElementById('live-'+id),w=c&&c.querySelector('.who');if(w)w.textContent=T('{0} · 진행 중 {1}', NAME[j.agent], fmtMs(Date.now()-new Date(j.startedAt).getTime()))}},1000);
 // the words searched for stand out in the records; a long answer whose first hit lies under the fold opens
