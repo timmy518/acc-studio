@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/backup.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.2.1
 
 ACC Studio automatically backs up the work history database and the conversation records. With no settings at all it backs up to a folder on this PC, and you can add a NAS shared folder or an external disk as an **Extra location**. A backup is made of "points", which hold only what changed, and occasional "full backups". Restoring is done with a command, not on screen.
 
@@ -62,7 +62,7 @@ ACC Studio automatically backs up the work history database and the conversation
   <img src="../images/en/dark/backup-overview.png" alt="Automatic backup screen: three buttons at the top, the status box, and Change settings collapsed" width="100%">
 </p>
 
-*The numbered items are explained in the matching section of the [screen guide](screens.md#automatic-backup).*
+*Each part is explained in the matching section of the [screen guide](screens.md#automatic-backup).*
 
 ### 3.2 The top buttons and the status box
 

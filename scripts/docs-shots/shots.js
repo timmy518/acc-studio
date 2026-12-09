@@ -4,7 +4,7 @@
 //   D        the demo world's names and the texts of its conversations (world.js D), so a step finds the same card in either language
 //   ui(k)    the window's own text for the Korean key k in the run's language (ui.js); uiRe(k, '^') a RegExp source for it
 // A step never looks for a Korean word of the window directly: it uses a selector, D.m.* or ui().
-// The title, desc, how and marks[].ko here are the Korean catalog's (docs/images/ko/catalog.md); the English catalog takes its
+// The title, desc and how here are the Korean catalog's (docs/images/ko/catalog.md); the English catalog takes its
 // words from shots.en.js. Every shot is taken in the dark theme and shown in the docs as the dark picture alone.
 //   name     file name without .png (lowercase, <screen>-<what>)
 //   themes   ['light', 'dark'] only for the shots used where the docs explain the theme itself: taken in both themes and shown
@@ -22,10 +22,9 @@
 //   after    steps after the shot (e.g. put a setting back)
 //   clip     selector (several joined with |) whose box is cut out (with `pad`), [{ sel, text?, last? }], or { x, y, width, height };
 //            none = the whole page. A clip that finds nothing fails the shot.
-//   marks    numbered badges drawn on the page before the shot: { sel ('a|b' = one box around both), n, ko,
-//            pos: tl|tr|bl|br|c|out-l|out-r|out-t|out-tr|out-b|out-bc (below, centred), off, dx, dy (nudge the badge),
-//            size (badge diameter, default 26), inset (negative = box outside the element), box: false = badge only }
-//            (the English catalog's text of each number is in shots.en.js)
+//   (nothing is drawn on a picture: no numbered badges, circles or outlines, the README's first picture included. The owner's
+//            rule since 2026-12-10. The docs name the parts in words, and a part that needs to be seen gets a close-up shot of its
+//            own. capture.js refuses a shot that still has `marks`.)
 //   live     needs the turns that are still at work (running card, approval cards); these shots are taken last
 //   server   'hash': taken after a restart of the demo server with a hashed password (login-auth.json); full runs only, after all others
 //   intercept { '/api/path': json | async ({ getJ }) => json }  answers the page gets instead of the server's (a function is called
@@ -75,19 +74,7 @@ return [
   // ---------------- 대화창 ----------------
   { name: 'chat-overview', title: '대화창 전체', url: '/#c=@fix',
     desc: '대화 「장바구니 합계 버그 수정」을 고르고 📊 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널.',
-    prep: [{ scroll: '#scroll', to: 'bottom' }, ...panel('#usageBtn')],
-    marks: [
-      { sel: 'header .search', n: 1, ko: '기록 검색 · 「필터」(보이는 모델·사용자 입력, 폴더·컴퓨터로 좁히기)', pos: 'tr' },
-      { sel: '#limitBadge', n: 2, ko: '구독 한도 표시(모델별 5시간·주간 사용률). 누르면 사용량 패널', pos: 'out-l' },
-      // 3 and 4 sit in the narrow gap under the buttons (smaller badges), clear of the drawer's 「14일」 and 「닫기」
-      { sel: '#toolsBtn', n: 3, ko: '「도구 ▾」 메뉴: 작업 기록·클러스터·백업 화면, 사용량·예약·팀·프로젝트·Codex 승인·접속 패널', pos: 'out-bc', size: 20, dy: -2 },
-      { sel: '#settingsBtn', n: 4, ko: '⚙ 설정 패널', pos: 'out-bc', size: 20, dy: -3 },
-      { sel: '#side', n: 5, ko: '대화 목록(새 대화, 대화 찾기, 고정·오늘 등 묶음)', pos: 'tr' },
-      { sel: '#banner', n: 6, ko: '고른 대화의 줄: 이름, 🔍 자동 검토, 「대화 메뉴 ▾」, 「전체 보기」', pos: 'tr' },
-      { sel: '#scroll', n: 7, ko: '대화 영역: 요청 카드와 답변 카드', pos: 'bl' },
-      { sel: '#composer', n: 8, ko: '입력줄: 받는 모델, 모델·강도·권한, 옵션, 입력칸, 폴더 줄', pos: 'tr' },
-      { sel: '#drawer', n: 9, ko: '서랍 패널(여기서는 📊 사용량). 한 번에 하나씩 열립니다' }
-    ] },
+    prep: [{ scroll: '#scroll', to: 'bottom' }, ...panel('#usageBtn')] },
   { name: 'chat-limits', title: '위쪽 줄 · 구독 한도 표시', url: '/', clip: '#limitBadge', pad: 6,
     desc: '모델마다 5시간 창과 주간 창의 사용률을 보여 주는 한도 표시. 시연 값(Claude 42%·18% 등)은 미리 넣어 둔 것입니다.', how: '재현: 한도 값은 시연용 파일(usage-limits.json)에 미리 넣음' },
   { name: 'chat-menu-tools', title: '「도구 ▾」 메뉴', url: '/', prep: openTools, clip: '#toolsBtn|#toolsBtn + .menu', pad: 6,
@@ -283,18 +270,7 @@ return [
 
   // ---------------- 작업 기록 (/versions) ----------------
   { name: 'versions-overview', title: '작업 기록 · 대화별 통합 기록', url: '/versions#c=@fix', settle: 3500,
-    desc: '작업 기록 화면의 기본 보기(대화별 통합 기록)에서 「장바구니 합계 버그 수정」을 고른 모습.',
-    marks: [
-      { sel: '.history-views', pos: 'tr', n: 1, ko: '보기 전환: 「대화별 통합 기록」 · 「프로젝트별 타임라인」' },
-      { sel: '#filter', pos: 'tr', n: 2, ko: '검색(대화 이름·프로젝트)' },
-      { sel: '.side-sub', pos: 'tr', n: 3, inset: -3, ko: '대화 수 · 실행 모델로 거르기' },
-      { sel: '.side-filters|label:has(#changedOnlyToggle)', pos: 'tr', n: 4, inset: -3, ko: '프로젝트로 거르기 · 「코드 변경 있는 대화만」' },
-      { sel: '#list', pos: 'bl', n: 5, ko: '대화 목록(모델 꼬리표, 「변경 N턴」, 프로젝트, 마지막 시각)' },
-      { sel: '.conv-head-bar', pos: 'tr', n: 6, inset: -4, ko: '고른 대화 이름 · 「대화창 열기」' },
-      { sel: '#turnFilterBar', pos: 'tr', n: 7, ko: '턴 거르기: 전체 턴 · 코드 변경 턴만 · 프로젝트별' },
-      { sel: '#activityFeed .card', n: 8, ko: '턴 카드(새 턴이 위). 응답 보기 · 변경 Diff · 수행 단계를 펼쳐 봅니다', pos: 'tr' },
-      { sel: 'header .theme-label', pos: 'out-l', off: 10, inset: -5, n: 9, ko: '화면 테마 · 「새로고침」 · 「← 대화창」' }
-    ] },
+    desc: '작업 기록 화면의 기본 보기(대화별 통합 기록)에서 「장바구니 합계 버그 수정」을 고른 모습.' },
   { name: 'versions-turn-card', title: '작업 기록 · 턴 카드', url: '/versions#c=@fix', settle: 3500,
     prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixReq)})); c.querySelector('details.record-section').open = true; })()` }, { scroll: '#scroll', to: '#activityFeed .card', text: D.m.fixReq }],
     clip: [{ sel: '#activityFeed .card', text: D.m.fixReq }], pad: 6,
@@ -330,14 +306,7 @@ return [
     prep: [{ click: '#changedOnlyToggle', wait: 900 }],
     desc: '왼쪽 대화 목록에서 「코드 변경 있는 대화만」을 켠 모습. 대화마다 모델 꼬리표, 「변경 N턴」, 프로젝트, 마지막 시각.' },
   { name: 'versions-timeline', title: '작업 기록 · 프로젝트별 타임라인', url: '/versions?view=versions', settle: 3500, prep: [{ click: '#list button.conv', text: D.m.fixReq, wait: 1800 }],
-    desc: '「프로젝트별 타임라인」 보기에서 턴 「장바구니 합계가 수량을 반영하지 않는 것 같아요…」를 고른 모습. 왼쪽은 파일을 바꾼 턴 목록, 오른쪽은 그 턴의 작업 폴더 줄, 요청, 결과(실행 이력 21개), 코드 변경(cart.js 한 줄 수정), 아래 「작업 버전」의 시작.',
-    marks: [
-      { sel: '#list', pos: 'bl', n: 1, ko: '파일을 바꾼 턴 목록(요청, 모델, 프로젝트, 「파일 N개」, 결과, 시각)' },
-      { sel: '#item .banner', pos: 'c', n: 2, ko: '작업 폴더 · 「💬 이 대화 통합 기록」' },
-      { sel: '#item .card.user', pos: 'out-l', n: 3, ko: '이 턴의 요청' },
-      { sel: '#item section.card:not(.user):not(.code-diff-card)', pos: 'tr', n: 4, ko: '결과 카드: 「실행 이력 (N)」과 답' },
-      { sel: '#item .code-diff-card', n: 5, ko: '코드 전후 비교(diff)', pos: 'out-l' }
-    ] },
+    desc: '「프로젝트별 타임라인」 보기에서 턴 「장바구니 합계가 수량을 반영하지 않는 것 같아요…」를 고른 모습. 왼쪽은 파일을 바꾼 턴 목록, 오른쪽은 그 턴의 작업 폴더 줄, 요청, 결과(실행 이력 21개), 코드 변경(cart.js 한 줄 수정), 아래 「작업 버전」의 시작.' },
   { name: 'versions-code-diff', title: '작업 기록 · 「코드 변경」 카드(통합 보기)', url: '/versions?view=versions', settle: 3500, height: 1300,
     storage: { 'agentchat.diff-layout': 'unified' },
     prep: [{ click: '#list button.conv', text: D.m.couponReq, wait: 2500 }, { scroll: '#scroll', to: '#item .code-diff-card', offset: 12 }],
@@ -384,12 +353,7 @@ return [
 
   // ---------------- 백업 · 클러스터 ----------------
   { name: 'backup-overview', title: '자동 백업 화면', url: '/backup', settle: 2500,
-    desc: '자동 백업 · 암호 금고 화면(시연 서버에서 백업을 몇 번 만든 뒤).',
-    marks: [
-      { sel: '#backupStatus|#backupRunNow', n: 1, pos: 'out-r', inset: -3, ko: '「백업 상태 새로 읽기」 · 「암호 금고 상태」 · 「지금 즉시 백업+검증」' },
-      { sel: '#healthResult', n: 2, pos: 'tr', inset: -3, ko: '상태: 저장 위치(이 PC·추가 위치), 되돌릴 시점 수, 보존 규칙, 최근 작업' },
-      { sel: 'details', n: 3, pos: 'tr', inset: -4, ko: '「설정 바꾸기」(펼치면 위치·보존·암호화 설정)' }
-    ] },
+    desc: '자동 백업 · 암호 금고 화면(시연 서버에서 백업을 몇 번 만든 뒤).' },
   { name: 'backup-settings', title: '자동 백업 · 설정 바꾸기', url: '/backup', settle: 2500, height: 1700, prep: [{ eval: `document.querySelector('details').open = true` }],
     clip: 'details', pad: 8, desc: '「설정 바꾸기」를 펼친 모습. 이 PC(폴더에 백업 켜기·폴더), 추가 위치(NAS·외장 디스크 폴더, NAS 로그인 계정·암호), 보존 규칙(최근 시점 개수, 하루 1개씩 남길 날 수, 전체 백업 주기·개수), 암호화(백업 파일 암호화·암호), 「설정 저장」·「자동 백업 끄기」.' },
   { name: 'backup-run-done', title: '자동 백업 · 「지금 즉시 백업+검증」 뒤', url: '/backup', settle: 2500, height: 1000,
@@ -413,16 +377,7 @@ return [
         tasks: [{ status: 'done', label: 'fanout part-1', assignedHost: 'demo-laptop', createdAt: '2026-12-09T05:40:00.000Z' }] },
       '/api/work-versions/github-list': { ok: true, login: 'demo-user', topic: 'agent-managed', list: null }
     },
-    how: '가로채기: /api/cluster/status(코디네이터·엔진·Tailscale·워커), /api/work-versions/github-list(GitHub 계정)',
-    marks: [
-      { sel: '#coordMeta', pos: 'out-tr', inset: -3, n: 1, ko: '코디네이터 상태(이 PC)' },
-      { sel: '#capList', pos: 'out-tr', inset: -3, n: 2, ko: '네이티브 엔진(git 등) 설치 여부' },
-      { sel: '#tsList', pos: 'out-tr', inset: -3, n: 3, ko: 'Tailscale 피어' },
-      { sel: '#joinCmd', pos: 'tr', inset: -3, n: 4, ko: '다른 PC를 워커로 연결하는 명령' },
-      { sel: '#workerList', pos: 'tr', inset: -3, n: 5, ko: '연결된 워커 기기' },
-      { sel: 'main section:nth-of-type(2)', pos: 'tr', n: 6, ko: 'GitHub 에이전트 전용 리스트·토픽' },
-      { sel: 'main section:nth-of-type(3)', n: 7, ko: '실제 프로젝트 등록 · 프로젝트별 자동 푸시', pos: 'tr' }
-    ] },
+    how: '가로채기: /api/cluster/status(코디네이터·엔진·Tailscale·워커), /api/work-versions/github-list(GitHub 계정)' },
   { name: 'cluster-projects', title: '다기기 클러스터 · 프로젝트 등록', url: '/cluster', settle: 2500, height: 1600,
     intercept: { '/api/cluster/status': QUIET_CLUSTER, '/api/work-versions/github-list': NO_GH },
     how: '가로채기: /api/cluster/status, /api/work-versions/github-list (프로젝트 목록은 실제)',

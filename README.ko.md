@@ -167,7 +167,7 @@ npm start
 | 시작하기 | 작성자가 실제로 쓰는 구성, 무엇이 어디에 있는지, 확인하지 못한 것 | [environment.md](docs/ko/environment.md) 작성자의 실제 사용 환경 |
 | | 준비물, 설치, 첫 실행, 훅 등록, 실행 방식 네 가지, 업데이트와 삭제 | [getting-started.md](docs/ko/getting-started.md) 설치와 초기 설정 |
 | | 요청 하나가 답과 기록이 되기까지의 순서, 파일이 남는 곳, 주소 목록 | [how-it-works.md](docs/ko/how-it-works.md) 동작 원리 |
-| 화면과 기능 | 화면마다 어디에 무엇이 있는지 (그림과 번호) | [screens.md](docs/ko/screens.md) 화면 안내 |
+| 화면과 기능 | 화면마다 어디에 무엇이 있는지 (그림) | [screens.md](docs/ko/screens.md) 화면 안내 |
 | | 대화창에서 쓸 수 있는 기능 전부와 사용법 | [features.md](docs/ko/features.md) 기능 목록과 사용법 |
 | | 권한 네 가지가 모델마다 하는 일, 승인 카드, 보안상 한계 | [permissions.md](docs/ko/permissions.md) 권한과 승인 카드 |
 | 작업 기록(버전관리) | 무엇이 언제 기록되는지, `/versions` 보는 법, 지난 시점에서 다시 작업하기 | [version-control.md](docs/ko/version-control.md) 작업 기록 |

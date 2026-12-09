@@ -51,6 +51,9 @@ let LANG = 'ko', W = null, U = null, SHOTS = [];
 function useLang(lang) {
   LANG = lang; W = world(lang); U = forLang(lang);
   SHOTS = shotList({ lang, D: { ...W.D, REQ: W.REQ }, ui: U.ui, uiRe: U.uiRe });
+  // nothing is drawn on a picture any more (the owner's rule, 2026-12-10): no numbered badges, circles or outlines
+  const marked = SHOTS.filter(s => s.marks).map(s => s.name);
+  if (marked.length) throw Error(`shots.js: ${marked.join(', ')} still has marks. Nothing is drawn on pictures (no numbers, circles or outlines); name the parts in the docs and give a part that needs it a close-up shot of its own.`);
 }
 const outDir = (lang, theme) => path.join(IMAGES, lang, theme);
 
@@ -322,40 +325,6 @@ function removeHelpers() { for (const f of helperFiles) { try { fs.unlinkSync(f)
 
 // ---------- shooting ----------
 function resolveUrl(u) { return BASE + String(u).replace(/@([a-z]+)/g, (m, k) => encodeURIComponent(C[k] || '')); }
-const OVERLAY = `(marks) => {
-  document.getElementById('__docmarks')?.remove();
-  const box = document.createElement('div'); box.id = '__docmarks';
-  box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647';
-  const missing = [];
-  for (const m of marks) {
-    // sel 'a|b' = one box around the first visible match of each
-    const els = typeof m.sel === 'string' ? m.sel.split('|').map(s => [...document.querySelectorAll(s)].find(e => e.getClientRects().length)).filter(Boolean) : [];
-    if (!els.length && !m.rect) { missing.push(m.sel); continue; }
-    let r = m.rect;
-    if (!r) { const bs = els.map(e => e.getBoundingClientRect()); const left = Math.min(...bs.map(b => b.left)), top = Math.min(...bs.map(b => b.top)); r = { left, top, width: Math.max(...bs.map(b => b.right)) - left, height: Math.max(...bs.map(b => b.bottom)) - top }; }
-    const inset = m.inset ?? 2;
-    const x = r.left + inset, y = r.top + inset, w = r.width - inset * 2, h = r.height - inset * 2;
-    if (m.box !== false) { const b = document.createElement('div'); b.style.cssText = 'position:absolute;border:2.5px solid #e5484d;border-radius:7px;box-shadow:0 0 0 1px rgba(255,255,255,.85)'; Object.assign(b.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); box.appendChild(b); }
-    const n = document.createElement('div'); n.textContent = String(m.n);
-    const S = m.size || 26, H = S / 2; // a smaller badge (size) fits a tight gap
-    n.style.cssText = 'position:absolute;border-radius:50%;background:#e5484d;color:#fff;font-weight:700;font-family:"Segoe UI",sans-serif;text-align:center;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(0,0,0,.35)';
-    Object.assign(n.style, { width: S + 'px', height: S + 'px', fontSize: Math.round(S * 0.58) + 'px', lineHeight: S + 'px' });
-    const pos = m.pos || 'tl', d = m.off ?? 4;
-    let cx = pos.includes('r') ? x + w - S - d : pos === 'c' ? x + w / 2 - H : x + d;
-    let cy = pos.includes('b') ? y + h - S - d : pos === 'c' ? y + h / 2 - H : y + d;
-    if (pos === 'out-l') { cx = x - S - d; cy = y + h / 2 - H; }
-    if (pos === 'out-t') { cx = x + d; cy = y - S - 4; }
-    if (pos === 'out-tr') { cx = x + w - S - d; cy = y - S - 4; }
-    if (pos === 'out-r') { cx = x + w + 4; cy = y + h / 2 - H; }
-    if (pos === 'out-b') { cx = x + d; cy = y + h + 4; }
-    if (pos === 'out-bc') { cx = x + w / 2 - H; cy = y + h + 2; }
-    cx += m.dx || 0; cy += m.dy || 0;
-    n.style.left = Math.max(2, Math.min(innerWidth - S - 2, cx)) + 'px'; n.style.top = Math.max(2, Math.min(innerHeight - S - 2, cy)) + 'px';
-    box.appendChild(n);
-  }
-  document.body.appendChild(box);
-  return missing;
-}`;
 // a page-side test of an element's text: s.text (contains) or s.re (a RegExp source); true when neither is given
 const textTest = s => (s.re ? `(e => new RegExp(${JSON.stringify(s.re)}).test(e.textContent))` : s.text ? `(e => e.textContent.includes(${JSON.stringify(s.text)}))` : '(e => true)');
 const what = s => s.text || (s.re ? '/' + s.re + '/' : '');
@@ -433,11 +402,7 @@ async function shoot(page, st, shot) {
   await page.evaluate(`(() => { const st = document.createElement('style'); st.textContent = '*{caret-color:transparent !important} #jump{display:none !important}'; document.head.appendChild(st); })()`);
   dbg('prep');
   await runPrep(page, shot.prep);
-  dbg('marks and clip');
-  if (shot.marks && shot.marks.length) {
-    const missing = await page.evaluate(`(${OVERLAY})(${JSON.stringify(shot.marks.map(m => ({ sel: m.sel, n: m.n, pos: m.pos, box: m.box, inset: m.inset, off: m.off, rect: m.rect, size: m.size, dx: m.dx, dy: m.dy })))})`);
-    if (missing.length) log('  ! marks not found:', missing.join(' · '));
-  }
+  dbg('clip');
   await sleep(250);
   const sizes = [];
   let first = null;
@@ -459,7 +424,6 @@ async function shoot(page, st, shot) {
     if (fs.existsSync(f)) { fs.unlinkSync(f); log(`  removed ${LANG}/${t}/${shot.name}.png (this shot is not taken in ${t})`); }
   }
   await page.theme(themes[0]);
-  await page.evaluate(`document.getElementById('__docmarks')?.remove()`).catch(() => {});
   if (shot.after) await runPrep(page, shot.after);
 }
 
@@ -487,28 +451,22 @@ function writeCatalog(lang) {
       '> Every picture was taken on a demo server driven by fake CLIs (an invented project `W:\\shop-cart`, computer name `DEMO-PC`), with the window in English. No real model was called and no real records were used.',
       '> Pictures are taken in the dark theme (`dark/<name>.png`). Only the pictures used where the docs explain the theme are also taken in the light theme (`light/<name>.png`).',
       '> "How it was made": **Real** = what the demo server drew · **Staged** = shown through the demo server\'s real path, but the situation itself was set up · **Intercepted** = part of what the page received was replaced.', '',
-      '| File | Screen · state | Numbers | How it was made |', '|---|---|---|---|'],
-    light: 'light', dark: 'dark', none: '(no numbers)', real: 'Real', icpt: 'Intercepted: '
+      '| File | Screen · state | How it was made |', '|---|---|---|'],
+    light: 'light', dark: 'dark', real: 'Real', icpt: 'Intercepted: '
   } : {
     head: ['# 그림 목록 (docs/images/ko)', '',
       '> `node scripts/docs-shots/capture.js`가 이 표와 그림을 함께 다시 만듭니다. 손으로 고치지 말고 `scripts/docs-shots/shots.js`를 고치세요.',
       '> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트 `W:\\shop-cart`, 컴퓨터 이름 `DEMO-PC`, 화면 언어 한국어). 실제 모델 호출이나 실제 기록은 없습니다.',
       '> 그림은 어두운 테마로 찍었습니다(`dark/<이름>.png`). 문서에서 테마를 설명하는 곳에 쓰는 그림만 밝은 테마로도 찍었습니다(`light/<이름>.png`).',
       '> 「만든 방법」 칸: **실제** = 시연 서버가 실제로 그린 화면 · **재현** = 시연 서버의 실제 경로로 띄웠지만 그 상황 자체는 흉내 낸 것 · **가로채기** = 페이지가 받는 응답 일부를 바꿔 채운 것.', '',
-      '| 파일 | 화면 · 상태 | 번호별 설명 | 만든 방법 |', '|---|---|---|---|'],
-    light: '밝게', dark: '어둡게', none: '(번호 없음)', real: '실제', icpt: '가로채기: '
+      '| 파일 | 화면 · 상태 | 만든 방법 |', '|---|---|---|'],
+    light: '밝게', dark: '어둡게', real: '실제', icpt: '가로채기: '
   };
   const lines = [...K.head];
   for (const s of SHOTS) {
-    const enMarks = en && en[s.name] && en[s.name].marks || {};
-    const marks = (s.marks || []).map(m => {
-      let t = m.ko;
-      if (en) { if (enMarks[m.n]) t = enMarks[m.n]; else gaps.push(`${s.name}.marks.${m.n}`); }
-      return `**${m.n}** ${t}`;
-    }).join('<br>') || K.none;
     const how = s.how ? pick(s, 'how', s.how) : (en && en[s.name] && en[s.name].how) || (s.intercept ? K.icpt + Object.keys(s.intercept).join(', ') : K.real);
     const files = `**${s.name}**<br>${shotThemes(s).map(t => `[${K[t]}](${t}/${s.name}.png)`).join(' · ')}`;
-    lines.push(`| ${files} | **${esc(pick(s, 'title', s.title))}** · ${s.width || 1366}px<br>${esc(pick(s, 'desc', s.desc))} | ${marks} | ${esc(how)} |`);
+    lines.push(`| ${files} | **${esc(pick(s, 'title', s.title))}** · ${s.width || 1366}px<br>${esc(pick(s, 'desc', s.desc))} | ${esc(how)} |`);
   }
   fs.mkdirSync(path.join(IMAGES, lang), { recursive: true });
   fs.writeFileSync(path.join(IMAGES, lang, 'catalog.md'), lines.join('\n') + '\n');

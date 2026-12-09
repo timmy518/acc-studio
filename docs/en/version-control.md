@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/version-control.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.2.1
 
 For every turn sent from the chat window, ACC Studio keeps the request, the prompt actually sent to the model, the steps (the input and output of each tool call), the answer, and the before/after contents of files together as one unit. This document calls that unit a "version", and the collection of versions the "work record". It runs separately from git and works even when the folder has no git repository. This document explains, in order, what is recorded and when, what you find where on the `/versions` screen, how to work again from a past point, and what you cannot see.
 
@@ -156,7 +156,7 @@ Open it from any of these. They all go to the same screen.
   <img src="../images/en/dark/versions-overview.png" alt="The combined record per conversation view on the work record screen" width="100%">
 </p>
 
-*The numbered callouts are explained in the matching section of [Screens](screens.md#combined-record-per-conversation).*
+*Each part is explained in the matching section of [Screens](screens.md#combined-record-per-conversation).*
 
 ### 3.3 Combined record per conversation (default view)
 
@@ -340,7 +340,7 @@ Clicking **Timeline per project** at the top left, or coming in through **Open v
   <img src="../images/en/dark/versions-timeline.png" alt="One version open in the timeline per project" width="100%">
 </p>
 
-*The numbered callouts are explained in the matching section of [Screens](screens.md#timeline-per-project). The **Work version** card is in the screenshot in [Screens](screens.md#turn-details).*
+*Each part is explained in the matching section of [Screens](screens.md#timeline-per-project). The **Work version** card is in the screenshot in [Screens](screens.md#turn-details).*
 
 <p align="center">
   <img src="../images/en/dark/versions-history.png" alt="Run history expanded" width="100%">

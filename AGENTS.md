@@ -12,6 +12,7 @@ These rules apply to every coding agent working in this repository (Claude Code,
 6. **Commit credit.** By default the commit owner is the author and the turn's model is the co-author (`Co-authored-by:`); the commit-msg hook (`node scripts/install-git-hooks.js`) enforces this. Do not put an agent's name in as author with `--author` or `-c user.name=` / `-c user.email=`.
 7. **No real model calls in tests.** Use the fake CLIs (`tests/shared-conversation/fake-cli.js` and similar).
 8. **Tests that use ports run one at a time.** Several share fixed ports and fail each other when run together.
+9. **Nothing drawn on screenshots.** No numbered badges, circles or outlines on any picture, the README's first one included (the owner's rule, 2026-12-10). Name the parts in the text; a part that needs to be seen gets a close-up shot of its own. `scripts/docs-shots/capture.js` refuses a shot with `marks`.
 
 ## 한국어
 
@@ -23,3 +24,4 @@ These rules apply to every coding agent working in this repository (Claude Code,
 6. **커밋 표기.** 기본은 커밋 주인이 작성자이고 그 턴의 모델이 공동 작성자(`Co-authored-by:`)다. commit-msg 훅(`node scripts/install-git-hooks.js`)이 이를 지킨다. `--author`나 `-c user.name=`·`-c user.email=`로 에이전트 이름을 작성자로 넣지 않는다.
 7. **시험에서 실제 모델을 부르지 않는다.** 가짜 CLI(`tests/shared-conversation/fake-cli.js` 등)를 쓴다.
 8. **포트를 쓰는 시험은 하나씩 돌린다.** 여럿이 같은 고정 포트를 써서 함께 돌리면 서로 실패시킨다.
+9. **화면 그림에 아무것도 덧그리지 않는다.** README 맨 위 그림을 포함해 어떤 그림에도 번호 원·동그라미·강조 테두리를 넣지 않는다(사용자 지시, 2026-12-10). 각 부분은 글로 설명하고, 보여 줘야 하는 부분은 그 부분의 확대 그림을 따로 넣는다. `scripts/docs-shots/capture.js`는 `marks`가 있는 그림을 거부한다.

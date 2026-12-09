@@ -57,7 +57,7 @@ For each language, in order:
 - Steps that look for window text never use a Korean word directly: they get the run language's text with `ui('Korean key')` from `ui.js` (from the English dictionaries `web/i18n/en.json` and `src/i18n/en.json`). Keys that a step looked for and that have no English are listed at the end of the run.
 - `ui.js` reads the two marks of the dictionaries as the product does. A translation such as `'{0} {0|step|steps}'` picks the word for the count (`ui()` fills it with the product's own `fill` from `src/server/i18n.js`, so `ui('바뀌는 파일 {0}개: {1}', 2, …)` is `2 files change: …`), and `uiRe()` matches either word. A note in a key, such as `'고정{#묶음}'`, is never shown (`Pinned` in English, `고정` in Korean).
 - Some text stays Korean in the English pictures, because the window writes it for the models or keeps it as a record: the head of notes (`[알림 · '…'의 Claude]`), the wrapper of a delegation request (`[위임]` and the paragraph after it), the default auto review prompt, the window's instructions at the start of "Context forwarded to the model", recorded values in "Agent setup" (`CLI 기본`), and the password file name `비밀번호.txt`. The English catalog says so where it shows.
-- The English catalog's text (title, description, how it was made, the text of each number) is read from `shots.en.js`. A missing entry or field gets the Korean text instead, and writing the catalog warns how many fields were missing.
+- The English catalog's text (title, description, how it was made) is read from `shots.en.js`. A missing entry or field gets the Korean text instead, and writing the catalog warns how many fields were missing.
 - The shot of two projects whose memory folders collide (`chat-panel-projects-clash`) is about folders with Korean names, so its folder names stay Korean in English too.
 
 ## Adding a shot
@@ -70,26 +70,25 @@ Add an entry to `shots.js`. The fields are described in the comment at the top o
   url: '/#c=@fix',                   // @fix = root of a conversation seed() made (fix · rounding · readme · outdated · deploy · csv · old · docs)
   width: 1366, height: 860,          // page size (taken in dark; add themes: ['light', 'dark'] only for a theme shot)
   prep: [{ click: '#toolsBtn' }, { click: '#usageBtn', wait: 900 }],   // what to click or open
-  clip: '#drawer > .panel',          // cut out this element only (none = the whole page)
-  marks: [{ sel: '#side', n: 1, ko: '대화 목록' }] }  // numbers, on overview shots only
+  clip: '#drawer > .panel' }         // cut out this element only (none = the whole page)
 ```
 
 Then add the English text under the same name in `shots.en.js`:
 
 ```js
-'chat-something': { title: 'Which screen', desc: 'What exactly is in the picture', marks: { 1: 'Conversation list' } },
+'chat-something': { title: 'Which screen', desc: 'What exactly is in the picture' },
 ```
 
 - When a step picks an element by window text, use `ui('Korean key')` or `uiRe()`; when it picks by demo content, use values from `world.js` such as `D.m.*`. A Korean word written as is will not be found in the English window.
-- Close-ups (panels, cards) are cut out with `clip` and have no numbers (`marks`).
-- If a number badge covers text, move it with `pos` (`tl` · `tr` · `bl` · `br` · `c` · `out-l` · `out-r` · `out-t` · `out-tr` · `out-b` · `out-bc`), nudge it with `dx` and `dy`, or shrink it with `size`.
+- Close-ups (panels, cards) are cut out with `clip`.
+- Nothing is drawn on a picture: no numbered badges, circles or outlines, the README's first picture included (the owner's rule since 2026-12-10). The docs name the parts in words; a part that needs to be seen gets a close-up shot of its own. `capture.js` refuses a shot that has `marks`.
 - A screen the fake CLIs cannot produce is filled in with `intercept: { '/api/path': answer }`, which replaces what the page receives. Write the text inside the answer in the run's language, as in `lang === 'en' ? … : …`. Such pictures are marked "Intercepted" in the catalog. For a picture where only the situation was staged through the server's paths, write `how: '재현: …'`, and its English in the `how` of `shots.en.js`.
 - A new demo situation needs request text (`REQ`) and sentences in both the Korean and the English world of `world.js`, a scenario in `scenarios()`, and the sending order in `seed()` of `capture.js`.
 - To check a change quickly, start once with `--keep`, then shoot again with `--reuse --only <name>`.
 
 With the environment variable `DOCS_SHOTS_DEBUG=1`, it prints the address it opens, the preparation steps, the clip area and the `eval` results for each shot.
 
-Open the pictures yourself, in both languages (and both themes for marked shots), and check that the text is readable, nothing overlaps or is cut off, and the numbers sit in the right places.
+Open the pictures yourself, in both languages (and both themes for marked shots), and check that the text is readable and nothing overlaps or is cut off.
 
 ## Pitfalls
 

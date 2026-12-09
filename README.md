@@ -167,7 +167,7 @@ The detailed docs are in [docs/en/](docs/en/README.md), and the Korean edition w
 | Getting started | The setup the author actually uses, what lives where, what has not been verified | [environment.md](docs/en/environment.md) The author's actual setup |
 | | Requirements, install, first run, hook registration, four ways to run, updating and removing | [getting-started.md](docs/en/getting-started.md) Installation and initial setup |
 | | How one request becomes an answer and a record, where files are kept, URL list | [how-it-works.md](docs/en/how-it-works.md) How it works |
-| Screens and features | What is where on each screen (screenshots with numbers) | [screens.md](docs/en/screens.md) Screens |
+| Screens and features | What is where on each screen (screenshots) | [screens.md](docs/en/screens.md) Screens |
 | | Every feature of the chat window and how to use it | [features.md](docs/en/features.md) Features and usage |
 | | What the four permissions do for each model, approval cards, security limits | [permissions.md](docs/en/permissions.md) Permissions and approval cards |
 | Work records (version control) | What is recorded and when, how to read `/versions`, working again from a past point | [version-control.md](docs/en/version-control.md) Work records |

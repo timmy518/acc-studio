@@ -1,7 +1,7 @@
 'use strict';
 // The English catalog's words (docs/images/en/catalog.md) for the shots of shots.js, by shot name:
-//   '<name>': { title, desc, how, marks: { <n>: '<what number n points at>' } }
-// title / desc / how / marks are what shots.js has in Korean (title, desc, how, marks[].ko), put into English. `how` may be left
+//   '<name>': { title, desc, how }
+// title / desc / how are what shots.js has in Korean, put into English. `how` may be left
 // out when the shot was taken as the server drew it (the catalog then writes "Real", or "Intercepted: …" for a shot with intercept).
 // A shot with no entry here, or a field left out, gets the Korean text in the English catalog and a warning when it is written.
 // The words describe the English pictures: the window's text as the English window shows it (web/i18n/en.json, src/i18n/en.json)
@@ -10,18 +10,7 @@ module.exports = {
   // ---------------- chat window ----------------
   'chat-overview': {
     title: 'The whole chat window',
-    desc: 'The conversation "Fix the cart total bug" chosen and the 📊 Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right.',
-    marks: {
-      1: 'Record search · "Filter" (which models and user input to show, narrowing by folder or computer)',
-      2: 'Plan limits (5-hour and weekly usage per model). Click it for the Usage panel',
-      3: '"Tools ▾" menu: work history, cluster and backup pages; Usage, Schedules, Teams, Project, Codex approvals and Access panels',
-      4: '⚙ Settings panel',
-      5: 'Conversation list (New conversation, find a conversation, groups such as Pinned and Today)',
-      6: 'The chosen conversation\'s bar: name, 🔍 Auto review, "Conversation ▾", "Show all"',
-      7: 'Conversation area: request cards and answer cards',
-      8: 'Composer: receiving model, model, effort and permission, options, the text box, folder row',
-      9: 'Drawer panel (here 📊 Usage). One opens at a time'
-    }
+    desc: 'The conversation "Fix the cart total bug" chosen and the 📊 Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right.'
   },
   'chat-limits': {
     title: 'Top bar · plan limits',
@@ -291,18 +280,7 @@ module.exports = {
   // ---------------- work history (/versions) ----------------
   'versions-overview': {
     title: 'Work history · combined record per conversation',
-    desc: 'The default view of the work history page (combined record per conversation) with "Fix the cart total bug" chosen.',
-    marks: {
-      1: 'Switch views: "Combined record per conversation" · "Timeline per project"',
-      2: 'Search (conversation names and projects)',
-      3: 'Conversation count · filter by the model that ran',
-      4: 'Filter by project · "Only conversations with code changes"',
-      5: 'Conversation list (model tags, "n turns with changes", project, last time)',
-      6: 'The chosen conversation\'s name · "Open window"',
-      7: 'Turn filter: all turns · only turns with code changes · per project',
-      8: 'Turn cards (newest on top). Unfold View response, Changes diff and the steps',
-      9: 'Theme · "Refresh" · "← Window"'
-    }
+    desc: 'The default view of the work history page (combined record per conversation) with "Fix the cart total bug" chosen.'
   },
   'versions-turn-card': {
     title: 'Work history · turn card',
@@ -338,14 +316,7 @@ module.exports = {
   },
   'versions-timeline': {
     title: 'Work history · timeline per project',
-    desc: 'The "Timeline per project" view with the turn "The cart total doesn\'t seem to account for quantity…" chosen. On the left the turns that changed files; on the right that turn\'s working folder row, the request, the result ("Run history (21)"), the code changes (one line of cart.js), and the start of "Work version" below.',
-    marks: {
-      1: 'Turns that changed files (request, model, project, "n files", result, time)',
-      2: 'Working folder · "💬 Combined record of this conversation"',
-      3: 'This turn\'s request',
-      4: 'Result card: "Run history (n)" and the answer',
-      5: 'Code before and after (diff)'
-    }
+    desc: 'The "Timeline per project" view with the turn "The cart total doesn\'t seem to account for quantity…" chosen. On the left the turns that changed files; on the right that turn\'s working folder row, the request, the result ("Run history (21)"), the code changes (one line of cart.js), and the start of "Work version" below.'
   },
   'versions-code-diff': {
     title: 'Work history · the "Code changes" card (unified view)',
@@ -391,12 +362,7 @@ module.exports = {
   // ---------------- backup · cluster ----------------
   'backup-overview': {
     title: 'Automatic backup page',
-    desc: 'The Automatic backup · secret vault page (after the demo server made a few backups).',
-    marks: {
-      1: '"Reload backup status" · "Secret vault status" · "Back up and verify now"',
-      2: 'Status: where it is kept (This PC, Extra location), number of restore points, retention rules ("Keep: …"), recent work ("This PC: Done · Extra location: N/A")',
-      3: '"Change settings" (unfold it for location, retention and encryption settings)'
-    }
+    desc: 'The Automatic backup · secret vault page (after the demo server made a few backups).'
   },
   'backup-settings': {
     title: 'Automatic backup · Change settings',
@@ -414,8 +380,7 @@ module.exports = {
   'cluster-overview': {
     title: 'Multi-device cluster page',
     desc: 'The Multi-device cluster · NAS · projects page. In the demo, one worker device and the Tailscale peers were filled in by interception.',
-    how: 'Intercepted: /api/cluster/status (coordinator, engines, Tailscale, workers), /api/work-versions/github-list (GitHub account)',
-    marks: { 1: 'Coordinator status (this PC)', 2: 'Native engines (git and so on): installed or not', 3: 'Tailscale peers', 4: 'The command that connects another PC as a worker', 5: 'Connected worker devices', 6: 'GitHub list and topic for agents', 7: 'Register real projects · auto-push per project' }
+    how: 'Intercepted: /api/cluster/status (coordinator, engines, Tailscale, workers), /api/work-versions/github-list (GitHub account)'
   },
   'cluster-projects': {
     title: 'Multi-device cluster · project registration',

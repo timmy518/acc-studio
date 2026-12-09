@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/README.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.2.1
 
 These are the 18 detailed docs of ACC Studio. The Korean edition with the same content and structure is in the [Korean detailed docs](../ko/README.md) under the same file names. To go back to the top-level README, open the [English README](../../README.md) or the [Korean README](../../README.ko.md). The list of screenshots used in the docs is in the [screenshot list](../images/en/catalog.md) (screenshots are in the dark theme; the few used where the docs explain the theme also come in light).
 
@@ -25,7 +25,7 @@ After that, pick the docs you need from the list below.
 
 ## Screens and features
 
-- [screens.md](screens.md) — Screens. The chat window, login, work history, backup and cluster screens explained with screenshots and numbers.
+- [screens.md](screens.md) — Screens. The chat window, login, work history, backup and cluster screens explained with screenshots.
 - [features.md](features.md) — Features and usage. Sending, handling conversations, models working together, schedules, snapshots, usage, the ⚙ Settings panel and more.
 - [permissions.md](permissions.md) — Permissions and approval cards. What Safe, Auto, Read-only and Plan only do for each model, approval cards, security limits.
 

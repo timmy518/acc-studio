@@ -2,10 +2,10 @@
 
 **English** | [한국어](../ko/screens.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.2.1
 
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
-This document shows, with screenshots and numbers, where everything is on each screen. Detailed usage is in the documents linked from each area.
+This document shows, with screenshots, where everything is on each screen. Detailed usage is in the documents linked from each area.
 
 All screenshots were taken on a demo server. They use a small made-up project (`W:\shop-cart`, a shopping-cart total calculation) and model answers produced by a fake CLI, and the computer name is `DEMO-PC`. No real model was called and no real records were used. Screenshots are shown in the dark theme; only where the theme itself is explained is the light picture shown next to the dark one. The Korean documents use screenshots of the Korean interface, and the English documents use screenshots of the English interface. The screenshots are listed in the [screenshot catalog](../images/en/catalog.md), and how to regenerate them is in [`scripts/docs-shots/README.md`](../../scripts/docs-shots/README.md).
 
@@ -60,15 +60,15 @@ Address `/`. The main screen, where you send requests to Claude, Codex and Antig
   <img src="../images/en/dark/chat-overview.png" alt="The whole chat window" width="100%">
 </p>
 
-1. **Record search** and **Filter**: search the records on screen by text, choose which models and user input are shown, or narrow down by folder or computer.
-2. **Subscription limits**: the usage of each model's 5-hour window and weekly window. Click to open the 📊 Usage panel.
-3. **Tools ▾**: a menu with links to the other screens and items that open various panels.
-4. **⚙ Settings**: opens the settings panel.
-5. **Conversation list**: **＋ New conversation**, **Find a conversation**, and the conversations grouped by pinned and by date.
-6. **The selected conversation's bar**: appears above the conversation area when you select a conversation. It holds the name, 🔍 Auto review, **Conversation ▾** and **Show all**.
-7. **Conversation area**: request cards and answer cards pile up in time order.
-8. **Composer**: receiving model, model, effort and permission, **Options ▾**, the input box and the folder row.
-9. **Drawer panel**: opens on the right, one at a time (the screenshot shows 📊 Usage).
+- **Record search** and **Filter**: search the records on screen by text, choose which models and user input are shown, or narrow down by folder or computer.
+- **Subscription limits**: the usage of each model's 5-hour window and weekly window. Click to open the 📊 Usage panel.
+- **Tools ▾**: a menu with links to the other screens and items that open various panels.
+- **⚙ Settings**: opens the settings panel.
+- **Conversation list**: **＋ New conversation**, **Find a conversation**, and the conversations grouped by pinned and by date.
+- **The selected conversation's bar**: appears above the conversation area when you select a conversation. It holds the name, 🔍 Auto review, **Conversation ▾** and **Show all**.
+- **Conversation area**: request cards and answer cards pile up in time order.
+- **Composer**: receiving model, model, effort and permission, **Options ▾**, the input box and the folder row.
+- **Drawer panel**: opens on the right, one at a time (the screenshot shows 📊 Usage).
 
 When no conversation is selected, the window is in the **All (every model)** state. The records of all conversations are shown mixed together, and the folder and computer choices in **Filter** are used only in this state.
 
@@ -531,15 +531,15 @@ There are two views: **Combined record per conversation** (the default) and **Ti
   <img src="../images/en/dark/versions-overview.png" alt="Work record · combined record per conversation" width="100%">
 </p>
 
-1. **View switch**: **Combined record per conversation** · **Timeline per project**.
-2. **Search**: find by conversation name or project (Ctrl+K).
-3. **Number of conversations and model filter**: **All models** / Claude / Codex / Antigravity (Gemini).
-4. **Project filter** and **Only conversations with code changes**.
-5. **Conversation list**: name, model tags, **N turns with changes** (number of turns that changed files), project, last time.
-6. **Selected conversation**: name and **Open window**.
-7. **Turn filter**: **All turns (N)**, **Only turns with code changes (N)**, per project.
-8. **Turn cards**: newest turns on top. 40 are shown at a time, and **Show earlier work** shows more.
-9. **Theme** · **Refresh** · **← Window**.
+- **View switch**: **Combined record per conversation** · **Timeline per project**.
+- **Search**: find by conversation name or project (Ctrl+K).
+- **Number of conversations and model filter**: **All models** / Claude / Codex / Antigravity (Gemini).
+- **Project filter** and **Only conversations with code changes**.
+- **Conversation list**: name, model tags, **N turns with changes** (number of turns that changed files), project, last time.
+- **Selected conversation**: name and **Open window**.
+- **Turn filter**: **All turns (N)**, **Only turns with code changes (N)**, per project.
+- **Turn cards**: newest turns on top. 40 are shown at a time, and **Show earlier work** shows more.
+- **Theme** · **Refresh** · **← Window**.
 
 <p align="center">
   <img src="../images/en/dark/versions-conv-list.png" alt="Conversation list and filters" width="300">
@@ -621,11 +621,11 @@ Address `/versions?view=versions`. A view that lists **only the turns that chang
   <img src="../images/en/dark/versions-timeline.png" alt="Timeline per project" width="100%">
 </p>
 
-1. **Turn list**: request, model, project (**· auto** marks an unregistered folder), **N files**, result, time. Above it are **Search requests, projects and changed files**, the model filter and the project filter, and past 200 entries **Show earlier records** appears.
-2. **Working folder row**: folder name and path, **💬 Combined record of this conversation** (**💬 (deleted conversation)**, not a link, if that conversation was deleted), **＋ Register this folder as a project (local only)** for an unregistered folder, and **Open parent work** if there is an earlier turn.
-3. **Request card**: this turn's request.
-4. **Result card**: result, finish time, **Run history (N)**, answer, error. If several jobs overlapped in the same folder, a note says so.
-5. **Code changes**: the same code comparison as in the [changes diff](#what-you-see-inside-a-turn-card) above.
+- **Turn list**: request, model, project (**· auto** marks an unregistered folder), **N files**, result, time. Above it are **Search requests, projects and changed files**, the model filter and the project filter, and past 200 entries **Show earlier records** appears.
+- **Working folder row**: folder name and path, **💬 Combined record of this conversation** (**💬 (deleted conversation)**, not a link, if that conversation was deleted), **＋ Register this folder as a project (local only)** for an unregistered folder, and **Open parent work** if there is an earlier turn.
+- **Request card**: this turn's request.
+- **Result card**: result, finish time, **Run history (N)**, answer, error. If several jobs overlapped in the same folder, a note says so.
+- **Code changes**: the same code comparison as in the [changes diff](#what-you-see-inside-a-turn-card) above.
 
 <p align="center">
   <img src="../images/en/dark/versions-register.png" alt="The working folder row of an unregistered folder" width="100%">
@@ -696,9 +696,9 @@ Address `/backup`. Open it from **Tools ▾ → Automatic backup · secret vault
   <img src="../images/en/dark/backup-overview.png" alt="Automatic backup" width="100%">
 </p>
 
-1. **Three buttons at the top**: **Reload backup status**, **Secret vault status** (shows the status of the secret vault that keeps secrets in the box below), **Back up and verify now**.
-2. **Status box**: the folder on this PC and the additional location (on or off), number of restore points, number of full backups, number and size of chunk packs, the last point, the retention rules, and the list of recent jobs.
-3. **Change settings**: see the screenshot below.
+- **Three buttons at the top**: **Reload backup status**, **Secret vault status** (shows the status of the secret vault that keeps secrets in the box below), **Back up and verify now**.
+- **Status box**: the folder on this PC and the additional location (on or off), number of restore points, number of full backups, number and size of chunk packs, the last point, the retention rules, and the list of recent jobs.
+- **Change settings**: see the screenshot below.
 
 <p align="center">
   <img src="../images/en/dark/backup-run-done.png" alt="After Back up and verify now" width="765">
@@ -720,13 +720,13 @@ Address `/cluster`. Open it from **Tools ▾ → Multi-device cluster · NAS · 
   <img src="../images/en/dark/cluster-overview.png" alt="Multi-device cluster" width="100%">
 </p>
 
-1. **Coordinator status**: this server (computer name, role, CPU, free memory) and the number of online workers and their combined resources.
-2. **Native engine**: whether helper programs such as git are installed.
-3. **Tailscale peers**: the devices connected through Tailscale (**Tailscale CLI not installed** if it is not installed).
-4. **Worker connect command**: the command to run on another PC to attach it to this server as a worker.
-5. **Connected compute worker devices**: for each worker, its status, resources, and the model CLIs and tools it can use. With **Test multi-device parallel fan-out (uses no tokens)** below, you can try splitting a script across the workers.
-6. **GitHub list and topic for agents**: the GitHub account link status, **Create or check the AI-Agents list**, and applying the list and topic to existing repositories.
-7. **Register real projects**: see the screenshot below.
+- **Coordinator status**: this server (computer name, role, CPU, free memory) and the number of online workers and their combined resources.
+- **Native engine**: whether helper programs such as git are installed.
+- **Tailscale peers**: the devices connected through Tailscale (**Tailscale CLI not installed** if it is not installed).
+- **Worker connect command**: the command to run on another PC to attach it to this server as a worker.
+- **Connected compute worker devices**: for each worker, its status, resources, and the model CLIs and tools it can use. With **Test multi-device parallel fan-out (uses no tokens)** below, you can try splitting a script across the workers.
+- **GitHub list and topic for agents**: the GitHub account link status, **Create or check the AI-Agents list**, and applying the list and topic to existing repositories.
+- **Register real projects**: see the screenshot below.
 
 Below these are **Existing project cleanup analyzer (read-only preview)** and **Recent distributed jobs**.
 

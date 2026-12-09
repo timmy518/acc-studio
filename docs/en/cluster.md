@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/cluster.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.2.1
 
 The cluster connects other PCs or laptops as "workers" so that the server can run jobs on those devices. Its main use is a setup where a NAS runs the server around the clock in Docker and hands the actual model runs to a PC worker that is switched on. You do not need it when you use a single PC.
 
@@ -54,7 +54,7 @@ Open it with **Tools ▾** → **Multi-device cluster · NAS · projects** in th
   <img src="../images/en/dark/cluster-overview.png" alt="The /cluster screen with one worker connected" width="100%">
 </p>
 
-*On the left are the coordinator status, native engines and Tailscale peers; the main area has the worker connection command and the card of the connected worker. Host names and addresses are demo values. The numbered callouts are explained in the [screen guide](screens.md#multi-device-cluster).*
+*On the left are the coordinator status, native engines and Tailscale peers; the main area has the worker connection command and the card of the connected worker. Host names and addresses are demo values. Each part is explained in the [screen guide](screens.md#multi-device-cluster).*
 
 **Left column**
 
