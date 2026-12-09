@@ -4,7 +4,8 @@
 // gets a key; the test calls /api/work-branch with that key the way the turn's MCP tool does: fork a copy for Codex, run a
 // Codex branch turn in it (the fake writes files there), merge it back while the folder changed too (safe: the approval card is
 // answered here), a conflict settled with choices, a readonly turn refused, an auto turn merging without a card, and the studio
-// page closed. No model is called; production is not touched.
+// page closed; after an instance restart the branch sessions are still marked (sessions.branchSessions is stored and read back).
+// No model is called; production is not touched.
 // Usage: node tests/work-branch/work-branch-test.js [path to a live-view.js]      Exit code 0 = all checks passed.
 const { spawn } = require('child_process');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
@@ -52,9 +53,13 @@ async function mergeWithCard(t, body, allow = true) {
 (async () => {
   if ((await call('GET', '/api/meta')).status !== 0) { console.error(`port ${PORT} is already in use on this PC; stop whatever uses it and run again`); process.exit(2); }
   fake({ args: true, delay: { claude: 60000 }, cwdWrites: [{ who: 'codex', file: 'b.js', text: 'module.exports = 2;\n' }, { who: 'codex', file: 'notes.txt', text: 'one\nTWO\nthree\nfour\nfive\nsix\n' }] });
-  const server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: os.homedir(), env: { ...process.env, SHARED_TEST_DIR: ST }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-  let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
-  const up = await until(() => new RegExp(':' + PORT).test(log), 20000);
+  let server = null, log = '';
+  const startServer = () => {
+    log = ''; server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: os.homedir(), env: { ...process.env, SHARED_TEST_DIR: ST }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
+    return until(() => new RegExp(':' + PORT).test(log), 20000);
+  };
+  const up = await startServer();
   if (!up) { console.error('the test instance did not start:\n' + log.slice(-800)); try { server.kill(); } catch (e) { /* gone */ } process.exit(2); }
   try {
     // ---- the studio page is closed to people ----
@@ -121,6 +126,19 @@ async function mergeWithCard(t, body, allow = true) {
     check('a syntax error in the branch stops the merge', m4.ok === false && /검사/.test(m4.error || '') && read('d.js') === null, JSON.stringify(m4));
     const cl = (await au.wb({ op: 'close', branch: f4.branch })).json || {};
     check('close discards the branch and its copy', cl.state === 'archived' && cl.removedCopy === true && !fs.existsSync(f4.folder), JSON.stringify(cl));
+
+    // ---- the branch sessions stay marked after a restart (left out of a conversation's lanes and latest) ----
+    const marks = () => { try { return JSON.parse(fs.readFileSync(path.join(ST, 'state', 'webchat-sessions.json'), 'utf8')).branchSessions || {}; } catch (e) { return {}; } };
+    const before = Object.keys(marks());
+    check('the branch runs marked their sessions', before.length >= 1, JSON.stringify(marks()));
+    const closed = new Promise(r => server.on('close', r));
+    try { server.kill(); } catch (e) { /* gone */ }
+    await Promise.race([closed, sleep(5000)]); await sleep(300);
+    check('the instance starts again on the same state', !!(await startServer()), log.slice(-400));
+    await call('POST', '/api/setting', { autoName: false }); // anything that saves the sessions state
+    const after = marks();
+    const convs = ((await call('GET', '/api/sessions')).json || {}).sessions || [];
+    check('after a restart and a save the marks are still there, and no branch session is a conversation\'s latest', before.length >= 1 && before.every(id => after[id]) && !convs.some(c => Object.values(c.latest || {}).some(id => before.includes(id))), JSON.stringify({ before, after: Object.keys(after) }));
   } finally {
     try { server.kill(); } catch (e) { /* gone */ }
   }

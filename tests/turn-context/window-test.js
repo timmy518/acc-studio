@@ -2,7 +2,8 @@
 // Token-free test of the version-based context in a running window (live-view.js as a second instance on port 47857 with the
 // fake CLIs of tests/shared-conversation): each turn becomes a version with its tool calls as entries, the read API answers
 // (table of contents, entries, opening part of an output, the code map), and a session past the threshold is not resumed: the
-// next turn starts a new session in the same conversation, seeded with the pack. No model is called; production is not touched.
+// next turn starts a new session in the same conversation, seeded with the pack; after an instance restart that fresh session still
+// gets turn_context (sessions.tcSessions is stored and read back). No model is called; production is not touched.
 // Usage: node tests/turn-context/window-test.js [path to a live-view.js]      Exit code 0 = all checks passed.
 const { spawn } = require('child_process');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
@@ -47,9 +48,13 @@ async function send(body) {
 
 (async () => {
   if ((await call('GET', '/api/meta')).status !== 0) { console.error(`port ${PORT} is already in use on this PC; stop whatever uses it and run again`); process.exit(2); }
-  const server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: os.homedir(), env: { ...process.env, SHARED_TEST_DIR: ST }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-  let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
-  const up = await until(() => /:47857/.test(log), 20000);
+  let server = null, log = '';
+  const startServer = () => {
+    log = ''; server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: os.homedir(), env: { ...process.env, SHARED_TEST_DIR: ST }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
+    return until(() => /:47857/.test(log), 20000);
+  };
+  const up = await startServer();
   if (!up) { console.error('the test instance did not start:\n' + log.slice(-800)); try { server.kill(); } catch (e) { /* gone */ } process.exit(2); }
   listen(); await sleep(300);
 
@@ -103,6 +108,16 @@ async function send(body) {
   check('with the threshold off a large session is still resumed', argsOf(t5.id).includes('--resume'), JSON.stringify(argsOf(t5.id)));
   const meta = await call('GET', '/api/meta');
   check('the setting is stored', meta.json && meta.json.settings && meta.json.settings.contextResetTokens === 0, JSON.stringify(meta.json && meta.json.settings && meta.json.settings.contextResetTokens));
+
+  // ---- the mark survives a restart: the fresh session is still offered turn_context ----
+  const closed = new Promise(r => server.on('close', r));
+  try { server.kill(); } catch (e) { /* gone */ }
+  await Promise.race([closed, sleep(5000)]); await sleep(300);
+  check('the instance starts again on the same state', !!(await startServer()), log.slice(-400));
+  listen(); await sleep(300);
+  fake({ args: true, ctxTokens: 600 });
+  const t7 = await send({ text: '일곱째 요청: 다시 띄운 뒤', sessionId: s1 });
+  check('after a restart the fresh session is resumed and still offered turn_context', argsOf(t7.id).includes('--resume') && argsOf(t7.id).includes(s2) && argsOf(t7.id).join(' ').includes('AGENT_CHAT_TURN_CONTEXT'), JSON.stringify(argsOf(t7.id)).slice(0, 400));
 
   // ---- another model joining a conversation longer than the hand-over budget gets the older part as a table of contents ----
   const t0 = Date.now(), base = { agent: 'claude', host: 'TEST', cwd: WORK, project: 'work', session_id: s1 };
