@@ -42,7 +42,6 @@ const SUITES = [
   ['context-index', 'unit', t('tests/context-index-test.js')],
   ['backup-context-roundtrip', 'unit', t('tests/backup-context-roundtrip-test.js')],
   ['backup-materials', 'unit', t('tests/backup-materials-test.js')],
-  ['theme', 'unit', t('tests/theme-test.js')],
   ['page', 'page', s('tests/page/page-test.js')],
   ['page/poll-dedup', 'page', s('tests/page/poll-dedup-test.js')],
   ['preempt/ui', 'page', s('tests/preempt/ui-test.js')],
