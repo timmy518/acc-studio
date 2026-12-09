@@ -14,7 +14,11 @@ function setChatTheme(choice) {
 }
 applySavedTheme();
 
+// ---- helper sessions: the sessions Codex started by itself inside a conversation ----
+// They fold under the conversation's row in the sidebar; a helper's work log opens in the side panel column (#childPanel),
+// built like the window's other panels, with its events drawn as the step rows of a turn's 「작업 과정」.
 const expandedChildGroups = new Set();
+let childLog = null; // the open log: {root, id, ctrl, timer, cursor, count, loaded, loading}
 
 function childSessionList(conversation) {
   const group = document.createElement('details');
@@ -25,15 +29,19 @@ function childSessionList(conversation) {
     if (group.open) expandedChildGroups.add(conversation.root);
     else expandedChildGroups.delete(conversation.root);
   };
-  const summary = document.createElement('summary');
-  summary.textContent = T('보조 세션 ({0}', conversation.childSessions.length) + ')';
+  const summary = document.createElement('summary'), caret = document.createElement('span');
+  caret.className = 'car'; caret.textContent = '▶';
+  summary.append(caret, T('보조 세션 {0}개', conversation.childSessions.length));
+  summary.title = T('Codex가 이 대화에서 스스로 띄운 세션입니다. 눌러서 펼치거나 접기');
   group.append(summary);
   const tree = document.createElement('ul'), branches = new Map();
   for (const session of conversation.childSessions) {
     const row = document.createElement('li'), button = document.createElement('button');
     button.type = 'button';
+    button.dataset.child = session.id;
     button.textContent = session.name;
     button.title = T('{0} · 작업 로그 열기', session.name);
+    if (childLog && childLog.id === session.id) { button.classList.add('sel'); button.setAttribute('aria-current', 'true'); }
     button.onclick = () => showChildLog(conversation, session);
     row.append(button);
     branches.set(session.id, row);
@@ -51,67 +59,112 @@ function childSessionList(conversation) {
   return group;
 }
 
-function showChildLog(conversation, session) {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'child-log';
-  dialog.setAttribute('aria-label', T('{0} 작업 로그', session.name));
-  const header = document.createElement('header'), heading = document.createElement('strong');
-  heading.textContent = T('{0} · 작업 로그', session.name);
-  const close = document.createElement('button');
-  close.type = 'button'; close.textContent = T('닫기');
-  header.append(heading, close);
-  const parent = document.createElement('div');
-  parent.className = 'child-log-parent';
-  parent.textContent = conversation.name;
-  const entries = document.createElement('ol'), footer = document.createElement('footer');
-  const status = document.createElement('span'), more = document.createElement('button');
-  status.setAttribute('role', 'status');
-  more.type = 'button'; more.textContent = T('새로고침');
-  footer.append(status, more); dialog.append(header, parent, entries, footer);
-  document.body.append(dialog);
-  dialog.showModal();
-
-  let cursor = 0, loading = false, hasMore = false, timer;
-  const controller = new AbortController();
-  function dismiss() {
-    clearTimeout(timer);
-    controller.abort();
-    dialog.close();
-    dialog.remove();
+function markChildRows() {
+  for (const button of document.querySelectorAll('.child-sessions button[data-child]')) {
+    const on = !!childLog && button.dataset.child === childLog.id;
+    button.classList.toggle('sel', on);
+    if (on) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current');
   }
-  close.onclick = dismiss;
-  dialog.oncancel = event => { event.preventDefault(); dismiss(); };
+}
+
+// The refresh runs only while the panel is shown: closing it, Esc or another panel opening stops the timer and the request.
+function stopChildLog() {
+  if (!childLog) return;
+  clearTimeout(childLog.timer);
+  childLog.ctrl.abort();
+  childLog = null;
+  markChildRows();
+}
+
+// An event of the helper's log (codex-child-sessions.js workEvent: {title, time, detail}) as a step row.
+function childStep(event, n) {
+  const title = String(event.title || ''), detail = String(event.detail || ''), part = title.split(' · ');
+  const first = detail.split('\n').find(line => line.trim()) || '';
+  let step;
+  if (part[0] === '명령 실행') {
+    const code = /(-?\d+)\s*$/.exec(part[1] || '');
+    step = { kind: 'tool', tool: 'command', state: code && code[1] !== '0' ? 'fail' : '', label: code ? T('명령 실행 · 종료 코드 {0}', code[1]) : T('명령 실행'), detail };
+  } else if (part[0] === '파일 변경') {
+    step = { kind: 'tool', tool: 'file_change', state: /fail|declin|reject/i.test(part[1] || '') ? 'fail' : '', label: part[1] ? T('파일 변경 · {0}', part[1]) : T('파일 변경'), detail };
+  } else if (title === '도구 호출') {
+    step = { kind: 'tool', tool: '', label: T('도구 호출'), detail };
+  } else {
+    const said = title === '최종 답변' ? T('최종 답변') : title === '에이전트 메시지' ? T('에이전트 메시지') : title === '위임받은 작업' ? T('위임받은 작업') : title === '에이전트 간 메시지' ? T('에이전트 간 메시지') : '';
+    if (said) step = { kind: 'say', label: said + (first ? ' · ' + first : ''), detail };
+    else step = { kind: 'sum', label: title === '작업 시작' ? T('작업 시작') : title === '작업 완료' ? T('작업 완료') : title === '작업 중단' ? T('작업 중단') : title === '대용량 기록 · 미리보기 생략' ? T('대용량 기록 · 미리보기 생략') : title, detail };
+  }
+  step.n = n;
+  const row = stepRow(step);
+  const at = event.time ? new Date(event.time) : null;
+  if (at && !isNaN(at)) {
+    const time = document.createElement('time');
+    time.className = 'tm'; time.dateTime = event.time;
+    time.textContent = at.toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    time.title = at.toLocaleString(I18N.locale);
+    row.append(time);
+  }
+  return row;
+}
+
+function showChildLog(conversation, session) {
+  const panel = document.getElementById('childPanel');
+  if (!panel) return;
+  stopChildLog();
+  if (!panel._watch) {
+    panel._watch = new MutationObserver(() => { if (panel.style.display === 'none') stopChildLog(); });
+    panel._watch.observe(panel, { attributes: true, attributeFilter: ['style'] });
+  }
+  const run = childLog = { root: conversation.root, id: session.id, ctrl: new AbortController(), timer: 0, cursor: 0, count: 0, loaded: false, loading: false };
+  markChildRows();
+  panel.textContent = '';
+  const head = document.createElement('div'), heading = document.createElement('b'), close = document.createElement('button');
+  head.className = 'ph';
+  heading.textContent = T('{0} · 작업 로그', session.name); heading.title = session.name;
+  close.className = 'sm'; close.id = 'childClose'; close.type = 'button'; close.textContent = T('닫기');
+  close.onclick = () => { panel.style.display = 'none'; };
+  head.append(heading, close);
+  const parent = document.createElement('div');
+  parent.className = 'hint'; parent.textContent = T('{0}의 보조 세션', conversation.name || conversation.title || T('(제목 없음)'));
+  const box = document.createElement('div'), list = document.createElement('div');
+  box.className = 'steps open child-steps'; box.hidden = true;
+  list.className = 'sl'; box.append(list);
+  const status = document.createElement('div');
+  status.className = 'hint'; status.setAttribute('role', 'status'); status.textContent = T('불러오는 중…');
+  const actions = document.createElement('div'), more = document.createElement('button');
+  actions.className = 'row act';
+  more.className = 'sm'; more.type = 'button'; more.textContent = T('새로고침');
+  actions.append(more);
+  panel.append(head, parent, box, status, actions);
+  panel.style.display = 'block';
+  if (typeof sideShow === 'function') sideShow(false); // on a narrow screen the sidebar overlay gives way, as when a conversation is picked
+
   async function load() {
-    if (loading || !dialog.open) return;
-    clearTimeout(timer);
-    loading = true; more.disabled = true;
+    if (run !== childLog || run.loading) return;
+    clearTimeout(run.timer);
+    run.loading = true; more.disabled = true;
     try {
-      const params = new URLSearchParams({root: conversation.root, session: session.id, cursor: String(cursor)});
-      const response = await fetch('/api/child-session-log?' + params, {signal: controller.signal, cache: 'no-store'});
+      const params = new URLSearchParams({ root: run.root, session: run.id, cursor: String(run.cursor) });
+      const response = await fetch('/api/child-session-log?' + params, { signal: run.ctrl.signal, cache: 'no-store' });
       if (!response.ok) throw new Error();
       const page = await response.json();
-      if (!dialog.open) return;
-      for (const event of page.events) {
-        const row = document.createElement('li'), label = document.createElement('b');
-        label.textContent = event.title;
-        if (event.time) {
-          const time = document.createElement('time');
-          time.dateTime = event.time; time.textContent = new Date(event.time).toLocaleTimeString(I18N.locale);
-          row.append(time);
-        }
-        row.append(label);
-        if (event.detail) {
-          const body = document.createElement('pre'); body.textContent = event.detail; row.append(body);
-        }
-        entries.append(row);
-      }
-      cursor = page.cursor; hasMore = page.more;
-      status.textContent = entries.children.length ? T('작업 기록 {0}건', entries.children.length) : T('표시할 작업 기록이 없습니다.');
-      more.textContent = hasMore ? T('다음 기록 보기') : T('새로고침');
-      if (!hasMore) timer = setTimeout(load, 5000);
+      if (run !== childLog) return;
+      for (const event of page.events || []) list.append(childStep(event, run.count++));
+      run.cursor = page.cursor; run.loaded = true;
+      box.hidden = !run.count;
+      status.textContent = run.count ? T('작업 기록 {0}건', run.count) : T('표시할 작업 기록이 없습니다.');
+      more.textContent = page.more ? T('다음 기록 보기') : T('새로고침');
+      if (!page.more) run.timer = setTimeout(load, 5000);
     } catch {
-      if (dialog.open) { status.textContent = T('작업 기록을 불러오지 못했습니다.'); more.textContent = T('다시 시도'); }
-    } finally { loading = false; more.disabled = false; }
+      if (run !== childLog) return;
+      if (!run.loaded) { // nothing shown yet: the failure looks like any other panel's, with a way to try again
+        panel.innerHTML = PANEL_FAIL;
+        const again = document.createElement('div'), retry = document.createElement('button');
+        again.className = 'row act';
+        retry.className = 'sm'; retry.type = 'button'; retry.textContent = T('다시 시도');
+        retry.onclick = () => showChildLog(conversation, session);
+        again.append(retry); panel.append(again);
+      } else { status.textContent = T('작업 기록을 불러오지 못했습니다.'); more.textContent = T('다시 시도'); }
+    } finally { run.loading = false; more.disabled = false; }
   }
   more.onclick = load;
   load();

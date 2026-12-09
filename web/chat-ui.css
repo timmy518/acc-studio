@@ -5,20 +5,22 @@
 :root[data-theme="light"]{color-scheme:light}
 *{box-sizing:border-box}
 
-.child-sessions { margin: 0 8px 7px 16px; padding-left: 8px; border-left: 1px solid var(--line); font-size: 12px; }
-.child-sessions summary { cursor: pointer; color: var(--muted); padding: 3px; }
-.child-sessions ul { margin: 2px 0; list-style: none; padding-left: 10px; }
-.child-sessions button { background: transparent; color: var(--text); border: 0; text-align: left; overflow-wrap: anywhere; }
-.child-sessions button:hover { background: var(--hover); }
-.child-log { width: min(680px, 92vw); max-height: 84dvh; padding: 14px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-.child-log[open] { display: flex; flex-direction: column; }
-.child-log::backdrop { background: rgb(0 0 0 / 48%); }
-.child-log header, .child-log footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.child-log-parent, .child-log time, .child-log footer span { color: var(--muted); font-size: 12px; }
-.child-log ol { overflow: auto; list-style: none; padding: 0; }
-.child-log li { padding: 7px 0; border-top: 1px solid var(--line); }
-.child-log time { margin-right: 9px; }
-.child-log pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+/* helper sessions under a conversation row: a fold line like a turn's 「작업 과정」 and compact rows like the sidebar's */
+.child-sessions{margin:-1px 0 4px 12px}
+.child-sessions>summary{display:flex;gap:6px;align-items:baseline;width:fit-content;max-width:100%;padding:2px 8px;border-radius:8px;list-style:none;cursor:pointer;user-select:none;color:var(--muted);font-size:12px}
+.child-sessions>summary::-webkit-details-marker{display:none}
+.child-sessions>summary:hover{color:var(--text)}
+.child-sessions>summary .car{display:inline-block;transition:transform .12s;font-size:9px}
+.child-sessions[open]>summary .car{transform:rotate(90deg)}
+.child-sessions ul{list-style:none;margin:0;padding:0}
+.child-sessions ul ul{margin-left:12px;padding-left:6px;border-left:1px solid var(--line)}
+.child-sessions button{display:block;width:100%;margin:1px 0;padding:4px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text);font-size:12.5px;line-height:1.45;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.child-sessions button:hover{background:var(--hover)}
+.child-sessions button.sel{background:var(--sel);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+/* a helper's work log in the side panel: step rows with the clock time at the right */
+.child-steps .step .tm{margin-left:auto;padding-left:8px;white-space:nowrap}
+.child-steps .step.more .dt,.child-steps .step.say.more .dt{order:3;flex-basis:100%}
+.child-steps .step.say.more .dt{margin-left:20px}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",Roboto,sans-serif;display:grid;grid-template-rows:var(--hh) minmax(0,1fr);height:100vh;height:100dvh;overflow:hidden}
 /* ---- controls ---- */

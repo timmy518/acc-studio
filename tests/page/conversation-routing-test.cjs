@@ -38,10 +38,11 @@ try{
  check('Kept attachment stays in its original conversation',state.attachments.length===0);
  const branch=document.querySelector('.child-sessions');branch.querySelector('summary').click();
  branch.querySelector('button').click();
- await until(()=>document.querySelector('.child-log ol')?.textContent.includes('review finished'));
- check('Child log opens under its parent without rerouting the composer',agentBody('codex','x').sessionId==='model-chat'&&location.hash==='#c=model-chat'&&sent.length===0);
- document.querySelector('.child-log header button').click();await tick();
- check('Closing child log returns to the original conversation',!document.querySelector('.child-log')&&state.sel.root==='model-chat');
+ await until(()=>document.querySelector('#childPanel .step')?.textContent.includes('review finished'));
+ check('Child log opens as a side panel under its parent without rerouting the composer',$('#childPanel').style.display!=='none'&&document.body.classList.contains('has-drawer')&&agentBody('codex','x').sessionId==='model-chat'&&location.hash==='#c=model-chat'&&sent.length===0);
+ check('The helper whose log is open is marked',branch.querySelector('button.sel')?.dataset.child==='child-worker');
+ document.querySelector('#childClose').click();await tick();
+ check('Closing child log returns to the original conversation',$('#childPanel').style.display==='none'&&!document.querySelector('.child-sessions button.sel')&&state.sel.root==='model-chat');
  holdEntries=true;const loading=selectConv(testConvs[1]);
  check('Title switches before slow history returns',document.getElementById('banner').textContent.includes('NAS Terminal'));
  check('Request target agrees with visible title during load',agentBody('codex','x').sessionId==='nas-terminal');
