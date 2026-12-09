@@ -51,6 +51,7 @@ const SUITES = [
   ['permissions/antigravity', 'window', s('tests/permissions/antigravity-test.js')],
   ['preempt', 'window', s('tests/preempt/preempt-test.js')],
   ['restart-busy', 'window', s('tests/restart-busy/restart-busy-test.js')],
+  ['turn-end', 'window', s('tests/turn-end/turn-end-test.js')],
   ['server-guard', 'window', s('tests/server-guard/guard-test.js')],
   ['login-trust', 'window', s('tests/login-trust/login-trust-test.js')],
   ['limits/claude', 'window', s('tests/limits/claude-limits-test.js')],

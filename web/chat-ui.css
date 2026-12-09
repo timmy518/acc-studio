@@ -170,6 +170,11 @@ button.sm.showall{margin-top:6px}
 .tools:empty{display:none}
 .tools div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card.hassteps .tools .tl{display:none}
+.endtag{font-weight:700;white-space:nowrap}
+.endtag.stopped{color:var(--muted)}
+.endtag.failed{color:var(--danger)}
+.tools .endwhy{white-space:normal;overflow-wrap:anywhere}
+.tools .endwhy.failed{color:var(--danger)}
 .steps{font-size:12.5px;margin:2px 0 8px}
 .steps .sh{cursor:pointer;color:var(--muted);user-select:none;display:flex;gap:6px;align-items:baseline;min-width:0}
 .steps .sh:hover{color:var(--text)}

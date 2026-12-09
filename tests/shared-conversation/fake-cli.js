@@ -188,6 +188,13 @@ process.stdin.on('data', d => { input += d; }).on('end', () => {
   // fake.json "inbox": { "claude": ms } = the Claude turn stays at work that long with a session inbox like Claude Code 2.1.339's (see
   // startInbox below); messages it gets go to fake-inbox.jsonl, and with "inboxReply": true a [질문 #n] is answered through the window's
   // reply route, the way the model would answer with the reply tool.
+  // fake.json "partial": { "claude": "text" } = that CLI prints this much of its answer at once, before its delay (what a stopped turn had received)
+  const partial = cfg.partial && cfg.partial[who];
+  if (partial) {
+    if (who === 'claude') out({ type: 'assistant', message: { model: 'fake', content: [{ type: 'text', text: partial }] } });
+    else if (who === 'codex') out({ type: 'item.completed', item: { id: 'p1', type: 'agent_message', text: partial } });
+    else out({ event: 'step_update', step_update: { step_type: 'agent_response', state: 'RUNNING', text_delta: partial } });
+  }
   const inboxMs = who === 'claude' && cfg.inbox && process.env.CLAUDE_SESSIONS_DIR ? Number(cfg.inbox.claude) || 0 : 0;
   if (inboxMs) startInbox(sid);
   setTimeout(() => {

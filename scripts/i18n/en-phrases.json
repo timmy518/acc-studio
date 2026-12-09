@@ -1147,5 +1147,8 @@
  "작업 완료": "Work finished",
  "작업 중단": "Work stopped",
  "대용량 기록 · 미리보기 생략": "Large record · preview skipped",
- "{0}의 보조 세션": "Helper session of {0}"
+ "{0}의 보조 세션": "Helper session of {0}",
+ "■ 중지됨": "■ Stopped",
+ "✕ 실패": "✕ Failed",
+ "중지됨": "Stopped"
 }

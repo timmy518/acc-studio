@@ -5,6 +5,7 @@
 const path = require('path');
 const MODULE = process.argv[2] || path.join(__dirname, '..', '..', 'src', 'server', 'codex-appserver.js');
 const { createCodexAppServer } = require(MODULE);
+const { turnEnd } = require(path.join(path.dirname(MODULE), 'turn-end.js')); // what finishJob makes of the flags this runner leaves on the job
 const FAKE_DIR = path.join(__dirname, 'fake');
 let failed = 0; const results = [];
 const check = (name, cond, detail) => { results.push(`${cond ? 'ok  ' : 'FAIL'} ${name}${cond ? '' : '  <- ' + detail}`); if (!cond) failed++; };
@@ -26,7 +27,7 @@ function run(scen, mode, opts = {}) {
     });
     runner.run(job, 'PROMPT');
     rec.child = job.child; // the module lets go of it once the turn is over
-    if (opts.stopAfter) setTimeout(() => { job.stopped = true; job.child.kill(); }, opts.stopAfter);
+    if (opts.stopAfter) setTimeout(() => { job.stopped = true; if (opts.preempt) job.preempted = true; job.child.kill(); }, opts.stopAfter);
     if (opts.steerAfter) setTimeout(async () => { rec.steer = await job.child.steer(opts.steerText); }, opts.steerAfter);
   });
 }
@@ -193,15 +194,17 @@ const answer = rec => { const t = rec.texts.find(x => x.startsWith('ANSWER ')); 
   r = await run('late', 'safe', { env: { FAKE_EXIT_MS: '400' } });
   check('text that trickles in after the turn ended is not added to the answer', r.finish.finalText === 'answer' && r.texts.length === 1 && r.job.child === null, JSON.stringify([r.finish.finalText, r.texts]));
   r = await run('failed', 'safe', {});
-  check('failed turn: error text from the turn, one finish', !r.finish.ok && /usage limit reached/.test(r.finish.error) && r.finishes === 1, JSON.stringify(r.finish));
+  check('failed turn: error text from the turn, one finish', !r.finish.ok && /usage limit reached/.test(r.finish.error) && r.finishes === 1 && turnEnd(r.job, r.finish.ok, false) === 'error', JSON.stringify(r.finish));
   r = await run('crash', 'safe', {});
   check('process crash: error with exit code and stderr tail, partial text kept', !r.finish.ok && /종료 코드 7/.test(r.finish.error) && /boom/.test(r.finish.error) && r.finish.finalText === 'partial', JSON.stringify(r.finish));
   r = await run('hang', 'safe', { stopAfter: 400 });
-  check('stop: interrupt ends the turn as stopped', !r.finish.ok && r.finish.error === '사용자가 중단' && r.ms < 3000, JSON.stringify([r.finish, r.ms]));
+  check('stop: interrupt ends the turn as stopped', !r.finish.ok && r.finish.error === '사용자가 중단' && r.ms < 3000 && turnEnd(r.job, r.finish.ok, false) === 'stopped', JSON.stringify([r.finish, r.ms]));
+  r = await run('hang', 'safe', { stopAfter: 400, preempt: true });
+  check('preempted: ends as replaced by a new request', !r.finish.ok && r.finish.error === '새 요청으로 전환되어 중단' && turnEnd(r.job, r.finish.ok, false) === 'preempted', JSON.stringify(r.finish));
   r = await run('hang', 'safe', { stopAfter: 400, env: { FAKE: 'deaf' } });
   check('stop when the server ignores interrupt: killed after 4 s', !r.finish.ok && r.finish.error === '사용자가 중단' && r.ms >= 3900 && r.ms < 6500, JSON.stringify([r.finish, r.ms]));
   r = await run('hang', 'safe', { timeoutMs: 500 });
-  check('turn timeout ends the turn as timed out', !r.finish.ok && /시간 초과/.test(r.finish.error), JSON.stringify(r.finish));
+  check('turn timeout ends the turn as timed out', !r.finish.ok && /시간 초과/.test(r.finish.error) && turnEnd(r.job, r.finish.ok, false) === 'timeout', JSON.stringify(r.finish));
   r = await run('plain', 'safe', { timeoutMs: 0 });
   check('timeoutMs: 0 disables the per-turn timeout', r.finish.ok && !r.job.timedOut, JSON.stringify(r.finish));
   r = await run('resumeFail', 'safe', { resume: 'T9' });

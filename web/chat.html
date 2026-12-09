@@ -1170,21 +1170,28 @@ function onEvent(type,d){
       if (tool && pending.length > 30) pending.splice(0, pending.length - 30);
     }
   }
-  if(type==='job.done'){const c=liveCard(j);c.querySelector('.who').textContent=NAME[j.agent]+(d.ok?T(' · 완료'):T(' · 실패'));
+  if(type==='job.done'){const c=liveCard(j);const endCls=endClass(d);c.querySelector('.who').textContent=NAME[j.agent]+(d.ok?T(' · 완료'):'');if(!d.ok)endMark(c,endCls);
     const sb0=c.querySelector('.steps');if(sb0 && !liveJobVisible(j)){j.stepsDirty=true}else if(sb0){sb0.classList.remove('open');stepsPaint(sb0,j.steps||[],false,j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0)}
-    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);const pb=c.querySelector('button[data-preempt]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.textContent='⚠ '+d.error;t.appendChild(row)}
+    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);const pb=c.querySelector('button[data-preempt]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;row.textContent=(endCls==='failed'?'⚠ ':'')+d.error;t.appendChild(row)}
     if(d.finalText&&!j.textAcc){j.textAcc=d.finalText;j.bodyDirty=true;if(liveJobVisible(j))paintPendingLive(j,c)}
     else if(d.ok&&!d.finalText&&!j.textAcc){const t=c.querySelector('.tools');const row=document.createElement('div');row.textContent=T('⚠ 답변이 비어 있습니다');t.appendChild(row)}
     if(d.usage){const t=c.querySelector('.tools');const row=document.createElement('div');const u=d.usage;const ms=j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0;row.textContent=T('📊 {0}입력 {1}{2} · 출력 {3}', (ms>0?fmtMs(ms)+' · ':''), fmtTok((u.input||0)+(u.cached||0)+(u.cache_write||0)), (u.cached?T(' (캐시 {0}', fmtTok(u.cached))+')':''), fmtTok(u.output||0))+(u.model?' · '+u.model:'');t.appendChild(row)}
     const filesBar=buildChangedFilesBar(d.versions,d.files,d.cwd||'',d.sessionId||j.sessionId||'');
     if(filesBar){const t=c.querySelector('.tools');if(t)t.appendChild(filesBar);else c.appendChild(filesBar)}
     j.doneAt=Date.now();if(state.sel&&d.root===state.sel.root&&d.sessionId&&!state.sel.members.includes(d.sessionId))state.sel.members.push(d.sessionId);
-    announce(j.agent,d.ok,d.ok?(d.finalText||j.textAcc||''):(d.error||''));
+    announce(j.agent,endCls,d.ok?(d.finalText||j.textAcc||''):(d.error||''));
     loadMeta();loadConvs();
     if(!Object.values(state.jobs).some(x=>x.status!=='done'))$('#stop').style.display='none';
     setTimeout(()=>{const still=document.getElementById('live-'+d.jobId);if(still){still.classList.remove('live');still.querySelector('.js').textContent+=T(' · 기록 대기')}},8000);
   }
 }
+// How a finished turn reads (x: a job.done event or a turn record): ok, stopped (「■ 중지됨」: the user stopped it, a new request took its
+// place, or it was cancelled in the queue) or failed (「✕ 실패」: an error or the time limit). The server names the end in `end`.
+function endClass(x){if(x.ok)return 'ok';const e=x.end||guessEnd(x.error);return e==='stopped'||e==='preempted'||e==='cancelled'?'stopped':'failed'}
+// a record from before the server named the end: what its reason says (in either language), else a failure. Compared, never shown.
+function guessEnd(err){const s=String(err||'');if(/시간 초과|timed out/i.test(s))return 'timeout';if(/새 요청으로 전환|replaced by a new request/i.test(s))return 'preempted';if(/대기 중 취소|Cancelled while queued/i.test(s))return 'cancelled';if(/사용자가 중단|Stopped by the user|토론 중단|Debate stopped|팀 작업 중단|Team task stopped|다른 대화의 요청으로 중단|Stopped at another conversation|보내기 전에 중단됨|Stopped before sending/i.test(s))return 'stopped';return 'error'}
+function endTag(cls){const s=document.createElement('span');s.className='endtag '+cls;s.textContent=cls==='stopped'?T('■ 중지됨'):T('✕ 실패');return s}
+function endMark(card,cls){card.classList.add('ended',cls);card.classList.remove('live');const w=card.querySelector('.meta .who');if(w&&!card.querySelector('.meta .endtag'))w.after(endTag(cls))}
 function dropLiveUser(id){for(const u of document.querySelectorAll('#live .card.user')){const ids=(u.dataset.jobs||'').split(' ').filter(Boolean);if(!ids.includes(id))continue;const left=ids.filter(x=>x!==id);if(left.length)u.dataset.jobs=left.join(' ');else u.remove()}}
 function retireLiveCard(id,j){const a=document.getElementById('live-'+id);if(a){const openDiff=a.querySelector('.diffbox');if(openDiff){const target=[...document.querySelectorAll('#list .card:not(.user):not(.note)')].reverse().find(c=>c.dataset.agent===j.agent&&(!j.sessionId||c.dataset.sid===j.sessionId));if(target)target.appendChild(openDiff)}a.remove()}dropLiveUser(id);delete state.jobs[id]}
 function hasRecordedReply(job,entry){
@@ -1449,10 +1456,10 @@ if(SR){$('#mic').style.display='inline-block';
 const notify={on:false,ctx:null,badge:0};
 function beep(){try{if(!notify.ctx)notify.ctx=new (window.AudioContext||window.webkitAudioContext)();const c=notify.ctx;if(c.state==='suspended')c.resume();const t=c.currentTime;[[880,0],[1175,0.13]].forEach(([f,d])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+d);g.gain.exponentialRampToValueAtTime(0.18,t+d+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.14);o.connect(g).connect(c.destination);o.start(t+d);o.stop(t+d+0.16)})}catch(e){}}
 function setNotify(on,fromUser){notify.on=on;$('#notify').checked=on;lsSet('agentchat.notify',on?'1':'0');if(on&&fromUser){beep();if(window.Notification&&Notification.permission==='default')Notification.requestPermission().catch(()=>{})}}
-function announce(agent,ok,text){
+function announce(agent,end,text){ /* end: ok | stopped | failed (endClass) */
   if(!notify.on)return;
   beep();
-  const title=NAME[agent]+(ok?T(' 완료'):T(' 실패'));const body=String(text||'').replace(/\s+/g,' ').slice(0,90);
+  const title=NAME[agent]+(end==='ok'?T(' 완료'):end==='stopped'?T(' 중지됨'):T(' 실패'));const body=String(text||'').replace(/\s+/g,' ').slice(0,90);
   try{if(window.Notification&&Notification.permission==='granted'&&document.hidden)new Notification(title,{body,silent:true})}catch(e){}
   if(document.hidden){notify.badge++;updateTitle()}
 }

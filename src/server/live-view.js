@@ -963,6 +963,7 @@ const stepClip = (s, n) => { s = String(s == null ? '' : s); return s.length > n
 const baseName = p => String(p || '').replace(/\\/g, '/').split('/').filter(Boolean).pop() || '';
 const stepsFile = id => path.join(STEPS_DIR, String(id).replace(/[^\w.-]+/g, '_').slice(0, 120) + '.jsonl');
 const turnStepStore = require('./turn-step-store').createTurnStepStore(stepsFile);
+const { turnEnd } = require('./turn-end'); // job.end: ok | stopped | preempted | cancelled | timeout | error
 function stepAdd(job, s, force) {
   if (job.status === 'done' && !force) return null;
   if (turnCtx && job.tc) turnCtx.step(job, s); // the turn's context record keeps every step in full, also past the list's cap
@@ -1044,14 +1045,17 @@ function codexStepDone(job, it) {
 function recordTurnSteps(job) {
   if (job.thinkBuf) { const t = job.thinkBuf; job.thinkBuf = ''; stepThinkNow(job, t, true); }
   job.sayBuf = ''; // what was still held back is the answer
-  if(!versions && !job.steps?.length)return;
+  if(!versions && !job.steps?.length && job.ok)return; // a turn that was stopped or failed is always kept: the window draws its card from this record after a reload
   for (const s of job.steps||[]) if (s.kind === 'tool' && s.state === 'run') { s.state = job.ok ? 'done' : 'stop'; broadcast('job.step', { jobId: job.id, step: s }); }
   const session=job.sessionId || jobRoot(job);
   if (!session) return;
   try {
     fs.mkdirSync(STEPS_DIR, { recursive: true });
     const safePreview=value=>String(value==null?'':value).slice(0,1200); // kept as written: the CLIs keep the same text in their own session files
-    turnStepStore.append(session, { ts: job.finishedAt, started: job.startedAt, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)), tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(versions?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null}:{}),steps:job.steps||[] });
+    const clip=(value,n)=>String(value==null?'':value).slice(0,n);
+    // a turn that did not finish keeps what the window needs to draw it again: the request, why it ended and the text it had received
+    const ended=job.ok?{}:{end:job.end||'error',request:clip(job.text,8000),error:clip(job.error,2000),text:clip(job.text_out,20000)};
+    turnStepStore.append(session, { ts: job.finishedAt, started: job.startedAt || job.createdAt || null, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: job.startedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(versions?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null}:{}),...ended,steps:job.steps||[] });
   } catch (e) { /* the list is a convenience: a turn never fails over it */ }
 }
 function turnStepsFor(sessionIds) {
@@ -2092,6 +2096,7 @@ function linkSession(job) {
 }
 function finishJob(job, { ok, error, finalText, usage }) {
   if (job.status === 'done') return;
+  const wasQueued = job.status === 'queued' || job.status === 'new'; // stopped before it ever started: "cancelled while queued"
   job.status = 'done'; job.ok = ok; job.error = error || null; job.finishedAt = new Date().toISOString();
   if (job.sessionId) {
     if (job.kind !== 'delegate') sessions.byFolder[skey(job.agent, job.cwd)] = { session_id: job.sessionId, updated: job.finishedAt, cwd: job.cwd }; // a delegated sub-task is not the folder's "latest conversation"
@@ -2157,6 +2162,7 @@ function finishJob(job, { ok, error, finalText, usage }) {
         for(const change of record.final?.changes||[])fileJournal.capture(job.fileJournal,change.file,'finish');
       }
     }finally{fileJournal.stop(job.fileJournal,job.sessionId||jobRoot(job));}}catch(e){job.error=T('파일 버전 종료 기록 실패 · {0}', e.message);ok=false;job.ok=false;}}
+  job.end = turnEnd(job, ok, wasQueued); // decided once, after everything above that can still turn the turn into a failure
   recordTurnFiles(job);
   recordTurnSteps(job);
   recordUsage(job, usage);
@@ -2183,7 +2189,7 @@ function finishJob(job, { ok, error, finalText, usage }) {
     } catch {}
   }
   if (job.preNotes) flushPreNotes(job); // a turn that ended before job.start
-  broadcast('job.done', { jobId: job.id, agent: job.agent, ok, error: job.error,sessionId: job.sessionId || null, root: job.root || null, forkedFrom: job.fork ? job.resumeId : null, finalText: finalText || job.text_out || '', usage: usage || null, finishedAt: job.finishedAt, files: job.files || [], cwd: job.cwd, version: job.version || null, versions: doneVersions, snapshot: job.snapshot ? { id: job.snapshot.id || null, commit: job.snapshot.commit || null, skipped: job.snapshot.skipped || null } : null });
+  broadcast('job.done', { jobId: job.id, agent: job.agent, ok, end: job.end, error: job.error,sessionId: job.sessionId || null, root: job.root || null, forkedFrom: job.fork ? job.resumeId : null, finalText: finalText || job.text_out || '', usage: usage || null, finishedAt: job.finishedAt, files: job.files || [], cwd: job.cwd, version: job.version || null, versions: doneVersions, snapshot: job.snapshot ? { id: job.snapshot.id || null, commit: job.snapshot.commit || null, skipped: job.snapshot.skipped || null } : null });
   running[job.agent].delete(job);
   try { messenger.jobEnded(job, finalText || job.text_out || ''); } catch (e) { /* messages to this turn go the other way */ }
   pump();
@@ -4293,7 +4299,9 @@ const server = http.createServer(async (req, res) => {
     if (view === 'summary') {
       return json(res, 200, { records: stepRecs.map(r => ({
         session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms,
-        stepCount: Array.isArray(r.steps) ? r.steps.length : 0, versions: r.versions
+        stepCount: Array.isArray(r.steps) ? r.steps.length : 0, versions: r.versions,
+        // a turn that was stopped or failed: what its card shows after a reload (older records have no end: the page guesses it from the reason)
+        ...(r.ok === false ? { ok: false, end: r.end || null, error: r.error || '', request: r.request || '', text: r.text || '', started: r.started || null, agent: r.agent || '' } : {})
       })) });
     }
     return json(res, 200, { records: stepRecs });
