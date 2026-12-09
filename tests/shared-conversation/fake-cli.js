@@ -135,6 +135,8 @@ process.stdin.on('data', d => { input += d; }).on('end', () => {
   if (who === 'antigravity') { try { prompt = JSON.parse(input.trim().split('\n')[0]).message.content; } catch (e) { /* as it came */ } }
   const cut = prompt.lastIndexOf(END);
   const said = (cut >= 0 ? prompt.slice(cut + END.length) : prompt).trim();
+  // fake.json "prompts": true = every prompt a turn received (head and body) goes to fake-prompts.jsonl beside the log
+  if (cfg.prompts) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-prompts.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', prompt }) + '\n'); } catch (e) { /* a convenience */ } }
   const started = new Date().toISOString();
   // The version suite runs the fake tool only inside its isolated fixture.
   if (cfg.assertNoServerEnv && (process.env.WORK_VERSION_STATE_DIR || process.env.WORK_VERSION_AREA)) {
@@ -229,7 +231,7 @@ function startInbox(sid) {
         if (m.type === 'auth') { authed = m.token === token; continue; }
         const text = m.type === 'user' && m.message ? String(m.message.content || '') : '';
         try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-inbox.jsonl'), JSON.stringify({ job: process.env.AGENT_CHAT_JOB || '', sid, authed, role: m.message && m.message.role, text }) + '\n'); } catch (e) { /* a convenience */ }
-        const q = authed && text.match(/^\[질문 #(\d+)/);
+        const q = authed && text.match(/^\[(?:질문|사용자 지시) #(\d+)/);
         if (q && cfg.inboxReply) setTimeout(() => reply(Number(q[1]), `가짜 Claude의 답 #${q[1]}`), Number(cfg.inboxReplyDelay) || 50);
       }
     });

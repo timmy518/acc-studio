@@ -420,10 +420,11 @@ setTimeout(rotateIfNeeded, 10000);
 // ---------- persisted state: last session per folder, ids this page created, conversation links ----------
 const norm = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 // tcSessions: sessions started fresh with a context pack (they keep turn_context); branchSessions: sessions that ran in a work-branch copy
-let sessions = { byFolder: {}, created: {}, links: {}, names: {}, pins: {}, hidden: {}, autoNamed: {}, summaries: {}, review: {}, schedules: [], forks: {}, roles: {}, teams: {}, toolsSeen: {}, tcSessions: {}, branchSessions: {}, deleted: {}, deletePending: [], settings: { autoName: true } };
+// turnStart: when each session's last window turn started (its next turn is shown what other models said or noted meanwhile)
+let sessions = { byFolder: {}, created: {}, links: {}, names: {}, pins: {}, hidden: {}, autoNamed: {}, summaries: {}, review: {}, schedules: [], forks: {}, roles: {}, teams: {}, toolsSeen: {}, turnStart: {}, tcSessions: {}, branchSessions: {}, deleted: {}, deletePending: [], settings: { autoName: true } };
 try {
   const raw = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8'));
-  if (raw && raw.byFolder) sessions = { byFolder: raw.byFolder || {}, created: raw.created || {}, links: raw.links || {}, names: raw.names || {}, pins: raw.pins || {}, hidden: raw.hidden || {}, autoNamed: raw.autoNamed || {}, summaries: raw.summaries || {}, review: raw.review || {}, schedules: Array.isArray(raw.schedules) ? raw.schedules : [], forks: raw.forks || {}, roles: raw.roles || {}, teams: raw.teams || {}, toolsSeen: raw.toolsSeen || {}, tcSessions: raw.tcSessions && typeof raw.tcSessions === 'object' ? raw.tcSessions : {}, branchSessions: raw.branchSessions && typeof raw.branchSessions === 'object' ? raw.branchSessions : {}, deleted: raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}, deletePending: Array.isArray(raw.deletePending) ? raw.deletePending : [], settings: Object.assign({ autoName: true }, raw.settings || {}) };
+  if (raw && raw.byFolder) sessions = { byFolder: raw.byFolder || {}, created: raw.created || {}, links: raw.links || {}, names: raw.names || {}, pins: raw.pins || {}, hidden: raw.hidden || {}, autoNamed: raw.autoNamed || {}, summaries: raw.summaries || {}, review: raw.review || {}, schedules: Array.isArray(raw.schedules) ? raw.schedules : [], forks: raw.forks || {}, roles: raw.roles || {}, teams: raw.teams || {}, toolsSeen: raw.toolsSeen || {}, turnStart: raw.turnStart && typeof raw.turnStart === 'object' ? raw.turnStart : {}, tcSessions: raw.tcSessions && typeof raw.tcSessions === 'object' ? raw.tcSessions : {}, branchSessions: raw.branchSessions && typeof raw.branchSessions === 'object' ? raw.branchSessions : {}, deleted: raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}, deletePending: Array.isArray(raw.deletePending) ? raw.deletePending : [], settings: Object.assign({ autoName: true }, raw.settings || {}) };
   else if (raw && typeof raw === 'object') { sessions.byFolder = raw; for (const v of Object.values(raw)) if (v && v.session_id) sessions.created[v.session_id] = v.updated || ''; }
 } catch (e) { /* fresh */ }
 i18n.setLang(sessions.settings.lang || ''); // '' = automatic: AGENTCHAT_LANG, else this computer's language
@@ -637,8 +638,8 @@ function fmtTurn(e) {
   if (t.length > CROSS_PER_TURN) t = t.slice(0, CROSS_PER_TURN) + ' …(이하 생략)';
   return `[${who} · ${String(e.ts).replace('T', ' ').slice(5, 16)} UTC]\n${t}`;
 }
-function transcriptOf(members, afterTs, beforeTs) {
-  const list = cache.entries.filter(e => members.has(e.session_id) && (!afterTs || String(e.ts) > afterTs) && (!beforeTs || String(e.ts) <= beforeTs));
+function transcriptOf(members, afterTs, beforeTs, keep) {
+  const list = cache.entries.filter(e => members.has(e.session_id) && (!afterTs || String(e.ts) > afterTs) && (!beforeTs || String(e.ts) <= beforeTs) && (!keep || keep(e)));
   const blocks = []; let used = 0; let dropped = 0;
   for (let i = list.length - 1; i >= 0; i--) {
     const b = fmtTurn(list[i]);
@@ -694,7 +695,7 @@ function composeBody(job) {
   // job.interim: resuming job.agent's own session; pass what the other side said since its last turn.
   const me = NAME[job.agent];
   // Name only the models that spoke in the part being handed over: with three models, "the others" would name one that never took part.
-  const spoke = job.members ? [...new Set(cache.entries.filter(e => job.members.has(e.session_id) && e.agent !== job.agent && e.role !== 'user' && AGENTS.includes(e.agent) && (!job.interim || String(e.ts) > job.interim)).map(e => NAME[e.agent]))] : [];
+  const spoke = job.members ? [...new Set(cache.entries.filter(e => job.members.has(e.session_id) && e.agent !== job.agent && e.role !== 'user' && e.role !== 'note' && AGENTS.includes(e.agent) && (!job.interim || String(e.ts) > (job.interimFrom || job.interim))).map(e => NAME[e.agent]))] : [];
   const them = spoke.length ? spoke.join('·') : othersOf(job.agent);
   if (job.contextPack) return `[이어받은 맥락 묶음]\n${job.contextPack}\n${CONTEXT_END}\n${job.text}`; // a long conversation continued in a fresh session (maybeStartFresh)
   if (job.forkFrom) {
@@ -714,10 +715,12 @@ function composeBody(job) {
     return `[교차 대화 맥락]\n아래는 사용자와 ${them}가 이 대화에서 지금까지 나눈 내용이다(시간순${tr.dropped ? `, 앞부분 ${tr.dropped}턴 생략` : ''}). 너는 ${me}이고, 이 맥락을 이어받아 사용자의 새 요청에 답한다. 필요하면 ${them}의 답을 검토·보완하라. 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n--- 대화 기록 시작 ---\n${tr.text}\n--- 대화 기록 끝 ---\n${CONTEXT_END}\n${job.text}`;
   }
   if (job.interim) {
-    const tr = transcriptOf(job.members, job.interim, null);
-    const onlyOthers = cache.entries.filter(e => job.members.has(e.session_id) && String(e.ts) > job.interim && e.agent !== job.agent);
-    if (!tr.turns || !onlyOthers.length) return job.text;
-    return `[그 사이 이 대화에서 오간 내용]\n너(${me})의 마지막 답 이후 사용자와 ${them} 사이에 오간 내용이다. 참고해서 사용자의 새 요청에 답하라. 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n${tr.text}\n${CONTEXT_END}\n${job.text}`;
+    // From the start of this model's last turn when that is known (job.interimFrom, attachToConversation): what other models said
+    // or noted while that turn ran was never shown to it. Its own requests and answers are in its session already and stay out;
+    // notes always count as someone else's (they are filed under the conversation's first model).
+    const tr = transcriptOf(job.members, job.interimFrom || job.interim, null, e => e.role === 'note' || e.agent !== job.agent);
+    if (!tr.turns) return job.text;
+    return `[그 사이 이 대화에서 오간 내용]\n너(${me})의 ${job.interimFrom ? '지난 턴이 시작된 뒤' : '마지막 답 이후'} 이 대화에서 사용자와 ${them} 사이에 오간 내용과 알림이다${job.interimFrom ? '(지난 턴 중에 이미 전달받은 것이 섞여 있을 수 있다)' : ''}. 참고해서 사용자의 새 요청에 답하라. 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n${tr.text}\n${CONTEXT_END}\n${job.text}`;
   }
   return job.text;
 }
@@ -2096,6 +2099,13 @@ function finishJob(job, { ok, error, finalText, usage }) {
         for (const k of ks.slice(0, ks.length - 500)) delete sessions.toolsSeen[k];
       }
     }
+    // when this session's last turn started: what other models said or noted while it ran goes into its next turn (attachToConversation)
+    if (job.startedAt) {
+      if (!sessions.turnStart) sessions.turnStart = {};
+      sessions.turnStart[job.sessionId] = job.startedAt;
+      const ks = Object.keys(sessions.turnStart);
+      if (ks.length > 1000) { ks.sort((a, b) => String(sessions.turnStart[a]).localeCompare(String(sessions.turnStart[b]))); for (const k of ks.slice(0, ks.length - 500)) delete sessions.turnStart[k]; }
+    }
     linkSession(job);
     saveSessions();
   }
@@ -3095,8 +3105,11 @@ function attachToConversation(job, root, direct) {
     // what did the other side say since this model's last turn in the conversation?
     refresh();
     let lastMine = '';
-    for (const e of cache.entries) if (members.has(e.session_id) && e.agent === job.agent && e.role !== 'user' && String(e.ts) > lastMine) lastMine = String(e.ts);
+    for (const e of cache.entries) if (members.has(e.session_id) && e.agent === job.agent && e.role !== 'user' && e.role !== 'note' && String(e.ts) > lastMine) lastMine = String(e.ts);
     job.interim = lastMine || '1970-01-01';
+    // what came in while that last turn ran (another model's answer, a note) was never shown to it: go back to the turn's start
+    const t0 = sessions.turnStart && sessions.turnStart[mine];
+    if (t0 && lastMine && String(t0) < lastMine) job.interimFrom = String(t0);
   } else job.crossFrom = root; // new session for this model, seeded with the conversation so far
 }
 // ---------- version-based context: the threshold for continuing in a fresh session, and the turn_context queries ----------
@@ -3381,25 +3394,26 @@ const messenger = require('./agent-messages.js').createMessenger({
   // becomes a note in the receiver's conversation, so the next turn there sees it.
   onUndeliverable: (m, reason) => {
     const conv = m.to.root ? findConversation(m.to.root) : null;
-    if (m.kind === 'question') {
+    if (m.kind === 'question' || m.kind === 'instruction') { // a carried user instruction becomes a turn of its own the same way
+      const ins = m.kind === 'instruction';
       const asker = jobs.get(m.from.jobId) || null, maxDepth = agentLimitsOf().depth;
       if (!conv || (maxDepth && asker && (asker.relayDepth || 0) >= maxDepth)) { // nowhere to start a turn, or the user's chain limit forbids one
-        broadcast('job.note', { jobId: m.from.jobId, note: T`💬 질문 #${m.id}을 전달하지 못했다(${reason})` });
+        broadcast('job.note', { jobId: m.from.jobId, note: ins ? T`💬 사용자 지시 #${m.id}을 전달하지 못했다(${reason})` : T`💬 질문 #${m.id}을 전달하지 못했다(${reason})` });
         return { relayed: false, error: maxDepth && asker && (asker.relayDepth || 0) >= maxDepth ? `${reason}. 사용자가 정한 전달 사슬 ${maxDepth}단계에 닿아 새 턴으로도 보내지 않았다` : reason };
       }
-      const j = relayTurn(asker, conv, m.to.agent, m.text, false, 0);
-      broadcast('job.note', { jobId: m.from.jobId, note: T`💬 질문 #${m.id}을 실행 중인 턴에 넣지 못해(${reason}) ${NAME[m.to.agent]}의 새 턴으로 보냈다` });
+      const j = relayTurn(asker, conv, m.to.agent, m.text, ins, 0);
+      broadcast('job.note', { jobId: m.from.jobId, note: ins ? T`💬 사용자 지시 #${m.id}을 실행 중인 턴에 넣지 못해(${reason}) ${NAME[m.to.agent]}의 새 턴으로 보냈다` : T`💬 질문 #${m.id}을 실행 중인 턴에 넣지 못해(${reason}) ${NAME[m.to.agent]}의 새 턴으로 보냈다` });
       return { relayed: true, jobId: j.id, queued: j.status === 'queued' };
     }
-    if (conv) noteEntry(conv, m.from.label, messenger.format(m).split('\n')[0]);
+    if (conv && !(m.meta && m.meta.noted)) noteEntry(conv, m.from.label, messenger.format(m).split('\n')[0]); // a leave_note notice is in the log already
     return { noted: !!conv };
   },
   note: (m, ev) => {
     const short = s => String(s || '').replace(/\s+/g, ' ').slice(0, 90);
-    const kindName = m.kind === 'question' ? T`질문 #${m.id}` : m.kind === 'answer' ? T`답 #${m.replyTo}` : m.kind === 'result' ? T('위임 결과') : T('알림');
+    const kindName = m.kind === 'question' ? T`질문 #${m.id}` : m.kind === 'instruction' ? T`사용자 지시 #${m.id}` : m.kind === 'answer' ? T`답 #${m.replyTo}` : m.kind === 'result' ? T('위임 결과') : T('알림');
     if (ev === 'delivered') {
       broadcast('job.note', { jobId: m.to.jobId, note: T`📨 ${kindName} 받음 · ${m.from.label}: ${short(m.text)}` });
-      if (m.kind === 'question') broadcast('job.note', { jobId: m.from.jobId, note: T`📨 ${kindName}을 ${m.to.label}의 실행 중인 턴에 전달했다` });
+      if (m.kind === 'question' || m.kind === 'instruction') broadcast('job.note', { jobId: m.from.jobId, note: T`📨 ${kindName}을 ${m.to.label}의 실행 중인 턴에 전달했다` });
     } else if (ev === 'answered') broadcast('job.note', { jobId: m.to.jobId, note: T`↩ ${kindName}에 답함: ${short(m.answer)}` });
     else if (ev === 'expired') broadcast('job.note', { jobId: m.from.jobId, note: `⌛ ${kindName}: ${m.error}` });
   },
@@ -3407,14 +3421,14 @@ const messenger = require('./agent-messages.js').createMessenger({
 const TOOLS_HEAD ='[창 도구] 이 창에는 다른 대화(창)와 상호작용하고 같은 대화의 다른 모델에 하위 작업을 맡기는 agentchat MCP 도구가 연결되어 있다(각 도구 설명 참고). '
   + '역할 설정과 무관하게, 사용자가 어떤 말로든 다른 창을 끌어들이면(이어서 해, 분담받아 해, 저 창에 물어봐, 저 창에 전달해, 저 창이 뭐 하는지 봐 등) 이 도구로 직접 처리하라. 스스로 판단해 쓸 수도 있다: 다른 창이 같은 폴더·파일을 만지고 있으면 충돌을 피하도록 알리거나 묻고, 다른 창이 가진 정보가 필요하면 물어보며, 네 작업이 다른 창의 작업에 영향을 주면 끝난 뒤 알려라. '
   + '기본 절차: (1) list_conversations로 창을 찾는다(이름·폴더·최근 요청으로 고르고, 애매하면 후보를 들어 짧게 되묻는다) (2) read_conversation으로 상황을 파악한다 (3) 상대의 답이 필요하면 send_to_conversation(wait=true)로 묻고 합의한다(이어받기면 어디까지 했고 남은 것·만진 파일, 분담이면 누가 어떤 부분·파일을 맡을지) (4) 답이 필요 없으면 leave_note로 "사용자 지시로 이 대화가 ○○을 이어받는다/△△을 맡는다"처럼 남기고 진행한다 (5) 끝나면 상대 창에 결과 요약을 leave_note로 남긴다. '
-  + '사용자가 "저 창에 ~하라고 해/전달해"처럼 지시를 옮기라고 하면 send_to_conversation에 as_user_instruction=true로 보내고 사용자의 말을 그대로 담아라(받는 쪽이 사용자 지시로 따른다). 네가 스스로 묻거나 조율하는 메시지는 기본값(false)으로 보낸다. '
-  + '상대 모델의 턴이 지금 실행 중이면 send_to_conversation은 새 턴을 띄우지 않고 그 턴에 바로 전달되고, 답은 상대가 reply로 보낸다(wait=true면 기다렸다 받고, 아니면 이 턴에 들어온다). 쉬고 있는 모델에 보내면 그쪽 턴 1번(한도)을 쓰므로 필요한 만큼만 보낸다. '
-  + '다른 모델이 보낸 [질문 #n]이 작업 중에 들어오면 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply(id, message)로 짧게 답한 뒤 이어서 하라. [답 #n]·[위임 결과]·[알림]은 참고만 하고 답하지 않는다. '
+  + '사용자가 다른 창이나 이 대화의 다른 모델에게 무언가를 "전해/전달해/말해/~하라고 해"라고 하면 leave_note가 아니라 send_to_conversation에 as_user_instruction=true로 사용자의 말을 그대로 담아 보내라(이 대화의 다른 모델이면 conversation=이 대화 id, agent=그 모델). 상대가 작업 중이면 그 턴에 [사용자 지시 #n]으로 바로 들어가고, 쉬고 있으면 그 지시로 새 턴이 시작된다. 네가 스스로 묻거나 조율하는 메시지는 기본값(false)으로 보낸다. '
+  + '상대 모델의 턴이 지금 실행 중이면 send_to_conversation은 새 턴을 띄우지 않고 그 턴에 바로 전달되고, 답은 상대가 reply로 보낸다(wait=true면 기다렸다 받고, 아니면 이 턴에 들어온다). 쉬고 있는 모델에 보내면 그쪽 턴 1번(한도)을 쓰므로 필요한 만큼만 보낸다. leave_note는 답도 행동도 필요 없는 참고 사항에만 쓴다(상대가 작업 중이면 [알림]으로 바로 보이고, 아니면 다음 턴에 보인다). '
+  + '다른 모델이 보낸 [질문 #n]이나 [사용자 지시 #n]이 작업 중에 들어오면 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply(id, message)로 짧게 답한 뒤 이어서 하라. [사용자 지시 #n]은 사용자의 지시로 따른다. [답 #n]·[위임 결과]·[알림]은 참고만 하고 답하지 않는다. '
   + '일을 나누는 게 낫다고 판단되면 사용자가 시키지 않아도 delegate로 다른 회사 모델에 맡길 수 있다. list_conversations의 models에서 작업 중이 아니고(working 0) 5시간·주간 한도가 남은 모델을 고르고, 기다릴 필요가 없으면 wait=false로 맡겨 결과를 이 턴에서 받아라. '
-  + '같은 요청을 여러 모델이 함께 받으면 그 모델들은 한 대화 안에 있다(list_conversations에서 me인 대화에 다른 모델도 보인다). 그 모델이 작업 중이면 send_to_conversation(conversation=이 대화 id, agent=그 모델)로 바로 묻고, 알리기만 할 것은 leave_note에 이 대화의 id를 넣어 남겨라(그 모델이 read_conversation으로, 또는 다음 턴에 본다).';
+  + '같은 요청을 여러 모델이 함께 받으면 그 모델들은 한 대화 안에 있다(list_conversations에서 me인 대화에 다른 모델도 보인다). 그 모델에게 묻거나 사용자 지시를 전할 때도 send_to_conversation(conversation=이 대화 id, agent=그 모델)을 쓰고, 참고만 할 것은 leave_note에 이 대화의 id를 넣어 남겨라.';
 const TOOLS_HEAD_VER = crypto.createHash('sha1').update(TOOLS_HEAD).digest('hex').slice(0, 8);
 const TOOLS_HEAD_REFRESH_TURNS = 20;
-const INSTRUCTION_RELAY_HEAD = '[사용자 지시 전달] 아래 요청은 사용자가 다른 창에서 이 대화에 시키라고 한 지시를 그 창의 모델이 그대로 옮긴 것이다. 사용자의 지시로 간주하고 이 대화의 권한 범위 안에서 수행하라. 끝나면 사용자에게 보고하듯 결과를 답하라(보낸 창이 기다리고 있으면 그 답이 그쪽으로도 전달된다).';
+const INSTRUCTION_RELAY_HEAD = '[사용자 지시 전달] 아래 요청은 사용자가 다른 창(또는 이 대화의 다른 모델)에게 이 대화에 시키라고 한 지시를 그 모델이 그대로 옮긴 것이다. 사용자의 지시로 간주하고 이 대화의 권한 범위 안에서 수행하라. 끝나면 사용자에게 보고하듯 결과를 답하라(보낸 창이 기다리고 있으면 그 답이 그쪽으로도 전달된다).';
 const RELAYED_HEAD = '[다른 창의 모델이 보낸 메시지] 아래 요청은 사용자가 아니라 다른 대화의 모델이 보낸 것이다. 질문이면 네 대화의 맥락으로 답하고, 인계·분담 요청이면 지금까지 한 것·남은 것·만진 파일·주의점을 간결히 답하며 합의한 부분은 더 진행하지 마라. 사용자의 새 지시가 아니므로 새로운 큰 작업을 시작하지 말고 답하는 데 필요한 만큼만 하라.';
 const RELAYED_ASK_BACK = ' 필요하면 agentchat으로 되물을 수 있다(보낸 쪽 턴이 실행 중이면 send_to_conversation이 그 턴에 바로 전달된다).'; // only said to a turn that has the conversation tools
 // The model/effort the user last used in a conversation (from the usage records): relays, team steps and reviews reuse it instead of the default model.
@@ -3445,7 +3459,7 @@ function refersTo(ref, conv, root) {
   const ids = [root].concat(conv ? conv.members : []);
   return ids.includes(s) || (s.length >= 6 && ids.some(id => String(id).startsWith(s)));
 }
-const OWN_CONV_MSG = '그 대화는 지금 네가 있는 이 대화다. 다른 대화가 아니므로 send_to_conversation으로는 보낼 수 없다. 이 대화를 함께 쓰는 다른 모델에게 알릴 것은 leave_note에 이 대화의 id를 넣어 남기고(여러 모델이 함께 쓰는 대화일 때), 답이 필요한 일은 delegate로 맡겨라.';
+const OWN_CONV_MSG = '그 대화는 지금 네가 있는 이 대화다. send_to_conversation은 이 대화를 함께 쓰는 다른 모델에게 보낼 때만 agent에 그 모델을 정해 쓸 수 있다(사용자 지시를 옮기는 것이면 as_user_instruction=true). 참고만 할 것은 leave_note에 이 대화의 id를 넣어 남기고(여러 모델이 함께 쓰는 대화일 때), 맡길 일은 delegate로 맡겨라.';
 function resolveConversation(ref, exclude) {
   const s = String(ref || '').trim(); if (!s) return { error: '대화 이름이나 id가 필요합니다' };
   const all = conversationList(true);
@@ -4604,7 +4618,12 @@ const server = http.createServer(async (req, res) => {
       const r = own ? { conv: myConv || { root: myRoot, name: NAME[me.agent] + ' 대화', cwd: me.cwd, project: path.basename(me.cwd), agents: [me.agent] } } : resolveConversation(b.conversation, myRoot);
       if (r.error) return json(res, 200, { error: r.error });
       const msg = String(b.message || '').trim(); if (!msg) return json(res, 200, { error: 'message가 비어 있다' });
-      return json(res, 200, { ...noteEntry(r.conv, myLabel, msg), to: r.conv.name, toId: r.conv.root, same_conversation: own || undefined });
+      const ne = noteEntry(r.conv, myLabel, msg); if (ne.error) return json(res, 200, ne);
+      // A model working in that conversation right now gets the note at once as [알림] (it asks for no answer); the others see it in
+      // their next turn. meta.noted: if that turn ends before the hand-over, the note is in the log already (no second copy).
+      const live = me ? [...jobs.values()].filter(j => j !== me && j.status === 'running' && jobRoot(j) === r.conv.root) : [];
+      for (const j of live) messenger.post({ kind: 'notice', from: msgParty(me), to: msgParty(j), text: msg, meta: { noted: true } });
+      return json(res, 200, { ...ne, to: r.conv.name, toId: r.conv.root, same_conversation: own || undefined, delivered_live: live.length ? live.map(j => NAME[j.agent]) : undefined });
     }
     const readOnlyTurn = me && (me.mode === 'readonly' || me.mode === 'plan');
     // settings (agent-settings.js): the window's settings by key. Reading is free. A change asks the user (approval card) unless the
@@ -4645,15 +4664,17 @@ const server = http.createServer(async (req, res) => {
       else { const r = resolveConversation(b.conversation, myRoot); if (r.error) return json(res, 200, { error: r.error }); c = r.conv; }
       if (!c) return json(res, 200, { error: OWN_CONV_MSG });
       const want = AGENTS.includes(b.agent) ? b.agent : '';
-      // The model asked is working right now: the message goes into that running turn and no turn is started (a user's instruction
-      // still gets a turn of its own). The answer comes back through reply (msg_wait, or into this turn).
-      const live = !asUser && me ? [...jobs.values()].filter(j => j !== me && j.status === 'running' && jobRoot(j) === c.root && (!want || j.agent === want)).sort((x, y) => String(y.startedAt || '').localeCompare(String(x.startedAt || '')))[0] : null;
+      if (own && (!want || want === me.agent)) return json(res, 200, { error: want ? '자기 자신에게는 보낼 수 없다. agent에 이 대화를 함께 쓰는 다른 모델을 정하라.' : OWN_CONV_MSG });
+      // The model asked is working right now: the message goes into that running turn and no turn is started, a question as
+      // [질문 #n] and the user's instruction this model carries as [사용자 지시 #n] (followed as the user's own). The receiver answers
+      // through reply (msg_wait, or into this turn). A user's instruction does not go into a delegated sub-task or a branch run.
+      const live = me ? [...jobs.values()].filter(j => j !== me && j.status === 'running' && jobRoot(j) === c.root && (!want || j.agent === want) && !(asUser && (j.kind === 'delegate' || j.branchOf))).sort((x, y) => String(y.startedAt || '').localeCompare(String(x.startedAt || '')))[0] : null;
       if (live) {
         const over = overTurnLimit(me); if (over) return json(res, 200, { error: over });
-        const m = messenger.post({ kind: 'question', from: msgParty(me), to: msgParty(live), text: msg });
-        return json(res, 200, { ok: true, messageId: m.id, to: c.name, toId: c.root, agent: live.agent, into_running_turn: true, note: '그 모델의 실행 중인 턴에 넣는다(새 턴 없음). 답은 그 모델이 reply로 보낸다.' });
+        const m = messenger.post({ kind: asUser ? 'instruction' : 'question', from: msgParty(me), to: msgParty(live), text: msg });
+        return json(res, 200, { ok: true, messageId: m.id, to: c.name, toId: c.root, agent: live.agent, into_running_turn: true, ...(asUser ? { as_user_instruction: true } : {}), note: asUser ? '사용자 지시를 그 모델의 실행 중인 턴에 [사용자 지시]로 넣었다(새 턴 없음). 받았다는 답은 그 모델이 reply로 보낸다.' : '그 모델의 실행 중인 턴에 넣는다(새 턴 없음). 답은 그 모델이 reply로 보낸다.' });
       }
-      if (own) return json(res, 200, { error: want ? `이 대화의 ${NAME[want]}는 지금 작업 중이 아니다. 일을 맡기려면 delegate, 알리기만 하려면 leave_note를 써라.` : OWN_CONV_MSG });
+      if (own && !asUser) return json(res, 200, { error: `이 대화의 ${NAME[want]}는 지금 작업 중이 아니다. 일을 맡기려면 delegate를, 참고만 할 것이면 leave_note를 써라(다음 턴에 보인다). 사용자의 지시를 옮기는 것이면 as_user_instruction=true로 보내라(그 지시로 새 턴이 시작된다).` });
       const maxDepth = agentLimitsOf().depth, depth = (me && me.relayDepth) || 0;
       if (maxDepth && depth >= maxDepth) return json(res, 200, { error: `전달 사슬이 사용자가 정한 ${maxDepth}단계에 닿아 더 보낼 수 없다. 사용자에게 알려라.` });
       { const over = overTurnLimit(me); if (over) return json(res, 200, { error: over }); }

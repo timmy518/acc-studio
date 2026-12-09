@@ -4,7 +4,9 @@
 //   A. the message queue on its own (order, waits, the end of a turn, Antigravity pickup)
 //   B. the Claude inbox line format against a fake session inbox
 //   C. a second live-view.js instance on port 47865 with the fake CLIs of tests/shared-conversation: fake Claude turns keep a session
-//      inbox like Claude Code's and answer a [질문 #n] through the reply route; a fake Antigravity turn is asked through the real hook.
+//      inbox like Claude Code's and answer a [질문 #n] through the reply route; a fake Antigravity turn is asked through the real hook;
+//      a user's instruction carried by another model and a note reach a running turn, and a note left while a turn ran is in its next
+//      turn (2026-12-10: a carried instruction used to start a turn of its own, and was refused inside one's own conversation).
 // No model is called and production is not touched.
 // Usage: node tests/agent-messages/agent-messages-test.js [path to a live-view.js]      Exit code 0 = all checks passed.
 const { spawn, spawnSync } = require('child_process');
@@ -87,6 +89,28 @@ async function partA() {
   const qf = m.post({ kind: 'question', from: party(d), to: party(c), text: '실패할 질문' });
   const wf = await m.wait(qf.id, 2000, d.id);
   check('A17 a failed delivery becomes a new turn and the waiting asker is told', wf.state === 'undeliverable' && wf.jobId === 'relay-' + qf.id, JSON.stringify(wf));
+  // a user's instruction another model carries: framed as the user's own, and it waits for a reply the way a question does
+  await sleep(30);
+  const e = job('E', 'claude'), f = job('F', 'codex');
+  const in1 = m.post({ kind: 'instruction', from: party(f), to: party(e), text: '앞으로 그림에 번호를 그리지 마' });
+  const q5 = m.post({ kind: 'question', from: party(f), to: party(e), text: '다음 질문' });
+  await sleep(20);
+  const sIn = sent.find(s => s.id === in1.id);
+  check('A18 a carried user instruction goes out as [사용자 지시 #n], to be followed as the user\'s', !!sIn && /^\[사용자 지시 #\d+ · F\] 앞으로 그림에 번호를 그리지 마/.test(sIn.text) && /사용자의 지시로 따르라/.test(sIn.text) && /reply 도구\(id=/.test(sIn.text), JSON.stringify(sIn));
+  check('A19 a question behind an open instruction waits for its reply', m.get(q5.id).state === 'queued', m.get(q5.id).state);
+  const wi = m.wait(in1.id, 5000, f.id);
+  const ri = m.reply(e, in1.id, '받았습니다');
+  const wr = await wi;
+  check('A20 reply answers an instruction and the waiting sender gets it', ri.ok && wr.state === 'answered' && wr.answer === '받았습니다', JSON.stringify({ ri, wr }));
+  await sleep(20);
+  check('A21 the next question goes out once the instruction was answered', m.get(q5.id).state === 'delivered', m.get(q5.id).state);
+  const in2 = m.post({ kind: 'instruction', from: party(f), to: party(e), text: '두 번째 지시' });
+  m.reply(e, q5.id, '질문 답');
+  await sleep(20);
+  m.reply(e, in2.id, '두 번째도 받았습니다');
+  await sleep(20);
+  const ansIn = sent.find(s => s.to === 'F' && s.kind === 'answer' && s.text.includes('두 번째도 받았습니다'));
+  check('A22 with nobody waiting the reply reaches the sender\'s turn as the answer to that instruction', !!ansIn && /전한 사용자 지시 #\d+에 대한 답이다/.test(ansIn.text), JSON.stringify(ansIn));
 }
 
 // ---------------- B. the Claude inbox line format ----------------
@@ -125,6 +149,7 @@ const call = (method, pth, body, timeout = 20000) => new Promise(resolve => {
 const agent = (op, body, timeout) => call('POST', '/api/agent/' + op, body, timeout).then(r => r.json || {});
 const inboxLines = () => { try { return fs.readFileSync(path.join(ST, 'fake-inbox.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch (e) { return []; } };
 const logLines = () => { try { return fs.readFileSync(path.join(ST, 'handoff.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch (e) { return []; } };
+const promptLines = () => { try { return fs.readFileSync(path.join(ST, 'fake-prompts.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch (e) { return []; } };
 const jobState = id => agent('job', { id }).then(j => j.status);
 async function firstTurn(who, cwd) { // a short turn that puts the conversation into the log, so the models can name it
   const r = await call('POST', '/api/send', { agent: who, cwd, mode: 'safe', text: `${who} 첫 턴`, resume: false });
@@ -243,6 +268,35 @@ async function partC() {
     check('C25 a chain limit can be set', m2.json && m2.json.settings && m2.json.settings.agentLimits && m2.json.settings.agentLimits.depth === 3, JSON.stringify(m2.json && m2.json.settings));
     const own = await agent('send', { jobId: B, conversation: sidB, agent: 'codex', message: 'x' });
     check('C26 asking a model of one\'s own conversation that is not working says what to use instead', !!own.error && /작업 중이 아니다/.test(own.error), JSON.stringify(own));
+
+    // ---- the user's instruction carried to a working model, and notes (2026-12-10) ----
+    await call('POST', '/api/setting', { agentLimits: { depth: '' } });
+    const lk = await call('POST', '/api/link', { session: sidG, into: sidA }); // conversation A now has Claude and Antigravity
+    check('C27 two models can share conversation A', lk.json && lk.json.ok === true, JSON.stringify(lk.json));
+    fake({ args: true, prompts: true, inbox: { claude: 7000 }, inboxReply: true, delay: { antigravity: 30000 } });
+    const G5 = await longTurn('antigravity', dG, sidG);
+    const A5 = await longTurn('claude', dA, sidA);
+    const B5 = await longTurn('claude', dB, sidB);
+    await sleep(400);
+    const u1 = await agent('send', { jobId: B5, conversation: sidA, agent: 'claude', as_user_instruction: true, message: '앞으로 그림에 번호를 그리지 마' });
+    check('C28 a user\'s instruction for a working model goes into its running turn (no new turn)', u1.ok && u1.into_running_turn === true && u1.as_user_instruction === true && !u1.jobId, JSON.stringify(u1));
+    const gotU = await until(() => inboxLines().find(x => x.job === A5 && x.text.startsWith(`[사용자 지시 #${u1.messageId} ·`)), 8000);
+    check('C29 the working turn gets it as [사용자 지시 #n], told to follow it as the user\'s', !!gotU && /사용자의 지시로 따르라/.test(gotU.text), JSON.stringify(inboxLines().filter(x => x.job === A5)).slice(0, 400));
+    const wu = await agent('msg_wait', { jobId: B5, id: u1.messageId, timeout_sec: 10 }, 15000);
+    check('C30 its reply comes back to the sender', wu.state === 'answered' && wu.answer === `가짜 Claude의 답 #${u1.messageId}`, JSON.stringify(wu));
+    const u2 = await agent('send', { jobId: G5, conversation: sidA, agent: 'claude', as_user_instruction: true, message: '같은 대화의 Claude에게 전할 지시' });
+    check('C31 the same for another model of one\'s own conversation (it used to say "not working" while that model worked)', u2.ok && u2.into_running_turn === true && u2.agent === 'claude', JSON.stringify(u2));
+    const n1 = await agent('note', { jobId: G5, conversation: sidA, message: '이 파일은 건드리지 마' });
+    const gotN = await until(() => inboxLines().find(x => x.job === A5 && x.text.startsWith('[알림 ·') && x.text.includes('이 파일은 건드리지 마')), 8000);
+    check('C32 a note reaches a model working in that conversation at once as [알림]', n1.ok && JSON.stringify(n1.delivered_live) === '["Claude"]' && !!gotN, JSON.stringify({ n1, gotN: !!gotN }));
+    await until(async () => (await jobState(A5)) === 'done', 15000);
+    const u3 = await agent('send', { jobId: G5, conversation: sidA, agent: 'claude', as_user_instruction: true, message: '쉬고 있는 Claude에게 전할 지시' });
+    check('C33 a user\'s instruction for an idle model of one\'s own conversation starts that model\'s turn', u3.ok && !!u3.jobId && u3.agent === 'claude', JSON.stringify(u3));
+    const pr = await until(() => promptLines().find(x => x.job === u3.jobId), 10000);
+    check('C34 that turn is told to follow it as the user\'s instruction', !!pr && pr.prompt.includes('[사용자 지시 전달]') && pr.prompt.includes('쉬고 있는 Claude에게 전할 지시'), (pr && pr.prompt || '').slice(0, 400));
+    check('C35 and is shown the note left while its last turn ran', !!pr && pr.prompt.includes('[그 사이 이 대화에서 오간 내용]') && pr.prompt.includes('이 파일은 건드리지 마') && pr.prompt.includes('지난 턴이 시작된 뒤'), (pr && pr.prompt || '').slice(0, 900));
+    const self = await agent('send', { jobId: G5, conversation: sidA, agent: 'antigravity', message: 'x' });
+    check('C36 sending to oneself inside one\'s own conversation is refused', !!self.error && /자기 자신/.test(self.error), JSON.stringify(self));
   } finally {
     try { server.kill(); } catch (e) { /* gone */ }
   }

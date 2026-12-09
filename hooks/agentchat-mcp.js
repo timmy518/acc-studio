@@ -34,9 +34,9 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { conversation: { type: 'string', description: '대화 이름 또는 id(앞 8자+)' } }, required: ['conversation'] }, annotations: { readOnlyHint: true } },
   { name: 'read_conversation', description: '대화의 최근 턴 읽기(기본 6, 최대 30). before=시각이면 그 이전. 인계·참고용.',
     inputSchema: { type: 'object', properties: { conversation: { type: 'string' }, turns: { type: 'number' }, before: { type: 'string' } }, required: ['conversation'] }, annotations: { readOnlyHint: true } },
-  { name: 'send_to_conversation', description: '다른 대화(또는 이 대화의 다른 모델)에 메시지. 상대가 작업 중이면 그 턴에 바로 들어가고 답은 reply로 온다(새 턴 없음). 아니면 새 턴(한도 소모). wait=true면 답 대기(기본 180s). 사용자 지시 전달은 as_user_instruction=true(새 턴). 메모만이면 leave_note.',
+  { name: 'send_to_conversation', description: '다른 대화나 이 대화의 다른 모델(agent)에 메시지. 상대가 작업 중이면 그 턴에 바로(새 턴 없음), 답은 reply로 온다. 쉬면 새 턴(한도 소모). wait=true면 답 대기(180s). 사용자의 「전해/전달해」는 leave_note 말고 이것+as_user_instruction=true.',
     inputSchema: { type: 'object', properties: { conversation: { type: 'string' }, message: { type: 'string' }, as_user_instruction: { type: 'boolean', description: '사용자 지시 전달이면 true' }, include_recent_turns: { type: 'number', description: '이 대화 최근 N턴 동봉(0~10)' }, wait: { type: 'boolean' }, timeout_sec: { type: 'number' }, agent: { type: 'string', enum: ['claude', 'codex', 'antigravity'], description: '대상 모델(비우면 마지막 모델)' } }, required: ['conversation', 'message'] } },
-  { name: 'leave_note', description: '대화에 알림 메모 남기기(턴·한도 미소모, 다음 턴 맥락 및 UI 표시). 예: 인계·분담 알림, 파일 충돌 주의.',
+  { name: 'leave_note', description: '참고용 메모(턴·한도 미소모). 상대가 작업 중이면 [알림]으로 바로, 아니면 다음 턴에 보인다. 예: 인계·파일 충돌 주의.',
     inputSchema: { type: 'object', properties: { conversation: { type: 'string' }, message: { type: 'string' } }, required: ['conversation', 'message'] } },
   { name: 'stop_conversation', description: '다른 대화의 진행·대기 작업 중단(사용자가 명시 지시한 경우만). 중단 메모 자동 기록.',
     inputSchema: { type: 'object', properties: { conversation: { type: 'string' }, reason: { type: 'string' } }, required: ['conversation'] } },
@@ -44,7 +44,7 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { agent: { type: 'string', enum: ['claude', 'codex', 'antigravity'], description: '대상 모델' }, instruction: { type: 'string', description: '위임 작업(목적·입력·결과 형식)' }, skill: { type: 'string', description: '사용할 스킬·도구명(선택)' }, permission: { type: 'string', enum: ['readonly', 'safe', 'auto'], description: '권한(기본 readonly; 파일 생성·화면 조작은 safe 이상)' }, files: { type: 'array', items: { type: 'string' }, description: '첨부 파일 절대 경로(이미지 포함, 최대 10개)' }, model: { type: 'string', description: '세부 모델(비우면 마지막 선택)' }, effort: { type: 'string', description: '강도 low/medium/high 등(비우면 마지막 선택)' }, wait: { type: 'boolean', description: 'false면 바로 반환, 결과는 나중에 이 턴에 옴' }, timeout_sec: { type: 'number' } }, required: ['agent', 'instruction'] } },
   { name: 'delegate_status', description: '비동기/시간 초과된 delegate의 진행 상태와 결과(답·파일·이미지) 확인.',
     inputSchema: { type: 'object', properties: { child_job_id: { type: 'string' } }, required: ['child_job_id'] }, annotations: { readOnlyHint: true } },
-  { name: 'reply', description: '작업 중 받은 [질문 #id]에 답한다. 하던 일을 멈추지 말고 다음 단계 전에 짧게.',
+  { name: 'reply', description: '받은 [질문 #id]·[사용자 지시 #id]에 답한다. 하던 일을 멈추지 말고 다음 단계 전에 짧게.',
     inputSchema: { type: 'object', properties: { id: { type: 'number' }, message: { type: 'string' } }, required: ['id', 'message'] } },
 ];
 // The past turns of this window, version by version, opened only as far as needed. Offered only to turns that start a fresh
