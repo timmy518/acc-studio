@@ -43,6 +43,7 @@ deploy/backups/
 
 # Personal operational diary & environment-specific launchers (contain DDNS/LAN IP/local paths)
 README.local.md
+acc-studio-open-proxy.cmd
 통합대화창 열기(외부망).cmd
 *.local.*
 *.private.*

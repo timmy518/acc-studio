@@ -3665,7 +3665,7 @@ function restartBlocker() {
   const loop = Number(process.env.AGENT_CHAT_LOOP_PID) || 0;
   let alive = false;
   if (loop) { try { process.kill(loop, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; } }
-  if (!alive) return { forceable: true, error: T('자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. 시작 프로그램의 「통합대화창 자동실행.vbs」로 루프를 먼저 띄운 뒤 다시 누르세요.') };
+  if (!alive) return { forceable: true, error: T('자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. 시작 프로그램의 「acc-studio-autostart.vbs」로 루프를 먼저 띄운 뒤 다시 누르세요.') };
   return null;
 }
 

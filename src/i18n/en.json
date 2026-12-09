@@ -411,7 +411,7 @@
  "자동 검토 지시문": "Auto review prompt",
  "자동 검토가 곧 시작됩니다. 끝난 뒤 다시 시작하세요": "An auto review is about to start. Restart after it finishes",
  "자동 권한이라 묻지 않고 허용했습니다": "allowed without asking (Auto permission)",
- "자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. 시작 프로그램의 「통합대화창 자동실행.vbs」로 루프를 먼저 띄운 뒤 다시 누르세요.": "The auto-start loop is not running, so the server would not come back if stopped now. Start the loop first with “통합대화창 자동실행.vbs” in Startup, then press again.",
+ "자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. 시작 프로그램의 「acc-studio-autostart.vbs」로 루프를 먼저 띄운 뒤 다시 누르세요.": "The auto-start loop is not running, so the server would not come back if stopped now. Start the loop first with “acc-studio-autostart.vbs” in Startup, then press again.",
  "자동 푸시 차단: 대상 GitHub 저장소가 공개(public) 상태입니다. 비공개(private) 저장소에만 자동 푸시합니다. 공개 저장소에도 보내려면 /cluster의 프로젝트에서 「공개 저장소에도 푸시」를 허용하세요.": "Auto-push blocked: the target GitHub repository is public. Auto-push goes only to private repositories. To push to a public one too, allow “Push to public repositories too” for the project on /cluster.",
  "자료 링크는 백업할 수 없습니다: {0}": "Material links cannot be backed up: {0}",
  "자료 폴더 바깥에 백업 파일·임시 폴더를 두세요: {0}": "Keep the backup file and temporary folder outside the materials folder: {0}",
