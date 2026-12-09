@@ -1,0 +1,133 @@
+'use strict';
+// The context usage button of the composer (web/context-usage.js) in headless Chrome: the real page and its styles, every API faked
+// (GET /api/context-usage answers as src/server/context-usage.js does), no model turns. Frames 1366, 1000 and 390 px wide, Korean and English.
+//   - one small button (#ctxBtn) in the row under the box, after 「권한·폴더 ▾」 and before the gap; it keeps that row's height and
+//     overlaps nothing at any width
+//   - it shows the percent of the model picked now, the highest one under 여러 모델, 「—」 with no value and in a new conversation;
+//     past the new-session threshold it is marked (hot) and says so in its title
+//   - it opens one row per company: name, bar with a tick at the threshold, 「{p}% 사용 ({used} / {window} 토큰)」 (English
+//     "{p}% used ({used} of {window} tokens)"), 「추정」 for an estimate, 「—」 for no value
+// Usage: node tests/page/context-usage-page-test.cjs [path to a live-view.js]
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
+const { execFile } = require('node:child_process'), { promisify } = require('node:util');
+const file = process.argv[2] || path.resolve(__dirname, '..', '..', 'src', 'server', 'live-view.js');
+const { readPage, webDirFor } = require('./read-page');
+const web = webDirFor(file);
+const page = readPage(file);
+const FRAMES = ['ko', 'en'].flatMap(lang => [1366, 1000, 390].map(w => ({ w, lang })));
+const EN = JSON.parse(fs.readFileSync(path.join(web, 'i18n', 'en.json'), 'utf8'));
+const CTX = {
+  'ctx-chat': { root: 'ctx-chat', resetTokens: 200000, models: [
+    { agent: 'claude', session: 'ctx-chat', model: 'claude-opus-5-5', used: 300000, window: 1000000, percent: 30, estimated: false, windowSource: '/context', at: '2026-12-10T01:00:00Z', running: false },
+    { agent: 'codex', session: 'cx-1', model: 'gpt-6.2-astra', used: 64600, window: 258400, percent: 25, estimated: false, windowSource: 'app-server', at: '2026-12-10T01:05:00Z', running: false },
+    { agent: 'antigravity', session: null, model: null, used: null, window: null, percent: null, estimated: true, windowSource: 'table', at: null, running: false }] },
+  'ctx-two': { root: 'ctx-two', resetTokens: 0, models: [
+    { agent: 'claude', session: null, model: null, used: null, window: null, percent: null, estimated: true, windowSource: 'table', at: null, running: false },
+    { agent: 'codex', session: null, model: null, used: null, window: null, percent: null, estimated: true, windowSource: 'table', at: null, running: false },
+    { agent: 'antigravity', session: 'g-1', model: 'gemini-4-hydrogen-xhigh', used: 120000, window: 1048576, percent: 11, estimated: true, windowSource: 'table', at: '2026-12-10T02:00:00Z', running: false }] }
+};
+const MODELS = { claude: [{ slug: 'opus', name: 'Opus 5.5' }], claudeEfforts: ['high'], codex: [{ slug: 'gpt-6.2-astra', name: 'GPT-6.2-Astra', levels: ['high'] }], codexLevels: ['high'], antigravity: [{ slug: 'gemini-4-hydrogen-xhigh', name: 'Gemini 4 Hydrogen (XHigh)' }] };
+const pre = `<script>
+window.testErrors=[];window.addEventListener('error',e=>testErrors.push(e.message));
+localStorage.clear();
+window.testConvs=[{root:'ctx-chat',members:['ctx-chat','cx-1'],agents:['claude','codex'],latest:{claude:'ctx-chat',codex:'cx-1'},agent:'claude',name:'Ctx Chat',cwd:'C:/work',project:'ctx',last_ts:'2026-12-10T01:05:00Z',webchat:true},
+ {root:'ctx-two',members:['ctx-two','g-1'],agents:['antigravity'],latest:{antigravity:'g-1'},agent:'antigravity',name:'Ctx Two',cwd:'C:/work',project:'ctx',last_ts:'2026-12-10T02:00:00Z',webchat:true}];
+window.ctxAsked=[];const CTX=${JSON.stringify(CTX)};
+window.EventSource=class {constructor(){this.handlers={}}addEventListener(name,fn){this.handlers[name]=fn}close(){}};
+window.fetch=async(url,opts)=>{
+ let data={};
+ if(url==='/api/sessions')data={sessions:testConvs};
+ else if(url==='/api/meta')data={folders:[],defaultCwd:'C:/work',settings:{},sessions:{},local:true,agy:true,models:${JSON.stringify(MODELS)}};
+ else if(url.startsWith('/api/context-usage')){const r=decodeURIComponent((url.split('root=')[1]||''));ctxAsked.push(r);data=CTX[r]||{root:r,resetTokens:0,models:[]}}
+ else if(url.startsWith('/api/entries'))data={entries:[]};
+ return {ok:true,status:200,json:async()=>data,text:async()=>JSON.stringify(data)};
+};
+</script>`;
+const driver = `<script>
+(async()=>{
+const results=[];const W=innerWidth;const check=(name,ok,info)=>results.push({name:W+'px '+I18N.lang+': '+name,ok:!!ok,info:ok?undefined:info});
+const tick=()=>new Promise(r=>setTimeout(r,60));
+const until=async fn=>{for(let i=0;i<100;i++){if(fn())return;await tick()}throw Error('timed out')};
+const R=e=>e.getBoundingClientRect();const apart=(a,b)=>{const x=R(a),y=R(b);return x.right<=y.left+0.5||y.right<=x.left+0.5||x.bottom<=y.top+0.5||y.bottom<=x.top+0.5};
+const en=I18N.lang==='en';
+try{
+ await until(()=>typeof state!=='undefined'&&state.meta&&state.meta.models&&state.convsReady);
+ const btn=$('#ctxBtn'),act=document.querySelector('.cact');
+ const kids=[...act.children];
+ check('the button sits in the row under the box, after 「권한·폴더 ▾」 and before the gap',btn&&btn.closest('.cact')===act&&kids.indexOf(btn.closest('.menuwrap'))===kids.indexOf($('#cfgToggle'))+1&&kids[kids.indexOf(btn.closest('.menuwrap'))+1].classList.contains('grow'));
+ const h0=Math.round(R(act).height);
+ await selectConv(testConvs[0]);setAgent('claude');await until(()=>ctxAsked.includes('ctx-chat')&&$('#ctxPct').textContent!=='—');
+ check('Claude picked: its percent (30%)',$('#ctxPct').textContent==='30%',$('#ctxPct').textContent);
+ check('past the new-session threshold the button is marked and says so',btn.classList.contains('hot')&&btn.title.includes(en?'new session':'새 세션'),btn.title);
+ check('its title names the company and the whole line',btn.title.includes('Claude')&&btn.title.includes(en?'30% used (300k of 1M tokens)':'30% 사용 (300k / 1M 토큰)'),btn.title);
+ setAgent('codex');await tick();
+ check('Codex picked: 25%, not marked',$('#ctxPct').textContent==='25%'&&!btn.classList.contains('hot'),$('#ctxPct').textContent);
+ setAgent('antigravity');await tick();
+ check('Antigravity picked, no session of it: —',$('#ctxPct').textContent==='—');
+ localStorage.setItem('agentchat.multi','["codex","claude"]');setAgent('both');await tick();
+ check('여러 모델: the highest of the models picked (30%)',$('#ctxPct').textContent==='30%');
+ setAgent('claude');await tick();
+ check('the row under the box keeps its height ('+h0+' px) and the button overlaps nothing',Math.round(R(act).height)===h0&&h0<=40&&apart(btn,$('#go'))&&apart(btn,$('#attach'))&&(getComputedStyle($('#cfgToggle')).display==='none'||apart(btn,$('#cfgToggle'))),{h0,h:R(act).height});
+ const box=R(document.querySelector('.cbox')),b=R(btn);
+ check('the button is wholly inside the box',b.left>=box.left&&b.right<=box.right&&b.top>=box.top&&b.bottom<=box.bottom,{box:[box.left,box.right],b:[b.left,b.right]});
+ btn.click();await tick();
+ const menu=$('#ctxMenu'),mr=R(menu);
+ check('it opens above itself, inside the window',btn.closest('.menuwrap').classList.contains('open')&&mr.height>60&&mr.bottom<=b.top+1&&mr.top>=0&&mr.left>=0&&mr.right<=innerWidth+1,{m:[mr.left,mr.top,mr.right,mr.bottom]});
+ const rows=[...menu.querySelectorAll('.ctxr')];
+ check('one row per company in tab order',rows.map(r=>r.dataset.a).join()==='claude,codex,antigravity',rows.map(r=>r.dataset.a));
+ const rc=rows[0],rx=rows[1],rg=rows[2];
+ check('Claude row: name, model, the line, the bar at 30%, the tick at 20% (200k of 1M)',rc.querySelector('.who.claude').textContent==='Claude'&&rc.textContent.includes('claude-opus-5-5')&&rc.querySelector('.is').textContent===(en?'30% used (300k of 1M tokens)':'30% 사용 (300k / 1M 토큰)')&&rc.querySelector('.meter i').style.width==='30%'&&Math.abs(parseFloat(rc.querySelector('.meter s').style.left)-20)<0.01,rc.innerHTML);
+ check('Codex row: 25%, the tick at 77.40% (200k of 258.4k), no estimate',rx.querySelector('.is').textContent===(en?'25% used (64.6k of 258.4k tokens)':'25% 사용 (64.6k / 258.4k 토큰)')&&Math.abs(parseFloat(rx.querySelector('.meter s').style.left)-77.4)<0.01&&!rx.querySelector('.lv').textContent.includes(en?'estimate':'추정'),rx.innerHTML);
+ check('Antigravity row with no value: —, no tick',rg.querySelector('.is').textContent==='—'&&!rg.querySelector('.meter s'),rg.innerHTML);
+ check('the head names the threshold',menu.querySelector('.mh').textContent.includes(en?'200k':'200k'),menu.querySelector('.mh').textContent);
+ closeMenus();
+ await selectConv(testConvs[1]);setAgent('antigravity');await until(()=>ctxAsked.includes('ctx-two')&&$('#ctxPct').textContent==='11%');
+ btn.click();await tick();
+ const g2=$('#ctxMenu').querySelector('.ctxr[data-a="antigravity"]');
+ check('an estimate says so in its row and title, and with the threshold off there is no tick',g2.querySelector('.lv').textContent.includes(en?'estimate':'추정')&&!g2.querySelector('.meter s')&&btn.title.includes(en?'estimate':'추정')&&!btn.classList.contains('hot'),g2.innerHTML+' '+btn.title);
+ closeMenus();
+ state.fresh=true;updateSess();await tick();
+ check('a new conversation: —',$('#ctxPct').textContent==='—');
+ state.fresh=false;
+ check('no browser errors',testErrors.length===0,testErrors);
+}catch(e){results.push({name:W+'px: test exception',ok:false,info:String(e&&e.stack||e)})}
+parent.postMessage({width:W,results},'*');
+})();
+</script>`;
+const harness = '<!doctype html><meta charset="utf-8"><pre id="ctx-result">waiting</pre>' +
+  `<script>const frames=${JSON.stringify(FRAMES)},got=[];
+  const next=()=>{const fr=frames[got.length];if(fr===undefined){document.getElementById('ctx-result').textContent=JSON.stringify(got.flatMap(g=>g.results));return}
+    const f=document.createElement('iframe');f.title='Fixture '+fr.w+' '+fr.lang;f.width=fr.w;f.height=820;f.src='/chat?w='+fr.w+'&lang='+fr.lang+'#c=ctx-chat';document.body.appendChild(f)};
+  addEventListener('message',e=>{got.push(e.data);next()});next()</script>`;
+
+async function main() {
+  const server = http.createServer((req, res) => {
+    const u = req.url.split('?')[0];
+    const en = /[?&]lang=en\b/.test(req.url);
+    const send = (type, body) => { res.setHeader('Content-Type', type + '; charset=utf-8'); res.end(body); };
+    if (u === '/') return send('text/html', harness);
+    if (u === '/chat') return send('text/html', page.replace('<script src="/i18n.js">', `<script src="/i18n.js?lang=${en ? 'en' : 'ko'}">`).replace('<script>', pre + '<script>').replace('</body>', driver + '</body>'));
+    if (u === '/i18n.js') return send('application/javascript', (en ? `window.__I18N_BOOT=${JSON.stringify({ lang: 'en', dict: EN })};\n` : '') + fs.readFileSync(path.join(web, 'i18n.js'), 'utf8'));
+    if (/^\/[\w-]+\.(css|js)$/.test(u) && fs.existsSync(path.join(web, u.slice(1)))) return send(u.endsWith('.css') ? 'text/css' : 'application/javascript', fs.readFileSync(path.join(web, u.slice(1)), 'utf8'));
+    res.statusCode = 404; res.end();
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-page-test-'));
+  try {
+    const chrome = process.env.CHROME_BIN || path.join(process.env.ProgramFiles || '', 'Google', 'Chrome', 'Application', 'chrome.exe');
+    const { stdout } = await promisify(execFile)(chrome, ['--headless=new', '--disable-background-networking', '--disable-extensions', '--no-first-run', '--hide-scrollbars',
+      '--user-data-dir=' + profile, '--window-size=1400,900', '--virtual-time-budget=30000', '--dump-dom', 'http://127.0.0.1:' + server.address().port + '/'],
+      { windowsHide: true, timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
+    const m = stdout.match(/<pre id="ctx-result">([\s\S]*?)<\/pre>/);
+    if (!m || m[1] === 'waiting') throw Error('the browser checks did not finish');
+    const results = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&'));
+    for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.name + (r.info !== undefined ? ' ' + JSON.stringify(r.info).slice(0, 400) : ''));
+    const bad = results.filter(r => !r.ok).length;
+    console.log(bad ? bad + ' check(s) failed' : 'all ' + results.length + ' checks passed');
+    if (bad) process.exitCode = 1;
+  } finally {
+    server.close();
+    if (path.dirname(profile) === os.tmpdir() && path.basename(profile).startsWith('ctx-page-test-')) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+  }
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });

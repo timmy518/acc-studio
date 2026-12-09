@@ -445,6 +445,19 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   .cbar>.cmore{order:1;flex:0 1 auto}
   .cbar>.crow{order:2;flex:1 1 100%}
 }
+/* ---- context usage: the percent button under the box and its row per company (web/context-usage.js) ---- */
+#ctxBtn{height:30px;padding:0 8px;gap:6px;color:var(--muted);font-variant-numeric:tabular-nums}
+#ctxBtn .meter{width:22px;height:6px}
+#ctxBtn.hot{color:var(--warn);border-color:var(--warn)}
+#ctxBtn.hot .meter i{background:var(--warn)}
+.ctxm{min-width:min(320px,calc(100vw - 24px))}
+.ctxm .mh small{color:var(--muted);font-weight:400}
+.ctxm .lrow{margin:4px 6px 10px}
+.ctxm .lrow small{color:var(--muted)}
+.ctxm .meter{position:relative;overflow:visible}
+.ctxm .meter i.claude{background:var(--claude)}.ctxm .meter i.codex{background:var(--codex)}.ctxm .meter i.antigravity{background:var(--agy)}
+.ctxm .meter s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text)}
+@media (max-width:640px){#ctxBtn .meter{display:none}#ctxBtn{padding:0 7px}}
 @media (pointer:coarse){
   select,input[type=search],input[type=text]{min-height:36px}
   .cbar select,.seg button,.cbar button.tb,#multiPick .mpb{height:36px}

@@ -108,6 +108,7 @@
         <button class="mic" id="relayBtn" title="입력한 내용을 다른 대화에 지시로 보냅니다 (이 대화는 그대로)" aria-label="다른 대화로 보내기">📨</button>
         <button class="mic" id="mic" title="음성 입력 (한국어). 누르면 듣기 시작, 다시 누르면 멈춤" aria-label="음성 입력" style="display:none">🎤</button>
         <button class="tb" id="cfgToggle" title="권한·작업 폴더·옵션을 펼치거나 접습니다" style="height:30px">권한·폴더 ▾</button>
+        <span class="menuwrap up left" id="ctxWrap"><button class="tb" id="ctxBtn" type="button" data-menu title="컨텍스트 사용률" aria-label="컨텍스트 사용률"><span class="meter"><i></i></span><span id="ctxPct">—</span></button><div class="menu ctxm" id="ctxMenu"></div></span>
         <span class="grow"></span>
         <button class="stop" id="stop" style="display:none" title="진행 중·대기 중인 작업을 모두 중단합니다">모두 중단</button>
         <button class="go" id="go">보내기</button>
@@ -171,6 +172,7 @@
 </div>
 <div id="toasts"></div>
 <div id="scrim"></div>
+<script src="/context-usage.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const NAME={claude:'Claude',codex:'Codex',antigravity:'Antigravity'};
@@ -845,6 +847,7 @@ $('#mode').addEventListener('change',pickTitles);
 function sessKey(){return state.agent+'|'+$('#folder').value.replace(/\\/g,'/').replace(/\/+$/,'').toLowerCase()}
 function updateSess(){
   updateProjNew();
+  if(window.ctxUsage)ctxUsage.show(); // the context usage button follows the conversation and the model picked (web/context-usage.js)
   if(!routeViewReady()){$('#sess').textContent=T('대화 확인 후 전송할 수 있습니다');return}
   if(!state.sel&&!state.fresh){$('#sess').textContent=T('대화 목록에서 보낼 대화를 선택하거나 「＋ 새 대화」를 눌러 주세요');return}
   if(state.agent==='both'){const sc=state.sel||state.fresh||!$('#resume').checked?null:sharedConv(),nm=sc?String(sc.name||sc.title||shortId(sc.root)):'';$('#sess').innerHTML=state.sel?T('선택한 대화에 <b>{0}</b> 모두 이어서 답함', esc(multiNames())):sc?T('이 폴더의 마지막 공동 대화 <b title="{0}', esc(nm))+'">'+T('{0}</b>에 이어서', esc(nm.length>18?nm.slice(0,18)+'…':nm)):T('새 공동 대화로 시작 · 답이 한 대화에 모입니다');return}
@@ -1584,7 +1587,7 @@ function connectEvents(reconnecting){
       renderConvs(); liveFilter(); updateGoBtn();
     }
   });
-  for(const t of ['job.start','job.queued','job.session','job.text','job.tool','job.step','job.note','job.done'])es.addEventListener(t,ev=>onEvent(t,JSON.parse(ev.data)));es.addEventListener('approval.ask',ev=>approvalCard(JSON.parse(ev.data)));es.addEventListener('approval.done',ev=>approvalDone(JSON.parse(ev.data)));es.addEventListener('meta.changed',()=>{loadMeta()});es.addEventListener('debate.progress',ev=>onDebate('debate.progress',JSON.parse(ev.data)));es.addEventListener('debate.done',ev=>onDebate('debate.done',JSON.parse(ev.data)));es.addEventListener('conv.renamed',()=>loadConvs());es.addEventListener('conv.review',()=>loadConvs());es.addEventListener('conv.forked',()=>loadConvs());es.addEventListener('conv.role',()=>loadConvs());es.addEventListener('conv.deleted',ev=>{const d=JSON.parse(ev.data);dropConv(d.root,d.members)});es.addEventListener('team.progress',ev=>onTeam('team.progress',JSON.parse(ev.data)));es.addEventListener('team.done',ev=>onTeam('team.done',JSON.parse(ev.data)));es.addEventListener('schedule.ran',()=>{if($('#schedPanel').style.display!=='none')openSched();loadConvs()});es.addEventListener('digest.ready',ev=>{const d=JSON.parse(ev.data);if(!d.empty)viewDigest(d.date);if($('#schedPanel').style.display!=='none')openSched()});es.addEventListener('usage.turn',()=>{if(usageOpen())loadUsage()});es.addEventListener('usage.limits',()=>{loadLimitsBadge();if(usageOpen())loadUsage()});es.onerror=()=>{es.close();setTimeout(()=>connectEvents(true),3000)}}
+  for(const t of ['job.start','job.queued','job.session','job.text','job.tool','job.step','job.note','job.done'])es.addEventListener(t,ev=>onEvent(t,JSON.parse(ev.data)));es.addEventListener('approval.ask',ev=>approvalCard(JSON.parse(ev.data)));es.addEventListener('approval.done',ev=>approvalDone(JSON.parse(ev.data)));es.addEventListener('meta.changed',()=>{loadMeta()});es.addEventListener('debate.progress',ev=>onDebate('debate.progress',JSON.parse(ev.data)));es.addEventListener('debate.done',ev=>onDebate('debate.done',JSON.parse(ev.data)));es.addEventListener('conv.renamed',()=>loadConvs());es.addEventListener('conv.review',()=>loadConvs());es.addEventListener('conv.forked',()=>loadConvs());es.addEventListener('conv.role',()=>loadConvs());es.addEventListener('conv.deleted',ev=>{const d=JSON.parse(ev.data);dropConv(d.root,d.members)});es.addEventListener('team.progress',ev=>onTeam('team.progress',JSON.parse(ev.data)));es.addEventListener('team.done',ev=>onTeam('team.done',JSON.parse(ev.data)));es.addEventListener('schedule.ran',()=>{if($('#schedPanel').style.display!=='none')openSched();loadConvs()});es.addEventListener('digest.ready',ev=>{const d=JSON.parse(ev.data);if(!d.empty)viewDigest(d.date);if($('#schedPanel').style.display!=='none')openSched()});es.addEventListener('usage.turn',()=>{if(usageOpen())loadUsage()});es.addEventListener('usage.limits',()=>{loadLimitsBadge();if(usageOpen())loadUsage()});if(window.ctxUsage)ctxUsage.listen(es);es.onerror=()=>{es.close();setTimeout(()=>connectEvents(true),3000)}}
 $('#scroll').addEventListener('scroll',()=>{const m=$('#scroll'),gap=m.scrollHeight-m.scrollTop-m.clientHeight,jb=$('#jump'),user=scrollIntent();
   if(user)state.atBottom=gap<=60; /* see scrollIntent: nothing but the reader's own scrolling changes whether the view follows */
   const previous = state.previousScrollTop;

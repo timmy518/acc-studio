@@ -7,7 +7,7 @@ let TID = 'T1'; let buf = ''; let nextReq = 0; const waiting = new Map(); let st
 const ask = (method, params) => new Promise(resolve => { const id = nextReq++; waiting.set(id, resolve); out({ method, id, params }); });
 const say = text => out({ method: 'item/completed', params: { threadId: TID, turnId: 'U1', item: { type: 'agentMessage', id: 'm' + Math.random(), text, phase: 'final_answer' } } });
 const done = (status, error) => out({ method: 'turn/completed', params: { threadId: TID, turn: { id: 'U1', status: status || 'completed', error: error || null, items: [] } } });
-const usage = (turnId, n) => out({ method: 'thread/tokenUsage/updated', params: { threadId: TID, turnId, tokenUsage: { total: {}, last: { inputTokens: n, cachedInputTokens: n - 10, cacheWriteInputTokens: 0, outputTokens: 5, reasoningOutputTokens: 0 } } } });
+const usage = (turnId, n) => out({ method: 'thread/tokenUsage/updated', params: { threadId: TID, turnId, tokenUsage: { total: {}, last: { inputTokens: n, cachedInputTokens: n - 10, cacheWriteInputTokens: 0, outputTokens: 5, reasoningOutputTokens: 0 }, modelContextWindow: 258400 } } });
 const elicit = (serverName, meta, message) => ask('mcpServer/elicitation/request', { threadId: TID, turnId: 'U1', serverName, mode: 'form', message: message || 'Allow Codex to use Notepad?', requestedSchema: { type: 'object', properties: {} }, _meta: meta });
 const cuaMeta = persist => ({ codex_approval_kind: 'mcp_tool_call', connector_id: 'computer-use', connector_name: 'Computer Use', persist, riskLevel: 'low', tool_params: { app: 'Notepad!App' }, tool_params_display: [{ name: 'app', display_name: 'App', value: 'Notepad' }] });
 

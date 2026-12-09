@@ -760,7 +760,8 @@ const versionAssets = new Map([
 ]);
 const pageAssets = new Map([
   ['/chat-ui.css', 'text/css; charset=utf-8'],
-  ['/chat-ui.js', 'text/javascript; charset=utf-8']
+  ['/chat-ui.js', 'text/javascript; charset=utf-8'],
+  ['/context-usage.js', 'text/javascript; charset=utf-8']
 ].map(([url, type]) => [url, {type, body:fs.readFileSync(path.join(WEB_DIR, url.slice(1)))}]));
 // ---------- the pages' language: /i18n.js is web/i18n.js with the chosen language and its dictionary in front ----------
 let i18nCache = null;
@@ -1288,6 +1289,7 @@ try {
     },
     onFileStart: (job,file) => { captureTouchedBefore(job, file); fileJournal?.capture(job.fileJournal,file,'before'); },
     onFile: (job, file, kind) => addFile(job, file, kind, true),
+    onContext: (job, c) => { if (c.window) ctxUsage.noteWindow('codex', job.modelSeen || job.model, c.window, 'app-server'); ctxLive(job, c.used, c.window); },
     onLimits: rl => { // pushed after every model call: keep what a sparse update leaves out, and tell the page only when something moved
       if (rl.limitId && rl.limitId !== 'codex') return;
       const lim = normalizeCodexLive(rl); const cur = limits.codex;
@@ -1882,7 +1884,7 @@ function handleLine(job, line, opts = {}) {
     }
     else if (o.type === 'assistant' && o.message && Array.isArray(o.message.content)) {
       if (o.message.model && !job.modelSeen) { job.modelSeen = o.message.model; broadcast('job.note', { jobId: job.id, note: T`모델: ${o.message.model}` }); }
-      if (o.message.usage && !o.parent_tool_use_id) { const mu = o.message.usage, c = num(mu.input_tokens) + num(mu.cache_read_input_tokens) + num(mu.cache_creation_input_tokens); if (c) job.ctxTokens = c; } // the size of the context of the latest model call (not a subagent's)
+      if (o.message.usage && !o.parent_tool_use_id) { const mu = o.message.usage, c = num(mu.input_tokens) + num(mu.cache_read_input_tokens) + num(mu.cache_creation_input_tokens); if (c) { job.ctxTokens = c; ctxLive(job, c, 0); } } // the size of the context of the latest model call (not a subagent's)
       for (const c of o.message.content) {
         if (c.type === 'text' && c.text) { job.text_out = (job.text_out || '') + (job.text_out ? '\n\n' : '') + c.text; broadcast('job.text', { jobId: job.id, text: c.text }); stepText(job, c.text); }
         else if (c.type === 'thinking' && c.thinking) stepThink(job, c.thinking); // the thought (or its summary) when the model sends one
@@ -1918,7 +1920,7 @@ function handleLine(job, line, opts = {}) {
     } else if (o.event === 'step_update' && o.step_update) {
       const s = o.step_update;
       // result.usage is the conversation's running total; this turn's tokens are the sum of its own model calls
-      if (s.usage && s.state === 'DONE') { const a = job.agyTok || (job.agyTok = { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0 }); for (const k of Object.keys(a)) a[k] += num(s.usage[k]); }
+      if (s.usage && s.state === 'DONE') { const a = job.agyTok || (job.agyTok = { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0 }); for (const k of Object.keys(a)) a[k] += num(s.usage[k]); const c = num(s.usage.input_tokens) + num(s.usage.cache_read_tokens); if (c) { job.ctxTokens = c; ctxLive(job, c, 0); } } // one step = one model call: its input is the context then
       if (s.step_type === 'agent_response' && s.text_delta) { job.text_out = (job.text_out || '') + s.text_delta; broadcast('job.text', { jobId: job.id, text: s.text_delta, delta: true }); stepText(job, s.text_delta, true); }
       else if ((s.step_type === 'thought' || s.step_type === 'thinking') && (s.thought_delta || s.text_delta || s.thought || s.text)) {
         if (s.thought_delta || s.text_delta) stepThinkChunk(job, s.thought_delta || s.text_delta);
@@ -2179,6 +2181,7 @@ function finishJob(job, { ok, error, finalText, usage }) {
   recordTurnFiles(job);
   recordTurnSteps(job);
   recordUsage(job, usage);
+  ctxFinish(job, usage);
   if (turnCtx && job.tc) {
     try {
       if (tcToolOn(job) && job.sessionId) {
@@ -2657,6 +2660,47 @@ function claudeUpdate() {
   child.on('error', () => { out += T('\nClaude CLI를 띄우지 못함'); finish(-1); }); child.on('close', code => finish(code));
 }
 setTimeout(() => { claudeProbe(); setInterval(claudeProbe, CLAUDE_PROBE_RETRY); }, CLAUDE_PROBE_START);
+// ---- context usage per model of a conversation (src/server/context-usage.js; the page's web/context-usage.js shows it) ----
+const ctxUsage = require('./context-usage.js').createContextUsage({ file: path.join(STATE_DIR, 'context-windows.json') });
+// a running turn reported the context of a model call: the page asks again (at most every 1.5 s per turn)
+function ctxLive(job, used, window) {
+  if (!ctxUsage.noteLive(job, used, window)) return;
+  const t = Date.now(); if (t - (job.ctxSentAt || 0) < 1500) return; job.ctxSentAt = t;
+  broadcast('ctx.usage', { root: jobRoot(job) || null, agent: job.agent, jobId: job.id });
+}
+// before the turn store records the turn: Antigravity's estimate becomes the turn's context (what maybeStartFresh reads next time)
+function ctxFinish(job, usage) {
+  if (job.agent === 'antigravity' && !job.ctxTokens && usage) job.ctxTokens = require('./context-usage.js').agyEstimate(usage, (job.steps || []).filter(s => s.kind === 'tool').length) || 0;
+  ctxUsage.endLive(job, job.ctxTokens || (usage && usage.ctx) || 0);
+  const model = job.modelSeen || (usage && usage.model) || '';
+  if (job.agent === 'claude' && ctxUsage.needProbe(model)) setTimeout(() => claudeCtxProbe(model), 1000);
+}
+// the context window of a Claude model, read without a session and without a model call (see context-usage.js)
+function claudeCtxProbe(model) {
+  if (restarting || !fs.existsSync(CLAUDE_BIN) || !ctxUsage.needProbe(model)) return;
+  const t0 = Date.now(), cwd = helperDir();
+  ctxUsage.probeClaude(model, args => spawnModel(CLAUDE_BIN, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) }),
+    result => recordUsage({ agent: 'claude', model, effort: '', kind: 'limits', startedAt: new Date(t0).toISOString(), finishedAt: new Date().toISOString(), ok: !result.is_error, sessionId: result.session_id || null, cwd }, claudeUsage({ model }, result)))
+    .then(w => { if (w) broadcast('ctx.usage', { root: null }); });
+}
+// GET /api/context-usage?root=: one entry per company; the session is the conversation's latest of that model (the one the next turn
+// resumes and maybeStartFresh checks), a running turn's live value first. resetTokens = the new-session threshold (0 = off).
+function ctxView(root) {
+  const reset = turnCtx ? contextResetLimit() : 0;
+  const conv = root ? findConversation(root) : null;
+  const models = ['claude', 'codex', 'antigravity'].map(agent => {
+    let session = conv && conv.latest ? conv.latest[agent] || null : null, lv = null, run = false;
+    if (root) for (const j of jobs.values()) if (j.agent === agent && j.status === 'running' && jobRoot(j) === root) { run = true; lv = ctxUsage.liveOf(j) || lv; if (j.sessionId) session = j.sessionId; }
+    if (lv) return ctxUsage.entry(agent, { session, model: lv.model, used: lv.used, window: lv.window, at: lv.at, running: true });
+    if (!session) return ctxUsage.entry(agent, { running: run });
+    let r = null; try { r = turnCtx ? turnCtx.lastCtxInfo(agent, session) : null; } catch (e) { r = null; }
+    if (!r) r = ctxUsage.lastMem(agent, session);
+    const model = (r && r.model) || '';
+    if (agent === 'claude' && ctxUsage.needProbe(model)) claudeCtxProbe(model);
+    return ctxUsage.entry(agent, { session, model, used: r ? r.tokens : 0, at: r ? r.at : null, running: run });
+  });
+  return { root: root || null, resetTokens: reset, models };
+}
 setTimeout(() => { claudeUpdate(); setInterval(claudeUpdate, CLAUDE_UPDATE_CHECK); }, CLAUDE_UPDATE_START);
 // Codex writes its ChatGPT limits into its own session files (token_count events: used_percent per 5-hour / weekly window).
 function normalizeCodexLimits(rl, ts) {
@@ -4187,6 +4231,7 @@ const server = http.createServer(async (req, res) => {
     try { return json(res, 200, turnQuery(p, { conv: p.conv ? rootOf(String(p.conv)) : '', cwd: p.cwd || '', project: p.project !== undefined ? (p.project || null) : undefined })); } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (url.pathname === '/api/usage') return json(res, 200, usageReport(Number(url.searchParams.get('days')) || 7));
+  if (req.method === 'GET' && url.pathname === '/api/context-usage') { const q = String(url.searchParams.get('root') || ''); return json(res, 200, ctxView(q ? rootOf(q) : '')); }
   if (url.pathname === '/api/snapshots') {
     const sid = url.searchParams.get('session') || ''; const cwd = url.searchParams.get('cwd') || ''; const before = url.searchParams.get('before') || '';
     const root = sid ? rootOf(sid) : '';

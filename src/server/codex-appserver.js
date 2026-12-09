@@ -103,6 +103,8 @@ function createCodexAppServer(deps) {
   //   onNote(job, text)
   //   onFile(job, absolutePath, kind)    a file change was applied
   //   onLimits(rateLimitSnapshot)        account/rateLimits/updated
+  //   onContext(job, { used, window })   after each model call of this turn's own thread: the context it carried (last.totalTokens)
+  //                                      and the model's context window (modelContextWindow), as the Codex app reads them (optional)
   //   imagesOf(job) -> [absolute path]   images to attach to this turn (optional)
   //   ask(job, card) -> Promise<string>  show an approval card; resolves with the chosen key ('decline' on timeout or when the job ended).
   //                                      card = { requestId, kind, tool, summary, input, choices: [{ key, label, style }], timeoutMs? }
@@ -233,7 +235,13 @@ function createCodexAppServer(deps) {
         const u = p.tokenUsage && p.tokenUsage.last; if (!u) return;
         const inTok = Number(u.inputTokens) || 0, outTok = Number(u.outputTokens) || 0;
         if (!inTok && !outTok) return; // a snapshot with no model call behind it (Codex writes those too)
-        st.calls++; st.lastCtx = inTok; /* lastCtx: how much context the latest model call carried (cached part included) */ st.usage.input += inTok; st.usage.cached += Number(u.cachedInputTokens) || 0; st.usage.cache_write += Number(u.cacheWriteInputTokens) || 0; st.usage.output += outTok;
+        st.calls++; st.usage.input += inTok; st.usage.cached += Number(u.cachedInputTokens) || 0; st.usage.cache_write += Number(u.cacheWriteInputTokens) || 0; st.usage.output += outTok;
+        // lastCtx: how much context the latest model call of this thread carried, counted as the Codex app does (totalTokens: input with
+        // its cached part, and output); a sub-agent's call runs in a context of its own and is left out
+        if (p.threadId === st.threadId) {
+          st.lastCtx = Number(u.totalTokens) || inTok + outTok;
+          if (deps.onContext) { try { deps.onContext(job, { used: st.lastCtx, window: Number(p.tokenUsage.modelContextWindow) || 0 }); } catch (e) { /* display only */ } }
+        }
         return;
       }
       if (method === 'account/rateLimits/updated') { if (p.rateLimits && deps.onLimits) deps.onLimits(p.rateLimits); return; }

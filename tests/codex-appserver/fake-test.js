@@ -13,13 +13,14 @@ const check = (name, cond, detail) => { results.push(`${cond ? 'ok  ' : 'FAIL'} 
 // one run: returns { asks: [card], notes, texts, tools, files, finish, ms, memo }
 function run(scen, mode, opts = {}) {
   return new Promise(resolve => {
-    const t0 = Date.now(); const rec = { asks: [], notes: [], texts: [], tools: [], files: [], cancelled: [], remembered: [], finish: null, finishes: 0, session: null };
+    const t0 = Date.now(); const rec = { asks: [], notes: [], texts: [], tools: [], files: [], cancelled: [], remembered: [], contexts: [], finish: null, finishes: 0, session: null };
     const memo = new Map(Object.entries(opts.memo || {}));
     const job = { id: 'j-' + scen, agent: 'codex', cwd: FAKE_DIR, mode, model: '', effort: 'low', resumeId: opts.resume || null, attachments: opts.images ? opts.images.map(p => ({ path: p, type: 'image/png' })) : [] };
     const runner = createCodexAppServer({
       bin: process.execPath, timeoutMs: opts.timeoutMs !== undefined ? opts.timeoutMs : 20000, spawnArgs: () => [],
       spawnEnv: () => ({ FAKE: scen, ...(opts.env || {}) }),
       onSession: (j, id) => { rec.session = id; }, onText: (j, t) => rec.texts.push(t), onTool: (j, t) => rec.tools.push(t), onNote: (j, n) => rec.notes.push(n), onFile: (j, f, k) => rec.files.push(k + ' ' + f), onLimits: () => {},
+      onContext: (j, c) => rec.contexts.push(c),
       ask: (j, card) => { rec.asks.push(card); const pick = typeof opts.pick === 'function' ? opts.pick(card, rec.asks.length) : opts.pick; if (pick === undefined) return new Promise(r => { card._resolve = r; }); return new Promise(r => setTimeout(() => r(pick), opts.pickDelay || 20)); },
       cancelAsk: (j, id) => { rec.cancelled.push(id); for (const c of rec.asks) if (c.requestId === id && c._resolve) c._resolve('decline'); },
       recall: (j, key) => memo.get(key) || null, remember: (j, key, scope, label) => { memo.set(key, scope); rec.remembered.push({ key, scope, label }); },
@@ -39,6 +40,9 @@ const answer = rec => { const t = rec.texts.find(x => x.startsWith('ANSWER ')); 
   check('plain turn finishes ok once', r.finish.ok && r.finishes === 1 && r.finish.finalText === 'hello', JSON.stringify(r.finish));
   check('usage: this turn only (2 calls + sub-agent call), input without cached', r.finish.usage && r.finish.usage.turns === 3 && r.finish.usage.cached === 130 && r.finish.usage.input === 50 && r.finish.usage.output === 11, JSON.stringify(r.finish.usage));
   check('session id reported', r.session === 'T1', r.session);
+  // the context of the latest model call, as the Codex app counts it: last.totalTokens (or input + output), this thread only
+  check('context: the latest call of this thread (input 50 + output 5), not the sub-agent\'s', r.finish.usage.ctx === 55, JSON.stringify(r.finish.usage));
+  check('context: reported after each call of this thread with the model\'s window', JSON.stringify(r.contexts) === JSON.stringify([{ used: 105, window: 258400 }, { used: 55, window: 258400 }]), JSON.stringify(r.contexts));
 
   // a message from another model into the running turn (agent-messages.js) goes in through turn/steer on the active turn
   r = await run('steer', 'safe', { steerAfter: 300, steerText: '[질문 #1 · 시험] 지금 어디까지 했어?' });

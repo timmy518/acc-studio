@@ -7,6 +7,8 @@
 //   env = [names]: write those environment variables of every call to fake-env.jsonl beside the log
 //   "rateLimit": { …rate_limit_info… } = a Claude turn prints a rate_limit_event line with it before its result, as the real CLI does
 //   "usage": { …utilization… } / "usageFail": true = what `claude -p /usage` does (see below)
+//   "ctxTokens": n or { claude, codex } = the context each model call reports; "contextWindow" / "contextTokens" / "contextFail" =
+//   what `claude -p /context` reports (see below); "codexWindow", "codexModel" = what `codex app-server` reports (see below)
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const [who, ...args] = process.argv.slice(2);
 const LOG = process.env.AGENTS_HANDOFF_LOG;
@@ -23,9 +25,11 @@ if (who === 'antigravity' && args.includes('/usage')) {
 const delay = Number((cfg.delay || {})[who] || 500);
 const usageCheck = who === 'claude' && args.includes('/usage');
 const costCheck = who === 'claude' && args.includes('/cost'); // the server reading which model an alias stands for (see below)
+const contextCheck = who === 'claude' && args.includes('/context'); // the server reading a Claude model's context window (see below)
 const updateRun = who === 'claude' && args[0] === 'update'; // the server's daily `claude update` (see below)
-if (cfg.args && !usageCheck && !costCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-args.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', args }) + '\n'); } catch (e) { /* the record is a convenience */ } }
-if (Array.isArray(cfg.env) && !usageCheck && !costCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-env.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', env: Object.fromEntries(cfg.env.map(k => [String(k), process.env[k] === undefined ? null : process.env[k]])) }) + '\n'); } catch (e) { /* the record is a convenience */ } }
+if (cfg.args && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-args.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', args }) + '\n'); } catch (e) { /* the record is a convenience */ } }
+if (Array.isArray(cfg.env) && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-env.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', env: Object.fromEntries(cfg.env.map(k => [String(k), process.env[k] === undefined ? null : process.env[k]])) }) + '\n'); } catch (e) { /* the record is a convenience */ } }
+const ctxOf = a => (cfg.ctxTokens && typeof cfg.ctxTokens === 'object' ? Number(cfg.ctxTokens[a]) || 0 : Number(cfg.ctxTokens) || 0);
 const after = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : null; };
 const resume = who === 'claude' ? after('--resume') : who === 'codex' ? after('resume') : after('--conversation');
 const sid = resume && !args.includes('--fork-session') ? resume : crypto.randomUUID();
@@ -73,6 +77,64 @@ if (costCheck) {
     out({ type: 'result', subtype: 'success', is_error: false, num_turns: paid ? 1 : 0, session_id: sid, result: 'cost', usage, total_cost_usd: 0 });
     setTimeout(() => process.exit(0), 50);
   }, Number((cfg.delay || {}).cost || 150));
+  return;
+}
+// `claude -p /context --model <id>` (claudeCtxProbe, without a session): like the real CLI (2.1.340) an init line, one synthetic
+// assistant line with context_usage { model, total_tokens, raw_max_tokens } and the report as text, then a result with num_turns 0,
+// cost 0 and no tokens; nothing in the test log or fake-args.jsonl, every call in fake-context.jsonl. fake.json "contextWindow" is the
+// window it reports (default 1000000), "contextTokens": true makes it a paid run (one turn with tokens), "contextFail": true reports nothing.
+if (contextCheck) {
+  const model = after('--model') || 'claude-opus-9-9';
+  try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-context.jsonl'), JSON.stringify({ at: new Date().toISOString(), model, args }) + '\n'); } catch (e) { /* the record is a convenience */ }
+  setTimeout(() => {
+    out({ type: 'system', subtype: 'init', session_id: sid, model, claude_code_version: cfg.cliVersion || '9.9.9' });
+    const win = Number(cfg.contextWindow) || 1000000, paid = !!cfg.contextTokens;
+    const usage = paid ? { input_tokens: 3, output_tokens: 7, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } : { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+    const text = `## Context Usage\n\n**Model:** ${model}  \n**Tokens:** 20.2k / ${win >= 1e6 ? win / 1e6 + 'm' : win / 1e3 + 'k'} (2%)\n`;
+    if (!cfg.contextFail) out({ type: 'assistant', message: { model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text }], usage }, session_id: sid, context_usage: { model, total_tokens: 20234, raw_max_tokens: win, percentage: 2 } });
+    out({ type: 'result', subtype: 'success', is_error: false, num_turns: paid ? 1 : 0, session_id: sid, result: cfg.contextFail ? '' : text, usage, total_cost_usd: paid ? 0.0004 : 0 });
+    setTimeout(() => process.exit(0), 50);
+  }, Number((cfg.delay || {}).context || 150));
+  return;
+}
+// `codex app-server` (the instance's settings say codexRunner 'appserver'): the JSON-RPC as far as codex-appserver.js uses it for one
+// turn — initialize, thread/start or thread/resume (fake.json "codexModel", default gpt-fake-1, in a read-only sandbox), turn/start —
+// then, after the usual delay, one thread/tokenUsage/updated with last.totalTokens = ctxTokens for codex and modelContextWindow =
+// fake.json "codexWindow" (default 258400), the answer, and turn/completed. The turn is written to the test log like the exec turn's.
+if (who === 'codex' && args[0] === 'app-server') {
+  let buf = '', thread = '', resumed = false, n = 0;
+  const model = cfg.codexModel || 'gpt-fake-1';
+  const reply = (id, result) => out({ id, result });
+  const turn = m => {
+    const p = m.params || {}, text = ((p.input || []).find(x => x && x.type === 'text') || {}).text || '';
+    const cut = text.lastIndexOf(END), said = (cut >= 0 ? text.slice(cut + END.length) : text).trim();
+    const tid = 'U' + (++n), started = new Date().toISOString();
+    reply(m.id, { turn: { id: tid, status: 'inProgress', items: [] } });
+    out({ method: 'turn/started', params: { threadId: thread, turn: { id: tid, status: 'inProgress', items: [] } } });
+    setTimeout(() => {
+      const c = ctxOf('codex');
+      if (c) out({ method: 'thread/tokenUsage/updated', params: { threadId: thread, turnId: tid, tokenUsage: { total: {}, last: { inputTokens: c - 7, cachedInputTokens: Math.max(0, c - 20), cacheWriteInputTokens: 0, outputTokens: 7, reasoningOutputTokens: 0, totalTokens: c }, modelContextWindow: Number(cfg.codexWindow) || 258400 } } });
+      const answer = `codex의 답 · ${resumed ? '이어서' : '새 세션'} · ${said.replace(/\s+/g, ' ').slice(0, 60)}`;
+      const base = { agent: who, host: 'TEST', cwd: process.cwd(), project: path.basename(process.cwd()), session_id: thread };
+      fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');
+      out({ method: 'item/completed', params: { threadId: thread, turnId: tid, item: { type: 'agentMessage', id: 'm' + n, text: answer, phase: 'final_answer' } } });
+      out({ method: 'turn/completed', params: { threadId: thread, turn: { id: tid, status: 'completed', error: null, items: [] } } });
+    }, delay);
+  };
+  process.stdin.on('data', d => {
+    buf += d; let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+      let m; try { m = JSON.parse(line); } catch (e) { continue; }
+      if (m.id === undefined) continue; // initialized, and answers this fake never asked for
+      if (m.method === 'initialize') reply(m.id, { userAgent: 'fake-codex' });
+      else if (m.method === 'thread/start' || m.method === 'thread/resume') {
+        resumed = m.method === 'thread/resume'; thread = resumed ? String((m.params || {}).threadId || '') : crypto.randomUUID();
+        reply(m.id, { thread: { id: thread, model }, model, sandbox: { type: 'readOnly' }, approvalPolicy: (m.params || {}).approvalPolicy || 'never', approvalsReviewer: 'user' });
+      } else if (m.method === 'turn/start') turn(m);
+      else reply(m.id, {});
+    }
+  }).on('end', () => setTimeout(() => process.exit(0), 20));
   return;
 }
 // `claude update` (claudeUpdate): prints what the real one prints after fake.json delay.update ms (default 300), every call in
@@ -204,12 +266,14 @@ process.stdin.on('data', d => { input += d; }).on('end', () => {
     if (who === 'claude' && cfg.rateLimit) out({ type: 'rate_limit_event', rate_limit_info: cfg.rateLimit, uuid: crypto.randomUUID(), session_id: sid });
     // fake.json "tools": [{ name, input, output, error }] are reported as tool calls with their results before the answer;
     // "ctxTokens" is the context size each model call reports (what the window compares with its new-session threshold).
-    const ctxUsage = cfg.ctxTokens ? { input_tokens: 5, cache_read_input_tokens: Number(cfg.ctxTokens) - 5, cache_creation_input_tokens: 0, output_tokens: 1 } : undefined;
+    const ctxUsage = ctxOf('claude') ? { input_tokens: 5, cache_read_input_tokens: ctxOf('claude') - 5, cache_creation_input_tokens: 0, output_tokens: 1 } : undefined;
+    // "replyModel": true = the answer lines name the model the init line named (as the real CLI's do), not 'fake'
+    const amodel = cfg.replyModel && cfg.models ? cfg.models[after('--model') || ''] || `claude-${after('--model') || 'opus'}-9-9` : 'fake';
     if (who === 'claude' && Array.isArray(cfg.tools)) for (const [i, tl] of cfg.tools.entries()) {
-      out({ type: 'assistant', message: { model: 'fake', content: [{ type: 'tool_use', id: 'tool-' + i, name: tl.name, input: tl.input || {} }], usage: ctxUsage } });
+      out({ type: 'assistant', message: { model: amodel, content: [{ type: 'tool_use', id: 'tool-' + i, name: tl.name, input: tl.input || {} }], usage: ctxUsage } });
       out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tool-' + i, is_error: !!tl.error, content: tl.output || '' }] } });
     }
-    if (who === 'claude') { out({ type: 'assistant', message: { model: 'fake', content: [{ type: 'text', text: answer }], usage: ctxUsage } }); out({ type: 'result', subtype: 'success', is_error: false, session_id: sid, result: answer, usage: { input_tokens: 1, output_tokens: 1 } }); }
+    if (who === 'claude') { out({ type: 'assistant', message: { model: amodel, content: [{ type: 'text', text: answer }], usage: ctxUsage } }); out({ type: 'result', subtype: 'success', is_error: false, session_id: sid, result: answer, usage: { input_tokens: 1, output_tokens: 1 } }); }
     else if (who === 'codex') { out({ type: 'item.completed', item: { id: 'i1', type: 'agent_message', text: answer } }); out({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } }); }
     else { out({ event: 'step_update', step_update: { step_type: 'agent_response', state: 'DONE', text_delta: answer } }); out({ event: 'result', result: { status: 'SUCCESS', response: answer, conversation_id: sid, usage: cfg.agyUsage || {} } }); } // fake.json "agyUsage": the token counts Antigravity reports
     setTimeout(() => process.exit(0), 50);

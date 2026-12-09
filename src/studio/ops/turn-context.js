@@ -597,10 +597,16 @@ class TurnContext {
     this.tx(() => { for (const r of rows) created += this.linkRef(r.turn_id, r.conv_root, r.seq, r.file, r.file_key, r.action, r.line_start, r.line_end, r.at, r.rid); });
     return { scanned: rows.length, created, last: rows.length ? rows[rows.length - 1].rid : (Number(after) || 0), done: lim < 0 || rows.length < lim };
   }
+  // the context the latest finished turn of a session carried: what maybeStartFresh compares with the threshold, and what the
+  // window shows as the session's context usage (lastCtxInfo adds when and with which model)
   lastCtxTokens(agent, sessionId) {
-    if (!sessionId) return 0;
-    const r = this.db.prepare('SELECT ctx_tokens FROM tc_turns WHERE agent=? AND (session_id=? OR resume_id=?) AND finished_at IS NOT NULL ORDER BY finished_at DESC, rowid DESC LIMIT 1').get(agent, sessionId, sessionId);
-    return r && r.ctx_tokens ? Number(r.ctx_tokens) : 0;
+    const r = this.lastCtxInfo(agent, sessionId);
+    return r ? r.tokens : 0;
+  }
+  lastCtxInfo(agent, sessionId) {
+    if (!sessionId) return null;
+    const r = this.db.prepare('SELECT ctx_tokens, finished_at, model FROM tc_turns WHERE agent=? AND (session_id=? OR resume_id=?) AND finished_at IS NOT NULL ORDER BY finished_at DESC, rowid DESC LIMIT 1').get(agent, sessionId, sessionId);
+    return r && r.ctx_tokens ? { tokens: Number(r.ctx_tokens), at: r.finished_at || null, model: r.model || '' } : null;
   }
   // A compact hand-over for continuing a long conversation in a fresh session: recent turns, the table of contents, notes on the
   // files the request names or recent turns changed, and the decisions and constraints said so far. Everything else stays one
