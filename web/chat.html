@@ -84,7 +84,7 @@
           <span id="multiPick" style="display:none"></span>
           <label class="f" id="modelWrap"><select id="model" aria-label="모델"></select></label>
           <label class="f" id="effortWrap"><select id="effort" aria-label="강도"></select></label>
-          <button class="tb ultra" id="ultraBtn" type="button" aria-pressed="false" title="Claude Code의 다중 에이전트 워크플로(ultracode)를 허용하는 키워드를 요청 앞에 붙입니다. 여러 에이전트가 돌아 한도를 많이 씁니다">⚡ 울트라코드</button>
+          <button class="tb ultra" id="ultraBtn" type="button" aria-pressed="false" aria-label="울트라코드" title="Claude Code의 다중 에이전트 워크플로(ultracode)를 허용하는 키워드를 요청 앞에 붙입니다. 여러 에이전트가 돌아 한도를 많이 씁니다">⚡<span class="ul">울트라코드</span></button>
         </span>
         <span class="cmore copt" id="cmore">
         <label class="f"><select id="mode" aria-label="권한">
@@ -799,23 +799,29 @@ function fillPair(a,mEl,eEl){const m=state.meta&&state.meta.models;if(!m||!mEl||
 function pairChange(a,mEl,eEl,isModel){
   if(a==='antigravity'){if(isModel)eEl.innerHTML=agyLevelOpts(mEl.value,eEl.value);lsSet('agentchat.model.antigravity',agySlug(mEl.value,eEl.value));return}
   if(isModel){lsSet('agentchat.model.'+a,mEl.value);fillPair(a,mEl,eEl)}else lsSet('agentchat.effort.'+a,eEl.value)}
-/* 여러 모델: one button per model in the list (「Claude Opus 5.5 · high ▾」); it opens a menu with that model's pair of pickers. A button never wraps the row: a long model name is cut with … and shown whole in the title. */
-function mpLabel(w,a,mEl,eEl){const tx=el=>{const o=el.selectedOptions&&el.selectedOptions[0];return o?o.textContent:''},m=tx(mEl),e=tx(eEl);
+/* 여러 모델: one button per model in the list (「■ Opus 5.5 · high ▾」, the square in the model's colour; the company is the tab right above, in the same order and colour); it opens a menu with that model's pair of pickers.
+   The buttons share the row's room equally and never wrap it: a long model name is cut with …; the whole choice, company included, is in the title and aria-label. */
+function mpLabel(w,a,mEl,eEl){const tx=el=>{const o=el.selectedOptions&&el.selectedOptions[0];return o?o.textContent:''},m=tx(mEl),e=tx(eEl),all=NAME[a]+' · '+m+(e?' · '+e:'');
   w.querySelector('.mn').textContent=m;w.querySelector('.me').textContent=e?'· '+e:'';
-  w.querySelector('.mpb').title=NAME[a]+' · '+m+(e?' · '+e:'')+'\n'+T('눌러서 모델과 강도를 고릅니다')}
+  const b=w.querySelector('.mpb');b.title=all+'\n'+T('눌러서 모델과 강도를 고릅니다');b.setAttribute('aria-label',all)}
 function fillMulti(){const box=$('#multiPick');if(!box)return;const list=multiList();
   if(box.contains($('#ultraBtn')))$('#effortWrap').after($('#ultraBtn')); // keep the 울트라코드 button out of what is rebuilt
   box.title=T('{0}에게 함께 보냅니다. 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상). 모델별 단추를 눌러 모델·강도를 고릅니다.', multiNames());
-  box.innerHTML=list.map(a=>'<span class="menuwrap up left fx mpw" data-a="'+a+'"><button class="tb mpb" type="button" data-menu><b class="who '+a+'">'+esc(NAME[a])+'</b><span class="mn"></span><span class="me"></span><span class="car">▾</span></button><div class="menu mpm"><div class="mh">'+esc(NAME[a])+'</div><label class="mi col">'+T('모델')+'<select data-k="m"></select></label><label class="mi col">'+T('강도')+'<select data-k="e"></select></label></div></span>').join('');
+  box.innerHTML=list.map(a=>'<span class="menuwrap up left fx mpw" data-a="'+a+'"><button class="tb mpb" type="button" data-menu><i class="mk '+a+'" aria-hidden="true"></i><span class="mn"></span><span class="me"></span><span class="car">▾</span></button><div class="menu mpm"><div class="mh">'+esc(NAME[a])+'</div><label class="mi col">'+T('모델')+'<select data-k="m"></select></label><label class="mi col">'+T('강도')+'<select data-k="e"></select></label></div></span>').join('');
   for(const a of list){const w=box.querySelector('.mpw[data-a="'+a+'"]'),mEl=w.querySelector('select[data-k="m"]'),eEl=w.querySelector('select[data-k="e"]');fillPair(a,mEl,eEl);mpLabel(w,a,mEl,eEl);
-    mEl.onchange=()=>{pairChange(a,mEl,eEl,true);mpLabel(w,a,mEl,eEl)};eEl.onchange=()=>{pairChange(a,mEl,eEl,false);mpLabel(w,a,mEl,eEl)}}}
+    mEl.onchange=()=>{pairChange(a,mEl,eEl,true);mpLabel(w,a,mEl,eEl);crowSync()};eEl.onchange=()=>{pairChange(a,mEl,eEl,false);mpLabel(w,a,mEl,eEl);crowSync()}}}
 /* 울트라코드 stays beside Claude's effort: after the effort picker, or under 여러 모델 right after Claude's button */
 function ultraPlace(){const u=$('#ultraBtn'),w=state.agent==='both'&&$('#multiPick .mpw[data-a="claude"]');if(w)w.after(u);else if(u.previousElementSibling!==$('#effortWrap'))$('#effortWrap').after(u)}
 /* the single pickers have a fixed width; the whole choice is in their title */
 function pickTitles(){const tx=el=>{const o=el.selectedOptions&&el.selectedOptions[0];return o?o.textContent:''};
   $('#model').title=T('모델')+' · '+tx($('#model'));$('#effort').title=T('강도')+' · '+tx($('#effort'));$('#mode').title=T('권한')+' · '+tx($('#mode'))}
-/* The model row never wraps (a wrap would push the tabs above it up). What does not fit scrolls sideways; the thin scroll bar is coloured only while something is hidden. */
-function crowSync(){const c=$('#crow');if(c)c.classList.toggle('over',c.clientWidth>0&&c.scrollWidth>c.clientWidth+1)}
+/* The model row never wraps (a wrap would push the tabs above it up). Its pickers and buttons shrink to share the room; when that is not enough
+   (a model name is cut, or a picker is below its full width) 울트라코드 keeps only ⚡ (.tight; its name stays in the title and aria-label).
+   Only what still does not fit scrolls sideways, the last resort on a very narrow window; the thin scroll bar is coloured only while something is hidden. */
+function crowSync(){const c=$('#crow');if(!c||!c.clientWidth)return;
+  const cut=()=>c.scrollWidth>c.clientWidth+1||[...c.querySelectorAll('#multiPick .mn')].some(e=>e.scrollWidth>e.clientWidth+1)||(state.agent!=='both'&&$('#modelWrap').getBoundingClientRect().width<parseFloat(getComputedStyle($('#modelWrap')).flexBasis)-1);
+  c.classList.remove('tight');if(cut())c.classList.add('tight');
+  c.classList.toggle('over',c.scrollWidth>c.clientWidth+1)}
 function fillModels(){fillModelsIn();ultraPlace();pickTitles();crowSync()}
 function fillModelsIn(){
   const m=state.meta&&state.meta.models;if(!m)return;const a=state.agent;

@@ -7,6 +7,9 @@
 //     tabs above it never move; model and effort stay in sight at every width.
 //   - 여러 모델 shows one button per model that opens a menu with its model and effort pickers; what is picked there is stored
 //     under the same keys as the single pickers and goes out with the request.
+//   - every picker and button of the row (울트라코드 included) is wholly in sight without scrolling sideways, for every pick, in Korean
+//     and in English: the 여러 모델 buttons share the row equally (「■ model · effort ▾」, the company in title and aria-label), and
+//     울트라코드 keeps only ⚡ when the row is tight.
 // Usage: node tests/page/composer-bar-test.cjs [path to a live-view.js]
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
 const { execFile } = require('node:child_process'), { promisify } = require('node:util');
@@ -15,6 +18,8 @@ const { readPage, webDirFor } = require('./read-page');
 const web = webDirFor(file);
 const page = readPage(file);
 const WIDTHS = [1366, 1000, 390];
+const FRAMES = ['ko', 'en'].flatMap(lang => WIDTHS.map(w => ({ w, lang })));
+const EN = JSON.parse(fs.readFileSync(path.join(web, 'i18n', 'en.json'), 'utf8'));
 
 // model lists shaped like a real /api/meta (long Antigravity names, Codex levels per model)
 const MODELS = {
@@ -48,7 +53,7 @@ window.fetch=async(url,opts)=>{
 </script>`;
 const driver = `<script>
 (async()=>{
-const results=[];const W=innerWidth;const check=(name,ok,info)=>results.push({name:W+'px: '+name,ok:!!ok,info:ok?undefined:info});
+const results=[];const W=innerWidth;const check=(name,ok,info)=>results.push({name:W+'px '+I18N.lang+': '+name,ok:!!ok,info:ok?undefined:info});
 const tick=()=>new Promise(r=>setTimeout(r,40));
 const until=async fn=>{for(let i=0;i<100;i++){if(fn())return;await tick()}throw Error('timed out')};
 const shown=el=>!!el&&getComputedStyle(el).display!=='none'&&el.getBoundingClientRect().width>0;
@@ -84,6 +89,14 @@ try{
  check(W>1180?'one line on a wide window':'two lines below 1180 px',W>1180?h0<50:h0>50&&h0<100,h0);
  if(W<=640)check('on a phone the tabs fill their own line above the pickers',Math.abs($('.cbar .seg').getBoundingClientRect().width-crowBox().width)<2&&$('.cbar .seg').getBoundingClientRect().bottom<=crowBox().top);
  for(const a of ['claude','codex','antigravity']){setAgent(a);await tick();check('model and effort in sight for '+a,inView($('#model'))&&inView($('#effort')))}
+ // every picker and button of the row in sight without scrolling sideways (the scroll is only the last resort on a very narrow window)
+ for(const [name,pick] of picks)for(const on of [false,true]){ultraSet(on);pick();await tick();const c=$('#crow');c.scrollLeft=0;
+   const els=state.agent==='both'?[...document.querySelectorAll('#multiPick .mpw>button')]:[$('#model'),$('#effort')];if(shown(ub))els.push(ub);
+   const box=e=>{const r=e.getBoundingClientRect();return (e.id||e.closest('.mpw').dataset.a)+' '+Math.round(r.left)+'-'+Math.round(r.right)};
+   check('every button of the row in sight without scrolling for '+name+(on?' (울트라코드 on)':''),els.length>=2&&els.every(e=>inView(e)&&e.getBoundingClientRect().right<=innerWidth+1)&&!c.classList.contains('over')&&c.scrollWidth<=c.clientWidth+1,{crow:[Math.round(crowBox().left),Math.round(crowBox().right)],els:els.map(box)})}
+ ultraSet(false);
+ setAgent('claude');await tick();
+ check('울트라코드 is named in its aria-label, and keeps only ⚡ exactly when the row is tight',ub.getAttribute('aria-label')===T('울트라코드')&&($('#crow').classList.contains('tight')?!shown(ub.querySelector('.ul'))&&ub.getBoundingClientRect().width<60:shown(ub.querySelector('.ul'))),{tight:$('#crow').classList.contains('tight'),w:ub.getBoundingClientRect().width});
  setAgent('claude');await tick();
  const eff=$('#effort').getBoundingClientRect(),u=ub.getBoundingClientRect();
  check('울트라코드 sits right beside the effort picker',inView(ub)&&u.left>=eff.right&&u.left-eff.right<16&&Math.abs((u.top+u.height/2)-(eff.top+eff.height/2))<3,{eff:eff.right,ultra:u.left});
@@ -92,8 +105,13 @@ try{
  const btns=[...document.querySelectorAll('#multiPick .mpw')];
  check('여러 모델 shows one button per model, each with its menu',btns.length===3&&btns.every(w=>w.querySelector('button[data-menu]')&&w.querySelectorAll('.menu select').length===2));
  check('no pickers or hint text outside the buttons',!document.querySelector('#multiPick > label, #multiPick > select, #multiHint'));
- check('the hint is a title now',/여러|모델/.test($('#multiPick').title)&&/모델/.test($('.cbar .seg').title));
+ check('the hint is a title now',/여러|모델|model/i.test($('#multiPick').title)&&/모델|model/i.test($('.cbar .seg').title));
  check('the Claude button and 울트라코드 right after it are in sight',inView(btns[0].querySelector('button'))&&ub.previousElementSibling===btns[0]&&inView(ub));
+ const bw=btns.map(w=>Math.round(w.getBoundingClientRect().width));
+ check('the three buttons share the row equally',Math.max(...bw)-Math.min(...bw)<=1,bw);
+ check('each button: the model colour square, then model and effort; the company in title and aria-label, buttons in tab order',btns.map(w=>w.dataset.a).join()==='claude,codex,antigravity'&&btns.every(w=>{const b=w.querySelector('button'),a=w.dataset.a,mk=b.querySelector('.mk.'+a);
+   return mk&&mk===b.firstElementChild&&getComputedStyle(mk).backgroundColor!==getComputedStyle(b).backgroundColor&&!b.querySelector('.who')&&b.title.startsWith(NAME[a]+' · ')&&b.getAttribute('aria-label').startsWith(NAME[a]+' · ')&&!b.textContent.includes(NAME[a])}),btns.map(w=>w.querySelector('button').textContent));
+ if(W===1000)check('with the model row on a line of its own the three model names are whole',btns.every(w=>{const n=w.querySelector('.mn');return n.textContent&&n.scrollWidth<=n.clientWidth+1}),btns.map(w=>{const n=w.querySelector('.mn');return n.clientWidth+'/'+n.scrollWidth}));
  check('a button shows model and effort, the whole of it in the title',btns[0].textContent.includes('Opus 5.5')&&btns[0].textContent.includes('high')&&/Claude · Opus 5\.5 · high/.test(btns[0].querySelector('button').title));
  const cw=btns[1];cw.querySelector('button').click();await tick();
  const mr=cw.querySelector('.menu').getBoundingClientRect(),br=cw.querySelector('button').getBoundingClientRect();
@@ -122,9 +140,9 @@ parent.postMessage({width:W,results},'*');
 </script>`;
 // one frame at a time: the frames share one origin, so one localStorage
 const harness = '<!doctype html><meta charset="utf-8"><pre id="bar-result">waiting</pre>' +
-  `<script>const widths=${JSON.stringify(WIDTHS)},got=[];
-  const next=()=>{const w=widths[got.length];if(w===undefined){document.getElementById('bar-result').textContent=JSON.stringify(got.flatMap(g=>g.results));return}
-    const f=document.createElement('iframe');f.title='Fixture '+w;f.width=w;f.height=820;f.src='/chat?w='+w+'#c=bar-chat';document.body.appendChild(f)};
+  `<script>const frames=${JSON.stringify(FRAMES)},got=[];
+  const next=()=>{const fr=frames[got.length];if(fr===undefined){document.getElementById('bar-result').textContent=JSON.stringify(got.flatMap(g=>g.results));return}
+    const f=document.createElement('iframe');f.title='Fixture '+fr.w+' '+fr.lang;f.width=fr.w;f.height=820;f.src='/chat?w='+fr.w+'&lang='+fr.lang+'#c=bar-chat';document.body.appendChild(f)};
   addEventListener('message',e=>{got.push(e.data);next()});next()</script>`;
 
 async function main() {
@@ -132,10 +150,11 @@ async function main() {
     const u = req.url.split('?')[0];
     const send = (type, body) => { res.setHeader('Content-Type', type + '; charset=utf-8'); res.end(body); };
     if (u === '/') return send('text/html', harness);
-    if (u === '/chat') return send('text/html', page.replace('<script>', pre + '<script>').replace('</body>', driver + '</body>'));
+    const en = /[?&]lang=en\b/.test(req.url);
+    if (u === '/chat') return send('text/html', page.replace('<script src="/i18n.js">', `<script src="/i18n.js?lang=${en ? 'en' : 'ko'}">`).replace('<script>', pre + '<script>').replace('</body>', driver + '</body>'));
     if (u === '/chat-ui.css') return send('text/css', fs.readFileSync(path.join(web, 'chat-ui.css'), 'utf8'));
     if (u === '/chat-ui.js') return send('application/javascript', fs.readFileSync(path.join(web, 'chat-ui.js'), 'utf8'));
-    if (u === '/i18n.js') return send('application/javascript', fs.readFileSync(path.join(web, 'i18n.js'), 'utf8'));
+    if (u === '/i18n.js') return send('application/javascript', (en ? `window.__I18N_BOOT=${JSON.stringify({ lang: 'en', dict: EN })};\n` : '') + fs.readFileSync(path.join(web, 'i18n.js'), 'utf8'));
     res.statusCode = 404; res.end();
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -143,8 +162,8 @@ async function main() {
   try {
     const chrome = process.env.CHROME_BIN || path.join(process.env.ProgramFiles || '', 'Google', 'Chrome', 'Application', 'chrome.exe');
     const { stdout } = await promisify(execFile)(chrome, ['--headless=new', '--disable-background-networking', '--disable-extensions', '--no-first-run', '--hide-scrollbars',
-      '--user-data-dir=' + profile, '--window-size=1400,900', '--virtual-time-budget=15000', '--dump-dom', 'http://127.0.0.1:' + server.address().port + '/'],
-      { windowsHide: true, timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
+      '--user-data-dir=' + profile, '--window-size=1400,900', '--virtual-time-budget=30000', '--dump-dom', 'http://127.0.0.1:' + server.address().port + '/'],
+      { windowsHide: true, timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
     const m = stdout.match(/<pre id="bar-result">([\s\S]*?)<\/pre>/);
     if (!m || m[1] === 'waiting') throw Error('the browser checks did not finish');
     const results = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&'));

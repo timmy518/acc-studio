@@ -422,6 +422,29 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   .banner .bs,.banner .lbl{display:none}
   .banner>span:first-child{flex:1 1 0}
 }
+/* ---- the model row: pickers and per-model buttons share its room instead of scrolling (see crowSync) ---- */
+#crow>#modelWrap{flex:0 1 144px;min-width:76px}
+#crow>#effortWrap{flex:0 1 96px;min-width:64px}
+#crow>#modelWrap,#crow>#effortWrap{display:flex}
+#crow #model,#crow #effort{flex:1 1 0;width:100%;min-width:0}
+#crow>#multiPick{flex:1 1 auto;min-width:0}
+#multiPick .mpw{flex:1 1 0;min-width:58px;display:flex}
+#multiPick .mpb{width:100%;min-width:0;max-width:none;overflow:hidden;gap:4px;padding:0 6px}
+.mpb .mk{flex:none;display:inline-block;width:8px;height:8px;background:var(--muted)}
+.mpb .mk.claude{background:var(--claude)}.mpb .mk.codex{background:var(--codex)}.mpb .mk.antigravity{background:var(--agy)}
+.mpb .mn{flex:0 1 auto}
+.mpb .me{flex:0 .01 auto;min-width:0;overflow:hidden;white-space:nowrap}
+.mpb .car{margin-left:auto}
+#ultraBtn .ul{margin-left:5px}
+.crow.tight #ultraBtn{padding:0 9px}
+.crow.tight #ultraBtn .ul{display:none}
+.cfoot>#sess{flex:1 1 0} /* the line under the box keeps its wrap whatever model is picked (a longer English 'continues in …' would push the tabs up) */
+@media (min-width:641px) and (max-width:1180px){
+  /* two lines: the tabs and permission·옵션 on the first, the model row alone on the second with the whole width */
+  .cbar>.seg{order:0}
+  .cbar>.cmore{order:1;flex:0 1 auto}
+  .cbar>.crow{order:2;flex:1 1 100%}
+}
 @media (pointer:coarse){
   select,input[type=search],input[type=text]{min-height:36px}
   .cbar select,.seg button,.cbar button.tb,#multiPick .mpb{height:36px}
