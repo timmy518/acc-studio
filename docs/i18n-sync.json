@@ -3,8 +3,8 @@
   "pairs": {
     "CHANGELOG.md": {
       "ko": "CHANGELOG.ko.md",
-      "enSha256": "4b1aa0fd6374b9a55f8520a564612109f6c7bd706e6f7a904fb4d9350b249f1a",
-      "koSha256": "bb07fbec2c6d50cab1e31a1fa430d7646ef0079229f93c7573e4ef37f6eec17c"
+      "enSha256": "cab409c210f05870dbb98ffbf85b5946a8607b7ea13c7fa7e61d44a18c533868",
+      "koSha256": "680d4e777c8d1ea96fe4ac807c4bfd7c759c844d2f257c6aabf967649f84ce18"
     },
     "CONTRIBUTING.md": {
       "ko": "CONTRIBUTING.ko.md",
@@ -13,8 +13,8 @@
     },
     "README.md": {
       "ko": "README.ko.md",
-      "enSha256": "a1f02344f9aedf259bd2bcd87ca7fd59e8483b5a687f0842dda97c02a1bcb81d",
-      "koSha256": "813e723496be0e4e85fde2c8e83dde6e09ea708743725dd0a340be7aa8363ee4"
+      "enSha256": "8ad371513122d36b8cce85521d0d48c0056cf82d45ffaba592bb8242221c4a39",
+      "koSha256": "c44f9f4d5ad52755b8dbac58b7ca235d2ae18ed1fea06613ff0d7d35c9395bd4"
     },
     "deploy/NAS-install-guide.md": {
       "ko": "deploy/NAS-install-guide.ko.md",
@@ -23,8 +23,8 @@
     },
     "docs/en/README.md": {
       "ko": "docs/ko/README.md",
-      "enSha256": "800bec10262f6b7a6748870f4b3f7198f55836f866cd3dfc34b6e4e056f35198",
-      "koSha256": "4298fccc6e283b0b7c574b102d2aec441dafa4d06e395d8806c65fad43581683"
+      "enSha256": "bae2680e948669e031ed89a976d9f518032eb864a52852e1bd3d1e2b251065df",
+      "koSha256": "a36e3fed8eaa41c86043c8f599cbef215929fced41a812e8b73f35ebb7019850"
     },
     "docs/en/agent-settings.md": {
       "ko": "docs/ko/agent-settings.md",
@@ -33,18 +33,18 @@
     },
     "docs/en/agent-tools.md": {
       "ko": "docs/ko/agent-tools.md",
-      "enSha256": "e237e1d10163cdefc9da213b37822241b18d3f6f07a589777e5b635d752d93af",
-      "koSha256": "aecca80cc23431de9fea1e5880b9f98f58a912c366c60be0d3d7201164c3ea8c"
+      "enSha256": "9f87d0fb92fbe38a4540266d9817ddb5001144d9f99723b111c5d37a56ad6b69",
+      "koSha256": "68105722d41e27f72d5b2c45654c1a37814db55f5a53a070fc5e17e877653301"
     },
     "docs/en/backup.md": {
       "ko": "docs/ko/backup.md",
-      "enSha256": "6749f23ce6897579a63d912235150a796a82c7749eb97782b59bf8079ee2b926",
-      "koSha256": "e6515fb473dfb5befcb63fe319482d7401dc275323e68f42ba08bf09a8f51390"
+      "enSha256": "33244870b450bdd00d2ec9b89ff527ce53753bdfa6ed7dca917f0abe804f89d4",
+      "koSha256": "59bc2d1438b128f8ff06e5cbf078c5ed856d1250209b2db430a10769766f4acb"
     },
     "docs/en/cluster.md": {
       "ko": "docs/ko/cluster.md",
-      "enSha256": "93febf2afcecff447505e6b5e89cb8dee562c28f67caa8243249b293174c3091",
-      "koSha256": "29671a952487e44498a7f1f42683ca8c75e9e2836432081a1275396fea74b480"
+      "enSha256": "fd46f873b7d7bb04722ce4f865de36ecadf1c96f07eef830b3804b76269bbd44",
+      "koSha256": "b3fcec6476de9042859bf43884d00998debcb657d77f4d280d8a2da308f087ce"
     },
     "docs/en/design/context-versions.md": {
       "ko": "docs/ko/design/context-versions.md",
@@ -108,8 +108,8 @@
     },
     "docs/en/screens.md": {
       "ko": "docs/ko/screens.md",
-      "enSha256": "77e5b013e4febca89cb961e4d4016102740b1f9277275a92cc4664b51455e1d6",
-      "koSha256": "b0e89423a76219120db4f47b74d3a0107dc16783cb441e47555f21b4826745b7"
+      "enSha256": "ec874caa7d02824e789fa69be84d7006da3975faf11b757aa2fccb44e660af3e",
+      "koSha256": "036e7b03b9b3531d4c2ac663e156ebe24d9510e2b1e90769aae0d5c99babbd7e"
     },
     "docs/en/security.md": {
       "ko": "docs/ko/security.md",
@@ -128,13 +128,13 @@
     },
     "docs/en/version-control.md": {
       "ko": "docs/ko/version-control.md",
-      "enSha256": "3d285ea2459156288e0780008787effed74347b0c6b2807cef840b880f3d7f6d",
-      "koSha256": "63474a6fff48ac7eb74508997e329122cb94f26f7c93cebbf08fb3325cb02d7b"
+      "enSha256": "37a4da130ac0e227910493f5fc617af11e3a4f8623dde0ea6fbbe5f8c022c319",
+      "koSha256": "9f5bf3e1c63ec1bafd12b49e80fa8c59d42421a28ff40a98c8381656aacc4038"
     },
     "scripts/docs-shots/README.md": {
       "ko": "scripts/docs-shots/README.ko.md",
-      "enSha256": "542b6c442ac9522419d4510c0a7fdf167f3214e1767f616912e5f82506c058de",
-      "koSha256": "590400e266a5bef1db2e0892e248629d500994b97e61e1d47969e8a2e5a6d25a"
+      "enSha256": "8f4bc0bf01cbed2ebbad79804684fd5a36e481d6c7647e81e21443da25f1e206",
+      "koSha256": "72ca9accf74ea1a35c44e57050c9724c1ec61c7e44dab394feceaf6a4665566f"
     }
   }
 }

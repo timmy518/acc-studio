@@ -4,6 +4,19 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.2.1 — 2026-12-10
+
+### Fixed
+
+- **Asking a model to pass the user's instruction to another model left a note instead.** When the user tells a model "tell that model (or that window) …", the model sends it with `send_to_conversation` and `as_user_instruction=true`. In that case the server did not look at whether the receiving model was working: to another model of the same conversation it answered "not working right now" even while that model worked, and to another conversation it started a separate new turn beside the running one. A model that was refused left a note (`leave_note`) instead. Now, if the receiving model is working, the instruction goes straight into its turn as `[사용자 지시 #번호]` ("user instruction #number"); the model follows it as the user's own and acknowledges it with `reply`. If the model is idle, the instruction starts its turn (also for another model of the same conversation).
+- **Notes did not reach a model that was working.** A note left with `leave_note` was only written to the record and never put into the receiving model's running turn. Its next turn received only the record after that model's last answer, so notes and other models' answers that came while its turn ran were never shown to it. Now a working model gets the note at once as `[알림 · …]` ("note · …"), and the next turn receives the record from the start of the previous turn.
+- The window-tools guidance and the tool descriptions the models get now say: when the user says "tell" or "pass it on", use `send_to_conversation` with `as_user_instruction=true`, not `leave_note`; `leave_note` is only for something to read that needs neither an answer nor an action.
+
+### Docs
+
+- Screenshots no longer carry red numbered circles or outlines (the owner's rule). The README's first picture and the four other numbered pictures of the screens, work record, backup and cluster docs were taken again without numbers, and their numbered legends became bullet lists. The screenshot tool (`scripts/docs-shots/capture.js`) refuses a shot with `marks`, and the rule is in [AGENTS.md](AGENTS.md).
+- The `send_to_conversation`, `leave_note` and `reply` sections of [Window tools](docs/en/agent-tools.md) follow the new behaviour.
+
 ## 1.2.0 — 2026-12-10
 
 ### Added
