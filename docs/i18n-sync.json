@@ -3,8 +3,8 @@
   "pairs": {
     "CHANGELOG.md": {
       "ko": "CHANGELOG.ko.md",
-      "enSha256": "27b132f82aa3bec1c3b2c7c17f5ebdf98b67a875fb90f200dab5c6bdc90dbd70",
-      "koSha256": "f950b81bfab83398fc6d28fdfdc29256e25044e564ad42078745e16b199498b8"
+      "enSha256": "4b1aa0fd6374b9a55f8520a564612109f6c7bd706e6f7a904fb4d9350b249f1a",
+      "koSha256": "bb07fbec2c6d50cab1e31a1fa430d7646ef0079229f93c7573e4ef37f6eec17c"
     },
     "CONTRIBUTING.md": {
       "ko": "CONTRIBUTING.ko.md",
@@ -68,8 +68,8 @@
     },
     "docs/en/features.md": {
       "ko": "docs/ko/features.md",
-      "enSha256": "d27a950ab774301be4752a889321b20e94c88f1ab181eaf4de8423e0410a7ba6",
-      "koSha256": "f67035e3a5ac6a57a70bf3d7362878c3503f381ccab6d48051923e38899e3f21"
+      "enSha256": "bb0ca0bd1b373fa0e42548a62f120aa09d13c36a4bc30646f75fb53512628018",
+      "koSha256": "d0e079cbd068d32846ba2cf725fceb1b71334825755eebe1744438ae1e679aae"
     },
     "docs/en/getting-started.md": {
       "ko": "docs/ko/getting-started.md",
@@ -93,8 +93,8 @@
     },
     "docs/en/operations.md": {
       "ko": "docs/ko/operations.md",
-      "enSha256": "d19fa8080eeea74035d39574cd4ef165aee7470276706c6681f5ec17ae697997",
-      "koSha256": "ad2f6d80c0ccca348504a02333782b7b52f3b93d188e4a49f7dd637103b7d1a7"
+      "enSha256": "19c5c99055e0a6e854613d214cedf9a0107ad5798f60066e27a2a9130bcc38c8",
+      "koSha256": "64b7edbd3b7d65daa120114699b61975a7b881563609f9915b5f069d0982ae2a"
     },
     "docs/en/permissions.md": {
       "ko": "docs/ko/permissions.md",

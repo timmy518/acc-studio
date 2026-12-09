@@ -23,7 +23,8 @@ Changes in ACC Studio that users should know about, by version, newest first. Th
 
 ### Fixed
 
-<!-- filled in after merging the other work branch -->
+- The usage display listed Claude's Fable weekly limit twice, once under its internal name (`seven_day_overage_included`). It now shows once as **Fable · Weekly**, keeping the newer of the two figures. A limit type the code does not know is left out instead of being shown under its internal name.
+- After a server restart, sessions that had been started fresh with a context pack lost the `turn_context` tool, and work-branch sessions lost their mark. Both now survive a restart.
 
 ## 1.1.0 — 2026-12-09
 
