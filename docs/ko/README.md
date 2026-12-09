@@ -1,13 +1,15 @@
 # ACC Studio 상세 문서 (한국어)
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/README.md) | **한국어**
 
-ACC Studio의 상세 문서 17개입니다. 저장소 맨 위 README로 돌아가려면 [한국어 README](../../README.ko.md) 또는 [English README](../../README.md)를 여세요. 문서에 들어간 화면 그림의 목록은 [그림 목록](../images/catalog.md)에 있습니다.
+> 기준: 2026-12-09 · 1.1.0
+
+ACC Studio의 상세 문서 18개입니다. 같은 내용과 구조의 영어판은 [영어판 상세 문서](../en/README.md)에 같은 파일 이름으로 있습니다. 저장소 맨 위 README로 돌아가려면 [한국어 README](../../README.ko.md) 또는 [English README](../../README.md)를 여세요. 문서에 들어간 화면 그림의 목록은 [그림 목록](../images/ko/catalog.md)에 있습니다(그림마다 라이트·다크 한 쌍).
 
 ## 처음이라면 이 순서로 읽으세요
 
 1. [environment.md](environment.md) — 작성자가 실제로 어떻게 쓰는지 먼저 봅니다.
-2. [getting-started.md](getting-started.md) — 설치하고 첫 대화를 보냅니다. 훅 등록과 기본 작업 폴더를 꼭 확인합니다.
+2. [getting-started.md](getting-started.md) — 설치하고 첫 대화를 보냅니다. 훅 등록을 꼭 합니다.
 3. [screens.md](screens.md) — 화면 어디에 무엇이 있는지 봅니다.
 4. [features.md](features.md) — 쓸 수 있는 기능을 훑어봅니다.
 5. [permissions.md](permissions.md) — 권한을 고르기 전에 읽습니다.
@@ -52,7 +54,8 @@ ACC Studio의 상세 문서 17개입니다. 저장소 맨 위 README로 돌아�
 
 ## 그 밖의 문서
 
-- [그림 목록](../images/catalog.md) — 문서에 쓰인 화면 그림과 찍은 방법.
+- [그림 목록](../images/ko/catalog.md) — 문서에 쓰인 화면 그림과 찍은 방법. 영어 화면 그림의 목록은 [영어판 그림 목록](../images/en/catalog.md)에 있습니다.
 - [history.md](history.md) — 개발 연혁 요약. 2026-11-04 첫 문제 정의부터 첫 공개판까지 무엇을 왜 바꿨는지 정리했습니다.
-- 심화 설계 문서: [work-versions.md](../work-versions.md), [context-versions.md](../context-versions.md), [records-by-conversation.md](../records-by-conversation.md).
-- 영어판 상세 문서는 준비 중입니다.
+- 심화 설계 문서: [design/work-versions.md](design/work-versions.md)(작업 버전 시험판), [design/context-versions.md](design/context-versions.md)(턴 컨텍스트), [design/records-by-conversation.md](design/records-by-conversation.md)(대화 단위 작업 기록).
+- 변경 기록 [CHANGELOG.ko.md](../../CHANGELOG.ko.md), 기여·이슈 안내 [CONTRIBUTING.ko.md](../../CONTRIBUTING.ko.md).
+- 영어판 상세 문서: [docs/en](../en/README.md).

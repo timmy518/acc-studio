@@ -1,6 +1,8 @@
 # 다기기 클러스터와 NAS Docker
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/cluster.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 클러스터는 다른 PC나 노트북을 "워커"로 연결해 서버가 그 기기에서 작업을 돌리게 하는 기능입니다. 주된 쓰임은 NAS에서 Docker로 서버를 24시간 돌리고, 실제 모델 실행은 켜져 있는 PC 워커에 맡기는 구성입니다. PC 한 대에서 쓰는 경우에는 필요 없습니다.
 
@@ -48,7 +50,10 @@ PC 한 대로 쓰는 경우 워커를 띄울 이유가 없습니다. 서버는 �
 
 대화창 머리글의 「도구 ▾」 → 「다기기 클러스터 · NAS · 프로젝트」, 또는 주소 `/cluster`로 엽니다. 이 PC에서 열었거나, 다른 기기라도 로그인했고 `WORK_ALLOW_REMOTE=1`(기본값)이면 열립니다. 아래 제목은 화면 글자 그대로입니다.
 
-![/cluster 화면: 워커 한 대가 연결된 상태](../images/cluster-overview.png)
+<p align="center">
+  <img src="../images/ko/light/cluster-overview.png" alt="/cluster 화면: 워커 한 대가 연결된 상태 (라이트)"><br>
+  <img src="../images/ko/dark/cluster-overview.png" alt="/cluster 화면: 워커 한 대가 연결된 상태 (다크)">
+</p>
 
 *왼쪽은 코디네이터 상태·네이티브 엔진·Tailscale 피어, 본문은 워커 연결 명령과 연결된 워커 카드입니다. 호스트 이름과 주소는 시연용 값입니다. 번호 설명은 [화면 안내](screens.md#다기기-클러스터)에 있습니다.*
 
@@ -66,13 +71,19 @@ PC 한 대로 쓰는 경우 워커를 띄울 이유가 없습니다. 서버는 �
   - 그 아래에 워커 카드가 하나씩 나옵니다. "● 호스트 이름 (워커 id)", "OS · Tailscale 주소 · CPU · 여유 RAM · 활성 n/한도(0이면 무제한)", "모델 CLI: … · 도구: …"입니다.
   - 접힌 칸 **다기기 병렬 연산 팬아웃 시험 실행 (토큰 미소모)**: 실행 런타임(Node.js 또는 Python)을 고르고, 한 줄에 스크립트 하나씩 적은 뒤 **연결된 워커에 병렬 분산 실행**을 누르면 줄마다 작업 하나(`compute`)를 만들어 연결된 워커에 나눠 보냅니다. 모델을 부르지 않으므로 구독 사용량이 들지 않습니다. 결과 JSON이 아래 상자에 나오고 "분산 완료: 성공 수/전체 (사용 워커: …)"가 상태 줄에 뜹니다. 온라인 워커가 없으면 오류가 납니다.
 - **GitHub 에이전트 전용 리스트(`AI-Agents`) · 토픽(`agent-managed`)**: 이 서버의 `gh` 로그인으로 GitHub 별표 리스트와 토픽을 관리합니다. 자세한 것은 [projects.md](projects.md)에 있습니다.
-- **실제 프로젝트 등록 · 고유코드(project_id) · GitHub/NAS 연계**: 프로젝트 폴더를 작업 기록과 자동 푸시 대상으로 등록합니다. [projects.md](projects.md)에 있습니다.
-- **기존 프로젝트 정리 분석기 (읽기 전용 미리보기)**: 폴더를 읽기만 해서 코드, 분리할 자료, 옛 버전·중복 후보를 분류합니다. [projects.md](projects.md)에 있습니다.
+- **실제 프로젝트 등록 · 고유코드(project_id) · GitHub/NAS 연계**: 프로젝트 폴더를 작업 기록과 자동 푸시 대상으로 등록합니다. 자동 푸시와 공개 저장소 허용은 아래 등록 목록에서 프로젝트마다 켜고, 같은 줄에 마지막 자동 푸시 결과가 나옵니다. [projects.md](projects.md#7-자동-푸시)에 있습니다.
+
+  <p align="center">
+    <img src="../images/ko/light/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공 (라이트)"><br>
+    <img src="../images/ko/dark/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공 (다크)">
+  </p>
+
+- **기존 프로젝트 정리 분석기 (읽기 전용 미리보기)**: 폴더를 읽기만 해서 코드, 분리할 자료, 옛 버전·중복 후보를 분류합니다. 설계는 [design/work-versions.md](design/work-versions.md)에 있습니다.
 - **최근 분산 작업 이력**: 최근 작업 20건을 "[상태] 이름 · 워커 호스트 · 만든 시각"으로 보여 줍니다. 상태는 `queued`·`assigned`·`running`·`done`·`failed`입니다.
 
 ## 워커 연결하기
 
-워커로 쓸 기기에는 이 저장소 사본과 Node, 그리고 그 기기에서 돌릴 CLI(로그인까지)가 있어야 합니다. 워커는 시작할 때 `claude`·`codex`·`agy`와 `git`·`jj`·`dolt`·`gh`·`python`·`node`·`tailscale`이 PATH에 있는지 찾아 조정 서버에 알립니다. Codex 모델 목록은 그 기기의 `.codex\models_cache.json`에서, Antigravity 모델 목록은 `agy models`로 읽어 보냅니다.
+워커로 쓸 기기에는 이 저장소 사본과 Node.js 24 이상, 그리고 그 기기에서 돌릴 CLI(로그인까지)가 있어야 합니다. 워커는 시작할 때 `claude`·`codex`·`agy`와 `git`·`jj`·`dolt`·`gh`·`python`·`node`·`tailscale`이 PATH에 있는지 찾아 조정 서버에 알립니다. Codex 모델 목록은 그 기기의 `.codex\models_cache.json`에서, Antigravity 모델 목록은 `agy models`로 읽어 보냅니다.
 
 ```powershell
 # 처음 한 번 — 방법 A: 토큰을 직접 줍니다
@@ -112,6 +123,8 @@ npm run worker
 | `<워커 폴더>\worker.pid` | 중복 실행 막기 |
 | `%TEMP%\agentchat-worker-ephemeral\` | 작업 폴더. 저장소를 받아 오는 작업은 이 안에 임시 폴더를 만들고 끝나면 지웁니다 |
 | `AGENTCHAT_WORKER_LOG`로 정한 파일 | 정하면 로그를 이 파일에 덧붙입니다(2MB를 넘으면 비움) |
+
+워커도 서버처럼 시작할 때 API 과금 환경변수(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY` 등)를 지워, 워커가 띄우는 CLI가 구독 대신 API 키로 과금되지 않게 합니다. `AGENTCHAT_ALLOW_API_KEYS=1`이면 그대로 둡니다([operations.md](operations.md#과금-주의)).
 
 워커는 조정 서버가 꺼지거나 네트워크가 끊겨도 끝나지 않고 다시 연결을 시도합니다(1.5초에서 시작해 최대 5초 간격). 조정 서버가 다시 뜨면 자동으로 다시 등록합니다.
 
@@ -215,11 +228,11 @@ sequenceDiagram
 - **NAS 카탈로그**(`NAS_CATALOG_DIR`, 컨테이너에서는 `/data/nas-catalog`): `catalog-registry.json` 파일 하나입니다. 프로젝트 고유코드(`project_id`)마다 이름, GitHub 저장소, 자동 푸시 여부, 기기별 폴더 경로와 자료 경로, 자료 묶음의 버전을 적어 둡니다. 같은 프로젝트가 기기마다 다른 경로에 있어도 고유코드로 이어 주려는 것입니다. 프로젝트 등록 때 갱신됩니다.
 - PC에서 `npm run start:pc`로 띄우고 `AGENTCHAT_NAS_ROOT`를 주면 이 둘을 NAS 쪽(`<NAS>/data/materials`, `<NAS>/data/nas-catalog`)에 둡니다. 이때 PC 서버는 조정 서버로서 NAS와 연결되는 것이 아니라 NAS 폴더를 파일로 쓸 뿐입니다.
 
-**설치 순서 요약.** `deploy/NAS-설치가이드.md`를 코드와 맞춰 고친 순서입니다. 직접 NAS에 설치해 보며 확인하지는 않았습니다.
+**설치 순서 요약.** [deploy/NAS-install-guide.ko.md](../../deploy/NAS-install-guide.ko.md)의 순서를 줄인 것입니다(그 안내는 2026-12-09에 코드와 맞춰 고쳤습니다). 직접 NAS에 설치해 보며 확인하지는 않았습니다.
 
-1. NAS에 저장소를 둡니다. 구성 파일은 저장소의 `deploy/docker-compose.yml`을 그 자리에서 씁니다(가이드는 `docker-compose.yaml`을 다른 폴더에 둔 것처럼 그렸지만 구성 파일의 빌드 경로는 `deploy/` 안에 있을 때 맞습니다).
+1. NAS에 저장소 사본 전체를 둡니다. 구성 파일은 저장소의 `deploy/docker-compose.yml`을 그 자리에서 씁니다(빌드 경로가 `..`라서 `deploy/` 안에 있을 때 맞습니다).
 2. 마스터 키를 먼저 만듭니다. 구성 파일이 키 폴더를 읽기 전용으로 붙이므로 컨테이너가 키를 새로 만들 수 없습니다(코드로 본 결과). Node가 있는 곳에서 `node deploy/vault-cli.js init-key --master-key <저장소>/agentchat-secrets/master.key`로 만들 수 있습니다.
-3. Container Manager 등에서 프로젝트를 만들어 빌드하고 시작합니다. 상태가 `healthy`가 되면 `http://<NAS 주소>:47862/`로 열립니다. 가이드가 안내하는 `/versions/studio`는 지금 기본으로 닫혀 있어 404입니다. `/`, `/versions`, `/cluster`, `/backup`을 쓰세요.
+3. Container Manager 등에서 프로젝트를 만들어 빌드하고 시작합니다. 상태가 `healthy`가 되면 `http://<NAS 주소>:47862/`로 열립니다. `/versions`, `/cluster`, `/backup`도 열립니다. `/versions/studio`는 기본으로 닫혀 있어 404입니다.
 4. 컨테이너 터미널에서 `node /app/deploy/vault-cli.js set-password`로 로그인 비밀번호를 정합니다. 처음 정할 때 1회용 복구 코드가 한 번 나옵니다. 상태는 `node /app/deploy/vault-cli.js status`로 봅니다. 로그인 화면의 안내문은 `/app/nas-deploy/vault-cli.js`라고 적혀 있는데, 지금 경로는 `/app/deploy/vault-cli.js`입니다.
 5. 각 PC에서 워커를 연결합니다([워커 연결하기](#워커-연결하기)). PC에서 NAS 공유를 거쳐 금고에서 토큰을 읽으려면 `--vault-state`에 `<공유>\…\data\handoff\state`, `--master-key`에 `<공유>\…\agentchat-secrets\master.key`를 줍니다.
 
@@ -249,7 +262,7 @@ sequenceDiagram
   3. NAS의 단방향 해시 로그인, 비밀번호 변경, 복구 코드
   4. NAS가 다시 시작된 뒤 워커가 다시 붙는지, NAS 공유가 없을 때 로컬 금고로 넘어가는지
   5. 원격 워커 턴의 승인 카드가 Claude·Codex·Antigravity 모두 화면까지 오는지
-- `tests/full-upgrade-test.js`: 실제 워커 두 개를 HTTP로 붙여 `compute` 작업 네 개를 팬아웃해 두 워커가 모두 쓰이는지, 한 워커를 끈 뒤 남은 워커가 작업을 받는지, `/work-git/`으로 실제 `git clone`과 `git push`가 되는지
+- `tests/full-upgrade-test.js`: 실제 워커 두 개를 HTTP로 붙여 `compute` 작업 네 개를 팬아웃해 두 워커가 모두 쓰이는지, 한 워커를 끈 뒤 남은 워커가 작업을 받는지, `/work-git/`으로 실제 `git clone`과 `git push`가 되는지. jj·dolt·python이 설치된 PC에서만 돌고, `npm run test:all`은 셋 중 하나라도 없으면 건너뜁니다.
 - `tests/system-completion-test.js`도 워커를 붙여 시험합니다(세부 항목은 읽지 않았습니다).
 
 이 시험들은 실제 모델 CLI 대신 가짜 실행기를 쓰므로, 실제 CLI가 워커에서 끝까지 도는지는 시험 범위 밖입니다.
@@ -267,7 +280,7 @@ sequenceDiagram
 ## 관련 문서
 
 - [how-it-works.md](how-it-works.md) — 전체 구조와 실행 방식별 차이
-- [projects.md](projects.md) — 프로젝트 등록, GitHub 리스트, 정리 분석기
+- [projects.md](projects.md) — 프로젝트 등록, 자동 푸시, GitHub 리스트
 - [backup.md](backup.md) — 자동 백업(NAS 위치 포함)
 - [security.md](security.md) — 로그인, 외부 접속, 암호 금고
 - [settings-env.md](settings-env.md) — 환경 변수와 실행 인수
@@ -281,7 +294,7 @@ sequenceDiagram
 - `bin/worker.js` — 실행 인수, 토큰 찾는 순서, 설정 파일, PID 잠금, NAS 경로 매핑
 - `bin/option-a.js` — PC + 로컬 디스크 + NAS 구성
 - `src/server/live-view.js` — 클러스터 API 라우트, NAS 조정 서버의 턴 위임(`startJob`), `/cluster`·`/work-git/`·`/work-mount/` 라우트, 모델 목록 대체
-- `deploy/Dockerfile`, `deploy/docker-compose.yml`, `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/NAS-설치가이드.md`
+- `deploy/Dockerfile`, `deploy/docker-compose.yml`, `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/NAS-install-guide.ko.md`
 - `src/studio/vcs/studio-git-http.js`, `src/studio/vcs/studio-dav.js`, `src/studio/vcs/studio-catalog.js`, `src/studio/core/studio-operations.js`
 - `src/auth/secret-vault.js` — 금고와 마스터 키 위치
 - `web/cluster.html`, `web/cluster-ui.js`

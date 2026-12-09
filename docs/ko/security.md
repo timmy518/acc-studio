@@ -1,6 +1,8 @@
 # 로그인·외부 접속·암호 금고
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/security.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 이 PC에서 연 창은 로그인 없이 열리고, 다른 기기는 비밀번호로 로그인해야 합니다. 이 문서는 로그인 쿠키와 실패 잠금, 비밀번호 방식 두 가지와 바꾸는 법, `--lan`과 `--proxy`의 뜻과 주의, 운영 비밀값을 담는 암호 금고, 커밋하면 안 되는 파일과 푸시 전 점검을 다룹니다.
 
@@ -30,9 +32,15 @@
 - **다른 기기:** 로그인 쿠키가 있어야 합니다. 없으면 화면 주소(`/`)는 로그인 화면(`/login`)으로 넘어가고, API는 401을 돌려줍니다.
 - 서버가 `--lan` 없이 `127.0.0.1`에서만 들으면 다른 기기는 아예 접속할 수 없습니다.
 
-![비밀번호 파일 방식의 로그인 화면](../images/login.png)
+<p align="center">
+  <img src="../images/ko/light/login.png" alt="비밀번호 파일 방식의 로그인 화면 (라이트)" width="49%">
+  <img src="../images/ko/dark/login.png" alt="비밀번호 파일 방식의 로그인 화면 (다크)" width="49%">
+</p>
 
-![해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다](../images/login-hash.png)
+<p align="center">
+  <img src="../images/ko/light/login-hash.png" alt="해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다 (라이트)" width="49%">
+  <img src="../images/ko/dark/login-hash.png" alt="해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다 (다크)" width="49%">
+</p>
 
 ## 로그인 쿠키
 
@@ -74,7 +82,10 @@
 - 기기마다 따로 보고 끊는 목록은 없습니다. 로그인된 기기의 **수**만 보이고, 끊을 때는 한꺼번에 끊습니다.
 - 다른 기기에서는 「도구 ▾」 아래쪽 「⎋ 로그아웃」으로 그 기기만 로그아웃합니다. 이 PC의 창에는 이 버튼이 없습니다.
 
-![해시 방식의 「🔑 접속」 패널: 로그인된 기기 수, 「다른 기기 모두 로그아웃」, 비밀번호 변경, 복구 코드 발급](../images/chat-panel-access-hash.png)
+<p align="center">
+  <img src="../images/ko/light/chat-panel-access-hash.png" alt="해시 방식의 「🔑 접속」 패널: 로그인된 기기 수, 「다른 기기 모두 로그아웃」, 비밀번호 변경, 복구 코드 발급 (라이트)" width="49%">
+  <img src="../images/ko/dark/chat-panel-access-hash.png" alt="해시 방식의 「🔑 접속」 패널: 로그인된 기기 수, 「다른 기기 모두 로그아웃」, 비밀번호 변경, 복구 코드 발급 (다크)" width="49%">
+</p>
 
 ## 비밀번호 방식 두 가지
 
@@ -220,11 +231,11 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 |---|---|
 | 비밀번호·세션·키 | `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `master.key`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`, `.env`, `.env.*` |
 | 설정 | `backup-settings.json`, `option-a.local.json`, `worker-models-cache.json`, `*.local.*`, `*.private.*`, `*-local.json` |
-| 기록·데이터 | `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`, `*.agbackup` |
+| 기록·데이터 | `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`, `*.agbackup`, `backups/`, `deploy/data/`, `deploy/backups/` |
 | 개인 운영 파일 | `README.local.md`, `통합대화창 열기(외부망).cmd` |
 | 그 밖 | `node_modules/`, `.DS_Store`, `Thumbs.db` |
 
-**빠져 있는 것:** `npm start`의 기본 백업 위치 `<프로그램 폴더>\backups\`는 `.gitignore`에 없습니다. 그 안의 백업 시점 파일(`*.agbackup`)은 걸러지지만, 조각 묶음(`agentchat-backup\store\` 아래 `pack-*.agpack`, `pack-*.keys`, `store.json`)은 걸러지지 않습니다. 작업 기록 DB의 파일 내용이 들어 있으므로 `git add -A`나 `git add .`을 쓰기 전에 확인합니다. NAS Docker 구성의 `deploy/data/`, `deploy/backups/`도 `.gitignore`의 `nas-deploy/…` 항목과 이름이 달라 걸러지지 않습니다.
+**백업 폴더:** `npm start`의 기본 백업 위치 `<프로그램 폴더>\backups\`는 `.gitignore`의 `backups/`로 통째로 걸러집니다. 백업 시점 파일(`*.agbackup`)뿐 아니라 조각 묶음(`agentchat-backup\store\` 아래 `pack-*.agpack`, `pack-*.keys`, `store.json`)도 함께 빠집니다. NAS Docker 구성의 `deploy/data/`, `deploy/backups/`도 걸러집니다. 조각 묶음에는 작업 기록 DB의 파일 내용이 들어 있으므로, 백업 위치를 프로그램 폴더 안의 다른 곳으로 바꿨다면 `git add -A`나 `git add .`을 쓰기 전에 확인합니다.
 
 ## 푸시 전 점검
 
@@ -237,18 +248,20 @@ npm run check
 `privacy-check.js`가 하는 일:
 
 - git이 커밋에 넣을 수 있는 파일(추적 중인 파일과 `.gitignore`에 걸리지 않은 새 파일)을 모두 읽습니다. 이진 파일과 자기 자신은 건너뜁니다.
-- 다음을 찾습니다: 개인 키(PEM), AWS 접근 키, GitHub 토큰, OpenAI·Anthropic 키(`sk-…`), Google API 키, Slack 토큰, Tailscale 키, DDNS 호스트 이름(`synology.me`, `myqnapcloud.com`, `duckdns.org`, `iptime.org`, `ddns.net`), 사설 IP(`192.168.*`, `10.*`, `172.16~31.*`), Tailscale IP(`100.64~127.*`), 개인 이메일, Windows 사용자 경로(`<드라이브>:\Users\<이름>`).
-- 예외: AI 공동 작성자 주소(`noreply@anthropic.com`, `codex@openai.com`, `gemini@google.com`)와 `tests/` 안의 정해진 시험용 가짜 값.
+- 다음을 찾습니다.
+  - 비밀값(`privacy-check.js` 안의 무늬 7개): 개인 키(PEM), AWS 접근 키, GitHub 토큰, OpenAI·Anthropic 키(`sk-…`), Google API 키, Slack 토큰, Tailscale 키. Stripe 토큰은 이 점검에 없습니다.
+  - 개인정보와 네트워크 주소(공개 푸시 검사와 같은 규칙, `src/studio/vcs/public-scan.js`): 이메일 주소, 사람 이름이 든 Windows 사용자 경로(`<드라이브>:\Users\<이름>`, Git Bash의 `/c/Users/<이름>`. `USER`·`Public`·`Administrator` 같은 일반 계정 이름과 `%USERNAME%` 같은 자리표시는 뺌), IP(사설망·Tailscale/CGNAT·공인 IPv4, 전역·사설 IPv6. 문서용 예시 대역과 공용 DNS는 뺌), DDNS·원격 접속 주소(Synology·QNAP·ipTIME·ASUS·DuckDNS·No-IP·`ts.net`·ngrok·Cloudflare 임시 터널 등).
+- 예외: AI 공동 작성자 주소(`noreply@anthropic.com`, `codex@openai.com`, `gemini@google.com`), `@github.com` 주소, 서비스 주소(`noreply@`·`git@`로 시작하는 주소, `users.noreply.github.com`, `localhost`·`local`, 예시 도메인), `tests/` 안의 `@local` 주소와 정해진 시험용 가짜 값.
 - 찾으면 `FAIL`과 함께 종류·파일·줄을 출력하고 종료 코드 1로 끝납니다. 없으면 `PASS`.
 
-이 점검은 정해진 무늬만 찾습니다. 사람 이름, 한글 경로의 사용자 폴더 이름, 프로젝트 이름 같은 것은 찾지 못합니다. 예를 들어 미리 넣는 프로젝트 목록(`src/projects/project-registry.js`)에는 작성자 PC의 경로가 들어 있는데, 위 사용자 경로 무늬에 걸리는지는 경로마다 다릅니다. 공개하기 전에는 사람이 한 번 더 봅니다.
+이 점검은 정해진 무늬만 찾습니다. 사람 이름, 사용자 폴더 아래의 폴더 이름(실명이 든 프로젝트 폴더 등), 프로젝트 이름 같은 것은 찾지 못합니다. 패턴으로 알 수 없는 것(실명, 집 도메인 등)은 공개 저장소로 자동 푸시할 때 프로젝트의 금지어로 막을 수 있습니다([projects.md](projects.md#78-푸시-전-비밀값-검사)). 공개하기 전에는 사람이 한 번 더 봅니다.
 
 ## 화면 문구와 실제가 다른 곳
 
 | 곳 | 화면 문구 | 실제 |
 |---|---|---|
 | 로그인 화면(해시 방식), 「🔑 접속」 패널(해시 방식) | 복구 코드도 잃으면 "Synology DSM Container Manager 터미널에서 `node /app/nas-deploy/vault-cli.js set-password`" | 파일은 `deploy/vault-cli.js`로 옮겨졌습니다. 컨테이너 안 경로는 `/app/deploy/vault-cli.js`, PC에서는 `node deploy/vault-cli.js set-password --state "<상태 폴더>"`입니다. 또 이 안내는 PC 서버에서도 NAS 컨테이너만 가리킵니다 |
-| 로그인 화면(비밀번호 파일 방식) | 비밀번호 칸 안내 "비밀번호 (MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt)" | "MCP 폴더"는 작성자의 프로그램 폴더 이름입니다. 실제로는 `<프로그램 폴더>\접속용 비밀번호\비밀번호.txt`(또는 `LIVE_VIEW_TOKEN_DIR`) |
+| 로그인 화면(비밀번호 파일 방식) | 비밀번호 칸 아래 안내 "비밀번호: MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt 첫 줄" | "MCP 폴더"는 작성자의 프로그램 폴더 이름입니다. 실제로는 `<프로그램 폴더>\접속용 비밀번호\비밀번호.txt`(또는 `LIVE_VIEW_TOKEN_DIR`) |
 | 「서버 다시 시작」 거절 문구 | "시작 프로그램의 「통합대화창 자동실행.vbs」로 루프를 먼저 띄운 뒤…" | 이 파일은 작성자 PC에만 있고 저장소에 없습니다([operations.md](operations.md#루프가-없을-때)) |
 | 옛 README 6장 | 5회 실패 시 15분 잠금 | 15분 안에 10회 실패 시 15분 잠금 |
 | 옛 README 6장 | 금고 명령 `node nas-deploy/vault-cli.js` | `node deploy/vault-cli.js` |
@@ -274,4 +287,4 @@ npm run check
 - `bin/option-a.js` — PC 실행기의 해시 방식 선택
 - `src/backup/backup-incremental.js` — 백업 폴더 구조
 - `web/chat.html` — 「🔑 접속」 패널, 「⎋ 로그아웃」
-- `.gitignore`, `scripts/privacy-check.js`
+- `.gitignore`, `scripts/privacy-check.js`, `src/studio/vcs/public-scan.js`

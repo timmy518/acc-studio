@@ -1,8 +1,10 @@
 # 설치와 초기 설정
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/getting-started.md) | **한국어**
 
-이 문서를 처음부터 따라 하면 프로그램을 받아 첫 대화를 보내고 작업 기록을 보는 데까지 갑니다. 처음 쓰는 사람이 직접 손봐야 하는 부분(기본 작업 폴더, 미리 들어 있는 작성자의 프로젝트 목록, 훅 등록)도 숨기지 않고 적습니다. 실행 방식 네 가지의 차이와 다른 기기에서 접속하는 방법, 업데이트와 삭제도 다룹니다.
+> 기준: 2026-12-09 · 1.1.0
+
+이 문서를 처음부터 따라 하면 프로그램을 받아 첫 대화를 보내고 작업 기록을 보는 데까지 갑니다. 처음 쓰는 사람이 직접 손봐야 하는 부분(훅 등록)과 필요하면 바꾸는 것(기본 작업 폴더, 프로젝트 목록 미리 넣기)도 숨기지 않고 적습니다. 실행 방식 네 가지의 차이와 다른 기기에서 접속하는 방법, 업데이트와 삭제도 다룹니다.
 
 ## 목차
 
@@ -27,7 +29,7 @@
 
 ### Node.js
 
-- **Node.js 24와 npm**이 필요합니다. 서버는 Node에 들어 있는 `node:sqlite`를 씁니다. 작성자는 v24.21.0을 쓰고, NAS용 Docker 이미지도 `node:24`입니다. 더 낮은 버전에서 돌아가는지는 확인하지 못했습니다. `package.json`에 버전 제한은 적혀 있지 않습니다.
+- **Node.js 24와 npm**이 필요합니다. 서버는 Node에 들어 있는 `node:sqlite`를 씁니다. 작성자는 v24.21.0을 쓰고, NAS용 Docker 이미지도 `node:24`입니다. 시험한 것은 24뿐이라 더 낮은 버전은 막아 두었습니다. Node 24보다 낮으면 서버와 `bin/` 아래 실행 파일이 필요한 버전을 알려 주고 바로 끝납니다(종료 코드 1). `package.json`의 `engines`에도 `"node": ">=24"`로 적혀 있어, 낮은 버전으로 `npm ci`를 하면 npm이 경고합니다.
 - 확인: `node --version`
 
 ### 모델 CLI (하나 이상)
@@ -52,7 +54,7 @@
 
 위치에서 찾지 못하면 일부 기능이 꺼집니다. 코드는 실제 파일이 있는지로 "이 PC에 그 CLI가 있다"를 판단합니다. 예를 들어 Claude 한도 읽기·모델 이름 읽기·자동 업데이트는 `CLAUDE_BIN` 파일이 있어야 돌고, Codex·Antigravity는 파일이 없으면 위임 대상에서 빠집니다. Antigravity는 사용량 패널의 한도 표시, 「…에게 검토시키기」 버튼, 「여러 모델」 목록에서도 빠집니다(입력줄의 「Antigravity」 버튼 자체는 남습니다). 다른 곳에 설치했다면 세 환경변수에 실행 파일의 전체 경로를 넣고 서버를 띄웁니다. 서버가 실제로 쓰는 경로는 시작할 때 콘솔에 `claude: …`, `codex: …`, `antigravity: …`로 찍힙니다.
 
-**API 키를 지워 두십시오.** 기본 실행(`npm start`)은 환경변수를 그대로 CLI에 넘깁니다. `ANTHROPIC_API_KEY` 같은 키가 설정돼 있으면 CLI가 구독 대신 키로 과금할 수 있습니다. 자세한 것은 [operations.md](operations.md#과금-주의)에 있습니다.
+**API 키 환경변수는 서버가 지웁니다.** `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CODEX_API_KEY` 같은 변수가 있으면 CLI가 구독 대신 키로 과금할 수 있습니다. 그래서 서버는 시작할 때 이런 API 과금 환경변수 16개를 자기 환경에서 지우고, 지운 이름을 콘솔에 한 줄로 적습니다(값은 적지 않습니다). 서버가 띄우는 CLI는 이 변수를 물려받지 않습니다. 일부러 키로 쓰려면 `AGENTCHAT_ALLOW_API_KEYS=1`을 주고 띄웁니다. 다만 CLI에 API 키로 로그인해 두었다면 서버가 막지 못하니, 위 표의 명령(`codex login status` 등)으로 각 CLI가 구독 계정으로 로그인돼 있는지 확인하세요. 지우는 변수 목록은 [settings-env.md](settings-env.md#5-4-모델-cli)에, 자세한 것은 [operations.md](operations.md#과금-주의)에 있습니다.
 
 ### 선택 도구
 
@@ -86,7 +88,7 @@ npm start
 ```
 
 - `npm start`는 `node bin/server.js`이고, 이 파일은 `src/server/live-view.js`를 그대로 실행합니다.
-- 포트를 주지 않으면 **47862**를 씁니다. 예전 README와 `live-view.js` 맨 위 주석은 47831이라고 적혀 있지만, 코드의 실제 기본값은 47862입니다. 포트를 바꾸려면 `npm start -- 47831`처럼 숫자를 붙이거나 환경변수 `PORT`를 씁니다.
+- 포트를 주지 않으면 **47862**를 씁니다. 포트를 바꾸려면 `npm start -- 47831`처럼 숫자를 붙이거나 환경변수 `PORT`를 씁니다.
 - 실행 인수가 없으면 `127.0.0.1`에서만 듣습니다. 이 PC의 브라우저만 열 수 있습니다.
 
 정상으로 뜨면 콘솔에 다음 같은 줄이 나옵니다.
@@ -115,20 +117,20 @@ antigravity: … (ACP)
 
 ## 처음 쓰는 사람이 직접 손봐야 하는 것
 
-코드에는 작성자 환경에 맞춘 값이 몇 군데 남아 있습니다. 첫 실행 뒤 아래 세 가지를 확인합니다.
+꼭 해야 하는 것은 3번 훅 등록 하나입니다. 1번과 2번은 기본값으로도 막히지 않으니 필요할 때만 손봅니다.
 
 ### 1. 처음 열 때의 작업 폴더
 
-- 정해지는 순서: ⚙ 설정의 「창을 처음 열었을 때」 → 「작업 폴더」에 넣은 폴더(있을 때) → 환경변수 `AGENTS_DEFAULT_CWD` → 코드의 기본값 `%USERPROFILE%\Desktop\클로드 프로젝트`.
-- 코드의 기본값은 작성자가 쓰는 바탕 화면 폴더입니다. 이 폴더가 없으면 입력창 아래 📁 칸에 이 경로가 들어간 채로 열리고, 그대로 보내면 「폴더가 없습니다: …」로 거절됩니다.
-- 바꾸는 곳: 화면 오른쪽 위 ⚙ → 「창을 처음 열었을 때」 → 「작업 폴더」에 쓰려는 폴더의 절대 경로를 넣습니다. 바꾸면 바로 서버에 저장되고, 없는 폴더는 받지 않습니다. 서버를 띄울 때 `AGENTS_DEFAULT_CWD`를 주어도 됩니다.
-- `npm run start:pc`와 `npm run lab`은 각자 기본 폴더를 만들어 지정하므로 이 문제가 없습니다.
+- 정해지는 순서: ⚙ 설정의 「창을 처음 열었을 때」 → 「작업 폴더」에 넣은 폴더(있을 때) → 환경변수 `AGENTS_DEFAULT_CWD` → 사용자 홈 폴더(`%USERPROFILE%`). 앞의 것이 없는 폴더를 가리키면 건너뛰고 다음 것을 씁니다. 건너뛸 때는 서버 콘솔에 `기본 작업 폴더를 건너뜁니다(폴더가 없음): …`를 한 번 적습니다.
+- 그래서 새로 설치해도 첫 요청이 폴더 때문에 거절되지 않습니다. 실제로 쓰일 폴더는 시작할 때 콘솔의 `기본 폴더:` 줄과 입력창 아래 📁 칸에 나옵니다. 📁 칸에 직접 넣은 폴더가 없으면 보낼 때 「폴더가 없습니다: …」로 거절됩니다(이어 가는 대화는 그 대화가 마지막으로 쓴 폴더가 아직 있으면 그곳에서 대신 실행합니다).
+- 바꾸는 곳: 홈 폴더가 아닌 곳에서 일하려면 화면 오른쪽 위 ⚙ → 「창을 처음 열었을 때」 → 「작업 폴더」에 쓰려는 폴더의 절대 경로를 넣습니다. 바꾸면 바로 서버에 저장되고, 없는 폴더는 받지 않습니다. 서버를 띄울 때 `AGENTS_DEFAULT_CWD`를 주어도 됩니다.
+- `npm run start:pc`와 `npm run lab`은 각자 기본 폴더(`projects\default`, `lab-data\projects\demo`)를 만들어 `AGENTS_DEFAULT_CWD`로 지정합니다.
 
-### 2. 미리 들어 있는 작성자의 프로젝트 목록
+### 2. 프로젝트 목록 미리 넣기 (선택)
 
-- 프로젝트 등록부는 비어 있는 채로 시작합니다. 프로그램 폴더에 `projects.local.json`(git에 올라가지 않는 파일)을 두면 서버가 처음 시작할 때 한 번 그 안의 프로젝트 묶음을 넣습니다(실행 기록 `projects-seed-v1`). 형식은 `src/projects/local-seed.js` 머리 주석에 있고, 폴더를 만들지는 않습니다.
-- 다른 사람의 PC에는 그 폴더가 없으므로 대개 해가 없지만, 「도구 ▾」 → 「🗂 프로젝트」 목록에 그대로 보입니다.
-- 지우는 법: 「🗂 프로젝트」에서 각 묶음의 폴더 줄마다 「빼기」를 눌러 폴더를 모두 뺀 뒤 「삭제」를 누릅니다. 폴더가 남아 있거나 지정된 대화·하위 프로젝트가 있으면 지워지지 않습니다. 다섯 개 중 하나는 다른 묶음의 하위 프로젝트로 들어가 있으므로(목록에 「상위: …」로 표시) 하위 쪽을 먼저 지웁니다. 한 번 넣은 뒤에는 다시 넣지 않습니다.
+- 프로젝트 등록부는 비어 있는 채로 시작합니다. 작성자의 프로젝트 목록은 저장소에 없습니다. 프로젝트 등록은 [projects.md](projects.md)에 있습니다.
+- 내 프로젝트 목록을 미리 넣으려면 프로그램 폴더에 `projects.local.json`(git에 올라가지 않는 파일)을 둡니다. 서버가 처음 시작할 때 한 번 그 안의 프로젝트 묶음을 넣고(실행 기록 `projects-seed-v1`), 대화 지정(`userAssign`, `nameAssign`)은 처음 한 번 하는 기록 정정 때 적용합니다. 이 한 번은 파일이 없어도 끝난 것으로 기록되므로, 파일은 서버를 처음 띄우기 전에 두어야 합니다. 형식은 `src/projects/local-seed.js` 머리 주석에 있고, 폴더를 만들지는 않습니다. 다른 위치의 파일을 쓰려면 환경변수 `AGENTCHAT_PROJECTS_SEED`에 경로를 넣습니다.
+- 지우는 법: 「도구 ▾」 → 「🗂 프로젝트」에서 각 묶음의 폴더 줄마다 「빼기」를 눌러 폴더를 모두 뺀 뒤 「삭제」를 누릅니다. 폴더가 남아 있거나 지정된 대화·하위 프로젝트가 있으면 지워지지 않습니다. 하위 프로젝트(목록에 「상위: …」로 표시)가 있으면 하위 쪽을 먼저 지웁니다. 한 번 넣은 묶음은 지워도 다시 넣지 않습니다.
 
 ### 3. 훅 등록
 
@@ -226,7 +228,10 @@ antigravity: … (ACP)
 
 ## 첫 대화 보내기
 
-![대화를 고르지 않은 대화창(「＋ 새 대화」를 누른 상태)](../images/chat-new.png)
+<p align="center">
+  <img src="../images/ko/light/chat-new.png" alt="대화를 고르지 않은 대화창(「＋ 새 대화」를 누른 상태) (라이트)"><br>
+  <img src="../images/ko/dark/chat-new.png" alt="대화를 고르지 않은 대화창(「＋ 새 대화」를 누른 상태) (다크)">
+</p>
 
 *아래 입력줄에 모델 버튼, 모델·강도·권한 선택, 📁 작업 폴더 칸, 「보내기」가 있습니다.*
 
@@ -258,10 +263,12 @@ antigravity: … (ACP)
 
 각각의 특징은 다음과 같습니다.
 
-- **`npm start`** — 환경변수를 손대지 않고 서버를 띄웁니다. 실행 인수를 붙일 수 있습니다: `npm start -- 47831 --lan --proxy`.
-- **`npm run start:pc`** — 데이터 폴더와 기본 프로젝트 폴더(`projects\default`)를 만들고, `AGENTCHAT_NAS_ROOT`가 가리키는 폴더가 있으면 자료 보관소·NAS 카탈로그·추가 백업 위치를 그쪽에 둡니다. 서버를 띄우기 전에 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`를 지웁니다. 상태 폴더에 해시 방식 비밀번호(`login-auth.json`)가 있으면 해시 방식으로 켭니다. **항상 `--proxy`를 붙이므로** 앞에 프록시가 없으면 주의가 필요합니다([security.md](security.md#--lan과---proxy)).
-- **`npm run lab`** — 프로그램 폴더 안의 `lab-data\`에 따로 기록하고, 이 PC의 Claude·Codex 세션 파일을 가져오지 않습니다(`WORK_ISOLATE_IMPORTS=1`). 포트는 47862로 고정되어 바꿀 수 없습니다. API 키 환경변수를 지웁니다. 모든 폴더에서 작업 기록을 남깁니다.
-- **`npm run worker`** — 화면이 없습니다. 처음 한 번 `npm run worker -- --coordinator http://<NAS 주소>:47862 --token <클러스터 토큰>`처럼 조정 서버 주소와 토큰(또는 `--vault-state`, `--master-key`)을 주면 설정을 저장하고, 다음부터는 `npm run worker`만으로 붙습니다. 파일 안 사용법 주석과 일부 오류 문구는 아직 옛 이름 `node start-worker.js`로 적혀 있습니다. 자세한 것은 [cluster.md](cluster.md)에 있습니다.
+- **`npm start`** — 서버를 띄웁니다. 실행 인수를 붙일 수 있습니다: `npm start -- 47831 --lan --proxy`.
+- **`npm run start:pc`** — 데이터 폴더와 기본 프로젝트 폴더(`projects\default`)를 만들고, `AGENTCHAT_NAS_ROOT`가 가리키는 폴더가 있으면 자료 보관소·NAS 카탈로그·추가 백업 위치를 그쪽에 둡니다. 상태 폴더에 해시 방식 비밀번호(`login-auth.json`)가 있으면 해시 방식으로 켭니다. **항상 `--proxy`를 붙이므로** 앞에 프록시가 없으면 주의가 필요합니다([security.md](security.md#--lan과---proxy)).
+- **`npm run lab`** — 프로그램 폴더 안의 `lab-data\`에 따로 기록하고, 이 PC의 Claude·Codex 세션 파일을 가져오지 않습니다(`WORK_ISOLATE_IMPORTS=1`). 포트는 47862로 고정되어 바꿀 수 없습니다. 모든 폴더에서 작업 기록을 남깁니다.
+- **`npm run worker`** — 화면이 없습니다. 처음 한 번 `npm run worker -- --coordinator http://<NAS 주소>:47862 --token <클러스터 토큰>`처럼 조정 서버 주소와 토큰(또는 `--vault-state`, `--master-key`)을 주면 설정을 저장하고, 다음부터는 `npm run worker`만으로 붙습니다. 자세한 것은 [cluster.md](cluster.md)에 있습니다.
+
+네 방식 모두 시작할 때 Node 버전을 확인하고(24 미만이면 끝냄), API 과금 환경변수를 지웁니다(`AGENTCHAT_ALLOW_API_KEYS=1`이면 둠).
 
 `npm start`, `npm run start:pc`, `npm run lab`은 기본 포트가 모두 47862라 둘 이상을 함께 띄우면 뒤에 띄운 것이 종료 코드 3으로 끝납니다. 함께 쓰려면 `npm start -- <포트>`나 `PORT`로 나눕니다(`lab`은 고정이므로 다른 쪽을 바꿉니다).
 
@@ -320,7 +327,7 @@ NAS 공유 폴더를 PC에 드라이브나 경로로 연결한 뒤, 다음을 NA
 2. 프로그램 폴더에서 `git pull` 후 `npm ci`.
 3. 서버를 다시 띄웁니다. 열려 있던 창에는 「⟳ 새 버전 · 새로고침」이 뜹니다. 누르면 쓰던 글과 고른 대화를 그대로 두고 새로고침합니다.
 
-데이터 폴더(`handoff\`, `backups\`, `lab-data\`, `접속용 비밀번호\`)는 `.gitignore`에 들어 있어 `git pull`이 건드리지 않습니다(`backups\`는 예외로 `.gitignore`에 없습니다. [security.md](security.md#커밋하면-안-되는-파일)).
+데이터 폴더(`handoff\`, `backups\`, `lab-data\`, `접속용 비밀번호\`)는 `.gitignore`에 들어 있어 `git pull`이 건드리지 않습니다([security.md](security.md#커밋하면-안-되는-파일)).
 
 ## 지우기
 
@@ -356,7 +363,8 @@ NAS 공유 폴더를 PC에 드라이브나 경로로 연결한 뒤, 다음을 NA
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js` — 실행 방식
 - `src/server/live-view.js` — 덮어쓰기 파일, 포트·주소, 기본 경로, CLI 위치(`CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`), `hasAgentAvailable`, `defaultCwd`, `/api/entries`, 포트 확인(`whenPortFree`), 시작 로그
 - `src/studio/ops/studio-bins.js` — 선택 도구 탐지
-- `src/projects/project-registry.js`, `src/projects/records-migration.js` — 미리 넣는 프로젝트 목록
+- `src/server/launch-guard.js` — Node 버전 확인, API 과금 환경변수 지우기
+- `src/projects/local-seed.js`, `src/projects/project-registry.js`, `src/projects/records-migration.js` — 미리 넣는 프로젝트 목록(`projects.local.json`)
 - `src/versions/work-versions.js` — 기록 대상 폴더(`isTrackedFolder`)
 - `src/backup/backup-incremental.js` — 기본 백업 위치
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js` — 훅

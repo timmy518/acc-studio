@@ -1,6 +1,8 @@
 # 환경변수·실행 인수·설정 파일
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/settings-env.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 화면에 없는 설정을 모았습니다. 서버를 띄우는 명령과 인수, 코드가 읽는 환경변수 전부, 프로그램이 만들고 읽는 설정 파일과 상태 파일의 위치를 적었습니다. 화면에서 바꾸는 설정은 [settings.md](settings.md)에 있습니다.
 
@@ -32,14 +34,18 @@
 | `npm run lab` | `bin/lab.js` | 격리 시험판. `<프로그램 폴더>/lab-data/`만 쓰고, PC의 Claude·Codex 세션 목록을 가져오지 않습니다. 포트 47862 고정, 이 PC에서만 접속 |
 | `npm run worker` | `bin/worker.js` | 다른 PC를 NAS 코디네이터의 원격 워커로 붙입니다([cluster.md](cluster.md)) |
 | `npm run backup -- <명령>` | `bin/backup.js` → `src/backup/backup-state.js` | 수동 백업 만들기·검증·복원(4-1절) |
-| `npm run check` | `scripts/privacy-check.js`, `tests/page/page-test.js` | 푸시 전 비밀값·개인정보 검사와 웹 페이지 구문 검사. 모델을 부르지 않습니다 |
-| `npm test` | `node --test tests/…` | 핵심 시험 묶음. 임시 폴더에서 돌고 모델을 부르지 않습니다 |
+| `npm run check` | `scripts/privacy-check.js`, `tests/page/page-test.js`, `scripts/docs/check.js` | 푸시 전 비밀값·개인정보 검사, 웹 페이지 구문 검사와 문서 짝 검사. 모델을 부르지 않습니다 |
+| `npm test` | `node --test tests/…` | 핵심 시험 17개 파일. 임시 폴더에서 돌고 모델을 부르지 않습니다(약 30초) |
+| `npm run test:all` | `scripts/run-all-tests.js` | 모든 시험을 하나씩 차례로 돌립니다(약 7분). 인수로 일부만 고릅니다(예: `npm run test:all -- window`, 목록은 `-- --list`) |
+| `npm run docs:check` | `scripts/docs/check.js` | 한국어판·영어판 문서의 짝, 구조, 링크, 그림을 검사합니다 |
+| `npm run docs:stamp` | `scripts/docs/check.js --stamp` | 문서 짝마다 두 파일의 해시를 `docs/i18n-sync.json`에 기록합니다 |
+| `npm run docs:embed` | `scripts/docs/embed.js` | 문서의 그림 줄을 라이트·다크 한 쌍 블록으로 바꿉니다 |
 | (스크립트 없음) `node bin/ops-health.js` | `src/studio/ops/studio-ops-health.js` | 작업 기록 저장소의 쓰이지 않는 객체 정리(4-2절) |
 | (스크립트 없음) `node bin/gateway.js <spec.json>` | `src/studio/ops/studio-gateway.js` | 에이전트 작업공간용 외부 작업자 게이트웨이. `lab-data`만 대상으로 하며, spec 파일의 `port`(기본 47863)와 `host`(기본 127.0.0.1)로 엽니다. 시험용입니다 |
 | (스크립트 없음) `node deploy/start-nas.js` | NAS Docker 이미지의 시작 명령 | NAS 코디네이터 실행(3장, [cluster.md](cluster.md)) |
 | (스크립트 없음) `node deploy/vault-cli.js` | 암호 금고·로그인 비밀번호 관리(4-3절) | |
 
-**포트에 주의하세요.** 예전 README는 `47831`을 기본처럼 적었지만, 인수 없이 `npm start`를 실행하면 코드 기본값 `47862`로 뜹니다. 47831로 쓰려면 `npm start -- 47831`처럼 포트를 넘깁니다. `npm run start:pc`와 `npm run lab`도 기본 47862라서, 둘을 함께 띄우려면 `start:pc` 쪽에 `PORT`를 다른 값으로 줘야 합니다(`lab`은 포트를 바꿀 수 없습니다).
+**포트에 주의하세요.** 인수 없이 `npm start`를 실행하면 `47862`로 뜹니다. 47831로 쓰려면 `npm start -- 47831`처럼 포트를 넘깁니다. `npm run start:pc`와 `npm run lab`도 기본 47862라서, 둘을 함께 띄우려면 `start:pc` 쪽에 `PORT`를 다른 값으로 줘야 합니다(`lab`은 포트를 바꿀 수 없습니다).
 
 ## 2. 서버 실행 인수
 
@@ -66,7 +72,7 @@
 | 작업 기록 작업공간 | `<상태 폴더>/projects` | `<데이터 루트>/projects` (강제) | 같음 (강제) | 같음 (강제) |
 | 자료 보관 폴더 | 없음 | NAS가 있으면 `<NAS 루트>/data/materials`, 없으면 `<데이터 루트>/materials` | `<데이터 루트>/materials` | `<데이터 루트>/materials` |
 | NAS 카탈로그 | `<상태 폴더>/nas-catalog` | NAS가 있으면 `<NAS 루트>/data/nas-catalog`, 없으면 `<데이터 루트>/nas-catalog` | 기본 | `<데이터 루트>/nas-catalog` |
-| 기본 작업 폴더 | `%USERPROFILE%\Desktop\클로드 프로젝트` | `<데이터 루트>/projects/default` | `<데이터 루트>/projects/demo` (예제 파일 포함) | `<데이터 루트>/projects` 안의 첫 폴더 |
+| 기본 작업 폴더 | 사용자 홈 폴더 | `<데이터 루트>/projects/default` | `<데이터 루트>/projects/demo` (예제 파일 포함) | `<데이터 루트>/projects` 안의 첫 폴더 |
 | 접속 비밀번호 폴더 | `<프로그램 폴더>/접속용 비밀번호` | `<데이터 루트>/access` | `<데이터 루트>/access` | `<데이터 루트>/access` |
 | 포트 | 인수 > `PORT` > 47862 | `PORT` > 47862 | 47862 (고정) | `PORT` > 47862 |
 | 받는 주소 | 127.0.0.1 | `--lan` (강제) | 127.0.0.1 (강제) | `--lan` (강제) |
@@ -78,7 +84,7 @@
 | 자동 백업 처음 설정 | 이 PC 기본 위치 | 이 PC 기본 위치 + NAS가 있으면 `<NAS 루트>/backups`(또는 `AGENTCHAT_NAS_BACKUP_DIR`)를 추가 위치로, 암호화 끔 | 이 PC 기본 위치 | `/backups`(또는 `NAS_DEFAULT_BACKUP_MOUNT`)가 있으면 그곳을 이 PC 위치로, 암호화 끔 |
 | 등록한 폴더만 기록(`WORK_TRACK_ONLY`) | 켬 | 꺼짐(작업공간 경로를 정하므로) | 꺼짐 | 꺼짐 |
 
-- 실행 방식이 지우는 환경변수: `start:pc`는 `AGENT_CHAT_JOB`, `AGENT_CHAT_PORT`, `LIVE_VIEW_TOKEN`, `AGENTS_HANDOFF_SKIP`, `CLUSTER_ROLE`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`를 지웁니다. `lab`은 `CLUSTER_ROLE` 대신 `AGENT_CHAT_LOOP_PID`, `LIVE_VIEW_PROXY`를 지웁니다. API 키를 지우는 것은 CLI가 API 과금 대신 구독 로그인으로 돌게 하려는 것입니다. `npm start`는 아무것도 지우지 않습니다.
+- 실행 방식이 지우는 환경변수: `start:pc`는 `AGENT_CHAT_JOB`, `AGENT_CHAT_PORT`, `LIVE_VIEW_TOKEN`, `AGENTS_HANDOFF_SKIP`, `CLUSTER_ROLE`를 지웁니다. `lab`은 `CLUSTER_ROLE` 대신 `AGENT_CHAT_LOOP_PID`, `LIVE_VIEW_PROXY`를 지웁니다. API 과금 환경변수는 실행 방식과 상관없이 서버가 시작할 때 지웁니다(5-4절, `AGENTCHAT_ALLOW_API_KEYS=1`이면 둠).
 - `start:pc`는 NAS에 이미 해시 로그인 파일(`<NAS 루트>/data/handoff/state/login-auth.json`)이 있고 이 PC에 없으면 한 번 복사해 옵니다.
 - NAS 실행은 클러스터 토큰을 `CLUSTER_TOKEN` → 금고 → 새로 만들기 순으로 정해 금고에 넣습니다. 로그인 비밀번호가 없으면 `LIVE_VIEW_TOKEN`(6자 이상)을 처음 비밀번호로 해시해 저장하고, 그것도 없으면 무작위 값으로 정한 뒤 `vault-cli.js set-password`로 바꾸라고 안내합니다. 이어서 `LIVE_VIEW_TOKEN`을 지웁니다.
 
@@ -131,7 +137,7 @@
 
 ### 4-5. 개인정보 검사 (`node scripts/privacy-check.js [폴더]`)
 
-인수로 준 폴더(없으면 저장소 루트)에서 커밋하면 안 되는 비밀값·개인정보 형태를 찾습니다. 검사 규칙은 코드에 고정되어 있습니다.
+인수로 준 폴더(없으면 저장소 루트)에서 커밋하면 안 되는 비밀값·개인정보 형태를 찾습니다. 비밀값 무늬는 이 파일에, 이메일·사용자 경로·IP·DDNS 규칙은 공개 푸시 검사와 같은 `src/studio/vcs/public-scan.js`에 있습니다.
 
 ## 5. 환경변수: 사용자가 정하는 것
 
@@ -157,7 +163,8 @@
 | `AGENTS_STATE_DIR` | `<기록 폴더>/state` | 상태 폴더. 대화 이름, ⚙ 설정, 로그인, 사용량 등 | 서버, 백업 CLI, 금고 CLI | 없음 |
 | `AGENTS_HANDOFF_DIR` | 훅 파일 옆 `../handoff` | 훅이 기록을 쓰는 중앙 폴더 | 훅(실행기·NAS가 정해 두면 창에서 띄운 CLI의 훅이 물려받음) | 없음 |
 | `AGENTS_HANDOFF_PENDING` | OS 임시 폴더의 `agents-handoff` | 훅이 질문을 잠시 보관하는 폴더 | 훅 | 없음 |
-| `AGENTS_DEFAULT_CWD` | `%USERPROFILE%\Desktop\클로드 프로젝트` | 서버 기본 작업 폴더 | 서버 | ⚙ 「작업 폴더」를 정해 두면 그쪽이 이깁니다 |
+| `AGENTS_DEFAULT_CWD` | 없음(사용자 홈 폴더) | 서버 기본 작업 폴더 | 서버 | ⚙ 「작업 폴더」가 먼저입니다. 가리키는 폴더가 없으면 건너뛰고 홈 폴더를 씁니다 |
+| `AGENTCHAT_PROJECTS_SEED` | `<프로그램 폴더>/projects.local.json` | 처음 시작할 때 한 번 넣을 프로젝트 묶음과 대화 지정 파일(8-1절) | 서버 | 없음 |
 
 ### 5-3. 작업 기록(자체 버전관리)
 
@@ -205,6 +212,14 @@
 | `CODEX_SESSIONS_DIR` | `%USERPROFILE%\.codex\sessions` | 작업 기록 되감기가 읽는 Codex 세션 폴더 | 서버(`studio-rewind.js`) | 없음 |
 | `AGY_PRINT` | 없음 | `1`이면 Antigravity를 ACP 대신 print 모드로 돌립니다. 승인 카드와 창 도구가 없어집니다 | 서버 | 없음 |
 | `AGY_ALLOW_CREDITS` | 없음 | `1`이면 Antigravity의 구독 밖 AI 크레딧 사용을 막지 않습니다. 없으면 크레딧을 끄도록 요청하고, CLI 설정에서 크레딧이 켜져 있으면 턴을 시작하지 않습니다 | 서버, 워커 | 없음 |
+| `AGENTCHAT_ALLOW_API_KEYS` | 없음(지움) | `1`이면 아래 API 과금 환경변수를 지우지 않고 CLI에 그대로 넘깁니다 | 서버, 워커 | 없음 |
+
+- **서버가 지우는 API 과금 환경변수(16개).** CLI가 구독 로그인 대신 API 계정으로 과금하지 않게, 서버는 시작할 때(`option-a.local.json`을 읽은 직후) 다음 변수를 자기 환경에서 지웁니다. 실행 방식(`npm start`, `start:pc`, `lab`, NAS, `live-view.js` 직접 실행)과 상관없고, 워커(`npm run worker`)도 시작할 때 같은 변수를 지웁니다. 지웠으면 콘솔에 `[ACC Studio] CLI가 구독 대신 API로 과금되지 않게 환경변수를 지웠습니다: …`로 이름만 적습니다(값은 적지 않습니다).
+  - OpenAI·Codex: `OPENAI_API_KEY`, `CODEX_API_KEY`
+  - Anthropic·Claude Code: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_AWS_API_KEY`, `ANTHROPIC_FOUNDRY_API_KEY`, `ANTHROPIC_FOUNDRY_AUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`
+  - Claude Code의 클라우드 공급자 전환: `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`, `CLAUDE_CODE_USE_MANTLE`
+  - Google·Gemini: `GEMINI_API_KEY`, `GOOGLE_API_KEY`
+- 구독 로그인 토큰(`CLAUDE_CODE_OAUTH_TOKEN`, `CODEX_ACCESS_TOKEN`)과 `*_BASE_URL`, `AZURE_OPENAI_API_KEY`는 지우지 않습니다. CLI에 API 키로 로그인해 둔 경우(저장된 키, Claude Code 설정의 `apiKeyHelper`나 `env` 블록)도 서버가 막지 못합니다([operations.md](operations.md#과금-주의)).
 
 - `CLAUDE_SESSIONS_DIR`는 두 모듈이 다른 뜻으로 읽습니다. 다른 모델의 질문을 Claude 턴에 넣는 `claude-inbox.js`는 기본 `~/.claude/sessions`, 작업 기록 되감기의 `studio-rewind.js`는 기본 `~/.claude/projects`를 씁니다. 이 변수를 정하면 한쪽은 틀린 폴더를 보게 되므로 정하지 않는 것이 안전합니다.
 - 창의 대화 목록이 읽는 세션 폴더(`~/.claude/projects`, `~/.codex/sessions`)는 위 변수와 상관없이 사용자 홈 기준입니다.
@@ -273,7 +288,7 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 
 | 이름 | 넣는 값 | 받는 쪽 | 뜻 |
 |---|---|---|---|
-| `AGENT_CHAT_PORT` | 서버 포트 | MCP(`agentchat-mcp.js`, `approval-mcp.js`), Antigravity 훅 | 창 서버에 되돌아올 주소. 없으면 MCP는 47831로 가정합니다 |
+| `AGENT_CHAT_PORT` | 서버 포트 | MCP(`agentchat-mcp.js`, `approval-mcp.js`), Antigravity 훅 | 창 서버에 되돌아올 주소. 없으면 MCP는 47862로 가정합니다 |
 | `AGENT_CHAT_JOB` | 턴 id | MCP, Antigravity 훅 | 어느 턴이 부르는지 |
 | `AGENT_CHAT_CONV` | 대화 id | 훅 | 공유 기록에 대화를 적기 위해 |
 | `AGENT_CHAT_PROJECT` | 대화의 프로젝트 id | 훅 | 같은 프로젝트의 기록만 넣기 위해 |
@@ -329,12 +344,13 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | 파일·폴더 | 무엇 | 누가 만드는지 |
 |---|---|---|
 | `option-a.local.json` | 환경변수 기본값(7장) | 사용자 |
+| `projects.local.json` | 내 프로젝트 묶음 시드와 대화 지정(선택, git이 무시). 서버를 처음 띄우기 전에 두어야 읽힙니다. 형식은 `src/projects/local-seed.js` 머리 주석 | 사용자 |
 | `접속용 비밀번호/비밀번호.txt` | 비밀번호 파일 방식의 접속 비밀번호(첫 줄). 고쳐 저장하면 서버가 바로 다시 읽고 다른 기기를 로그아웃시킵니다 | 서버(비밀번호 파일 방식에서 처음 실행할 때 무작위로) |
 | `접속용 비밀번호/읽어주세요.txt` | 위 파일 설명 | 서버 |
 | `handoff/` | 기록 폴더(8-2) | 서버, 훅 |
 | `lab-data/` | `npm run lab`의 모든 데이터 | 실행기 |
 | `nas-data/` | Docker 밖에서 NAS 실행을 돌렸을 때의 데이터 | NAS |
-| `.agentchat-project.json` | 이 저장소를 등록 프로젝트로 연결하는 파일(프로젝트 id, 카탈로그 버전, GitHub 저장소). 자동 푸시가 만듭니다 | 서버 |
+| `.agentchat-project.json` | 이 저장소를 등록 프로젝트로 연결하는 파일(프로젝트 id, 카탈로그 버전, GitHub 저장소). 자동 푸시가 만듭니다(`.gitignore` 대상) | 서버 |
 
 ### 8-2. 기록 폴더
 
@@ -421,7 +437,7 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | `hooks/handoff-project.js` | 위 두 훅이 불러 씁니다 | 함께 복사해야 합니다 |
 
 - **이 저장소에는 훅을 각 CLI에 등록해 주는 설치 스크립트가 없습니다.** 서버도 훅 설정 파일을 만들거나 고치지 않습니다. 각 CLI의 훅 설정에 위 명령을 직접 넣어야 합니다.
-- Antigravity 훅의 설정 위치는 코드 주석에 `~/.gemini/config/hooks.json`으로 적혀 있습니다. Claude Code와 Codex의 훅 설정 파일 위치와 형식은 코드에서 확인하지 못했습니다. 각 CLI의 문서를 따르세요.
+- Antigravity 훅의 설정 위치는 코드 주석에 `~/.gemini/config/hooks.json`으로 적혀 있습니다. Claude Code와 Codex의 훅 설정 파일 위치와 형식은 코드에서 확인하지 못했습니다. 작성자 환경의 등록 예는 [getting-started.md](getting-started.md#훅-등록하기-공유-기록)에 있고, 그 밖에는 각 CLI의 문서를 따르세요.
 - 훅이 기록을 쓰는 폴더는 `AGENTS_HANDOFF_DIR`, 없으면 훅 파일 옆의 `../handoff`(즉 `<프로그램 폴더>/handoff`)입니다. `start:pc`처럼 기록 폴더를 옮긴 실행에서 CLI를 창 밖에서 직접 쓰면, 훅은 환경변수를 물려받지 못해 `<프로그램 폴더>/handoff`에 씁니다.
 - 서버가 창 안에서 띄우는 CLI에는 MCP 서버(`agentchat-mcp.js`, `approval-mcp.js`)를 명령 인수로 붙입니다. 이것은 CLI 설정 파일을 고치지 않습니다([mcp.md](mcp.md)).
 
@@ -430,11 +446,12 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 `.gitignore`가 막는 것은 다음과 같습니다. 이 파일들은 비밀번호, 토큰, 키, 사용자 PC의 경로를 담습니다.
 
 - 비밀값: `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `worker-models-cache.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `backup-settings.json`, `option-a.local.json`, `master.key`, `*.agbackup`, `.env`, `.env.*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`
-- 실행 중 생기는 기록과 데이터: `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`
-- 개인 운영 메모와 환경별 실행 파일: `README.local.md`, `통합대화창 열기(외부망).cmd`, `*.local.*`, `*.private.*`, `*-local.json`
+- 실행 중 생기는 기록과 데이터: `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`, `backups/`, `deploy/data/`, `deploy/backups/`
+- 개인 운영 메모와 환경별 실행 파일: `README.local.md`, `통합대화창 열기(외부망).cmd`, `*.local.*`(`projects.local.json` 포함), `*.private.*`, `*-local.json`
+- 자동 푸시가 쓰는 프로젝트 연결 파일: `.agentchat-project.json`
 - 의존성과 OS 파일: `node_modules/`, `.DS_Store`, `Thumbs.db`
 
-`.agentchat-project.json`은 `.gitignore`에 없어 커밋됩니다. 이 파일에는 연결한 GitHub 저장소 이름(`owner/repo`)이 들어가므로, 공개 저장소에 올리기 전에 내용을 확인하세요. 푸시 전에는 `npm run check`로 비밀값·개인정보 검사를 돌릴 수 있습니다.
+`.agentchat-project.json`은 이 저장소의 `.gitignore`에 있어 커밋되지 않습니다. 자동 푸시는 등록한 프로젝트 폴더마다 이 파일을 쓰고, 그 저장소가 무시하지 않으면 함께 커밋합니다. GitHub 저장소 이름(`owner/repo`)이 들어가니 공개 저장소라면 그 저장소의 `.gitignore`에 넣으세요. 푸시 전에는 `npm run check`로 비밀값·개인정보 검사를 돌릴 수 있습니다.
 
 ## 관련 문서
 
@@ -450,7 +467,10 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 
 ## 근거 코드
 
-- `package.json` — npm 스크립트
+- `package.json` — npm 스크립트, `engines`
+- `src/server/launch-guard.js` — Node 버전 확인, 지우는 API 과금 환경변수(`BILLING_ENV`), `AGENTCHAT_ALLOW_API_KEYS`
+- `src/projects/local-seed.js` — `projects.local.json`, `AGENTCHAT_PROJECTS_SEED`
+- `scripts/run-all-tests.js`, `scripts/docs/check.js`, `scripts/docs/embed.js` — `npm run test:all`, 문서 도구
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js`, `bin/backup.js`, `bin/gateway.js`, `bin/ops-health.js` — 실행 명령과 실행 방식별 값
 - `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/docker-compose.yml`, `deploy/Dockerfile` — NAS 실행, 금고 CLI, 컨테이너 값
 - `src/server/live-view.js` — 실행 인수, 서버 환경변수, 상태 파일 경로, 모델 CLI에 넘기는 환경변수, `cleanChildEnv`

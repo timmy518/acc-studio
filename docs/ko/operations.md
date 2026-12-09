@@ -1,6 +1,8 @@
 # 운영과 문제 해결
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/operations.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 서버를 늘 켜 두는 방법, 「서버 다시 시작」의 조건, Claude CLI 자동 업데이트와 한도 숫자를 읽는 방식, 과금에 대한 주의, 로그를 보는 곳과 문제 해결 표, 시험을 돌리는 법을 다룹니다. 저장소에는 자동 실행 도구가 없으므로, 작성자가 쓰는 방식을 일반화해 설명합니다.
 
@@ -50,7 +52,7 @@
 - 종료 코드 0은 "다시 시작해 달라"는 뜻으로 받아 곧바로 다시 띄웁니다. 종료 코드 3은 포트가 이미 쓰이는 경우이므로([아래](#포트-확인과-종료-코드)) 바로 다시 띄우지 말고 간격을 둡니다. 그 밖의 비정상 종료도 간격을 늘려 가며 다시 띄웁니다(저장 중인 파일을 읽어 바로 죽는 경우 무한 반복을 막기 위해).
 - 루프는 한 번에 하나만 돌게 합니다.
 - 포트를 먼저 확인합니다. 서버도 스스로 확인하지만, 루프가 확인하면 불필요한 실행과 로그가 줄어듭니다.
-- API 키 환경변수를 지운 뒤 서버를 띄웁니다([과금 주의](#과금-주의)).
+- API 과금 환경변수는 서버가 시작할 때 스스로 지웁니다([과금 주의](#과금-주의)). 서버 목록에 없는 변수(`ANTHROPIC_BASE_URL` 등)까지 지우려면 루프에서 지운 뒤 서버를 띄웁니다.
 - 서버의 출력은 파일로 받아 둡니다. 서버는 로그 파일을 따로 쓰지 않고 콘솔에만 씁니다.
 - 루프를 다른 앱 안의 셸에서 띄우지 않습니다. 작성자 스크립트의 주석에 따르면, Claude 데스크톱 앱 안에서 띄운 루프는 앱과 함께 끝나서, 스크립트가 그런 경우를 알아채면 시작 프로그램 항목을 탐색기로 다시 실행하고 빠집니다. 또 앱이 만든 `%LOCALAPPDATA%` 아래 파일은 Windows 로그인 때 보이지 않는 경우가 있어 루프 폴더를 `AppData` 밖에 둡니다.
 - Windows PowerShell 5.1은 BOM 없는 스크립트를 ANSI 코드 페이지로 읽을 수 있으므로, 스크립트 안에 한글 경로를 직접 쓰지 않습니다(작성자는 코드 포인트로 조립합니다).
@@ -77,7 +79,10 @@
   - 로그인 방식이 **비밀번호 파일 방식**입니다. 해시 방식의 「🔑 접속」 패널에는 이 버튼이 없습니다.
 - 그래서 `npm start`를 인수 없이 띄웠거나 해시 방식으로 쓰면 화면에서 다시 시작할 수 없습니다. 이때는 터미널에서 서버를 끄고 다시 띄웁니다.
 
-![이 PC 창의 「🔑 접속」 패널(비밀번호 파일 방식, 프록시 모드로 띄운 서버)](../images/chat-panel-access.png)
+<p align="center">
+  <img src="../images/ko/light/chat-panel-access.png" alt="이 PC 창의 「🔑 접속」 패널(비밀번호 파일 방식, 프록시 모드로 띄운 서버) (라이트)" width="49%">
+  <img src="../images/ko/dark/chat-panel-access.png" alt="이 PC 창의 「🔑 접속」 패널(비밀번호 파일 방식, 프록시 모드로 띄운 서버) (다크)" width="49%">
+</p>
 
 *비밀번호, 로그인된 기기 수, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「서버 다시 시작」이 보입니다. `--lan`으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.*
 
@@ -178,7 +183,14 @@
 ### 구독 로그인만 쓰도록 만든 부분
 
 - 모델은 각 CLI를 통해서만 부르고, CLI의 로그인을 그대로 씁니다.
-- `npm run start:pc`와 `npm run lab`은 서버를 띄우기 전에 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`를 지웁니다. 작성자의 자동 실행 루프는 여기에 `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `CODEX_API_KEY`, `AZURE_OPENAI_API_KEY`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`까지 지웁니다.
+- **API 과금 환경변수 지우기:** 서버는 어느 실행 방식(`npm start`, `npm run start:pc`, `npm run lab`, NAS Docker, `live-view.js` 직접 실행)이든 시작할 때 아래 16개 변수를 자기 환경에서 지웁니다. 워커(`npm run worker`)도 시작할 때 같은 변수를 지웁니다. 그래서 서버나 워커가 띄우는 CLI는 이 변수를 물려받지 않습니다. 목록은 각 CLI의 공식 문서에서 "있으면 구독 대신 API 계정으로 과금된다"고 확인한 이름만 담았습니다(`src/server/launch-guard.js`의 `BILLING_ENV`).
+  - OpenAI·Codex: `OPENAI_API_KEY`, `CODEX_API_KEY`
+  - Anthropic·Claude Code 키와 토큰: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_AWS_API_KEY`, `ANTHROPIC_FOUNDRY_API_KEY`, `ANTHROPIC_FOUNDRY_AUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`
+  - Claude Code의 클라우드 공급자 전환: `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`, `CLAUDE_CODE_USE_MANTLE`
+  - Google·Gemini: `GEMINI_API_KEY`, `GOOGLE_API_KEY`
+- 지운 것이 있으면 서버 콘솔에 이름만 한 줄 적습니다(값은 적지 않습니다): `[ACC Studio] CLI가 구독 대신 API로 과금되지 않게 환경변수를 지웠습니다: OPENAI_API_KEY, … (그대로 쓰려면 AGENTCHAT_ALLOW_API_KEYS=1)`. 지울 것이 없으면 아무것도 적지 않습니다.
+- API 키로 쓰고 싶으면 서버를 띄울 때 `AGENTCHAT_ALLOW_API_KEYS=1`을 줍니다. 그러면 하나도 지우지 않습니다.
+- 구독 로그인용 토큰(`CLAUDE_CODE_OAUTH_TOKEN`, `CODEX_ACCESS_TOKEN`)과 Vertex용 Google 설정(`GOOGLE_CLOUD_PROJECT` 등)은 지우지 않습니다. 작성자의 자동 실행 루프는 서버 목록에 더해 `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `AZURE_OPENAI_API_KEY`도 지웁니다.
 - **Antigravity 유료 크레딧 차단:** Antigravity CLI는 「AI 크레딧 사용(Use AI Credits)」이 켜져 있을 때만 유료 크레딧을 씁니다. 서버는 `~/.gemini/antigravity-cli/settings.json`의 `useG1Credits`나 `~/.gemini/config/config.json`의 `userSettings.useAiCredits`가 켜져 있으면 Antigravity 턴을 실행하지 않고 "Antigravity 설정에 「AI 크레딧 사용(Use AI Credits)」이 켜져 있어 실행하지 않았습니다. …"로 끝냅니다. 또 턴마다 CLI에 `useG1Credits: false`를 넘깁니다.
   - 이 차단을 푸는 환경변수는 `AGY_ALLOW_CREDITS=1`입니다. 켜면 크레딧 설정이 켜진 채로 실행하고, 턴에 "주의: 「AI 크레딧 사용」이 켜진 채로 실행합니다(AGY_ALLOW_CREDITS=1). 구독 한도를 넘기면 유료 크레딧이 쓰일 수 있습니다."라는 알림을 붙입니다.
 - **한도가 바닥난 모델에는 맡기지 않음:** 모델이 다른 모델에게 일을 맡길 때(`delegate`), 5시간·주간 창에 남은 한도가 없거나 ⚙ 설정에서 남겨 두기로 한 비율 이하인 모델은 고르지 않습니다([agent-settings.md](agent-settings.md)).
@@ -186,7 +198,10 @@
 
 ### 사용자가 직접 확인해야 하는 것
 
-- **`npm start`는 환경변수를 지우지 않습니다.** PC나 터미널에 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` 같은 키가 설정돼 있으면 그대로 CLI에 넘어갑니다. CLI가 그 키를 쓰면 구독 대신 종량 과금이 됩니다. 서버를 띄우는 터미널에서 키를 지우거나, 직접 만든 자동 실행 스크립트에서 지웁니다.
+- **CLI에 저장된 API 키 로그인은 서버가 막지 못합니다.** 서버는 환경변수만 지웁니다. 다음 경우에는 CLI가 구독 대신 API 요금으로 과금될 수 있습니다.
+  - Codex에 `codex login --with-api-key`로 키를 저장해 둔 경우. `codex login status`로 확인합니다.
+  - Claude Code에 `/login`으로 Console(API) 계정에 로그인한 경우. `/status`로 확인합니다. Claude Code 설정 파일의 `apiKeyHelper`나 `env` 블록도 서버가 지운 키를 다시 넣을 수 있습니다.
+  - Antigravity에 API 키 인증을 저장해 둔 경우. Antigravity CLI(`agy`)가 어떤 환경변수와 저장값을 읽는지는 확인하지 못했습니다.
 - **각 CLI 자체의 설정**(Claude의 추가 사용량, Codex 크레딧 등)은 이 프로그램이 바꾸지 않습니다. 사용량 패널에 Codex 크레딧 잔액과 Claude "초과 사용 중" 표시가 나오지만, 막지는 않습니다.
 - **울트라코드:** 입력줄 「옵션 ▾」의 「울트라코드」를 켜면 Claude가 여러 에이전트를 돌려 한도를 많이 씁니다.
 - **자동 제목:** ⚙ 설정의 「이름 없는 새 대화에 제목 붙이기」는 대화당 Haiku를 한 번 부릅니다.
@@ -225,7 +240,8 @@
 | 증상 | 원인 | 해결 |
 |---|---|---|
 | Claude 턴이 전부 바로 실패하고, 오류에 "이 PC의 Claude CLI 로그인이 만료됐습니다"가 붙음 | Claude CLI 로그인 만료. 서버는 오류에 `Failed to authenticate`, `OAuth session expired`, `not logged in`, `Please run /login`, `Invalid API key`가 있으면 이 안내를 붙입니다 | 터미널에서 `claude auth login`. 확인은 `claude auth status` |
-| 처음 보낸 요청이 「폴더가 없습니다: …\Desktop\클로드 프로젝트」로 거절됨 | 코드의 기본 작업 폴더가 작성자의 폴더 | ⚙ → 「창을 처음 열었을 때」 → 「작업 폴더」를 정하거나 `AGENTS_DEFAULT_CWD`를 줍니다([getting-started.md](getting-started.md#1-처음-열-때의-작업-폴더)) |
+| 보낸 요청이 「폴더가 없습니다: …」로 거절됨 | 📁 칸이나 ⚙ 「작업 폴더」의 폴더가 디스크에 없음 | 📁 칸에 있는 폴더를 넣거나 ⚙ → 「창을 처음 열었을 때」 → 「작업 폴더」를 고칩니다([getting-started.md](getting-started.md#1-처음-열-때의-작업-폴더)) |
+| 서버나 워커가 바로 끝나고 "ACC Studio에는 Node.js 24 이상이 필요합니다(지금 …)"가 찍힘 | Node 버전이 24보다 낮음(내장 `node:sqlite`를 씀) | https://nodejs.org 에서 Node.js 24 LTS를 설치한 뒤 다시 실행합니다 |
 | 서버를 띄우자마자 꺼짐, "이미 <포트> 포트로 서버가 돌고 있어" 또는 "다른 프로그램이 쓰고 있어" | 포트 사용 중(종료 코드 3). 이미 떠 있는 서버이거나 `start`·`start:pc`·`lab`을 함께 띄움 | 이미 떠 있으면 브라우저로 그 주소를 엽니다. 함께 쓰려면 포트를 나눕니다 |
 | 다른 기기에서 주소가 열리지 않음 | 서버가 `127.0.0.1`에서만 들음(`--lan` 없음) | `--lan`을 붙여 다시 띄웁니다. 콘솔의 "다른 기기에서 열기" 주소를 씁니다. 방화벽 같은 네트워크 설정은 이 프로그램이 다루지 않습니다 |
 | 다른 기기에서 "시도가 너무 많습니다. 15분 뒤 다시 시도하거나 복구/재설정하세요." | 그 주소에서 15분 안에 10번 틀려 15분 잠김 | 15분 기다립니다. 잠금은 메모리에만 있어 서버를 다시 시작해도 풀립니다([security.md](security.md#실패-잠금)) |
@@ -249,12 +265,28 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm run check` | `scripts/privacy-check.js`(개인정보·비밀값 점검) 후 `tests/page/page-test.js`(서버 파일 구문, 화면 스크립트 구문, 화면 스크립트가 찾는 요소가 모두 있는지) |
-| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 14개 항목(파일로는 13개, `context-hardening-test.js`가 두 번 들어 있음). 임시 폴더에서 돌고 모델을 부르지 않습니다 |
+| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 17개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. 약 30초 |
+| `npm run test:all` | `scripts/run-all-tests.js`가 `npm test`와 나머지 시험을 묶음 하나씩 차례로 돌리고, 묶음마다 PASS·FAIL·SKIP, 걸린 시간, 통과 수를 한 줄로 보여 줍니다. 하나라도 실패하면 종료 코드 1. 약 7분 |
+| `npm run test:all -- <단어…>` | 그룹 이름(`unit`, `page`, `window`, `browser`, `tools`)이나 묶음 이름의 일부로 골라 돌립니다. 예: `npm run test:all -- window`, `npm run test:all -- permissions` |
+| `npm run test:all -- --list` | 묶음 목록과 일부러 뺀 파일(도우미, 측정 스크립트 `tests/studio-scale.js`)을 이유와 함께 보여 주고 아무것도 돌리지 않습니다. 어느 목록에도 없는 새 시험 파일이 있으면 알려 줍니다 |
+| `npm run test:all -- --verbose` | 묶음마다 출력 전체를 보여 줍니다. 이 옵션이 없으면 실패한 묶음만 마지막 40줄을 보여 줍니다 |
+| `npm run check` | `scripts/privacy-check.js`(개인정보·비밀값 점검) 후 `tests/page/page-test.js`(서버 파일 구문, 화면 스크립트 구문, 화면 스크립트가 찾는 요소가 모두 있는지), 그다음 `scripts/docs/check.js`(한국어판·영어판 문서 짝 검사). 앞의 것이 실패하면 뒤의 것은 돌지 않습니다 |
+| `npm run docs:check` | 문서 짝 검사만 돌립니다. 두 언어판의 구조(제목 순서, 표 줄 수, 코드 블록 수, 그림 순서), 깨진 링크·앵커, 그림 블록, 동기화 기록을 보고, 영어판에 빠진 화면 글자를 경고합니다. 오류가 있으면 종료 코드 1 |
+| `npm run docs:stamp` | 두 언어판을 함께 고친 뒤 실행합니다. 짝마다 두 파일의 sha256을 `docs/i18n-sync.json`에 적습니다. 한쪽만 바뀐 짝은 거절합니다(`--force`로 넘길 수 있음) |
+
+`npm run test:all`의 그룹은 다음과 같습니다. `browser` 묶음은 Chrome이 없으면, `full-upgrade`는 jj·dolt·python 중 하나라도 없으면 실패가 아니라 SKIP으로 표시합니다.
+
+| 그룹 | 내용 |
+|---|---|
+| `unit` | `npm test`, 그리고 `npm test`에 넣지 않은 서버 없는 단위 시험(`node --test`) |
+| `page` | 서버도 브라우저도 띄우지 않는 화면 스크립트 시험 |
+| `window` | 아래 「가짜 CLI로 도는 개별 시험」 표의 시험 |
+| `browser` | 헤드리스 Chrome이 필요한 화면 시험(API는 가짜) |
+| `tools` | 선택 도구(jj, dolt, doltgres, python)를 쓰는 시험. 대부분 도구가 없으면 그 부분을 스스로 건너뜁니다 |
 
 ### 가짜 CLI로 도는 개별 시험
 
-아래 시험은 서버를 두 번째 인스턴스로 띄우고, 실제 CLI 대신 가짜 CLI(`tests/shared-conversation`의 것)를 씁니다. 모델을 부르지 않고 운영 서버의 상태 파일도 건드리지 않습니다. `node <파일>`로 하나씩 실행합니다.
+아래 시험은 서버를 두 번째 인스턴스로 띄우고, 실제 CLI 대신 가짜 CLI(`tests/shared-conversation`의 것)를 씁니다. 모델을 부르지 않고 운영 서버의 상태 파일도 건드리지 않습니다. `node <파일>`로 하나씩 실행하거나, `npm run test:all -- window`로 차례로 모두 돌립니다.
 
 | 시험 | 포트 | 무엇을 보는지 |
 |---|---|---|
@@ -274,6 +306,10 @@
 | `tests/agent-messages/agent-messages-test.js` | 47865 | 실행 중인 턴끼리 묻고 답하기, 위임 한도 |
 | `tests/agent-settings/agent-settings-test.js` | 47865 | 모델의 설정 도구 |
 | `tests/projects/projects-window-test.js` | 47865 | 창의 프로젝트 기능 |
+| `tests/i18n/i18n-test.js` | 47873 | 영어 화면: 화면 글자가 모두 번역 함수를 거치는지, 언어를 바꾸면 사전과 로그인 화면이 바뀌는지 |
+| `tests/commit-credit/commit-credit-window-test.js` | 47877 | ⚙ 「커밋 표기」 설정과 턴 환경에 넘기는 커밋 정보 |
+| `tests/work-versions-test.js` | 빈 포트를 골라 씀 | 작업 기록 화면과 기록기 |
+| `tests/codex-appserver/fake-test.js` | 없음 | 서버 없이 `codex-appserver.js`를 대본으로 움직이는 가짜 app-server에 붙여 봄 |
 
 시험 이름 옆 설명은 각 파일 첫머리 주석을 줄인 것입니다. 스크립트형 가짜 CLI에는 `AGENT_CHAT_CLI_RUNNER`로 인터프리터를 지정할 수 있습니다. 서버는 이 프로그램에 CLI 경로와 원래 인수를 순서대로 넘깁니다.
 
@@ -281,18 +317,29 @@
 
 | 시험 | 무엇을 보는지 |
 |---|---|
+| `tests/page/page-test.js` | 서버 파일과 화면 스크립트의 구문, 화면 스크립트가 찾는 요소가 모두 있는지(`npm run check`에도 들어 있음) |
+| `tests/preempt/ui-test.js` | 동시에 도는 포크 대화의 화면 처리. 화면 스크립트만 꺼내 돌립니다 |
 | `tests/page/poll-dedup-test.js` | 2초마다 하는 조회가 겹쳐도 답변 카드가 한 번만 붙는지. 화면 스크립트의 함수만 꺼내 돌리며 서버를 띄우지 않습니다 |
 | `tests/page/conversation-routing-test.cjs` | 대화 전환, 작업 과정 지연 조회, 기록 복원. 실제 화면을 헤드리스 Chrome에 띄우고 API는 모두 가짜로 답합니다(Chrome이 필요합니다) |
+| `tests/page/studio-layout-test.js` | 에이전트 작업공간의 편집기와 차이 보기가 좁은 화면과 넓은 화면에 맞는지. 실제 마크업과 스타일을 헤드리스 Chrome에 띄웁니다(Chrome이 필요합니다) |
 
 ### 동시에 돌리면 안 되는 이유
 
 - 위 표처럼 여러 시험이 같은 포트를 씁니다(47857 두 개, 47865 세 개). 함께 돌리면 뒤에 뜬 시험 서버가 포트 확인에 걸려 종료 코드 3으로 끝나고 시험이 실패합니다.
-- `tests/full-upgrade-test.js`와 `tests/context-index-test.js`도 같은 포트 값(47899)을 씁니다.
+- `tests/full-upgrade-test.js`와 `tests/context-index-test.js`도 같은 포트 값(47899)을 씁니다. `npm test`의 `tests/launch-defaults-test.js`는 47894를 씁니다.
 - 위 표의 시험은 운영 포트(47831)나 기본 포트(47862)를 쓰지 않습니다. 하지만 시험용 포트에 다른 서버가 떠 있으면 실패합니다.
+- `npm run test:all`은 이 때문에 묶음을 하나씩만 돌립니다.
+
+### CI
+
+- `.github/workflows/ci.yml`이 push와 pull request마다, 그리고 손으로 실행할 때 GitHub Actions의 Windows(`windows-latest`)·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
+- `npm run check`가 실패해도 `npm test`는 돌아 두 결과를 따로 볼 수 있습니다.
+- 같은 가지에 새 push가 오면 앞선 실행은 취소됩니다. 손으로 시작한 실행은 push로 취소되지 않습니다.
+- 모든 시험(`npm run test:all`)은 push마다 돌리지 않습니다. 약 7분 걸리고, 가짜 CLI 시험 여럿이 수백 ms 단위의 시간에 기대며, 백업 시험 하나가 Windows 파일 잠금으로 한 번 실패한 적이 있기 때문입니다. Actions 탭에서 "Run workflow"로 손으로 실행할 때만 `all` 작업으로 돕니다.
 
 ## 커밋하면 안 되는 파일
 
-`.gitignore`에 들어 있는 것과 푸시 전 점검은 [security.md](security.md#커밋하면-안-되는-파일)에 있습니다. 요점은 접속 비밀번호·로그인 세션·금고·마스터 키·백업·대화 기록·SQLite 파일·`option-a.local.json`을 올리지 않는 것이고, 공개 저장소에 올리기 전에는 `npm run check`가 `PASS`인지 확인합니다.
+`.gitignore`에 들어 있는 것과 푸시 전 점검은 [security.md](security.md#커밋하면-안-되는-파일)에 있습니다. 요점은 접속 비밀번호·로그인 세션·금고·마스터 키·백업·대화 기록·SQLite 파일·`option-a.local.json`을 올리지 않는 것이고, 공개 저장소에 올리기 전에는 `npm run check`가 오류 없이 끝나는지(개인정보 점검이 `PASS`인지) 확인합니다.
 
 ## 관련 문서
 
@@ -308,7 +355,10 @@
 
 - `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도(`claudeLimitsRefresh`, `normalizeClaudeLimits`), Codex 한도(`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity 한도(`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `claudeTurnCosts`, `apiEquivalent`, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할
 - `web/chat.html` — 「🔑 접속」 패널과 「서버 다시 시작」 버튼, 「⟳ 새 버전 · 새로고침」, 연결 끊김 표시, 한도 표시(`limitsBadge`, `limState`), 사용량 패널 문구, 대기 카드 문구, 승인 카드
-- `bin/option-a.js`, `bin/lab.js` — API 키 환경변수 지우기
-- `package.json` — `npm test`, `npm run check`
+- `src/server/launch-guard.js` — API 과금 환경변수 지우기(`BILLING_ENV`, `stripApiKeys`), Node 버전 확인(`checkNode`)
+- `package.json` — `npm test`, `npm run test:all`, `npm run check`, `npm run docs:check`, `npm run docs:stamp`, `engines`
+- `scripts/run-all-tests.js` — 시험 묶음과 그룹, 일부러 뺀 파일
+- `scripts/docs/check.js` — 문서 짝 검사와 동기화 기록
+- `.github/workflows/ci.yml` — CI
 - `scripts/privacy-check.js`, `tests/page/page-test.js`, 표의 각 시험 파일 첫머리
 - 저장소 밖(작성자 PC, 읽어서 확인): 자동 실행 루프, 재시작 대기 스크립트, 시작 프로그램 vbs, 자동 실행 중지 스크립트

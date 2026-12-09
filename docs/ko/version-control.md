@@ -1,6 +1,8 @@
 # 작업 기록 (자체 버전관리)
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/version-control.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보낸 프롬프트, 수행 단계(도구 호출의 입력과 출력), 답변, 파일 전후 내용을 한 덩어리로 남깁니다. 이 문서에서는 이 덩어리를 "버전"이라고 부르고, 버전을 모아 둔 것을 "작업 기록"이라고 부릅니다. git과는 따로 돌아가며, 폴더에 git 저장소가 없어도 동작합니다. 이 문서는 무엇이 언제 기록되는지, `/versions` 화면에서 어디를 보면 무엇이 나오는지, 지난 시점에서 다시 작업하는 방법, 그리고 볼 수 없는 것을 차례로 설명합니다.
 
@@ -131,11 +133,17 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 5. 답변 카드 아래 「📝 바뀐 파일:」 줄 끝의 「작업 기록 ↗」. 그 턴의 버전 상세로 바로 갑니다.
 6. 주소창에 `http://127.0.0.1:<포트>/versions`를 직접 입력.
 
-![「도구 ▾」 메뉴](../images/chat-menu-tools.png)
+<p align="center">
+  <img src="../images/ko/light/chat-menu-tools.png" alt="「도구 ▾」 메뉴 (라이트)" width="29%">
+  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴 (다크)" width="29%">
+</p>
 
 *맨 위 「작업 기록 · 턴별 변경 이력」이 작업 기록 화면으로 가는 링크입니다.*
 
-![파일을 바꾼 답변 카드와 그 「⋯」 메뉴](../images/chat-card-files-menu.png)
+<p align="center">
+  <img src="../images/ko/light/chat-card-files-menu.png" alt="파일을 바꾼 답변 카드와 그 「⋯」 메뉴 (라이트)"><br>
+  <img src="../images/ko/dark/chat-card-files-menu.png" alt="파일을 바꾼 답변 카드와 그 「⋯」 메뉴 (다크)">
+</p>
 
 *카드 아래 「📝 바뀐 파일:」 줄 끝의 「작업 기록 ↗」, 또는 「⋯」 메뉴 맨 아래 「📋 작업 기록」으로 작업 기록 화면이 열립니다.*
 
@@ -146,7 +154,10 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - **오른쪽 본문**: 고른 대화나 버전의 내용.
 - 화면 폭이 900px 이하이면 왼쪽 목록이 접히고 「☰」로 엽니다. 어느 폭에서든 `Ctrl+K`를 누르면 검색칸으로 갑니다.
 
-![작업 기록 화면의 대화별 통합 기록 보기](../images/versions-overview.png)
+<p align="center">
+  <img src="../images/ko/light/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록 보기 (라이트)"><br>
+  <img src="../images/ko/dark/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록 보기 (다크)">
+</p>
 
 *번호 설명은 [화면 안내](screens.md#대화별-통합-기록)의 해당 절에 있습니다.*
 
@@ -164,7 +175,10 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 「코드 변경 있는 대화만」을 켜면 파일을 바꾼 대화만 남습니다.
 - 목록 위의 「n개 대화」는 지금 보이는 대화 수입니다.
 
-![왼쪽 목록의 대화 줄: 실선 프로젝트 이름표(등록한 폴더)와 점선 이름표(등록하지 않은 폴더)](../images/versions-conv-rows.png)
+<p align="center">
+  <img src="../images/ko/light/versions-conv-rows.png" alt="왼쪽 목록의 대화 줄: 실선 프로젝트 이름표(등록한 폴더)와 점선 이름표(등록하지 않은 폴더) (라이트)" width="35%">
+  <img src="../images/ko/dark/versions-conv-rows.png" alt="왼쪽 목록의 대화 줄: 실선 프로젝트 이름표(등록한 폴더)와 점선 이름표(등록하지 않은 폴더) (다크)" width="35%">
+</p>
 
 *줄마다 대화 이름, 모델 이름표, 「변경 n턴」, 프로젝트 이름표, 마지막 시각이 나옵니다.*
 
@@ -189,11 +203,17 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 「수행 단계 n개」: 펼치면 3.4절의 상자들이 나옵니다.
 - 턴과 짝을 찾지 못한 기록은 따로 카드가 됩니다. 「사용자 요청」 「답변」 「메모」 카드, 그리고 「연결된 턴을 식별할 수 없는 파일 기록」 카드입니다.
 
-![대화 하나를 연 오른쪽 본문: 거르기 단추 줄과 턴 카드 세 장](../images/versions-feed.png)
+<p align="center">
+  <img src="../images/ko/light/versions-feed.png" alt="대화 하나를 연 오른쪽 본문: 거르기 단추 줄과 턴 카드 세 장 (라이트)"><br>
+  <img src="../images/ko/dark/versions-feed.png" alt="대화 하나를 연 오른쪽 본문: 거르기 단추 줄과 턴 카드 세 장 (다크)">
+</p>
 
 *맨 아래 카드에 「📄 변경 Diff」와 「수행 단계 n개」가 접힌 채 있습니다.*
 
-![턴 카드의 「📄 변경 Diff」를 펼친 모습](../images/versions-diff.png)
+<p align="center">
+  <img src="../images/ko/light/versions-diff.png" alt="턴 카드의 「📄 변경 Diff」를 펼친 모습 (라이트)"><br>
+  <img src="../images/ko/dark/versions-diff.png" alt="턴 카드의 「📄 변경 Diff」를 펼친 모습 (다크)">
+</p>
 
 *위에 「버전 상세 열기」 「시작 전 분기」 「종료 후 분기」, 아래에 코드 변경 카드가 있습니다.*
 
@@ -224,11 +244,17 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 
 「이 턴은 도구 결과가 따로 저장되지 않은 기록이라 각 단계의 입력만 보입니다.」가 나오면, 턴 맥락 기록이 없는 오래된 턴입니다. 도구 결과 원문 기록은 2026-12-08부터 모든 턴에 남습니다.
 
-![「수행 단계」를 펼친 모습](../images/versions-steps.png)
+<p align="center">
+  <img src="../images/ko/light/versions-steps.png" alt="「수행 단계」를 펼친 모습 (라이트)"><br>
+  <img src="../images/ko/dark/versions-steps.png" alt="「수행 단계」를 펼친 모습 (다크)">
+</p>
 
 *상자 위쪽이 넘긴 입력, 아래쪽 회색이 돌려받은 결과입니다. 실패한 명령에는 「실패」 「종료 코드 1」, 파일 편집에는 빨간 - 줄과 초록 + 줄이 나옵니다.*
 
-![출력이 긴 명령 상자](../images/versions-steps-long.png)
+<p align="center">
+  <img src="../images/ko/light/versions-steps-long.png" alt="출력이 긴 명령 상자 (라이트)"><br>
+  <img src="../images/ko/dark/versions-steps-long.png" alt="출력이 긴 명령 상자 (다크)">
+</p>
 
 *출력의 앞뒤 일부만 보이고, 맨 아래에 「길어서 앞뒤 일부만 보입니다 · 결과 n줄」과 「전체 보기」가 있습니다.*
 
@@ -271,13 +297,22 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 「한쪽 시점에서 저장이 제외되어 변경 내용을 확인할 수 없습니다.」: 저장 제외 파일입니다.
 - 「두 시점에 저장된 파일 내용이 같습니다.」: 바뀐 파일이 없습니다.
 
-![「코드 변경」 카드의 통합 보기](../images/versions-code-diff.png)
+<p align="center">
+  <img src="../images/ko/light/versions-code-diff.png" alt="「코드 변경」 카드의 통합 보기 (라이트)"><br>
+  <img src="../images/ko/dark/versions-code-diff.png" alt="「코드 변경」 카드의 통합 보기 (다크)">
+</p>
 
 *위에 「비교 기준」과 「편집 도구 기록」, 가운데 파일 목록(수정·추가, +n −n, 모델 이름표), 아래 비교 표(이전·이후 줄 번호, 빨간 줄과 초록 줄, 강조된 단어)입니다.*
 
-![같은 파일을 「나란히 보기」로 바꾼 모습: 왼쪽 변경 전, 오른쪽 변경 후](../images/versions-code-split.png)
+<p align="center">
+  <img src="../images/ko/light/versions-code-split.png" alt="같은 파일을 「나란히 보기」로 바꾼 모습: 왼쪽 변경 전, 오른쪽 변경 후 (라이트)"><br>
+  <img src="../images/ko/dark/versions-code-split.png" alt="같은 파일을 「나란히 보기」로 바꾼 모습: 왼쪽 변경 전, 오른쪽 변경 후 (다크)">
+</p>
 
-![같은 파일을 「원문」으로 바꾼 모습: 「이 작업 시작」과 「이 작업 종료」 두 열](../images/versions-code-source.png)
+<p align="center">
+  <img src="../images/ko/light/versions-code-source.png" alt="같은 파일을 「원문」으로 바꾼 모습: 「이 작업 시작」과 「이 작업 종료」 두 열 (라이트)"><br>
+  <img src="../images/ko/dark/versions-code-source.png" alt="같은 파일을 「원문」으로 바꾼 모습: 「이 작업 시작」과 「이 작업 종료」 두 열 (다크)">
+</p>
 
 *열마다 크기와 줄바꿈 방식이 표시됩니다.*
 
@@ -312,11 +347,17 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
    - 「후속 작업과 복원 폴더」: 이 버전에서 이어진 버전과 분기 폴더.
    - 「연결된 위임·검토·팀 작업」: 같은 위임·검토·팀·토론에 속한 다른 버전.
 
-![프로젝트별 타임라인에서 버전 하나를 연 모습](../images/versions-timeline.png)
+<p align="center">
+  <img src="../images/ko/light/versions-timeline.png" alt="프로젝트별 타임라인에서 버전 하나를 연 모습 (라이트)"><br>
+  <img src="../images/ko/dark/versions-timeline.png" alt="프로젝트별 타임라인에서 버전 하나를 연 모습 (다크)">
+</p>
 
 *번호 설명은 [화면 안내](screens.md#프로젝트별-타임라인)의 해당 절에 있습니다. 「작업 버전」 카드는 [화면 안내](screens.md#턴-상세)의 그림에 있습니다.*
 
-![「실행 이력」을 펼친 모습](../images/versions-history.png)
+<p align="center">
+  <img src="../images/ko/light/versions-history.png" alt="「실행 이력」을 펼친 모습 (라이트)"><br>
+  <img src="../images/ko/dark/versions-history.png" alt="「실행 이력」을 펼친 모습 (다크)">
+</p>
 
 *항목마다 시각과 종류가 붙고, 도구 결과는 출력 상자로 나옵니다.*
 
@@ -352,7 +393,10 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 - 답변 카드 「⋯」 → 「바뀐 파일」: 그 턴 앞뒤 2분 안에 기록된 파일 변경을 보여 줍니다. 없으면 「이 턴에 기록된 파일 변경이 없습니다(이 창에서 보낸 턴만 기록됩니다).」
 - 답변 위의 작업 과정 목록은 [features.md](features.md)에서 설명합니다.
 
-![답변 카드의 「📝 바뀐 파일」에서 파일 하나를 눌러 카드 안에 차이를 펼친 모습](../images/chat-changed-files-diff.png)
+<p align="center">
+  <img src="../images/ko/light/chat-changed-files-diff.png" alt="답변 카드의 「📝 바뀐 파일」에서 파일 하나를 눌러 카드 안에 차이를 펼친 모습 (라이트)"><br>
+  <img src="../images/ko/dark/chat-changed-files-diff.png" alt="답변 카드의 「📝 바뀐 파일」에서 파일 하나를 눌러 카드 안에 차이를 펼친 모습 (다크)">
+</p>
 
 *펼친 차이 위에 「크게 보기 ↗」와 「닫기」가 있습니다.*
 
@@ -394,11 +438,17 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 - 실행 중인 턴: 끝난 뒤 분기할 수 있습니다.
 - 「종료 기록 없음」 버전: 끝 시점이 없으므로 「시작 전」만 가능합니다.
 
-![「작업 버전」 카드에서 「종료 후 파일로 분기」를 누른 뒤](../images/versions-version-fork.png)
+<p align="center">
+  <img src="../images/ko/light/versions-version-fork.png" alt="「작업 버전」 카드에서 「종료 후 파일로 분기」를 누른 뒤 (라이트)"><br>
+  <img src="../images/ko/dark/versions-version-fork.png" alt="「작업 버전」 카드에서 「종료 후 파일로 분기」를 누른 뒤 (다크)">
+</p>
 
 *맨 아래에 「복원 완료 · 경로」와 「복원 폴더에서 대화 열기」 링크가 나옵니다.*
 
-![「복원 폴더에서 대화 열기」로 연 대화창](../images/chat-fork-folder.png)
+<p align="center">
+  <img src="../images/ko/light/chat-fork-folder.png" alt="「복원 폴더에서 대화 열기」로 연 대화창 (라이트)"><br>
+  <img src="../images/ko/dark/chat-fork-folder.png" alt="「복원 폴더에서 대화 열기」로 연 대화창 (다크)">
+</p>
 
 *새 대화 상태이고, 작업 폴더 칸에 복원 폴더(`branch-…`)가 들어가 있으며 「이어서」는 꺼져 있습니다.*
 
@@ -460,7 +510,7 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 
 ## 8. 모델 전용 작업 분기와 닫아 둔 화면
 
-개요만 적습니다. 설계와 세부는 [../work-versions.md](../work-versions.md)와 [../context-versions.md](../context-versions.md)에 있습니다.
+개요만 적습니다. 설계와 세부는 [design/work-versions.md](design/work-versions.md)와 [design/context-versions.md](design/context-versions.md)에 있습니다.
 
 - **`work_branch` 도구**: 작업 기록에 등록된 프로젝트 폴더(추적 폴더)에서 도는 턴이 받는 모델용 도구입니다. 사람이 누르는 화면은 없습니다. 흐름은 다음과 같습니다.
   1. `fork`: 지금 폴더 상태를 복사해 한 모델이 맡는 사본을 만듭니다.
@@ -470,7 +520,7 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
   - 합치기 전 검사: 경로·보안(비밀값)·구문 검사를 통과해야 하고, 프로젝트에 시험이 있으면 시험도 통과해야 합니다. 시험이 없는 프로젝트는 구성에 `allowNoTests: false`가 없으면 시험 없이 합칩니다.
   - 권한에 따라: 「읽기만」·「계획만」 턴은 `status`와 `diff`만, 「안전」 턴은 합치기 전에 「분기 합치기」 승인 카드로 묻고, 「자동」 턴은 검사를 통과하면 바로 합칩니다([permissions.md](permissions.md)).
 - **닫아 둔 Studio 화면**: 예전 사람용 작업공간 화면 `/versions/studio`와 그 API는 닫혀 있습니다. 서버를 `WORK_STUDIO_UI=1`로 시작할 때만 열리며, 기존 시험이 씁니다. 닫힌 상태에서 열면 「에이전트 작업공간은 모델 전용입니다…」 오류가 납니다.
-- **jj·Dolt·git 연동**: 작업공간 엔진은 Jujutsu(`jj`) 저장소, Dolt 데이터베이스 분기, 로컬 git 내보내기(`/work-git/`)와 연결됩니다. 설치 여부는 `/cluster` 화면 「네이티브 엔진」에 보입니다. 사용법과 한계는 [../work-versions.md](../work-versions.md)를 보십시오.
+- **jj·Dolt·git 연동**: 작업공간 엔진은 Jujutsu(`jj`) 저장소, Dolt 데이터베이스 분기, 로컬 git 내보내기(`/work-git/`)와 연결됩니다. 설치 여부는 `/cluster` 화면 「네이티브 엔진」에 보입니다. 사용법과 한계는 [design/work-versions.md](design/work-versions.md)를 보십시오.
 - **엔진이 가진 그 밖의 기능**: 사람용 화면은 닫혀 있고, 모델이 `work_version` 도구의 조작으로 씁니다([agent-tools.md](agent-tools.md)).
   - 되돌리기(`op-undo`, `op-restore`): 작업 분기의 조작 이력에서 직전 조작 하나, 여러 단계(`steps: N`), 또는 지정한 과거 조작·리비전으로 되돌립니다.
   - jj 조작 이력: `jj op log`를 조회하고, `jj undo`로 되돌립니다. 여러 단계는 `jj op restore`로 처리하며 한 번에 20단계까지입니다. 지정한 조작으로 복원할 수도 있습니다.
@@ -488,7 +538,7 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 - [permissions.md](permissions.md): 권한 종류와 승인 카드
 - [settings-env.md](settings-env.md): 관련 환경변수
 - [screens.md](screens.md): 화면 전체 안내
-- [../work-versions.md](../work-versions.md), [../context-versions.md](../context-versions.md): 설계 문서
+- [design/work-versions.md](design/work-versions.md), [design/context-versions.md](design/context-versions.md): 설계 문서
 
 ## 근거 코드
 
@@ -501,4 +551,4 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 - `src/studio/core/studio-branch.js` (`work_branch`)
 - `src/server/live-view.js` (턴 시작·끝 처리, `/versions`·`/api/work-versions`·`/api/turns`·`/api/steps`·`/api/files`·`/api/snapshots` 경로, 프롬프트 조립, 이어받은 맥락 묶음)
 - `web/versions.html`, `web/code-diff.js`, `web/chat.html`
-- `docs/work-versions.md`, `docs/context-versions.md`, 옛 `README.md` 1장 2)·3)
+- `docs/ko/design/work-versions.md`, `docs/ko/design/context-versions.md`, 옛 `README.md` 1장 2)·3)

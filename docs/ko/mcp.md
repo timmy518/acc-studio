@@ -1,6 +1,8 @@
 # MCP 서버 구성
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/mcp.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 이 프로그램에는 MCP 서버가 세 개 있습니다. `agentchat-mcp.js`는 모델에게 대화 도구를 주고, `approval-mcp.js`는 Claude의 승인 요청을 화면 카드로 옮깁니다. `claude-mcp.js`는 창 밖에서 Codex 같은 다른 프로그램이 Claude Code를 부를 때 씁니다. 이 문서는 세 서버가 무엇이고, 창이 턴마다 각 CLI에 어떻게 붙이는지 설명합니다. 사용자가 각 CLI에 등록해 둔 자기 MCP 서버가 창의 턴에서 어떻게 되는지도 다룹니다.
 
@@ -33,7 +35,7 @@
 
 | 환경변수 | 쓰는 서버 | 뜻 |
 |---|---|---|
-| `AGENT_CHAT_PORT` | agentchat, approvals | 대화창 서버 포트. 없으면 47831 |
+| `AGENT_CHAT_PORT` | agentchat, approvals | 대화창 서버 포트. 없으면 47862(서버 기본 포트와 같음) |
 | `AGENT_CHAT_JOB` | agentchat, approvals | 이 서버를 띄운 턴의 번호. 서버는 이 번호로 어느 대화·모델·권한의 호출인지 압니다 |
 | `AGENT_CHAT_MAX_WAIT` | agentchat | 기다리는 도구의 최대 대기(초). Antigravity 턴에 150이 붙습니다 |
 | `AGENT_CHAT_SETTINGS` | agentchat | `1`이면 `settings` 도구를 켭니다 |
@@ -44,7 +46,7 @@
 | `AGENT_CHAT_CONV`, `AGENT_CHAT_PROJECT`, `AGENTS_PROJECT_MAP` | (훅용) | Claude에서는 agentchat 서버 환경에, Codex에서는 프로세스 환경에 함께 넘어갑니다. 기록 훅이 대화와 프로젝트를 적을 때 씁니다 |
 | `CLAUDE_BIN` | claude-bridge | `claude` 실행 파일 경로. 없으면 `%USERPROFILE%\.local\bin\claude.exe`, `%APPDATA%\npm\claude.cmd`, 그다음 `where claude` 순으로 찾습니다 |
 
-주의: 서버 프로그램 자체의 기본 포트는 47862입니다(`PORT` 환경변수나 실행 인수 숫자로 바꿈). MCP 서버의 기본값 47831과 다릅니다. 창이 띄울 때는 항상 `AGENT_CHAT_PORT`를 넘기므로 문제가 없지만, 창 밖에서 `agentchat-mcp.js`를 등록할 때는 포트를 직접 맞춰야 합니다([창 밖에서 쓰기](#창-밖에서-쓰기)).
+주의: 창이 띄울 때는 항상 `AGENT_CHAT_PORT`를 넘깁니다. 창 밖에서 `agentchat-mcp.js`를 등록할 때 서버를 47862가 아닌 포트로 띄웠다면(`PORT` 환경변수나 실행 인수 숫자) `AGENT_CHAT_PORT`를 맞춰 주세요([창 밖에서 쓰기](#창-밖에서-쓰기)).
 
 ## 창이 턴마다 붙이는 방식
 

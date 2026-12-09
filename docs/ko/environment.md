@@ -1,6 +1,8 @@
 # 작성자의 실제 사용 환경
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/environment.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 이 문서는 ACC Studio를 만든 사람이 날마다 쓰는 구성을 그대로 적습니다. PC 한 대에서 서버와 세 CLI가 돌고, NAS는 프로그램 사본·대화 기록·자료와 추가 백업을 맡습니다. 다른 문서에 나오는 측정값(백업 시간·크기 등)은 모두 이 PC 기준입니다.
 
@@ -30,7 +32,7 @@
 - **서버는 늘 켜져 있습니다.** Windows에 로그인하면 시작 프로그램이 자동 실행 루프를 띄우고, 루프가 서버를 `47831` 포트로 `--lan --proxy`를 붙여 실행합니다. 서버가 끝나면 루프가 다시 띄웁니다.
 - **NAS는 보조입니다.** Synology NAS의 공유 폴더를 PC에 드라이브 문자로 연결해 두고, 프로그램 실행 사본·대화 기록·자료 보관소·추가 백업을 그곳에 둡니다. 작업 기록 DB처럼 자주 쓰는 데이터는 PC 로컬 디스크에 둡니다.
 - **밖에서는 HTTPS 역방향 프록시로 들어옵니다.** NAS의 역방향 프록시가 PC 서버로 요청을 넘기고, 비밀번호로 로그인합니다. 예비 경로로 Tailscale이 깔려 있습니다. 휴대폰 브라우저로도 씁니다.
-- **API 키는 쓰지 않습니다.** 세 CLI는 구독 로그인만 쓰고, 자동 실행 루프가 API 키 환경변수를 지운 뒤 서버를 띄웁니다.
+- **API 키는 쓰지 않습니다.** 세 CLI는 구독 로그인만 쓰고, 자동 실행 루프가 API 키 환경변수를 지운 뒤 서버를 띄웁니다. 서버도 시작할 때 API 과금 환경변수를 한 번 더 지웁니다.
 
 설계 방향은 "이 PC 한 대가 기본이고 NAS는 더할 수 있는 선택 사항"입니다. 저장소의 기본 실행(`npm start`)은 NAS 없이 모든 기록을 프로그램 폴더 안에 둡니다. 작성자 환경은 그 위에 NAS를 더한 형태입니다.
 
@@ -115,7 +117,7 @@ jj와 Dolt는 PATH에 없지만 서버가 사용자 설치 폴더(WinGet 패키�
 | Codex CLI (`codex`) | 0.172.0 | 구독 로그인. 사용량 화면의 요금제 표시는 `pro` |
 | Antigravity CLI (`agy`) | 1.5.26 | 구독 로그인 |
 
-- API 키 환경변수는 설정하지 않습니다. 자동 실행 루프는 서버를 띄우기 전에 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `CODEX_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `AZURE_OPENAI_API_KEY`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`를 지웁니다. 서버 자체는 이 변수를 지우지 않으니, 루프 없이 띄울 때는 직접 확인해야 합니다([operations.md](operations.md#과금-주의)).
+- API 키 환경변수는 설정하지 않습니다. 자동 실행 루프는 서버를 띄우기 전에 `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `CODEX_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `AZURE_OPENAI_API_KEY`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`를 지웁니다. 서버도 시작할 때 API 과금 환경변수 16개(`src/server/launch-guard.js`의 `BILLING_ENV`)를 지우는데, 이 목록에는 위 변수 가운데 `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `AZURE_OPENAI_API_KEY`를 뺀 8개가 모두 들어 있습니다. 이 세 개는 루프만 지웁니다([operations.md](operations.md#과금-주의)).
 - Claude CLI는 서버가 하루 한 번 스스로 업데이트합니다. 2026-11-04부터 12-08까지는 이 기능이 없어 2.1.318에 머물렀습니다([operations.md](operations.md#claude-cli-자동-업데이트와-모델-이름)).
 - Claude와 Antigravity의 요금제 이름은 서버가 받는 값에 없어 적지 않습니다.
 
@@ -151,7 +153,7 @@ jj와 Dolt는 PATH에 없지만 서버가 사용자 설치 폴더(WinGet 패키�
 | `WORK_ALLOW_REMOTE` | `1` | 로그인한 다른 기기도 작업 기록 화면을 열 수 있음. |
 | `WORK_TRACK_ONLY` | `1` | 등록한 프로젝트 폴더에서만 작업 기록을 남김. |
 
-대화 기록 위치(`AGENTS_HANDOFF_LOG`)는 정하지 않으므로 기본값인 `<실행 사본>\handoff\handoff.jsonl`(NAS)이 됩니다. 처음 열 때의 작업 폴더(`AGENTS_DEFAULT_CWD`)도 정하지 않아, 코드의 기본값인 바탕 화면의 작성자 폴더가 쓰입니다([getting-started.md](getting-started.md#처음-쓰는-사람이-직접-손봐야-하는-것)). 각 변수의 자세한 뜻은 [settings-env.md](settings-env.md)에 있습니다.
+대화 기록 위치(`AGENTS_HANDOFF_LOG`)는 정하지 않으므로 기본값인 `<실행 사본>\handoff\handoff.jsonl`(NAS)이 됩니다. 처음 열 때의 작업 폴더도 이 파일로 정하지 않고(`AGENTS_DEFAULT_CWD` 없음) ⚙ 「창을 처음 열었을 때」 → 「작업 폴더」에 정해 둡니다. 둘 다 없으면 코드의 기본값인 사용자 홈 폴더가 쓰입니다([settings.md](settings.md#1-2-창을-처음-열었을-때)). 각 변수의 자세한 뜻은 [settings-env.md](settings-env.md)에 있습니다.
 
 `npm run start:pc`(`bin/option-a.js`)도 비슷한 배치를 만들지만, 작성자는 이 실행기를 쓰지 않고 위 덮어쓰기 파일과 `live-view.js 47831 --lan --proxy`로 실행합니다.
 
@@ -191,8 +193,8 @@ jj와 Dolt는 PATH에 없지만 서버가 사용자 설치 폴더(WinGet 패키�
 
 ## 저장소 두 개
 
-- **비공개 개발 저장소** — 개발 저장소 폴더가 프로젝트로 등록되어 있어, 그 폴더에서 돈 턴이 끝나면 바뀐 파일을 자동으로 커밋·푸시합니다([projects.md](projects.md)).
-- **공개 저장소** — 공개용 사본입니다. 올리기 전에 `npm run check`로 개인정보 점검을 합니다([security.md](security.md#푸시-전-점검)).
+- **공개 저장소(`timmy518/acc-studio`)** — 개발 폴더의 자동 푸시 목적지입니다. 개발 저장소 폴더가 프로젝트로 등록되어 있어, 그 폴더에서 돈 턴이 끝나면 바뀐 파일을 자동으로 커밋해 이 저장소로 푸시합니다([projects.md](projects.md#7-자동-푸시)). 이 프로젝트는 `/cluster`에서 「공개 저장소에도 푸시」를 허용해 두었고, 푸시마다 공개 푸시 검사를 거칩니다([projects.md](projects.md#78-푸시-전-비밀값-검사)). 같은 규칙의 개인정보 점검은 `npm run check`로도 돌립니다([security.md](security.md#푸시-전-점검)).
+- **비공개 보관 저장소** — 공개 전 이력(커밋 82개)을 보관만 하는 별도의 비공개 저장소입니다. 더는 푸시하지 않습니다.
 
 ## NAS 없이 PC 한 대만 쓰는 경우와 무엇이 다른지
 
@@ -232,6 +234,7 @@ PC 한 대 구성의 설치 순서는 [getting-started.md](getting-started.md)�
 ## 근거 코드
 
 - `src/server/live-view.js` — 덮어쓰기 파일 읽기, 포트·`--lan`·`--proxy`, 기본 경로, CLI 위치, `AGENT_CHAT_LOOP_PID`, `/api/meta`·`/api/usage`
+- `src/server/launch-guard.js` — 서버가 시작할 때 지우는 API 과금 환경변수
 - `bin/option-a.js` — PC 실행기의 경로 배치
 - `src/backup/backup-incremental.js` — 기본 백업 위치(`defaultLocalBackupDir`)
 - `src/auth/secret-vault.js` — 마스터 키 위치

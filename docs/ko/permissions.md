@@ -1,6 +1,8 @@
 # 권한과 승인 카드
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/permissions.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 입력줄의 「권한」은 모델이 파일을 고치거나 명령을 실행할 때 묻지 않고 하는지, 승인 카드로 묻는지, 막는지를 정합니다. 같은 이름의 권한이라도 Claude·Codex·Antigravity는 CLI가 달라서 전달 방식과 세부 동작이 다릅니다. 이 문서는 권한 네 가지가 모델마다 무엇을 하는지, 승인 카드가 어떻게 생기고 답하지 않으면 어떻게 되는지, 그리고 꼭 알아야 할 보안상 한계를 코드 기준으로 적습니다.
 
@@ -20,7 +22,10 @@
 
 ## 1. 권한 네 가지 한눈에 보기
 
-![입력줄 「권한」 칸의 네 가지 선택지](../images/chat-mode-list.png)
+<p align="center">
+  <img src="../images/ko/light/chat-mode-list.png" alt="입력줄 「권한」 칸의 네 가지 선택지 (라이트)"><br>
+  <img src="../images/ko/dark/chat-mode-list.png" alt="입력줄 「권한」 칸의 네 가지 선택지 (다크)">
+</p>
 
 *펼친 목록을 보이려고 선택 상자를 목록 모양으로 바꿔 찍은 그림입니다.*
 
@@ -148,7 +153,10 @@ Codex가 물어 오는 요청과 처리:
 
 ## 5. 승인 카드
 
-![Claude가 명령을 실행하려 할 때 기록 아래에 뜬 승인 카드](../images/chat-approval-command.png)
+<p align="center">
+  <img src="../images/ko/light/chat-approval-command.png" alt="Claude가 명령을 실행하려 할 때 기록 아래에 뜬 승인 카드 (라이트)"><br>
+  <img src="../images/ko/dark/chat-approval-command.png" alt="Claude가 명령을 실행하려 할 때 기록 아래에 뜬 승인 카드 (다크)">
+</p>
 
 *「⚠ 승인 요청 · Claude」 머리, 실행할 명령, 「전체 입력 보기」, 단추 셋이 보입니다. Codex 앱 사용 카드는 이 그림에 없습니다.*
 
@@ -211,7 +219,10 @@ Codex가 물어 오는 요청과 처리:
 
 ## 6. Codex 승인 방식과 「항상 허용」 목록
 
-![「🛡 Codex 승인」 패널: 「Codex가 승인을 물을 때」 선택칸, 설명, 항상 허용한 항목과 「허용 취소」](../images/chat-panel-codex.png)
+<p align="center">
+  <img src="../images/ko/light/chat-panel-codex.png" alt="「🛡 Codex 승인」 패널: 「Codex가 승인을 물을 때」 선택칸, 설명, 항상 허용한 항목과 「허용 취소」 (라이트)" width="49%">
+  <img src="../images/ko/dark/chat-panel-codex.png" alt="「🛡 Codex 승인」 패널: 「Codex가 승인을 물을 때」 선택칸, 설명, 항상 허용한 항목과 「허용 취소」 (다크)" width="49%">
+</p>
 
 - **어디서**: 「도구 ▾」 → 「🛡 Codex 승인」.
 - **「Codex가 승인을 물을 때」**:

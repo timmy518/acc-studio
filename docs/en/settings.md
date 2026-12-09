@@ -1,0 +1,647 @@
+# Full list of settings
+
+**English** | [한국어](../ko/settings.md)
+
+> As of 2026-12-09 · v1.1.0
+
+This document collects every setting you can change on screen, grouped by where you change it. For each item it gives what it does, the default, the values you can choose, when the change takes effect, where it is saved, and whether you can hand it to an agent. Values that are not on screen and can only be changed through environment variables or files are in [settings-env.md](settings-env.md).
+
+## Contents
+
+- [How to read the tables](#how-to-read-the-tables)
+- [1. ⚙ Settings panel](#1--settings-panel)
+- [2. Composer: what you choose for each send](#2-composer-what-you-choose-for-each-send)
+- [3. 📌 Fixed instructions](#3--fixed-instructions)
+- [4. Per-conversation settings: Conversation ▾](#4-per-conversation-settings-conversation-)
+- [5. Panels under Tools ▾](#5-panels-under-tools-)
+- [6. Work history screen (/versions)](#6-work-history-screen-versions)
+- [7. Backup screen (/backup)](#7-backup-screen-backup)
+- [8. Cluster screen (/cluster)](#8-cluster-screen-cluster)
+- [9. Values saved only in this browser](#9-values-saved-only-in-this-browser)
+- [10. What is not on screen and changes only through environment variables or files](#10-what-is-not-on-screen-and-changes-only-through-environment-variables-or-files)
+- [11. Every settings key an agent can change](#11-every-settings-key-an-agent-can-change)
+- [12. Fixed values you cannot change](#12-fixed-values-you-cannot-change)
+- [13. Where the screen and the actual behaviour differ](#13-where-the-screen-and-the-actual-behaviour-differ)
+- [Related documents](#related-documents)
+- [Source code](#source-code)
+
+## How to read the tables
+
+- **Takes effect**
+  - Right away: from the moment it is saved.
+  - Next turn: a turn that is already running keeps the old value; turns that start afterwards use the new one.
+  - When reopened: when you open a new window (browser tab) or reload the page.
+  - After a server restart: the server process has to be started again.
+- **Saved in**
+  - Server: saved in `<state folder>/webchat-sessions.json`. Every device (PC, phone) connected to the same server uses the same value. For where the state folder is, see [settings-env.md](settings-env.md#8-configuration-and-state-files).
+  - This browser: saved only in that browser's localStorage. Other devices and other browsers are not affected.
+  - Not saved: reloading the page brings back the initial value.
+- The **Agent** column says whether a model can change the value with the agentchat tool `settings`. It follows the key list in `src/server/agent-settings.js`.
+  - `key name`: can be changed.
+  - `key name` (approval): even in an **Auto** permission turn, the user is asked first with an approval card.
+  - No: a model cannot change it with this tool.
+  - The per-permission rules (Read-only and Plan only can only read; Safe asks for every change) and the turns where the tool is missing are explained in [agent-settings.md](agent-settings.md).
+
+## 1. ⚙ Settings panel
+
+Press the **⚙** button at the right end of the top bar and the **⚙ Settings** panel opens in the drawer on the right. A changed value is saved right away, and **Saved** shows briefly at the top of the panel. As the panel's note says, only the **This device** group is saved in this browser; everything else is saved on the server.
+
+<p align="center">
+  <img src="../images/en/light/chat-panel-settings.png" alt="⚙ Settings panel: the groups from 🌐 Language down to This device (light)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings panel: the groups from 🌐 Language down to This device (dark)" width="49%">
+</p>
+
+### 1-0. Language
+
+<p align="center">
+  <img src="../images/en/light/chat-panel-settings-lang.png" alt="The 🌐 Language row at the top of ⚙: Auto, 한국어, English (light)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="The 🌐 Language row at the top of ⚙: Auto, 한국어, English (dark)" width="49%">
+</p>
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| 🌐 Language | The language of every screen (chat window, work history, backup, cluster, sign-in) and of the notices and error messages the server sends | Auto | Auto (the language of the computer the server runs on), 한국어, English | Right away. The window where you chose it reloads and keeps your draft; other open windows show **⟳ New version · reload** | Server (`settings.lang`) | Yes (`lang`) |
+
+- **Auto** uses the environment variable `AGENTCHAT_LANG` (`ko` or `en`) if it is set, and otherwise the language setting of the server computer. Anything other than Korean means English.
+- What changes: buttons, menus, notes and confirmation dialogs, how dates and times are written, the errors, notices, approval cards and step names the server sends, and the recognition language of voice input.
+- What does not change: conversation content and conversation and project names, notes and step names already recorded (they stay in the language they were recorded in), the instructions the window sends to models (Korean), and the server console log.
+- Text without a translation shows in Korean. How to add new text is in the header comments of `scripts/i18n/scan.js` and `phrases.js`; to check for missing translations, run `node tests/i18n/i18n-test.js`.
+
+### 1-1. Per-model defaults
+
+When you leave the model or effort on **Default** in the composer, the values set here are used. The same values are used by schedules, automatic review, teams and delegation that do not name a model. **Tool default** means using the model configured in each CLI (Claude Code, Codex, Antigravity) as is.
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Claude · Model | Default model for Claude turns | Tool default | Tool default, Fable, Opus, Sonnet, Haiku | Next turn | Server | `defaults.claude.model` |
+| Claude · Effort | Default reasoning effort for Claude turns | Tool default | Tool default, low, medium, high, xhigh, max | Next turn | Server | `defaults.claude.effort` |
+| Codex · Model | Default model for Codex turns | Tool default | The model list the installed Codex reports | Next turn | Server | `defaults.codex.model` |
+| Codex · Effort | Default reasoning effort for Codex turns | Tool default | Only the levels the chosen model supports are shown | Next turn | Server | `defaults.codex.effort` |
+| Antigravity · Model | Default model for Antigravity turns | Tool default | The models `agy models` reports | Next turn | Server | `defaults.antigravity.model` |
+| Antigravity · Effort | Effort level of the chosen model | Model default | The levels that model has | Next turn | Server | Part of `defaults.antigravity.model` |
+
+- For Antigravity the effort is attached to the end of the model identifier (for example `…-high`). So the screen shows model and effort separately, but the saved value is a single identifier, and there is only one agent key, `defaults.antigravity.model`.
+- The Antigravity row is hidden if the server cannot find the Antigravity CLI.
+- If you change the Codex model and the current effort does not exist for the new model, the effort is saved as **Tool default**.
+
+### 1-2. When the window first opens
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Receiving model | The model selected in the composer when the window opens | Claude | Claude, GPT (Codex), Antigravity, Multiple models | When reopened | Server | `defaults.agent` |
+| Permission | The composer's initial permission when the window opens | Safe · asks first | Safe · asks first, Auto · no asking, Read-only, Plan only | When reopened | Server | `defaults.mode` (approval) |
+| Working folder | Default working folder for new conversations | Empty (the folder set on the server) | Absolute path of an existing folder, or empty | When reopened | Server | `defaults.cwd` |
+
+- **Receiving model** applies only when the window opens with no conversation selected. Once you pick a conversation, that conversation's model is selected.
+- If you enter a folder that does not exist in **Working folder**, you get a **Folder not found** error and nothing is saved. If a saved folder disappears later, the folder set on the server is used.
+- "The folder set on the server" is the environment variable `AGENTS_DEFAULT_CWD`; if it is not set or that folder does not exist, it is your home folder. It differs by launch method (`npm run start:pc`, `npm run lab`, NAS) ([settings-env.md](settings-env.md#3-values-set-automatically-by-each-way-of-running)).
+- Who goes into **Multiple models** is not chosen here. Turn on **Multiple models** in the composer and click model names; that choice is saved in this browser (section 9).
+
+### 1-3. Behaviour
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Give untitled new conversations a title (one Haiku call per conversation) | Makes a short title from the first message of a new conversation | `npm start`: on / `start:pc`, `lab`, NAS: off | On, off | Next new conversation | Server | `autoName` |
+| Concurrent runs | How many turns each model (Claude, Codex, Antigravity) can run at the same time | 3 | 1, 2, 3, 4 | Right away | Server | `parallel` |
+| New session threshold | When the context of the session being continued goes over this size, the next turn starts a new session inside the same conversation | 200K tokens | Off, 100K, 200K, 400K, 600K tokens | Next turn | Server | `contextResetTokens` |
+
+- Why the title default differs by launch method: the server code's default is on, but `npm run start:pc`, `npm run lab` and the NAS launch write off when they first create the state file. If a state file already exists, its value is used.
+- In **Concurrent runs**, requests to the same conversation or the same session run in order regardless of the limit. The server API accepts 1 to 6, but the screen and the agent tool only offer 1 to 4.
+- When **New session threshold** starts a new session, only the table of contents of the past record and the relevant parts are put in; the model pulls out the rest with the record tool (`turn_context`). It does not apply to team runs, debates or branch work. How it works in detail is in [how-it-works.md](how-it-works.md).
+- **Automatic snapshot before each turn**, which belongs with this group, is in the snapshot panel rather than the ⚙ panel (section 4-6).
+
+### 1-4. Forwarding and delegation between models
+
+While working, a model asks other models questions and, at its own judgement, hands work to other models. This group limits how often and how deep that goes. All four boxes are empty by default, and an empty box means no limit. The forwarding feature itself is in [agent-tools.md](agent-tools.md).
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Depth limit | How deep a turn started by a model can start further turns. A→B→C is 2 levels | Empty (no limit) | 1–20 | Next request | Server | `agentLimits.depth` (approval) |
+| Times per turn | How many asks, sends and hand-offs to other models one turn can make in total | Empty (no limit) | 1–100 | Next request | Server | `agentLimits.perTurn` (approval) |
+| 5-hour limit % to keep | Work is not handed to a model whose 5-hour limit has this much or less left | Empty (0) | 1–100 | Next request | Server | `agentLimits.reserve5h` (approval) |
+| Weekly limit % to keep | Work is not handed to a model whose weekly limit has this much or less left | Empty (0) | 1–100 | Next request | Server | `agentLimits.reserveWeek` (approval) |
+
+- Emptying a box or entering 0 removes that limit. A number above the maximum is saved as the maximum (20 or 100).
+- Even with the limit boxes empty, work is not handed to a model reported as having 0% left (in the code: refused when the remaining value is at or below the setting, and the setting defaults to 0).
+- The limits are the values each tool last reported. A value whose reported reset time has passed is not used. Windows the plan does not have (for example a plan without a 5-hour window) are not looked at.
+
+### 1-5. Commit credit
+
+Sets the order in which you and the model that did the work are written in a commit. It is a per-user value, and the choice applies the same way whichever model you use, and whether the commit is an auto-push or one the model made itself. The full rules are in section 7.6 of [projects.md](projects.md).
+
+<p align="center">
+  <img src="../images/en/light/chat-panel-settings-commit.png" alt="The Commit credit group in ⚙: Author, Credit the model as co-author, Commit owner (light)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="The Commit credit group in ⚙: Author, Credit the model as co-author, Commit owner (dark)" width="49%">
+</p>
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Author | Whether the commit author is you, or, for a turn by a single model, that model | You (the model as co-author) | You (the model as co-author), Model (you as committer and co-author) | Next commit | Server | `commit.author` (approval) |
+| Credit the model as co-author | Writes the turn's model into the commit as `Co-authored-by:` | On | On, off | Next commit | Server | `commit.credit` (approval) |
+| Commit owner | The name and address left in commits as the person | Empty (the repository's git settings) | `Name <email>` | Next commit | Server | `commit.owner` (approval) |
+
+- Changing **Commit owner** asks once more, because from the next commit that name and address go up to public repositories too. A malformed value or a model's address is not saved.
+- Even with **Model**, a commit that several models changed together or whose origin is unknown has you as the author. If you turn off **Credit the model as co-author**, the author is always you.
+- To make commits the model creates itself follow the same order, install the commit-msg hook in the repository (`node scripts/install-git-hooks.js`, section 7.6 of [projects.md](projects.md)). The hook blocks a commit made in a different order from the one you chose and shows the command to redo it.
+
+### 1-6. This device
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Notify with a sound and a notification when a turn finishes | Plays a sound when a turn finishes or fails, and shows a system notification if the tab is hidden | Off | On, off | Right away | This browser | No |
+| Theme | Screen colours | Follow system setting | Follow system setting, Light, Dark | Right away | This browser | No |
+
+- The first time you turn notifications on, the browser asks for notification permission. If you deny it, only the sound plays.
+- The theme is shared by the chat window and the work history (/versions), backup (/backup) and cluster (/cluster) screens. The **Theme** selector in the top bar of the other screens changes the same value.
+
+## 2. Composer: what you choose for each send
+
+The choices around the input box at the bottom of the screen apply only to that request. Most of them are not saved on the server. What this browser remembers is listed separately in section 9.
+
+<p align="center">
+  <img src="../images/en/light/chat-composer.png" alt="Composer: receiving model buttons, model, effort, permission, Options ▾, 📁 working folder, Continue, 📌 Instructions (light)"><br>
+  <img src="../images/en/dark/chat-composer.png" alt="Composer: receiving model buttons, model, effort, permission, Options ▾, 📁 working folder, Continue, 📌 Instructions (dark)">
+</p>
+
+*On a wide screen every box is spread out. How it looks on a phone-width screen when expanded with **Permission · folder ▾** is in the [screen guide](screens.md#phone-width-and-the-dark-theme).*
+
+| Name (on screen) | What it does | Default | Values | Remembered | Agent |
+|---|---|---|---|---|---|
+| Receiving model buttons | The model that receives the request | ⚙ **Receiving model** | Claude, GPT (Codex), Antigravity, Multiple models | Not saved | No |
+| Models in Multiple models | After turning on **Multiple models**, click model names to add or remove them | Claude and Codex | Two or more of the installed models | This browser | No |
+| Model | The model for this request. **Default · name** means the ⚙ default | Default | Same as section 1-1 | This browser (per model) | No |
+| Effort | The reasoning effort for this request | Default | Same as section 1-1 | This browser (per model) | No |
+| Permission | What the model may do in this request | ⚙ **Permission** | Safe · asks first, Auto · no asking, Read-only, Plan only | Not saved | No |
+| **Options ▾** → Ultracode | Adds text to a Claude request that allows a multi-agent workflow. Uses a lot of quota | Off | On, off | This browser | No |
+| 📁 working folder | The folder the model works in (absolute path) | The selected conversation's folder, or the server's default folder | An existing folder | Not saved | No |
+| Continue | On continues the previous session; off starts a new CLI session | On | On, off | Not saved | No |
+| 🗂 project ▾ (only for a new conversation) | Which project to assign the new conversation to | By folder | By folder, a registered project | Not saved | No |
+| 📎 Attach | Attaches files and images to the request. Pasting and drag and drop work too | None | Up to 10 at a time, up to 25 MB per file | Until the tab is closed | No |
+
+- What the four **Permission** levels allow for each model is explained in [permissions.md](permissions.md).
+- The **Permission · folder ▾** button only expands or collapses the permission, folder and options rows. It does not change any value.
+- Enter sends, Shift+Enter adds a line break. If an earlier turn is running, the new request waits and then runs. Sending with Ctrl+Enter stops the running work and starts the new request right away.
+- The **New conversation** button and **＋ New conversation** are actions, not settings. They open a new session instead of continuing the previous session in this folder.
+- 📨 (send to another conversation) and 🎤 (voice input, shown only if the browser supports it) are actions too. Voice recognition follows the 🌐 Language setting.
+
+### 2-1. Debate mode
+
+Press **Options ▾** → **🗣 Debate mode** and a debate row opens above the composer. The text in the input box becomes the debate topic. How to use it is in [features.md](features.md).
+
+| Name (on screen) | What it does | Default | Values | Remembered | Agent |
+|---|---|---|---|---|---|
+| Speaks first | The model that speaks first | Claude | Claude, GPT (Codex), Antigravity | Not saved | No |
+| Opponent | The second model | Auto (Claude↔Codex · Antigravity with Claude) | Auto, Claude, GPT (Codex), Antigravity | Not saved | No |
+| Back-and-forth | How many times the two models go back and forth | 3 | 1–5 | Not saved | No |
+| Mode | The debate style | Rebut and verify | Rebut and verify, Cooperate and complement | Not saved | No |
+| Tool | The tools models may use during the debate | Read allowed | Talk only, Read allowed, Work allowed | This browser | No |
+
+- With **Work allowed**, the models take turns changing files with the composer's permission (Safe or Auto). If the composer's permission is Read-only or Plan only, it runs as Safe (in the code: anything other than Auto is safe).
+- Debates get no conversation role, and **Talk only** debates do not get fixed instructions either.
+
+## 3. 📌 Fixed instructions
+
+Press the **📌 Instructions** button at the bottom of the composer and the **📌 Fixed instructions** panel opens. The text written here is put before every request sent from this window and passed to the model. The shared record keeps only the request itself. While instructions are in effect, the button reads **📌 Instructions on**. They are saved only when you press **Save global** or **Save folder** under each box.
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Apply to every folder (global) | Text put before requests in every conversation and every folder | Empty | Up to 4,000 characters | Next turn | Server | `instructions.global` (approval) |
+| Global · On | Turns the text on and off without deleting it | On | On, off | Next turn | Server | `instructions.global.on` (approval) |
+| Global · Applies to | Which models' requests get it | All models | All models, Claude only, Codex only, Antigravity only | Next turn | Server | `instructions.global.apply` (approval) |
+| This folder only | Text put only before requests that run in the composer's 📁 working folder | Empty | Up to 4,000 characters | Next turn | Server | `conversation.instructions` (approval) |
+| This folder · On | Turns the folder instructions on and off | On | On, off | Next turn | Server | `conversation.instructions.on` (approval) |
+| This folder · Applies to | The models that get the folder instructions | All models | Same as global | Next turn | Server | `conversation.instructions.apply` (approval) |
+
+- When there are both global and folder instructions, the global ones come first.
+- Saving an empty box deletes those instructions. The **Delete this folder's instructions** button does the same.
+- In the **Folders with instructions** list at the bottom of the panel, press **Open** to move to that folder and edit it. **What is actually added in this folder now** shows the text that is actually put in.
+- The agent key `conversation.instructions` changes the instructions of "that conversation's working folder". On screen, **This folder only** targets "the folder written in the composer". Only the way the target is chosen differs; they are saved in the same place (per folder path).
+
+## 4. Per-conversation settings: Conversation ▾
+
+When you pick a conversation in the list on the left, that conversation's banner appears above the record. The banner has the conversation name, the **🔍 Auto review** selector and **✕ Show all**; the other items are inside **Conversation ▾**. On a narrow screen such as a phone, **🔍 Auto review** also moves into the menu. All the values below are saved on the server separately for each conversation.
+
+<p align="center">
+  <img src="../images/en/light/chat-banner-menu.png" alt="Conversation ▾ expanded (light)"><br>
+  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ expanded (dark)">
+</p>
+
+### 4-1. Name, pin, hide
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Rename | The name shown in the conversation list | Automatic title (when titling is on) | Up to 80 characters. Empty means the automatic title | Right away | Server | `conversation.name` |
+| Pin / Unpin | Puts it in the **Pinned** group at the top of the list | Unpinned | Pinned, unpinned | Right away | Server | `conversation.pinned` |
+| Hide / Unhide | Hides it from the list. Turn on **Hidden conversations** above the list to see it again | Shown | Hidden, shown | Right away | Server | `conversation.hidden` |
+
+### 4-2. 🔍 Auto review and Review settings
+
+With automatic review on, every time an answer in this conversation finishes, another model reviews it in a new turn inside the same conversation. Review answers are not reviewed again. Each answer adds one turn of the reviewing model, so it uses that model's quota.
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| 🔍 Auto review | Who reviews | Off | Off, Codex reviews, Claude reviews, Antigravity reviews, Claude and Codex review each other | Next answer | Server (per conversation) | `conversation.review` |
+| Review settings → Review permission | The permission of the review turn | Read-only | Read-only, Safe (edits automatic, commands ask) | Next answer | Server (per conversation) | `conversation.review.perm` |
+| Review settings → Reviewer model (per model) | The model Codex, Claude or Antigravity uses when reviewing | Default (the ⚙ default model) | The models of section 1-1 | Next answer | Server (per conversation) | `conversation.review.claude.model`, `conversation.review.codex.model`, `conversation.review.antigravity.model` |
+| Review settings → Effort (per model) | The effort of the review turn | Default (the ⚙ default effort) | The efforts of section 1-1 | Next answer | Server (per conversation) | `conversation.review.claude.effort`, `conversation.review.codex.effort` (Antigravity's is part of the model) |
+| Review settings → Review prompt | Text added when asking for a review. `{who}` is replaced by the name of the model that answered | Empty (built-in prompt) | Up to 2,000 characters | Next automatic review | Server (**shared by all conversations**) | `reviewPrompt` (approval) |
+
+- With **Claude and Codex review each other**, Codex reviews Claude's answers and Claude reviews Codex's answers. Antigravity's answers are not reviewed in this mode. In the other modes, the reviewing model does not review its own answers.
+- **Save** in the **Review settings** panel saves the review prompt (shared by all conversations) together with this conversation's review settings.
+- Switching automatic review to **Off** also removes the review permission, model and effort saved for this conversation. Turning it on again starts from the initial values (Read-only, default model).
+- A review request contains only the first 8,000 characters of the answer, and starts 5 seconds after the answer finishes (section 12).
+
+### 4-3. 🎭 Role
+
+Press **Conversation ▾** → **🎭 Role** and the **🎭 Role** panel opens. Every request sent to this conversation starts with "In this conversation you take the role ○○" plus the role instructions. In team runs the conversation is shown under this name. It is saved only when you press **Save**.
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Role name | The conversation's role name | None | Up to 40 characters | Next turn | Server (per conversation) | `conversation.role.name` (approval) |
+| Role instructions | Text added to every turn of this conversation | None | Up to 2,000 characters | Next turn | Server (per conversation) | `conversation.role.prompt` (approval) |
+
+Pressing **Clear role**, or saving with both boxes empty, removes the role. Debate turns get no role.
+
+### 4-4. 🗂 Project
+
+Press **Conversation ▾** → **🗂 Project: …** and the **🗂 Projects** panel opens. In **Selected conversation** at the top, choose this conversation's project and press **Set** (it asks once more).
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Selected conversation · project | The project this conversation belongs to | Not set (uses the project the working folder belongs to) | Not set, a registered project | Right away | Server (work history DB) | No |
+
+What a project is and what changes when you assign one is in [projects.md](projects.md).
+
+### 4-5. Actions (not settings)
+
+The following menu items are actions that run once each time you press them. Nothing is saved.
+
+- **📋 Work history**: opens this conversation in the work history screen (/versions).
+- **Export (.md)**: downloads the conversation record as a Markdown file.
+- **Summarize** / **Summarize again**: Haiku summarizes this conversation in 5 lines (one call). The summary is saved on the server.
+- **🔀 Fork**: splits this conversation off into a new conversation. It asks for the first message and the name, and uses the composer's model and permission.
+- **📨 Forward**: sends this conversation's last 3 turns and an instruction to another conversation. In the panel you pick the receiving conversation, the receiving model (default: that conversation's most recent model) and the permission (default: the composer's permission). The record sent along is at most 10 turns and 8,000 characters.
+- The **Open elsewhere** group (**Claude in terminal**, **Codex in terminal**, **Antigravity in terminal**, **Open in Claude app**, **Hand over to Claude app**, **Open in Codex app**): works only in a window opened on this PC, and needs Windows Terminal and each desktop app. The detailed conditions are in [features.md](features.md).
+
+### 4-6. 📸 Snapshots
+
+Press **Conversation ▾** → **📸 Snapshots**, or **Options ▾** → **📸 Snapshots** in the composer, and the **📸 Snapshots** panel opens. The list and **⏪ Revert** belong to that folder, but the switch in the panel is a setting **shared by all conversations**.
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Automatic snapshot before each turn (when the permission allows file changes) | Saves the working folder as a git tree before a Safe or Auto turn starts | Server with work history on: off (see section 13) / server with it off: on | On, off | Next turn | Server | `snapshots` |
+
+- If the folder is not a git repository, snapshots cannot be made. **Create a git repository for snapshots** in the panel creates a `.git` in that folder.
+- With work history (built-in version control) on, a change history is kept separately for every turn. The difference between the two features is in [version-control.md](version-control.md).
+
+## 5. Panels under Tools ▾
+
+The **Tools ▾** menu at the right of the top bar has links to three screens (**Work history · changes per turn**, **Multi-device cluster · NAS · projects**, **Automatic backup · secret vault**) and six panels (📊 Usage, ⏰ Schedules, 🤝 Teams, 🗂 Projects, 🛡 Codex approvals, 🔑 Access). **🔑 Access** appears only when its conditions are met (section 5-6). The agent settings tool cannot change the values in these panels (with one exception: **When Codex asks for approval** in the Codex approvals panel).
+
+<p align="center">
+  <img src="../images/en/light/chat-menu-tools.png" alt="Tools ▾ menu: three screen links and the panel items (light)" width="29%">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="Tools ▾ menu: three screen links and the panel items (dark)" width="29%">
+</p>
+
+### 5-1. 📊 Usage
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Period (top right of the panel) | The period of the per-day and per-model tables | 14 days | 7 days, 14 days, 30 days | Right away | Not saved | No |
+
+Clicking the limit display in the top bar (5-hour and weekly usage of Claude, Codex and Antigravity) also opens this panel. Only turns that went through this window are counted.
+
+### 5-2. ⏰ Schedules
+
+This is the **⏰ Schedules · daily digest** panel. Times are Korea time, and runs happen only while the server is up. Results pile up in the list as "⏰ name" conversations. All schedules are saved on the server.
+
+**Daily digest**
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Agent |
+|---|---|---|---|---|---|
+| Every day | Haiku summarizes the last 24 hours of records once a day | Off | On, off | After **Save** | No |
+| Time | When to make it | 08:30 | HH:mm | After **Save** | No |
+
+**Make now** makes one right away. Digest files are saved in `<records folder>/digests/<date>.md`.
+
+**Schedule list** (**New schedule**, or **Edit** on a schedule)
+
+| Name (on screen) | What it does | Default | Values | Agent |
+|---|---|---|---|---|
+| Name | The name shown in the list | Empty ("Schedule") | Up to 60 characters | No |
+| Time | When to run | 09:00 | HH:mm | No |
+| If missed | What to do when the time was missed because the server was off | Run when the server starts (within 6 hours) | Run when the server starts (within 6 hours), Skip | No |
+| Days | The days to run on | All unchecked (= every day) | Sun–Sat | No |
+| Receiving model | The model to run | Claude | Claude, Codex, Antigravity | No |
+| Model · Effort | That model's model and effort | Default | Same as section 1-1 | No |
+| Permission | The run's permission | Safe | Safe, Auto, Read-only, Plan only | No |
+| Conversation | Where to leave the result | New conversation each time | New conversation each time, Continue the same conversation | No |
+| Working folder | The folder to run in (required) | The composer's folder | An existing folder | No |
+| Instruction to run | The request to run (required) | Empty | Up to 4,000 characters | No |
+
+- **Turn off** / **Turn on** in the list pause and resume a schedule. **Run now** runs it once right away.
+- With **Skip**, a run more than 3 minutes late is not run.
+- Schedules often run while nobody is watching, so choose the permission carefully. How approval cards are handled in a scheduled turn has not been confirmed.
+
+### 5-3. 🤝 Teams
+
+This is the **🤝 Teams** panel. A team is a group of conversations with roles; give it a task and each conversation answers in its role. Team definitions are saved on the server.
+
+| Name (on screen) | What it does | Default | Values | Agent |
+|---|---|---|---|---|
+| Name | The team name | Empty ("Team") | Up to 60 characters | No |
+| Mode | The order in which members work | Parallel | Parallel, Sequential (pipeline) | No |
+| Wrap-up step | At the end, one conversation combines the answers | On | On, off | No |
+| Wrap-up by | The conversation that combines them | The first member | One of the members | No |
+| Members | The participating conversations and their order (▲ moves up) | None | 2–6 | No |
+| Member role name | A role name used only in this team | Empty (that conversation's 🎭 role) | Up to 40 characters | No |
+| Run → Permission | The permission of the team run | The composer's permission | Safe, Auto, Read-only, Plan only | No |
+
+- The run button shows the number of turns it will use, as **Run (N turns)**. It is the number of members plus 1 turn for the wrap-up step.
+- The server API accepts a separate model, effort and role instructions for each member, but the screen has no boxes for them yet.
+
+### 5-4. 🗂 Projects
+
+The **🗂 Projects** panel creates and edits groups of folders (projects). If you open it with a conversation selected, **Selected conversation** also shows at the top (section 4-4). Every button that changes something asks once more. Values are saved in the work history DB (`<state folder>/projects.sqlite` if work history is off).
+
+| Name (on screen) | What it does | Values | Agent |
+|---|---|---|---|
+| New project | Creates a project | Name | No |
+| Name | Renames the project | Text | No |
+| Parent | Sets the parent project | None, another project | No |
+| Add folder | Adds a folder and that folder's role | Role: Main folder, Development, Public, Deployment, Variant, Prototype, Docs, Module | No |
+| Remove / Delete | Removes a folder or deletes the project | Not deleted while folders, conversations or child projects remain | No |
+
+If **⚠ Claude memory folders overlap** shows at the top of the panel, two folders with different names are using the same Claude memory folder. Details are in [projects.md](projects.md).
+
+### 5-5. 🛡 Codex approvals
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| When Codex asks for approval | How Codex is run | Show a card in this window | Show a card in this window (app-server), Decline without asking (old behaviour) (exec) | Next Codex turn | Server | `codexRunner` (approval) |
+| Always allowed → Revoke | Revokes items you allowed with **Always allow** on an approval card | None | Revoke per item | Right away | Server (per name of this PC) | No |
+
+- With **Show a card in this window**, under the Safe permission, commands and file changes outside the working folder and app use are asked by card; under Auto they are allowed without asking and the turn card notes what was allowed. A card is declined if you do not answer within 10 minutes (4 minutes 30 seconds for app-use approval). Details are in [permissions.md](permissions.md).
+- **Always allow** is saved only in this chat window's settings and does not change the settings of the Codex app itself. **Always allow** can be pressed only on cards in a window opened on this PC.
+
+### 5-6. 🔑 Access
+
+**🔑 Access** appears in the menu only in these cases: the window was opened on this PC and the server was started with `--lan` or `--proxy`, or the sign-in method is the hash method. A window opened remotely shows **Sign out** instead. The panel content and sign-in behaviour are covered by [security.md](security.md); only the parts that are settings are listed here.
+
+| Name (on screen) | What it does | Saved in | Agent |
+|---|---|---|---|
+| Make a new password (signs out every device) | Makes a new password with the password file method. Works only in a window opened on this PC | `<program folder>/접속용 비밀번호/비밀번호.txt` ("access password/password.txt") | No |
+| Change password · Issue recovery code · Sign out all other devices | Shown with the hash method | `<state folder>/login-auth.json` | No |
+| Restart server | Starts the server again. Refused if work is running | None | No |
+
+**Restart server** works only if an auto-start loop that restarts the server is running. That loop script is not included in this repository ([operations.md](operations.md)).
+
+## 6. Work history screen (/versions)
+
+Open it with **Tools ▾** → **Work history · changes per turn**. The search words, the model and project filters and choices such as **Only conversations with code changes** on this screen narrow the view and are not saved. How to use the screen is in [version-control.md](version-control.md). One value stays as a setting.
+
+| Name (on screen) | What it does | Default | Values | Saved in | Agent |
+|---|---|---|---|---|---|
+| Code diff view | How before and after are shown | Unified view | Unified view, Side by side, Raw | This browser (**Raw** is not saved) | No |
+
+## 7. Backup screen (/backup)
+
+Open it with **Tools ▾** → **Automatic backup · secret vault**. This screen can be viewed and changed only in a window opened on this PC (localhost). In the NAS Docker launch (`CLUSTER_ROLE=nas-coordinator`), a signed-in remote window can do it too. Expand **Change settings**, edit the values and press **Save settings** to save them. How it works and how to restore are in [backup.md](backup.md).
+
+<p align="center">
+  <img src="../images/en/light/backup-settings.png" alt="Change settings expanded on /backup: This PC, extra location, retention rules, encryption (light)"><br>
+  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded on /backup: This PC, extra location, retention rules, encryption (dark)">
+</p>
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Back up to a folder on this PC | Whether to back up to the default location | On | On, off | Next backup | Server | No |
+| This PC · Folder | The backup folder | Empty (default location) | Absolute path | Next backup | Server | No |
+| Also back up to the extra location | Also back up to a NAS shared folder or an external disk | Off | On, off | Next backup | Server | No |
+| Extra location · Folder | A Windows mapped drive path or UNC path | Empty | Absolute path | Next backup | Server | No |
+| NAS login account (optional) | The NAS account name | Empty | Up to 120 characters | On save | Server | No |
+| NAS login password (optional) | The NAS password. Saved in the secret vault when entered | Empty (keeps the existing value) | Text | On save | Secret vault | No |
+| Number of recent points | How many recent points to keep | 20 | 1–1000 | Next cleanup | Server | No |
+| Days to keep one per day | How long to keep one point per day | 30 | 0–3650 | Next cleanup | Server | No |
+| Full backup interval (days, 0 = never) | How often a full backup is made | 7 | 0–365 | Next backup | Server | No |
+| Number of full backups | How many full backups to keep | 4 | 1–100 | Next cleanup | Server | No |
+| Encrypt backup files too | Whether to encrypt backup files | Off | On, off | Next backup | Server | No |
+| Backup file password | The encryption password. 8 characters or more. Saved in the secret vault when entered | Empty (keeps the existing value) | 8 characters or more | Next backup | Secret vault | No |
+
+- The "default location" is a `backups` folder near the work history state folder. If the state folder is `…/handoff/state`, it is `…/backups`.
+- "Server" means `<work history state folder>/backup-settings.json`; passwords are saved separately in `secrets.enc.json` (the secret vault). Plain-text passwords never go into the settings file.
+- If the extra location is not connected, backup waits until it reconnects and then continues. It does not create the extra location's folder.
+- The NAS login account and password are saved, but no part of the backup code that connects to the shared folder directly with these values was found. Connect the shared folder in the operating system first.
+- If you start the server with the environment variable `NAS_BACKUP_DIR`, the environment variables decide the extra location and encryption. Once you save on this screen, the screen settings win from then on ([settings-env.md](settings-env.md#5-5-automatic-backup)).
+- **Turn off auto backup** turns off both locations. **Back up and verify now** is an action, not a setting.
+- **Theme** in the top bar is the same value as the theme in section 1-6.
+
+## 8. Cluster screen (/cluster)
+
+Open it with **Tools ▾** → **Multi-device cluster · NAS · projects**. It opens in a window opened on this PC, or in a signed-in remote window when `WORK_ALLOW_REMOTE=1` (on by default). Most input boxes on this screen are inputs for a one-off task; the settings saved are the project registration details and the auto-push settings you set for each project in the registered list. The screen is described in [cluster.md](cluster.md) and [projects.md](projects.md).
+
+| Name (on screen) | What it does | Default | Values | Saved in | Agent |
+|---|---|---|---|---|---|
+| Register real projects → Absolute path of the project folder | The project folder to keep work history for | Empty (required) | Absolute path | Server (work history DB, NAS catalog) | No |
+| Project name (optional) | Display name | Folder name | Text | Server | No |
+| Project unique code project_id | Project identifier | Assigned automatically | Text | Server | No |
+| Separate AI data folder path (optional) | This project's reference material folder | Empty | Path | Server | No |
+| Private GitHub repository | The repository to link (`owner/repo`) | Empty | `owner/repo` | Server | No |
+| Registered list → GitHub auto-push | When a turn ends, commits the files that turn changed and pushes them to GitHub | Off | On, off (asks once more when turning on) | Server (work history DB) | No |
+| Registered list → Push to public repositories too | Auto-pushes even if the target repository is public | Blocked | Allowed, blocked (asks once more when allowing) | Server (work history DB, registration details) | No |
+| Registered list → Forbidden words | Words the public push check blocks (comma-separated). Shown only when **Push to public repositories too** is allowed | Empty | Text | Server (work history DB, registration details) | No |
+
+- **Register or update project** asks once more and then saves. If the folder is already registered, it updates the details.
+- A newly registered project has auto-push off. Change it on the project's row in the registered list with **Turn on** / **Turn off** and **Allow** / **Block**; forbidden words are saved only when you press **Save forbidden words**. The result of the last auto-push shows as **Last auto-push** on the same row. Details are in [projects.md](projects.md).
+- The list and topic names in the **GitHub list for agents · topic** box are changed with the environment variables `AGENTCHAT_GH_LIST` and `AGENTCHAT_GH_TOPIC` (defaults `AI-Agents`, `agent-managed`).
+- The runtime (Node.js, Python) and script of **Test multi-device parallel fan-out (uses no tokens)** are one-off inputs and are not saved.
+
+## 9. Values saved only in this browser
+
+The values below live only in the browser's localStorage (sessionStorage for attachment drafts and reload recovery). Other devices, other browsers and private windows each have their own. Clearing the browser data brings back the initial values. An agent cannot change any of them.
+
+| Stored name | What | Where it changes | Initial value |
+|---|---|---|---|
+| `agentchat.theme` | Theme | ⚙ **Theme**, **Theme** on each screen | System setting |
+| `agentchat.notify` | Turn-finished notification | ⚙ **Notify with a sound and a notification when a turn finishes** | Off |
+| `agentchat.model.claude`, `agentchat.model.codex`, `agentchat.model.antigravity` | The model last chosen in the composer (per model) | Composer **Model** | Default |
+| `agentchat.effort.claude`, `agentchat.effort.codex` | The effort last chosen in the composer | Composer **Effort** | Default |
+| `agentchat.multi` | The models put into **Multiple models** | Model names after turning on **Multiple models** | Claude, Codex |
+| `agentchat.ultracode` | The Ultracode checkbox | **Options ▾** → Ultracode | Off |
+| `agentchat.debate.tools` | The debate's tool choice | **Tool** in the debate row | Read allowed |
+| `agentchat.cmp` | Whether to show the answers of multiple models side by side or stacked | **☰ Stack vertically** / **⇄ Side by side** on an answer group | Side by side |
+| `agentchat.history` | The last 30 inputs (recalled with the ↑ key) | Automatically when sending | Empty |
+| `agentchat.draft.<conversation>` | The draft you were writing, per conversation | Automatically when typing in the input box | Empty |
+| `agentchat.draft.<conversation>.attachments` | Attachment draft (sessionStorage, gone when the tab is closed) | Automatically when attaching | None |
+| `agentchat.keep` | Briefly keeps the draft, attachments, conversation, model and permission during **⟳ New version · reload** (sessionStorage) | The reload button | None |
+| `agentchat.seen` | How far you have read in each conversation (the unread mark) | When opening a conversation, **Mark all read** | Empty |
+| `agentchat.lastConv` | The conversation last chosen | When choosing a conversation | None |
+| `agentchat.diff-layout` | Code diff view | Code diff screen | Unified view |
+
+Some screen choices are not saved at all. **Search records** in the top bar, the **Filter** menu (the **Claude answers**, **Codex answers**, **Antigravity answers** and **User input** checkboxes, the folder and computer selectors), **Find a conversation** and the **Hidden conversations** checkbox in the list on the left, and the usage period go back to their initial values when you reload.
+
+## 10. What is not on screen and changes only through environment variables or files
+
+The following kinds of values are not on screen. Their names, defaults and which side wins are all in [settings-env.md](settings-env.md).
+
+- Port, access from other devices (`--lan`), running behind a proxy (`--proxy`), sign-in method (`LIVE_VIEW_AUTH_MODE`).
+- Where the records, state, work history and materials folders are (`AGENTS_HANDOFF_LOG`, `AGENTS_STATE_DIR`, `WORK_VERSION_STATE_DIR` and so on).
+- Turning work history off (`WORK_VERSIONS_DISABLE`), recording only registered folders (`WORK_TRACK_ONLY`), opening work history and the cluster from remote windows (`WORK_ALLOW_REMOTE`), opening the closed agent workspace screen (`WORK_STUDIO_UI`).
+- Snapshot size limits (`WORK_MAX_FILE_BYTES` and so on), turn time limit (`AGENT_CHAT_JOB_TIMEOUT_MS`, none by default).
+- Where each CLI executable is (`CLAUDE_BIN`, `CODEX_BIN`, `AGY_BIN`), turning off Claude CLI auto-update (`CLAUDE_AUTO_UPDATE=0`), Antigravity print mode (`AGY_PRINT=1`), allowing extra Antigravity credits (`AGY_ALLOW_CREDITS=1`).
+- Setting the backup extra location and password on the server (`NAS_BACKUP_DIR`, `NAS_BACKUP_ENCRYPT`, `BACKUP_PASSPHRASE`).
+- Cluster role and token, worker settings, vault file location, GitHub list and topic names.
+- `option-a.local.json` in the program folder can supply defaults for the environment variables above all at once.
+
+## 11. Every settings key an agent can change
+
+These are all 37 keys in `src/server/agent-settings.js`. A model cannot change any other value with the `settings` tool. "Approval" marks keys that ask the user first even in an Auto permission turn. How to use them and the permission rules are in [agent-settings.md](agent-settings.md).
+
+**Settings for the whole window (25)**
+
+| Key | Where on screen | Approval | Takes effect (as the tool reports it) |
+|---|---|---|---|
+| `defaults.claude.model` | ⚙ Per-model defaults · Claude model | | From the next request whose model is left on **Default** |
+| `defaults.claude.effort` | ⚙ Per-model defaults · Claude effort | | From the next request whose effort is left on **Default** |
+| `defaults.codex.model` | ⚙ Per-model defaults · Codex model | | From the next request whose model is left on **Default** |
+| `defaults.codex.effort` | ⚙ Per-model defaults · Codex effort | | From the next request whose effort is left on **Default** |
+| `defaults.antigravity.model` | ⚙ Per-model defaults · Antigravity model and effort | | From the next request whose model is left on **Default** |
+| `defaults.agent` | ⚙ When the window first opens · Receiving model | | When a window is opened again |
+| `defaults.mode` | ⚙ When the window first opens · Permission | Approval | When a window is opened again |
+| `defaults.cwd` | ⚙ When the window first opens · Working folder | | When a window is opened again |
+| `autoName` | ⚙ Behaviour · titling | | From the next new conversation |
+| `lang` | ⚙ 🌐 Language | | Right away (open windows show a reload notice) |
+| `parallel` | ⚙ Behaviour · Concurrent runs | | Right away |
+| `contextResetTokens` | ⚙ Behaviour · New session threshold | | From the next turn |
+| `snapshots` | 📸 Snapshots · Automatic snapshot before each turn | | From the next turn |
+| `codexRunner` | 🛡 Codex approvals · When Codex asks for approval | Approval | From the next Codex turn |
+| `reviewPrompt` | Review settings · Review prompt | Approval | From the next automatic review |
+| `commit.author` | ⚙ Commit credit · Author | Approval | From the next commit |
+| `commit.credit` | ⚙ Commit credit · Credit the model as co-author | Approval | From the next commit |
+| `commit.owner` | ⚙ Commit credit · Commit owner | Approval | From the next commit |
+| `agentLimits.depth` | ⚙ Forwarding and delegation between models · Depth limit | Approval | From the next request |
+| `agentLimits.perTurn` | ⚙ Forwarding and delegation between models · Times per turn | Approval | From the next request |
+| `agentLimits.reserve5h` | ⚙ Forwarding and delegation between models · 5-hour limit % to keep | Approval | From the next request |
+| `agentLimits.reserveWeek` | ⚙ Forwarding and delegation between models · Weekly limit % to keep | Approval | From the next request |
+| `instructions.global` | 📌 Fixed instructions · global text | Approval | From the next turn |
+| `instructions.global.on` | 📌 Fixed instructions · global On | Approval | From the next turn |
+| `instructions.global.apply` | 📌 Fixed instructions · global Applies to | Approval | From the next turn |
+
+**Per-conversation settings (15)** — give the conversation's name or id; if you leave it empty, it is the turn's own conversation.
+
+| Key | Where on screen | Approval | Takes effect |
+|---|---|---|---|
+| `conversation.name` | Conversation menu · Rename | | Right away |
+| `conversation.pinned` | Conversation menu · Pin | | Right away |
+| `conversation.hidden` | Conversation menu · Hide | | Right away |
+| `conversation.role.name` | 🎭 Role · Role name | Approval | From the next turn |
+| `conversation.role.prompt` | 🎭 Role · Role instructions | Approval | From the next turn |
+| `conversation.instructions` | 📌 Fixed instructions · This folder only (that conversation's working folder) | Approval | From the next turn |
+| `conversation.instructions.on` | 📌 Fixed instructions · folder On | Approval | From the next turn |
+| `conversation.instructions.apply` | 📌 Fixed instructions · folder Applies to | Approval | From the next turn |
+| `conversation.review` | 🔍 Auto review | | From the next answer |
+| `conversation.review.perm` | Review settings · Review permission | | From the next answer |
+| `conversation.review.claude.model` | Review settings · Claude model | | From the next answer |
+| `conversation.review.claude.effort` | Review settings · Claude effort | | From the next answer |
+| `conversation.review.codex.model` | Review settings · Codex model | | From the next answer |
+| `conversation.review.codex.effort` | Review settings · Codex effort | | From the next answer |
+| `conversation.review.antigravity.model` | Review settings · Antigravity model (effort included) | | From the next answer |
+
+Areas the tool declares "out of scope": schedules and digests, teams, starting debates, project registration and assignment, automatic backup and the secret vault, the Codex **Always allow** list, and values saved in each browser (theme, turn-finished notification, the model chosen in the composer).
+
+## 12. Fixed values you cannot change
+
+Of the values hard-coded as constants that cannot be changed on screen or through environment variables, these are the ones worth knowing. Limits you can change through environment variables (snapshot size, turn time limit and so on) are in [settings-env.md](settings-env.md).
+
+**Conversations and switching models**
+
+| What | Value | Meaning |
+|---|---|---|
+| Earlier conversation passed on when another model takes over | 12,000 characters in total, 2,500 per turn | If you switch models mid-conversation, the new model receives this much of the past conversation |
+| Index of older turns by other models | Up to 60 | Past turns beyond the amount above appear only as a table of contents |
+| Record sent along when forwarding to another conversation | Up to 10 turns, 8,000 characters | **📨 Forward** and a model sending between conversations |
+| Answer passed to automatic review | First 8,000 characters of the answer, starting 5 seconds after the answer finishes | The end of a long answer is not reviewed |
+| Debate back-and-forth | Up to 5 times | |
+| Team members | 2–6 conversations | |
+| Time for grouping answers from multiple models | 120 seconds | Answers sent with the same request and folder within 120 seconds are grouped |
+| Attachments | 10 at a time, 25 MB per file | The browser blocks 25 MB before uploading |
+| Input history | Last 30 | Previous inputs recalled with the ↑ key |
+
+**Waiting times**
+
+| What | Value | Meaning |
+|---|---|---|
+| Approval card | 10 minutes (4 minutes 30 seconds for Codex app-use approval) | If you do not answer, it counts as declined |
+| Time to wait for a delegation result | 600 seconds by default, 30–1,500 seconds (set by the model when it calls) | Past that, the delegation keeps running and its result comes into that turn later |
+| Missed schedules | **Skip** 3 minutes, **Run when the server starts** 6 hours | Later than this, that run is skipped |
+| Cluster worker offline judgement | 45 seconds | If the heartbeat is older than this, no work is assigned |
+
+**Sign-in**
+
+| What | Value | Meaning |
+|---|---|---|
+| Sign-in failure lockout | 10 failures within 15 minutes locks that address for 15 minutes | The 5 times in the old README was wrong |
+| Staying signed in | 30 days | Lifetime of the sign-in cookie on other devices |
+| Password length | 6–256 characters | Hash method |
+
+**Records and storage**
+
+| What | Value | Meaning |
+|---|---|---|
+| Shared record file rotation | 30 MB | When `handoff.jsonl` goes over this size, it moves to a new file |
+| Work steps recorded for one turn | 500 | How many are kept for the progress display |
+| Snapshot list | Last 2,000 | How many are kept in `snapshots.json` |
+| Length hooks leave in the shared record | 8,000 characters for the question, 20,000 for the answer | The same when you use a CLI outside the window |
+| Other models' records hooks put in at session start and on input | 9,000 characters at start (1,500 per item), 3,600 on input (700 per item) | |
+
+**Automatic behaviour**
+
+| What | Value | Meaning |
+|---|---|---|
+| Model used for titles, summaries and digests | Haiku, effort low, 1 turn | Independent of the main conversation's model choice |
+| Re-reading Claude limits | Every 10 minutes (30 minutes later after a failure) | `claude /usage`, no model call |
+| Claude CLI auto-update | Once a day, when no turn is running | Turned off with `CLAUDE_AUTO_UPDATE=0` |
+| Automatic backup queue check | Every 5 seconds | |
+| Backup failure retry | Doubling from 30 seconds, up to 1 hour | |
+| Day boundary | Korea time (Asia/Seoul) | Daily usage, schedule times |
+
+## 13. Where the screen and the actual behaviour differ
+
+These are differences confirmed in the code.
+
+- **Automatic snapshot before each turn:** on a server with work history on (the default), if it has never been saved it is actually off (in the code: it works only when `snapshots === true`). But the checkbox in the 📸 Snapshots panel is empty only "when saved as off", so at first it looks on. To be sure it is on, uncheck it once and check it again. The agent tool shows the actual value (off).
+- **Minimum of the forwarding and delegation boxes:** the boxes on screen are set to accept from 1, but 0 or an empty box means "no limit". The agent tool accepts 0–20 (or 0–100).
+- **Concurrent runs:** the screen offers only 1 to 4, but the server accepts up to 6 through the API.
+- **Codex Decline without asking (old behaviour):** in this mode approval questions do not come to the window. Safe and Auto run with write access to the working folder; Read-only and Plan only run read-only.
+- **Team member settings:** the server accepts a model, effort and role instructions for each member, but the screen has only the role name box.
+- **GitHub repository box label:** the registration box on the cluster screen says **Private GitHub repository** and its note says "automatic private GitHub sync", but if you allow **Push to public repositories too** in the registered list, it pushes to public repositories as well.
+
+## Related documents
+
+- [settings-env.md](settings-env.md) — environment variables, launch arguments and settings files
+- [agent-settings.md](agent-settings.md) — rules for handing settings to agents
+- [screens.md](screens.md) — where everything is on screen
+- [features.md](features.md) — how to use each feature
+- [permissions.md](permissions.md) — the four permission levels and approval cards
+- [version-control.md](version-control.md) — work history
+- [projects.md](projects.md) — project registration and auto-push
+- [backup.md](backup.md) — automatic backup and restore
+- [security.md](security.md) — sign-in, remote access and the secret vault
+- [cluster.md](cluster.md) — multi-device cluster
+
+## Source code
+
+- `src/server/agent-settings.js` — agent settings key list, allowed values, approval marks
+- `src/server/live-view.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvName`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, delegation handling, sign-in constants, fixed constants
+- `web/chat.html` — ⚙ Settings panel, composer, conversation menu, each panel, localStorage keys
+- `web/chat-ui.js` — theme
+- `web/code-diff.js` — code diff view
+- `web/backup.html` — backup screen
+- `web/cluster.html`, `web/cluster-ui.js` — cluster screen, project registration
+- `src/auth/secret-vault.js` — backup settings file and retention rule defaults
+- `src/backup/backup-automatic.js`, `src/backup/backup-incremental.js` — backup settings from environment variables, default location, retries
+- `src/auth/login-auth.js` — password length
+- `src/server/codex-appserver.js` — app-use approval time
+- `src/cluster/cluster-coordinator.js` — worker offline judgement
+- `hooks/handoff.js` — hook record and injection lengths
+- `bin/option-a.js`, `bin/lab.js`, `deploy/start-nas.js` — initial settings per launch method

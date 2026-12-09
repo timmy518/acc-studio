@@ -1,0 +1,65 @@
+# Changelog
+
+**English** | [한국어](CHANGELOG.ko.md)
+
+Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
+
+## 1.1.0 — 2026-12-09
+
+### Check these yourself
+
+- **The default working folder is now your home folder.** If you start with `npm start` and have set neither ⚙ **When the window first opens** → **Working folder** nor the `AGENTS_DEFAULT_CWD` environment variable, the window now opens in your home folder (`%USERPROFILE%`) instead of a folder on the author's desktop that was written into the code. To work in another folder, enter it in ⚙ **Working folder** or pass `AGENTS_DEFAULT_CWD` when you start the server. Existing conversations keep using their own folder. The default folders of `npm run start:pc`, `npm run lab` and NAS Docker have not changed.
+- **The server and the worker remove API billing variables.** Whichever way it is started, the server removes variables such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `CODEX_API_KEY` when it starts, and prints their names in the console. The worker (`npm run worker`) does the same. To use API keys on purpose, set `AGENTCHAT_ALLOW_API_KEYS=1`. The server cannot stop a CLI that is logged in with an API key, so check each CLI's login ([Billing caution](docs/en/operations.md#billing-cautions)).
+- **Node.js 24 or later is required.** On an older version the server and the programs in `bin/` print the version they need and exit at once. `package.json` also says `>=24` under `engines`.
+- **If you registered the MCP servers by hand outside the window, check the port.** The default port of `hooks/agentchat-mcp.js` and `hooks/approval-mcp.js` changed from 47831 to 47862. Turns started by the window always get the real port, so they are not affected. If you registered them by hand and run the server on a port other than 47862, set `AGENT_CHAT_PORT` to match.
+
+### Commit credit
+
+- Every commit keeps both the repository owner and the turn's model. By default the owner is the author and the model follows in a `Co-authored-by:` line. The co-author name carries the turn's model (for example `Claude Opus 5.5 <noreply@anthropic.com>`).
+- Each user sets **Author** (you or the model), **Credit the model as co-author** and **Commit owner** in ⚙ **Commit credit**. The agent tool keys are `commit.author`, `commit.credit` and `commit.owner`; changing them shows an approval card even with the **Auto** permission.
+- A commit-msg hook keeps the same order on commits a model makes by hand during a turn (`node scripts/install-git-hooks.js`). The full rules are in [projects.md](docs/en/projects.md#76-co-author-credit-co-authored-by).
+
+### Screen text
+
+- **Counts in the English window use the singular for 1**: **1 turn with changes**, **1 changed file**, **1 file**, **1 step**, **1 note**, **1 worker online**, **1 core** and so on (before, the plural was shown even for 1). The Korean window is unchanged.
+- **English labels**: the pinned group of the conversation list is **Pinned** (the button stays **Pin**); the name field of the schedule and team editors is **Name** (it said **Rename**); the tool names on approval cards are **Change setting**, **Merge branch**, **Change context record** and **Work version · …** (they were shown in Korean).
+- **📊 Usage** in the English window: smaller header text and cell padding, so the **Turns · tokens** table is no longer cut off and model names fit on one line.
+- **Sign-in screen (password file method), both languages**: the field now just says **Password**, and a hint line under it says where the password is (**The password is the first line of the password file in the server folder.**). The **Depth limit** and **Times per turn** fields in ⚙ are wider, so **No limit** shows in full in both languages.
+- **Public push check**: on the Korean screen, the kinds of findings (forbidden word, e-mail address, user folder path, public IP, IPv6 address, DDNS host) are now shown in Korean.
+- **Backup status box**: in the English window, labels and values are separated by a colon (**This PC: Done**, **last point: …**, **full backup: every 7 days, 4 kept**, **vault key: Not created**).
+- **Schedules**: the weekdays in the English list are separated by spaces (**Mon Tue Wed Thu Fri**).
+
+### Documentation
+
+- English editions of the detailed docs (`docs/en/`) were added. The Korean and English editions are paired by file name.
+- The design docs moved to `docs/ko/design/` and `docs/en/design/` (work versions, turn context, work records by conversation), now in both languages.
+- The NAS install guide was corrected against the code and now comes in both languages: [deploy/NAS-install-guide.md](deploy/NAS-install-guide.md) (Korean: `deploy/NAS-install-guide.ko.md`). It uses `deploy/docker-compose.yml` in place, creates the master key first, and no longer points to the closed `/versions/studio`.
+- A check that the two editions match was added: `npm run docs:check` (structure, links, images, sync record, screen text against the UI dictionaries), `npm run docs:stamp` (record a pair after editing both editions) and `npm run docs:embed` (insert image blocks). The sync record is `docs/i18n-sync.json`.
+- Screenshots are taken of the Korean and the English window, each in the light and the dark theme (`docs/images/<ko|en>/<light|dark>/`), with a screenshot catalog per language. How to take them is in [scripts/docs-shots/README.md](scripts/docs-shots/README.md).
+- This changelog, a [contributing and issues guide](CONTRIBUTING.md) and rule files for coding agents (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) were added.
+
+### Changed behaviour
+
+- The default port is 47862 everywhere. The server's real default was already 47862, but the header comment of the server file, the notice on the backup page and the MCP servers' default said 47831. The backup page notice now shows the port the server actually listens on.
+- The author's folder name was removed from the code. The first working folder is taken from ⚙ **Working folder**, then `AGENTS_DEFAULT_CWD`, then your home folder; a value that points to a folder that does not exist is skipped, with one line in the server console.
+- The worker's usage text and error messages now give `npm run worker` (or `node bin/worker.js`) instead of the old file name `node start-worker.js`.
+- Git ignores `.agentchat-project.json` in this repository. Auto-push still writes this file in each registered project folder and commits it there unless that repository ignores it.
+
+### Fixed
+
+- Auto-push no longer fails on files that git ignores. When only the files a turn changed were committed, git refused the command that asks which files are ignored, so the ignore list was always empty; a file listed in `.gitignore` among them made `git add`, and so the whole push, fail.
+- The NAS Docker image no longer takes in the container's data. `.dockerignore` named only the old folders `nas-deploy/data/` and `nas-deploy/backups/`, and patterns such as `*.sqlite` matched only the top folder, so rebuilding after data existed could copy `deploy/data/` and `deploy/backups/` (records, DBs, the sign-in hash, the encrypted vault) into the image. Both folders, and such files in any folder, are now left out.
+
+### Tests and CI
+
+- `npm test` runs 17 core test files, with the duplicate entry removed and the launch-defaults test added (about 30 seconds, no model calls).
+- `npm run test:all` was added. It runs every test suite one at a time and prints one line per suite with its result and time (about 7 minutes). Pick suites by group or part of a name, as in `-- window`; `-- --list` shows the list. Suites that need Chrome or jj, dolt and python are shown as SKIP when those are missing.
+- `npm run check` now runs the bilingual docs check after the privacy check and the page check.
+- GitHub Actions (`.github/workflows/ci.yml`) runs `npm ci`, `npm run check` and `npm test` on Windows with Node 24 for every push and pull request. `npm run test:all` runs only when started by hand from the Actions tab.
+
+## 1.0.0 — 2026-12-09
+
+- The first public release: Claude Code, Codex and the Antigravity CLI in one browser window, with a work record of each turn's request, instructions, tool results and changed files. It includes delegation between models, sending to several models at once, approval cards, automatic backups and an optional NAS and multi-device setup.
+- It came with defaults that work on a single PC, a Korean documentation set, a Korean or English window, and a privacy check before pushing to a public repository.
+- The license is Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
+- The history from before going public (82 commits) was combined into the first commit. How the project grew from the first problem statement on 2026-11-04 to this release is in the [development history](docs/en/history.md).

@@ -1,0 +1,366 @@
+# Operations and troubleshooting
+
+**English** | [한국어](../ko/operations.md)
+
+> As of 2026-12-09 · v1.1.0
+
+This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
+
+## Contents
+
+- [Keeping the server running](#keeping-the-server-running)
+- [Port check and exit codes](#port-check-and-exit-codes)
+- [Restart server](#restart-server)
+- [Claude CLI auto-update and model names](#claude-cli-auto-update-and-model-names)
+- [How the subscription limit numbers are read](#how-the-subscription-limit-numbers-are-read)
+- [Cost estimates in the usage tab](#cost-estimates-in-the-usage-tab)
+- [Billing cautions](#billing-cautions)
+- [Logs and state files](#logs-and-state-files)
+- [Finding out why a turn failed](#finding-out-why-a-turn-failed)
+- [Troubleshooting table](#troubleshooting-table)
+- [Running the tests](#running-the-tests)
+- [Files you must not commit](#files-you-must-not-commit)
+- [Related documents](#related-documents)
+- [Source code](#source-code)
+
+## Keeping the server running
+
+### What the repository has and does not have
+
+- The repository has **no** tool that starts the server automatically or restarts it after it ends. `npm start` runs once in a terminal, and when the server ends, that is the end.
+- The server side only has a hook for working with a loop. If the environment variable `AGENT_CHAT_LOOP_PID` holds the process ID of a watcher process and that process is alive, the server considers that "there is a loop" and accepts **Restart server**. After accepting, it exits with exit code 0 half a second later.
+- There is no script in the repository that starts the `npm run worker` worker automatically either.
+
+### The author's autostart loop
+
+The author keeps a PowerShell script on the PC and starts it from Windows Startup ([environment.md](environment.md#keeping-the-server-running)). It works like this.
+
+1. **Start:** at Windows sign-in, a vbs in the Startup folder starts the loop with PowerShell (`-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File …`) with the window hidden.
+2. **Preventing duplicates:** it takes a named mutex (`Local\AgentChatAutostartLoop`). If another loop already holds it, it ends right away.
+3. **Cleaning the environment:** it removes the API key environment variables (11 of them, such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GEMINI_API_KEY`) and puts its own process ID in `AGENT_CHAT_LOOP_PID`.
+4. **Waiting:** if there is no `node.exe` it checks again every 60 seconds, and if the server file is missing (the NAS drive is not connected yet) every 15 seconds. If it waits for the drive for more than 3 minutes, it tells you once with a Windows message box.
+5. **Port check:** if something is already listening on the port (47831), it does not start the server and checks again every 10 seconds. In effect, if you started a server by hand, it waits until that one ends.
+6. **Run:** it runs `node <server file> 47831 --lan --proxy` from the user folder. Standard output and errors go to `server.log` and `server.err`, and the previous five are kept as `.1` to `.5`.
+7. **Watching:** every 5 seconds it checks whether the server has ended. If the server does not open the port within 120 seconds, it ends the server.
+8. **Restarting:** if the server ended with exit code 0, at least 5 seconds after it started, the loop takes it as **Restart server** and starts it again 2 seconds later. For any other exit it counts the exits within 30 seconds and restarts after 10 seconds × that count (60 seconds at most). Three quick exits in a row are logged.
+9. **Stopping:** when a `stop` file appears in the loop folder, it ends the server and the loop ends too. The author's stop script creates the `stop` file and ends the `node.exe` whose command line contains the server file name and the port.
+10. **Log:** the loop's own record goes to `autostart.log` (moved to `autostart.old.log` past 1 MB).
+
+### What to keep in mind if you build your own
+
+- Before running the server, put the **process ID of a live watcher process** in `AGENT_CHAT_LOOP_PID`. Without it, **Restart server** is refused.
+- Take exit code 0 as "please restart" and start it again right away. Exit code 3 means the port is already in use ([below](#port-check-and-exit-codes)), so do not restart immediately; leave a gap. Restart after other abnormal exits too, with growing gaps (to avoid an endless loop when the server dies right away from reading a file that is being saved).
+- Make sure only one loop runs at a time.
+- Check the port first. The server checks it too, but checking in the loop cuts needless runs and log lines.
+- The server removes the API billing environment variables itself at startup ([Billing cautions](#billing-cautions)). To also remove variables not on the server's list (`ANTHROPIC_BASE_URL` and so on), remove them in the loop before starting the server.
+- Capture the server's output to a file. The server does not write a log file of its own; it writes only to the console.
+- Do not start the loop from a shell inside another app. According to the comments in the author's script, a loop started inside the Claude desktop app ends together with the app, so when the script notices that case it re-runs the Startup entry through Explorer and bows out. Also, files the app created under `%LOCALAPPDATA%` are sometimes not visible at Windows sign-in, so the loop folder is kept outside `AppData`.
+- Windows PowerShell 5.1 may read a script without a BOM in the ANSI code page, so do not write Korean paths directly in the script (the author assembles them from code points).
+
+## Port check and exit codes
+
+Before listening, the server tries to connect to `127.0.0.1:<port>`. If something answers within 2 seconds, it does not start. On Windows one process can hold `0.0.0.0:<port>` while another holds `127.0.0.1:<port>`, so without this check two servers would write the same state files.
+
+The console messages are in Korean only.
+
+| Situation | Console message | Exit code |
+|---|---|---|
+| A server is already running on the same port on this PC | `이 PC에서 이미 <포트> 포트로 서버가 돌고 있어 새로 띄우지 않습니다. …` ("a server is already running on port <port> on this PC, so a new one is not started") | 3 |
+| Another program is using the port (`EADDRINUSE`) | `포트 <포트> 을 이미 다른 프로그램이 쓰고 있어 서버를 띄우지 못했습니다.` ("another program is already using port <port>, so the server could not start") | 3 |
+| Any other listen error | `서버 오류: …` ("server error: …") | 1 |
+| **Restart server** was accepted | `페이지에서 다시 시작을 요청해 서버를 끕니다` ("the page asked for a restart, stopping the server") | 0 |
+
+## Restart server
+
+### Where it is
+
+- It is the **Restart server** button at the bottom of the **Tools ▾** → **🔑 Access** panel.
+- The button shows only when all of these conditions hold.
+  - It is **a window opened on this PC** (other devices do not have this button, and requests from them are refused with 403).
+  - The server runs with `--lan` or `--proxy`. With neither, the **🔑 Access** menu itself does not show.
+  - The sign-in method is the **password file method**. The **🔑 Access** panel of the hash method has no such button.
+- So if you started `npm start` without arguments, or you use the hash method, you cannot restart from the screen. In that case stop the server in the terminal and start it again.
+
+<p align="center">
+  <img src="../images/en/light/chat-panel-access.png" alt="The 🔑 Access panel in a window on this PC (password file method, server started in proxy mode) (light)" width="49%">
+  <img src="../images/en/dark/chat-panel-access.png" alt="The 🔑 Access panel in a window on this PC (password file method, server started in proxy mode) (dark)" width="49%">
+</p>
+
+*It shows the password, the number of signed-in devices, **Make a new password (signs out every device)** and **Restart server**. Started with `--lan`, it also shows a line with the local network addresses.*
+
+### When you press it
+
+1. It asks once more: "Restart the server? It is refused while work is in progress."
+2. The server checks the conditions below. If any applies, it refuses with 409 and shows the reason in a notice.
+3. If it passes, it shows "Stopping the server. The auto-start loop brings it back with the new code in a few seconds." and exits with exit code 0 half a second later. That window reloads itself 15 seconds later.
+4. From the moment it accepts until it exits, incoming requests do not start new work and are answered with 503 ("The server is restarting. Try again in a few seconds"). Scheduled jobs do not start in that time either.
+
+### Conditions that refuse it (409)
+
+| Condition | Refusal message |
+|---|---|
+| A turn is running or waiting | Restart after the running work finishes |
+| A debate is waiting for the next speech | A debate is in progress (waiting for the next speech). Restart after it ends or is stopped |
+| A team task is waiting for the next step | A team task is in progress (waiting for the next step). Restart after it ends or is stopped |
+| An auto review is about to start (for 5 seconds after an answer ends) | An auto review is about to start. Restart after it finishes |
+| Files are being reverted from a snapshot | Reverting files. Restart after it finishes |
+| A conversation summary is being made | Summarizing a conversation. Restart after it finishes |
+| The daily digest is being written | Writing the daily digest. Restart after it finishes |
+| An immediate backup and verification is running | Backup and verification in progress |
+| A backup or restore job is running | Backup or restore in progress |
+| The Claude CLI is being updated | Updating Claude CLI |
+| The saved server file (`live-view.js`) has a syntax error | The saved live-view.js has a syntax error, so the server was not restarted. … |
+| There is no autostart loop | The auto-start loop is not running, so the server would not come back if stopped now. … |
+
+The same "is there anything that must not be cut off now" also shows in `busy` of `GET /api/meta` (an empty string when there is nothing). The server file syntax check uses `node --check` and does not look at errors in other files (modules under `src/`, page files).
+
+### When there is no loop
+
+- The button is refused with the last message in the table above. The message goes on: "Start the loop first with “`통합대화창 자동실행.vbs`” in Startup, then press again" (the file name is Korean, "unified chat window autostart.vbs"). That file exists only on the author's PC and is not in the repository.
+- Through the server API, sending `POST /api/restart` with `{"force":true}` from this PC stops the server even without a loop. The answer then is "Stopping the server. There is no auto-start loop, so start it again yourself." The button on screen does not send this value. A syntax error and running work cannot be overridden even with `force`.
+
+### The screen after a restart
+
+- While the server is down, "Cannot reach the server. It resumes automatically once reconnected." appears at the top of open windows.
+- When the server is back, the window reconnects through the lookup it does about every 2 seconds.
+- If the page files the server serves changed after the window was opened, **⟳ New version · reload** appears in the header. Pressing it reloads while keeping your draft, the selected conversation and the receiving model. A tab hidden in the background reloads by itself when it has no running turn and no open panel.
+- The button's description says "The autostart loop brings the server back within 10 seconds". The actual time depends on the loop (the author's loop restarts it about 2 seconds later).
+
+### Restarting when things are quiet
+
+After deploying code, the author does not press the button right away but starts a restart-waiting script. Every 10 seconds it looks at `busy` from `GET /api/meta` (header `X-Agent-Chat: 1`), and once it has stayed empty for 60 seconds it sends `POST /api/restart` (same header, body `{}`). If refused it waits again, and it gives up after 3 hours. You can build the same thing yourself.
+
+## Claude CLI auto-update and model names
+
+### Auto-update
+
+- In a window that only uses `claude -p`, the CLI does not update itself. Before this feature, the author's window stayed on 2.1.318 from 2026-11-04 to 12-08.
+- From 10 minutes after startup, the server checks every 10 minutes and runs `claude update` when 24 hours have passed since the last attempt and **no work is running or waiting**. It waits up to 10 minutes.
+- A Claude turn that comes in during the update waits on its waiting card with "starts after the Claude CLI update finishes". **Restart server** is refused.
+- The result is kept in `claudeCli` of `GET /api/meta`: `version`, `updated` (`from`, `to`, `at`), `updateError`, `updateAt`. It is also saved in `claude-models.json` in the state folder.
+- To turn it off, set the server environment variable `CLAUDE_AUTO_UPDATE=0`.
+- If there is no executable at the `CLAUDE_BIN` location, it does not run ([getting-started.md](getting-started.md#model-clis-at-least-one)).
+
+### Reading model names
+
+- The Claude models **Fable**, **Opus**, **Sonnet** and **Haiku** in the picker are aliases. Which model each resolves to is decided by the installed CLI version (for example, `fable` is Fable 5.1 in 2.1.318 and Fable 5.2 from 2.1.321).
+- From 90 seconds after startup, the server runs `claude -p /cost --model <alias>` once per alias, reads the actual model written on the first line, and shows it like **Opus 5.5**. **Default** gets the model the CLI picks by itself appended. This command does not call a model (the code comments note this was checked on 2.1.318 and 2.1.339).
+- An alias that failed is read again 30 minutes later. The first line of a Claude turn also updates it. If the executable's size or modification time changes, the values read are dropped and read again.
+- If the CLI ever starts spending tokens on this command, the server records that usage in the usage record as kind `limits` and does not read it again for that build.
+
+## How the subscription limit numbers are read
+
+The limit display at the right of the header (click it for the **📊 Usage** panel) shows the usage of the 5-hour window and the weekly window for each model. Each number is "the value that tool last reported". The server does not spend model turns to find out the limits.
+
+| Model | Where it is read from | When it is refreshed | How old the value can be |
+|---|---|---|---|
+| Claude | ① limit events sent by Claude turns run in the window ② the values the Claude CLI writes to `~/.claude.json` (or `CLAUDE_CONFIG_DIR`) (read at most once a minute; Claude Code in a terminal also updates these values) ③ `claude -p /usage` (no model call) when those values are old | Opening the usage panel (`/api/usage`) re-reads values older than 10 minutes. Even without opening the panel, it re-reads values older than 6 hours 1 minute after startup and every 30 minutes after that. On failure it tries again 30 minutes later | About 10 minutes while you are watching the panel, a little over 6 hours when nobody is |
+| Codex | ① limits sent while a Codex turn run in the window is in progress ② the last limit entry in the Codex session files (the 8 most recent `rollout-*.jsonl` in `~/.codex/sessions`) (read at most once a minute) | The server does not ask separately. It changes only when you use Codex, in the window or elsewhere | As old as the last time you used Codex |
+| Antigravity | `agy -p /usage`. It receives the remaining percentage and turns it into usage (100 − remaining) | 8 seconds after server start, when an Antigravity turn ends, when the usage panel is opened. At most once every 10 minutes | About 10 minutes; longer if you neither open the panel nor use Antigravity |
+
+What the display means:
+
+- **A number %** — the usage of that window. Hover over it to see when it was recorded.
+- **—** — the window's reset time has passed, so the number held is from a window that has already ended. It shows like this until a new value arrives.
+- **A faded number** — a value recorded more than 26 hours ago.
+- **None** — that plan does not have that window (5-hour or weekly).
+- The usage panel also shows Codex's plan name and credit balance, whether Claude is using extra usage, and whether the last Claude limit check failed.
+
+The limit values are saved in `usage-limits.json` in the state folder and survive a server restart.
+
+## Cost estimates in the usage tab
+
+The amounts in the **📊 Usage** panel are not actual charges but an estimate of "what the same tokens would have cost on the API".
+
+- **Claude:** the `total_cost_usd` the CLI gives is the running total of the whole session, not of that turn. So the increase over the previous entry of the same session counts as that turn's amount. For a first entry that carries a total built up outside the window (a session handed over from the desktop app, a fork and so on), if the total is larger than 1.5 times the value computed from the tokens plus $0.05, the tokens multiplied by the official rates (as of 2026-12-08) are used instead. Cache writes are counted at the 1-hour rate Claude Code uses (twice the input rate). Before 2026-12-08 the totals were added as they were, and a week of use of about $85 showed as $9,088.
+- **Codex (GPT):** the recorded tokens are multiplied by the standard text rates (short context) as of 2026-12-06. Codex reports cache reads as part of the input, so cache reads are subtracted from the input when recording. Cache writes are counted at 1.25 times the input rate. Tool fees are not included.
+- **Antigravity:** it already reports plain input and cache reads separately, so the cache is not subtracted from the input. Entries before 2026-12-08 often have an input of 0 (the cache was subtracted once more back then). Gemini models use Gemini rates, and Claude models reached through Antigravity use Claude rates.
+- Models not in the rate table and turns that cannot be converted are left out of the total.
+- The per-model table follows the period picker at the top of the panel (7, 14, 30 days). Antigravity models are grouped into one row regardless of effort, with the number of turns per effort beside it.
+
+The rates are in the code (`apiRates` and `claudeRates` in `src/server/live-view.js`). They do not follow rate changes automatically.
+
+## Billing cautions
+
+### What was built so that only subscription sign-ins are used
+
+- Models are called only through each CLI, using the CLI's sign-in as it is.
+- **Removing the API billing environment variables:** whichever way the server is started (`npm start`, `npm run start:pc`, `npm run lab`, NAS Docker, running `live-view.js` directly), it removes the 16 variables below from its own environment at startup. The worker (`npm run worker`) removes the same variables when it starts. So the CLIs the server or the worker starts do not inherit them. The list holds only the names confirmed in each CLI's official documentation as "if present, billing goes to an API account instead of the subscription" (`BILLING_ENV` in `src/server/launch-guard.js`).
+  - OpenAI and Codex: `OPENAI_API_KEY`, `CODEX_API_KEY`
+  - Anthropic and Claude Code keys and tokens: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_AWS_API_KEY`, `ANTHROPIC_FOUNDRY_API_KEY`, `ANTHROPIC_FOUNDRY_AUTH_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`
+  - Claude Code cloud provider switches: `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`, `CLAUDE_CODE_USE_MANTLE`
+  - Google and Gemini: `GEMINI_API_KEY`, `GOOGLE_API_KEY`
+- When it removed something, it writes one line with the names only to the server console (never the values): `[ACC Studio] CLI가 구독 대신 API로 과금되지 않게 환경변수를 지웠습니다: OPENAI_API_KEY, … (그대로 쓰려면 AGENTCHAT_ALLOW_API_KEYS=1)` ("removed environment variables so the CLIs are not billed on the API instead of the subscription: …; to keep them, AGENTCHAT_ALLOW_API_KEYS=1"; the line is in Korean only). When there is nothing to remove, it writes nothing.
+- If you want to run on API keys, give `AGENTCHAT_ALLOW_API_KEYS=1` when starting the server. Then nothing is removed.
+- Subscription sign-in tokens (`CLAUDE_CODE_OAUTH_TOKEN`, `CODEX_ACCESS_TOKEN`) and the Google settings for Vertex (`GOOGLE_CLOUD_PROJECT` and others) are not removed. On top of the server's list, the author's autostart loop also removes `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` and `AZURE_OPENAI_API_KEY`.
+- **Blocking paid Antigravity credits:** the Antigravity CLI spends paid credits only when **Use AI Credits** is on. If `useG1Credits` in `~/.gemini/antigravity-cli/settings.json` or `userSettings.useAiCredits` in `~/.gemini/config/config.json` is on, the server does not run the Antigravity turn and ends it with "Not run because “Use AI Credits” is on in Antigravity settings. …". It also passes `useG1Credits: false` to the CLI on every turn.
+  - The environment variable that lifts this block is `AGY_ALLOW_CREDITS=1`. With it on, turns run with the credit setting on, and the turn gets the note "Note: running with “Use AI Credits” on (AGY_ALLOW_CREDITS=1). Paid credits may be used once the subscription limit is exceeded."
+- **No work for models whose limit is used up:** when a model hands work to another model (`delegate`), it does not pick a model with no limit left in the 5-hour or weekly window, or at or below the share you chose to keep in reserve in ⚙ Settings ([agent-settings.md](agent-settings.md)).
+- If the limit check commands (`claude -p /usage`, `claude -p /cost`, `agy -p /usage`) ever start spending tokens, the server records that use and cuts the Claude limit check down to once a day.
+
+### What you need to check yourself
+
+- **The server cannot block an API key sign-in saved in a CLI.** The server only removes environment variables. In the following cases a CLI may be billed at API rates instead of the subscription.
+  - You saved a key in Codex with `codex login --with-api-key`. Check with `codex login status`.
+  - You signed in to Claude Code with a Console (API) account through `/login`. Check with `/status`. The `apiKeyHelper` or the `env` block in Claude Code's settings files can also put back a key the server removed.
+  - You saved API key authentication in Antigravity. Which environment variables and saved values the Antigravity CLI (`agy`) reads has not been confirmed.
+- **Each CLI's own settings** (Claude's extra usage, Codex credits and so on) are not changed by this program. The usage panel shows the Codex credit balance and Claude's "using extra usage", but does not block anything.
+- **Ultracode:** turning on **Ultracode** in the composer's **Options ▾** makes Claude run several agents and use a lot of the limit.
+- **Automatic titles:** **Give untitled new conversations a title** in ⚙ Settings calls Haiku once per conversation.
+
+## Logs and state files
+
+| What | Where |
+|---|---|
+| Server log | The server's standard output and errors. With `npm start`, that terminal; in the author's setup, `server.log` and `server.err` in the loop folder |
+| Conversation record | `<data>\handoff\handoff.jsonl`. Past 30 MB it is split into `handoff-<date>-<time>.jsonl` |
+| State folder | `<data>\handoff\state\` |
+| ⚙ settings, conversation names, pins, hides, schedules and so on | `webchat-sessions.json` in the state folder |
+| Usage per turn | `usage.jsonl` in the state folder (one line per turn, including the `ok` value) |
+| Subscription limits | `usage-limits.json` in the state folder |
+| Snapshot list | `snapshots.json` in the state folder |
+| Claude model names and update history | `claude-models.json` in the state folder |
+| A turn's steps (tool call steps) | `steps\<job number>.jsonl` in the state folder |
+| Signed-in devices | `webchat-logins.json` in the state folder |
+| Project map the hooks use | `project-map.json` in the state folder |
+| Report of corrections to past records | `records-migration-report.md` in the state folder (once, the first time) |
+| Turns the hooks discarded without recording | `<data>\handoff\skipped.log` |
+| Attachments | `<data>\handoff\uploads\<date>\` |
+
+When the server starts, it prints the actual paths to the console (the record file, the three CLI executables, the default folder). While it runs, you can also see them in `log`, `bins` and `defaultCwd` of `GET http://127.0.0.1:<port>/api/meta`.
+
+## Finding out why a turn failed
+
+1. Look at **the error message on the turn card**. The server passes on the CLI's error as it is and, in cases it knows, adds how to fix it (for example, an expired Claude sign-in).
+2. Open **Steps**. A turn card's steps show what each tool call did and where it was denied or failed (`steps\` in the state folder).
+3. Look at **the server console**. HTTP handling errors are printed as `HTTP 요청 처리 오류:` ("HTTP request handling error:").
+4. In **the usage record** (`usage.jsonl`), check whether that turn's `ok` is `false` and whether the model and time match.
+5. Run **the CLI directly** in the same folder. Check the sign-in (`claude auth status`, `codex login status`) and the version.
+
+## Troubleshooting table
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Every Claude turn fails at once, and the error has "The Claude CLI sign-in on this PC has expired" added | The Claude CLI sign-in expired. The server adds this hint when the error contains `Failed to authenticate`, `OAuth session expired`, `not logged in`, `Please run /login` or `Invalid API key` | `claude auth login` in a terminal. Check with `claude auth status` |
+| A request you sent is refused with "Folder not found: …" | The folder in the 📁 field or in ⚙ **Working folder** does not exist on disk | Put an existing folder in the 📁 field, or fix ⚙ → **When the window first opens** → **Working folder** ([getting-started.md](getting-started.md#1-working-folder-when-the-window-first-opens)) |
+| The server or the worker ends right away and prints `ACC Studio에는 Node.js 24 이상이 필요합니다(지금 …)` followed by "ACC Studio needs Node.js 24 or later (found …)" | The Node version is lower than 24 (it uses the built-in `node:sqlite`) | Install Node.js 24 LTS from https://nodejs.org and run it again |
+| The server stops as soon as it starts, with `이미 <포트> 포트로 서버가 돌고 있어` ("a server is already running on port …") or `다른 프로그램이 쓰고 있어` ("another program is using it") | The port is in use (exit code 3). A server is already running, or `start`, `start:pc` and `lab` were started together | If one is already running, open that address in the browser. To use them together, give them different ports |
+| The address does not open from another device | The server listens only on `127.0.0.1` (no `--lan`) | Start it again with `--lan`. Use the address on the console line `다른 기기에서 열기` ("open from another device"). Network settings such as the firewall are not handled by this program |
+| "Too many attempts. Try again in 15 minutes, or recover or reset the password." on another device | 10 wrong tries from that address within 15 minutes locked it for 15 minutes | Wait 15 minutes. The lock is only in memory, so restarting the server also lifts it ([security.md](security.md#failure-lock)) |
+| Pressing a button on a screen reached through a proxy gives `forbidden` or does nothing | The server blocks a request with 403 when its `Origin` differs from `Host`. It happens when the proxy rewrites the original `Host` | Set the proxy to pass the original `Host` header unchanged (a condition confirmed in the code; no specific proxy product's settings were checked) |
+| **Restart server** does not show | Not a window on this PC, no `--lan` or `--proxy`, or the hash method | See the conditions in [Restart server](#where-it-is). Restart it from the terminal |
+| **Restart server** is refused with "The auto-start loop is not running…" | `AGENT_CHAT_LOOP_PID` is not set or that process does not exist | Build a loop, or restart from the terminal |
+| No approval card appears and things run right away | The permission is **Auto** | Switch to **Safe** ([permissions.md](permissions.md)) |
+| No approval card appears and Codex commands are denied | **Decline without asking (old behaviour)** was chosen in **🛡 Codex approvals** | Switch to **Show a card in this window** |
+| Antigravity turns have no approval cards | The server runs with `AGY_PRINT=1` (print mode has no cards and no conversation tools). The console start line shows `print 모드: 승인 카드 없음` ("print mode: no approval cards") | Remove `AGY_PRINT` and start it again |
+| An approval card is denied by itself | Not answered within 10 minutes (4 minutes 30 seconds for Codex app-use approvals) | Send it again |
+| An Antigravity turn ends with "Not run because “Use AI Credits” is on in Antigravity settings" | Credit use is on in the Antigravity settings | Turn it off in agy's `/config` or the Antigravity app settings. To use paid credits, `AGY_ALLOW_CREDITS=1` |
+| The limit display shows **—** | The window of the number held has already reset | Use that model once or open the usage panel to get a new value. Codex is not asked separately by the server, so it stays until you use Codex |
+| The limit display keeps an old value for Claude | No executable at the `CLAUDE_BIN` location, so `claude -p /usage` is not run; or the last check failed | Look at the "last check failed (…)" text in the usage panel and, if needed, set `CLAUDE_BIN` |
+| The turn ended but no record stays in the conversation | No hook is registered for that CLI, or the hook writes to a different record folder | [getting-started.md](getting-started.md#registering-hooks-shared-record) |
+| The waiting card says "starts after the Claude CLI update finishes" | The once-a-day CLI update is running | Wait (up to 10 minutes). To turn it off, `CLAUDE_AUTO_UPDATE=0` |
+| The turn is not on the work record screen | `npm start` records only registered folders | Register the folder as a project ([projects.md](projects.md)) |
+
+## Running the tests
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs the 17 core test files listed in `package.json` with `node --test`. They run in temporary folders and use no model and no network. No optional tools are needed either (without jj, that one item is skipped). One of them, `tests/launch-defaults-test.js`, starts a server with fake CLIs on port 47894 to check the startup defaults (port, default working folder, API key removal, Node version). About 30 seconds |
+| `npm run test:all` | `scripts/run-all-tests.js` runs `npm test` and the rest of the tests one suite at a time and prints one line per suite: PASS, FAIL or SKIP, the time taken and the number passed. Exit code 1 if any fails. About 7 minutes |
+| `npm run test:all -- <words…>` | Runs only the suites picked by group name (`unit`, `page`, `window`, `browser`, `tools`) or by part of a suite name. For example `npm run test:all -- window` or `npm run test:all -- permissions` |
+| `npm run test:all -- --list` | Shows the suites and the files left out on purpose (helpers, the measurement script `tests/studio-scale.js`) with the reasons, and runs nothing. It also reports any new test file that is in no list |
+| `npm run test:all -- --verbose` | Shows each suite's whole output. Without this option, only failed suites show their last 40 lines |
+| `npm run check` | `scripts/privacy-check.js` (privacy and secret check), then `tests/page/page-test.js` (server file syntax, page script syntax, and that every element the page script looks for exists), then `scripts/docs/check.js` (checks that the Korean and English documents match). If one fails, the ones after it do not run |
+| `npm run docs:check` | Runs only the document pair check. It checks the structure of the two language versions (heading order, table row counts, code block counts, image order), broken links and anchors, image blocks and the sync record, and warns about screen words missing from the English version. Exit code 1 on errors |
+| `npm run docs:stamp` | Run it after editing both language versions. For each pair it writes the sha256 of both files to `docs/i18n-sync.json`. It refuses a pair where only one side changed (`--force` overrides) |
+
+The groups of `npm run test:all` are as follows. The `browser` suites are shown as SKIP rather than as failures when Chrome is missing, and so is `full-upgrade` when any of jj, dolt or python is missing.
+
+| Group | Contents |
+|---|---|
+| `unit` | `npm test`, and the server-free unit tests (`node --test`) not included in `npm test` |
+| `page` | Page script tests that start neither a server nor a browser |
+| `window` | The tests in the table under "Individual tests run with fake CLIs" below |
+| `browser` | Page tests that need headless Chrome (with fake APIs) |
+| `tools` | Tests that use optional tools (jj, dolt, doltgres, python). Most of them skip their own parts when a tool is missing |
+
+### Individual tests run with fake CLIs
+
+The tests below start the server as a second instance and use fake CLIs (the ones in `tests/shared-conversation`) instead of the real ones. They call no model and do not touch the production server's state files. Run them one at a time with `node <file>`, or all in a row with `npm run test:all -- window`.
+
+| Test | Port | What it checks |
+|---|---|---|
+| `tests/server-guard/guard-test.js` | 47841 | That a second server on the same port ends with exit code 3 |
+| `tests/shared-conversation/shared-test.js` | 47843 | That one message sent to several models becomes one conversation |
+| `tests/debate/debate-test.js` | 47845 | The three tool steps of debate mode, a debate inside an existing conversation |
+| `tests/permissions/claude-test.js` | 47847 | What a Claude turn can do without asking, per permission |
+| `tests/permissions/antigravity-test.js` | 47849 | What an Antigravity turn can do without asking, per permission |
+| `tests/restart-busy/restart-busy-test.js` | 47851 | That **Restart server** refuses when it would cut off work |
+| `tests/limits/claude-limits-test.js` | 47853 | Claude limit refresh and display |
+| `tests/token-opt/token-opt-test.js` | 47855 | Two token savings that do not change behavior |
+| `tests/preempt/preempt-test.js` | 47857 | Cutting off a running turn and starting a new request right away |
+| `tests/turn-context/window-test.js` | 47857 | Per-turn context records and reading them |
+| `tests/work-branch/work-branch-test.js` | 47859 | Work branches used by models (`work_branch`) |
+| `tests/claude-cli/claude-cli-test.js` | 47861 | Claude model names and the once-a-day CLI update |
+| `tests/usage/usage-cost-test.js` | 47863 | Cost estimates in the usage tab |
+| `tests/agent-messages/agent-messages-test.js` | 47865 | Asking and answering between running turns, delegation limits |
+| `tests/agent-settings/agent-settings-test.js` | 47865 | The models' settings tool |
+| `tests/projects/projects-window-test.js` | 47865 | The window's project features |
+| `tests/i18n/i18n-test.js` | 47873 | The English UI: that every screen word goes through the translation function, and that switching the language changes the dictionary and the sign-in screen |
+| `tests/commit-credit/commit-credit-window-test.js` | 47877 | The ⚙ **Commit credit** settings and the commit details passed into the turn environment |
+| `tests/work-versions-test.js` | Picks a free port | The work record screen and the recorder |
+| `tests/codex-appserver/fake-test.js` | None | Drives `codex-appserver.js` against a scripted fake app-server, without a server |
+
+The description next to each test is a shortened version of the comment at the top of each file. For scripted fake CLIs you can set the interpreter with `AGENT_CHAT_CLI_RUNNER`. The server passes the CLI path and the original arguments to that program, in that order.
+
+### Page tests that do not start a server
+
+| Test | What it checks |
+|---|---|
+| `tests/page/page-test.js` | The syntax of the server file and the page script, and that every element the page script looks for exists (also part of `npm run check`) |
+| `tests/preempt/ui-test.js` | How the page handles forked conversations running at the same time. It runs only the page script |
+| `tests/page/poll-dedup-test.js` | That an answer card is added only once even when the 2-second lookups overlap. It takes only the page script's functions and runs them without starting a server |
+| `tests/page/conversation-routing-test.cjs` | Switching conversations, lazy loading of steps, restoring records. It loads the real page in headless Chrome and answers every API with fakes (needs Chrome) |
+| `tests/page/studio-layout-test.js` | That the agent workspace's editor and diff view fit narrow and wide screens. It loads the real markup and styles in headless Chrome (needs Chrome) |
+
+### Why they must not run at the same time
+
+- As the table above shows, several tests use the same port (two on 47857, three on 47865). Run together, the test server that starts later trips over the port check, ends with exit code 3, and the test fails.
+- `tests/full-upgrade-test.js` and `tests/context-index-test.js` also use the same port value (47899). `tests/launch-defaults-test.js` in `npm test` uses 47894.
+- The tests in the table above do not use the production port (47831) or the default port (47862). But they fail if another server is running on a test port.
+- This is why `npm run test:all` runs only one suite at a time.
+
+### CI
+
+- `.github/workflows/ci.yml` runs `npm ci` → `npm run check` → `npm test` on GitHub Actions with Windows (`windows-latest`) and Node 24, on every push and pull request and when started by hand.
+- Even if `npm run check` fails, `npm test` still runs, so you can see both results separately.
+- When a new push arrives on the same branch, the earlier run is cancelled. A run started by hand is not cancelled by a push.
+- The full test run (`npm run test:all`) is not run on every push. It takes about 7 minutes, several fake CLI tests depend on timing in the range of a few hundred milliseconds, and one backup test has failed once on a Windows file lock. It runs as the `all` job only when started by hand with "Run workflow" in the Actions tab.
+
+## Files you must not commit
+
+What is in `.gitignore` and the check before pushing are in [security.md](security.md#files-you-must-not-commit). In short: do not upload the access password, sign-in sessions, the vault, the master key, backups, conversation records, SQLite files or `option-a.local.json`, and before pushing to a public repository, make sure `npm run check` finishes without errors (that the privacy check says `PASS`).
+
+## Related documents
+
+- [environment.md](environment.md) — the author's actual setup
+- [getting-started.md](getting-started.md) — installation and initial setup
+- [security.md](security.md) — sign-in, outside access, secret vault
+- [permissions.md](permissions.md) — permissions and approval cards
+- [backup.md](backup.md) — automatic backup and restore
+- [agent-settings.md](agent-settings.md) — what you can leave to the agents
+- [settings-env.md](settings-env.md) — environment variables, launch arguments, settings files
+
+## Source code
+
+- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason` and `holdWork`, `/api/restart`, `/api/meta`, Claude limits (`claudeLimitsRefresh`, `normalizeClaudeLimits`), Codex limits (`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity limits (`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `claudeTurnCosts`, `apiEquivalent`, `agyCreditsOn`, `authHint`, `sameOrigin`, sign-in lock, record file splitting
+- `web/chat.html` — the **🔑 Access** panel and the **Restart server** button, **⟳ New version · reload**, the disconnected notice, the limit display (`limitsBadge`, `limState`), usage panel text, waiting card text, approval cards
+- `src/server/launch-guard.js` — removing the API billing environment variables (`BILLING_ENV`, `stripApiKeys`), Node version check (`checkNode`)
+- `package.json` — `npm test`, `npm run test:all`, `npm run check`, `npm run docs:check`, `npm run docs:stamp`, `engines`
+- `scripts/run-all-tests.js` — test suites and groups, files left out on purpose
+- `scripts/docs/check.js` — document pair check and sync record
+- `.github/workflows/ci.yml` — CI
+- `scripts/privacy-check.js`, `tests/page/page-test.js`, the top of each test file in the tables
+- Outside the repository (on the author's PC, checked by reading): the autostart loop, the restart-waiting script, the Startup vbs, the autostart stop script

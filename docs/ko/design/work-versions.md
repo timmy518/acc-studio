@@ -1,5 +1,7 @@
 # ACC Studio 작업 버전 시험판
 
+[English](../../en/design/work-versions.md) | **한국어**
+
 이 PC에서 `npm run lab` (또는 `node bin/lab.js`)로 실행합니다. [대화창](http://127.0.0.1:47862/)의 메뉴에서 [작업 버전](http://127.0.0.1:47862/versions)을 엽니다. Node.js 24.21에서 시험했습니다. 운영 대화창은 47831 포트를 사용합니다. 시험판에는 별도 포트, 프로젝트 폴더, 작업 DB와 핸드오프 로그가 있습니다. 실제 모델로 보내는 요청은 해당 PC의 CLI 로그인과 선택한 권한을 사용합니다.
 
 ## 작업 하나 따라가기
@@ -24,7 +26,7 @@
 
 버전 이력에는 하네스가 전달한 입력 및 CLI가 공개한 도구·결과를 저장합니다. 모델 ID를 CLI가 제공하지 않은 경우 요청한 설정과 확인 가능한 실행기를 표시합니다. 프로젝트에 있는 지시문과 스킬 파일은 해시로 추적합니다. 외부 CLI 내부 프롬프트, 비공개 모델 상태, 설치된 전역 플러그인 전체 환경은 이 기록으로 재현할 수 없습니다.
 
-파일 체크포인트 한도는 파일당 512 MiB, 합계 2 GiB, 항목 12,000개입니다. Git 메타데이터와 재설치 가능한 일부 의존성 폴더는 대상에서 제외합니다. 심볼릭 링크, 지정된 비밀 파일명, 한도를 넘은 파일 등이 있으면 해당 시점의 분기를 막고 제외 목록을 표시합니다. 텍스트 미리보기는 128 KiB, 일반 작업 기록의 도구 결과 본문은 앞 4,000자까지입니다. 선언한 입력 자료는 최대 16개, 개별 1 MiB, 합계 8 MiB이며 모델에 넣는 텍스트 발췌는 자료당 2,000자, 전체 8,000자까지입니다. 프롬프트·첨부·도구 출력에 넣은 내용은 로컬 DB에 남으므로 시험 프로젝트에 공유 가능한 자료를 사용합니다.
+파일 체크포인트 한도는 파일당 512 MiB, 합계 2 GiB, 항목 50,000개입니다(환경변수 `WORK_MAX_FILE_BYTES`, `WORK_MAX_TOTAL_BYTES`, `WORK_MAX_ENTRIES`로 바꿀 수 있습니다). Git 메타데이터와 재설치 가능한 일부 의존성 폴더는 대상에서 제외합니다. 심볼릭 링크, 지정된 비밀 파일명, 한도를 넘은 파일 등이 있으면 해당 시점의 분기를 막고 제외 목록을 표시합니다. 텍스트 미리보기는 16 MiB(`WORK_DIFF_MAX_BYTES`)까지입니다. 화면의 안내 문구는 아직 128 KiB라고 적혀 있습니다. 일반 작업 기록의 도구 결과 본문은 앞 4,000자까지입니다. 선언한 입력 자료는 최대 16개, 개별 1 MiB, 합계 8 MiB이며 모델에 넣는 텍스트 발췌는 자료당 2,000자, 전체 8,000자까지입니다. 프롬프트·첨부·도구 출력에 넣은 내용은 로컬 DB에 남으므로 시험 프로젝트에 공유 가능한 자료를 사용합니다.
 
 여러 모델이 한 폴더를 동시에 사용하면 각 파일 차이는 그 시간대 전체 폴더에서 관찰한 변경입니다. GUI에서 동시 사용 여부를 볼 수 있습니다. 프로세스가 갑자기 종료되어 종료 기록이 없는 작업은 시작 시점 체크포인트로 분기할 수 있습니다.
 
@@ -86,7 +88,7 @@
 
 ## 2차 고도화 (네이티브 `jj`·`Dolt`·다언어 병합·세션 되감기·다단계 DAG·NAS/Tailscale 분산)
 
-- **기존 멀티모델 협업 복원**: 작업공간 분기 대화에서도 `work_version`과 기존 `agentchat` 8개 도구(`delegate`, `read_conversation`, `send_to_conversation`, `leave_note` 등)를 함께 사용할 수 있습니다(`hooks/agentchat-mcp.js`, `src/server/live-view.js`).
+- **기존 멀티모델 협업 복원**: 작업공간 분기 대화에서도 `work_version`과 기존 `agentchat` 기본 도구 9개(`delegate`, `read_conversation`, `send_to_conversation`, `leave_note` 등)를 함께 사용할 수 있습니다(`hooks/agentchat-mcp.js`, `src/server/live-view.js`).
 - **네이티브 Jujutsu(`jj 0.48.0`) 백엔드 (`src/studio/vcs/studio-jj.js`)**: 스테이징 없는 커밋, `jj op log`, 다단계 `jj undo`/`jj op restore`, 일급 충돌 커밋, `jj workspace add` 격리 작업공간을 지원합니다.
 - **다언어 심볼 선점 + 전 언어 3-way 텍스트 병합 (`src/studio/core/studio-symbols.js`, `src/studio/core/studio-merge.js`)**: JS/TS/Python/Rust/Go/Java/C/C++ 최상위 선언 선점과 `git merge-file` 기반 모든 텍스트 파일 3-way 병합, 충돌 시 인라인 `<<<<<<< main / ======= / >>>>>>> task` 편집 해결을 지원합니다.
 - **다중 런타임·보안 게이트 & 의존성 기반 스택 (`src/studio/ops/studio-gate.js`, `src/studio/core/studio-operations.js`)**: 시크릿 노출 검사, Python `py_compile`, 커스텀 명령 게이트(`gates.commands`: `pytest`, `python -m unittest`, `npm test` 등), import/require 의존성 위상 정렬 스택 분할을 지원합니다.
@@ -94,8 +96,8 @@
 - **실제 세션 체크포인트 되감기 + 역할 기반 컨텍스트 (`src/studio/core/studio-rewind.js`, `src/studio/core/studio-runtime.js`)**: Claude·Codex 세션 JSONL 파일의 정확한 체크포인트 라인까지 복제·절단해 새 UUID로 재개하며, `roles` 기반 동적 경로 권한과 전체 모델 이력 조회(`allActors`)를 지원합니다.
 - **다단계 DAG 워크플로 & 자동 샌드박스 회귀 평가 (`src/studio/ops/studio-workflow.js`)**: `condition`/`agent`/`gate(재시도)`/`parallel(병렬 팬아웃)` 노드로 구성된 다단계 그래프 실행과 격리 분기 자동 회귀 평가를 지원합니다.
 - **임의 실제 프로젝트 등록 · NAS 자료 목록 · GitHub 비공개 자동 동기화 · 기존 프로젝트 정리 분석기 (`src/studio/vcs/studio-catalog.js`, `/cluster`)**: [다기기 클러스터·NAS·프로젝트 관리](http://127.0.0.1:47862/cluster) 화면에서 외부 실제 프로젝트 등록, `project_id`+`catalog_version` 연계, GitHub 푸시, 읽기 전용 기존 폴더 분류 분석을 할 수 있습니다.
-- **읽기·쓰기 HTTP Git & Tailscale 다기기 분산 코디네이터 (`src/studio/vcs/studio-git-http.js`, `src/cluster/cluster-coordinator.js`, `src/cluster/worker-agent.js`, `deploy/`)**: 원격 `git push`(`git-receive-pack`)와 여러 PC 워커 간 병렬 연산 팬아웃·주 PC 종료 시 자동 페일오버, NAS용 `Dockerfile`/`docker-compose.yml`/`start-nas.js` 배포킷을 제공합니다(`deploy/NAS-설치가이드.md` 참조).
-- **통합 검증**: `node --test tests/full-upgrade-test.js`(11건), `tests/studio-test.js`·`semantic-acceptance.js`·`studio-gateway-test.js`·`work-diff-test.js`(32건), `tests/work-versions-test.js`(21건), `tests/studio-scale.js`(1,024분기·16병합), `tests/page/page-test.js`, `tests/page/studio-layout-test.js`(실제 Chrome 레이아웃) 모두 통과.
+- **읽기·쓰기 HTTP Git & Tailscale 다기기 분산 코디네이터 (`src/studio/vcs/studio-git-http.js`, `src/cluster/cluster-coordinator.js`, `src/cluster/worker-agent.js`, `deploy/`)**: 원격 `git push`(`git-receive-pack`)와 여러 PC 워커 간 병렬 연산 팬아웃·주 PC 종료 시 자동 페일오버, NAS용 `Dockerfile`/`docker-compose.yml`/`start-nas.js` 배포킷을 제공합니다([deploy/NAS-install-guide.ko.md](../../../deploy/NAS-install-guide.ko.md) 참조).
+- **통합 검증**: `node --test tests/full-upgrade-test.js`(11건, jj·dolt·python이 설치된 PC에서), `tests/studio-test.js`·`semantic-acceptance.js`·`studio-gateway-test.js`·`work-diff-test.js`(32건), `tests/work-versions-test.js`(21건), `tests/studio-scale.js`(1,024분기·16병합), `tests/page/page-test.js`, `tests/page/studio-layout-test.js`(실제 Chrome 레이아웃) 모두 통과.
 - **3중 연결 컨텍스트 평문 아카이브 · 라벨링 · FTS5 색인 · 컴팩션 복구 (`src/studio/ops/studio-context-index.js`)**: 코드 수정 이전의 사전 대화까지 포함한 각 턴에서 비밀값 패턴을 마스킹한 검색용 본문을 1회 저장(`context_archive`)하고, 자동/수동 라벨(`constraint`/`decision`/`bugfix`/`requirement`/`code_change`/`manual_edit`/`context_edit`/`review`/`conflict_resolve`/`merge`/`git_import`/`todo`/`error`/`pinned`) + 파일·심볼 언급 + 당시 활성 결정 스냅샷(`active_decisions`)을 SQLite FTS5 `trigram`(한글 부분 검색 지원)으로 색인합니다.
   - **분기·리비전 조상 계보(DAG) 격리**: 작업공간 분기 내 검색(`scope: 'branch'` 기본값), 사전 논의 역추적(`context-trace`), 활성 결정 스냅샷, 컴팩션 복구 인덱스는 현재 리비전의 `parent`/`other` 조상 계보 + 공유 사전 논의만 포함하며, 병합되지 않은 형제 분기나 되돌리기(Undo/Rewind) 이후 리비전의 결정은 엄격히 격리됩니다(병합 후 `main`/새 분기는 자동 계승).
   - **비AI 수동 작업 자동 색인**: 브라우저 수동 파일/맥락 편집(`write`), 체크아웃 폴더 체크포인트(`checkpoint`), 코드 검토 승인/수정 요청 메모(`decide`), 충돌 해결 선택(`resolve`), 병합 큐 커밋(`drain`), WebDAV·Git inbox 반영까지 모두 자동 색인·라벨링됩니다.
@@ -105,7 +107,7 @@
 
 - 새 검색 기록에는 알려진 키·토큰을 마스킹합니다. 기존 대화 원본, CLI 세션 파일, 이전 백업은 별도로 관리합니다. 압축 복구문은 기본 4,000자 범위에서 현재 요청·분기 파일과 관련 있는 결정을 먼저 표시합니다. 결정 대체는 작업 기록의 해당 항목에서 실행합니다.
 - 프로젝트 동기화는 푸시할 커밋과 그 조상들의 커밋·파일 내용을 검사합니다. 의심 값, 불완전한 이력, Git 읽기 오류가 발견되면 푸시를 중단합니다. 테스트·보안·설정 경로에 대한 변경은 해당 분기의 현재 리비전을 승인한 뒤 병합합니다.
-- Studio의 **운영 점검**에서 현재 프로젝트의 통합 체크포인트를 저장하고 코드·jj·Dolt·자료 목록 상태를 대조할 수 있습니다. 선점 회수와 정리 미리보기에서 나오는 항목을 확인한 뒤 실행하세요. 여러 프로젝트가 공유하는 객체는 서비스를 종료한 상태에서 `node bin/ops-health.js gc-objects <state-directory>`로 검사하며 실제 정리는 `--apply`로 선택합니다.
+- Studio의 **운영 점검**(작업공간 화면 안에 있어 지금은 서버를 `WORK_STUDIO_UI=1`로 시작할 때만 열림)에서 현재 프로젝트의 통합 체크포인트를 저장하고 코드·jj·Dolt·자료 목록 상태를 대조할 수 있습니다. 선점 회수와 정리 미리보기에서 나오는 항목을 확인한 뒤 실행하세요. 여러 프로젝트가 공유하는 객체는 서비스를 종료한 상태에서 `node bin/ops-health.js gc-objects <state-directory>`로 검사하며 실제 정리는 `--apply`로 선택합니다.
 
 ## NAS 백업과 새 기기에서의 복원
 
@@ -117,11 +119,11 @@
 
 백업에는 Studio의 SQLite 작업 DB, 자료 목록과 이력, 등록된 자료 폴더의 실제 파일, 카탈로그에 발행한 자료 버전, Studio의 jj 저장소·작업공간, 로컬 Git 내보내기 저장소, 네이티브 Dolt 저장소가 포함됩니다. 새 자료 버전은 발행할 때 카탈로그의 `material-objects`에 해시별로 보관합니다. 예전에 덮어쓴 버전의 원본이나 동일 해시의 사본을 찾을 수 없으면 해당 버전을 표시하고 백업을 중단합니다. 외부 SQL 서버 원본과 각 모델 앱의 개인 프로필은 이 백업 범위 밖입니다. 여러 저장소를 같은 시점에 보존하려면 쓰기 작업을 마친 뒤 백업합니다.
 
-작업 성공 후 자동 백업을 쓰려면 Studio의 **운영 점검 → NAS 자동 백업 · 암호 금고 설정**에서 NAS 백업 폴더 경로를 입력해 저장하거나, 서버 시작 계정에 `NAS_BACKUP_DIR`(기존 NAS 전용 폴더의 절대 경로)을 설정합니다.
+작업 성공 후 자동 백업을 쓰려면 `/backup` 페이지(대화창 도구 ▾ 메뉴)에서 NAS 백업 폴더 경로를 입력해 저장하거나, 서버 시작 계정에 `NAS_BACKUP_DIR`(기존 NAS 전용 폴더의 절대 경로)을 설정합니다.
 - **암호 금고 (`src/auth/secret-vault.js`)**: 화면에서 입력하는 백업 파일 암호(`backup.passphrase`)나 NAS 로그인 암호(`nas.password`)는 설정 JSON(`backup-settings.json`)이나 로그에 평문으로 저장되지 않고, 별도 마스터 키(`agentchat-secrets/master.key`, 현재 사용자 전용 권한)와 항목별 Nonce·AAD를 사용하는 **AES-256-GCM 암호 금고(`secrets.enc.json`)**에만 암호화 보관되어 서버 재시작 후에도 자동 유지됩니다.
 - **경로 전용 vs 아카이브 암호화 선택**: 이미 Windows에 로그인·연결된 개인 NAS 폴더를 쓰는 경우 경로만 설정하면 무결성 검증 아카이브(`AGBK03`)로 바로 자동 백업되며, 백업 파일 자체도 암호화하고 싶으면 `백업 파일도 암호화`를 켜고 암호를 금고에 저장하면 `AGBK02`(AES-256-GCM)로 저장됩니다.
 - **샌드박스 평가 · 워크플로 인계 · 원격 워커 · 비공개 자동 푸시**:
   - `샌드박스 드라이런(미리보기)`은 구조 검증용이며 배포 승인을 해제하지 않습니다. `샌드박스 실제 평가(배포용)`만 격리 분기에 후보 구성을 바인딩해 실제 실행하고 통과 시 배포를 허용합니다.
   - 다단계 DAG 워크플로는 앞 단계 모델이 하위 분기에서 수정한 코드 리비전을 다음 모델과 `gate` 테스트로 그대로 인계하며, 성공 시 부모 분기에 결과를 반영합니다.
   - 원격 Tailscale 워커(`bin/worker.js` · `src/cluster/worker-agent.js`)는 `kind: 'agent'` 작업을 받아 Smart HTTP Git으로 분기를 클론해 모델 실행 후 변경본을 `inbox/`로 푸시·반영합니다.
-  - 등록 프로젝트에서 `auto_push`를 켜면 작업/병합 성공 시 **비공개(private) GitHub 저장소**에만 자동 푸시(저장소가 없으면 프로젝트별 비공개 저장소를 자동 생성, 공개 저장소는 자동 푸시 차단, 전체 커밋 히스토리 시크릿 스캔 통과 필수)하고 `#agent-managed` 토픽 및 비공개 `AI-Agents` Stars List에 자동 분류합니다. 상태는 **운영 점검 → GitHub 자동 푸시 상태**에서 확인합니다.
+  - 등록 프로젝트에서 `auto_push`를 켜면 작업/병합 성공 시 기본으로 **비공개(private) GitHub 저장소**에만 자동 푸시(저장소가 없으면 프로젝트별 비공개 저장소를 자동 생성, 전체 커밋 히스토리 시크릿 스캔 통과 필수)하고 `#agent-managed` 토픽 및 비공개 `AI-Agents` Stars List에 자동 분류합니다. 공개 저장소는 프로젝트가 `/cluster`에서 「공개 저장소에도 푸시」를 허용했을 때만 푸시하고, 그때는 공개 푸시 검사를 거칩니다. 자동 푸시는 `/cluster` 등록 목록에서 프로젝트마다 켜고 끕니다. 상태는 같은 목록의 「마지막 자동 푸시」 줄에서 확인합니다(작업공간 화면의 **운영 점검 → GitHub 자동 푸시 상태**는 `WORK_STUDIO_UI=1`일 때만 열림).

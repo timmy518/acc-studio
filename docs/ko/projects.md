@@ -1,6 +1,8 @@
 # 프로젝트 등록과 자동 푸시
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/projects.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 이 프로그램에는 "프로젝트"라고 부르는 것이 두 가지 있습니다. 하나는 폴더 여러 개를 묶은 **프로젝트**(대화마다 정함)이고, 다른 하나는 작업 기록이 매 턴 지켜보는 **작업 기록 등록 폴더**(자동 푸시 설정이 여기에 있음)입니다. 이 문서는 둘을 만들고 고치는 곳, 등록하면 달라지는 것, GitHub 자동 푸시의 조건과 커밋 모양, 그리고 처음 쓰는 사람이 알아야 할 점을 설명합니다.
 
@@ -38,11 +40,17 @@
 - 대화창 맨 위 「도구 ▾」 → 「🗂 프로젝트」(설명: 폴더 묶음 · 대화별 프로젝트 지정 · 메모리 폴더 충돌). 한 번 더 누르면 닫힙니다.
 - 대화를 고른 상태에서 열면 패널 맨 위에 「선택한 대화」가 나옵니다(3장).
 
-![「도구 ▾」 메뉴](../images/chat-menu-tools.png)
+<p align="center">
+  <img src="../images/ko/light/chat-menu-tools.png" alt="「도구 ▾」 메뉴 (라이트)" width="29%">
+  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴 (다크)" width="29%">
+</p>
 
 *「🗂 프로젝트」는 패널 항목 가운데 네 번째입니다.*
 
-![대화를 고르지 않고 연 🗂 프로젝트 패널: 안내 글, 프로젝트 목록과 폴더 줄, 「새 프로젝트」](../images/chat-panel-projects-all.png)
+<p align="center">
+  <img src="../images/ko/light/chat-panel-projects-all.png" alt="대화를 고르지 않고 연 🗂 프로젝트 패널: 안내 글, 프로젝트 목록과 폴더 줄, 「새 프로젝트」 (라이트)" width="49%">
+  <img src="../images/ko/dark/chat-panel-projects-all.png" alt="대화를 고르지 않고 연 🗂 프로젝트 패널: 안내 글, 프로젝트 목록과 폴더 줄, 「새 프로젝트」 (다크)" width="49%">
+</p>
 
 ### 2.2 패널의 각 부분
 
@@ -90,11 +98,17 @@
 
 지정하면 그 대화의 지난 턴 기록에 붙은 프로젝트도 모두 새 프로젝트로 바뀝니다.
 
-![「대화 메뉴 ▾」를 연 모습](../images/chat-banner-menu.png)
+<p align="center">
+  <img src="../images/ko/light/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 연 모습 (라이트)"><br>
+  <img src="../images/ko/dark/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 연 모습 (다크)">
+</p>
 
 *아래쪽의 「🗂 프로젝트: … (폴더 기준)」 항목이 이 대화의 프로젝트 패널을 엽니다.*
 
-![대화를 고른 채 연 🗂 프로젝트 패널](../images/chat-panel-projects.png)
+<p align="center">
+  <img src="../images/ko/light/chat-panel-projects.png" alt="대화를 고른 채 연 🗂 프로젝트 패널 (라이트)" width="49%">
+  <img src="../images/ko/dark/chat-panel-projects.png" alt="대화를 고른 채 연 🗂 프로젝트 패널 (다크)" width="49%">
+</p>
 
 *맨 위 「선택한 대화」 상자에 「프로젝트」 고르기 칸과 「지정」 단추가 있습니다.*
 
@@ -126,7 +140,10 @@
   - Windows에서 쓸 수 없는 글자(`\ / : * ? " < > |`)나 이름(`con`, `aux` 등), 이미 있는 폴더 이름은 거부합니다.
 - 프로젝트를 고르지 않았으면 「위에서 프로젝트를 고르면 그 프로젝트의 새 폴더를 만들 수 있습니다.」가 나옵니다.
 
-![새 대화에서 「🗂 … ▾」로 다른 프로젝트를 고른 뒤 폴더 줄 아래에 뜬 경고](../images/chat-new-project.png)
+<p align="center">
+  <img src="../images/ko/light/chat-new-project.png" alt="새 대화에서 「🗂 … ▾」로 다른 프로젝트를 고른 뒤 폴더 줄 아래에 뜬 경고 (라이트)"><br>
+  <img src="../images/ko/dark/chat-new-project.png" alt="새 대화에서 「🗂 … ▾」로 다른 프로젝트를 고른 뒤 폴더 줄 아래에 뜬 경고 (다크)">
+</p>
 
 *폴더 줄의 「🗂 관리자 도구 ▾」가 고른 프로젝트입니다. 그 아래에 「⚠ 이 폴더는 다른 프로젝트(…)의 대화 n개도 씁니다…」 경고와 「새 폴더 만들기」 단추가 나왔습니다. 열린 메뉴는 그림에 없습니다.*
 
@@ -141,7 +158,10 @@
 3. 확인 창: 「이 폴더를 프로젝트로 등록할까요? 경로 / 등록하면 창에서 도는 턴마다 이 폴더의 변경을 작업 기록에 남깁니다. GitHub 자동 푸시는 끈 채로 등록합니다.」
 4. 확인하면 단추가 「✓ 등록 완료 (로컬 전용)」으로 바뀌고 「프로젝트로 등록했습니다. (GitHub 자동 푸시 꺼짐)」이 나옵니다. 이름은 폴더 이름이 됩니다.
 
-![등록하지 않은 폴더의 버전 상세 띠와 「＋ 이 폴더 프로젝트 등록 (로컬 전용)」 단추](../images/versions-register.png)
+<p align="center">
+  <img src="../images/ko/light/versions-register.png" alt="등록하지 않은 폴더의 버전 상세 띠와 「＋ 이 폴더 프로젝트 등록 (로컬 전용)」 단추 (라이트)"><br>
+  <img src="../images/ko/dark/versions-register.png" alt="등록하지 않은 폴더의 버전 상세 띠와 「＋ 이 폴더 프로젝트 등록 (로컬 전용)」 단추 (다크)">
+</p>
 
 *누르면 뜨는 확인 창은 브라우저 기본 창이라 그림에 없습니다.*
 
@@ -155,11 +175,14 @@
    - 「분리된 AI 자료 폴더 경로 (선택, NAS/로컬)」
    - 「GitHub 비공개 저장소 (예: owner/my-private-repo)」
 3. 「프로젝트 등록·갱신」을 누르면 확인 창 「이 폴더를 프로젝트로 등록할까요? (이미 등록된 폴더면 정보를 갱신합니다) …」이 나옵니다.
-4. 아래 목록에 「이름 (id)」, 「폴더:」, 「자료 폴더: … · GitHub: …」, 「등록 해제」가 나옵니다. 「등록 해제」는 확인 창 뒤 등록만 지우고 파일은 그대로 둡니다.
+4. 아래 목록에 「이름 (id)」, 「폴더:」, 「자료 폴더: … · GitHub: …」, 「등록 해제」가 나옵니다. 「등록 해제」는 확인 창 뒤 등록만 지우고 파일은 그대로 둡니다. 프로젝트마다 「GitHub 자동 푸시」, 「공개 저장소에도 푸시」 줄과, 공개 저장소를 허용했을 때 금지어 칸, 「마지막 자동 푸시」 줄도 있습니다(7.1절).
 
-이 화면에도 자동 푸시를 켜는 칸은 없습니다(7.1절).
+자동 푸시는 이 목록의 「켜기」로 켭니다(7.1절).
 
-![/cluster의 「실제 프로젝트 등록」 칸: 입력칸, 「프로젝트 등록·갱신」, 등록 목록](../images/cluster-projects.png)
+<p align="center">
+  <img src="../images/ko/light/cluster-projects.png" alt="/cluster의 「실제 프로젝트 등록」 칸: 입력칸, 「프로젝트 등록·갱신」, 등록 목록 (라이트)"><br>
+  <img src="../images/ko/dark/cluster-projects.png" alt="/cluster의 「실제 프로젝트 등록」 칸: 입력칸, 「프로젝트 등록·갱신」, 등록 목록 (다크)">
+</p>
 
 ### 5.2 등록하면 달라지는 것
 
@@ -202,8 +225,16 @@
 
 ### 7.1 켜는 곳
 
-- **`/cluster` → 「등록된 프로젝트」 목록에서 켭니다.** 프로젝트마다 「GitHub 자동 푸시: 켜짐/꺼짐」 줄의 단추로 켜고 끄며, 켤 때는 확인 창이 한 번 더 뜹니다. `/versions`의 등록 단추는 자동 푸시를 끈 채로 등록합니다.
-- 같은 줄 아래 「공개 저장소에도 푸시」(7.7절)와 공개 금지어 칸, 「마지막 자동 푸시」 결과(7.9절)가 있습니다.
+- **`/cluster`의 「실제 프로젝트 등록」 칸 아래 등록 목록에서 켭니다.** 프로젝트마다 「GitHub 자동 푸시: 켜짐/꺼짐」 줄의 단추로 켜고 끄며, 켤 때는 확인 창이 한 번 더 뜹니다. `/versions`의 등록 단추는 자동 푸시를 끈 채로 등록합니다.
+- 같은 줄 아래 「공개 저장소에도 푸시」(7.7절)와, 허용했을 때만 나오는 공개 금지어 칸과 「금지어 저장」(7.8절), 「마지막 자동 푸시」 결과(7.9절)가 있습니다. 「공개 저장소에도 푸시」를 허용할 때도 확인 창이 뜹니다.
+
+<p align="center">
+  <img src="../images/ko/light/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공 (라이트)"><br>
+  <img src="../images/ko/dark/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공 (다크)">
+</p>
+
+*시연 프로젝트 shop-cart의 줄입니다. 「켜기」·「허용」을 누를 때 뜨는 확인 창은 브라우저 기본 창이라 그림에 없습니다.*
+
 - 이 PC에서 등록 API를 직접 불러도 됩니다. PowerShell 예:
 
   ```powershell
@@ -229,8 +260,8 @@
 ### 7.3 무엇을 커밋하나
 
 - **그 턴이 고친 것으로 확인된 파일만** 커밋합니다. `git add`와 `git commit --only`에 그 파일 경로만 넘기므로, 다른 턴이 고치다 만 파일이나 이미 스테이지에 올라가 있던 다른 파일은 들어가지 않습니다.
-- git이 무시하는(`.gitignore`) 새 파일은 넣지 않습니다. 지운 파일은 삭제로 커밋합니다.
-- 폴더 맨 위에 `.agentchat-project.json`(프로젝트 id, 자료 목록 버전, GitHub 저장소)을 씁니다. 세 값 중 하나가 바뀔 때만 다시 쓰고, 그때는 이 파일도 함께 커밋합니다.
+- git이 무시하는(`.gitignore`) 새 파일은 넣지 않습니다. 턴이 고친 파일 목록에 무시 대상이 끼어 있어도 그 파일만 빼고 나머지를 커밋합니다. 지운 파일은 삭제로 커밋합니다.
+- 폴더 맨 위에 `.agentchat-project.json`(프로젝트 id, 자료 목록 버전, GitHub 저장소)을 씁니다. 세 값 중 하나가 바뀔 때만 다시 쓰고, 그때는 이 파일도 함께 커밋합니다. 그 저장소의 `.gitignore`에 이 파일이 있으면 쓰기만 하고 커밋하지 않습니다(ACC Studio 저장소 자체가 이 파일을 무시합니다). 프로젝트를 알아보는 데는 이 파일이 아니라 서버의 등록부가 쓰입니다.
 - 폴더가 git 저장소가 아니면 `git init -b main`으로 저장소를 새로 만들고, 사용자 이름 `Work Versions`, 이메일 `studio@localhost`로 설정합니다.
 
 ### 7.4 커밋 메시지 모양
@@ -320,6 +351,13 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
   - DDNS·원격 접속 주소: `<이름>.synology.me`처럼 Synology·QNAP·ipTIME·ASUS·TP-Link·DuckDNS·No-IP 등의 DDNS, Tailscale의 `ts.net`, ngrok·Cloudflare 임시 터널 도메인 아래의 주소(목록은 `public-scan.js`의 `DDNS_SUFFIXES`). `example` 같은 자리표시 이름은 뺍니다.
   - 그 프로젝트의 공개 금지어(대소문자 무시). 패턴으로 알 수 없는 것을 `/cluster`의 금지어 칸에 쉼표로 적어 둡니다. 예: 집 도메인 이름, 메일 아이디, PC 이름.
 
+<p align="center">
+  <img src="../images/ko/light/cluster-project-autopush-blocked.png" alt="공개 푸시 검사에 막힌 자동 푸시: 「마지막 자동 푸시: 실패」 뒤에 걸린 금지어 두 개 (라이트)"><br>
+  <img src="../images/ko/dark/cluster-project-autopush-blocked.png" alt="공개 푸시 검사에 막힌 자동 푸시: 「마지막 자동 푸시: 실패」 뒤에 걸린 금지어 두 개 (다크)">
+</p>
+
+*`/cluster`의 프로젝트 줄입니다. 「마지막 자동 푸시: 실패 · 시각 · 푸시 차단: …」 뒤에 걸린 항목(종류 "값" @ 파일 (커밋))이 최대 5개 나옵니다. 여기서는 금지어 두 개가 걸렸습니다.*
+
 ### 7.9 결과 확인
 
 - 푸시 시도마다 결과(성공·실패·건너뜀, 원격, 커밋, 오류)를 데이터베이스에 남깁니다.
@@ -333,15 +371,18 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
 - 4장의 「새 폴더 만들기」는 이름에 영문·숫자가 없으면 `-<프로젝트 id>`를 붙여 이 문제를 피합니다.
 - 이미 섞인 메모리 파일을 나눠 주는 기능은 없습니다.
 
-![프로젝트 패널 위쪽의 「⚠ Claude 메모리 폴더가 겹칩니다」 경고(시연 폴더)](../images/chat-panel-projects-clash.png)
+<p align="center">
+  <img src="../images/ko/light/chat-panel-projects-clash.png" alt="프로젝트 패널 위쪽의 「⚠ Claude 메모리 폴더가 겹칩니다」 경고(시연 폴더) (라이트)" width="49%">
+  <img src="../images/ko/dark/chat-panel-projects-clash.png" alt="프로젝트 패널 위쪽의 「⚠ Claude 메모리 폴더가 겹칩니다」 경고(시연 폴더) (다크)" width="49%">
+</p>
 
 ## 9. 서버가 처음 뜰 때 한 번 도는 기록 정정
 
 서버가 시작될 때 상태 폴더마다 한 번만 다음을 합니다.
 
-1. **등록부 시드**: 코드에 들어 있는 프로젝트 목록을 등록부에 넣습니다(10장). 한 번만 돌며, 사용자가 지운 항목을 되살리지 않습니다.
+1. **등록부 시드(`projects-seed-v1`)**: 프로그램 폴더에 `projects.local.json`이 있으면 그 안의 프로젝트 목록을 등록부에 넣습니다(10장). 파일이 없으면 넣을 것이 없습니다. 한 번만 돌며, 사용자가 지운 항목을 되살리지 않습니다.
 2. **기록 정정(`records-v1`)**: 첫 요청을 받기 전에 대화 지정을 먼저 하고, 나머지는 뒤에서 돌립니다.
-   - 대화 지정: 아직 프로젝트가 없는 대화에 프로젝트를 정합니다. 코드에 적힌 대화 id(작성자 것)는 그대로 지정하고, 나머지는 그 대화가 고친 파일 기록이 2건 이상이고 60% 이상이 한 프로젝트에 속하면 그 프로젝트로 정합니다. 이미 지정된 대화는 건드리지 않습니다.
+   - 대화 지정: 아직 프로젝트가 없는 대화에 프로젝트를 정합니다. `projects.local.json`의 `userAssign`·`nameAssign`에 적힌 대화는 그대로 지정하고, 나머지는 그 대화가 고친 파일 기록이 2건 이상이고 60% 이상이 한 프로젝트에 속하면 그 프로젝트로 정합니다. 이미 지정된 대화는 건드리지 않습니다.
    - 지난 턴 기록에 프로젝트를 채우고, 지난 파일 참조로 대화 사이 연결을 만듭니다.
    - 자동 푸시가 켜진 저장소의 `auto-push turn <8자리>` 커밋(최근 300개까지)마다, 커밋에 든 파일을 그 턴이 실제로 고쳤는지 대조합니다. 지난 작업 버전(최근 500개까지)의 바뀐 파일 목록도 같은 방식으로 대조합니다.
 3. 결과를 `<데이터 폴더>/handoff/state/records-migration-report.md`(「지난 기록 정정 보고서 (records-v1)」)에 씁니다. 숫자 요약, 대화 지정 목록, 정정한 커밋(파일마다 실제로 고친 턴 또는 「출처 불명」), 작업 버전 정정이 들어갑니다.
@@ -352,12 +393,12 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
 
 ## 10. 처음 쓰는 사람이 알아야 할 점
 
-- **코드에 작성자 본인의 프로젝트 목록이 들어 있습니다.** `src/projects/project-registry.js`의 시드에 작성자의 프로젝트 5개와 그 폴더 경로(작성자 PC의 경로)가 적혀 있고, 9장의 시드 단계가 처음 서버를 띄울 때 이 목록을 등록부에 넣습니다. 폴더가 없어도 경로 줄은 들어갑니다.
-  - 그래서 처음 프로젝트 패널을 열면 내가 만들지 않은 프로젝트가 보일 수 있습니다. 이것은 작성자의 것입니다.
-  - 지우려면 각 프로젝트의 폴더 줄을 모두 「빼기」한 뒤 「삭제」합니다. 하위 프로젝트가 있는 것은 하위 쪽을 먼저 지웁니다. 한 번 지우면 다시 생기지 않습니다.
-- `src/projects/records-migration.js`에도 작성자의 대화 id 몇 개와 그 프로젝트 지정이 적혀 있습니다. 다른 사람의 기록에는 그 id가 없으므로 아무 일도 하지 않습니다.
+- **작성자의 프로젝트 목록은 코드에 없습니다.** 새로 설치하면 프로젝트 등록부는 비어 있는 채로 시작합니다.
+  - 내 프로젝트 묶음과 대화 지정을 미리 넣으려면 프로그램 폴더에 `projects.local.json`을 둡니다(형식은 `src/projects/local-seed.js` 머리 주석). 다른 위치의 파일을 쓰려면 환경변수 `AGENTCHAT_PROJECTS_SEED`로 경로를 줍니다. 이 파일은 `*.local.*` 규칙으로 git이 무시합니다.
+  - 9장의 시드 단계는 상태 폴더마다 처음 한 번만 돌므로, 파일은 그 상태 폴더로 서버를 처음 띄우기 전에 두어야 합니다. 폴더가 없어도 경로 줄은 들어갑니다(경로에 `secrets`가 든 것은 뺌).
+  - 넣은 묶음을 지우려면 각 프로젝트의 폴더 줄을 모두 「빼기」한 뒤 「삭제」합니다. 하위 프로젝트가 있는 것은 하위 쪽을 먼저 지웁니다. 한 번 지우면 다시 생기지 않습니다.
 - 작업 폴더를 자동으로 찍지 않는 목록에도 작성자 환경에 맞춘 바탕 화면 아래 폴더 이름 두 개가 들어 있습니다([version-control.md](version-control.md) 2.2절).
-- 자동 푸시는 기본으로 꺼져 있고 화면에서 켤 수 없습니다. 켜기 전에 7.7절(`gh` 유무에 따른 비공개 확인)과 7.8절을 확인하십시오.
+- 자동 푸시는 기본으로 꺼져 있고 `/cluster`에서 프로젝트마다 켭니다(7.1절). 켜기 전에 7.7절(`gh` 유무에 따른 비공개 확인)과 7.8절을 확인하십시오.
 
 ## 관련 문서
 
@@ -371,13 +412,15 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
 
 ## 근거 코드
 
-- `src/projects/project-registry.js` (프로젝트·폴더·대화 지정, 역할, 시드, 메모리 폴더 충돌, 지도 파일)
+- `src/projects/project-registry.js` (프로젝트·폴더·대화 지정, 역할, 시드 적용, 메모리 폴더 충돌, 지도 파일)
+- `src/projects/local-seed.js` (`projects.local.json` 읽기)
 - `src/projects/records-migration.js` (시드 실행, 기록 정정, 보고서)
 - `hooks/handoff-project.js` (훅의 프로젝트 범위)
 - `src/versions/work-versions.js` (등록, 크기 판정, 기준점 범위, 출처 판정, 출처 불명 공동 커밋, 커밋 메시지)
 - `src/studio/vcs/studio-catalog.js` (자동 푸시, 커밋 범위, 비공개 확인, 비밀값 검사, 토픽·목록, 기본 저장소 이름)
+- `src/studio/vcs/public-scan.js` (공개 푸시 검사 규칙)
 - `src/studio/vcs/coauthors.js` (저장소 주인, 작성자·공동 작성자, 모델 이름, commit-msg 훅 본체), `scripts/install-git-hooks.js` (훅 설치)
 - `src/studio/ops/studio-gate.js` (비밀값 패턴)
 - `src/server/live-view.js` (`/api/projects`·`/api/conv-project`·`/api/project-folder`·`/api/work-versions/projects`·`/api/work-versions/autopush/status` 경로, 턴의 프로젝트 결정, 지도 쓰기, 기록 정정 시작)
 - `web/chat.html` (프로젝트 패널, 대화 메뉴, 새 대화 폴더 줄), `web/versions.html` (등록 단추), `web/cluster.html`, `web/cluster-ui.js`
-- `docs/records-by-conversation.md`, 옛 `README.md` 1장 3-1)
+- [design/records-by-conversation.md](design/records-by-conversation.md), 옛 `README.md` 1장 3-1)

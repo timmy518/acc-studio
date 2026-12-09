@@ -1,6 +1,8 @@
 # 동작 원리
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/how-it-works.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 ACC Studio는 Node 서버 하나(`src/server/live-view.js`)가 이 PC에 설치된 Claude Code·Codex·Antigravity CLI를 프로세스로 띄워 돌리고, 그 출력을 브라우저에 실시간으로 넘기는 프로그램입니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다. 이 문서는 요청 하나가 들어와서 답과 기록으로 남기까지 무엇이 어떤 순서로 일어나는지, 그리고 그 결과가 어느 파일에 남는지를 설명합니다.
 
@@ -63,8 +65,8 @@ flowchart LR
 구성 요소는 다음과 같습니다.
 
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
-- **서버**: `bin/server.js`는 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다.
-- **CLI 세 개**: 서버는 각 회사의 CLI 실행 파일을 찾아 자식 프로세스로 띄웁니다. 실행 파일은 `CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`으로 직접 정할 수 있고, 없으면 사용자 홈의 기본 설치 위치와 PATH에서 찾습니다. 서버는 API 키를 따로 넣지 않으므로 CLI는 각자 로그인한 계정(구독)으로 돕니다. 다만 서버를 띄운 환경에 API 키 변수가 있으면 자식 프로세스가 그대로 물려받습니다. `bin/option-a.js`와 `bin/lab.js`는 실행 전에 `OPENAI_API_KEY`·`ANTHROPIC_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_API_KEY`를 환경에서 지웁니다.
+- **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다.
+- **CLI 세 개**: 서버는 각 회사의 CLI 실행 파일을 찾아 자식 프로세스로 띄웁니다. 실행 파일은 `CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`으로 직접 정할 수 있고, 없으면 사용자 홈의 기본 설치 위치와 PATH에서 찾습니다. 서버는 API 키를 따로 넣지 않으므로 CLI는 각자 로그인한 계정(구독)으로 돕니다. 서버는 시작할 때 API 과금 환경변수(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY` 등)를 자기 환경에서 지우므로 자식 프로세스도 물려받지 않습니다(`src/server/launch-guard.js`, `AGENTCHAT_ALLOW_API_KEYS=1`이면 그대로 둠). 목록은 [operations.md](operations.md#과금-주의)에 있습니다.
 - **MCP 서버**: 턴마다 CLI에 붙여 주는 작은 Node 프로그램입니다. 모델이 창의 도구를 부르면 이 프로그램이 서버의 `/api/agent/*`로 요청을 보냅니다.
 - **훅**: 각 CLI 설정에 등록해 두는 스크립트입니다. 창에서 돌린 턴이든 회사 앱이나 터미널에서 돌린 턴이든, 턴이 끝날 때마다 요청과 답을 공유 기록(`handoff.jsonl`)에 적습니다.
 - **저장소**: 공유 기록 파일, 상태 폴더의 JSON 파일들, 작업 기록 DB(SQLite)입니다. 자세한 목록은 [자료가 저장되는 곳](#자료가-저장되는-곳)에 있습니다.
@@ -227,7 +229,10 @@ CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLi
 
 새로 연 브라우저가 SSE에 붙으면 서버는 실행 중인 턴, 대기 중인 턴, 열린 승인 카드를 먼저 다시 보내 줍니다. 그래서 휴대폰에서 나중에 열어도 진행 중인 턴과 카드가 보입니다. 15초마다 빈 줄(`: ping`)을 보내 연결을 유지합니다.
 
-![실행 중인 Claude 턴의 작업 과정과, 같은 턴이 띄운 승인 카드](../images/chat-live-approval.png)
+<p align="center">
+  <img src="../images/ko/light/chat-live-approval.png" alt="실행 중인 Claude 턴의 작업 과정과, 같은 턴이 띄운 승인 카드 (라이트)"><br>
+  <img src="../images/ko/dark/chat-live-approval.png" alt="실행 중인 Claude 턴의 작업 과정과, 같은 턴이 띄운 승인 카드 (다크)">
+</p>
 
 ### 5. 끝난 뒤 따라오는 일
 
@@ -268,7 +273,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 **앱에서 열려 있을 수 있는 Claude 세션.** 창이 만들지 않은 Claude 세션(데스크톱 앱이나 터미널에서 시작한 세션)을 이어 갈 때는 항상 `--fork-session`을 붙여 새 세션으로 갈라서 이어받습니다. 원래 세션 파일에 두 프로그램이 동시에 쓰지 않게 하려는 것입니다. 갈라진 새 세션은 창이 만든 세션으로 기록되므로 그다음 턴부터는 그대로 이어 갑니다. Codex와 Antigravity 세션에는 이 처리가 없습니다.
 
-**긴 세션을 새 세션으로 바꾸는 기준.** 이어 가려는 세션의 마지막 모델 호출이 실은 컨텍스트가 기준(기본 200,000토큰, 설정 `contextResetTokens`, 0이면 끔)을 넘었으면 그 세션을 이어 가지 않습니다(`maybeStartFresh`). 같은 대화 안에서 같은 모델의 새 세션을 만들고, `[이어받은 맥락 묶음]`을 맨 앞에 넣습니다. 묶음에는 최근 턴, 목차, 관련 파일 메모, 지금까지의 결정이 들어 있고, 그 밖의 것은 모델이 `turn_context` 도구로 엽니다. 화면에는 `🧳 이어가던 세션의 컨텍스트가 약 …K 토큰이라 … 새 세션으로 이어갑니다` 알림이 뜹니다. 포크·토론·분기 턴에는 적용하지 않습니다. 묶음을 만드는 방식은 [../context-versions.md](../context-versions.md)에 있습니다.
+**긴 세션을 새 세션으로 바꾸는 기준.** 이어 가려는 세션의 마지막 모델 호출이 실은 컨텍스트가 기준(기본 200,000토큰, 설정 `contextResetTokens`, 0이면 끔)을 넘었으면 그 세션을 이어 가지 않습니다(`maybeStartFresh`). 같은 대화 안에서 같은 모델의 새 세션을 만들고, `[이어받은 맥락 묶음]`을 맨 앞에 넣습니다. 묶음에는 최근 턴, 목차, 관련 파일 메모, 지금까지의 결정이 들어 있고, 그 밖의 것은 모델이 `turn_context` 도구로 엽니다. 화면에는 `🧳 이어가던 세션의 컨텍스트가 약 …K 토큰이라 … 새 세션으로 이어갑니다` 알림이 뜹니다. 포크·토론·분기 턴에는 적용하지 않습니다. 묶음을 만드는 방식은 [design/context-versions.md](design/context-versions.md)에 있습니다.
 
 ## 공유 기록과 훅
 
@@ -288,7 +293,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 **요청을 낼 때(prompt).** 요청에 "이어서", "클로드가 한 것", "codex" 같은 말이 있으면 최근 기록을 최대 12개, 없으면 이 세션이 마지막으로 본 뒤 새로 생긴 기록만 최대 5개 넣습니다(3,600자 안). 새 기록이 없으면 아무것도 넣지 않습니다. 세션마다 "마지막으로 본 시각"을 `state/<에이전트>-<세션>.json`에 적어 둡니다.
 
-**프로젝트 범위.** 서버는 `state/project-map.json`(프로젝트 묶음, 폴더, 대화·세션별 프로젝트)을 많아야 2초에 한 번 다시 씁니다. 훅은 이 지도가 읽히면 현재 프로젝트와 그 상위·하위 프로젝트의 기록만 넣고, 지도가 없거나 깨졌으면 폴더 기준으로 고릅니다. 자세한 규칙은 [../records-by-conversation.md](../records-by-conversation.md)에 있습니다.
+**프로젝트 범위.** 서버는 `state/project-map.json`(프로젝트 묶음, 폴더, 대화·세션별 프로젝트)을 많아야 2초에 한 번 다시 씁니다. 훅은 이 지도가 읽히면 현재 프로젝트와 그 상위·하위 프로젝트의 기록만 넣고, 지도가 없거나 깨졌으면 폴더 기준으로 고릅니다. 자세한 규칙은 [design/records-by-conversation.md](design/records-by-conversation.md)에 있습니다.
 
 **창 밖에서 한 작업.** Claude 데스크톱 앱, Codex 앱, 터미널에서 돌린 턴도, 그 프로그램이 같은 CLI 설정에 등록된 훅을 실행한다면 같은 파일에 기록됩니다(앱별로 직접 확인하지는 않았습니다). 서버는 2초마다 그 파일의 늘어난 부분만 읽으므로, 창 밖 턴도 몇 초 안에 해당 대화에 나타납니다. 세션 파일만 있고 훅 기록이 없는 세션(훅 등록 전에 만든 세션 등)은 목록에는 나오지만 본문이 비어 있습니다.
 
@@ -328,7 +333,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 ## 작업 기록이 만들어지는 원리
 
-요약만 적습니다. 화면과 사용법은 [version-control.md](version-control.md), 설계는 [../work-versions.md](../work-versions.md)에 있습니다.
+요약만 적습니다. 화면과 사용법은 [version-control.md](version-control.md), 설계는 [design/work-versions.md](design/work-versions.md)에 있습니다.
 
 - 추적 폴더의 턴은 시작할 때 작업 버전을 열고(`versions.begin`) 요청 원문, 실제로 보낸 프롬프트, 설정, 참고 자료를 적습니다. 실행 중에는 도구 호출과 결과, 승인 카드를 사건으로 적고, 끝날 때 폴더 상태를 비교해 바뀐 파일과 전후 내용을 남깁니다.
 - 추적 폴더가 아닌 곳에서도 서버는 등록 프로젝트의 기준점을 잡고, 모델이 고친 파일은 고치기 직전과 직후를 따로 잡아 둡니다. 끝날 때 실제로 바뀐 것이 있으면 기록합니다.
@@ -423,7 +428,7 @@ curl -X POST http://127.0.0.1:47862/api/send \
 
 ## 실행 방식별 구조 차이
 
-포트는 실행 인수의 숫자 → `PORT` 환경 변수 → 47862 순으로 정합니다. 서버 파일 머리 주석과 옛 README는 기본 포트를 47831이라고 적었지만 코드의 기본값은 47862입니다. 실행 인수와 설정 파일 전체는 [settings-env.md](settings-env.md)에 있습니다.
+포트는 실행 인수의 숫자 → `PORT` 환경 변수 → 47862 순으로 정합니다. 실행 인수와 설정 파일 전체는 [settings-env.md](settings-env.md)에 있습니다.
 
 | 실행 방식 | 명령 | 무엇이 어디서 도는가 |
 |---|---|---|
@@ -452,9 +457,9 @@ flowchart TB
 
 ## 심화 설계 문서
 
-- [../work-versions.md](../work-versions.md) — 작업 기록의 설계와 시나리오
-- [../context-versions.md](../context-versions.md) — 턴 컨텍스트, 목차, 이어받은 맥락 묶음
-- [../records-by-conversation.md](../records-by-conversation.md) — 대화별 기록과 프로젝트 등록부
+- [design/work-versions.md](design/work-versions.md) — 작업 기록의 설계와 시나리오
+- [design/context-versions.md](design/context-versions.md) — 턴 컨텍스트, 목차, 이어받은 맥락 묶음
+- [design/records-by-conversation.md](design/records-by-conversation.md) — 대화별 기록과 프로젝트 등록부
 
 ## 관련 문서
 
@@ -474,6 +479,7 @@ flowchart TB
 ## 근거 코드
 
 - `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `composePrompt`·`composeBody`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/launch-guard.js` — Node 버전 확인, API 과금 환경변수 지우기
 - `src/server/codex-appserver.js` — Codex app-server 실행, 권한 정책, `turn/steer`
 - `src/server/agent-messages.js`, `src/server/claude-inbox.js` — 실행 중인 턴에 메시지 넣기
 - `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`

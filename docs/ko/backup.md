@@ -1,6 +1,8 @@
 # 자동 백업과 복원
 
-> 기준: 2026-12-09 · 첫 공개판
+[English](../en/backup.md) | **한국어**
+
+> 기준: 2026-12-09 · 1.1.0
 
 ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 백업합니다. 아무 설정이 없어도 이 PC의 폴더에 백업하고, NAS 공유 폴더나 외장 디스크를 「추가 위치」로 더할 수 있습니다. 백업은 바뀐 부분만 담는 "시점"과 가끔 만드는 "전체 백업"으로 이루어지며, 복원은 화면이 아니라 명령으로 합니다.
 
@@ -54,9 +56,12 @@ ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 
 ### 3.1 여는 곳과 조건
 
 - 대화창 맨 위 「도구 ▾」 → 「자동 백업 · 암호 금고」.
-- **이 PC에서 연 창**(`http://127.0.0.1:<포트>` 또는 `http://localhost:<포트>`)에서만 보고 바꿀 수 있습니다. 다른 기기나 외부 주소로 연 창에서는 화면은 열리지만 모든 단추가 「이 설정은 이 PC에서 연 창(http://localhost:47831)에서만 보고 바꿀 수 있습니다. …」를 띄웁니다(안내문의 포트는 47831로 고정돼 있어 실제 포트와 다를 수 있습니다). NAS Docker 코디네이터 모드에서 원격 허용과 로그인이 된 경우는 예외입니다([cluster.md](cluster.md)).
+- **이 PC에서 연 창**(`http://127.0.0.1:<포트>` 또는 `http://localhost:<포트>`)에서만 보고 바꿀 수 있습니다. 다른 기기나 외부 주소로 연 창에서는 화면은 열리지만 모든 단추가 「이 설정은 이 PC에서 연 창(http://localhost:<서버 포트>)에서만 보고 바꿀 수 있습니다. …」를 띄웁니다. 안내문의 포트는 지금 서버가 듣는 포트입니다. NAS Docker 코디네이터 모드에서 원격 허용과 로그인이 된 경우는 예외입니다([cluster.md](cluster.md)).
 
-![자동 백업 화면: 맨 위 세 단추, 상태 상자, 접힌 「설정 바꾸기」](../images/backup-overview.png)
+<p align="center">
+  <img src="../images/ko/light/backup-overview.png" alt="자동 백업 화면: 맨 위 세 단추, 상태 상자, 접힌 「설정 바꾸기」 (라이트)"><br>
+  <img src="../images/ko/dark/backup-overview.png" alt="자동 백업 화면: 맨 위 세 단추, 상태 상자, 접힌 「설정 바꾸기」 (다크)">
+</p>
 
 *번호 설명은 [화면 안내](screens.md#자동-백업)의 해당 절에 있습니다.*
 
@@ -114,13 +119,22 @@ ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 
 
 설정은 `<데이터 폴더>/handoff/state/backup-settings.json`(비밀값 없음)과 암호 금고(비밀값)에 저장됩니다.
 
-![「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 칸과 「설정 저장」 「자동 백업 끄기」](../images/backup-settings.png)
+<p align="center">
+  <img src="../images/ko/light/backup-settings.png" alt="「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 칸과 「설정 저장」 「자동 백업 끄기」 (라이트)"><br>
+  <img src="../images/ko/dark/backup-settings.png" alt="「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 칸과 「설정 저장」 「자동 백업 끄기」 (다크)">
+</p>
 
-![「지금 즉시 백업+검증」을 누른 뒤의 상태 상자](../images/backup-run-done.png)
+<p align="center">
+  <img src="../images/ko/light/backup-run-done.png" alt="「지금 즉시 백업+검증」을 누른 뒤의 상태 상자 (라이트)"><br>
+  <img src="../images/ko/dark/backup-run-done.png" alt="「지금 즉시 백업+검증」을 누른 뒤의 상태 상자 (다크)">
+</p>
 
 *맨 위 두 줄이 이번 백업과 복원 검사의 결과(위치별)이고, 그 아래는 평소 상태입니다.*
 
-![다른 기기에서 연 /backup 화면에서 단추를 누른 모습](../images/backup-remote.png)
+<p align="center">
+  <img src="../images/ko/light/backup-remote.png" alt="다른 기기에서 연 /backup 화면에서 단추를 누른 모습 (라이트)"><br>
+  <img src="../images/ko/dark/backup-remote.png" alt="다른 기기에서 연 /backup 화면에서 단추를 누른 모습 (다크)">
+</p>
 
 *맨 위에 「이 설정은 이 PC에서 연 창(…)에서만 보고 바꿀 수 있습니다.」 안내가 뜨고 상태 상자는 비어 있습니다.*
 

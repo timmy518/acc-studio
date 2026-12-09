@@ -1,0 +1,442 @@
+# Internal tools the models use
+
+**English** | [한국어](../ko/agent-tools.md)
+
+> As of 2026-12-09 · v1.1.0
+
+Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
+
+## Contents
+
+- [At a glance](#at-a-glance)
+- [How the tools are attached, and common rules](#how-the-tools-are-attached-and-common-rules)
+- [Conversation tools](#conversation-tools)
+  - [list_conversations](#list_conversations)
+  - [conversation_status](#conversation_status)
+  - [read_conversation](#read_conversation)
+  - [send_to_conversation](#send_to_conversation)
+  - [leave_note](#leave_note)
+  - [stop_conversation](#stop_conversation)
+  - [delegate](#delegate)
+  - [delegate_status](#delegate_status)
+  - [reply](#reply)
+- [Tools attached only when conditions are met](#tools-attached-only-when-conditions-are-met)
+  - [settings](#settings)
+  - [turn_context](#turn_context)
+  - [work_branch](#work_branch)
+  - [context_index](#context_index)
+  - [work_version](#work_version)
+- [Approval handling per model](#approval-handling-per-model)
+- [Wait times at a glance](#wait-times-at-a-glance)
+- [Guidance put in front of each request](#guidance-put-in-front-of-each-request)
+- [How messages travel between models](#how-messages-travel-between-models)
+- [Limits you set](#limits-you-set)
+- [Related documents](#related-documents)
+- [Source code](#source-code)
+
+## At a glance
+
+All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js`). The first 9 are attached to almost every turn that runs in the window; the last 5 are attached only when conditions are met.
+
+| Tool | What it does | When it is provided |
+|---|---|---|
+| `list_conversations` | Lists conversations and each model's remaining limits | Always |
+| `conversation_status` | One conversation's progress and its last 2 turns | Always |
+| `read_conversation` | Reads one conversation's recent turns | Always |
+| `send_to_conversation` | Sends a message to another conversation, or to another model in the same conversation | Always |
+| `leave_note` | Leaves a note in a conversation (no turn) | Always |
+| `stop_conversation` | Stops the work in another conversation | Always |
+| `delegate` | Hands a subtask to another company's model | Always |
+| `delegate_status` | Checks the progress and result of delegated work | Always |
+| `reply` | Answers a question received while working | Always |
+| `settings` | Reads and changes this window's settings | Turns the user sent directly |
+| `turn_context` | Opens selected parts of past turn records | Sessions newly started with a context pack, and the turns after them |
+| `work_branch` | Creates, assigns and merges per-model work branches | Turns in a project folder registered with the work record |
+| `context_index` | Finds and pins context lost to compaction | Turns in folders where the work record is on |
+| `work_version` | Handles files, DBs and history inside a branch copy | Turns running in a branch copy |
+
+"Always" means except in these cases. When Antigravity runs in print mode (server environment variable `AGY_PRINT=1`), none of these tools are attached. They are not attached if the file `hooks/agentchat-mcp.js` is missing either. Debate turns get the tools but not the [window tool guidance](#guidance-put-in-front-of-each-request).
+
+## How the tools are attached, and common rules
+
+- Each time a turn starts, the server launches `agentchat-mcp.js` for that turn alone and passes the turn ID (`AGENT_CHAT_JOB`) and the server port (`AGENT_CHAT_PORT`) as environment variables. Every tool is a thin passage to this PC's server at `/api/agent/*` (branches use `/api/work-branch`). The server uses the turn ID to know "which model in which conversation is calling". The arguments added for each CLI are in [MCP server setup](mcp.md).
+- The conditional tools are turned on by environment variables the server passes. `settings` is listed when `AGENT_CHAT_SETTINGS=1`, `turn_context` when `AGENT_CHAT_TURN_CONTEXT=1`, `work_branch` when `WORK_BRANCH_KEY` is set, `context_index` when `WORK_CONTEXT_INDEX=1`, and `work_version` when `WORK_CAP` is set.
+- The `conversation` argument, which points to a conversation, takes a conversation name, a role name, or a conversation ID (6 or more leading characters). If the name matches exactly one conversation, or a partial name matches only one, that conversation is chosen. If several match, the tool returns the candidates (name, first 8 characters of the ID, role, folder) and asks for the ID instead. Hidden conversations do not appear in `list_conversations` (except your own).
+- Passing your own conversation to `send_to_conversation`, `leave_note` or `stop_conversation` is refused, with two exceptions. When another model is in the same conversation, `send_to_conversation` can send to that model by setting `agent`; and in a conversation several models share, `leave_note` can leave a note in your own conversation.
+- Results come back as JSON text. On failure, `error` holds a reason in Korean, worded so the model passes it on to the user as is.
+
+## Conversation tools
+
+### list_conversations
+
+Shows the conversation list and each model's status. It is the first tool a model calls when the user mentions "the ○○ window" or "the ○○ conversation".
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `query` | Text to find in name, title, role or folder. Empty means all | All |
+| `limit` | Maximum count (up to 100) | 30 |
+
+Returns:
+- `me`: the ID and name of the conversation the current turn belongs to.
+- `models`: for each model installed on this PC, `working` (number of turns running now), `available` (whether work can be handed to it), `left` (remaining limit % per 5-hour and weekly window, or `초기화됨` ("reset") if the window has already reset), and `resets` (reset times).
+- `conversations`: for each conversation, the ID, name, role, folder, participating models, last time, number of turns, whether it is working and its running and queued jobs, the start of the last user request and the last answer, and a marker for your own conversation (`me`).
+
+Permission limits: none. It only reads, so it goes through without an approval card in Claude and Antigravity too.
+
+Example: "What's the backend window doing right now?" → find the conversation with `list_conversations(query="backend")` and follow up with `conversation_status`.
+
+### conversation_status
+
+Shows one conversation's current status.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `conversation` | Conversation name or ID | Required |
+
+Returns: the same summary as a conversation entry in `list_conversations`, plus the last 2 turns (time, model, role, first 1,500 characters of the content).
+
+Permission limits: none.
+
+### read_conversation
+
+Reads one conversation's recent turns. Used for handover or reference.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `conversation` | Conversation name or ID | Required |
+| `turns` | Number of turns to read (1–30) | 6 |
+| `before` | Only turns before this time (ISO format) | None |
+
+Returns: the summary and a list of turns. For each turn: time, model, role (user, assistant, note), and the first 1,500 characters of the content. If the longer original is needed, use `turn_context`.
+
+Permission limits: none.
+
+Example: "Pick up what that window was doing" → `list_conversations` → understand the situation with `read_conversation` → if needed, ask how far it got with `send_to_conversation(wait=true)`.
+
+### send_to_conversation
+
+Sends a message to another conversation, or to another model in the same conversation.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `conversation` | Name or ID of the receiving conversation | Required |
+| `message` | The text to send | Required |
+| `as_user_instruction` | `true` if it relays the user's instruction as is | `false` |
+| `include_recent_turns` | Include the sending conversation's last N turns (0–10, up to 8,000 characters) | 0 |
+| `wait` | Whether to wait for an answer | `false` |
+| `timeout_sec` | How long to wait (seconds) | 180 |
+| `agent` | The receiving model (`claude`, `codex`, `antigravity`). Empty means the model that spoke last in that conversation | Last model |
+
+What happens depends on the receiver's state.
+1. **When the receiving model is working in that conversation right now and it is not `as_user_instruction`:** no new turn is started; the message goes straight into the running turn as `[질문 #번호]` ("question #number"). The receiving model answers with `reply`. The result carries `into_running_turn: true` and a `messageId`.
+2. **When the receiving model is idle:** a new turn of that model is started in that conversation (it uses that model's subscription limits). If the conversation has other work, the turn goes into the queue (`queued: true`). The new turn has the same permission as the sending turn, and the model and effort are the values that model last used in the receiving conversation (between the same model, the sending turn's values).
+3. **When `as_user_instruction=true`:** a new turn is always started, even if the receiving model is working. The receiving turn gets a `[사용자 지시 전달]` ("relayed user instruction") header so it follows the message as the user's instruction.
+
+With `wait=true`, it waits for the answer.
+- Case 1: when the answer comes, it returns `answer`. If another model's question arrives in this turn while waiting, it stops waiting and reports that question in `incoming` (so two turns waiting on each other do not get stuck). When time runs out it returns `timeout`, and an answer that comes later arrives in this turn as `[답 #번호]` ("answer #number").
+- Cases 2 and 3: it checks every 2 seconds until the new turn ends, waiting up to 300 seconds. When the turn ends, it returns that turn's answer; if not, it returns a note telling the model to check later with `conversation_status`.
+
+Permission limits: **Read-only** and **Plan only** turns cannot send (`leave_note` still works). If the user set a depth limit or a count per turn, sending works only within it ([Limits you set](#limits-you-set)).
+
+Examples:
+- "Tell the front-end window the API address changed" → send it with `as_user_instruction=true`, carrying the user's words as they are.
+- In a conversation where Claude and Codex both received the same request, Claude needs to check something with Codex → `send_to_conversation(conversation=<this conversation's ID>, agent="codex", wait=true)`.
+
+### leave_note
+
+Leaves a note in a conversation. It does not start a model turn, so it costs no limits.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `conversation` | Target conversation | Required |
+| `message` | The note | Required |
+
+What happens: one line, `[알림 · '<sending conversation>'의 <model>] content` ("note · from <model> of '<sending conversation>'", up to 4,000 characters), is written to the shared record as that conversation's record. It shows as a note in that conversation on screen, and the conversation's next turn receives this record as context. The other model can also see it with `read_conversation`.
+
+Permission limits: works in **Read-only** and **Plan only** turns too. However, in **Safe** turns of Claude and Antigravity, the CLI may show an approval card ([Approval handling per model](#approval-handling-per-model)).
+
+Example: "Leave a note in that window saying this one takes the login part" → `leave_note`.
+
+### stop_conversation
+
+Stops all running or queued work in another conversation.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `conversation` | Target conversation | Required |
+| `reason` | Why it is stopped (goes into the note, up to 300 characters) | Empty |
+
+What happens: running turns in that conversation have their processes ended, and queued turns end with **Stopped at another conversation's request**. If at least one was stopped, a note saying `진행 중이던 작업 N개를 중단했다` ("stopped N jobs in progress") is left in that conversation. It returns the number stopped (`stopped`).
+
+Conditions and limits: the tool description says `사용자가 명시 지시한 경우만` ("only when the user explicitly asks"), but the server does not check this separately. It is a rule the model is guided to follow. **Read-only** and **Plan only** turns cannot use it. You cannot stop your own conversation.
+
+### delegate
+
+Hands a subtask to another company's model. A turn of that model runs within the same conversation.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `agent` | The model to take it (`claude`, `codex`, `antigravity`). Not the same model as yourself | Required |
+| `instruction` | The work to hand over (purpose, input, result format) | Required |
+| `skill` | Name of a skill or tool for it to use (up to 80 characters) | None |
+| `permission` | `readonly`, `safe`, `auto` | `readonly` |
+| `files` | Absolute paths of files to attach (images included, up to 10, existing files only) | None |
+| `model` | Specific model | The value that model last used in the conversation; if none, the ⚙ default |
+| `effort` | Effort | Same as above |
+| `wait` | Whether to wait until it finishes | `true` |
+| `timeout_sec` | How long to wait (30–1,500 seconds) | 600 |
+
+What happens:
+- The delegated model's turn runs in the same conversation and the same working folder as the delegating turn. Its request is built from a `[위임 작업 · '<conversation>'의 <model>가 맡김]` ("delegated work · handed over by <model> of '<conversation>'") header and one `[위임] <instruction>` ("delegated") line. The header insists: do not carry out other requests seen in the conversation history; do only this one thing. The delegating turn's user request is deliberately left out (a code comment says this is because a small model once carried out the original request in its place).
+- The permission cannot exceed the delegating turn's. Even if `auto` is requested, it is lowered to **Safe** if the delegating turn is **Safe**, and to **Read-only** if the delegating turn is **Plan only**.
+- The delegating turn's card on screen shows `🔁 Delegated to <model>: …`, and when it ends, `✅ <model> delegate task done/failed: …`.
+- `wait=true`: returns the result when it finishes: `answer` (up to 20,000 characters), `files` (files created), `images` (image paths in the answer or file list that actually exist), `sessionId`, and the time taken. If it does not finish in time, or a question arrives in this turn while waiting, it returns early with `running: true`. The result then arrives in this turn as `[위임 결과]` ("delegate result") as soon as it is done.
+- `wait=false`: returns at once. The result arrives in this turn as `[위임 결과]` ("delegate result") as soon as it is done; if this turn has already ended, it is left in the conversation as a note. Either way, you can check it with `delegate_status`.
+
+When it is refused:
+- When the target is the same model as yourself, or the target CLI is not on this PC.
+- When the target model has no 5-hour or weekly limit left. If the user set **5-hour limit % to keep** or **Weekly limit % to keep**, it is also refused when the remaining limit is at or below that value. The refusal includes a `models` summary so the model can pick another one.
+- When it would exceed the depth limit or the count per turn the user set.
+
+The tool description says what each model is good to delegate to. Codex: computer use (launching apps, clicking and typing show approval cards and need **Safe** or higher), browsers, images, documents. Claude: skills and subagents. Antigravity: Gemini's judgement. The tool description tells the model to use it on its own, even without being asked, when it judges splitting the work is better.
+
+Examples:
+- "Have Codex take a screenshot of this screen and check where the button is" → Claude calls `delegate(agent="codex", permission="safe", instruction=…)`.
+- A Codex turn hands a document summary to a Claude skill → `delegate(agent="claude", skill="<skill name>", …)`.
+
+### delegate_status
+
+Shows the status and result of a delegation you did not wait for, or whose wait timed out.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `child_job_id` | The `childJobId` that `delegate` returned | Required |
+
+Returns: if still running, `running: true`, the status, and the last 2,000 characters of the answer so far. If finished, the same shape as the `delegate` result. It also works with the `childJobId` that `work_branch run` returns.
+
+### reply
+
+Answers a `[질문 #번호]` ("question #number") received from another model while working.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `id` | Question number | Required |
+| `message` | The answer | Required |
+
+What happens: if the asker is waiting with `wait=true`, the answer goes straight back to that tool call; otherwise it goes into the asker's running turn as `[답 #번호]` ("answer #number"). A question that did not come to this turn, or one already answered, is refused. You can still answer a question after its 20-minute time has passed.
+
+When it is used: a received question comes with the instruction "do not stop or restart the step you were on; answer briefly with reply before moving to the next step" (in Korean). There is no reason for a person to make a model use this tool.
+
+## Tools attached only when conditions are met
+
+### settings
+
+Reads and changes this window's settings by key name. The key list and usage examples are in [What you can hand to the agents](agent-settings.md#part-1-handing-over-settings).
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `op` | `list`, `get`, `set` | Required |
+| `key` | Setting key (`get`, `set`) | None |
+| `value` | New value. Booleans and numbers are passed as text too (`set`) | None |
+| `query` | Text to filter keys, names and descriptions in `list` | None |
+| `conversation` | Target conversation for per-conversation settings (`conversation.*`). Empty means this conversation | This conversation |
+
+Returns:
+- `list`: one rule line to follow (`rule`), the window settings list (`window`), the target conversation's settings list (`conversation`), and the areas this tool cannot change (`not_covered`). For each item: key, name, current value, value as shown on screen, allowed values, when it takes effect, and whether it asks even under the **Auto** permission (`ask`).
+- `get`: one item, with its description and the full text of long values added.
+- `set`: `before`, `after`, `applies` (when it takes effect), and `approved_by` (`user` or `auto`). If the value is already the same, it returns `unchanged: true` without asking anything.
+
+When it is provided: only for turns the user sent directly from the composer (including turns sent with **Multiple models**). It is not attached to delegations, turns started by messages from other models, turns that came in through **📨 Forward**, teams, debates, automatic review, schedules, the first turn of a **🔀 Fork**, or branch work turns.
+
+Permission limits:
+- **Read-only** and **Plan only**: only `list` and `get` work. `set` returns an error telling the model to ask the user to send the request again with the **Safe** or **Auto** permission.
+- **Safe**: every `set` shows a **Change setting** approval card. The card shows the target, current value → new value (for long text, the full new content), and when it takes effect.
+- **Auto**: changes right away. However, keys marked `ask` show the card even under **Auto**.
+- Clicking **Keep allowing this tool for this task** on the card stops further setting changes in that turn from asking.
+- When a setting changes, the turn card keeps a line `⚙ Setting changed: <name> <before> → <after> (allowed by the user)`.
+
+Wait time: the card waits up to 10 minutes. Antigravity turns cut tool calls off at 3 minutes, so there the card waits only about 140 seconds.
+
+### turn_context
+
+Opens only as much of past turn records as needed. For each turn the window saves the request, the prompt actually sent, the input and result of every tool call, and the answer as a "version". This tool is for looking at the table of contents of those records and opening selected parts. One version is one turn, called `v<8 characters>`, and an item within it is `v<8 characters>#<number>` (`#0` is the request). How it is stored is in [Work records](version-control.md).
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `op` | `toc`, `version`, `file`, `search`, `open`, `refs`, `pack` | Required |
+| `ref` | Version or item reference (`version`, `open`, `refs`) | None |
+| `file`, `symbol` | File path and function name (`file`) | None |
+| `query`, `kind` | Text to find and item type (`search`) | None |
+| `scope` | `conversation` (this conversation), `folder` (same working folder), `project` (same project family), `all` (everything) | Depends on op |
+| `part` | The part to open in `open`: `output`, `input`, `request`, `prompt`, `answer` | The result, for an item |
+| `lines` | Line range (for example `"120-180"`) | All |
+| `grep`, `context` | Matching lines and the number of lines around them (0–20) | None, 2 |
+| `head`, `tail` | First or last N lines | None |
+| `max_tokens` | Maximum amount to return (200–60,000) | 4,000 |
+| `limit` | Number of list entries | `toc` 20, `file` 40, `search` 15, `refs` 40 |
+| `before` | In `toc`, only versions before this time | None |
+
+What each op returns:
+- `toc`: one line per version (time, model, start of the request, number of files touched, number of items, approximate tokens, failed or running marker). The default scope is this conversation.
+- `version`: that turn's table of items, context size and usage.
+- `file`: the items that read, edited or searched that file (or a function's line range). If the file changed afterwards, `이후 바뀜` ("changed since") is added. The default scope is everything.
+- `search`: the parts found in requests, answers and tool outputs. The default scope is this conversation.
+- `open`: part of one item's original text (with line numbers). If it exceeds the amount, it says it was cut.
+- `refs`: files that version took from changes made by other conversations, and what other conversations took from that version.
+- `pack`: a tailored pack for continuing.
+
+When it is provided: there is no switch for the user to turn this tool on. The server attaches it only in these three cases.
+1. A turn where the session being resumed exceeded **New session threshold** in ⚙ and started a new session within the same conversation (a turn that received the context pack).
+2. A turn of a model entering a long conversation for the first time, where the earlier part was shrunk to a table of contents and the record's table of contents came with it.
+3. Later turns that continue a session started in either of the two cases above.
+
+Permission limits: it only reads, so there is no difference by permission. It answers only in a running turn. `scope=all` and `open` also open other conversations' records.
+
+Example: in a session newly started with a context pack, the user says "Look again at how you changed the login function earlier" → `turn_context(op="file", file="…/login.js", symbol="login")` → open the items it lists with `open`.
+
+### work_branch
+
+Used when several models split one project. For each model it makes a private copy of this folder in its current state (a "branch"), has that model work in the copy, and merges into this folder when done. There is no screen for people; only models handle it through this tool.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `op` | `status`, `fork`, `run`, `diff`, `merge`, `close` | Required |
+| `branch` | Branch ID (8 or more leading characters) | None |
+| `agent`, `title` | `fork`: the model to take the branch and its title | Title is `<모델> 분기` ("<model> branch") |
+| `instruction` | `run`: the work to hand over (purpose, scope, how to check) | None |
+| `permission` | `run`: the branch turn's permission (at most the current turn's) | The current turn's permission |
+| `model`, `effort` | `run`: specific model and effort | The values last used in the conversation |
+| `wait`, `timeout_sec` | `run`: whether to wait and for how long (30–1,500 seconds) | `true`, 600 |
+| `path` | `diff`: only one file's changed lines | None |
+| `choices` | Resolving `merge` conflicts: per file, `use`=`folder` (this folder's side), `branch` (the branch's side), `base` (before the branch), `text` (the full content merged by hand) | None |
+
+What each op does:
+- `status`: the project's list of branches (last 30). Open branches show the number of changed files, the copy folder, and whether they are working.
+- `fork`: makes the copy. The screen shows `🌿 Created a <model> branch: …`.
+- `run`: runs the assigned model's turn in the copy folder. The request gets a `[분기 작업 · …가 맡김]` ("branch work · handed over by …") header and "change only inside this folder; do not touch the original folder". This turn neither waits for nor interrupts other turns in the conversation. When it ends, it returns the answer and the list of files changed in the branch. One turn can hand off work up to 6 times.
+- `diff`: the list of files added, deleted or modified in the branch, or one file's patch (up to 24,000 characters).
+- `merge`: a 3-way merge of the state before the branch, the current folder, and the branch. If both sides changed the same place, it returns `conflicts`, so call it again with `choices` set. Then the syntax and security checks and (if any) the tests must pass before files are written. New files excluded by the project's `.gitignore` are not written. If the folder changes during the checks, it says to call again.
+- `close`: discards the branch and deletes the copy folder.
+
+When it is provided: only for turns running in a project folder registered with the work record (a folder the work record tracks). For such turns, the server makes a key for that turn alone (`WORK_BRANCH_KEY`) and gives it only to the MCP process. The server accepts a request only when it comes from this PC, the turn is running, and the key matches. If the folder has no project ID, it answers `등록된 프로젝트가 아니라 분기를 쓸 수 없다` ("not a registered project, so branches cannot be used"). Turns running inside a branch copy get `work_version` instead of this tool. For how to register, see [Project registration and auto-push](projects.md).
+
+Permission limits:
+- **Read-only** and **Plan only**: only `status` and `diff` work.
+- **Safe**: a **Merge branch** approval card appears before `merge` writes files. The card shows the target folder, the list of files that will change (up to 40), and whether tests, security or settings files are included.
+- **Auto**: merges as soon as the checks pass. However, if the project setup requires human review (`gates.requireReview`), the card appears even under **Auto**.
+- The permission of a `run` branch turn cannot exceed the calling turn's. If the user set a depth limit, that applies too.
+
+Wait time: `run` defaults to 600 seconds (up to 1,500) and returns `running: true` when time is up. After that, check with `delegate_status`. `merge` waits up to 16 minutes for the card, `fork` 5 minutes, and the others up to 2 minutes.
+
+Example: "Have Codex fix the back end and Antigravity the docs, each in its own copy, and merge when they're done" → `fork(agent="codex")` and `fork(agent="antigravity")` → `run` on each → check with `diff` → `merge`. Under the **Safe** permission, a card appears for every merge.
+
+### context_index
+
+An index for finding decisions and constraints lost when the CLI compacted the context of a long conversation.
+
+| Argument | Meaning |
+|---|---|
+| `op` | `search` (find by keyword, label or file, 15 by default), `get` (an item's original text, `entryUid`, `window`), `pin` (pin a key decision), `supersede` (replace an old decision with a new one, `oldUid`, `newUid`), `trace` (trace earlier discussion of a file or revision) |
+| Others | `query`, `label`, `file`, `entryUid`, `oldUid`, `newUid`, `window`, `scope` (`branch`, `conversation`, `project`; default `project`), `pinned`, `reason`, `revId`, `limit` |
+
+When it is provided: turns in a folder where the work record is on (the same folder condition as `work_branch` above) that are not branch copies. If the server cannot find that folder's project ID, it refuses with `활성 프로젝트 작업이 필요합니다` ("an active project job is needed").
+
+Permission limits: `pin` and `supersede` are refused in **Read-only** and **Plan only**, and show a **Change context record** card in **Safe**. The rest only read.
+
+### work_version
+
+Attached only to turns running inside a branch copy (such as turns started by `work_branch run`). It has about 30 ops for the current branch's files, role context, SQLite and Dolt DBs, jj history, material list, GitHub sync and plain-text context index (`status`, `files`, `read`, `write`, `sql`, `dolt`, `checkpoint`, `history`, `search-context` and so on). Before writing, get the revision with `status` and pass it as `expected`.
+
+Permission limits: ops that change things (`write`, `checkpoint`, `pin-context`, non-read-only `sql` and `dolt`, and so on) are refused in **Read-only** and **Plan only**, and show a **Work version · <op>** card in **Safe**. Changing operations are limited to 60 per turn by default. Ops the project setup does not allow are refused. This tool is part of the model-only workspace, so this document does not cover it in detail.
+
+## Approval handling per model
+
+Apart from the server's permission rules (the "Permission limits" of each tool above), each CLI sometimes tries to get approval for the tool call itself. How that is handled differs by model.
+
+| Model | Handling |
+|---|---|
+| Claude | Under the **Auto** permission it does not ask, thanks to `--allowedTools mcp__agentchat`. When the CLI asks under **Safe** or **Read-only**, the server allows `list_conversations`, `conversation_status`, `read_conversation` and `settings` without a card. The rest (`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `turn_context`, `work_branch`, `context_index`) go to the regular approval card (**Allow**, **Keep allowing this tool for this task**, **Decline**). What happens under **Plan only** has not been confirmed. |
+| Codex | This MCP server is attached with `default_tools_approval_mode="approve"`, so Codex does not ask about these tools. Only the server's rules apply. |
+| Antigravity | `list_conversations`, `conversation_status`, `read_conversation` and `delegate_status` are always allowed. `send_to_conversation`, `leave_note`, `stop_conversation` and `delegate` show a card only under **Safe**. The other tools (`reply`, `settings`, `turn_context`, `work_branch`, `context_index`) are not in this list and are handled like ordinary requests: allowed under **Auto**, a card under **Safe**. |
+
+Note: when `settings set` is called in an Antigravity **Safe** turn, the tool call card appears first, and after you allow it, the **Change setting** card may appear once more (that is what the code does; it has not been confirmed with a real turn). For permissions in general, see [Permissions and approval cards](permissions.md).
+
+## Wait times at a glance
+
+| Target | Time |
+|---|---|
+| Short calls such as reads, notes and stops | Server response 30 seconds |
+| `send_to_conversation` waiting for an answer (put into a running turn) | Default 180 seconds, 10–1,500 seconds |
+| `send_to_conversation` waiting for an answer (became a new turn) | Up to 300 seconds |
+| Expiry of an unanswered question | 20 minutes (the asker is notified after that) |
+| `delegate`, `work_branch run` | Default 600 seconds, 30–1,500 seconds |
+| Approval cards (including change setting and merge branch) | 10 minutes, declined when time is up |
+| How long Codex waits for one call to these tools | 1,560 seconds (`tool_timeout_sec`) |
+| The MCP tool time limit of the Claude and Codex processes | 30 minutes (`MCP_TOOL_TIMEOUT=1800000`, can be changed with a server environment variable) |
+| Antigravity | The CLI cuts tool calls off at 3 minutes, so `AGENT_CHAT_MAX_WAIT=150` is set and every wait ends within 150 seconds. Unfinished work comes back as "still in progress", and you follow up with `delegate_status` or `conversation_status`. |
+
+## Guidance put in front of each request
+
+The window puts guidance in front of your request before sending it. If anything is added, the heading `[이 창의 안내와 고정 지시문]` ("this window's guidance and fixed instructions") comes first, followed in order by the items below. Your new request comes last. A `<<<HANDOFF_CONTEXT_END>>>` marker goes between the two, and the record hook records only the text after this marker as what you said. So the guidance does not remain in the conversation history or in the request text on screen. All of it is decided in `composePrompt` in `src/server/live-view.js`.
+
+| Guidance | When it is added |
+|---|---|
+| `[작업공간 도구]` ("workspace tools") | Turns running in a branch copy. Says `work_version` and the window tools can be used together |
+| `[창 도구]` ("window tools") | Among turns with the tools: a new session, a different model entering for the first time, the first resume of a session created in an app outside the window, a change in the guidance content, and once every 20 turns in the same session. Not added to debate turns |
+| End-of-chain notice | When the user set a depth limit and this turn is at its end. Says "send_to_conversation and delegate that start new turns will be refused" |
+| `[사용자 지시 전달]` ("relayed user instruction") | Turns another model sent with `as_user_instruction=true`. Tells the model to follow it as the user's instruction |
+| `[다른 창의 모델이 보낸 메시지]` ("message sent by a model in another window") | Turns another model started with an ordinary message. Tells the model to do only what is needed to answer and not to start any new large task. If tools are available, it adds that the model can ask back |
+| `[사용자가 다른 대화에서 전달함]` ("forwarded by the user from another conversation") | Turns the user sent with **📨 Forward** on screen |
+| `[역할]` ("role") | When a **🎭 Role** is set for the conversation |
+| Fixed instructions | When the global or folder instructions in **📌 Instructions** are on |
+| `[읽기 전용 턴]` ("read-only turn"), `[계획 턴]` ("plan turn") | Antigravity's **Read-only** and **Plan only** turns (a refusal would end the turn, so the model is told beforehand) |
+
+The `[창 도구]` ("window tools") guidance says this. Whenever the user brings another window in, in whatever words ("pick it up", "take your share", "ask that window", "pass it to that window", "see what that window is doing"), the model should handle it directly with these tools. The basic procedure has five steps: find it with `list_conversations`, understand it with `read_conversation`, ask with `send_to_conversation(wait=true)` if needed, notify with `leave_note` if no answer is needed, and leave the result with `leave_note` when done. It says to use `as_user_instruction=true` when relaying an instruction and to answer a received `[질문 #n]` ("question #n") with `reply`. It also tells the model that if splitting the work is better, it should pick a model that is not working and has limits left, and use `delegate`.
+
+Headers are sometimes added to the request body as well: `[위임 작업 · …]` ("delegated work", delegation), `[분기 작업 · …]` ("branch work", branch work), `[사용자 지시 전달 · …가 옮김]` ("user instruction relayed by …") and `[다른 대화의 모델이 보냄: …]` ("sent by a model in another conversation", turns started by a model), `[이어받은 맥락 묶음]` ("carried-over context pack", new session), `[포크]` ("fork") and `[포크한 대화 맥락]` ("forked conversation context", fork), and `[자동 검토]` ("automatic review", automatic review). In folders where the work record is on, `[프로젝트 작업 지침]` ("project work guidelines"), reference materials, handover from earlier work, and a recovery index for context lost to compaction may also be added ([Work records](version-control.md)).
+
+## How messages travel between models
+
+The principles are in [How it works](how-it-works.md); this only summarizes what shows from the tools' side.
+
+- **If the other model is working, the message goes straight into that turn.** Claude receives it through its session inbox, Codex through the app-server's `turn/steer`, and Antigravity through a hook that runs right before every model call (`handoff-agy.js`). If Codex runs in the old mode (exec), it cannot receive during a run, so the message falls back to a new turn.
+- **If it is idle, a new turn starts.** It uses that model's limits. A question that could not be put into a running turn (the turn had just ended, or could not receive) also becomes a new turn. Messages that are not questions are left as notes in the receiving conversation.
+- **Questions are passed one at a time.** If several questions come to one turn, the next is passed after the previous one is answered, expires, or the turn ends.
+- **Answers, delegate results and notes are passed right away without waiting.** They go in the order they arrived. The receiving model gets an instruction not to answer these messages.
+- If the receiving turn ends without an answer, the asker receives the end of that turn's last answer (up to 1,500 characters).
+- On screen, these appear on the turn card as lines such as `📨 Question #n received · …`, `↩ Answered question #n: …` and `⌛ Question #n: …`.
+
+## Limits you set
+
+Set these under **Forwarding and delegation between models** in ⚙ Settings. Leaving a field empty means no limit (the default).
+
+| Field | Meaning | Tools blocked |
+|---|---|---|
+| **Depth limit** | How deep turns started by models can start further turns (A→B→C is depth 2) | `send_to_conversation` that starts a new turn, `delegate`, `work_branch run`, questions that turn into new turns |
+| **Times per turn** | How many times one turn sends to or delegates to other models | `send_to_conversation` (including putting messages into running turns), `delegate` |
+| **5-hour limit % to keep** / **Weekly limit % to keep** | Work is not handed to a model whose remaining limit is at or below this value | `delegate` |
+
+`leave_note`, `reply` and the read tools do not count. `work_branch run` uses a fixed limit of 6 per turn instead of this count. These values can also be changed with the `settings` tool, but that goes through an approval card even under the **Auto** permission.
+
+## Related documents
+
+- [What you can hand to the agents](agent-settings.md) — usage and examples from the user's point of view
+- [MCP server setup](mcp.md) — how these tools are attached to each CLI
+- [How it works](how-it-works.md) — the principles of turns, conversations and message delivery
+- [Permissions and approval cards](permissions.md) — the four permissions and approval cards
+- [Work records](version-control.md) — per-version records and folders where the work record is on
+- [Project registration and auto-push](projects.md) — registering project folders
+- [Full list of settings](settings.md)
+
+## Source code
+
+- `hooks/agentchat-mcp.js` — tool definitions, conditional tools, wait times
+- `hooks/approval-mcp.js` — Claude's approval passage
+- `hooks/handoff-agy.js` — receiving messages in Antigravity (`hook_inbox`)
+- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP sessions, `composePrompt`, `TOOLS_HEAD`, `settingsToolOn`, `tcToolOn`, `maybeStartFresh`, `prepareCross`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/agent-messages.js` — order and format of messages into running turns
+- `src/server/agent-settings.js` — `settings` keys and rules
+- `src/studio/core/studio-branch.js` — creating and merging branches
+- `src/studio/core/studio-agent.js` — `work_version` permissions
+- `src/studio/ops/turn-context.js` — `turn_context` lookups
+- `tests/agent-settings/agent-settings-test.js`, `tests/token-opt/token-opt-test.js` — checks of tool count and provision conditions

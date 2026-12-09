@@ -1,12 +1,19 @@
 # ACC Studio — Agent Chat & Code
 
+[![CI](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml)
+
 **Agent Chat & Code Studio (ACC Studio)** is a self-hosted program that runs three CLIs — Claude Code, Codex and Antigravity — in one browser window and keeps a work record for every turn.
 
 **English** | [한국어](README.ko.md)
 
-![The whole chat window: conversation list on the left, conversation in the middle, composer at the bottom, usage panel on the right](docs/images/chat-overview.png)
+<p align="center" data-layout="side">
+  <img src="docs/images/en/light/chat-overview.png" alt="The whole chat window: conversation list on the left, conversation in the middle, composer at the bottom, usage panel on the right (light)" width="49%">
+  <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: conversation list on the left, conversation in the middle, composer at the bottom, usage panel on the right (dark)" width="49%">
+</p>
 
-> All screenshots were taken on a demo server driven by a fake CLI (a made-up project, computer name `DEMO-PC`). They show the Korean interface; English can be chosen in ⚙ Settings. The list of screenshots is in [docs/images/catalog.md](docs/images/catalog.md).
+> All screenshots were taken on a demo server driven by a fake CLI (a made-up project, computer name `DEMO-PC`). The English docs show the English interface and the Korean docs the Korean one, and every screenshot comes as a light and dark theme pair. The list of screenshots is in [docs/images/en/catalog.md](docs/images/en/catalog.md) (Korean interface: [docs/images/ko/catalog.md](docs/images/ko/catalog.md)).
+
+> **Check this before opening it to other devices.** With the **Auto** permission, the model runs commands without asking. If you start the server with `--lan` or `--proxy` and open it to other devices, any signed-in device can send requests to this PC and so have commands run on this PC (it can also press the approval cards of the **Safe** permission). `npm run start:pc` always starts with `--lan --proxy`. In the default method (password file), the first time the server starts without a password file it makes a random 12-character password and writes it to `<program folder>\접속용 비밀번호\비밀번호.txt` (if the `LIVE_VIEW_TOKEN` environment variable is set, that value is used instead). So there is no state in which the server is open to other devices without a password, but anyone who can read that file knows the password, and whatever you put on the file's first line becomes the password as is. Before opening it up, check the password in a window on this PC under **Tools ▾** → **🔑 Access**. Turn on `--proxy` only when a reverse proxy or tunnel sits in front. Turned on without a proxy, it lets a device fake its address and get around the failed-login lockout; left off while a proxy runs on the same PC, outside requests look like requests from this PC and pass without signing in. Details are in [Login, remote access, secret vault](docs/en/security.md).
 
 ## Contents
 
@@ -18,29 +25,30 @@
 6. [Things to know](#things-to-know)
 7. [Repository layout](#repository-layout)
 8. [Updating the docs and screenshots](#updating-the-docs-and-screenshots)
-9. [Contributors](#contributors)
-10. [License](#license)
+9. [Changelog and contributing](#changelog-and-contributing)
+10. [Contributors](#contributors)
+11. [License](#license)
 
 ## What the program does
 
-A single Node server starts the CLIs installed on this PC (`claude`, `codex`, `agy`) as processes and streams their output to the browser in real time. It never calls a model API directly, so it uses the subscription each CLI is logged in with ([How it works](docs/ko/how-it-works.md)).
+A single Node server starts the CLIs installed on this PC (`claude`, `codex`, `agy`) as processes and streams their output to the browser in real time. It never calls a model API directly, so it uses the subscription each CLI is logged in with ([How it works](docs/en/how-it-works.md)).
 
-- **Three CLIs in one window.** In the composer you pick 「Claude」, 「GPT (Codex)」 or 「Antigravity」 and send. 「여러 모델」 (Multiple models) sends the same text to several models at once. You can switch models and continue within one conversation, and CLI sessions used outside this window also appear in the same list when they go through the hooks. The window opens in a browser on this PC and in a phone browser. → [Features](docs/ko/features.md), [Screens](docs/ko/screens.md)
-- **Watch progress, approve commands through cards.** While a turn runs, its thinking, search, read, command and edit steps stream into the card one line at a time. With the 「안전」 (Safe) permission, an approval card appears when the model wants to run a command, and you press 「허용」 (Allow), 「이 작업에서 같은 도구 계속 허용」 (Keep allowing this tool for this task) or 「거부」 (Deny). If you do not answer within 10 minutes, the request is denied. There are four permissions: Safe, Auto, Read-only and Plan-only. → [Permissions and approval cards](docs/ko/permissions.md)
-- **A work record for every turn.** The request, the prompt actually sent to the model, the input and output of each tool call, the answer, and the before/after contents of files are kept together as one unit. On the work record screen (`/versions`) you see the before/after diff of files and branch from the state before or after a past turn to work again. It runs separately from git and works without git. → [Work records](docs/ko/version-control.md)
-- **Models work together.** A model can read other conversations, send them messages, and hand work to another company's model (delegation). Collaboration you switch on yourself includes debate mode, automatic review and teams, and there are also schedules that run an instruction at a set time. → [Features](docs/ko/features.md#4-모델끼리-함께-일하기), [Internal tools models use](docs/ko/agent-tools.md)
-- **Hand window chores to the model in plain words.** Say something like "change the default Codex model" and the model changes the window setting through the settings tool. You can also have it search past records or use per-model work branches. Depending on the permission, it happens right away, an approval card appears, or it is refused. → [What you can hand to agents](docs/ko/agent-settings.md), [MCP servers](docs/ko/mcp.md)
-- **Group folders into projects and push finished turns automatically.** Several folders can be grouped into one project, chosen per conversation. Folders registered with the work record can commit changed files and push them to GitHub when a turn ends. → [Project registration and auto-push](docs/ko/projects.md)
-- **Automatic backups and access from other devices.** Without any setup it backs up to a folder on this PC, and you can add a NAS or external disk as an 「추가 위치」 (additional location). Other devices log in with a password. There is also a cluster mode that attaches other PCs as workers. → [Automatic backup and restore](docs/ko/backup.md), [Login, remote access, secret vault](docs/ko/security.md), [Multi-device cluster](docs/ko/cluster.md)
+- **Three CLIs in one window.** In the composer you pick **Claude**, **GPT (Codex)** or **Antigravity** and send. **Multiple models** sends the same text to several models at once. You can switch models and continue within one conversation, and CLI sessions used outside this window also appear in the same list when they go through the hooks. The window opens in a browser on this PC and in a phone browser. → [Features](docs/en/features.md), [Screens](docs/en/screens.md)
+- **Watch progress, approve commands through cards.** While a turn runs, its thinking, search, read, command and edit steps stream into the card one line at a time. With the **Safe** permission, an approval card appears when the model wants to run a command, and you press **Allow**, **Keep allowing this tool for this task** or **Decline**. If you do not answer within 10 minutes, the request is declined. There are four permissions: Safe, Auto, Read-only and Plan only. → [Permissions and approval cards](docs/en/permissions.md)
+- **A work record for every turn.** The request, the prompt actually sent to the model, the input and output of each tool call, the answer, and the before/after contents of files are kept together as one unit. On the **Work history** screen (`/versions`) you see the before/after diff of files and branch from the state before or after a past turn to work again. It runs separately from git and works without git. → [Work records](docs/en/version-control.md)
+- **Models work together.** A model can read other conversations, send them messages, and hand work to another company's model (delegation). Collaboration you switch on yourself includes debate mode, automatic review and teams, and there are also schedules that run an instruction at a set time. → [Features](docs/en/features.md#4-models-working-together), [Internal tools models use](docs/en/agent-tools.md)
+- **Hand window chores to the model in plain words.** Say something like "change the default Codex model" and the model changes the window setting through the settings tool. You can also have it search past records or use per-model work branches. Depending on the permission, it happens right away, an approval card appears, or it is refused. → [What you can hand to agents](docs/en/agent-settings.md), [MCP servers](docs/en/mcp.md)
+- **Group folders into projects and push finished turns automatically.** Several folders can be grouped into one project, chosen per conversation. Folders registered with the work record can commit changed files and push them to GitHub when a turn ends. Auto-push is turned on per project in the registered list on `/cluster`, and it pushes to a public repository only when that project allows it, after the public push check. → [Project registration and auto-push](docs/en/projects.md)
+- **Automatic backups and access from other devices.** Without any setup it backs up to a folder on this PC, and you can add a NAS or external disk as an **Extra location**. Other devices log in with a password. There is also a cluster mode that attaches other PCs as workers. → [Automatic backup and restore](docs/en/backup.md), [Login, remote access, secret vault](docs/en/security.md), [Multi-device cluster](docs/en/cluster.md)
 
 ## The author's setup
 
-This is the setup the author uses every day. All measured values in the docs (backup time, size and so on) come from this setup. Details are in [docs/ko/environment.md](docs/ko/environment.md).
+This is the setup the author uses every day. All measured values in the docs (backup time, size and so on) come from this setup. Details are in [docs/en/environment.md](docs/en/environment.md).
 
 - **One PC is the center.** On a Windows 11 Pro PC, the server, Claude Code CLI, Codex CLI and Antigravity CLI all run. Every model turn runs on this PC.
-- **The server is always on.** At Windows login a startup item launches an autostart loop, and the loop runs the server on port `47831` with `--lan --proxy`. When the server exits, the loop starts it again. The loop scripts are not in the repository ([Operations and troubleshooting](docs/ko/operations.md#서버를-늘-켜-두기)).
+- **The server is always on.** At Windows login a startup item launches an autostart loop, and the loop runs the server on port `47831` with `--lan --proxy` (the loop passes the port as a launch argument). When the server exits, the loop starts it again. The loop scripts are not in the repository ([Operations and troubleshooting](docs/en/operations.md#keeping-the-server-running)).
 - **The NAS is an addition.** A Synology NAS shared folder is mapped to a drive letter on the PC and holds the running copy of the program, the conversation records, the materials library and an additional backup location. The NAS reverse proxy (HTTPS) forwards access from outside the home to the PC server.
-- **No API keys.** The three CLIs use subscription logins only, and the autostart loop clears the API key environment variables before starting the server.
+- **No API keys.** The three CLIs use subscription logins only, and the autostart loop clears the API key environment variables before starting the server (the server also clears the API billing variables once more when it starts).
 
 | What | Where |
 |---|---|
@@ -48,15 +56,15 @@ This is the setup the author uses every day. All measured values in the docs (ba
 | Running copy of the program, conversation record `handoff.jsonl`, state files, access password file | NAS shared folder (mapped to a drive letter on the PC) |
 | Work record DB (SQLite), branch stores (jj, Dolt), vault master key | PC local disk (`%LOCALAPPDATA%\agentchat-vcs-local`) |
 | Materials library, NAS catalog | Docker folder on the NAS |
-| Automatic backup | Default location on the PC + NAS 「추가 위치」 (additional location) |
+| Automatic backup | Default location on the PC + NAS **Extra location** |
 | Access from outside | NAS reverse proxy (HTTPS) → PC server. Tailscale as a fallback |
 | Hook settings | Registered by hand in each of the three CLIs' user settings files |
 
-**A single PC with no NAS also works, and that is the default.** The repository's default run (`npm start`) keeps every record inside the program folder with no NAS. The author's setup adds a NAS on top of that. The differences between the two are tabulated in [environment.md](docs/ko/environment.md#nas-없이-pc-한-대만-쓰는-경우와-무엇이-다른지).
+**A single PC with no NAS also works, and that is the default.** The repository's default run (`npm start`) keeps every record inside the program folder with no NAS. The author's setup adds a NAS on top of that. The differences between the two are tabulated in [environment.md](docs/en/environment.md#how-it-differs-from-a-single-pc-without-a-nas).
 
 **Verified only in this setup.** The following has not been checked:
 
-- The server has never been run on macOS or Linux. The code has Windows-only path lookups and features (CLI locations, 「다른 앱에서 열기」 (Open in another app), and so on).
+- The server has never been run on macOS or Linux. The code has Windows-only path lookups and features (CLI locations, **Open elsewhere**, and so on).
 - There is no record of the screens being viewed in Safari or Firefox. The author uses a desktop browser and a phone browser, and has not checked each browser type separately.
 - Hash-mode login is not used. Only the password-file mode is used daily.
 - The path by which a running Antigravity turn receives a question from another model has not been tested with a real turn.
@@ -64,11 +72,13 @@ This is the setup the author uses every day. All measured values in the docs (ba
 
 ## Quick start
 
-The full steps and explanations are in [Installation and initial setup](docs/ko/getting-started.md).
+> **It has been checked on a single Windows 11 PC only.** The server has never been run on macOS or Linux, and the screens have not been checked in Safari or Firefox. The list of what has not been checked is in [The author's setup](#the-authors-setup).
+
+The full steps and explanations are in [Installation and initial setup](docs/en/getting-started.md).
 
 ### 1. Requirements
 
-- **Node.js 24 and npm.** The server uses the `node:sqlite` module built into Node. Check: `node --version`.
+- **Node.js 24 and npm.** The server uses the `node:sqlite` module built into Node. Check: `node --version`. On a version below 24, the server and the commands in `bin/` print the version they need and exit at once (`package.json` also states `>=24` under `engines`).
 - **At least one model CLI.** Install it and log in with your subscription account.
 
 | CLI | Check version | Check login status |
@@ -89,40 +99,54 @@ npm ci
 
 `npm ci` installs three pure-JavaScript packages (`acorn`, `mysql2`, `pg`). There is no native compilation.
 
-### 3. Run
+### 3. Register the hooks
+
+The chat screen reads records only from the shared record (`handoff.jsonl`), and that record is written by hooks registered in each CLI. The server does not register hooks automatically, so **without the hooks, finished turns do not stay on the chat screen** (the card is visible while the turn runs, then disappears when it ends).
+
+- Claude: in `%USERPROFILE%\.claude\settings.json`, register `hooks/handoff.js --agent claude` three times (`--event stop`, `start`, `prompt`).
+- Codex: in `%USERPROFILE%\.codex\hooks.json`, register `hooks/handoff.js --agent codex` for the same three events.
+- Antigravity: in `%USERPROFILE%\.gemini\config\hooks.json`, register `hooks/handoff-agy.js` with `session-start`, `pre-invocation` and `stop`.
+- Register only the CLIs you use. Example settings and how to check them are in [Registering hooks](docs/en/getting-started.md#registering-hooks-shared-record).
+
+### 4. Run
 
 ```bash
 npm start
 ```
 
-- Without a port, it uses **47862**. To change it, append a number as in `npm start -- 47831`, or use the `PORT` environment variable.
+- Without a port, it uses **47862**. The default port is 47862 whichever way you run it. To change it, append a number as in `npm start -- 47831`, or use the `PORT` environment variable.
 - Without arguments, it listens on `127.0.0.1` only. All records are created under `<program folder>\handoff\`.
 - If a server is already running on the same port, the new server exits with code 3.
+- At start it clears the API billing environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and so on) and, if it cleared any, prints their names to the console ([Billing caution](docs/en/operations.md#billing-cautions)).
 
-### 4. Open it in a browser
+### 5. Open it in a browser
 
 Open `http://127.0.0.1:47862/`. A window opened on this PC does not ask for a password.
 
-### 5. First conversation
+### 6. First conversation
 
-1. Above the composer, choose the receiving model (「Claude」, 「GPT (Codex)」, 「Antigravity」).
-2. Under 「권한」 (Permission), choose 「안전 · 명령은 물어봄」 (Safe · asks before commands). This is recommended at first.
-3. Check the working folder in the 📁 field below the input box. If the field is hidden, press 「권한·폴더 ▾」 (Permission · folder) to expand it.
-4. Type your request and press 「보내기」 (Send) or Enter. From this point on, the request counts against that CLI's subscription limits.
+1. Above the composer, choose the receiving model (**Claude**, **GPT (Codex)**, **Antigravity**).
+2. Under **Permission**, choose **Safe · asks first**. This is recommended at first.
+3. Check the working folder in the 📁 field below the input box. At first it holds your home folder. If the field is hidden, press **Permission · folder ▾** to expand it.
+4. Type your request and press **Send** or Enter. From this point on, the request counts against that CLI's subscription limits.
 5. If an approval card appears, check the command and working folder and answer.
-6. When it finishes, open the turn from 「도구 ▾」 (Tools) → 「작업 기록 · 턴별 변경 이력」 (Work record · per-turn change history) (`/versions`).
+6. When it finishes, open the turn from **Tools ▾** → **Work history · changes per turn** (`/versions`).
 
-To try it first without mixing with existing sessions, use `npm run lab`. It creates an example folder (a deliberately wrong `sum.js` and a `test.js`) ([Isolated trial](docs/ko/getting-started.md#격리-시험판으로-먼저-해-보기)).
+To try it first without mixing with existing sessions, use `npm run lab`. It creates an example folder (a deliberately wrong `sum.js` and a `test.js`) ([Isolated trial](docs/en/getting-started.md#trying-the-isolated-trial-first)).
 
 ### What a first-time user must adjust
 
-A few values in the code are still set for the author's environment. Details are in [getting-started.md](docs/ko/getting-started.md#처음-쓰는-사람이-직접-손봐야-하는-것).
+Details are in [getting-started.md](docs/en/getting-started.md#what-a-first-time-user-must-adjust).
 
-- **Working folder on first open.** The code's default is the author's desktop folder (`%USERPROFILE%\Desktop\클로드 프로젝트`). If that folder does not exist, the first request is refused with 「폴더가 없습니다: …」 (Folder does not exist). Put the folder you want in ⚙ → 「창을 처음 열었을 때」 (When the window first opens) → 「작업 폴더」 (Working folder), or pass `AGENTS_DEFAULT_CWD` when starting the server.
-- **The author's project list, pre-seeded.** On first start the server adds the author's five project groups to the registry once. In 「도구 ▾」 (Tools) → 「🗂 프로젝트」 (Projects), press 「빼기」 (Remove) on every folder and then 「삭제」 (Delete).
-- **Hook registration.** The chat screen reads records only from the shared record (`handoff.jsonl`), and that record is written by hooks registered in each CLI. The server does not register hooks automatically. Without hooks, finished turns do not stay on the chat screen. Register them in `%USERPROFILE%\.claude\settings.json` for Claude, `%USERPROFILE%\.codex\hooks.json` for Codex and `%USERPROFILE%\.gemini\config\hooks.json` for Antigravity ([Registering hooks](docs/ko/getting-started.md#훅-등록하기-공유-기록)).
-- **API key environment variables.** `npm start` passes environment variables to the CLIs as they are. If a key such as `ANTHROPIC_API_KEY` is set, the CLI may bill the key instead of your subscription, so clear them ([Billing caution](docs/ko/operations.md#과금-주의)).
-- **Folders the work record covers.** `npm start` runs in "record registered folders only" mode. Only folders registered as projects, folders with a `work-context.json`, and folders directly under the project area are recorded ([Project registration](docs/ko/projects.md)).
+- **Hook registration.** Step 3 above. Without it, finished turns do not stay on the chat screen, and the earlier conversation handed over when you switch models, the automatic titles and the summaries stay empty.
+- **How each CLI is logged in.** The server clears environment variables only. If a CLI is logged in with an API key (`codex login --with-api-key` and so on) or a CLI's settings file supplies a key, it may bill the key instead of your subscription, so check each CLI's login status (`codex login status`, `/status` in Claude Code and so on, [Billing caution](docs/en/operations.md#billing-cautions)).
+
+Change if needed:
+
+- **Working folder on first open.** It is your home folder. To work in another folder, put it in ⚙ → **When the window first opens** → **Working folder**, or pass `AGENTS_DEFAULT_CWD` when starting the server. A value that points to a missing folder is skipped and the next one is used, so the first request is not refused because of the folder. The home folder itself is a place where the work record does not snapshot the whole folder, so setting a real working folder is recommended.
+- **Pre-filling the project list (optional).** The project registry starts empty. If you put a `projects.local.json` in the program folder (a file git ignores; the format is in the header comment of `src/projects/local-seed.js`), its groups are added once on first start. It is not required.
+- **Folders the work record covers.** `npm start` runs in "record registered folders only" mode. Only folders registered as projects, folders with a `work-context.json`, and folders directly under the project area (two desktop group folders set for the author's environment) are recorded ([Project registration](docs/en/projects.md)).
+- **If you want to use API keys.** Start the server with `AGENTCHAT_ALLOW_API_KEYS=1` and the API billing environment variables are left in place.
 
 ### Four ways to run
 
@@ -133,31 +157,31 @@ A few values in the code are still set for the author's environment. Details are
 | `npm run lab` | `127.0.0.1:47862` (fixed) | `<program folder>\lab-data\` | Trying it for the first time |
 | `npm run worker` | No server | `%LOCALAPPDATA%\agentchat-worker\` | Attaching this PC as a worker to a NAS coordinator |
 
-To connect from other devices, use `npm start -- 47862 --lan` on the same network; from outside, use a VPN (`--lan`) or a reverse proxy or tunnel (`--lan --proxy`). Turn on `--proxy` only when a proxy sits in front ([security.md](docs/ko/security.md)).
+`npm run start:pc` and `npm run lab` both use 47862, so to run them together give `start:pc` a different `PORT`. To connect from other devices, use `npm start -- 47862 --lan` on the same network; from outside, use a VPN (`--lan`) or a reverse proxy or tunnel (`--lan --proxy`). Turn on `--proxy` only when a proxy sits in front ([security.md](docs/en/security.md)).
 
 ## Documentation guide
 
-The detailed docs are in [docs/ko/](docs/ko/README.md). **The detailed docs are currently in Korean; English versions are in preparation.** If you are new, read the setup, installation, screens and features docs in that order.
+The detailed docs are in [docs/en/](docs/en/README.md), and the Korean edition with the same content and structure is in [docs/ko/](docs/ko/README.md). If you are new, read the setup, installation, screens and features docs in that order.
 
 | Group | What you want to know | Doc to read |
 |---|---|---|
-| Getting started | The setup the author actually uses, what lives where, what has not been verified | [environment.md](docs/ko/environment.md) The author's actual setup |
-| | Requirements, install, first run, hook registration, four ways to run, updating and removing | [getting-started.md](docs/ko/getting-started.md) Installation and initial setup |
-| | How one request becomes an answer and a record, where files are kept, URL list | [how-it-works.md](docs/ko/how-it-works.md) How it works |
-| Screens and features | What is where on each screen (screenshots with numbers) | [screens.md](docs/ko/screens.md) Screens |
-| | Every feature of the chat window and how to use it | [features.md](docs/ko/features.md) Features and usage |
-| | What the four permissions do for each model, approval cards, security limits | [permissions.md](docs/ko/permissions.md) Permissions and approval cards |
-| Work records (version control) | What is recorded and when, how to read `/versions`, working again from a past point | [version-control.md](docs/ko/version-control.md) Work records |
-| | Folder-group projects, folders registered with the work record, conditions for GitHub auto-push | [projects.md](docs/ko/projects.md) Project registration and auto-push |
-| | Backup locations, what is included, retention rules, encryption, restoring by command | [backup.md](docs/ko/backup.md) Automatic backup and restore |
-| Agents | Each tool a model calls: arguments, when it is provided, differences by permission | [agent-tools.md](docs/ko/agent-tools.md) Internal tools models use |
-| | The three MCP servers, how they attach to each turn, adding your own MCP server | [mcp.md](docs/ko/mcp.md) MCP servers |
-| | Asking in plain words to change settings, handle other conversations and models, find records | [agent-settings.md](docs/ko/agent-settings.md) What you can hand to agents |
-| Settings | Every setting changed on screen: defaults, allowed values, when it takes effect | [settings.md](docs/ko/settings.md) Full settings list |
-| | Run commands and arguments, every environment variable, locations of settings and state files | [settings-env.md](docs/ko/settings-env.md) Environment variables, arguments, settings files |
-| Operations and security | Login and failure lockout, `--lan` and `--proxy`, secret vault, files never to commit | [security.md](docs/ko/security.md) Login, remote access, secret vault |
-| | Attaching other PCs as workers, NAS Docker setup, Git Smart HTTP and WebDAV | [cluster.md](docs/ko/cluster.md) Multi-device cluster and NAS Docker |
-| | Keeping the server running, 「서버 다시 시작」 (Restart server), billing caution, logs, troubleshooting, tests | [operations.md](docs/ko/operations.md) Operations and troubleshooting |
+| Getting started | The setup the author actually uses, what lives where, what has not been verified | [environment.md](docs/en/environment.md) The author's actual setup |
+| | Requirements, install, first run, hook registration, four ways to run, updating and removing | [getting-started.md](docs/en/getting-started.md) Installation and initial setup |
+| | How one request becomes an answer and a record, where files are kept, URL list | [how-it-works.md](docs/en/how-it-works.md) How it works |
+| Screens and features | What is where on each screen (screenshots with numbers) | [screens.md](docs/en/screens.md) Screens |
+| | Every feature of the chat window and how to use it | [features.md](docs/en/features.md) Features and usage |
+| | What the four permissions do for each model, approval cards, security limits | [permissions.md](docs/en/permissions.md) Permissions and approval cards |
+| Work records (version control) | What is recorded and when, how to read `/versions`, working again from a past point | [version-control.md](docs/en/version-control.md) Work records |
+| | Folder-group projects, folders registered with the work record, conditions for GitHub auto-push | [projects.md](docs/en/projects.md) Project registration and auto-push |
+| | Backup locations, what is included, retention rules, encryption, restoring by command | [backup.md](docs/en/backup.md) Automatic backup and restore |
+| Agents | Each tool a model calls: arguments, when it is provided, differences by permission | [agent-tools.md](docs/en/agent-tools.md) Internal tools models use |
+| | The three MCP servers, how they attach to each turn, adding your own MCP server | [mcp.md](docs/en/mcp.md) MCP servers |
+| | Asking in plain words to change settings, handle other conversations and models, find records | [agent-settings.md](docs/en/agent-settings.md) What you can hand to agents |
+| Settings | Every setting changed on screen: defaults, allowed values, when it takes effect | [settings.md](docs/en/settings.md) Full settings list |
+| | Run commands and arguments, every environment variable, locations of settings and state files | [settings-env.md](docs/en/settings-env.md) Environment variables, arguments, settings files |
+| Operations and security | Login and failure lockout, `--lan` and `--proxy`, secret vault, files never to commit | [security.md](docs/en/security.md) Login, remote access, secret vault |
+| | Attaching other PCs as workers, NAS Docker setup, Git Smart HTTP and WebDAV | [cluster.md](docs/en/cluster.md) Multi-device cluster and NAS Docker |
+| | Keeping the server running, **Restart server**, billing caution, logs, troubleshooting, tests | [operations.md](docs/en/operations.md) Operations and troubleshooting |
 
 ## Screens at a glance
 
@@ -165,33 +189,42 @@ The detailed docs are in [docs/ko/](docs/ko/README.md). **The detailed docs are 
 |---|---|---|---|
 | Chat window | `/` | Send requests to the three models and see answers, progress and approval cards | Opens after logging in with the password (kept for 30 days) |
 | Login screen | `/login` | Other devices enter the password on first visit | A device that is not logged in is sent here when it opens `/` |
-| Work record | `/versions` | Per-conversation record, per-project timeline, before/after file diffs, branching | Opens. With `WORK_ALLOW_REMOTE=0`, only on this PC |
-| Multi-device cluster | `/cluster` | Worker status, installed tools, project registration | Same as the work record |
+| Work history | `/versions` | Per-conversation record, per-project timeline, before/after file diffs, branching | Opens. With `WORK_ALLOW_REMOTE=0`, only on this PC |
+| Multi-device cluster | `/cluster` | Worker status, installed tools, project registration, per-project GitHub auto-push and permission to push to public repositories | Same as the work history |
 | Automatic backup | `/backup` | Backup status, back up now, location and retention settings | The screen opens, but reading status and changing settings work only on this PC |
 
-The old human workspace screen (`/versions/studio`) is closed and returns 404 (it opens with `WORK_STUDIO_UI=1`). Detailed screenshots for each screen are in [Screens](docs/ko/screens.md).
+The old human workspace screen (`/versions/studio`) is closed and returns 404 (it opens with `WORK_STUDIO_UI=1`). Detailed screenshots for each screen are in [Screens](docs/en/screens.md).
 
-**Work record · per-conversation record.** Choose a conversation and its turn cards appear, newest first.
+**Work history · per-conversation record.** Choose a conversation and its turn cards appear, newest first.
 
-![Per-conversation record on the work record screen](docs/images/versions-overview.png)
+<p align="center">
+  <img src="docs/images/en/light/versions-overview.png" alt="Per-conversation record on the work record screen (light)"><br>
+  <img src="docs/images/en/dark/versions-overview.png" alt="Per-conversation record on the work record screen (dark)">
+</p>
 
 **Steps.** For each tool call, the input passed in and the result returned are shown.
 
-![Steps in a work record turn card](docs/images/versions-steps.png)
+<p align="center">
+  <img src="docs/images/en/light/versions-steps.png" alt="Steps in a work record turn card (light)"><br>
+  <img src="docs/images/en/dark/versions-steps.png" alt="Steps in a work record turn card (dark)">
+</p>
 
-**Before/after code comparison.** The changed files, the diff for each file, and the 「시작 전 분기」 (Branch from before) and 「종료 후 분기」 (Branch from after) buttons appear.
+**Before/after code comparison.** The changed files, the diff for each file, and the **Branch before start** and **Branch after finish** buttons appear.
 
-![Change diff in a work record turn card](docs/images/versions-diff.png)
+<p align="center">
+  <img src="docs/images/en/light/versions-diff.png" alt="Change diff in a work record turn card (light)"><br>
+  <img src="docs/images/en/dark/versions-diff.png" alt="Change diff in a work record turn card (dark)">
+</p>
 
 ## Things to know
 
-- **Each CLI's subscription login is used as is.** The program calls models only through the CLIs and adds no API keys. Billing is still yours to check ([Billing caution](docs/ko/operations.md#과금-주의)).
-  - `npm start` does not clear API key environment variables. Only `npm run start:pc` and `npm run lab` clear `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and `GOOGLE_API_KEY`.
-  - If 「AI 크레딧 사용(Use AI Credits)」 is on in the Antigravity settings, the server does not run Antigravity turns. `AGY_ALLOW_CREDITS=1` lifts this block.
+- **Each CLI's subscription login is used as is.** The program calls models only through the CLIs and adds no API keys. Billing is still yours to check ([Billing caution](docs/en/operations.md#billing-cautions)).
+  - Whichever way you run it, the server and the worker clear 16 API billing environment variables at start (`OPENAI_API_KEY`, `CODEX_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, provider switches such as `CLAUDE_CODE_USE_BEDROCK`, and so on; the full list is in `src/server/launch-guard.js`). With `AGENTCHAT_ALLOW_API_KEYS=1` they are left in place. An API key login saved in a CLI cannot be blocked.
+  - If **Use AI Credits** is on in the Antigravity settings, the server does not run Antigravity turns. `AGY_ALLOW_CREDITS=1` lifts this block.
   - Each CLI's own settings (Claude's extra usage, Codex credits and so on) are not changed. The usage panel only displays them.
-  - 「울트라코드」 (Ultracode) in 「옵션 ▾」 (Options) lets Claude run multiple agents and uses a lot of quota. 「이름 없는 새 대화에 제목 붙이기」 (Title untitled new conversations) in ⚙ calls Haiku once per conversation.
+  - **Ultracode** in **Options ▾** lets Claude run multiple agents and uses a lot of quota. **Give untitled new conversations a title** in ⚙ calls Haiku once per conversation.
 - **The verified environment is a single Windows 11 PC.** macOS, Linux, Safari and Firefox have not been checked ([The author's setup](#the-authors-setup)).
-- **The interface is Korean or English.** Pick 🌐 Language at the top of ⚙ Settings; Auto follows the language of the computer the server runs on (or `AGENTCHAT_LANG`). The pages, the sign-in screen and the server's own messages switch, and speech input follows the choice. What the window sends to the models (its instructions to them) stays Korean, conversations are never translated, and the screenshots in these docs show the Korean screens.
+- **The interface is Korean or English.** Pick **🌐 Language** at the top of ⚙ Settings; **Auto** follows the language of the computer the server runs on (or `AGENTCHAT_LANG`). The value you choose is saved on the server and applies to every device. The pages, the sign-in screen and the server's own messages switch, and speech input follows the choice. What the window sends to the models (its instructions to them) stays Korean, automatic titles, conversation summaries and the daily digest are also written in Korean, and conversations are never translated. The screenshots show the English interface in the English docs and the Korean interface in the Korean docs.
 
 ## Repository layout
 
@@ -199,25 +232,36 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 |---|---|
 | `bin/` | Run commands: `server.js` (`npm start`), `option-a.js` (`start:pc`), `lab.js` (`lab`), `worker.js` (`worker`), `backup.js` (`backup`), `ops-health.js` (store cleanup), `gateway.js` (test gateway) |
 | `hooks/` | CLI hooks `handoff.js`, `handoff-agy.js`, `handoff-project.js` and MCP servers `agentchat-mcp.js`, `approval-mcp.js`, `claude-mcp.js` |
-| `src/server/` | Main server `live-view.js`, Codex app-server runner, messages between models, settings tool, turn step store |
+| `src/server/` | Main server `live-view.js`, start-up checks `launch-guard.js` (Node version check, clearing API billing environment variables), interface language `i18n.js`, Codex app-server runner, messages between models, settings tool, turn step store |
+| `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
-| `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV and catalog (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |
+| `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |
 | `src/backup/` | Automatic backup, points and full backups, conversation record backup, restore |
-| `src/projects/` | Project registry, correction of past records |
+| `src/projects/` | Project registry, pre-filling the project list `local-seed.js` (reads `projects.local.json`), correction of past records |
 | `src/cluster/` | Coordinator and worker |
 | `src/auth/` | Hash-mode login, secret vault |
-| `web/` | Screens: `chat.html` (chat window), `versions.html`, `backup.html`, `cluster.html`, code diff, the closed `studio.html` |
-| `deploy/` | NAS Docker (`Dockerfile`, `docker-compose.yml`, `start-nas.js`), vault command `vault-cli.js`, NAS install guide |
-| `scripts/` | Privacy check `privacy-check.js`, doc screenshot capture `docs-shots/` |
-| `docs/` | Detailed docs `ko/`, screenshots `images/`, in-depth design docs, README backlog |
+| `web/` | Screens: `chat.html` (chat window), `versions.html`, `backup.html`, `cluster.html`, code diff, the closed `studio.html`, interface text switching `i18n.js` and the English dictionary `i18n/en.json` |
+| `deploy/` | NAS Docker (`Dockerfile`, `docker-compose.yml`, `start-nas.js`), vault command `vault-cli.js`, NAS install guide `NAS-install-guide.md` (English) and `NAS-install-guide.ko.md` (Korean) |
+| `scripts/` | Privacy check `privacy-check.js`, doc screenshot capture `docs-shots/`, bilingual doc check, sync record and image-line tool `docs/`, interface text translation tools `i18n/`, running every test in turn `run-all-tests.js`, commit-msg hook installer `install-git-hooks.js` |
+| `docs/` | Detailed docs in Korean `ko/` and English `en/`, in-depth design docs `ko/design/` and `en/design/`, screenshots `images/<language>/<theme>/` with a screenshot list per language `images/<language>/catalog.md`, bilingual sync record `i18n-sync.json`, README backlog |
 | `tests/` | Unit and integration tests, and server tests that run with a fake CLI |
+| `.github/workflows/` | CI `ci.yml`: on every push and PR, `npm ci` → `npm run check` → `npm test` on Windows with Node 24 |
+| Top-level files | `README.md` (English) and `README.ko.md` (Korean), changelog `CHANGELOG.md` and `CHANGELOG.ko.md`, contributing guide `CONTRIBUTING.md` and `CONTRIBUTING.ko.md`, repository rules for agents `AGENTS.md`, `LICENSE`, `NOTICE` |
 
 ## Updating the docs and screenshots
 
-- **Retaking screenshots.** `node scripts/docs-shots/capture.js` starts a demo server and regenerates the screenshots in `docs/images/` together with [catalog.md](docs/images/catalog.md). It calls no real model and reads no real records. Requirements and options are in [scripts/docs-shots/README.md](scripts/docs-shots/README.md).
-- **In-depth design docs.** [docs/work-versions.md](docs/work-versions.md) (work version trial), [docs/context-versions.md](docs/context-versions.md) (turn context), [docs/records-by-conversation.md](docs/records-by-conversation.md) (work records by conversation).
-- **Tests and pre-push checks.** `npm test` (core tests, no model calls) and `npm run check` (privacy check + screen syntax check) are described in [operations.md](docs/ko/operations.md#시험-돌리기).
-- **Things not yet in the README.** They are collected in [docs/readme-backlog.md](docs/readme-backlog.md).
+- **Update both language editions together.** When a feature is changed or added and the README or a detailed doc has to change, the Korean and English editions must be updated together (the owner's rule of 2026-12-09). This holds whichever model does the work. The Korean edition is `README.ko.md` and `docs/ko/`, the English edition is `README.md` and `docs/en/`, and both have the same file names and the same structure of headings, tables, images and code blocks. The English edition uses the interface text exactly as it appears on the English screen (English dictionaries `web/i18n/en.json` and `src/i18n/en.json`). The rules agents follow are in [AGENTS.md](AGENTS.md).
+- **Retaking screenshots.** When a screen changes, retake its screenshots for both the Korean and the English interface, each in light and dark. `node scripts/docs-shots/capture.js` starts a demo server with fake CLIs and regenerates `docs/images/<ko|en>/<light|dark>/<name>.png` together with the screenshot lists ([Korean](docs/images/ko/catalog.md), [English](docs/images/en/catalog.md)). Without options it takes everything in both languages and both themes (about 9 minutes per language on this PC). `--lang ko|en|all` picks the language, `--only a,b*` picks screenshots, `--keep` and `--reuse` leave the demo server running and shoot on it again, and `--catalog-only` rewrites only the screenshot lists. It calls no real model and reads no real records. Requirements and options are in [scripts/docs-shots/README.md](scripts/docs-shots/README.md).
+- **Image line format.** Screenshots in the docs appear as a light and dark pair in a `<p align="center">` block. `npm run docs:embed` (= `node scripts/docs/embed.js`) turns old-style image lines into this block and fixes the layout.
+- **Checking the two editions.** `npm run docs:check` (= `node scripts/docs/check.js`) finds files that exist in only one language, differences in the structure of headings, images, code blocks and tables, broken links and anchors, missing images, and signs that only one edition was edited. After editing both editions, run `npm run docs:stamp` to update the sync record (`docs/i18n-sync.json`). It refuses a pair where only one side changed.
+- **In-depth design docs.** [docs/en/design/work-versions.md](docs/en/design/work-versions.md) (work version trial), [docs/en/design/context-versions.md](docs/en/design/context-versions.md) (turn context), [docs/en/design/records-by-conversation.md](docs/en/design/records-by-conversation.md) (work records by conversation). The Korean editions are in `docs/ko/design/` under the same names.
+- **Tests and checks.** `npm test` (17 core test files, about 30 seconds, no model calls), `npm run test:all` (every test suite one at a time, about 7 minutes) and `npm run check` (privacy check + screen syntax check + doc check) are described in [operations.md](docs/en/operations.md#running-the-tests). CI (`.github/workflows/ci.yml`) runs `npm ci` → `npm run check` → `npm test` on Windows with Node 24 for every push and PR.
+- **Things not yet in the README.** They are collected in [docs/readme-backlog.md](docs/readme-backlog.md) (kept in Korean only).
+
+## Changelog and contributing
+
+- **Changelog.** What changed in each release is in [CHANGELOG.md](CHANGELOG.md) (Korean: [CHANGELOG.ko.md](CHANGELOG.ko.md)).
+- **Contributing and issues.** How to file an issue or send a change is in [CONTRIBUTING.md](CONTRIBUTING.md) (Korean: [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md)).
 
 ## Contributors
 
@@ -227,7 +271,7 @@ This project was written through real collaboration between the repository owner
 - **[OpenAI Codex (@codex)](https://github.com/codex)** — work version studio core, conversation routing and restore stabilization, backup integrity, public docs and screenshots. Co-authored commits can be checked in the author list of each commit's details.
 - **Gemini (Google Antigravity)** — `jj`/Dolt/FTS5/cluster/NAS deployment, Git-independent built-in VCS, built-in pure-JS diff engine, default enablement and restructuring (`Co-authored-by: Gemini <gemini@google.com>`)
 
-The history from before this repository went public (82 commits, 2026-12-07 to 2026-12-09) was combined into its first commit, which lists the three agents as co-authors; the private development repository keeps the full history. How the project grew from the first problem statement on 2026-11-04 to the first public release is summarized in the [development history](docs/ko/history.md) (in Korean).
+The history from before this repository went public (82 commits, 2026-12-07 to 2026-12-09) was combined into its first commit, which lists the three agents as co-authors; the private development repository keeps the full history. How the project grew from the first problem statement on 2026-11-04 to the first public release is summarized in the [development history](docs/en/history.md).
 
 ## License
 

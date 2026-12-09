@@ -1,5 +1,7 @@
 # 버전별 컨텍스트 (턴 컨텍스트)
 
+[English](../../en/design/context-versions.md) | **한국어**
+
 코드를 고칠 때 에이전트가 지난 기록 중 필요한 부분만 열람하게 해서 토큰을 줄이기 위한 기능이다. 2026-12-08에 추가했다.
 
 ## 무엇을 남기나
@@ -56,7 +58,7 @@
 - `read_conversation`의 `before`(시각)로 목차에 적힌 그 이전 기록을 열 수 있다.
 
 ## 시험(모델 호출 없음)
-- `node --test tests/turn-context-test.js`: 수집, 목차, 코드 지도, 검색, 부분 열람, 중복 저장, 묶음, 컨텍스트 크기(5개).
+- `node --test tests/turn-context-test.js`: 수집, 목차, 코드 지도, 검색, 부분 열람, 중복 저장, 묶음, 컨텍스트 크기, 화면이 작업 id로 한 턴의 도구 호출을 받는 것(6개).
 - `node tests/turn-context/window-test.js`: 가짜 CLI로 띄운 두 번째 서버(47857)에서 버전 기록, 열람 API, 기준 초과 시 새 세션과 묶음, 알림 순서, 도구 노출 범위, 설정 저장, 긴 대화에 다른 모델이 들어올 때의 목차와 도구, `read_conversation`의 `before`(21개).
 - 가짜 CLI(`tests/shared-conversation/fake-cli.js`)는 `fake.json`의 `tools`와 `ctxTokens`로 도구 호출과 컨텍스트 크기를 흉내 낸다.
 
