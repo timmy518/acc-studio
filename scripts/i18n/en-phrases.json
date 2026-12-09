@@ -1161,5 +1161,11 @@
  "삭제하지 못했습니다": "Could not delete",
  "대화를 삭제했습니다": "Conversation deleted",
  "💬 (삭제된 대화)": "💬 (deleted conversation)",
- "이 작업을 한 대화는 삭제되었습니다": "The conversation that made this version was deleted"
+ "이 작업을 한 대화는 삭제되었습니다": "The conversation that made this version was deleted",
+ "{0}% 사용 ({1} / {2} 토큰)": "{0}% used ({1} of {2} tokens)",
+ "눈금 = 새 세션 기준 {0} 토큰": "tick = new session at {0} tokens",
+ "새 세션 기준 {0} 토큰": "New session at {0} tokens",
+ "새 세션 기준({0} 토큰)을 넘어 다음 턴은 새 세션으로 이어갑니다": "Past the new-session mark ({0} tokens): the next turn goes on in a new session",
+ "추정": "estimate",
+ "컨텍스트 사용률": "Context usage"
 }
