@@ -212,23 +212,37 @@ button.sm.showall{margin-top:6px}
 .cbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;box-shadow:0 2px 12px rgba(0,0,0,.06)}
 .cbox:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 #text{display:block;width:100%;min-height:46px;max-height:38vh;resize:none;border:0;border-radius:6px;background:transparent;padding:4px 4px 8px;font-size:15px;line-height:1.5;outline:none}
-.cbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 2px 6px}
+/* The model row keeps its number of lines whatever is picked (one more line would push the tabs above it up):
+   tabs, then .crow (model and effort, or one button per model under 여러 모델, and 울트라코드), then .cmore (permission, 옵션).
+   .crow never wraps: what does not fit scrolls sideways, and the room of its thin scroll bar is always kept.
+   Wide window: one line. Up to 1180 px: .cmore on a second line. Phone: tabs, .crow, and .cmore only when opened. */
+.cbar{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:6px;margin:0 2px 6px}
+.cbar>.seg,.cmore{flex:none}
+.crow{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;flex:1 1 0;min-width:0;overflow-x:scroll;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:transparent transparent}
+.crow.over{scrollbar-color:var(--line) transparent}
+.crow>*{flex:none}
+.cmore{display:inline-flex;align-items:center;gap:6px}
+#model{width:144px}#effort{width:96px}#mode{width:124px}
+.cbar select{text-overflow:ellipsis}
 .cact{display:flex;align-items:center;gap:4px}
 #cfgToggle{display:none}
-.cbar select{height:30px;padding:2px 6px;max-width:190px}
-/* 여러 모델: one pair of pickers (model, effort or level) per model in the list */
-#multiPick{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.cbar .f.mp{gap:5px}
-.cbar .f.mp select{max-width:124px}
+.cbar select{height:30px;padding:2px 6px;max-width:none}
+/* 여러 모델: one button per model (「Claude Opus 5.5 · high ▾」) that opens its model and effort pickers */
+#multiPick{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+#multiPick .mpb{height:30px;max-width:190px;gap:5px;padding:0 9px}
+.mpb .who,.mpb .me,.mpb .car{flex:none}
+.mpb .mn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpb .me,.mpb .car{color:var(--muted)}
+.menuwrap.fx>.menu{position:fixed;top:auto;right:auto}
+.mpm{min-width:230px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--bg);flex:none}
-.seg button{font-size:13px;height:30px;padding:0 12px;border:0;background:transparent;color:var(--muted);white-space:nowrap}
+.seg button{position:relative;font-size:13px;height:30px;padding:0 12px;border:0;background:transparent;color:var(--muted);white-space:nowrap}
 .seg button:hover{color:var(--text)}
 .seg button.on{font-weight:600}
 .seg button.on.claude{background:var(--claude);color:var(--on-accent)}.seg button.on.codex{background:var(--codex);color:var(--on-accent)}.seg button.on.antigravity{background:var(--agy);color:var(--on-accent)}.seg button.on.both{background:var(--accent);color:var(--on-accent)}
 .seg button.member{font-weight:600}
 .seg button.member.claude{color:var(--claude);background:var(--claude-bg)}.seg button.member.codex{color:var(--codex);background:var(--codex-bg)}.seg button.member.antigravity{color:var(--agy);background:var(--agy-bg)}
-.seg button.member:before{content:"✓ "}
-#multiHint{flex:1 1 220px;white-space:normal;overflow:visible;line-height:1.4}
+.seg button.member:before{content:"✓";position:absolute;left:2px;top:50%;transform:translateY(-50%);font-size:10px} /* in the padding, so the tabs keep their width */
 /* 울트라코드 on/off beside the effort picker; lit in Claude's colour while on */
 button.tb.ultra{height:30px;padding:0 10px;color:var(--muted)}
 button.tb.ultra:hover{color:var(--text)}
@@ -354,6 +368,10 @@ mark{background:color-mix(in srgb,#f5c542 60%,transparent);color:inherit;border-
   #drawer{position:fixed;top:0;right:0;bottom:0;width:min(100vw,540px);z-index:45;box-shadow:var(--shadow)}
   body.has-drawer #scrim{display:block}
   #limitBadge{display:none}
+  .cbar{flex-wrap:wrap}
+  .cmore{flex:1 1 100%}
+  .seg button{padding:0 9px}
+  #model{width:136px}
 }
 @media (max-width:900px){
   #layout,body.has-drawer #layout{grid-template-columns:minmax(0,1fr)}
@@ -371,9 +389,7 @@ mark{background:color-mix(in srgb,#f5c542 60%,transparent);color:inherit;border-
   .card{padding:9px 11px 11px}
   .card.user{max-width:94%}
   .body{font-size:14.5px}
-  .cbar .f{flex:1 1 28%;min-width:0}
-  .cbar .f select{flex:1;min-width:0;max-width:none}
-  .seg{flex:1 1 100%}
+  .cbar>.seg,.crow{flex:1 1 100%}
   .seg button{flex:1 1 auto;padding:0 5px;font-size:12.5px}
   .folder{flex:1 1 100%;max-width:none}
   .panel{padding:0 12px 24px}
@@ -381,8 +397,6 @@ mark{background:color-mix(in srgb,#f5c542 60%,transparent);color:inherit;border-
   table.u{font-size:11.5px}
   table.u th,table.u td{padding:3px 2px}
   #composer:not(.open) .copt:not(.keep){display:none}
-  #multiPick,.cbar .f.mp{flex:1 1 100%}
-  .cbar .f.mp select{flex:1;min-width:0;max-width:none}
   #cfgToggle{display:inline-flex}
   #composer.open #cfgToggle{background:var(--hover)}
   .banner{padding:6px 8px 6px 12px}
@@ -391,7 +405,7 @@ mark{background:color-mix(in srgb,#f5c542 60%,transparent);color:inherit;border-
 }
 @media (pointer:coarse){
   select,input[type=search],input[type=text]{min-height:36px}
-  .cbar select,.seg button,.cbar button.tb{height:36px}
+  .cbar select,.seg button,.cbar button.tb,#multiPick .mpb{height:36px}
   button.tb,.search input,.side-head input[type=search]{height:36px}
   .menu .mi,.menu button.sm,.menu a.sm{min-height:40px}
   button.more{width:34px;height:30px}

@@ -79,24 +79,27 @@
       <button class="sm" id="dbClose">닫기</button>
     </div>
     <div id="chips" style="display:none"></div>
-    <div class="cbar">
+    <div class="cbar" id="cbar">
         <span class="seg"><button id="agClaude" class="on claude">Claude</button><button id="agCodex" class="codex">GPT (Codex)</button><button id="agAgy" class="antigravity" title="Antigravity CLI(Gemini · Google 요금제 한도)로 보냅니다">Antigravity</button><button id="agBoth" class="both" title="같은 내용을 여러 모델에게 한꺼번에 보냅니다. 켠 뒤 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상)">여러 모델</button></span>
-        <span class="sess copt" id="multiHint" style="display:none"></span>
-        <span class="copt keep" id="multiPick" style="display:none"></span>
-        <label class="f copt keep" id="modelWrap">모델 <select id="model"></select></label>
-        <label class="f copt keep" id="effortWrap">강도 <select id="effort"></select></label>
-        <button class="tb ultra" id="ultraBtn" type="button" aria-pressed="false" title="Claude Code의 다중 에이전트 워크플로(ultracode)를 허용하는 키워드를 요청 앞에 붙입니다. 여러 에이전트가 돌아 한도를 많이 씁니다">⚡ 울트라코드</button>
-        <label class="f copt">권한 <select id="mode">
+        <span class="crow" id="crow">
+          <span id="multiPick" style="display:none"></span>
+          <label class="f" id="modelWrap"><select id="model" aria-label="모델"></select></label>
+          <label class="f" id="effortWrap"><select id="effort" aria-label="강도"></select></label>
+          <button class="tb ultra" id="ultraBtn" type="button" aria-pressed="false" title="Claude Code의 다중 에이전트 워크플로(ultracode)를 허용하는 키워드를 요청 앞에 붙입니다. 여러 에이전트가 돌아 한도를 많이 씁니다">⚡ 울트라코드</button>
+        </span>
+        <span class="cmore copt" id="cmore">
+        <label class="f"><select id="mode" aria-label="권한">
           <option value="safe">안전 · 명령은 물어봄</option>
           <option value="auto">자동 · 묻지 않고 실행</option>
           <option value="readonly">읽기만</option>
           <option value="plan">계획만</option>
         </select></label>
-        <span class="menuwrap up left copt"><button class="tb" data-menu title="스냅샷, 토론 모드" style="height:30px">옵션 ▾</button>
+        <span class="menuwrap up left fx" id="optMenu"><button class="tb" data-menu title="스냅샷, 토론 모드" style="height:30px">옵션 ▾</button>
           <div class="menu" style="min-width:290px">
             <button class="mi" id="snapBtn"><span class="ic">📸</span><span class="tx">스냅샷<small>이 폴더의 턴 전 상태 목록과 되돌리기</small></span></button>
             <button class="mi" id="debateBtn"><span class="ic">🗣</span><span class="tx">토론 모드<small>입력한 주제로 두 모델이 번갈아 토론</small></span></button>
           </div></span>
+        </span>
     </div>
     <div id="sendTarget" class="hint" style="padding:3px 10px;overflow-wrap:anywhere" aria-live="polite"></div>
     <div class="cbox">
@@ -785,7 +788,7 @@ function showSummary(c){let box=document.getElementById('sumbox');const s=state.
   box.innerHTML=T('<div class="meta"><span class="who">📝 요약</span><span>{0}</span><span style="color:var(--muted)">Haiku가 만든 요약 · 기록 기준</span></div><div class="body">{1}', kst(s.ts), md(s.text))+'</div>'}
 function lsGet(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
-/* One model's pair of pickers (model, and effort or level), filled from that model's stored choice. The composer's single pair is filled by fillModels below; these fill the pairs shown under 여러 모델, one per model in the list. What is stored is the same either way, so agentBody reads it as before. */
+/* One model's pair of pickers (model, and effort or level), filled from that model's stored choice. The composer's single pair is filled by fillModels below; these fill the pairs inside the menus of 여러 모델, one per model in the list. What is stored is the same either way, so agentBody reads it as before. */
 function fillPair(a,mEl,eEl){const m=state.meta&&state.meta.models;if(!m||!mEl||!eEl)return;
   if(a==='antigravity'){const cur=lsGet('agentchat.model.antigravity');mEl.innerHTML=agyModelOpts(cur);eEl.innerHTML=agyLevelOpts(mEl.value,agySplit(cur).level);return}
   const models=a==='claude'?m.claude:[{slug:'',name:T('기본')}].concat((m.codex||[]).map(x=>({slug:x.slug,name:x.name})));
@@ -798,10 +801,25 @@ function fillPair(a,mEl,eEl){const m=state.meta&&state.meta.models;if(!m||!mEl||
 function pairChange(a,mEl,eEl,isModel){
   if(a==='antigravity'){if(isModel)eEl.innerHTML=agyLevelOpts(mEl.value,eEl.value);lsSet('agentchat.model.antigravity',agySlug(mEl.value,eEl.value));return}
   if(isModel){lsSet('agentchat.model.'+a,mEl.value);fillPair(a,mEl,eEl)}else lsSet('agentchat.effort.'+a,eEl.value)}
+/* 여러 모델: one button per model in the list (「Claude Opus 5.5 · high ▾」); it opens a menu with that model's pair of pickers. A button never wraps the row: a long model name is cut with … and shown whole in the title. */
+function mpLabel(w,a,mEl,eEl){const tx=el=>{const o=el.selectedOptions&&el.selectedOptions[0];return o?o.textContent:''},m=tx(mEl),e=tx(eEl);
+  w.querySelector('.mn').textContent=m;w.querySelector('.me').textContent=e?'· '+e:'';
+  w.querySelector('.mpb').title=NAME[a]+' · '+m+(e?' · '+e:'')+'\n'+T('눌러서 모델과 강도를 고릅니다')}
 function fillMulti(){const box=$('#multiPick');if(!box)return;const list=multiList();
-  box.innerHTML=list.map(a=>'<label class="f mp"><b class="who '+a+'">'+esc(NAME[a])+'</b><select data-a="'+a+T('" title="{0} 모델"></select><select data-a="{1}" title="{2} 강도"></select></label>', esc(NAME[a]), a, esc(NAME[a]))).join('');
-  for(const a of list){const s=box.querySelectorAll('select[data-a="'+a+'"]');const mEl=s[0],eEl=s[1];fillPair(a,mEl,eEl);mEl.onchange=()=>pairChange(a,mEl,eEl,true);eEl.onchange=()=>pairChange(a,mEl,eEl,false)}}
-function fillModels(){
+  if(box.contains($('#ultraBtn')))$('#effortWrap').after($('#ultraBtn')); // keep the 울트라코드 button out of what is rebuilt
+  box.title=T('{0}에게 함께 보냅니다. 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상). 모델별 단추를 눌러 모델·강도를 고릅니다.', multiNames());
+  box.innerHTML=list.map(a=>'<span class="menuwrap up left fx mpw" data-a="'+a+'"><button class="tb mpb" type="button" data-menu><b class="who '+a+'">'+esc(NAME[a])+'</b><span class="mn"></span><span class="me"></span><span class="car">▾</span></button><div class="menu mpm"><div class="mh">'+esc(NAME[a])+'</div><label class="mi col">'+T('모델')+'<select data-k="m"></select></label><label class="mi col">'+T('강도')+'<select data-k="e"></select></label></div></span>').join('');
+  for(const a of list){const w=box.querySelector('.mpw[data-a="'+a+'"]'),mEl=w.querySelector('select[data-k="m"]'),eEl=w.querySelector('select[data-k="e"]');fillPair(a,mEl,eEl);mpLabel(w,a,mEl,eEl);
+    mEl.onchange=()=>{pairChange(a,mEl,eEl,true);mpLabel(w,a,mEl,eEl)};eEl.onchange=()=>{pairChange(a,mEl,eEl,false);mpLabel(w,a,mEl,eEl)}}}
+/* 울트라코드 stays beside Claude's effort: after the effort picker, or under 여러 모델 right after Claude's button */
+function ultraPlace(){const u=$('#ultraBtn'),w=state.agent==='both'&&$('#multiPick .mpw[data-a="claude"]');if(w)w.after(u);else if(u.previousElementSibling!==$('#effortWrap'))$('#effortWrap').after(u)}
+/* the single pickers have a fixed width; the whole choice is in their title */
+function pickTitles(){const tx=el=>{const o=el.selectedOptions&&el.selectedOptions[0];return o?o.textContent:''};
+  $('#model').title=T('모델')+' · '+tx($('#model'));$('#effort').title=T('강도')+' · '+tx($('#effort'));$('#mode').title=T('권한')+' · '+tx($('#mode'))}
+/* The model row never wraps (a wrap would push the tabs above it up). What does not fit scrolls sideways; the thin scroll bar is coloured only while something is hidden. */
+function crowSync(){const c=$('#crow');if(c)c.classList.toggle('over',c.clientWidth>0&&c.scrollWidth>c.clientWidth+1)}
+function fillModels(){fillModelsIn();ultraPlace();pickTitles();crowSync()}
+function fillModelsIn(){
   const m=state.meta&&state.meta.models;if(!m)return;const a=state.agent;
   if(a==='both')return fillMulti(); // one pair of pickers per model in the list
   if(a==='antigravity'){ // model and level apart; what is stored and sent is the full slug
@@ -818,7 +836,8 @@ function fillModels(){
   $('#effort').innerHTML='<option value="">'+esc(dfEffortLabel(a,sel))+'</option>'+levels.map(l=>'<option value="'+esc(l)+'"'+(l===curE?' selected':'')+'>'+esc(l)+'</option>').join('');
 }
 $('#model').addEventListener('change',()=>{if(state.agent==='antigravity'){$('#effort').innerHTML=agyLevelOpts($('#model').value,$('#effort').value);lsSet('agentchat.model.antigravity',agySlug($('#model').value,$('#effort').value));return}lsSet('agentchat.model.'+state.agent,$('#model').value);fillModels()});
-$('#effort').addEventListener('change',()=>{if(state.agent==='antigravity'){lsSet('agentchat.model.antigravity',agySlug($('#model').value,$('#effort').value));return}lsSet('agentchat.effort.'+state.agent,$('#effort').value)});
+$('#effort').addEventListener('change',()=>{pickTitles();if(state.agent==='antigravity'){lsSet('agentchat.model.antigravity',agySlug($('#model').value,$('#effort').value));return}lsSet('agentchat.effort.'+state.agent,$('#effort').value)});
+$('#mode').addEventListener('change',pickTitles);
 function sessKey(){return state.agent+'|'+$('#folder').value.replace(/\\/g,'/').replace(/\/+$/,'').toLowerCase()}
 function updateSess(){
   updateProjNew();
@@ -845,9 +864,9 @@ function setAgent(a){state.agent=a;const multi=a==='both',m=multi?multiList():[]
   $('#agBoth').classList.toggle('on',multi);
   $('#text').placeholder=T('{0}에게 보낼 내용. Enter = 보내기, Shift+Enter = 줄바꿈', (multi?multiNames():a==='claude'?'Claude Code':a==='antigravity'?'Antigravity':'Codex'));
   $('#modelWrap').style.display=$('#effortWrap').style.display=multi?'none':'';$('#multiPick').style.display=multi?'':'none';
-  const h=$('#multiHint');h.style.display=multi?'':'none';
-  if(multi){h.textContent=T('모델 이름을 눌러 넣고 뺍니다');h.title=T('{0}에게 함께 보냅니다. 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상). 모델·강도는 옆의 칸에서 모델별로 고릅니다.', multiNames());fillMulti()}else fillModels(); // which models are in is already shown on the buttons
-  $('#ultraBtn').style.display=(a==='claude'||(multi&&m.includes('claude')))?'':'none';updateBanner();updateSess();updateGoBtn()}
+  $('.cbar .seg').title=multi?T('모델 이름을 눌러 넣고 뺍니다'):''; // which models are in is already shown on the buttons
+  closeMenus();fillModels();
+  $('#ultraBtn').style.display=(a==='claude'||(multi&&m.includes('claude')))?'':'none';crowSync();updateBanner();updateSess();updateGoBtn()}
 /* 울트라코드: an on/off button beside the effort picker, shown while Claude is picked (alone or among 여러 모델). Stored in agentchat.ultracode as before; agentBody puts ultracode on Claude's request. */
 function ultraOn(){return $('#ultraBtn').getAttribute('aria-pressed')==='true'}
 function ultraSet(on){const b=$('#ultraBtn');b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('on',!!on)}
@@ -1584,6 +1603,9 @@ $('#fText').addEventListener('input',()=>{readFilters();render()});
 // ---- layout helpers: menus (one open at a time), the side panel column (one panel at a time), the conversation list on small screens ----
 function closeMenus(){document.querySelectorAll('.menuwrap.open').forEach(w=>w.classList.remove('open','flip'))}
 function placeMenu(w){const m=w.querySelector('.menu');if(!m)return;m.style.transform='';
+  if(w.classList.contains('fx')){ /* a menu of the composer's model row: that row scrolls sideways and would cut the menu off, so the menu is placed on the window above its button */
+    const b=w.querySelector('[data-menu]').getBoundingClientRect();m.style.bottom=Math.round(innerHeight-b.top+6)+'px';
+    m.style.left=Math.round(Math.max(6,Math.min(b.left,innerWidth-6-m.offsetWidth)))+'px';return}
   if(!w.classList.contains('up')){const r=m.getBoundingClientRect(),sc=w.closest('main'),box=sc?sc.getBoundingClientRect():{top:0,bottom:innerHeight};if(r.bottom>box.bottom-6&&w.getBoundingClientRect().top-r.height>box.top+6)w.classList.add('flip')}
   const r=m.getBoundingClientRect(),dx=r.left<6?6-r.left:r.right>innerWidth-6?innerWidth-6-r.right:0;if(dx)m.style.transform='translateX('+Math.round(dx)+'px)'} // keep it inside the window
 const PANEL_FAIL=T('<div class="ph"><b>불러오지 못했습니다</b><button class="sm" data-close>닫기</button></div><div class="hint">서버에서 답을 받지 못했습니다. 잠시 뒤 다시 열어 보세요.</div>');
@@ -1607,6 +1629,10 @@ $('#limitBadge').onclick=()=>$('#usageBtn').click();
 function fitText(){const t=$('#text');t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,Math.round(innerHeight*0.38))+'px'}
 $('#text').addEventListener('input',fitText);
 $('#cfgToggle').onclick=()=>$('#composer').classList.toggle('open');
+/* an open menu of the model row follows its button when the row scrolls or the window changes size */
+function fxFollow(){const w=document.querySelector('.cbar .menuwrap.fx.open');if(w)placeMenu(w)}
+$('#crow').addEventListener('scroll',fxFollow,{passive:true});addEventListener('resize',()=>{fxFollow();crowSync()});
+if(window.ResizeObserver)new ResizeObserver(()=>crowSync()).observe($('#crow'));
 // ---- settings: what "기본" means for each model, the composer's starting choices, a few switches ----
 function dfAll(){return (state.meta&&state.meta.settings&&state.meta.settings.defaults)||{}}
 function dfOf(a){return dfAll()[a]||{}}

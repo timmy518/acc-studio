@@ -3,6 +3,10 @@
 // The page runs in iframes 1366, 1000 and 390 px wide (a headless window narrower than ~500 px is laid out wrongly).
 //   - 울트라코드 is an on/off button beside the effort picker (not inside 「옵션 ▾」), shown only while Claude is picked;
 //     it keeps agentchat.ultracode and puts ultracode on Claude's request.
+//   - the row (.cbar) is as tall whatever is picked (Claude, Codex, Antigravity, 여러 모델 with two or three, 울트라코드 on or off), so the
+//     tabs above it never move; model and effort stay in sight at every width.
+//   - 여러 모델 shows one button per model that opens a menu with its model and effort pickers; what is picked there is stored
+//     under the same keys as the single pickers and goes out with the request.
 // Usage: node tests/page/composer-bar-test.cjs [path to a live-view.js]
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
 const { execFile } = require('node:child_process'), { promisify } = require('node:util');
@@ -68,6 +72,49 @@ try{
  check('turning it off is remembered',ub.getAttribute('aria-pressed')==='false'&&localStorage.getItem('agentchat.ultracode')==='0');
  $('#text').value='without ultra';await send(false);await tick();
  check('a Claude request carries ultracode:false while it is off',sent[sent.length-1].ultracode===false);
+ // the row keeps its height whatever is picked
+ const H=()=>Math.round($('.cbar').getBoundingClientRect().height),segTop=()=>Math.round($('.cbar .seg').getBoundingClientRect().top),crowBox=()=>($('#crow')||$('.cbar')).getBoundingClientRect();
+ const inView=el=>{const r=el.getBoundingClientRect(),c=crowBox();return shown(el)&&r.left>=c.left-1&&r.right<=c.right+1};
+ const hs={},tops={};
+ for(const [name,pick] of picks){ultraSet(false);pick();await tick();hs[name]=H();tops[name]=segTop();ultraSet(true);await tick();hs[name+' ultra on']=H()}
+ ultraSet(false);
+ const h0=hs.claude;
+ check('the model row is as tall for every pick ('+h0+' px)',Object.values(hs).every(h=>h===h0),hs);
+ check('the tabs above it do not move',Object.values(tops).every(t=>t===tops.claude),tops);
+ check(W>1180?'one line on a wide window':'two lines below 1180 px',W>1180?h0<50:h0>50&&h0<100,h0);
+ if(W<=640)check('on a phone the tabs fill their own line above the pickers',Math.abs($('.cbar .seg').getBoundingClientRect().width-crowBox().width)<2&&$('.cbar .seg').getBoundingClientRect().bottom<=crowBox().top);
+ for(const a of ['claude','codex','antigravity']){setAgent(a);await tick();check('model and effort in sight for '+a,inView($('#model'))&&inView($('#effort')))}
+ setAgent('claude');await tick();
+ const eff=$('#effort').getBoundingClientRect(),u=ub.getBoundingClientRect();
+ check('울트라코드 sits right beside the effort picker',inView(ub)&&u.left>=eff.right&&u.left-eff.right<16&&Math.abs((u.top+u.height/2)-(eff.top+eff.height/2))<3,{eff:eff.right,ultra:u.left});
+ // 여러 모델: one button per model
+ localStorage.setItem('agentchat.multi','["claude","codex","antigravity"]');setAgent('both');await tick();
+ const btns=[...document.querySelectorAll('#multiPick .mpw')];
+ check('여러 모델 shows one button per model, each with its menu',btns.length===3&&btns.every(w=>w.querySelector('button[data-menu]')&&w.querySelectorAll('.menu select').length===2));
+ check('no pickers or hint text outside the buttons',!document.querySelector('#multiPick > label, #multiPick > select, #multiHint'));
+ check('the hint is a title now',/여러|모델/.test($('#multiPick').title)&&/모델/.test($('.cbar .seg').title));
+ check('the Claude button and 울트라코드 right after it are in sight',inView(btns[0].querySelector('button'))&&ub.previousElementSibling===btns[0]&&inView(ub));
+ check('a button shows model and effort, the whole of it in the title',btns[0].textContent.includes('Opus 5.5')&&btns[0].textContent.includes('high')&&/Claude · Opus 5\.5 · high/.test(btns[0].querySelector('button').title));
+ const cw=btns[1];cw.querySelector('button').click();await tick();
+ const mr=cw.querySelector('.menu').getBoundingClientRect(),br=cw.querySelector('button').getBoundingClientRect();
+ check('the button opens its menu above it, inside the window',cw.classList.contains('open')&&mr.height>40&&mr.bottom<=br.top+1&&mr.top>=0&&mr.left>=0&&mr.right<=innerWidth,{menu:[mr.left,mr.top,mr.right,mr.bottom],button:[br.left,br.top]});
+ const pickIn=async(w,k,v)=>{const s=w.querySelector('select[data-k="'+k+'"]');s.value=v;s.dispatchEvent(new Event('change',{bubbles:true}));await tick();return s.value===v};
+ const okC=await pickIn(cw,'m','gpt-6-luna')&&await pickIn(cw,'e','high');
+ check('the menu changes the Codex model and effort under the same keys as the single pickers',okC&&localStorage.getItem('agentchat.model.codex')==='gpt-6-luna'&&localStorage.getItem('agentchat.effort.codex')==='high');
+ check('the button shows the new choice',cw.textContent.includes('GPT-6-Luna')&&cw.textContent.includes('high'));
+ closeMenus();const aw=btns[2];aw.querySelector('button').click();await tick();
+ const okA=await pickIn(aw,'m','gemini-4-neon')&&await pickIn(aw,'e','low');
+ check('the Antigravity menu keeps model and level apart and stores the joined slug',okA&&localStorage.getItem('agentchat.model.antigravity')==='gemini-4-neon-low'&&aw.textContent.includes('Gemini 4 Neon'));
+ closeMenus();ultraSet(true);
+ const before=sent.length;$('#text').value='to all three';await send(false);await tick();
+ const by=a=>sent.slice(before).find(b=>b.agent===a)||{};
+ check('a 여러 모델 send carries what the menus picked',sent.length-before===3&&by('codex').model==='gpt-6-luna'&&by('codex').effort==='high'&&by('antigravity').model==='gemini-4-neon-low'&&by('claude').model==='opus'&&by('claude').effort==='high'&&by('claude').ultracode===true,sent.slice(before));
+ ultraSet(false);
+ setAgent('codex');await tick();
+ check('the single Codex pickers show the same stored choice',$('#model').value==='gpt-6-luna'&&$('#effort').value==='high');
+ setAgent('antigravity');await tick();
+ check('the single Antigravity pickers show the same stored choice',$('#model').value==='gemini-4-neon'&&$('#effort').value==='low');
+ check('a long model name is cut, the whole of it in the title',$('#model').getBoundingClientRect().width<170&&/Gemini 4 Neon/.test($('#model').title));
  check('no browser errors',testErrors.length===0,testErrors);
 }catch(e){results.push({name:W+'px: test exception',ok:false,info:String(e&&e.stack||e)})}
 parent.postMessage({width:W,results},'*');

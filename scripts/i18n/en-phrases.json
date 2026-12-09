@@ -1151,5 +1151,8 @@
  "■ 중지됨": "■ Stopped",
  "✕ 실패": "✕ Failed",
  "중지됨": "Stopped",
- "스냅샷, 토론 모드": "Snapshots, debate mode"
+ "스냅샷, 토론 모드": "Snapshots, debate mode",
+ "스냅샷, 토론 모드": "Snapshots, debate mode",
+ "눌러서 모델과 강도를 고릅니다": "Click to pick the model and effort",
+ "{0}에게 함께 보냅니다. 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상). 모델별 단추를 눌러 모델·강도를 고릅니다.": "Sent to {0} together. Click a model name to add or remove a receiving model (two or more). Click each model's button to pick its model and effort."
 }
