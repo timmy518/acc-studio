@@ -62,8 +62,6 @@
  "위에서 프로젝트를 고르면 그 프로젝트의 새 폴더를 만들 수 있습니다.": "Pick a project above to create a new folder for it.",
  "새 폴더 이름 · 「{0}」 프로젝트에 추가합니다. 한글만 쓰면 Claude 메모리 폴더가 겹치지 않게 영문 꼬리가 붙습니다.": "New folder name · it is added to the project “{0}”. A name without Latin letters or digits gets an ASCII suffix so Claude memory folders don't collide.",
  "새 폴더를 만들었습니다: {0}": "Created a new folder: {0}",
- "codex exec resume {0} \"이어서 진행해줘\"": "codex exec resume {0} \"Continue from where you left off\"",
- "Claude 세션 {0} 이어서 진행해줘": "Continue Claude session {0} from where it left off",
  "필터{0}": "Filter{0}",
  "사용자": "User",
  "🔁 다른 모델이 맡김": "🔁 Handed over by another model",
@@ -77,7 +75,6 @@
  "이 대화 선택": "Select this conversation",
  "세션 {1}": "Session {1}",
  "{0}에게 검토시키기": "Ask {0} to review",
- "이어가기 명령 복사": "Copy resume command",
  "전체 보기": "Show all",
  "보냈습니다": "Sent",
  "터미널로": "In terminal",
@@ -1135,5 +1132,8 @@
  "커밋 주인을 「{0}」(으)로 바꿀까요? 다음 커밋부터 공개 저장소에도 이 이름과 주소가 올라갑니다.": "Change the commit owner to “{0}”? From the next commit on, this name and address also go to public repositories.",
  "커밋 표기": "Commit credit",
  "커밋에 사용자와 그 일을 한 모델을 함께 적습니다. 어느 모델을 쓰든 같은 설정이 적용되고, 모델이 직접 만든 커밋에는 저장소에 설치한 commit-msg 훅이 같은 순서를 지키게 합니다.": "Commits record you together with the model that did the work. The same setting applies whichever model you use, and a commit-msg hook installed in the repository keeps the same order on commits a model makes by hand.",
- "한국어": "한국어"
+ "한국어": "한국어",
+ "{0} 세션 {1}": "{0} session {1}",
+ "세션 ID 복사": "Copy session ID",
+ "이 세션을 가리키는 ID를 복사합니다. 다른 대화나 모델에게 붙여 넣어 이 세션을 가리킬 때 씁니다": "Copies an ID that points at this session. Paste it into another conversation, or to another model, to refer to this session"
 }
