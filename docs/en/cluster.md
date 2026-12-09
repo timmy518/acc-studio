@@ -51,8 +51,7 @@ With a single PC there is no reason to start a worker. The server works the same
 Open it with **Tools ▾** → **Multi-device cluster · NAS · projects** in the chat window header, or at the address `/cluster`. It opens if you opened it on this PC, or on another device if you are signed in and `WORK_ALLOW_REMOTE=1` (the default). The headings below are the screen text as it is.
 
 <p align="center">
-  <img src="../images/en/light/cluster-overview.png" alt="The /cluster screen with one worker connected (light)"><br>
-  <img src="../images/en/dark/cluster-overview.png" alt="The /cluster screen with one worker connected (dark)">
+  <img src="../images/en/dark/cluster-overview.png" alt="The /cluster screen with one worker connected" width="100%">
 </p>
 
 *On the left are the coordinator status, native engines and Tailscale peers; the main area has the worker connection command and the card of the connected worker. Host names and addresses are demo values. The numbered callouts are explained in the [screen guide](screens.md#multi-device-cluster).*
@@ -74,8 +73,7 @@ Open it with **Tools ▾** → **Multi-device cluster · NAS · projects** in th
 - **Register real projects · unique code (project_id) · GitHub/NAS links**: registers a project folder as a target of the work record and auto-push. Auto-push and public repository permission are turned on per project in the registered list below, and the same row shows the last auto-push result. See [projects.md](projects.md#7-auto-push).
 
   <p align="center">
-    <img src="../images/en/light/cluster-project-autopush.png" alt="A project row in the /cluster registered list: auto-push on, push to public repositories allowed, forbidden words box, last auto-push succeeded (light)"><br>
-    <img src="../images/en/dark/cluster-project-autopush.png" alt="A project row in the /cluster registered list: auto-push on, push to public repositories allowed, forbidden words box, last auto-push succeeded (dark)">
+    <img src="../images/en/dark/cluster-project-autopush.png" alt="A project row in the /cluster registered list: auto-push on, push to public repositories allowed, forbidden words box, last auto-push succeeded" width="100%">
   </p>
 
 - **Existing project cleanup analyzer (read-only preview)**: only reads a folder and sorts it into code, materials to split off, and old version and duplicate candidates. The design is in [design/work-versions.md](design/work-versions.md).

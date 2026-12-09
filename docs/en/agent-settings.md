@@ -33,8 +33,7 @@ Besides coding, you can ask the models in this window, in plain words, to do thi
 - This works only in turns where the model received the window's tools. When Antigravity runs in print mode (`AGY_PRINT=1`), it has no tools.
 
 <p align="center">
-  <img src="../images/en/light/chat-approval-settings.png" alt="The settings change approval card shown below the turn card when a model in a Safe turn tries to change a window setting (light)"><br>
-  <img src="../images/en/dark/chat-approval-settings.png" alt="The settings change approval card shown below the turn card when a model in a Safe turn tries to change a window setting (dark)">
+  <img src="../images/en/dark/chat-approval-settings.png" alt="The settings change approval card shown below the turn card when a model in a Safe turn tries to change a window setting" width="100%">
 </p>
 
 *It shows the setting to change and the current value → the new value, with **Allow**, **Keep allowing this tool for this task** and **Decline** below.*
@@ -124,8 +123,7 @@ Note: `conversation.instructions` is a fixed instruction attached not to one con
 The "conversation banner" is the bar that appears at the very top of the records when you open a conversation. It holds the conversation's name, its folder, and the **📸 Snapshots**, **🔍 Auto review**, **🔀 Fork**, **📨 Forward** and **🎭 Role** buttons. For the screen layout see [Screens](screens.md).
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-settings.png" alt="⚙ Settings panel: the language, per-model defaults, when the window first opens, behaviour, forwarding and delegation between models, commit credit and this device groups (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings panel: the language, per-model defaults, when the window first opens, behaviour, forwarding and delegation between models, commit credit and this device groups (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings panel: the language, per-model defaults, when the window first opens, behaviour, forwarding and delegation between models, commit credit and this device groups" width="464">
 </p>
 
 ### Say this and this happens
@@ -189,8 +187,7 @@ The window has several conversations, and one conversation can have several mode
 - To send to another conversation yourself, use **📨** in the composer or **📨 Forward** in the conversation banner ([Features and how to use them](features.md)).
 
 <p align="center">
-  <img src="../images/en/light/chat-note-received.png" alt="A note left by Claude in another conversation, arriving in the receiving conversation as a 💬 Note card (light)"><br>
-  <img src="../images/en/dark/chat-note-received.png" alt="A note left by Claude in another conversation, arriving in the receiving conversation as a 💬 Note card (dark)">
+  <img src="../images/en/dark/chat-note-received.png" alt="A note left by Claude in another conversation, arriving in the receiving conversation as a 💬 Note card" width="100%">
 </p>
 
 *The body is a `[알림 · '보낸 대화'의 모델] …` ("note · the model of 'sending conversation'") memo. The `📨 Question #n received · …` line that is added while the receiving turn is running is not in this screenshot.*

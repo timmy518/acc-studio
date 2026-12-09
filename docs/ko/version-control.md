@@ -134,15 +134,13 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 6. 주소창에 `http://127.0.0.1:<포트>/versions`를 직접 입력.
 
 <p align="center">
-  <img src="../images/ko/light/chat-menu-tools.png" alt="「도구 ▾」 메뉴 (라이트)" width="29%">
-  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴 (다크)" width="29%">
+  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴" width="248">
 </p>
 
 *맨 위 「작업 기록 · 턴별 변경 이력」이 작업 기록 화면으로 가는 링크입니다.*
 
 <p align="center">
-  <img src="../images/ko/light/chat-card-files-menu.png" alt="파일을 바꾼 답변 카드와 그 「⋯」 메뉴 (라이트)"><br>
-  <img src="../images/ko/dark/chat-card-files-menu.png" alt="파일을 바꾼 답변 카드와 그 「⋯」 메뉴 (다크)">
+  <img src="../images/ko/dark/chat-card-files-menu.png" alt="파일을 바꾼 답변 카드와 그 「⋯」 메뉴" width="100%">
 </p>
 
 *카드 아래 「📝 바뀐 파일:」 줄 끝의 「작업 기록 ↗」, 또는 「⋯」 메뉴 맨 아래 「📋 작업 기록」으로 작업 기록 화면이 열립니다.*
@@ -155,8 +153,7 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 화면 폭이 900px 이하이면 왼쪽 목록이 접히고 「☰」로 엽니다. 어느 폭에서든 `Ctrl+K`를 누르면 검색칸으로 갑니다.
 
 <p align="center">
-  <img src="../images/ko/light/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록 보기 (라이트)"><br>
-  <img src="../images/ko/dark/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록 보기 (다크)">
+  <img src="../images/ko/dark/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록 보기" width="100%">
 </p>
 
 *번호 설명은 [화면 안내](screens.md#대화별-통합-기록)의 해당 절에 있습니다.*
@@ -176,8 +173,7 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 목록 위의 「n개 대화」는 지금 보이는 대화 수입니다.
 
 <p align="center">
-  <img src="../images/ko/light/versions-conv-rows.png" alt="왼쪽 목록의 대화 줄: 실선 프로젝트 이름표(등록한 폴더)와 점선 이름표(등록하지 않은 폴더) (라이트)" width="35%">
-  <img src="../images/ko/dark/versions-conv-rows.png" alt="왼쪽 목록의 대화 줄: 실선 프로젝트 이름표(등록한 폴더)와 점선 이름표(등록하지 않은 폴더) (다크)" width="35%">
+  <img src="../images/ko/dark/versions-conv-rows.png" alt="왼쪽 목록의 대화 줄: 실선 프로젝트 이름표(등록한 폴더)와 점선 이름표(등록하지 않은 폴더)" width="295">
 </p>
 
 *줄마다 대화 이름, 모델 이름표, 「변경 n턴」, 프로젝트 이름표, 마지막 시각이 나옵니다.*
@@ -204,15 +200,13 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 턴과 짝을 찾지 못한 기록은 따로 카드가 됩니다. 「사용자 요청」 「답변」 「메모」 카드, 그리고 「연결된 턴을 식별할 수 없는 파일 기록」 카드입니다.
 
 <p align="center">
-  <img src="../images/ko/light/versions-feed.png" alt="대화 하나를 연 오른쪽 본문: 거르기 단추 줄과 턴 카드 세 장 (라이트)"><br>
-  <img src="../images/ko/dark/versions-feed.png" alt="대화 하나를 연 오른쪽 본문: 거르기 단추 줄과 턴 카드 세 장 (다크)">
+  <img src="../images/ko/dark/versions-feed.png" alt="대화 하나를 연 오른쪽 본문: 거르기 단추 줄과 턴 카드 세 장" width="100%">
 </p>
 
 *맨 아래 카드에 「📄 변경 Diff」와 「수행 단계 n개」가 접힌 채 있습니다.*
 
 <p align="center">
-  <img src="../images/ko/light/versions-diff.png" alt="턴 카드의 「📄 변경 Diff」를 펼친 모습 (라이트)"><br>
-  <img src="../images/ko/dark/versions-diff.png" alt="턴 카드의 「📄 변경 Diff」를 펼친 모습 (다크)">
+  <img src="../images/ko/dark/versions-diff.png" alt="턴 카드의 「📄 변경 Diff」를 펼친 모습" width="100%">
 </p>
 
 *위에 「버전 상세 열기」 「시작 전 분기」 「종료 후 분기」, 아래에 코드 변경 카드가 있습니다.*
@@ -245,15 +239,13 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 「이 턴은 도구 결과가 따로 저장되지 않은 기록이라 각 단계의 입력만 보입니다.」가 나오면, 턴 맥락 기록이 없는 오래된 턴입니다. 도구 결과 원문 기록은 2026-12-08부터 모든 턴에 남습니다.
 
 <p align="center">
-  <img src="../images/ko/light/versions-steps.png" alt="「수행 단계」를 펼친 모습 (라이트)"><br>
-  <img src="../images/ko/dark/versions-steps.png" alt="「수행 단계」를 펼친 모습 (다크)">
+  <img src="../images/ko/dark/versions-steps.png" alt="「수행 단계」를 펼친 모습" width="100%">
 </p>
 
 *상자 위쪽이 넘긴 입력, 아래쪽 회색이 돌려받은 결과입니다. 실패한 명령에는 「실패」 「종료 코드 1」, 파일 편집에는 빨간 - 줄과 초록 + 줄이 나옵니다.*
 
 <p align="center">
-  <img src="../images/ko/light/versions-steps-long.png" alt="출력이 긴 명령 상자 (라이트)"><br>
-  <img src="../images/ko/dark/versions-steps-long.png" alt="출력이 긴 명령 상자 (다크)">
+  <img src="../images/ko/dark/versions-steps-long.png" alt="출력이 긴 명령 상자" width="100%">
 </p>
 
 *출력의 앞뒤 일부만 보이고, 맨 아래에 「길어서 앞뒤 일부만 보입니다 · 결과 n줄」과 「전체 보기」가 있습니다.*
@@ -298,20 +290,17 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 「두 시점에 저장된 파일 내용이 같습니다.」: 바뀐 파일이 없습니다.
 
 <p align="center">
-  <img src="../images/ko/light/versions-code-diff.png" alt="「코드 변경」 카드의 통합 보기 (라이트)"><br>
-  <img src="../images/ko/dark/versions-code-diff.png" alt="「코드 변경」 카드의 통합 보기 (다크)">
+  <img src="../images/ko/dark/versions-code-diff.png" alt="「코드 변경」 카드의 통합 보기" width="100%">
 </p>
 
 *위에 「비교 기준」과 「편집 도구 기록」, 가운데 파일 목록(수정·추가, +n −n, 모델 이름표), 아래 비교 표(이전·이후 줄 번호, 빨간 줄과 초록 줄, 강조된 단어)입니다.*
 
 <p align="center">
-  <img src="../images/ko/light/versions-code-split.png" alt="같은 파일을 「나란히 보기」로 바꾼 모습: 왼쪽 변경 전, 오른쪽 변경 후 (라이트)"><br>
-  <img src="../images/ko/dark/versions-code-split.png" alt="같은 파일을 「나란히 보기」로 바꾼 모습: 왼쪽 변경 전, 오른쪽 변경 후 (다크)">
+  <img src="../images/ko/dark/versions-code-split.png" alt="같은 파일을 「나란히 보기」로 바꾼 모습: 왼쪽 변경 전, 오른쪽 변경 후" width="100%">
 </p>
 
 <p align="center">
-  <img src="../images/ko/light/versions-code-source.png" alt="같은 파일을 「원문」으로 바꾼 모습: 「이 작업 시작」과 「이 작업 종료」 두 열 (라이트)"><br>
-  <img src="../images/ko/dark/versions-code-source.png" alt="같은 파일을 「원문」으로 바꾼 모습: 「이 작업 시작」과 「이 작업 종료」 두 열 (다크)">
+  <img src="../images/ko/dark/versions-code-source.png" alt="같은 파일을 「원문」으로 바꾼 모습: 「이 작업 시작」과 「이 작업 종료」 두 열" width="100%">
 </p>
 
 *열마다 크기와 줄바꿈 방식이 표시됩니다.*
@@ -348,15 +337,13 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
    - 「연결된 위임·검토·팀 작업」: 같은 위임·검토·팀·토론에 속한 다른 버전.
 
 <p align="center">
-  <img src="../images/ko/light/versions-timeline.png" alt="프로젝트별 타임라인에서 버전 하나를 연 모습 (라이트)"><br>
-  <img src="../images/ko/dark/versions-timeline.png" alt="프로젝트별 타임라인에서 버전 하나를 연 모습 (다크)">
+  <img src="../images/ko/dark/versions-timeline.png" alt="프로젝트별 타임라인에서 버전 하나를 연 모습" width="100%">
 </p>
 
 *번호 설명은 [화면 안내](screens.md#프로젝트별-타임라인)의 해당 절에 있습니다. 「작업 버전」 카드는 [화면 안내](screens.md#턴-상세)의 그림에 있습니다.*
 
 <p align="center">
-  <img src="../images/ko/light/versions-history.png" alt="「실행 이력」을 펼친 모습 (라이트)"><br>
-  <img src="../images/ko/dark/versions-history.png" alt="「실행 이력」을 펼친 모습 (다크)">
+  <img src="../images/ko/dark/versions-history.png" alt="「실행 이력」을 펼친 모습" width="100%">
 </p>
 
 *항목마다 시각과 종류가 붙고, 도구 결과는 출력 상자로 나옵니다.*
@@ -394,8 +381,7 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 - 답변 위의 작업 과정 목록은 [features.md](features.md)에서 설명합니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-changed-files-diff.png" alt="답변 카드의 「📝 바뀐 파일」에서 파일 하나를 눌러 카드 안에 차이를 펼친 모습 (라이트)"><br>
-  <img src="../images/ko/dark/chat-changed-files-diff.png" alt="답변 카드의 「📝 바뀐 파일」에서 파일 하나를 눌러 카드 안에 차이를 펼친 모습 (다크)">
+  <img src="../images/ko/dark/chat-changed-files-diff.png" alt="답변 카드의 「📝 바뀐 파일」에서 파일 하나를 눌러 카드 안에 차이를 펼친 모습" width="100%">
 </p>
 
 *펼친 차이 위에 「크게 보기 ↗」와 「닫기」가 있습니다.*
@@ -439,15 +425,13 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 - 「종료 기록 없음」 버전: 끝 시점이 없으므로 「시작 전」만 가능합니다.
 
 <p align="center">
-  <img src="../images/ko/light/versions-version-fork.png" alt="「작업 버전」 카드에서 「종료 후 파일로 분기」를 누른 뒤 (라이트)"><br>
-  <img src="../images/ko/dark/versions-version-fork.png" alt="「작업 버전」 카드에서 「종료 후 파일로 분기」를 누른 뒤 (다크)">
+  <img src="../images/ko/dark/versions-version-fork.png" alt="「작업 버전」 카드에서 「종료 후 파일로 분기」를 누른 뒤" width="100%">
 </p>
 
 *맨 아래에 「복원 완료 · 경로」와 「복원 폴더에서 대화 열기」 링크가 나옵니다.*
 
 <p align="center">
-  <img src="../images/ko/light/chat-fork-folder.png" alt="「복원 폴더에서 대화 열기」로 연 대화창 (라이트)"><br>
-  <img src="../images/ko/dark/chat-fork-folder.png" alt="「복원 폴더에서 대화 열기」로 연 대화창 (다크)">
+  <img src="../images/ko/dark/chat-fork-folder.png" alt="「복원 폴더에서 대화 열기」로 연 대화창" width="100%">
 </p>
 
 *새 대화 상태이고, 작업 폴더 칸에 복원 폴더(`branch-…`)가 들어가 있으며 「이어서」는 꺼져 있습니다.*

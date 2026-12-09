@@ -59,8 +59,7 @@ ACC Studio automatically backs up the work history database and the conversation
 - It can be viewed and changed **only in a window opened on this PC** (`http://127.0.0.1:<port>` or `http://localhost:<port>`). In a window opened from another device or an outside address, the screen opens but every button shows "This setting can only be viewed and changed in a window opened on this PC (http://localhost:<server port>). …". The port in that message is the port the server is listening on now. The exception is NAS Docker coordinator mode with remote access allowed and a signed-in window ([cluster.md](cluster.md)).
 
 <p align="center">
-  <img src="../images/en/light/backup-overview.png" alt="Automatic backup screen: three buttons at the top, the status box, and Change settings collapsed (light)"><br>
-  <img src="../images/en/dark/backup-overview.png" alt="Automatic backup screen: three buttons at the top, the status box, and Change settings collapsed (dark)">
+  <img src="../images/en/dark/backup-overview.png" alt="Automatic backup screen: three buttons at the top, the status box, and Change settings collapsed" width="100%">
 </p>
 
 *The numbered items are explained in the matching section of the [screen guide](screens.md#automatic-backup).*
@@ -120,20 +119,17 @@ Expanding it shows the following boxes.
 Settings are saved in `<data folder>/handoff/state/backup-settings.json` (no secrets) and in the secret vault (secrets).
 
 <p align="center">
-  <img src="../images/en/light/backup-settings.png" alt="Change settings expanded: This PC, extra location, retention rules and encryption boxes with Save settings and Turn off auto backup (light)"><br>
-  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded: This PC, extra location, retention rules and encryption boxes with Save settings and Turn off auto backup (dark)">
+  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded: This PC, extra location, retention rules and encryption boxes with Save settings and Turn off auto backup" width="761">
 </p>
 
 <p align="center">
-  <img src="../images/en/light/backup-run-done.png" alt="The status box after pressing Back up and verify now (light)"><br>
-  <img src="../images/en/dark/backup-run-done.png" alt="The status box after pressing Back up and verify now (dark)">
+  <img src="../images/en/dark/backup-run-done.png" alt="The status box after pressing Back up and verify now" width="765">
 </p>
 
 *The top two lines are the results of this backup and restore check (per location); below them is the usual status.*
 
 <p align="center">
-  <img src="../images/en/light/backup-remote.png" alt="Pressing a button on the /backup screen opened from another device (light)"><br>
-  <img src="../images/en/dark/backup-remote.png" alt="Pressing a button on the /backup screen opened from another device (dark)">
+  <img src="../images/en/dark/backup-remote.png" alt="Pressing a button on the /backup screen opened from another device" width="100%">
 </p>
 
 *The message "This setting can only be viewed and changed in a window opened on this PC (…)." appears at the top, and the status box is empty.*

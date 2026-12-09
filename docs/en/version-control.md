@@ -134,15 +134,13 @@ Open it from any of these. They all go to the same screen.
 6. Type `http://127.0.0.1:<port>/versions` into the address bar.
 
 <p align="center">
-  <img src="../images/en/light/chat-menu-tools.png" alt="The Tools ▾ menu (light)" width="29%">
-  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu (dark)" width="29%">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="248">
 </p>
 
 *The top item, **Work history · changes per turn**, links to the work record screen.*
 
 <p align="center">
-  <img src="../images/en/light/chat-card-files-menu.png" alt="An answer card that changed files, with its ⋯ menu (light)"><br>
-  <img src="../images/en/dark/chat-card-files-menu.png" alt="An answer card that changed files, with its ⋯ menu (dark)">
+  <img src="../images/en/dark/chat-card-files-menu.png" alt="An answer card that changed files, with its ⋯ menu" width="100%">
 </p>
 
 *The work record screen opens from **Work history ↗** at the end of the **📝 Changed files:** line under the card, or from **📋 Work history** at the bottom of the **⋯** menu.*
@@ -155,8 +153,7 @@ Open it from any of these. They all go to the same screen.
 - At widths of 900px or less the left list folds away and opens with **☰**. At any width, `Ctrl+K` jumps to the search box.
 
 <p align="center">
-  <img src="../images/en/light/versions-overview.png" alt="The combined record per conversation view on the work record screen (light)"><br>
-  <img src="../images/en/dark/versions-overview.png" alt="The combined record per conversation view on the work record screen (dark)">
+  <img src="../images/en/dark/versions-overview.png" alt="The combined record per conversation view on the work record screen" width="100%">
 </p>
 
 *The numbered callouts are explained in the matching section of [Screens](screens.md#combined-record-per-conversation).*
@@ -176,8 +173,7 @@ Opening the screen with nothing added to the address shows this view. It gathers
 - **n conversations** above the list is the number of conversations currently shown.
 
 <p align="center">
-  <img src="../images/en/light/versions-conv-rows.png" alt="Conversation rows in the left list: a solid project tag (registered folder) and a dashed tag (unregistered folder) (light)" width="35%">
-  <img src="../images/en/dark/versions-conv-rows.png" alt="Conversation rows in the left list: a solid project tag (registered folder) and a dashed tag (unregistered folder) (dark)" width="35%">
+  <img src="../images/en/dark/versions-conv-rows.png" alt="Conversation rows in the left list: a solid project tag (registered folder) and a dashed tag (unregistered folder)" width="295">
 </p>
 
 *Each row shows the conversation name, model tags, **n turns with changes**, project tags and the last time.*
@@ -204,15 +200,13 @@ Opening the screen with nothing added to the address shows this view. It gathers
 - Records that could not be matched to a turn become separate cards: **User request**, **Answer** and **Note** cards, and the **File records with no identifiable turn** card.
 
 <p align="center">
-  <img src="../images/en/light/versions-feed.png" alt="The right body with one conversation open: the filter button row and three turn cards (light)"><br>
-  <img src="../images/en/dark/versions-feed.png" alt="The right body with one conversation open: the filter button row and three turn cards (dark)">
+  <img src="../images/en/dark/versions-feed.png" alt="The right body with one conversation open: the filter button row and three turn cards" width="100%">
 </p>
 
 *The bottom card has **📄 Changes diff** and **n steps**, both collapsed.*
 
 <p align="center">
-  <img src="../images/en/light/versions-diff.png" alt="A turn card with 📄 Changes diff expanded (light)"><br>
-  <img src="../images/en/dark/versions-diff.png" alt="A turn card with 📄 Changes diff expanded (dark)">
+  <img src="../images/en/dark/versions-diff.png" alt="A turn card with 📄 Changes diff expanded" width="100%">
 </p>
 
 *At the top are **Open version details**, **Branch before start** and **Branch after finish**; below them is the code changes card.*
@@ -245,15 +239,13 @@ Expanding **n steps** shows, in order, what the model did to reach its answer. *
 If you see **This turn's record has no separately saved tool results, so only each step's input is shown.**, the turn is an old one with no turn context record. Raw tool results are kept for every turn from 2026-12-08 on.
 
 <p align="center">
-  <img src="../images/en/light/versions-steps.png" alt="Steps expanded (light)"><br>
-  <img src="../images/en/dark/versions-steps.png" alt="Steps expanded (dark)">
+  <img src="../images/en/dark/versions-steps.png" alt="Steps expanded" width="100%">
 </p>
 
 *The top of each box is the input passed in, and the grey part below is the result returned. A failed command shows **Failed** and **Exit code 1**; a file edit shows red - lines and green + lines.*
 
 <p align="center">
-  <img src="../images/en/light/versions-steps-long.png" alt="A command box with long output (light)"><br>
-  <img src="../images/en/dark/versions-steps-long.png" alt="A command box with long output (dark)">
+  <img src="../images/en/dark/versions-steps-long.png" alt="A command box with long output" width="100%">
 </p>
 
 *Only the start and end of the output are shown, with **Long, so only the start and end are shown · n result lines** and **Show all** at the bottom.*
@@ -298,20 +290,17 @@ This card appears inside **📄 Changes diff** on a turn card and in the version
 - **The saved file contents are the same at both points.**: the file did not change.
 
 <p align="center">
-  <img src="../images/en/light/versions-code-diff.png" alt="Unified view in the Code changes card (light)"><br>
-  <img src="../images/en/dark/versions-code-diff.png" alt="Unified view in the Code changes card (dark)">
+  <img src="../images/en/dark/versions-code-diff.png" alt="Unified view in the Code changes card" width="100%">
 </p>
 
 *At the top are **Compare** and **Edit tool records**, in the middle the file list (edit/add, +n −n, model tags), and at the bottom the comparison table (before/after line numbers, red and green lines, highlighted words).*
 
 <p align="center">
-  <img src="../images/en/light/versions-code-split.png" alt="The same file switched to Side by side: Before on the left, After on the right (light)"><br>
-  <img src="../images/en/dark/versions-code-split.png" alt="The same file switched to Side by side: Before on the left, After on the right (dark)">
+  <img src="../images/en/dark/versions-code-split.png" alt="The same file switched to Side by side: Before on the left, After on the right" width="100%">
 </p>
 
 <p align="center">
-  <img src="../images/en/light/versions-code-source.png" alt="The same file switched to Raw: two columns, Start of this run and End of this run (light)"><br>
-  <img src="../images/en/dark/versions-code-source.png" alt="The same file switched to Raw: two columns, Start of this run and End of this run (dark)">
+  <img src="../images/en/dark/versions-code-source.png" alt="The same file switched to Raw: two columns, Start of this run and End of this run" width="100%">
 </p>
 
 *Each column shows the size and line ending style.*
@@ -348,15 +337,13 @@ Clicking **Timeline per project** at the top left, or coming in through **Open v
    - **Linked delegation, review and team runs**: other versions belonging to the same delegation, review, team or debate.
 
 <p align="center">
-  <img src="../images/en/light/versions-timeline.png" alt="One version open in the timeline per project (light)"><br>
-  <img src="../images/en/dark/versions-timeline.png" alt="One version open in the timeline per project (dark)">
+  <img src="../images/en/dark/versions-timeline.png" alt="One version open in the timeline per project" width="100%">
 </p>
 
 *The numbered callouts are explained in the matching section of [Screens](screens.md#timeline-per-project). The **Work version** card is in the screenshot in [Screens](screens.md#turn-details).*
 
 <p align="center">
-  <img src="../images/en/light/versions-history.png" alt="Run history expanded (light)"><br>
-  <img src="../images/en/dark/versions-history.png" alt="Run history expanded (dark)">
+  <img src="../images/en/dark/versions-history.png" alt="Run history expanded" width="100%">
 </p>
 
 *Each entry has a time and a type, and tool results appear in output boxes.*
@@ -394,8 +381,7 @@ Some things can be seen in the chat window without going to `/versions`.
 - The list of work steps above the answer is explained in [features.md](features.md).
 
 <p align="center">
-  <img src="../images/en/light/chat-changed-files-diff.png" alt="A file clicked under 📝 Changed files on an answer card, with its diff expanded inside the card (light)"><br>
-  <img src="../images/en/dark/chat-changed-files-diff.png" alt="A file clicked under 📝 Changed files on an answer card, with its diff expanded inside the card (dark)">
+  <img src="../images/en/dark/chat-changed-files-diff.png" alt="A file clicked under 📝 Changed files on an answer card, with its diff expanded inside the card" width="100%">
 </p>
 
 *Above the expanded diff are **Open large ↗** and **Close**.*
@@ -439,15 +425,13 @@ This takes the file state of a past version out into a **new folder** and starts
 - A **No end record** version: there is no end point, so only Before start is possible.
 
 <p align="center">
-  <img src="../images/en/light/versions-version-fork.png" alt="After clicking Branch from files: After finish on the Work version card (light)"><br>
-  <img src="../images/en/dark/versions-version-fork.png" alt="After clicking Branch from files: After finish on the Work version card (dark)">
+  <img src="../images/en/dark/versions-version-fork.png" alt="After clicking Branch from files: After finish on the Work version card" width="100%">
 </p>
 
 *At the bottom appear **Restore complete · <path>** and the **Open conversation in the restored folder** link.*
 
 <p align="center">
-  <img src="../images/en/light/chat-fork-folder.png" alt="The chat window opened with Open conversation in the restored folder (light)"><br>
-  <img src="../images/en/dark/chat-fork-folder.png" alt="The chat window opened with Open conversation in the restored folder (dark)">
+  <img src="../images/en/dark/chat-fork-folder.png" alt="The chat window opened with Open conversation in the restored folder" width="100%">
 </p>
 
 *It is in the new-conversation state, the working folder field holds the restored folder (`branch-…`), and **Continue** is off.*

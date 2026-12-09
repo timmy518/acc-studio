@@ -82,8 +82,7 @@ The console messages are in Korean only.
 - So if you started `npm start` without arguments, or you use the hash method, you cannot restart from the screen. In that case stop the server in the terminal and start it again.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-access.png" alt="The 🔑 Access panel in a window on this PC (password file method, server started in proxy mode) (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-access.png" alt="The 🔑 Access panel in a window on this PC (password file method, server started in proxy mode) (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-access.png" alt="The 🔑 Access panel in a window on this PC (password file method, server started in proxy mode)" width="464">
 </p>
 
 *It shows the password, the number of signed-in devices, **Make a new password (signs out every device)** and **Restart server**. Started with `--lan`, it also shows a line with the local network addresses.*

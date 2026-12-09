@@ -5,8 +5,10 @@
 //   ui(k)    the window's own text for the Korean key k in the run's language (ui.js); uiRe(k, '^') a RegExp source for it
 // A step never looks for a Korean word of the window directly: it uses a selector, D.m.* or ui().
 // The title, desc, how and marks[].ko here are the Korean catalog's (docs/images/ko/catalog.md); the English catalog takes its
-// words from shots.en.js. Every shot is taken in the light and the dark theme.
+// words from shots.en.js. Every shot is taken in the dark theme and shown in the docs as the dark picture alone.
 //   name     file name without .png (lowercase, <screen>-<what>)
+//   themes   ['light', 'dark'] only for the shots used where the docs explain the theme itself: taken in both themes and shown
+//            as a light/dark pair (scripts/docs/embed.js, check.js read this mark); leave it out everywhere else
 //   title    which screen, in a few words (catalog)          desc   what exactly is in the picture (catalog)
 //   url      path on the demo server; @key is replaced by the root of the demo conversation of that key (capture.js seed())
 //   width / height   page size (default 1366 × 860)
@@ -241,6 +243,7 @@ return [
 
   // ---------------- 휴대폰 · 로그인 ----------------
   { name: 'chat-mobile', title: '휴대폰 폭 대화창', url: '/#c=@fix', width: 375, height: 760, prep: [{ scroll: '#scroll', to: 'bottom' }],
+    themes: ['light', 'dark'], // the theme passages (screens: phone width and the dark theme, features 13.1, settings 1-6)
     desc: '폭 375px. 대화 목록은 ☰로 여닫고, 입력줄의 권한·폴더 줄은 접혀 있습니다.' },
   { name: 'chat-mobile-config', title: '휴대폰 폭 · 「권한·폴더 ▾」', url: '/#c=@fix', width: 375, height: 760, prep: [{ scroll: '#scroll', to: 'bottom' }, { click: '#cfgToggle', wait: 600 }],
     desc: '휴대폰 폭에서 「권한·폴더 ▾」를 눌러 모델·강도·권한·옵션과 폴더 줄을 펼친 모습.' },

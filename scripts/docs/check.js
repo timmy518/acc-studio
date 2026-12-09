@@ -19,8 +19,11 @@
 //
 // Pairs: docs/en/<path> ↔ docs/ko/<path>, and X.md ↔ X.ko.md for README, CHANGELOG, CONTRIBUTING, deploy/NAS-install-guide
 // and scripts/docs-shots/README (lib.js TOP_PAIRS; a pair with neither file is skipped).
-// Errors: a one-sided file · b different structure · c broken link/anchor · d image block problems · e sync record.
-// Warnings: screen words missing from the English doc, English docs pointing at Korean ones, unused images.
+// Errors: a one-sided file · b different structure · c broken link/anchor · d image problems · e sync record.
+// Images (d): a shot is shown as its dark picture alone, unless scripts/docs-shots/shots.js marks it themes: ['light', 'dark']
+// (the shots used where the docs explain the theme): then as the light/dark pair. Every picture a doc or a catalog points
+// at must exist, and every PNG under docs/images must be used by a doc or a catalog.
+// Warnings: screen words missing from the English doc, English docs pointing at Korean ones.
 const fs = require('node:fs');
 const path = require('node:path');
 const L = require('./lib');
@@ -34,7 +37,6 @@ const CATS = {
   e: '동기화 기록과 다름',
   wq: '화면 글자가 영어판에 없음',
   wk: '영어 문서가 한국어 문서를 가리킴',
-  wu: '어디서도 쓰지 않는 그림',
   wl: '그림 배치 다시 계산 가능',
   ws: '동기화 기록 정리 필요'
 };
@@ -233,7 +235,7 @@ function runCheck(root, opts = {}) {
   }
 
   // c, d — per document
-  const referenced = new Set();
+  const usedFiles = new Set(); // docs/images/… files a doc or a catalog points at
   const variantChecked = new Map(); // name → first referencing doc
   for (const doc of docs.values()) {
     const lang = L.docLang(doc.rel);
@@ -245,11 +247,15 @@ function runCheck(root, opts = {}) {
     }
     for (const b of doc.blocks) {
       const { info } = b.parsed;
+      for (const a of b.imgs) { const r = L.resolveLink(doc.rel, a.src || ''); if (r && L.parseImagePath(r.path)) usedFiles.add(r.path); }
       if (!info.name) continue;
-      referenced.add(info.name);
       if (!variantChecked.has(info.name)) variantChecked.set(info.name, { file: doc.rel, line: b.start + 1 });
     }
-    for (const n of doc.imageNames) referenced.add(n.name);
+    for (const l of doc.scan.links) {
+      if (l.kind !== 'mdimg') continue;
+      const r = L.resolveLink(doc.rel, l.target);
+      if (r && L.parseImagePath(r.path)) usedFiles.add(r.path);
+    }
     // links
     for (const l of doc.scan.links) {
       if (doc.blockLines.has(l.line) && l.kind === 'img') continue; // block images: checked as images
@@ -271,29 +277,45 @@ function runCheck(root, opts = {}) {
       }
     }
   }
-  // d — every referenced image needs ko/en × light/dark
+  // d — every shot a doc uses needs, in each language, its dark picture, and its light one too when it is marked
+  const marked = L.themeShots(root);
   for (const [name, at] of [...variantChecked.entries()].sort()) {
     const missing = [];
-    for (const lang of langs) for (const theme of L.THEMES) if (!L.exists(root, L.imageRel(lang, theme, name))) missing.push(`${lang}/${theme}`);
+    const themes = marked.has(name) ? L.THEMES : [L.SINGLE_THEME];
+    for (const lang of langs) for (const theme of themes) if (!L.exists(root, L.imageRel(lang, theme, name))) missing.push(`${lang}/${theme}`);
     if (missing.length) err('d', at.file, at.line, `그림 파일 없음: ${name}.png의 ${missing.join(', ')} (docs/images/<언어>/<테마>/)`);
   }
-  // unused images (warning)
-  for (const cat of L.LANGS.map(l => `docs/images/${l}/catalog.md`).concat('docs/images/catalog.md')) {
+  // d — the catalogs' links must point at existing pictures
+  const catalogs = (only ? [only] : L.LANGS).map(l => `docs/images/${l}/catalog.md`).concat(only ? [] : ['docs/images/catalog.md']);
+  for (const cat of catalogs) {
     if (!L.exists(root, cat)) continue;
-    const re = /\(([^)\s]+\.png)\)/g; let m;
-    const t = L.readDoc(root, cat).text;
-    while ((m = re.exec(t))) referenced.add(path.posix.basename(m[1], '.png'));
+    const scan = L.scanMarkdown(L.readDoc(root, cat).text);
+    for (const l of scan.links) {
+      const r = L.resolveLink(cat, l.target);
+      if (!r || !/\.png$/i.test(r.path)) continue;
+      usedFiles.add(r.path);
+      if (!L.exists(root, r.path)) err('d', cat, l.line + 1, `그림 목록이 가리키는 그림 없음: ${l.target}`);
+    }
   }
-  for (const name of listImageNames(root)) if (!referenced.has(name)) warn('wu', 'docs/images', 0, `문서와 그림 목록 어디에도 없는 그림: ${name}.png`);
+  // d — a PNG no doc and no catalog uses (e.g. a light picture of a shot that is no longer marked)
+  for (const rel of listImageFiles(root, only)) if (!usedFiles.has(rel)) err('d', rel, 0, `문서와 그림 목록 어디에서도 쓰지 않는 그림 파일(지우거나 문서·그림 목록에 넣기): ${rel}`);
   return { errors, warnings, docs: docs.size, pairs: pairs.length };
 }
 
-function listImageNames(root) {
-  const names = new Set();
-  const add = dir => { if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (/\.png$/i.test(f)) names.add(f.replace(/\.png$/i, '')); };
-  add(L.abs(root, 'docs/images'));
-  for (const lang of L.LANGS) for (const theme of L.THEMES) add(L.abs(root, `docs/images/${lang}/${theme}`));
-  return [...names].sort();
+// Every PNG under docs/images (one language's folders with --lang), as paths relative to the root.
+function listImageFiles(root, only = null) {
+  const out = [];
+  const walk = rel => {
+    const dir = L.abs(root, rel);
+    if (!fs.existsSync(dir)) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const child = `${rel}/${ent.name}`;
+      if (ent.isDirectory()) walk(child);
+      else if (/\.png$/i.test(ent.name)) out.push(child);
+    }
+  };
+  if (only) walk(`docs/images/${only}`); else walk('docs/images');
+  return out;
 }
 
 function compareStructure(en, ko, err) {

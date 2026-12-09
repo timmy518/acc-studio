@@ -51,8 +51,7 @@ PC 한 대로 쓰는 경우 워커를 띄울 이유가 없습니다. 서버는 �
 대화창 머리글의 「도구 ▾」 → 「다기기 클러스터 · NAS · 프로젝트」, 또는 주소 `/cluster`로 엽니다. 이 PC에서 열었거나, 다른 기기라도 로그인했고 `WORK_ALLOW_REMOTE=1`(기본값)이면 열립니다. 아래 제목은 화면 글자 그대로입니다.
 
 <p align="center">
-  <img src="../images/ko/light/cluster-overview.png" alt="/cluster 화면: 워커 한 대가 연결된 상태 (라이트)"><br>
-  <img src="../images/ko/dark/cluster-overview.png" alt="/cluster 화면: 워커 한 대가 연결된 상태 (다크)">
+  <img src="../images/ko/dark/cluster-overview.png" alt="/cluster 화면: 워커 한 대가 연결된 상태" width="100%">
 </p>
 
 *왼쪽은 코디네이터 상태·네이티브 엔진·Tailscale 피어, 본문은 워커 연결 명령과 연결된 워커 카드입니다. 호스트 이름과 주소는 시연용 값입니다. 번호 설명은 [화면 안내](screens.md#다기기-클러스터)에 있습니다.*
@@ -74,8 +73,7 @@ PC 한 대로 쓰는 경우 워커를 띄울 이유가 없습니다. 서버는 �
 - **실제 프로젝트 등록 · 고유코드(project_id) · GitHub/NAS 연계**: 프로젝트 폴더를 작업 기록과 자동 푸시 대상으로 등록합니다. 자동 푸시와 공개 저장소 허용은 아래 등록 목록에서 프로젝트마다 켜고, 같은 줄에 마지막 자동 푸시 결과가 나옵니다. [projects.md](projects.md#7-자동-푸시)에 있습니다.
 
   <p align="center">
-    <img src="../images/ko/light/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공 (라이트)"><br>
-    <img src="../images/ko/dark/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공 (다크)">
+    <img src="../images/ko/dark/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공" width="100%">
   </p>
 
 - **기존 프로젝트 정리 분석기 (읽기 전용 미리보기)**: 폴더를 읽기만 해서 코드, 분리할 자료, 옛 버전·중복 후보를 분류합니다. 설계는 [design/work-versions.md](design/work-versions.md)에 있습니다.

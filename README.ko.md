@@ -6,12 +6,11 @@
 
 [English](README.md) | **한국어**
 
-<p align="center" data-layout="side">
-  <img src="docs/images/ko/light/chat-overview.png" alt="대화창 전체: 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 사용량 패널 (라이트)" width="49%">
-  <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 사용량 패널 (다크)" width="49%">
+<p align="center">
+  <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 사용량 패널" width="100%">
 </p>
 
-> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트, 컴퓨터 이름 `DEMO-PC`). 한국어 문서에는 한국어 화면, 영어 문서에는 영어 화면 그림을 싣고, 그림마다 라이트·다크 테마를 한 쌍으로 넣었습니다. 그림 목록은 [docs/images/ko/catalog.md](docs/images/ko/catalog.md)(영어 화면은 [docs/images/en/catalog.md](docs/images/en/catalog.md))에 있습니다.
+> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트, 컴퓨터 이름 `DEMO-PC`). 한국어 문서에는 한국어 화면, 영어 문서에는 영어 화면 그림을 실었습니다. 그림은 다크 테마이고, 테마를 설명하는 곳에만 라이트 그림을 함께 넣었습니다. 그림 목록은 [docs/images/ko/catalog.md](docs/images/ko/catalog.md)(영어 화면은 [docs/images/en/catalog.md](docs/images/en/catalog.md))에 있습니다.
 
 > **밖에 열기 전에 확인하세요.** 권한 「자동」에서는 모델이 명령을 묻지 않고 실행합니다. 서버를 `--lan`이나 `--proxy`로 띄워 다른 기기에 열면, 로그인한 기기는 이 PC로 요청을 보내 이 PC에서 명령을 실행시킬 수 있습니다(「안전」의 승인 카드도 그 기기에서 누를 수 있습니다). `npm run start:pc`는 항상 `--lan --proxy`로 뜹니다. 기본 방식(비밀번호 파일)에서는 서버를 처음 띄울 때 파일이 없으면 무작위 12자 비밀번호를 만들어 `<프로그램 폴더>\접속용 비밀번호\비밀번호.txt`에 적습니다(환경변수 `LIVE_VIEW_TOKEN`이 있으면 그 값을 씁니다). 그래서 비밀번호 없이 다른 기기에 열리는 상태는 없지만, 이 파일을 읽을 수 있는 사람은 비밀번호를 알고, 파일 첫 줄을 고치면 그 글이 그대로 비밀번호가 됩니다. 밖에 열기 전에 이 PC 창의 「도구 ▾」 → 「🔑 접속」에서 비밀번호를 확인하세요. `--proxy`는 역방향 프록시나 터널이 앞에 있을 때만 켭니다. 프록시 없이 켜면 접속 주소를 꾸며 실패 잠금을 피할 수 있고, 반대로 같은 PC에서 도는 프록시를 쓰면서 빼면 바깥 요청이 이 PC의 요청으로 보여 로그인 없이 통과합니다. 자세한 것은 [로그인·외부 접속·암호 금고](docs/ko/security.md)에 있습니다.
 
@@ -198,22 +197,19 @@ npm start
 **작업 기록 · 대화별 통합 기록.** 대화를 고르면 턴 카드가 새 것부터 나옵니다.
 
 <p align="center">
-  <img src="docs/images/ko/light/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록 (라이트)"><br>
-  <img src="docs/images/ko/dark/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록 (다크)">
+  <img src="docs/images/ko/dark/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록" width="100%">
 </p>
 
 **수행 단계.** 도구 호출마다 넘긴 입력과 돌려받은 결과가 나옵니다.
 
 <p align="center">
-  <img src="docs/images/ko/light/versions-steps.png" alt="작업 기록 턴 카드의 수행 단계 (라이트)"><br>
-  <img src="docs/images/ko/dark/versions-steps.png" alt="작업 기록 턴 카드의 수행 단계 (다크)">
+  <img src="docs/images/ko/dark/versions-steps.png" alt="작업 기록 턴 카드의 수행 단계" width="100%">
 </p>
 
 **코드 전후 비교.** 바뀐 파일 목록과 파일별 차이, 「시작 전 분기」·「종료 후 분기」 단추가 나옵니다.
 
 <p align="center">
-  <img src="docs/images/ko/light/versions-diff.png" alt="작업 기록 턴 카드의 변경 Diff (라이트)"><br>
-  <img src="docs/images/ko/dark/versions-diff.png" alt="작업 기록 턴 카드의 변경 Diff (다크)">
+  <img src="docs/images/ko/dark/versions-diff.png" alt="작업 기록 턴 카드의 변경 Diff" width="100%">
 </p>
 
 ## 알아둘 점
@@ -251,8 +247,8 @@ npm start
 ## 문서와 그림 고치는 법
 
 - **두 언어판을 함께 고칩니다.** 기능을 고치거나 더해서 README나 상세 문서를 바꿔야 하면 한국어판과 영어판을 반드시 함께 고칩니다(2026-12-09 사용자 규칙). 어느 모델이 작업하든 같습니다. 한국어판은 `README.ko.md`와 `docs/ko/`, 영어판은 `README.md`와 `docs/en/`이고, 두 판은 파일 이름과 제목·표·그림·코드 블록의 구조가 같습니다. 영어판의 화면 글자는 영어 화면에 실제로 나오는 글자(영어 사전 `web/i18n/en.json`, `src/i18n/en.json`)를 씁니다. 에이전트가 따를 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
-- **그림 다시 찍기.** 화면이 바뀌면 그림도 한국어·영어 화면 각각 라이트·다크로 다시 찍습니다. `node scripts/docs-shots/capture.js`가 가짜 CLI로 시연용 서버를 띄워 `docs/images/<ko|en>/<light|dark>/<이름>.png`와 그림 목록([한국어](docs/images/ko/catalog.md), [영어](docs/images/en/catalog.md))을 함께 다시 만듭니다. 옵션이 없으면 두 언어 × 두 테마 전부를 찍습니다(이 PC에서 언어마다 약 9분). `--lang ko|en|all`로 언어를, `--only a,b*`로 그림을 고르고, `--keep`·`--reuse`로 시연 서버를 남겨 다시 쓰며, `--catalog-only`는 그림 목록만 다시 씁니다. 실제 모델을 부르지 않고 실제 기록도 읽지 않습니다. 전제와 옵션은 [scripts/docs-shots/README.ko.md](scripts/docs-shots/README.ko.md)에 있습니다.
-- **그림 줄 모양.** 문서의 그림은 라이트·다크 한 쌍을 `<p align="center">` 블록으로 싣습니다. `npm run docs:embed`(= `node scripts/docs/embed.js`)가 옛 형식 그림 줄을 이 블록으로 바꾸고 배치를 맞춥니다.
+- **그림 다시 찍기.** 화면이 바뀌면 그림도 한국어·영어 화면 각각 다크 테마로 다시 찍습니다. 문서에서 테마를 설명하는 곳에 쓰는 그림만(`scripts/docs-shots/shots.js`에 `themes: ['light', 'dark']`로 표시) 라이트로도 찍습니다. `node scripts/docs-shots/capture.js`가 가짜 CLI로 시연용 서버를 띄워 `docs/images/<ko|en>/<light|dark>/<이름>.png`와 그림 목록([한국어](docs/images/ko/catalog.md), [영어](docs/images/en/catalog.md))을 함께 다시 만듭니다. 옵션이 없으면 두 언어의 그림을 모두 찍습니다(이 PC에서 언어마다 약 9분). `--lang ko|en|all`로 언어를, `--only a,b*`로 그림을 고르고, `--keep`·`--reuse`로 시연 서버를 남겨 다시 쓰며, `--catalog-only`는 그림 목록만 다시 씁니다. 실제 모델을 부르지 않고 실제 기록도 읽지 않습니다. 전제와 옵션은 [scripts/docs-shots/README.ko.md](scripts/docs-shots/README.ko.md)에 있습니다.
+- **그림 줄 모양.** 문서의 그림은 다크 그림 한 장을 제 크기대로(쪽 폭을 넘지 않게) `<p align="center">` 블록으로 싣고, 테마 표시가 있는 그림만 라이트·다크 한 쌍을 같은 블록으로 싣습니다. `npm run docs:embed`(= `node scripts/docs/embed.js`)가 옛 형식 그림 줄을 이 블록으로 바꾸고 그림의 표시가 바뀌면 블록 종류를 바꾸며, `--relayout`이 폭을 맞춥니다.
 - **두 언어판 검사.** `npm run docs:check`(= `node scripts/docs/check.js`)가 한쪽 언어에만 있는 파일, 제목·그림·코드 블록·표의 구조 차이, 깨진 링크와 앵커, 빠진 그림, 한 언어판만 고친 흔적을 찾습니다. 두 언어판을 함께 고친 뒤 `npm run docs:stamp`로 동기화 기록(`docs/i18n-sync.json`)을 갱신합니다. 한쪽만 바뀐 쌍은 거절합니다.
 - **심화 설계 문서.** [docs/ko/design/work-versions.md](docs/ko/design/work-versions.md)(작업 버전 시험판), [docs/ko/design/context-versions.md](docs/ko/design/context-versions.md)(턴 컨텍스트), [docs/ko/design/records-by-conversation.md](docs/ko/design/records-by-conversation.md)(대화 단위 작업 기록). 영어판은 `docs/en/design/`에 같은 이름으로 있습니다.
 - **시험과 점검.** `npm test`(핵심 시험 17개 파일, 약 30초, 모델 호출 없음), `npm run test:all`(모든 시험 묶음을 하나씩 차례로, 약 7분), `npm run check`(개인정보 점검 + 화면 구문 검사 + 문서 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다. CI(`.github/workflows/ci.yml`)가 push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.

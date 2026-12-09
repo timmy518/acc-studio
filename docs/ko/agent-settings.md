@@ -33,8 +33,7 @@
 - 이 기능은 모델이 창의 도구를 받은 턴에서만 됩니다. Antigravity를 인쇄 방식(`AGY_PRINT=1`)으로 돌리면 도구가 없습니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-approval-settings.png" alt="안전 권한 턴에서 모델이 창의 설정을 바꾸려 할 때 턴 카드 아래에 뜬 「설정 변경」 승인 카드 (라이트)"><br>
-  <img src="../images/ko/dark/chat-approval-settings.png" alt="안전 권한 턴에서 모델이 창의 설정을 바꾸려 할 때 턴 카드 아래에 뜬 「설정 변경」 승인 카드 (다크)">
+  <img src="../images/ko/dark/chat-approval-settings.png" alt="안전 권한 턴에서 모델이 창의 설정을 바꾸려 할 때 턴 카드 아래에 뜬 「설정 변경」 승인 카드" width="100%">
 </p>
 
 *바꿀 설정과 지금 값 → 새 값이 나오고, 아래에 「허용」 「이 작업에서 같은 도구 계속 허용」 「거부」가 있습니다.*
@@ -124,8 +123,7 @@ Antigravity에는 강도 키가 따로 없습니다. 화면의 Antigravity 「�
 "대화 위 띠"는 대화를 열면 기록 맨 위에 나오는 줄입니다. 그 대화의 이름, 폴더, 「📸 스냅샷」「🔍 자동 검토」「🔀 포크」「📨 전달」「🎭 역할」 단추가 있습니다. 화면 배치는 [화면 안내](screens.md)를 보세요.
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-settings.png" alt="⚙ 설정 패널: 화면 언어, 모델별 기본값, 창을 처음 열었을 때, 동작, 모델 간 전달·위임, 커밋 표기, 이 기기 묶음 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-settings.png" alt="⚙ 설정 패널: 화면 언어, 모델별 기본값, 창을 처음 열었을 때, 동작, 모델 간 전달·위임, 커밋 표기, 이 기기 묶음 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-settings.png" alt="⚙ 설정 패널: 화면 언어, 모델별 기본값, 창을 처음 열었을 때, 동작, 모델 간 전달·위임, 커밋 표기, 이 기기 묶음" width="464">
 </p>
 
 ### 이렇게 말하면 이렇게 됩니다
@@ -189,8 +187,7 @@ Antigravity에는 강도 키가 따로 없습니다. 화면의 Antigravity 「�
 - 사람이 직접 다른 대화로 보내려면 입력줄의 「📨」이나 대화 위 띠의 「📨 전달」을 씁니다([기능 목록과 사용법](features.md)).
 
 <p align="center">
-  <img src="../images/ko/light/chat-note-received.png" alt="다른 대화의 Claude가 남긴 알림이 받은 쪽 대화에 「💬 알림」 카드로 들어온 모습 (라이트)"><br>
-  <img src="../images/ko/dark/chat-note-received.png" alt="다른 대화의 Claude가 남긴 알림이 받은 쪽 대화에 「💬 알림」 카드로 들어온 모습 (다크)">
+  <img src="../images/ko/dark/chat-note-received.png" alt="다른 대화의 Claude가 남긴 알림이 받은 쪽 대화에 「💬 알림」 카드로 들어온 모습" width="100%">
 </p>
 
 *본문이 `[알림 · '보낸 대화'의 모델] …` 메모입니다. 받는 쪽 턴이 실행 중일 때 붙는 「📨 질문 #n 받음 · …」 줄은 이 그림에 없습니다.*

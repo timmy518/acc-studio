@@ -230,8 +230,7 @@ The server reads the lines the CLI emits one at a time and interprets them (`han
 When a newly opened browser connects to SSE, the server first resends the running turns, the waiting turns and the open approval cards. That is why a running turn and its cards show up even if you open the window on your phone later. An empty line (`: ping`) is sent every 15 seconds to keep the connection alive.
 
 <p align="center">
-  <img src="../images/en/light/chat-live-approval.png" alt="Steps of a running Claude turn and the approval card the same turn raised (light)"><br>
-  <img src="../images/en/dark/chat-live-approval.png" alt="Steps of a running Claude turn and the approval card the same turn raised (dark)">
+  <img src="../images/en/dark/chat-live-approval.png" alt="Steps of a running Claude turn and the approval card the same turn raised" width="100%">
 </p>
 
 ### 5. What follows the end of a turn

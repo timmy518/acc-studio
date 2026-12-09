@@ -229,8 +229,7 @@ antigravity: … (ACP)
 ## 첫 대화 보내기
 
 <p align="center">
-  <img src="../images/ko/light/chat-new.png" alt="대화를 고르지 않은 대화창(「＋ 새 대화」를 누른 상태) (라이트)"><br>
-  <img src="../images/ko/dark/chat-new.png" alt="대화를 고르지 않은 대화창(「＋ 새 대화」를 누른 상태) (다크)">
+  <img src="../images/ko/dark/chat-new.png" alt="대화를 고르지 않은 대화창(「＋ 새 대화」를 누른 상태)" width="100%">
 </p>
 
 *아래 입력줄에 모델 버튼, 모델·강도·권한 선택, 📁 작업 폴더 칸, 「보내기」가 있습니다.*

@@ -6,12 +6,11 @@
 
 **English** | [한국어](README.ko.md)
 
-<p align="center" data-layout="side">
-  <img src="docs/images/en/light/chat-overview.png" alt="The whole chat window: conversation list on the left, conversation in the middle, composer at the bottom, usage panel on the right (light)" width="49%">
-  <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: conversation list on the left, conversation in the middle, composer at the bottom, usage panel on the right (dark)" width="49%">
+<p align="center">
+  <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: conversation list on the left, conversation in the middle, composer at the bottom, usage panel on the right" width="100%">
 </p>
 
-> All screenshots were taken on a demo server driven by a fake CLI (a made-up project, computer name `DEMO-PC`). The English docs show the English interface and the Korean docs the Korean one, and every screenshot comes as a light and dark theme pair. The list of screenshots is in [docs/images/en/catalog.md](docs/images/en/catalog.md) (Korean interface: [docs/images/ko/catalog.md](docs/images/ko/catalog.md)).
+> All screenshots were taken on a demo server driven by a fake CLI (a made-up project, computer name `DEMO-PC`). The English docs show the English interface and the Korean docs the Korean one. Screenshots show the dark theme; only where the docs explain the theme is the light picture shown next to the dark one. The list of screenshots is in [docs/images/en/catalog.md](docs/images/en/catalog.md) (Korean interface: [docs/images/ko/catalog.md](docs/images/ko/catalog.md)).
 
 > **Check this before opening it to other devices.** With the **Auto** permission, the model runs commands without asking. If you start the server with `--lan` or `--proxy` and open it to other devices, any signed-in device can send requests to this PC and so have commands run on this PC (it can also press the approval cards of the **Safe** permission). `npm run start:pc` always starts with `--lan --proxy`. In the default method (password file), the first time the server starts without a password file it makes a random 12-character password and writes it to `<program folder>\접속용 비밀번호\비밀번호.txt` (if the `LIVE_VIEW_TOKEN` environment variable is set, that value is used instead). So there is no state in which the server is open to other devices without a password, but anyone who can read that file knows the password, and whatever you put on the file's first line becomes the password as is. Before opening it up, check the password in a window on this PC under **Tools ▾** → **🔑 Access**. Turn on `--proxy` only when a reverse proxy or tunnel sits in front. Turned on without a proxy, it lets a device fake its address and get around the failed-login lockout; left off while a proxy runs on the same PC, outside requests look like requests from this PC and pass without signing in. Details are in [Login, remote access, secret vault](docs/en/security.md).
 
@@ -198,22 +197,19 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 **Work history · per-conversation record.** Choose a conversation and its turn cards appear, newest first.
 
 <p align="center">
-  <img src="docs/images/en/light/versions-overview.png" alt="Per-conversation record on the work record screen (light)"><br>
-  <img src="docs/images/en/dark/versions-overview.png" alt="Per-conversation record on the work record screen (dark)">
+  <img src="docs/images/en/dark/versions-overview.png" alt="Per-conversation record on the work record screen" width="100%">
 </p>
 
 **Steps.** For each tool call, the input passed in and the result returned are shown.
 
 <p align="center">
-  <img src="docs/images/en/light/versions-steps.png" alt="Steps in a work record turn card (light)"><br>
-  <img src="docs/images/en/dark/versions-steps.png" alt="Steps in a work record turn card (dark)">
+  <img src="docs/images/en/dark/versions-steps.png" alt="Steps in a work record turn card" width="100%">
 </p>
 
 **Before/after code comparison.** The changed files, the diff for each file, and the **Branch before start** and **Branch after finish** buttons appear.
 
 <p align="center">
-  <img src="docs/images/en/light/versions-diff.png" alt="Change diff in a work record turn card (light)"><br>
-  <img src="docs/images/en/dark/versions-diff.png" alt="Change diff in a work record turn card (dark)">
+  <img src="docs/images/en/dark/versions-diff.png" alt="Change diff in a work record turn card" width="100%">
 </p>
 
 ## Things to know
@@ -251,8 +247,8 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 ## Updating the docs and screenshots
 
 - **Update both language editions together.** When a feature is changed or added and the README or a detailed doc has to change, the Korean and English editions must be updated together (the owner's rule of 2026-12-09). This holds whichever model does the work. The Korean edition is `README.ko.md` and `docs/ko/`, the English edition is `README.md` and `docs/en/`, and both have the same file names and the same structure of headings, tables, images and code blocks. The English edition uses the interface text exactly as it appears on the English screen (English dictionaries `web/i18n/en.json` and `src/i18n/en.json`). The rules agents follow are in [AGENTS.md](AGENTS.md).
-- **Retaking screenshots.** When a screen changes, retake its screenshots for both the Korean and the English interface, each in light and dark. `node scripts/docs-shots/capture.js` starts a demo server with fake CLIs and regenerates `docs/images/<ko|en>/<light|dark>/<name>.png` together with the screenshot lists ([Korean](docs/images/ko/catalog.md), [English](docs/images/en/catalog.md)). Without options it takes everything in both languages and both themes (about 9 minutes per language on this PC). `--lang ko|en|all` picks the language, `--only a,b*` picks screenshots, `--keep` and `--reuse` leave the demo server running and shoot on it again, and `--catalog-only` rewrites only the screenshot lists. It calls no real model and reads no real records. Requirements and options are in [scripts/docs-shots/README.md](scripts/docs-shots/README.md).
-- **Image line format.** Screenshots in the docs appear as a light and dark pair in a `<p align="center">` block. `npm run docs:embed` (= `node scripts/docs/embed.js`) turns old-style image lines into this block and fixes the layout.
+- **Retaking screenshots.** When a screen changes, retake its screenshots for both the Korean and the English interface in the dark theme; only the shots used where the docs explain the theme (marked `themes: ['light', 'dark']` in `scripts/docs-shots/shots.js`) are also taken in light. `node scripts/docs-shots/capture.js` starts a demo server with fake CLIs and regenerates `docs/images/<ko|en>/<light|dark>/<name>.png` together with the screenshot lists ([Korean](docs/images/ko/catalog.md), [English](docs/images/en/catalog.md)). Without options it takes every shot in both languages (about 9 minutes per language on this PC). `--lang ko|en|all` picks the language, `--only a,b*` picks screenshots, `--keep` and `--reuse` leave the demo server running and shoot on it again, and `--catalog-only` rewrites only the screenshot lists. It calls no real model and reads no real records. Requirements and options are in [scripts/docs-shots/README.md](scripts/docs-shots/README.md).
+- **Image line format.** A screenshot in the docs is a `<p align="center">` block with the dark picture at its own size, never wider than the page; a marked theme shot is a light and dark pair in the same kind of block. `npm run docs:embed` (= `node scripts/docs/embed.js`) turns old-style image lines into these blocks and switches a block to the other kind when a shot's mark changes; `--relayout` fixes the widths.
 - **Checking the two editions.** `npm run docs:check` (= `node scripts/docs/check.js`) finds files that exist in only one language, differences in the structure of headings, images, code blocks and tables, broken links and anchors, missing images, and signs that only one edition was edited. After editing both editions, run `npm run docs:stamp` to update the sync record (`docs/i18n-sync.json`). It refuses a pair where only one side changed.
 - **In-depth design docs.** [docs/en/design/work-versions.md](docs/en/design/work-versions.md) (work version trial), [docs/en/design/context-versions.md](docs/en/design/context-versions.md) (turn context), [docs/en/design/records-by-conversation.md](docs/en/design/records-by-conversation.md) (work records by conversation). The Korean editions are in `docs/ko/design/` under the same names.
 - **Tests and checks.** `npm test` (17 core test files, about 30 seconds, no model calls), `npm run test:all` (every test suite one at a time, about 7 minutes) and `npm run check` (privacy check + screen syntax check + doc check) are described in [operations.md](docs/en/operations.md#running-the-tests). CI (`.github/workflows/ci.yml`) runs `npm ci` → `npm run check` → `npm test` on Windows with Node 24 for every push and PR.

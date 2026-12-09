@@ -42,8 +42,7 @@ This document collects every feature a person can use in the chat window (addres
 ## 2. Sending
 
 <p align="center">
-  <img src="../images/en/light/chat-composer.png" alt="Composer: model buttons, model, effort and permission, Options ▾, target conversation, input box with the buttons below it, working folder row (light)"><br>
-  <img src="../images/en/dark/chat-composer.png" alt="Composer: model buttons, model, effort and permission, Options ▾, target conversation, input box with the buttons below it, working folder row (dark)">
+  <img src="../images/en/dark/chat-composer.png" alt="Composer: model buttons, model, effort and permission, Options ▾, target conversation, input box with the buttons below it, working folder row" width="100%">
 </p>
 
 The composer sits at the very bottom of the screen. From top to bottom: the model button row, a one-line "Sending to:" note, the input box, and the working folder row.
@@ -126,8 +125,7 @@ The composer sits at the very bottom of the screen. From top to bottom: the mode
 ## 3. Working with conversations
 
 <p align="center">
-  <img src="../images/en/light/chat-conv-list.png" alt="Conversation list on the left: ＋ New conversation, conversation search, Pin and Today groups with conversation rows (light)" width="36%">
-  <img src="../images/en/dark/chat-conv-list.png" alt="Conversation list on the left: ＋ New conversation, conversation search, Pin and Today groups with conversation rows (dark)" width="36%">
+  <img src="../images/en/dark/chat-conv-list.png" alt="Conversation list on the left: ＋ New conversation, conversation search, Pin and Today groups with conversation rows" width="300">
 </p>
 
 *Hovering over a conversation row shows the ✏️, 📌, 🗄 and ⋮ buttons (see "The ⋮ menu of a conversation row" in the [screen guide](screens.md#conversation-list)).*
@@ -186,8 +184,7 @@ The composer sits at the very bottom of the screen. From top to bottom: the mode
 ### 3.9 Conversation ▾ (conversation banner)
 
 <p align="center">
-  <img src="../images/en/light/chat-banner-menu.png" alt="Conversation ▾ opened: menu items, the Open elsewhere group, and the 🔍 Auto review box on the banner (light)"><br>
-  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ opened: menu items, the Open elsewhere group, and the 🔍 Auto review box on the banner (dark)">
+  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ opened: menu items, the Open elsewhere group, and the 🔍 Auto review box on the banner" width="100%">
 </p>
 
 When you select a conversation, a banner appears above the records. The banner keeps the conversation name, the **🔍 Auto review** box, **Conversation ▾** and **✕ Show all**; everything else goes into the menu. At phone width (640 px or less), **🔍 Auto review** also moves to the top of the menu.
@@ -242,8 +239,7 @@ When you select a conversation, a banner appears above the records. The banner k
 ### 4.4 Forwarding to another conversation
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-relay.png" alt="📨 Forward to another conversation panel: choose the receiving conversation, instruction box, receiving model and permission, Send (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-relay.png" alt="📨 Forward to another conversation panel: choose the receiving conversation, instruction box, receiving model and permission, Send (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-relay.png" alt="📨 Forward to another conversation panel: choose the receiving conversation, instruction box, receiving model and permission, Send" width="464">
 </p>
 
 - **Where**: you can open it from three places.
@@ -265,8 +261,7 @@ When you select a conversation, a banner appears above the records. The banner k
 ### 4.6 Debate
 
 <p align="center">
-  <img src="../images/en/light/chat-debate.png" alt="Debate bar of the composer with 🗣 Debate mode on (light)"><br>
-  <img src="../images/en/dark/chat-debate.png" alt="Debate bar of the composer with 🗣 Debate mode on (dark)">
+  <img src="../images/en/dark/chat-debate.png" alt="Debate bar of the composer with 🗣 Debate mode on" width="100%">
 </p>
 
 - **Where**: **Options ▾** → **🗣 Debate mode**. A debate bar opens above the composer. Write the topic in the input box below.
@@ -281,8 +276,7 @@ When you select a conversation, a banner appears above the records. The banner k
 ### 4.7 Teams
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-team.png" alt="🤝 Teams panel (demo team “Build and review”) (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-team.png" alt="🤝 Teams panel (demo team “Build and review”) (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-team.png" alt="🤝 Teams panel (demo team “Build and review”)" width="464">
 </p>
 
 - **Where**: **Tools ▾** → **🤝 Teams**.
@@ -337,8 +331,7 @@ When you select a conversation, a banner appears above the records. The banner k
 ### 5.1 Progress card and steps
 
 <p align="center">
-  <img src="../images/en/light/chat-card-running.png" alt="Running Claude card: elapsed time, folder, 📌 Instructions, Stop, and the unfolded Working step list (light)"><br>
-  <img src="../images/en/dark/chat-card-running.png" alt="Running Claude card: elapsed time, folder, 📌 Instructions, Stop, and the unfolded Working step list (dark)">
+  <img src="../images/en/dark/chat-card-running.png" alt="Running Claude card: elapsed time, folder, 📌 Instructions, Stop, and the unfolded Working step list" width="100%">
 </p>
 
 - **What**: a sent request first appears as a request card ("User → Claude", "Sent"), then as a progress card ("Claude · in progress 12s"). The progress card's head shows the start time, the folder name, the model and effort, and whichever marks apply (**📌 Instructions**, **🔍 Auto review**, **⚡ Ultracode**, **🔀 Fork**, **📨 Forwarded**, **🤖 Sent by a model in another conversation**, **🤝 Team**, **🔁 Delegated by …**, **🎭 Role**).
@@ -386,8 +379,7 @@ When you select a conversation, a banner appears above the records. The banner k
 ## 6. What you can do from a turn card
 
 <p align="center">
-  <img src="../images/en/light/chat-card-answer-menu.png" alt="The ⋯ menu of an answer card in the record, opened (light)"><br>
-  <img src="../images/en/dark/chat-card-answer-menu.png" alt="The ⋯ menu of an answer card in the record, opened (dark)">
+  <img src="../images/en/dark/chat-card-answer-menu.png" alt="The ⋯ menu of an answer card in the record, opened" width="100%">
 </p>
 
 *The **⧉** to the left of **⋯** is the copy button.*
@@ -417,8 +409,7 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 ### 7.1 Fixed instructions
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-instructions.png" alt="📌 Fixed instructions panel: global instructions and this folder's instructions (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-instructions.png" alt="📌 Fixed instructions panel: global instructions and this folder's instructions (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-instructions.png" alt="📌 Fixed instructions panel: global instructions and this folder's instructions" width="464">
 </p>
 
 - **Where**: **📌 Instructions** in the composer's folder row. While instructions apply, the button changes to **📌 Instructions on** and changes colour.
@@ -442,8 +433,7 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 ## 8. Schedules and the digest
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-schedule.png" alt="⏰ Schedules panel: one schedule (weekdays 09:00, “Morning test check”) and the daily digest (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-schedule.png" alt="⏰ Schedules panel: one schedule (weekdays 09:00, “Morning test check”) and the daily digest (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-schedule.png" alt="⏰ Schedules panel: one schedule (weekdays 09:00, “Morning test check”) and the daily digest" width="464">
 </p>
 
 - **Where**: **Tools ▾** → **⏰ Schedules**.
@@ -471,8 +461,7 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 ## 9. Snapshots and reverting
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-snapshots.png" alt="📸 Snapshots panel (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-snapshots.png" alt="📸 Snapshots panel (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-snapshots.png" alt="📸 Snapshots panel" width="464">
 </p>
 
 - **Where**: **Options ▾** → **📸 Snapshots** (current working folder), **Conversation ▾** → **📸 Snapshots** (that conversation's folder), an answer card's **⋯** → **⏪ Revert** (before that turn).
@@ -490,13 +479,11 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 ## 10. Usage and limit display
 
 <p align="center">
-  <img src="../images/en/light/chat-limits.png" alt="Limit badges at the right of the header (5-hour and weekly use per model) (light)"><br>
-  <img src="../images/en/dark/chat-limits.png" alt="Limit badges at the right of the header (5-hour and weekly use per model) (dark)">
+  <img src="../images/en/dark/chat-limits.png" alt="Limit badges at the right of the header (5-hour and weekly use per model)" width="653">
 </p>
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-usage.png" alt="📊 Usage panel: subscription limit bars, turns and tokens table, API-equivalent cost, daily bars, per-model table (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-usage.png" alt="📊 Usage panel: subscription limit bars, turns and tokens table, API-equivalent cost, daily bars, per-model table (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-usage.png" alt="📊 Usage panel: subscription limit bars, turns and tokens table, API-equivalent cost, daily bars, per-model table" width="464">
 </p>
 
 ### 10.1 Limit badges in the header
@@ -558,6 +545,11 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 - **Where**: ⚙ Settings → **This device** → **Theme**: **Follow system setting**, **Light**, **Dark**.
 - **Keep in mind**: saved in this browser. Other tabs in the same browser follow at once.
+
+<p align="center">
+  <img src="../images/en/light/chat-mobile.png" alt="Chat window at phone width (light)" width="45%">
+  <img src="../images/en/dark/chat-mobile.png" alt="Chat window at phone width (dark)" width="45%">
+</p>
 
 ### 13.2 Browser notifications
 

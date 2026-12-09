@@ -42,8 +42,7 @@
 ## 2. 보내기
 
 <p align="center">
-  <img src="../images/ko/light/chat-composer.png" alt="입력줄: 모델 단추, 모델·강도·권한, 옵션 ▾, 보낼 대화, 입력칸과 아래 단추, 작업 폴더 줄 (라이트)"><br>
-  <img src="../images/ko/dark/chat-composer.png" alt="입력줄: 모델 단추, 모델·강도·권한, 옵션 ▾, 보낼 대화, 입력칸과 아래 단추, 작업 폴더 줄 (다크)">
+  <img src="../images/ko/dark/chat-composer.png" alt="입력줄: 모델 단추, 모델·강도·권한, 옵션 ▾, 보낼 대화, 입력칸과 아래 단추, 작업 폴더 줄" width="100%">
 </p>
 
 화면 맨 아래가 입력줄입니다. 위에서부터 모델 단추 줄, "보낼 대화:" 안내 한 줄, 입력칸, 작업 폴더 줄 순서입니다.
@@ -126,8 +125,7 @@
 ## 3. 대화 다루기
 
 <p align="center">
-  <img src="../images/ko/light/chat-conv-list.png" alt="왼쪽 대화 목록: 「＋ 새 대화」, 대화 찾기, 고정·오늘 묶음과 대화 줄 (라이트)" width="36%">
-  <img src="../images/ko/dark/chat-conv-list.png" alt="왼쪽 대화 목록: 「＋ 새 대화」, 대화 찾기, 고정·오늘 묶음과 대화 줄 (다크)" width="36%">
+  <img src="../images/ko/dark/chat-conv-list.png" alt="왼쪽 대화 목록: 「＋ 새 대화」, 대화 찾기, 고정·오늘 묶음과 대화 줄" width="300">
 </p>
 
 *대화 줄에 마우스를 올리면 ✏️·📌·🗄·⋮ 단추가 나옵니다(그림은 [화면 안내](screens.md#대화-목록)의 「대화 항목의 ⋮ 메뉴」).*
@@ -186,8 +184,7 @@
 ### 3.9 대화 메뉴 ▾ (대화 머리띠)
 
 <p align="center">
-  <img src="../images/ko/light/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 연 모습: 메뉴 항목과 「다른 곳에서 열기」 묶음, 머리띠의 「🔍 자동 검토」 선택칸 (라이트)"><br>
-  <img src="../images/ko/dark/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 연 모습: 메뉴 항목과 「다른 곳에서 열기」 묶음, 머리띠의 「🔍 자동 검토」 선택칸 (다크)">
+  <img src="../images/ko/dark/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 연 모습: 메뉴 항목과 「다른 곳에서 열기」 묶음, 머리띠의 「🔍 자동 검토」 선택칸" width="100%">
 </p>
 
 대화를 고르면 기록 위에 머리띠가 생깁니다. 머리띠에는 대화 이름, 「🔍 자동 검토」 선택칸, 「대화 메뉴 ▾」, 「✕ 전체 보기」가 남고 나머지는 메뉴 안에 들어갑니다. 휴대폰 폭(640px 이하)에서는 「🔍 자동 검토」도 메뉴 맨 위로 들어갑니다.
@@ -242,8 +239,7 @@
 ### 4.4 다른 대화로 전달
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-relay.png" alt="「📨 다른 대화로 전달」 패널: 받는 대화 고르기, 지시 칸, 받는 모델·권한, 보내기 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-relay.png" alt="「📨 다른 대화로 전달」 패널: 받는 대화 고르기, 지시 칸, 받는 모델·권한, 보내기 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-relay.png" alt="「📨 다른 대화로 전달」 패널: 받는 대화 고르기, 지시 칸, 받는 모델·권한, 보내기" width="464">
 </p>
 
 - **어디서**: 세 곳에서 엽니다.
@@ -265,8 +261,7 @@
 ### 4.6 토론
 
 <p align="center">
-  <img src="../images/ko/light/chat-debate.png" alt="「🗣 토론 모드」를 켠 입력줄의 토론 줄 (라이트)"><br>
-  <img src="../images/ko/dark/chat-debate.png" alt="「🗣 토론 모드」를 켠 입력줄의 토론 줄 (다크)">
+  <img src="../images/ko/dark/chat-debate.png" alt="「🗣 토론 모드」를 켠 입력줄의 토론 줄" width="100%">
 </p>
 
 - **어디서**: 「옵션 ▾」 → 「🗣 토론 모드」. 입력줄 위에 토론 줄이 열립니다. 주제는 아래 입력칸에 씁니다.
@@ -281,8 +276,7 @@
 ### 4.7 팀
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-team.png" alt="「🤝 팀」 패널(시연 팀 「구현과 검토」) (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-team.png" alt="「🤝 팀」 패널(시연 팀 「구현과 검토」) (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-team.png" alt="「🤝 팀」 패널(시연 팀 「구현과 검토」)" width="464">
 </p>
 
 - **어디서**: 「도구 ▾」 → 「🤝 팀」.
@@ -337,8 +331,7 @@
 ### 5.1 진행 카드와 작업 과정
 
 <p align="center">
-  <img src="../images/ko/light/chat-card-running.png" alt="진행 중인 Claude 카드: 진행 시간, 폴더, 「📌 지시문」, 「중단」, 펼친 「작업 중」 단계 목록 (라이트)"><br>
-  <img src="../images/ko/dark/chat-card-running.png" alt="진행 중인 Claude 카드: 진행 시간, 폴더, 「📌 지시문」, 「중단」, 펼친 「작업 중」 단계 목록 (다크)">
+  <img src="../images/ko/dark/chat-card-running.png" alt="진행 중인 Claude 카드: 진행 시간, 폴더, 「📌 지시문」, 「중단」, 펼친 「작업 중」 단계 목록" width="100%">
 </p>
 
 - **무엇**: 보낸 요청은 먼저 요청 카드("사용자 → Claude", "보냄")로, 이어 진행 카드("Claude · 진행 중 12초")로 나타납니다. 진행 카드 머리에는 시작 시각, 폴더 이름, 모델·강도와 해당하는 표시(「📌 지시문」 「🔍 자동 검토」 「⚡ 울트라코드」 「🔀 포크」 「📨 전달됨」 「🤖 다른 대화의 모델이 보냄」 「🤝 팀」 「🔁 …가 위임」 「🎭 역할」)가 붙습니다.
@@ -386,8 +379,7 @@
 ## 6. 턴 카드에서 할 수 있는 일
 
 <p align="center">
-  <img src="../images/ko/light/chat-card-answer-menu.png" alt="기록에 남은 답 카드의 「⋯」 메뉴를 연 모습 (라이트)"><br>
-  <img src="../images/ko/dark/chat-card-answer-menu.png" alt="기록에 남은 답 카드의 「⋯」 메뉴를 연 모습 (다크)">
+  <img src="../images/ko/dark/chat-card-answer-menu.png" alt="기록에 남은 답 카드의 「⋯」 메뉴를 연 모습" width="100%">
 </p>
 
 *「⋯」 왼쪽의 「⧉」가 내용 복사 단추입니다.*
@@ -417,8 +409,7 @@
 ### 7.1 고정 지시문
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-instructions.png" alt="「📌 고정 지시문」 패널: 전역 지시문과 이 폴더의 지시문 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-instructions.png" alt="「📌 고정 지시문」 패널: 전역 지시문과 이 폴더의 지시문 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-instructions.png" alt="「📌 고정 지시문」 패널: 전역 지시문과 이 폴더의 지시문" width="464">
 </p>
 
 - **어디서**: 입력줄 폴더 줄의 「📌 지시문」. 지시문이 적용 중이면 단추가 「📌 지시문 적용 중」으로 바뀌고 색이 달라집니다.
@@ -442,8 +433,7 @@
 ## 8. 예약과 다이제스트
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-schedule.png" alt="「⏰ 예약」 패널: 예약 하나(평일 09:00 「아침 테스트 점검」)와 일일 다이제스트 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-schedule.png" alt="「⏰ 예약」 패널: 예약 하나(평일 09:00 「아침 테스트 점검」)와 일일 다이제스트 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-schedule.png" alt="「⏰ 예약」 패널: 예약 하나(평일 09:00 「아침 테스트 점검」)와 일일 다이제스트" width="464">
 </p>
 
 - **어디서**: 「도구 ▾」 → 「⏰ 예약」.
@@ -471,8 +461,7 @@
 ## 9. 스냅샷과 되돌리기
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-snapshots.png" alt="「📸 스냅샷」 패널 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-snapshots.png" alt="「📸 스냅샷」 패널 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-snapshots.png" alt="「📸 스냅샷」 패널" width="464">
 </p>
 
 - **어디서**: 「옵션 ▾」 → 「📸 스냅샷」(지금 작업 폴더), 「대화 메뉴 ▾」 → 「📸 스냅샷」(그 대화의 폴더), 답 카드 「⋯」 → 「⏪ 되돌리기」(그 턴 전).
@@ -490,13 +479,11 @@
 ## 10. 사용량과 한도 표시
 
 <p align="center">
-  <img src="../images/ko/light/chat-limits.png" alt="머리글 오른쪽의 한도 배지(모델별 5시간·주간 사용률) (라이트)"><br>
-  <img src="../images/ko/dark/chat-limits.png" alt="머리글 오른쪽의 한도 배지(모델별 5시간·주간 사용률) (다크)">
+  <img src="../images/ko/dark/chat-limits.png" alt="머리글 오른쪽의 한도 배지(모델별 5시간·주간 사용률)" width="594">
 </p>
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-usage.png" alt="「📊 사용량」 패널: 구독 한도 막대, 턴·토큰 표, API 환산액, 일별 막대, 모델별 표 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-usage.png" alt="「📊 사용량」 패널: 구독 한도 막대, 턴·토큰 표, API 환산액, 일별 막대, 모델별 표 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-usage.png" alt="「📊 사용량」 패널: 구독 한도 막대, 턴·토큰 표, API 환산액, 일별 막대, 모델별 표" width="464">
 </p>
 
 ### 10.1 머리글 한도 배지
@@ -558,6 +545,11 @@
 
 - **어디서**: ⚙ 설정 → 「이 기기」 → 「화면 테마」: 「시스템 설정을 따름」 「밝게」 「어둡게」.
 - **알아둘 점**: 이 브라우저에 저장됩니다. 같은 브라우저의 다른 탭에도 바로 반영됩니다.
+
+<p align="center">
+  <img src="../images/ko/light/chat-mobile.png" alt="휴대폰 폭 대화창 (라이트)" width="45%">
+  <img src="../images/ko/dark/chat-mobile.png" alt="휴대폰 폭 대화창 (다크)" width="45%">
+</p>
 
 ### 13.2 브라우저 알림
 

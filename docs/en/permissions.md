@@ -23,8 +23,7 @@
 ## 1. The four permissions at a glance
 
 <p align="center">
-  <img src="../images/en/light/chat-mode-list.png" alt="The four choices of the composer's Permission box (light)"><br>
-  <img src="../images/en/dark/chat-mode-list.png" alt="The four choices of the composer's Permission box (dark)">
+  <img src="../images/en/dark/chat-mode-list.png" alt="The four choices of the composer's Permission box" width="100%">
 </p>
 
 *To show the unfolded list, the picture was taken with the select box turned into a list.*
@@ -154,8 +153,7 @@ Keep in mind:
 ## 5. Approval cards
 
 <p align="center">
-  <img src="../images/en/light/chat-approval-command.png" alt="Approval card shown below the records when Claude tries to run a command (light)"><br>
-  <img src="../images/en/dark/chat-approval-command.png" alt="Approval card shown below the records when Claude tries to run a command (dark)">
+  <img src="../images/en/dark/chat-approval-command.png" alt="Approval card shown below the records when Claude tries to run a command" width="100%">
 </p>
 
 *You can see the **⚠ Approval request · Claude** head, the command to run, **Show full input**, and three buttons. A Codex app-use card is not in this picture.*
@@ -220,8 +218,7 @@ In folders with the work record on, these records are also saved as events of th
 ## 6. The Codex approval method and the Always allow list
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-codex.png" alt="🛡 Codex approvals panel: the When Codex asks for approval box, the explanation, always-allowed items and Revoke (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-codex.png" alt="🛡 Codex approvals panel: the When Codex asks for approval box, the explanation, always-allowed items and Revoke (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-codex.png" alt="🛡 Codex approvals panel: the When Codex asks for approval box, the explanation, always-allowed items and Revoke" width="464">
 </p>
 
 - **Where**: **Tools ▾** → **🛡 Codex approvals**.

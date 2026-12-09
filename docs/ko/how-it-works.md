@@ -230,8 +230,7 @@ CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLi
 새로 연 브라우저가 SSE에 붙으면 서버는 실행 중인 턴, 대기 중인 턴, 열린 승인 카드를 먼저 다시 보내 줍니다. 그래서 휴대폰에서 나중에 열어도 진행 중인 턴과 카드가 보입니다. 15초마다 빈 줄(`: ping`)을 보내 연결을 유지합니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-live-approval.png" alt="실행 중인 Claude 턴의 작업 과정과, 같은 턴이 띄운 승인 카드 (라이트)"><br>
-  <img src="../images/ko/dark/chat-live-approval.png" alt="실행 중인 Claude 턴의 작업 과정과, 같은 턴이 띄운 승인 카드 (다크)">
+  <img src="../images/ko/dark/chat-live-approval.png" alt="실행 중인 Claude 턴의 작업 과정과, 같은 턴이 띄운 승인 카드" width="100%">
 </p>
 
 ### 5. 끝난 뒤 따라오는 일

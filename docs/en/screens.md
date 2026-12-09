@@ -7,7 +7,7 @@
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
 This document shows, with screenshots and numbers, where everything is on each screen. Detailed usage is in the documents linked from each area.
 
-All screenshots were taken on a demo server. They use a small made-up project (`W:\shop-cart`, a shopping-cart total calculation) and model answers produced by a fake CLI, and the computer name is `DEMO-PC`. No real model was called and no real records were used. Every screenshot is shown in both the light and the dark theme. The Korean documents use screenshots of the Korean interface, and the English documents use screenshots of the English interface. The screenshots are listed in the [screenshot catalog](../images/en/catalog.md), and how to regenerate them is in [`scripts/docs-shots/README.md`](../../scripts/docs-shots/README.md).
+All screenshots were taken on a demo server. They use a small made-up project (`W:\shop-cart`, a shopping-cart total calculation) and model answers produced by a fake CLI, and the computer name is `DEMO-PC`. No real model was called and no real records were used. Screenshots are shown in the dark theme; only where the theme itself is explained is the light picture shown next to the dark one. The Korean documents use screenshots of the Korean interface, and the English documents use screenshots of the English interface. The screenshots are listed in the [screenshot catalog](../images/en/catalog.md), and how to regenerate them is in [`scripts/docs-shots/README.md`](../../scripts/docs-shots/README.md).
 
 ## Contents
 
@@ -57,8 +57,7 @@ Address `/`. The main screen, where you send requests to Claude, Codex and Antig
 ### Overall layout
 
 <p align="center">
-  <img src="../images/en/light/chat-overview.png" alt="The whole chat window (light)"><br>
-  <img src="../images/en/dark/chat-overview.png" alt="The whole chat window (dark)">
+  <img src="../images/en/dark/chat-overview.png" alt="The whole chat window" width="100%">
 </p>
 
 1. **Record search** and **Filter**: search the records on screen by text, choose which models and user input are shown, or narrow down by folder or computer.
@@ -76,8 +75,7 @@ When no conversation is selected, the window is in the **All (every model)** sta
 ### Top bar
 
 <p align="center">
-  <img src="../images/en/light/chat-menu-tools.png" alt="The Tools ▾ menu (light)" width="29%">
-  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu (dark)" width="29%">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="248">
 </p>
 
 What is in **Tools ▾**:
@@ -92,15 +90,13 @@ What is in **Tools ▾**:
 🔑 Access appears in the menu only in a window opened on this PC, and only when the server was started with `--lan` or in proxy mode, or uses the hashed password method.
 
 <p align="center">
-  <img src="../images/en/light/chat-menu-filter.png" alt="The Filter menu (light)"><br>
-  <img src="../images/en/dark/chat-menu-filter.png" alt="The Filter menu (dark)">
+  <img src="../images/en/dark/chat-menu-filter.png" alt="The Filter menu" width="556">
 </p>
 
 **Filter** turns the shown items (Claude answers, Codex answers, Antigravity answers, user input) on and off, and in the all view narrows down by folder and computer. When anything is filtered out, the button changes to **Filter · N**.
 
 <p align="center">
-  <img src="../images/en/light/chat-limits.png" alt="Subscription limits (light)"><br>
-  <img src="../images/en/dark/chat-limits.png" alt="Subscription limits (dark)">
+  <img src="../images/en/dark/chat-limits.png" alt="Subscription limits" width="653">
 </p>
 
 The limits show the last value each tool reported. Hover over a number to see when it was recorded. Where the values come from is described in [features.md](features.md).
@@ -110,8 +106,7 @@ When a new version of the page is available, **⟳ New version · reload** appea
 ### Conversation list
 
 <p align="center">
-  <img src="../images/en/light/chat-conv-list.png" alt="Conversation list (light)" width="36%">
-  <img src="../images/en/dark/chat-conv-list.png" alt="Conversation list (dark)" width="36%">
+  <img src="../images/en/dark/chat-conv-list.png" alt="Conversation list" width="300">
 </p>
 
 - **＋ New conversation** at the top opens a new conversation instead of continuing this folder's previous session.
@@ -121,15 +116,13 @@ When a new version of the page is available, **⟳ New version · reload** appea
 - A conversation that is producing an answer has a moving dot before its name. Answers you have not seen yet are counted with a number, and **Mark all read** clears them.
 
 <p align="center">
-  <img src="../images/en/light/chat-conv-list-search.png" alt="Finding a conversation and hidden conversations (light)" width="35%">
-  <img src="../images/en/dark/chat-conv-list-search.png" alt="Finding a conversation and hidden conversations (dark)" width="35%">
+  <img src="../images/en/dark/chat-conv-list-search.png" alt="Finding a conversation and hidden conversations" width="295">
 </p>
 
 When you turn on **Hidden conversations**, the conversations you hid from the list appear again, marked **(hidden)**.
 
 <p align="center">
-  <img src="../images/en/light/chat-conv-menu.png" alt="The ⋮ menu of a conversation row (light)" width="48%">
-  <img src="../images/en/dark/chat-conv-menu.png" alt="The ⋮ menu of a conversation row (dark)" width="48%">
+  <img src="../images/en/dark/chat-conv-menu.png" alt="The ⋮ menu of a conversation row" width="405">
 </p>
 
 When you hover over a row, ✏️ (rename), 📌 (pin), 🗄 (hide) and ⋮ appear at its bottom right. On the selected conversation's row these buttons are always visible. ⋮ holds **📋 Work history of this conversation**, **🔀 Changes per turn (diff)**, rename, pin and hide.
@@ -137,8 +130,7 @@ When you hover over a row, ✏️ (rename), 📌 (pin), 🗄 (hide) and ⋮ appe
 ### The selected conversation's bar and Conversation ▾
 
 <p align="center">
-  <img src="../images/en/light/chat-banner.png" alt="The selected conversation's bar (light)"><br>
-  <img src="../images/en/dark/chat-banner.png" alt="The selected conversation's bar (dark)">
+  <img src="../images/en/dark/chat-banner.png" alt="The selected conversation's bar" width="100%">
 </p>
 
 When you select a conversation, this bar sits at the very top of the conversation area (right below the top bar, above the records) and stays in place while you scroll the records. Other documents call this bar the banner above the conversation, the header strip or the header row. It shows the model tags and the name, the folder, the number of sessions and the first request, and how the model now receiving requests continues this conversation (for example, for a different model: "… **reads this conversation and answers in it (cross-conversation)**").
@@ -147,8 +139,7 @@ When you select a conversation, this bar sits at the very top of the conversatio
 - **✕ Show all**: clears the selection and shows the records of all conversations.
 
 <p align="center">
-  <img src="../images/en/light/chat-banner-menu.png" alt="Conversation ▾ (light)"><br>
-  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ (dark)">
+  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾" width="100%">
 </p>
 
 What is in **Conversation ▾**: rename, 📋 work history, pin, hide, export (.md), summarize, 📸 Snapshots, review settings, 🔀 Fork, 📨 Forward, 🎭 Role, 🗂 Projects, and under **Open elsewhere**: **Claude in terminal**, **Codex in terminal**, **Antigravity in terminal**, **Hand over to Claude app** (or **Open in Claude app**) and **Open in Codex app**. Only the items for the models in the conversation are shown. At phone width the 🔍 Auto review choice also moves into this menu.
@@ -157,8 +148,7 @@ What each item does is described in [features.md](features.md).
 ### Composer
 
 <p align="center">
-  <img src="../images/en/light/chat-composer.png" alt="Composer (light)"><br>
-  <img src="../images/en/dark/chat-composer.png" alt="Composer (dark)">
+  <img src="../images/en/dark/chat-composer.png" alt="Composer" width="100%">
 </p>
 
 - **Receiving model**: **Claude**, **GPT (Codex)**, **Antigravity**, **Multiple models**. The **Antigravity** button does not hide even when the agy CLI is not installed (in that case it is left out only of the **Multiple models** choice, of **Ask … to review** in the answer's ⋯ menu, and of the per-model defaults in ⚙ Settings).
@@ -170,50 +160,43 @@ What each item does is described in [features.md](features.md).
 - **Folder row**: 📁 working folder (absolute path), **Continue** (send as a continuation of this folder's previous session), the session to continue, **New conversation**, **📌 Instructions** (**📌 Instructions on** while fixed instructions are being added).
 
 <p align="center">
-  <img src="../images/en/light/chat-mode-list.png" alt="The four choices of the Permission box (light)"><br>
-  <img src="../images/en/dark/chat-mode-list.png" alt="The four choices of the Permission box (dark)">
+  <img src="../images/en/dark/chat-mode-list.png" alt="The four choices of the Permission box" width="100%">
 </p>
 
 The four choices of **Permission**. An expanded select list does not show up in screenshots, so for this screenshot only, the select box was turned into a list.
 
 <p align="center">
-  <img src="../images/en/light/chat-composer-attach.png" alt="Attached files (light)"><br>
-  <img src="../images/en/dark/chat-composer-attach.png" alt="Attached files (dark)">
+  <img src="../images/en/dark/chat-composer-attach.png" alt="Attached files" width="100%">
 </p>
 
 When you choose a file with 📎, paste it, or drag and drop it, an attachment chip (image preview, name, size, ×) appears at the top of the composer. When you send, a list of the attached files is added to the end of the request and the model reads those files. Up to 10 files at a time, up to 25 MB per file.
 
 <p align="center">
-  <img src="../images/en/light/chat-composer-options.png" alt="Options ▾ (light)"><br>
-  <img src="../images/en/dark/chat-composer-options.png" alt="Options ▾ (dark)">
+  <img src="../images/en/dark/chat-composer-options.png" alt="Options ▾" width="100%">
 </p>
 
 **Options ▾** holds Ultracode (allows Claude multi-agent work and uses a lot of quota), 📸 Snapshots and 🗣 Debate mode.
 
 <p align="center">
-  <img src="../images/en/light/chat-composer-multi.png" alt="The composer with Multiple models chosen (light)"><br>
-  <img src="../images/en/dark/chat-composer-multi.png" alt="The composer with Multiple models chosen (dark)">
+  <img src="../images/en/dark/chat-composer-multi.png" alt="The composer with Multiple models chosen" width="100%">
 </p>
 
 When you press **Multiple models**, the model name buttons become toggles (marked ✓), and each receiving model gets its own model and effort choice. You must pick at least two to send. The same request goes into one conversation and each model answers.
 
 <p align="center">
-  <img src="../images/en/light/chat-debate.png" alt="Debate mode (light)"><br>
-  <img src="../images/en/dark/chat-debate.png" alt="Debate mode (dark)">
+  <img src="../images/en/dark/chat-debate.png" alt="Debate mode" width="100%">
 </p>
 
 When you turn on 🗣 Debate mode, a debate row appears above the composer. Choose **Speaks first**, **Opponent**, the number of **Back-and-forth** rounds, **Mode** (Rebut and verify / Cooperate and complement) and **Tool** (Talk only / Read allowed / Work allowed), then press **Start debate** with the text in the input box as the topic. The total number of turns and the conversation it will continue are shown in the row.
 
 <p align="center">
-  <img src="../images/en/light/chat-new.png" alt="New conversation (light)"><br>
-  <img src="../images/en/dark/chat-new.png" alt="New conversation (dark)">
+  <img src="../images/en/dark/chat-new.png" alt="New conversation" width="100%">
 </p>
 
 When you press **＋ New conversation**, a new-conversation guide appears in the conversation area. The folder row shows the project the new conversation will belong to (🗂 …), and you can click it to change it. If a conversation of another project is using the same folder, a warning and **Create a new folder** appear below it. For projects, see [projects.md](projects.md).
 
 <p align="center">
-  <img src="../images/en/light/chat-new-project.png" alt="The folder warning after choosing another project for a new conversation (light)"><br>
-  <img src="../images/en/dark/chat-new-project.png" alt="The folder warning after choosing another project for a new conversation (dark)">
+  <img src="../images/en/dark/chat-new-project.png" alt="The folder warning after choosing another project for a new conversation" width="100%">
 </p>
 
 Clicking **🗂 … ▾** opens the **Project of the new conversation** menu (by folder, list of projects). The screenshot shows the folder warning after another project was chosen.
@@ -223,8 +206,7 @@ Clicking **🗂 … ▾** opens the **Project of the new conversation** menu (by
 **Request card**
 
 <p align="center">
-  <img src="../images/en/light/chat-card-user.png" alt="Request card (light)"><br>
-  <img src="../images/en/dark/chat-card-user.png" alt="Request card (dark)">
+  <img src="../images/en/dark/chat-card-user.png" alt="Request card" width="588">
 </p>
 
 The card on the right. At its top are the sender → receiving model and the time. Besides **User**, the sender can be **🔁 Handed over by another model**, **🤖 Model in another conversation**, **🔍 Auto review** or **🗣 Debate**. A request sent with Ultracode on is marked **⚡ Ultracode**. ⧉ copies the content, and ⋯ is this turn's menu.
@@ -232,8 +214,7 @@ The card on the right. At its top are the sender → receiving model and the tim
 **Answer card and the ⋯ menu**
 
 <p align="center">
-  <img src="../images/en/light/chat-card-answer-menu.png" alt="Answer card and the ⋯ menu (light)"><br>
-  <img src="../images/en/dark/chat-card-answer-menu.png" alt="Answer card and the ⋯ menu (dark)">
+  <img src="../images/en/dark/chat-card-answer-menu.png" alt="Answer card and the ⋯ menu" width="100%">
 </p>
 
 The ⋯ menu of an answer card holds **Ask (another model) to review**, **Copy resume command**, **In terminal**, **Changed files**, **⏪ Revert**, **🔀 Fork here**, **📨 To another conversation**, **🔁 Reuse the same request** and **📋 Work history** (a request card has **✏️ Put back in the input box**). In the all view with no conversation selected, **Select this conversation** also appears. Long answers are folded, and **Show all** expands them.
@@ -241,22 +222,19 @@ The ⋯ menu of an answer card holds **Ask (another model) to review**, **Copy r
 **Steps**
 
 <p align="center">
-  <img src="../images/en/light/chat-steps-closed.png" alt="Steps folded (light)"><br>
-  <img src="../images/en/dark/chat-steps-closed.png" alt="Steps folded (dark)">
+  <img src="../images/en/dark/chat-steps-closed.png" alt="Steps folded" width="100%">
 </p>
 
 The answer card of a turn sent from this window has a **▶ Steps · …** row at the top, with the number of steps and the time taken. The **📝 Changed files** row at the bottom lists the files changed in that turn and a **Work history ↗** link.
 
 <p align="center">
-  <img src="../images/en/light/chat-steps-open.png" alt="Steps expanded (light)"><br>
-  <img src="../images/en/dark/chat-steps-open.png" alt="Steps expanded (dark)">
+  <img src="../images/en/dark/chat-steps-open.png" alt="Steps expanded" width="100%">
 </p>
 
 Click it and the steps unfold one line each. The symbol in front is the kind: ✻ thinking, ❝ interim message, ❯ command, ▤ read, ⌕ search, ✎ edit, ◎ web, ⇄ link (subagent, window tool), ⚙ other tool, ✕ failure, ■ stopped. Click a line to see its full content. The header row adds counts by kind (2 commands · 1 read · …) and the number of failures. The full input passed to a tool and the full output it returned are in **Steps** in the [work record](#what-you-see-inside-a-turn-card).
 
 <p align="center">
-  <img src="../images/en/light/chat-changed-files-diff.png" alt="Changed files and the diff (light)"><br>
-  <img src="../images/en/dark/chat-changed-files-diff.png" alt="Changed files and the diff (dark)">
+  <img src="../images/en/dark/chat-changed-files-diff.png" alt="Changed files and the diff" width="100%">
 </p>
 
 Click a file name in **📝 Changed files** and that file's diff opens inside the card. **Open large ↗** goes to the work record screen, and **Close** closes the diff.
@@ -264,8 +242,7 @@ Click a file name in **📝 Changed files** and that file's diff opens inside th
 **Running card**
 
 <p align="center">
-  <img src="../images/en/light/chat-card-running.png" alt="Running card (light)"><br>
-  <img src="../images/en/dark/chat-card-running.png" alt="Running card (dark)">
+  <img src="../images/en/dark/chat-card-running.png" alt="Running card" width="100%">
 </p>
 
 While an answer is being produced, the card header shows **(model) · Ns in progress**, with marks such as the folder, the model, 📌 instructions and 🎭 role, and a **Stop** button. Expand the **Working · …** row to see the steps so far; what the model is doing now appears at the end of the row. A turn waiting for its turn shows **Waiting**, **#N in queue** and **⚡ Run now**.
@@ -273,8 +250,7 @@ While an answer is being produced, the card header shows **(model) · Ns in prog
 **Failed card**
 
 <p align="center">
-  <img src="../images/en/light/chat-card-failed.png" alt="Failed card (light)"><br>
-  <img src="../images/en/dark/chat-card-failed.png" alt="Failed card (dark)">
+  <img src="../images/en/dark/chat-card-failed.png" alt="Failed card" width="100%">
 </p>
 
 A failed turn shows **(model) · failed** and a ⚠ error message at the bottom. Steps that failed are marked ✕. You see this card when you are watching the turn in a window that is open at the time (see [What the chat window does not show](#what-the-chat-window-does-not-show) below).
@@ -282,15 +258,13 @@ A failed turn shows **(model) · failed** and a ⚠ error message at the bottom.
 **Note group**
 
 <p align="center">
-  <img src="../images/en/light/chat-notes.png" alt="Note group (light)"><br>
-  <img src="../images/en/dark/chat-notes.png" alt="Note group (dark)">
+  <img src="../images/en/dark/chat-notes.png" alt="Note group" width="100%">
 </p>
 
 Notes left during work by another model using the same conversation appear as **💬 Note** cards, and consecutive ones fold into one **💬 N notes** row. Click it to expand. Notes are left with an internal tool the models use (leave_note). See [agent-tools.md](agent-tools.md).
 
 <p align="center">
-  <img src="../images/en/light/chat-note-received.png" alt="A note from another conversation (light)"><br>
-  <img src="../images/en/dark/chat-note-received.png" alt="A note from another conversation (dark)">
+  <img src="../images/en/dark/chat-note-received.png" alt="A note from another conversation" width="100%">
 </p>
 
 A note left by the model of another conversation also arrives in the receiving conversation as a **💬 Note** card. The body starts with `[알림 · '보낸 대화'의 모델]` ("note · the model of 'sending conversation'").
@@ -298,8 +272,7 @@ A note left by the model of another conversation also arrives in the receiving c
 **Answers from several models**
 
 <p align="center">
-  <img src="../images/en/light/chat-multi-answers.png" alt="Answers from several models side by side (light)"><br>
-  <img src="../images/en/dark/chat-multi-answers.png" alt="Answers from several models side by side (dark)">
+  <img src="../images/en/dark/chat-multi-answers.png" alt="Answers from several models side by side" width="100%">
 </p>
 
 When you send one request to several models, there is one request card (**User → Claude · Codex · Antigravity**) and the answers are placed side by side as **N answers to the same request**. Switch with **☰ Stack vertically** and **⇄ Side by side** (remembered on this device).
@@ -307,8 +280,7 @@ When you send one request to several models, there is one request card (**User �
 **Delegation**
 
 <p align="center">
-  <img src="../images/en/light/chat-delegation.png" alt="Delegation request and result (light)"><br>
-  <img src="../images/en/dark/chat-delegation.png" alt="Delegation request and result (dark)">
+  <img src="../images/en/dark/chat-delegation.png" alt="Delegation request and result" width="100%">
 </p>
 
 When a model hands work to another model in the same conversation, a **🔁 Handed over by another model → (model)** request card is created and the answer of the model that took the work is attached below it. The model that handed it over receives that result and continues its own answer. The full delegation instruction is shown as is in the request card. Details are in [agent-tools.md](agent-tools.md).
@@ -316,8 +288,7 @@ When a model hands work to another model in the same conversation, a **🔁 Hand
 **Automatic review**
 
 <p align="center">
-  <img src="../images/en/light/chat-review.png" alt="Automatic review turn (light)"><br>
-  <img src="../images/en/dark/chat-review.png" alt="Automatic review turn (dark)">
+  <img src="../images/en/dark/chat-review.png" alt="Automatic review turn" width="100%">
 </p>
 
 In a conversation with 🔍 Auto review on, a **🔍 Auto review → (reviewer)** request and the review answer are attached each time an answer finishes. The review prompt and the reviewer are set in the [review settings panel](#drawer-panels).
@@ -327,29 +298,25 @@ In a conversation with 🔍 Auto review on, a **🔍 Auto review → (reviewer)*
 When a turn with the **Safe** permission tries to do something that needs permission, a yellow **⚠ Approval request · (model)** card appears below the conversation area. If you do not answer within 10 minutes, it is declined. The detailed rules are in [permissions.md](permissions.md).
 
 <p align="center">
-  <img src="../images/en/light/chat-live-approval.png" alt="A running turn and its approval card (light)"><br>
-  <img src="../images/en/dark/chat-live-approval.png" alt="A running turn and its approval card (dark)">
+  <img src="../images/en/dark/chat-live-approval.png" alt="A running turn and its approval card" width="100%">
 </p>
 
 While waiting for approval, that turn's progress card stays **In progress**, and the approval card is attached below it.
 
 <p align="center">
-  <img src="../images/en/light/chat-approval-command.png" alt="Command approval card (light)"><br>
-  <img src="../images/en/dark/chat-approval-command.png" alt="Command approval card (dark)">
+  <img src="../images/en/dark/chat-approval-command.png" alt="Command approval card" width="100%">
 </p>
 
 Command approval card: the tool it wants to run (Bash here) and the command, **Show full input**, and **Allow** · **Keep allowing this tool for this task** · **Decline**.
 
 <p align="center">
-  <img src="../images/en/light/chat-approval-settings.png" alt="Settings change approval card (light)"><br>
-  <img src="../images/en/dark/chat-approval-settings.png" alt="Settings change approval card (dark)">
+  <img src="../images/en/dark/chat-approval-settings.png" alt="Settings change approval card" width="100%">
 </p>
 
 The **Change setting** card: appears when a model tries to change a window setting. It shows the setting to change and the values before and after. The settings a model can change are listed in [agent-settings.md](agent-settings.md).
 
 <p align="center">
-  <img src="../images/en/light/chat-approval-merge.png" alt="Branch merge approval card (light)"><br>
-  <img src="../images/en/dark/chat-approval-merge.png" alt="Branch merge approval card (dark)">
+  <img src="../images/en/dark/chat-approval-merge.png" alt="Branch merge approval card" width="100%">
 </p>
 
 The **Merge branch** card: appears when a model tries to merge what it changed on a work branch into the project folder. It shows which branch is merged into which folder, the files that change, and whether test, security or configuration files are included.
@@ -376,111 +343,95 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 | 🎭 Role | **Conversation ▾** → **🎭 Role** | The conversation's role name and role instructions | [features.md](features.md) |
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-settings.png" alt="⚙ Settings (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings" width="464">
 </p>
 
 ⚙ Settings: **🌐 Language** (Auto, 한국어, English), **Per-model defaults** (model and effort for Claude, Codex and Antigravity), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (**Title new untitled conversations**, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, 5-hour and weekly limit % to keep), **Commit credit** (author, credit the model as co-author, commit owner), **This device** (notify when a turn finishes, theme). Changes are saved immediately. Only **This device** is saved in this browser; everything else is saved on the server.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-settings-lang.png" alt="⚙ Settings · language (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="⚙ Settings · language (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="⚙ Settings · language" width="448">
 </p>
 
 The **🌐 Language** row at the top of the panel. **Auto** follows the language of the computer the server runs on. The value you choose is saved on the server and applies to every device, and only the screen and the server's messages change. The text sent to the models and the conversation contents stay as they are.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-settings-commit.png" alt="⚙ Settings · commit credit (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="⚙ Settings · commit credit (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="⚙ Settings · commit credit" width="448">
 </p>
 
 The **Commit credit** group. In **Author** you choose whether commits are authored by you (the model as co-author, the default) or by the model (you as committer and co-author), and you set **Credit the model as co-author** and **Commit owner** (empty means the repository's git settings). The same settings apply whichever model you use. Details are in [projects.md](projects.md).
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-usage.png" alt="📊 Usage (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-usage.png" alt="📊 Usage (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-usage.png" alt="📊 Usage" width="464">
 </p>
 
 📊 Usage: for the period (chosen at the top right), the subscription limits per model, the **Turns · tokens** table (today, 7 days, all), **API-equivalent cost, last 7 days · USD estimate**, a bar chart of turns per day, and totals per model.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-schedule.png" alt="⏰ Schedules (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-schedule.png" alt="⏰ Schedules (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-schedule.png" alt="⏰ Schedules" width="464">
 </p>
 
 ⏰ Schedules: at the top, **Daily digest** (summarizes the records of the last 24 hours; **Save**, **Make now**); below it, the list of schedules (time, days, model, folder, conversation mode; **Turn off**, **Run now**, **Edit**, **Delete**) and **New schedule**. Times are Korea time, and schedules run only while the server is on.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-team.png" alt="🤝 Teams (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-team.png" alt="🤝 Teams (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-team.png" alt="🤝 Teams" width="464">
 </p>
 
 🤝 Teams: the list of teams (how it runs, wrap-up step, member conversations and their roles; **Run**, **Edit**, **Delete**) and **New team**.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-projects.png" alt="🗂 Projects (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-projects.png" alt="🗂 Projects (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-projects.png" alt="🗂 Projects" width="464">
 </p>
 
 🗂 Projects: the project setting of the **Selected conversation** (when opened with a conversation selected), the list of projects (name, id, number of conversations, folders and their roles; **Rename**, **Parent**, **Add folder**, **Delete**, **Remove**), and **New project**. If any folders share a Claude memory folder, a ⚠ warning appears.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-projects-clash.png" alt="🗂 Projects · memory folder warning (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-projects-clash.png" alt="🗂 Projects · memory folder warning (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-projects-clash.png" alt="🗂 Projects · memory folder warning" width="470">
 </p>
 
 The warning appears below the panel's guide text and shows the overlapping folders, their projects, and the name of the shared memory folder.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-codex.png" alt="🛡 Codex approvals (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-codex.png" alt="🛡 Codex approvals (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-codex.png" alt="🛡 Codex approvals" width="464">
 </p>
 
 🛡 Codex approvals: **When Codex asks for approval** (Show a card in this window / Decline without asking (old behaviour)) and the **Always allowed** list.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-access.png" alt="🔑 Access (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-access.png" alt="🔑 Access (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-access.png" alt="🔑 Access" width="464">
 </p>
 
 🔑 Access from other devices (plain-text password method): the password and **Copy**, the number of logged-in devices, the location of the password file, the same-network address (with `--lan`), **Make a new password (signs out every device)** and **Restart server**. With the hashed password method you get password change, issuing an emergency recovery code, and **Sign out all other devices** instead.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-access-hash.png" alt="🔑 Access · hashed method (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-access-hash.png" alt="🔑 Access · hashed method (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-access-hash.png" alt="🔑 Access · hashed method" width="464">
 </p>
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-instructions.png" alt="📌 Fixed instructions (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-instructions.png" alt="📌 Fixed instructions (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-instructions.png" alt="📌 Fixed instructions" width="464">
 </p>
 
 📌 Fixed instructions: **Apply to every folder (global)**, **This folder only** (each with on/off, which models it applies to, and save), the **Folders with instructions** list, and **What is actually added in this folder now**. The shared record keeps only the request body.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-snapshots.png" alt="📸 Snapshots (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-snapshots.png" alt="📸 Snapshots (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-snapshots.png" alt="📸 Snapshots" width="464">
 </p>
 
 📸 Snapshots: the folder, the **Automatic snapshot before each turn** switch, **Snapshot now**, and the state saved for each turn (time, model, request, **Revert**). **Same as the previous one** marks a snapshot in which nothing had changed.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-review.png" alt="Auto review settings (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-review.png" alt="Auto review settings (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-review.png" alt="Auto review settings" width="464">
 </p>
 
 Auto review settings: **Review permission** (read-only by default), model and effort for each reviewing model, **Review prompt** (shared by all conversations; `{who}` is replaced by the name of the model that answered), and **Save**.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-relay.png" alt="📨 Forward to another conversation (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-relay.png" alt="📨 Forward to another conversation (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-relay.png" alt="📨 Forward to another conversation" width="464">
 </p>
 
 📨 Forward to another conversation: **Choose the receiving conversation** (search and list), **Instruction**, **Receiving model**, **Permission**, **Send**. The receiving conversation's record shows it as forwarded from another conversation.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-role.png" alt="🎭 Role (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-role.png" alt="🎭 Role (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-role.png" alt="🎭 Role" width="464">
 </p>
 
 🎭 Role: the **Role name** and role instructions, **Save** and **Clear role**. A role note is put before every request sent to this conversation, and team runs show the conversation under this name.
@@ -488,15 +439,13 @@ Auto review settings: **Review permission** (read-only by default), model and ef
 ### Confirmation and text input dialogs
 
 <p align="center">
-  <img src="../images/en/light/chat-dialog-confirm.png" alt="Confirmation dialog (light)" width="49%">
-  <img src="../images/en/dark/chat-dialog-confirm.png" alt="Confirmation dialog (dark)" width="49%">
+  <img src="../images/en/dark/chat-dialog-confirm.png" alt="Confirmation dialog" width="480">
 </p>
 
 Before things that are a hassle to undo, such as setting a conversation's project, registering a folder or deleting a project, a dialog asks once more. Press **Cancel** or **Continue**. Esc cancels and Enter continues.
 
 <p align="center">
-  <img src="../images/en/light/chat-dialog-text.png" alt="Text input dialog (light)" width="49%">
-  <img src="../images/en/dark/chat-dialog-text.png" alt="Text input dialog (dark)" width="49%">
+  <img src="../images/en/dark/chat-dialog-text.png" alt="Text input dialog" width="480">
 </p>
 
 A dialog that takes text, such as renaming or naming a new project. **Cancel** or **OK** (Enter).
@@ -511,25 +460,22 @@ A dialog that takes text, such as renaming or naming a new project. **Cancel** o
 When the window is narrow (640px or less), the conversation list opens and closes with ☰, and the composer's permission, options and folder rows fold away. The selected conversation's bar keeps only the name, **Conversation ▾** and ✕.
 
 <p align="center">
-  <img src="../images/en/light/chat-mobile-config.png" alt="Phone width · permission and folder expanded (light)" width="45%">
-  <img src="../images/en/dark/chat-mobile-config.png" alt="Phone width · permission and folder expanded (dark)" width="45%">
+  <img src="../images/en/dark/chat-mobile-config.png" alt="Phone width · permission and folder expanded" width="375">
 </p>
 
 Press **Permission · folder ▾** and the folded rows (model, effort, permission, **Options ▾**, folder row) unfold.
 
 <p align="center">
-  <img src="../images/en/light/chat-mobile-list.png" alt="Phone width · conversation list (light)" width="45%">
-  <img src="../images/en/dark/chat-mobile-list.png" alt="Phone width · conversation list (dark)" width="45%">
+  <img src="../images/en/dark/chat-mobile-list.png" alt="Phone width · conversation list" width="375">
 </p>
 
 <p align="center">
-  <img src="../images/en/light/chat-mobile-panel.png" alt="Phone width · panel (light)" width="45%">
-  <img src="../images/en/dark/chat-mobile-panel.png" alt="Phone width · panel (dark)" width="45%">
+  <img src="../images/en/dark/chat-mobile-panel.png" alt="Phone width · panel" width="375">
 </p>
 
 At phone width, panels cover the whole screen.
 
-By default the theme follows the system setting (**Follow system setting**). In ⚙ Settings → **This device** → **Theme** you can fix it to **Light** or **Dark**, and that choice is saved only in this browser. Every screenshot in this document is shown as a pair: light (top or left) and dark (bottom or right).
+By default the theme follows the system setting (**Follow system setting**). In ⚙ Settings → **This device** → **Theme** you can fix it to **Light** or **Dark**, and that choice is saved only in this browser. The screenshots in this document show the dark theme; the first picture of this section shows the same screen in light (left) and dark (right).
 
 ### What the chat window does not show
 
@@ -544,15 +490,13 @@ By default the theme follows the system setting (**Follow system setting**). In 
 Address `/login`. When a device other than this PC first opens `/`, it is sent to this screen.
 
 <p align="center">
-  <img src="../images/en/light/login.png" alt="Login screen (light)" width="49%">
-  <img src="../images/en/dark/login.png" alt="Login screen (dark)" width="49%">
+  <img src="../images/en/dark/login.png" alt="Login screen" width="510">
 </p>
 
 Enter the password and press **Sign in**, and the login lasts 30 days. After 10 wrong attempts that address is locked for 15 minutes. With the hashed password method there is also a **Forgot the password? Reset it with a recovery code** link. This screen is always dark regardless of the theme. Details are in [security.md](security.md).
 
 <p align="center">
-  <img src="../images/en/light/login-hash.png" alt="Login screen · hashed method (light)" width="49%">
-  <img src="../images/en/dark/login-hash.png" alt="Login screen · hashed method (dark)" width="49%">
+  <img src="../images/en/dark/login-hash.png" alt="Login screen · hashed method" width="510">
 </p>
 
 ## Work record
@@ -565,8 +509,7 @@ There are two views: **Combined record per conversation** (the default) and **Ti
 ### Combined record per conversation
 
 <p align="center">
-  <img src="../images/en/light/versions-overview.png" alt="Work record · combined record per conversation (light)"><br>
-  <img src="../images/en/dark/versions-overview.png" alt="Work record · combined record per conversation (dark)">
+  <img src="../images/en/dark/versions-overview.png" alt="Work record · combined record per conversation" width="100%">
 </p>
 
 1. **View switch**: **Combined record per conversation** · **Timeline per project**.
@@ -580,15 +523,13 @@ There are two views: **Combined record per conversation** (the default) and **Ti
 9. **Theme** · **Refresh** · **← Window**.
 
 <p align="center">
-  <img src="../images/en/light/versions-conv-list.png" alt="Conversation list and filters (light)" width="36%">
-  <img src="../images/en/dark/versions-conv-list.png" alt="Conversation list and filters (dark)" width="36%">
+  <img src="../images/en/dark/versions-conv-list.png" alt="Conversation list and filters" width="300">
 </p>
 
 Turn on **Only conversations with code changes** and only conversations with turns that changed files remain.
 
 <p align="center">
-  <img src="../images/en/light/versions-conv-rows.png" alt="Conversation rows up close (light)" width="35%">
-  <img src="../images/en/dark/versions-conv-rows.png" alt="Conversation rows up close (dark)" width="35%">
+  <img src="../images/en/dark/versions-conv-rows.png" alt="Conversation rows up close" width="295">
 </p>
 
 A project tag with a solid border is a registered project; a dotted border means a folder that is not registered (auto-tracked).
@@ -596,8 +537,7 @@ A project tag with a solid border is a registered project; a dotted border means
 ### What you see inside a turn card
 
 <p align="center">
-  <img src="../images/en/light/versions-turn-card.png" alt="Turn card (light)"><br>
-  <img src="../images/en/dark/versions-turn-card.png" alt="Turn card (dark)">
+  <img src="../images/en/dark/versions-turn-card.png" alt="Turn card" width="100%">
 </p>
 
 The turn card's header row shows the model, the result, the changed project and number of files (for example **shop-cart · 1**), and the time. The result text is a run result such as **Succeeded**, **Failed or stopped** or **Run completed**, or, for a turn that did not run in this window, **Conversation history** or **Request history**. Below it is the request text, and for a failed turn the error message appears in red. There are three sections you can expand.
@@ -609,8 +549,7 @@ The turn card's header row shows the model, the result, the changed project and 
 **Steps**
 
 <p align="center">
-  <img src="../images/en/light/versions-steps.png" alt="Steps (light)"><br>
-  <img src="../images/en/dark/versions-steps.png" alt="Steps (dark)">
+  <img src="../images/en/dark/versions-steps.png" alt="Steps" width="100%">
 </p>
 
 Expand **Steps** and each tool call gets its own terminal-style box.
@@ -623,15 +562,13 @@ Expand **Steps** and each tool call gets its own terminal-style box.
 - Thinking, summaries and interim messages appear without a box, as **Thinking**, **Summarize** and **Interim message** tags with their text.
 
 <p align="center">
-  <img src="../images/en/light/versions-steps-long.png" alt="A command box with long output (light)"><br>
-  <img src="../images/en/dark/versions-steps-long.png" alt="A command box with long output (dark)">
+  <img src="../images/en/dark/versions-steps-long.png" alt="A command box with long output" width="100%">
 </p>
 
 **Changes diff and branching**
 
 <p align="center">
-  <img src="../images/en/light/versions-diff.png" alt="Changes diff (light)"><br>
-  <img src="../images/en/dark/versions-diff.png" alt="Changes diff (dark)">
+  <img src="../images/en/dark/versions-diff.png" alt="Changes diff" width="100%">
 </p>
 
 When you expand **📄 Changes diff**, there is a row of buttons at the top.
@@ -639,26 +576,22 @@ When you expand **📄 Changes diff**, there is a row of buttons at the top.
 - **Open version details**: goes to that turn's details in the [timeline per project](#turn-details).
 - **Branch before start** · **Branch after finish**: restore the file state before the turn started, or after it finished, into a new folder. When done, **Restore complete · (folder)** and an **Open conversation in the restored folder** link appear; click the link and the chat window opens with that folder as the working folder, so you can work again from there. These buttons are not shown for a running turn, for a point that has files left out of saving, or for a turn recorded only **by modified files**.
   <p align="center">
-    <img src="../images/en/light/versions-fork-done.png" alt="The result of a branch (light)"><br>
-    <img src="../images/en/dark/versions-fork-done.png" alt="The result of a branch (dark)">
+    <img src="../images/en/dark/versions-fork-done.png" alt="The result of a branch" width="100%">
   </p>
 - **＋ Register this folder as a project (local only)**: shown only for turns in an unregistered folder. It asks once more and registers the folder with GitHub auto-push off.
 
 Below that is the code comparison: the **Code changes** heading with the turn's model, **Compare** (this run's start → finish, or, if there is a parent run, the parent run's finish → this run's finish), **Edit tool records**, the **N changed files** list (added, modified, deleted, the model that edited, +/− line counts), and the comparison of the chosen file (**Unified view** · **Side by side** · **Raw**).
 
 <p align="center">
-  <img src="../images/en/light/versions-code-diff.png" alt="Code changes card · unified view (light)"><br>
-  <img src="../images/en/dark/versions-code-diff.png" alt="Code changes card · unified view (dark)">
+  <img src="../images/en/dark/versions-code-diff.png" alt="Code changes card · unified view" width="100%">
 </p>
 
 <p align="center">
-  <img src="../images/en/light/versions-code-split.png" alt="Side by side (light)"><br>
-  <img src="../images/en/dark/versions-code-split.png" alt="Side by side (dark)">
+  <img src="../images/en/dark/versions-code-split.png" alt="Side by side" width="100%">
 </p>
 
 <p align="center">
-  <img src="../images/en/light/versions-code-source.png" alt="Raw (light)"><br>
-  <img src="../images/en/dark/versions-code-source.png" alt="Raw (dark)">
+  <img src="../images/en/dark/versions-code-source.png" alt="Raw" width="100%">
 </p>
 
 ### Timeline per project
@@ -666,8 +599,7 @@ Below that is the code comparison: the **Code changes** heading with the turn's 
 Address `/versions?view=versions`. A view that lists **only the turns that changed files**, in time order.
 
 <p align="center">
-  <img src="../images/en/light/versions-timeline.png" alt="Timeline per project (light)"><br>
-  <img src="../images/en/dark/versions-timeline.png" alt="Timeline per project (dark)">
+  <img src="../images/en/dark/versions-timeline.png" alt="Timeline per project" width="100%">
 </p>
 
 1. **Turn list**: request, model, project (**· auto** marks an unregistered folder), **N files**, result, time. Above it are **Search requests, projects and changed files**, the model filter and the project filter, and past 200 entries **Show earlier records** appears.
@@ -677,8 +609,7 @@ Address `/versions?view=versions`. A view that lists **only the turns that chang
 5. **Code changes**: the same code comparison as in the [changes diff](#what-you-see-inside-a-turn-card) above.
 
 <p align="center">
-  <img src="../images/en/light/versions-register.png" alt="The working folder row of an unregistered folder (light)"><br>
-  <img src="../images/en/dark/versions-register.png" alt="The working folder row of an unregistered folder (dark)">
+  <img src="../images/en/dark/versions-register.png" alt="The working folder row of an unregistered folder" width="100%">
 </p>
 
 For a turn in an unregistered folder, the working folder row shows **＋ Register this folder as a project (local only)**.
@@ -688,15 +619,13 @@ For a turn in an unregistered folder, the working folder row shows **＋ Registe
 Pick a turn in the timeline and its details appear on the right. They are the sections that continue below the screenshot above.
 
 <p align="center">
-  <img src="../images/en/light/versions-history.png" alt="Run history (light)"><br>
-  <img src="../images/en/dark/versions-history.png" alt="Run history (dark)">
+  <img src="../images/en/dark/versions-history.png" alt="Run history" width="100%">
 </p>
 
 **Run history**: shows what happened in that turn in time order: **Work started**, **Run environment**, **Session linked**, **Run note** (snapshot saved, model name and so on), tool steps (name · status and input), **Tool result** (output, exit code), **(model) edit tools finished · file**, **Approval request** and **Approval response**, **Same folder used at once**, **Extra context forwarded**. Expand **Details** to see the raw values.
 
 <p align="center">
-  <img src="../images/en/light/versions-version-card.png" alt="Work version (light)"><br>
-  <img src="../images/en/dark/versions-version-card.png" alt="Work version (dark)">
+  <img src="../images/en/dark/versions-version-card.png" alt="Work version" width="100%">
 </p>
 
 The **Work version** card:
@@ -712,29 +641,25 @@ The **Work version** card:
 - **Follow-up runs and restore folders**, **Linked delegation, review and team runs** (when present).
 
 <p align="center">
-  <img src="../images/en/light/versions-version-fork.png" alt="After branching from a work version (light)"><br>
-  <img src="../images/en/dark/versions-version-fork.png" alt="After branching from a work version (dark)">
+  <img src="../images/en/dark/versions-version-fork.png" alt="After branching from a work version" width="100%">
 </p>
 
 Press a branch button and **Restore complete · (folder)** and **Open conversation in the restored folder** appear at the bottom of the card.
 
 <p align="center">
-  <img src="../images/en/light/chat-fork-folder.png" alt="The chat window opened in the restored folder (light)"><br>
-  <img src="../images/en/dark/chat-fork-folder.png" alt="The chat window opened in the restored folder (dark)">
+  <img src="../images/en/dark/chat-fork-folder.png" alt="The chat window opened in the restored folder" width="100%">
 </p>
 
 Press **Open conversation in the restored folder** and the chat window opens in the new-conversation state, with the restored folder in the working folder box.
 
 <p align="center">
-  <img src="../images/en/light/versions-context.png" alt="Context forwarded to the model (light)"><br>
-  <img src="../images/en/dark/versions-context.png" alt="Context forwarded to the model (dark)">
+  <img src="../images/en/dark/versions-context.png" alt="Context forwarded to the model" width="100%">
 </p>
 
 **Context forwarded to the model**: the full prompt and attachments actually sent to the model in that turn. It contains, in order, the guidance the window adds and the fixed instructions, the context of the conversation being continued, and the user's request.
 
 <p align="center">
-  <img src="../images/en/light/versions-config.png" alt="Agent setup (light)"><br>
-  <img src="../images/en/dark/versions-config.png" alt="Agent setup (dark)">
+  <img src="../images/en/dark/versions-config.png" alt="Agent setup" width="100%">
 </p>
 
 ### What the work record keeps and what it does not
@@ -749,8 +674,7 @@ Press **Open conversation in the restored folder** and the chat window opens in 
 Address `/backup`. Open it from **Tools ▾ → Automatic backup · secret vault** in the chat window. Reading the status and changing settings work only in a window opened on this PC.
 
 <p align="center">
-  <img src="../images/en/light/backup-overview.png" alt="Automatic backup (light)"><br>
-  <img src="../images/en/dark/backup-overview.png" alt="Automatic backup (dark)">
+  <img src="../images/en/dark/backup-overview.png" alt="Automatic backup" width="100%">
 </p>
 
 1. **Three buttons at the top**: **Reload backup status**, **Secret vault status** (shows the status of the secret vault that keeps secrets in the box below), **Back up and verify now**.
@@ -758,15 +682,13 @@ Address `/backup`. Open it from **Tools ▾ → Automatic backup · secret vault
 3. **Change settings**: see the screenshot below.
 
 <p align="center">
-  <img src="../images/en/light/backup-run-done.png" alt="After Back up and verify now (light)"><br>
-  <img src="../images/en/dark/backup-run-done.png" alt="After Back up and verify now (dark)">
+  <img src="../images/en/dark/backup-run-done.png" alt="After Back up and verify now" width="765">
 </p>
 
 Press **Back up and verify now** and the results of this backup and of the restore check appear at the top of the status box, for each location.
 
 <p align="center">
-  <img src="../images/en/light/backup-settings.png" alt="Backup settings (light)"><br>
-  <img src="../images/en/dark/backup-settings.png" alt="Backup settings (dark)">
+  <img src="../images/en/dark/backup-settings.png" alt="Backup settings" width="761">
 </p>
 
 **Change settings**: **This PC** (back up to a folder on this PC; leave the folder empty for the default location), **Extra location (optional)** (a NAS shared folder or an external disk, with the NAS login account and password if needed), **Retention rules** (number of recent points, number of days to keep one point per day, full backup interval and count), **Encryption** (also encrypt backup files, backup file password), **Save settings** and **Turn off auto backup**. If the additional location is disconnected, it waits until it is connected again and then continues backing up. Secrets are kept in an AES-256-GCM secret vault. Restoring and the retention rules are in [backup.md](backup.md).
@@ -776,8 +698,7 @@ Press **Back up and verify now** and the results of this backup and of the resto
 Address `/cluster`. Open it from **Tools ▾ → Multi-device cluster · NAS · projects** in the chat window. It covers splitting work across several PCs and registering projects.
 
 <p align="center">
-  <img src="../images/en/light/cluster-overview.png" alt="Multi-device cluster (light)"><br>
-  <img src="../images/en/dark/cluster-overview.png" alt="Multi-device cluster (dark)">
+  <img src="../images/en/dark/cluster-overview.png" alt="Multi-device cluster" width="100%">
 </p>
 
 1. **Coordinator status**: this server (computer name, role, CPU, free memory) and the number of online workers and their combined resources.
@@ -791,15 +712,13 @@ Address `/cluster`. Open it from **Tools ▾ → Multi-device cluster · NAS · 
 Below these are **Existing project cleanup analyzer (read-only preview)** and **Recent distributed jobs**.
 
 <p align="center">
-  <img src="../images/en/light/cluster-projects.png" alt="Project registration (light)"><br>
-  <img src="../images/en/dark/cluster-projects.png" alt="Project registration (dark)">
+  <img src="../images/en/dark/cluster-projects.png" alt="Project registration" width="100%">
 </p>
 
 **Register real projects · unique code (project_id) · GitHub/NAS links**: enter the absolute path of the project folder, the name, the project_id (left empty, one is issued automatically), a separate AI data folder and a private GitHub repository, then press **Register or update project**. In the list of registered projects below, each project has **GitHub auto-push** turn on/turn off, **Push to public repositories too** allow/block (allowing it adds a forbidden words box), the result of the last auto-push, and **Unregister** (it does not delete files). Details are in [projects.md](projects.md) and [cluster.md](cluster.md).
 
 <p align="center">
-  <img src="../images/en/light/cluster-project-autopush.png" alt="A project row in the registered list, with auto-push (light)"><br>
-  <img src="../images/en/dark/cluster-project-autopush.png" alt="A project row in the registered list, with auto-push (dark)">
+  <img src="../images/en/dark/cluster-project-autopush.png" alt="A project row in the registered list, with auto-push" width="100%">
 </p>
 
 A project row with auto-push turned on and public repository pushes allowed. It shows **GitHub auto-push: on** · **Turn off**, **Push to public repositories too: allowed** · **Block**, the forbidden words box (comma-separated) that appears only when allowed, with **Save forbidden words**, and **Last auto-push: pushed · (time)**. Turning auto-push on or allowing public repository pushes asks once more. On every push to a public repository, if the newly published content contains an email address, a user folder path, an IP address, a DDNS address or a forbidden word, that push is blocked and this row shows **Last auto-push: failed · …**.

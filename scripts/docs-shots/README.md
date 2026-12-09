@@ -2,7 +2,7 @@
 
 **English** | [한국어](README.ko.md)
 
-This tool makes the screenshots in the docs, `docs/images/<ko|en>/<light|dark>/<name>.png`, and the screenshot catalog of each language, `docs/images/<ko|en>/catalog.md`, from scratch. It shoots the Korean and the English window, each in the light and the dark theme. It calls no real model and reads none of this PC's own conversation records.
+This tool makes the screenshots in the docs, `docs/images/<ko|en>/<light|dark>/<name>.png`, and the screenshot catalog of each language, `docs/images/<ko|en>/catalog.md`, from scratch. It shoots the Korean and the English window in the dark theme; the shots marked `themes: ['light', 'dark']` in `shots.js` (the ones used where the docs explain the theme) are taken in light too. It calls no real model and reads none of this PC's own conversation records.
 
 ## Requirements
 
@@ -18,17 +18,19 @@ This tool makes the screenshots in the docs, `docs/images/<ko|en>/<light|dark>/<
 From the top folder of the repository:
 
 ```
-node scripts/docs-shots/capture.js                    everything: both languages × both themes
+node scripts/docs-shots/capture.js                    everything: both languages (dark; light too for marked shots)
 node scripts/docs-shots/capture.js --lang en          one language (ko | en | all, default all)
 node scripts/docs-shots/capture.js --only chat-overview,versions-*   some shots (a trailing * matches a prefix)
 node scripts/docs-shots/capture.js --keep             leave the last language's demo server running at the end (Ctrl+C stops it)
 node scripts/docs-shots/capture.js --reuse --only …   shoot again on a server left by --keep (quick: the demo records are not made again)
-node scripts/docs-shots/capture.js --catalog-only     rewrite the catalogs only, pictures untouched (after editing the text in shots.js or shots.en.js)
+node scripts/docs-shots/capture.js --catalog-only     rewrite the catalogs only, pictures untouched (after editing the text or the marks in shots.js or shots.en.js)
+node scripts/docs-shots/capture.js --both-themes --only …   these shots in light and dark whatever their mark (for a one-off look)
 ```
 
-- Output: two pictures per shot, `docs/images/<lang>/light/<name>.png` and `docs/images/<lang>/dark/<name>.png`, and one `docs/images/<lang>/catalog.md` per language. The catalogs are rewritten every time from `shots.js` (Korean) and `shots.en.js` (English).
-- Time: about 9 minutes per language on this PC, 87 pictures per language and theme. Without options, Korean is shot first, then English.
+- Output: `docs/images/<lang>/dark/<name>.png` per shot, plus `docs/images/<lang>/light/<name>.png` for a marked shot, and one `docs/images/<lang>/catalog.md` per language. The catalogs are rewritten every time from `shots.js` (Korean) and `shots.en.js` (English).
+- Time: about 9 minutes per language on this PC, 87 dark pictures per language and a light one for each marked shot. Without options, Korean is shot first, then English.
 - A run without `--only` removes the pictures of shots that are no longer in `shots.js` from that language's folders.
+- Taking a shot that is no longer marked removes its light picture. With `--both-themes` nothing is removed; a light picture of an unmarked shot is then unused, and `npm run docs:check` reports it until it is deleted.
 - `--reuse` shoots only in the language of the running server (a different `--lang` is refused). The hashed-password shots (`server: 'hash'`) need a server restart and cannot be taken with `--reuse`.
 - `--catalog-only` follows `--lang` too.
 - At the end the server and Edge are stopped and the drive letter and temporary folder are removed. The exit code is 2 if any shot failed.
@@ -43,7 +45,7 @@ For each language, in order:
 3. It starts the server (`src/server/live-view.js`) on port 47881 through `demo-server.js`. This wrapper changes the computer name to `DEMO-PC`, the account name to `demo` and the network address to `192.0.2.20`. It also points `AGENTCHAT_PROJECTS_SEED` at a file that does not exist, so this PC's `projects.local.json`, if any, never reaches the demo server's registry. The server gets only the environment variables it needs, with its home folder moved to `W:\_demo\home` (so this PC's Claude and Codex session lists are not read).
 4. `seed()` in `capture.js` makes the demo conversations through the server API: a Claude bug fix, coupon tests and a delegation to Codex; a question sent to three models at once, with notes; a Codex README edit with an automatic review by Claude; an Antigravity dependency check; a failed Codex turn; a pinned conversation; a hidden conversation; a conversation in a folder that is not a registered project (`W:\shop-docs`, with a long command output and a note left in another conversation); pinned instructions, schedules, a team and a project group.
    `demo-cli.js` (fake claude/codex/agy) plays what the models do from the scenarios in `world.js`. File edits, command output, approval requests, settings changes, delegations and notes all go through the server's real paths.
-5. It drives a headless Edge over the DevTools protocol (CDP) and takes the shots of `shots.js` one by one. Each shot starts from a clean page with the browser storage cleared and goes through its preparation steps once; it is taken in the light theme, then the theme alone is switched to dark and the same state is taken again. If the area to clip moves between the two themes, it warns.
+5. It drives a headless Edge over the DevTools protocol (CDP) and takes the shots of `shots.js` one by one. Each shot starts from a clean page with the browser storage cleared and goes through its preparation steps once; then it is taken in the dark theme. A marked shot is taken in the light theme first, then the theme alone is switched to dark and the same state is taken again; if the area to clip moves between the two themes, it warns.
 6. Shots that need something still at work, such as approval cards or a running card (`live: true`), are taken later, with turns started that wait.
 7. Shots with `server: 'hash'` (hashed-password login) are taken last. Before them, a demo password is stored as a hash (`login-auth.json`) and the server is restarted once.
 8. It writes that language's catalog, stops the server, removes the drive letter and temporary folder, and moves on to the next language.
@@ -65,7 +67,7 @@ Add an entry to `shots.js`. The fields are described in the comment at the top o
 { name: 'chat-something',            // file name (lowercase letters and -)
   title: '무슨 화면', desc: '무엇이 찍혔는지 구체적으로',   // goes into the Korean catalog
   url: '/#c=@fix',                   // @fix = root of a conversation seed() made (fix · rounding · readme · outdated · deploy · csv · old · docs)
-  width: 1366, height: 860,          // page size (each run takes both themes)
+  width: 1366, height: 860,          // page size (taken in dark; add themes: ['light', 'dark'] only for a theme shot)
   prep: [{ click: '#toolsBtn' }, { click: '#usageBtn', wait: 900 }],   // what to click or open
   clip: '#drawer > .panel',          // cut out this element only (none = the whole page)
   marks: [{ sel: '#side', n: 1, ko: '대화 목록' }] }  // numbers, on overview shots only
@@ -86,7 +88,7 @@ Then add the English text under the same name in `shots.en.js`:
 
 With the environment variable `DOCS_SHOTS_DEBUG=1`, it prints the address it opens, the preparation steps, the clip area and the `eval` results for each shot.
 
-Open the pictures yourself, in both languages and both themes, and check that the text is readable, nothing overlaps or is cut off, and the numbers sit in the right places.
+Open the pictures yourself, in both languages (and both themes for marked shots), and check that the text is readable, nothing overlaps or is cut off, and the numbers sit in the right places.
 
 ## Pitfalls
 
@@ -99,16 +101,17 @@ Open the pictures yourself, in both languages and both themes, and check that th
 
 ## Putting pictures into the docs
 
-In the docs, a picture goes in as a light and dark pair block, using the pictures of the document's language. Blocks are made with the tool, not by hand.
+In the docs, a picture goes in as a block with the dark picture of the document's language, at its own size: a picture narrower than the page keeps its pixel width, a wider one takes the full width. Only a shot marked `themes: ['light', 'dark']` goes in as a light and dark pair block; mark only the shots used where the docs explain the theme itself. Blocks are made with the tool, not by hand.
 
 ```
-node scripts/docs/embed.js               turn old picture lines into light/dark blocks and add the language switch line
-node scripts/docs/embed.js --relayout    recompute block layouts after picture widths changed
+node scripts/docs/embed.js               turn old picture lines into blocks (dark, or a pair for marked shots), switch blocks
+                                         whose shot's mark changed, add the language switch line
+node scripts/docs/embed.js --relayout    recompute block widths and layouts after picture widths changed
 npm run docs:check                       check the structure, links and pictures of both editions
 ```
 
-- Write one line `![description](../images/<name>.png)` in a Korean doc and run `embed.js`: it becomes a block of `images/ko/light` and `images/ko/dark`. An English doc gets an `images/en/` block the same way.
-- When you add or change a picture, put it into the Korean and the English doc in the same order. `npm run docs:check` reports an error if the picture order differs or any of the four pictures (two languages × two themes) is missing.
+- Write one line `![description](../images/<name>.png)` in a Korean doc and run `embed.js`: it becomes a block of `images/ko/dark` (of `images/ko/light` and `images/ko/dark` for a marked shot). An English doc gets an `images/en/` block the same way.
+- When you add or change a picture, put it into the Korean and the English doc in the same order. `npm run docs:check` reports an error if the picture order differs, a picture is missing (the dark one in both languages, and the light one too for a marked shot), a block is of the wrong kind for its shot's mark, or a PNG under `docs/images` is used by no doc and no catalog.
 - When you edit this guide, edit the Korean (`README.ko.md`) and the English (`README.md`) edition together and record them with `npm run docs:stamp`.
 
 ## Files

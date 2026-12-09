@@ -41,15 +41,13 @@
 - 대화를 고른 상태에서 열면 패널 맨 위에 「선택한 대화」가 나옵니다(3장).
 
 <p align="center">
-  <img src="../images/ko/light/chat-menu-tools.png" alt="「도구 ▾」 메뉴 (라이트)" width="29%">
-  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴 (다크)" width="29%">
+  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴" width="248">
 </p>
 
 *「🗂 프로젝트」는 패널 항목 가운데 네 번째입니다.*
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-projects-all.png" alt="대화를 고르지 않고 연 🗂 프로젝트 패널: 안내 글, 프로젝트 목록과 폴더 줄, 「새 프로젝트」 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-projects-all.png" alt="대화를 고르지 않고 연 🗂 프로젝트 패널: 안내 글, 프로젝트 목록과 폴더 줄, 「새 프로젝트」 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-projects-all.png" alt="대화를 고르지 않고 연 🗂 프로젝트 패널: 안내 글, 프로젝트 목록과 폴더 줄, 「새 프로젝트」" width="464">
 </p>
 
 ### 2.2 패널의 각 부분
@@ -99,15 +97,13 @@
 지정하면 그 대화의 지난 턴 기록에 붙은 프로젝트도 모두 새 프로젝트로 바뀝니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 연 모습 (라이트)"><br>
-  <img src="../images/ko/dark/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 연 모습 (다크)">
+  <img src="../images/ko/dark/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 연 모습" width="100%">
 </p>
 
 *아래쪽의 「🗂 프로젝트: … (폴더 기준)」 항목이 이 대화의 프로젝트 패널을 엽니다.*
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-projects.png" alt="대화를 고른 채 연 🗂 프로젝트 패널 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-projects.png" alt="대화를 고른 채 연 🗂 프로젝트 패널 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-projects.png" alt="대화를 고른 채 연 🗂 프로젝트 패널" width="464">
 </p>
 
 *맨 위 「선택한 대화」 상자에 「프로젝트」 고르기 칸과 「지정」 단추가 있습니다.*
@@ -141,8 +137,7 @@
 - 프로젝트를 고르지 않았으면 「위에서 프로젝트를 고르면 그 프로젝트의 새 폴더를 만들 수 있습니다.」가 나옵니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-new-project.png" alt="새 대화에서 「🗂 … ▾」로 다른 프로젝트를 고른 뒤 폴더 줄 아래에 뜬 경고 (라이트)"><br>
-  <img src="../images/ko/dark/chat-new-project.png" alt="새 대화에서 「🗂 … ▾」로 다른 프로젝트를 고른 뒤 폴더 줄 아래에 뜬 경고 (다크)">
+  <img src="../images/ko/dark/chat-new-project.png" alt="새 대화에서 「🗂 … ▾」로 다른 프로젝트를 고른 뒤 폴더 줄 아래에 뜬 경고" width="100%">
 </p>
 
 *폴더 줄의 「🗂 관리자 도구 ▾」가 고른 프로젝트입니다. 그 아래에 「⚠ 이 폴더는 다른 프로젝트(…)의 대화 n개도 씁니다…」 경고와 「새 폴더 만들기」 단추가 나왔습니다. 열린 메뉴는 그림에 없습니다.*
@@ -159,8 +154,7 @@
 4. 확인하면 단추가 「✓ 등록 완료 (로컬 전용)」으로 바뀌고 「프로젝트로 등록했습니다. (GitHub 자동 푸시 꺼짐)」이 나옵니다. 이름은 폴더 이름이 됩니다.
 
 <p align="center">
-  <img src="../images/ko/light/versions-register.png" alt="등록하지 않은 폴더의 버전 상세 띠와 「＋ 이 폴더 프로젝트 등록 (로컬 전용)」 단추 (라이트)"><br>
-  <img src="../images/ko/dark/versions-register.png" alt="등록하지 않은 폴더의 버전 상세 띠와 「＋ 이 폴더 프로젝트 등록 (로컬 전용)」 단추 (다크)">
+  <img src="../images/ko/dark/versions-register.png" alt="등록하지 않은 폴더의 버전 상세 띠와 「＋ 이 폴더 프로젝트 등록 (로컬 전용)」 단추" width="100%">
 </p>
 
 *누르면 뜨는 확인 창은 브라우저 기본 창이라 그림에 없습니다.*
@@ -180,8 +174,7 @@
 자동 푸시는 이 목록의 「켜기」로 켭니다(7.1절).
 
 <p align="center">
-  <img src="../images/ko/light/cluster-projects.png" alt="/cluster의 「실제 프로젝트 등록」 칸: 입력칸, 「프로젝트 등록·갱신」, 등록 목록 (라이트)"><br>
-  <img src="../images/ko/dark/cluster-projects.png" alt="/cluster의 「실제 프로젝트 등록」 칸: 입력칸, 「프로젝트 등록·갱신」, 등록 목록 (다크)">
+  <img src="../images/ko/dark/cluster-projects.png" alt="/cluster의 「실제 프로젝트 등록」 칸: 입력칸, 「프로젝트 등록·갱신」, 등록 목록" width="100%">
 </p>
 
 ### 5.2 등록하면 달라지는 것
@@ -229,8 +222,7 @@
 - 같은 줄 아래 「공개 저장소에도 푸시」(7.7절)와, 허용했을 때만 나오는 공개 금지어 칸과 「금지어 저장」(7.8절), 「마지막 자동 푸시」 결과(7.9절)가 있습니다. 「공개 저장소에도 푸시」를 허용할 때도 확인 창이 뜹니다.
 
 <p align="center">
-  <img src="../images/ko/light/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공 (라이트)"><br>
-  <img src="../images/ko/dark/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공 (다크)">
+  <img src="../images/ko/dark/cluster-project-autopush.png" alt="/cluster 등록 목록의 프로젝트 줄: 자동 푸시 켜짐, 공개 저장소에도 푸시 허용, 금지어 칸, 마지막 자동 푸시 성공" width="100%">
 </p>
 
 *시연 프로젝트 shop-cart의 줄입니다. 「켜기」·「허용」을 누를 때 뜨는 확인 창은 브라우저 기본 창이라 그림에 없습니다.*
@@ -352,8 +344,7 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
   - 그 프로젝트의 공개 금지어(대소문자 무시). 패턴으로 알 수 없는 것을 `/cluster`의 금지어 칸에 쉼표로 적어 둡니다. 예: 집 도메인 이름, 메일 아이디, PC 이름.
 
 <p align="center">
-  <img src="../images/ko/light/cluster-project-autopush-blocked.png" alt="공개 푸시 검사에 막힌 자동 푸시: 「마지막 자동 푸시: 실패」 뒤에 걸린 금지어 두 개 (라이트)"><br>
-  <img src="../images/ko/dark/cluster-project-autopush-blocked.png" alt="공개 푸시 검사에 막힌 자동 푸시: 「마지막 자동 푸시: 실패」 뒤에 걸린 금지어 두 개 (다크)">
+  <img src="../images/ko/dark/cluster-project-autopush-blocked.png" alt="공개 푸시 검사에 막힌 자동 푸시: 「마지막 자동 푸시: 실패」 뒤에 걸린 금지어 두 개" width="100%">
 </p>
 
 *`/cluster`의 프로젝트 줄입니다. 「마지막 자동 푸시: 실패 · 시각 · 푸시 차단: …」 뒤에 걸린 항목(종류 "값" @ 파일 (커밋))이 최대 5개 나옵니다. 여기서는 금지어 두 개가 걸렸습니다.*
@@ -372,8 +363,7 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
 - 이미 섞인 메모리 파일을 나눠 주는 기능은 없습니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-projects-clash.png" alt="프로젝트 패널 위쪽의 「⚠ Claude 메모리 폴더가 겹칩니다」 경고(시연 폴더) (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-projects-clash.png" alt="프로젝트 패널 위쪽의 「⚠ Claude 메모리 폴더가 겹칩니다」 경고(시연 폴더) (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-projects-clash.png" alt="프로젝트 패널 위쪽의 「⚠ Claude 메모리 폴더가 겹칩니다」 경고(시연 폴더)" width="470">
 </p>
 
 ## 9. 서버가 처음 뜰 때 한 번 도는 기록 정정

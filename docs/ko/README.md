@@ -4,7 +4,7 @@
 
 > 기준: 2026-12-09 · 1.1.0
 
-ACC Studio의 상세 문서 18개입니다. 같은 내용과 구조의 영어판은 [영어판 상세 문서](../en/README.md)에 같은 파일 이름으로 있습니다. 저장소 맨 위 README로 돌아가려면 [한국어 README](../../README.ko.md) 또는 [English README](../../README.md)를 여세요. 문서에 들어간 화면 그림의 목록은 [그림 목록](../images/ko/catalog.md)에 있습니다(그림마다 라이트·다크 한 쌍).
+ACC Studio의 상세 문서 18개입니다. 같은 내용과 구조의 영어판은 [영어판 상세 문서](../en/README.md)에 같은 파일 이름으로 있습니다. 저장소 맨 위 README로 돌아가려면 [한국어 README](../../README.ko.md) 또는 [English README](../../README.md)를 여세요. 문서에 들어간 화면 그림의 목록은 [그림 목록](../images/ko/catalog.md)에 있습니다(그림은 다크 테마이고, 테마를 설명하는 곳에 쓰는 몇 장만 라이트도 있음).
 
 ## 처음이라면 이 순서로 읽으세요
 

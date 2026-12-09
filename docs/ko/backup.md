@@ -59,8 +59,7 @@ ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 
 - **이 PC에서 연 창**(`http://127.0.0.1:<포트>` 또는 `http://localhost:<포트>`)에서만 보고 바꿀 수 있습니다. 다른 기기나 외부 주소로 연 창에서는 화면은 열리지만 모든 단추가 「이 설정은 이 PC에서 연 창(http://localhost:<서버 포트>)에서만 보고 바꿀 수 있습니다. …」를 띄웁니다. 안내문의 포트는 지금 서버가 듣는 포트입니다. NAS Docker 코디네이터 모드에서 원격 허용과 로그인이 된 경우는 예외입니다([cluster.md](cluster.md)).
 
 <p align="center">
-  <img src="../images/ko/light/backup-overview.png" alt="자동 백업 화면: 맨 위 세 단추, 상태 상자, 접힌 「설정 바꾸기」 (라이트)"><br>
-  <img src="../images/ko/dark/backup-overview.png" alt="자동 백업 화면: 맨 위 세 단추, 상태 상자, 접힌 「설정 바꾸기」 (다크)">
+  <img src="../images/ko/dark/backup-overview.png" alt="자동 백업 화면: 맨 위 세 단추, 상태 상자, 접힌 「설정 바꾸기」" width="100%">
 </p>
 
 *번호 설명은 [화면 안내](screens.md#자동-백업)의 해당 절에 있습니다.*
@@ -120,20 +119,17 @@ ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 
 설정은 `<데이터 폴더>/handoff/state/backup-settings.json`(비밀값 없음)과 암호 금고(비밀값)에 저장됩니다.
 
 <p align="center">
-  <img src="../images/ko/light/backup-settings.png" alt="「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 칸과 「설정 저장」 「자동 백업 끄기」 (라이트)"><br>
-  <img src="../images/ko/dark/backup-settings.png" alt="「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 칸과 「설정 저장」 「자동 백업 끄기」 (다크)">
+  <img src="../images/ko/dark/backup-settings.png" alt="「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 칸과 「설정 저장」 「자동 백업 끄기」" width="761">
 </p>
 
 <p align="center">
-  <img src="../images/ko/light/backup-run-done.png" alt="「지금 즉시 백업+검증」을 누른 뒤의 상태 상자 (라이트)"><br>
-  <img src="../images/ko/dark/backup-run-done.png" alt="「지금 즉시 백업+검증」을 누른 뒤의 상태 상자 (다크)">
+  <img src="../images/ko/dark/backup-run-done.png" alt="「지금 즉시 백업+검증」을 누른 뒤의 상태 상자" width="765">
 </p>
 
 *맨 위 두 줄이 이번 백업과 복원 검사의 결과(위치별)이고, 그 아래는 평소 상태입니다.*
 
 <p align="center">
-  <img src="../images/ko/light/backup-remote.png" alt="다른 기기에서 연 /backup 화면에서 단추를 누른 모습 (라이트)"><br>
-  <img src="../images/ko/dark/backup-remote.png" alt="다른 기기에서 연 /backup 화면에서 단추를 누른 모습 (다크)">
+  <img src="../images/ko/dark/backup-remote.png" alt="다른 기기에서 연 /backup 화면에서 단추를 누른 모습" width="100%">
 </p>
 
 *맨 위에 「이 설정은 이 PC에서 연 창(…)에서만 보고 바꿀 수 있습니다.」 안내가 뜨고 상태 상자는 비어 있습니다.*

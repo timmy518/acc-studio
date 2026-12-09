@@ -47,15 +47,13 @@ This document collects every setting you can change on screen, grouped by where 
 Press the **⚙** button at the right end of the top bar and the **⚙ Settings** panel opens in the drawer on the right. A changed value is saved right away, and **Saved** shows briefly at the top of the panel. As the panel's note says, only the **This device** group is saved in this browser; everything else is saved on the server.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-settings.png" alt="⚙ Settings panel: the groups from 🌐 Language down to This device (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings panel: the groups from 🌐 Language down to This device (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings panel: the groups from 🌐 Language down to This device" width="464">
 </p>
 
 ### 1-0. Language
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-settings-lang.png" alt="The 🌐 Language row at the top of ⚙: Auto, 한국어, English (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="The 🌐 Language row at the top of ⚙: Auto, 한국어, English (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="The 🌐 Language row at the top of ⚙: Auto, 한국어, English" width="448">
 </p>
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
@@ -130,8 +128,7 @@ While working, a model asks other models questions and, at its own judgement, ha
 Sets the order in which you and the model that did the work are written in a commit. It is a per-user value, and the choice applies the same way whichever model you use, and whether the commit is an auto-push or one the model made itself. The full rules are in section 7.6 of [projects.md](projects.md).
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-settings-commit.png" alt="The Commit credit group in ⚙: Author, Credit the model as co-author, Commit owner (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="The Commit credit group in ⚙: Author, Credit the model as co-author, Commit owner (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="The Commit credit group in ⚙: Author, Credit the model as co-author, Commit owner" width="448">
 </p>
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
@@ -154,13 +151,17 @@ Sets the order in which you and the model that did the work are written in a com
 - The first time you turn notifications on, the browser asks for notification permission. If you deny it, only the sound plays.
 - The theme is shared by the chat window and the work history (/versions), backup (/backup) and cluster (/cluster) screens. The **Theme** selector in the top bar of the other screens changes the same value.
 
+<p align="center">
+  <img src="../images/en/light/chat-mobile.png" alt="Chat window at phone width (light)" width="45%">
+  <img src="../images/en/dark/chat-mobile.png" alt="Chat window at phone width (dark)" width="45%">
+</p>
+
 ## 2. Composer: what you choose for each send
 
 The choices around the input box at the bottom of the screen apply only to that request. Most of them are not saved on the server. What this browser remembers is listed separately in section 9.
 
 <p align="center">
-  <img src="../images/en/light/chat-composer.png" alt="Composer: receiving model buttons, model, effort, permission, Options ▾, 📁 working folder, Continue, 📌 Instructions (light)"><br>
-  <img src="../images/en/dark/chat-composer.png" alt="Composer: receiving model buttons, model, effort, permission, Options ▾, 📁 working folder, Continue, 📌 Instructions (dark)">
+  <img src="../images/en/dark/chat-composer.png" alt="Composer: receiving model buttons, model, effort, permission, Options ▾, 📁 working folder, Continue, 📌 Instructions" width="100%">
 </p>
 
 *On a wide screen every box is spread out. How it looks on a phone-width screen when expanded with **Permission · folder ▾** is in the [screen guide](screens.md#phone-width-and-the-dark-theme).*
@@ -222,8 +223,7 @@ Press the **📌 Instructions** button at the bottom of the composer and the **�
 When you pick a conversation in the list on the left, that conversation's banner appears above the record. The banner has the conversation name, the **🔍 Auto review** selector and **✕ Show all**; the other items are inside **Conversation ▾**. On a narrow screen such as a phone, **🔍 Auto review** also moves into the menu. All the values below are saved on the server separately for each conversation.
 
 <p align="center">
-  <img src="../images/en/light/chat-banner-menu.png" alt="Conversation ▾ expanded (light)"><br>
-  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ expanded (dark)">
+  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ expanded" width="100%">
 </p>
 
 ### 4-1. Name, pin, hide
@@ -299,8 +299,7 @@ Press **Conversation ▾** → **📸 Snapshots**, or **Options ▾** → **📸
 The **Tools ▾** menu at the right of the top bar has links to three screens (**Work history · changes per turn**, **Multi-device cluster · NAS · projects**, **Automatic backup · secret vault**) and six panels (📊 Usage, ⏰ Schedules, 🤝 Teams, 🗂 Projects, 🛡 Codex approvals, 🔑 Access). **🔑 Access** appears only when its conditions are met (section 5-6). The agent settings tool cannot change the values in these panels (with one exception: **When Codex asks for approval** in the Codex approvals panel).
 
 <p align="center">
-  <img src="../images/en/light/chat-menu-tools.png" alt="Tools ▾ menu: three screen links and the panel items (light)" width="29%">
-  <img src="../images/en/dark/chat-menu-tools.png" alt="Tools ▾ menu: three screen links and the panel items (dark)" width="29%">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="Tools ▾ menu: three screen links and the panel items" width="248">
 </p>
 
 ### 5-1. 📊 Usage
@@ -409,8 +408,7 @@ Open it with **Tools ▾** → **Work history · changes per turn**. The search 
 Open it with **Tools ▾** → **Automatic backup · secret vault**. This screen can be viewed and changed only in a window opened on this PC (localhost). In the NAS Docker launch (`CLUSTER_ROLE=nas-coordinator`), a signed-in remote window can do it too. Expand **Change settings**, edit the values and press **Save settings** to save them. How it works and how to restore are in [backup.md](backup.md).
 
 <p align="center">
-  <img src="../images/en/light/backup-settings.png" alt="Change settings expanded on /backup: This PC, extra location, retention rules, encryption (light)"><br>
-  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded on /backup: This PC, extra location, retention rules, encryption (dark)">
+  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded on /backup: This PC, extra location, retention rules, encryption" width="761">
 </p>
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |

@@ -80,8 +80,7 @@
 - 그래서 `npm start`를 인수 없이 띄웠거나 해시 방식으로 쓰면 화면에서 다시 시작할 수 없습니다. 이때는 터미널에서 서버를 끄고 다시 띄웁니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-access.png" alt="이 PC 창의 「🔑 접속」 패널(비밀번호 파일 방식, 프록시 모드로 띄운 서버) (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-access.png" alt="이 PC 창의 「🔑 접속」 패널(비밀번호 파일 방식, 프록시 모드로 띄운 서버) (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-access.png" alt="이 PC 창의 「🔑 접속」 패널(비밀번호 파일 방식, 프록시 모드로 띄운 서버)" width="464">
 </p>
 
 *비밀번호, 로그인된 기기 수, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「서버 다시 시작」이 보입니다. `--lan`으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.*

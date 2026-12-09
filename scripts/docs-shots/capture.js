@@ -1,15 +1,18 @@
 'use strict';
-// Makes the screenshots of the documentation and their tables from scratch, in Korean and English and in the light and the dark
-// theme: docs/images/<lang>/<theme>/<name>.png and docs/images/<lang>/catalog.md. For each language: a demo server with fake CLIs
-// in a temporary folder on port 47881, in that language, with demo conversations and records written in it; a headless Edge driven
-// over CDP takes every shot twice (light, then dark, without preparing the page again); then everything is stopped. No model is
-// called and nothing of this PC's own records is read.
-//   node scripts/docs-shots/capture.js                 every shot, both languages, both themes
+// Makes the screenshots of the documentation and their tables from scratch, in Korean and English: docs/images/<lang>/<theme>/
+// <name>.png and docs/images/<lang>/catalog.md. Every shot is taken in the dark theme; the shots marked themes: ['light', 'dark']
+// in shots.js (the ones used where the docs explain the theme) are taken in light too. For each language: a demo server with fake
+// CLIs in a temporary folder on port 47881, in that language, with demo conversations and records written in it; a headless Edge
+// driven over CDP takes every shot (a marked one twice, light then dark, without preparing the page again); then everything is
+// stopped. No model is called and nothing of this PC's own records is read.
+//   node scripts/docs-shots/capture.js                 every shot, both languages (dark; light too for marked shots)
 //   node scripts/docs-shots/capture.js --lang en       one language (ko | en | all, default all)
 //   node scripts/docs-shots/capture.js --only a,b      only these shots (names from shots.js; a trailing * matches a prefix)
 //   node scripts/docs-shots/capture.js --keep          leave the demo server running at the end (the last language's; Ctrl+C stops it)
 //   node scripts/docs-shots/capture.js --reuse --only a  shoot again on a server left by --keep (its language), without seeding
 //   node scripts/docs-shots/capture.js --catalog-only  rewrite the catalogs only (after editing shots.js or shots.en.js)
+//   node scripts/docs-shots/capture.js --both-themes --only a  take these shots in light and dark whatever their marking (ad hoc:
+//                                                      a light picture of an unmarked shot is unused, and docs:check reports it)
 // See README.md beside this file.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http');
 const { spawn, spawnSync } = require('node:child_process');
@@ -17,6 +20,7 @@ const { world } = require('./world');
 const { launch } = require('./cdp');
 const forLang = require('./ui');
 const shotList = require('./shots');
+const { shotThemes } = require('../docs/lib');
 
 const PORT = 47881;
 const REPO = path.resolve(__dirname, '..', '..');
@@ -29,6 +33,9 @@ const opt = n => { const i = argv.indexOf(n); return i >= 0 ? (argv[i + 1] || ''
 const ONLY = (opt('--only') || '').split(',').map(s => s.trim()).filter(Boolean);
 const KEEP = argv.includes('--keep');
 const REUSE = argv.includes('--reuse');
+const BOTH = argv.includes('--both-themes');
+// the themes a shot is taken in: dark, and light first when the shot is marked (or --both-themes)
+const themesOf = shot => (BOTH ? THEMES.slice() : shotThemes(shot));
 const LANG_ARG = opt('--lang');
 const LANGS = (() => {
   const v = String(LANG_ARG || 'all').toLowerCase();
@@ -372,7 +379,8 @@ async function shoot(page, st, shot) {
     for (const [k, v] of Object.entries(shot.intercept)) shot.answers[k] = typeof v === 'function' ? await v({ getJ }) : v;
     await page.send('Fetch.enable',{ patterns: Object.keys(shot.intercept).map(u => ({ urlPattern: '*' + u + '*' })) });
   } else await page.send('Fetch.disable');
-  await page.view(shot.width || 1366, shot.height || 860, THEMES[0]);
+  const themes = themesOf(shot);
+  await page.view(shot.width || 1366, shot.height || 860, themes[0]);
   // every shot starts from a clean page: what an earlier shot chose (model, theme, open panel) is kept in localStorage
   await page.go(BASE + '/api/meta');
   await page.evaluate(`try { localStorage.clear(); sessionStorage.clear(); ${shot.storage ? Object.entries(shot.storage).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') : ''} } catch (e) {}`);
@@ -391,8 +399,8 @@ async function shoot(page, st, shot) {
   await sleep(250);
   const sizes = [];
   let first = null;
-  for (const theme of THEMES) {
-    if (theme !== THEMES[0]) { await page.theme(theme); await sleep(400); }
+  for (const theme of themes) {
+    if (theme !== themes[0]) { await page.theme(theme); await sleep(400); }
     const clip = await clipOf(page, shot);
     if (shot.clip && !clip) throw Error(`clip element not found or outside the page (${theme}): ` + JSON.stringify(shot.clip));
     dbg('clip', theme, JSON.stringify(clip));
@@ -403,7 +411,12 @@ async function shoot(page, st, shot) {
     sizes.push(`${theme} ${Math.round(size / 1024)} KB${size > 400 * 1024 ? ' (over 400 KB)' : ''}`);
   }
   log(`  ${LANG}/${shot.name}.png  ${sizes.join(' · ')}`);
-  await page.theme(THEMES[0]);
+  // a picture in a theme this shot is no longer taken in (its mark was taken away) goes
+  for (const t of THEMES.filter(t => !themes.includes(t))) {
+    const f = path.join(outDir(LANG, t), shot.name + '.png');
+    if (fs.existsSync(f)) { fs.unlinkSync(f); log(`  removed ${LANG}/${t}/${shot.name}.png (this shot is not taken in ${t})`); }
+  }
+  await page.theme(themes[0]);
   await page.evaluate(`document.getElementById('__docmarks')?.remove()`).catch(() => {});
   if (shot.after) await runPrep(page, shot.after);
 }
@@ -430,7 +443,7 @@ function writeCatalog(lang) {
     head: ['# Screenshots (docs/images/en)', '',
       '> `node scripts/docs-shots/capture.js` makes this table and the pictures together. Do not edit it by hand: edit `scripts/docs-shots/shots.js` (the shots) and `scripts/docs-shots/shots.en.js` (the English words).',
       '> Every picture was taken on a demo server driven by fake CLIs (an invented project `W:\\shop-cart`, computer name `DEMO-PC`), with the window in English. No real model was called and no real records were used.',
-      '> Each picture comes in a light and a dark version (`light/<name>.png`, `dark/<name>.png`).',
+      '> Pictures are taken in the dark theme (`dark/<name>.png`). Only the pictures used where the docs explain the theme are also taken in the light theme (`light/<name>.png`).',
       '> "How it was made": **Real** = what the demo server drew · **Staged** = shown through the demo server\'s real path, but the situation itself was set up · **Intercepted** = part of what the page received was replaced.', '',
       '| File | Screen · state | Numbers | How it was made |', '|---|---|---|---|'],
     light: 'light', dark: 'dark', none: '(no numbers)', real: 'Real', icpt: 'Intercepted: '
@@ -438,7 +451,7 @@ function writeCatalog(lang) {
     head: ['# 그림 목록 (docs/images/ko)', '',
       '> `node scripts/docs-shots/capture.js`가 이 표와 그림을 함께 다시 만듭니다. 손으로 고치지 말고 `scripts/docs-shots/shots.js`를 고치세요.',
       '> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트 `W:\\shop-cart`, 컴퓨터 이름 `DEMO-PC`, 화면 언어 한국어). 실제 모델 호출이나 실제 기록은 없습니다.',
-      '> 그림마다 밝은 테마와 어두운 테마 두 장이 있습니다(`light/<이름>.png`, `dark/<이름>.png`).',
+      '> 그림은 어두운 테마로 찍었습니다(`dark/<이름>.png`). 문서에서 테마를 설명하는 곳에 쓰는 그림만 밝은 테마로도 찍었습니다(`light/<이름>.png`).',
       '> 「만든 방법」 칸: **실제** = 시연 서버가 실제로 그린 화면 · **재현** = 시연 서버의 실제 경로로 띄웠지만 그 상황 자체는 흉내 낸 것 · **가로채기** = 페이지가 받는 응답 일부를 바꿔 채운 것.', '',
       '| 파일 | 화면 · 상태 | 번호별 설명 | 만든 방법 |', '|---|---|---|---|'],
     light: '밝게', dark: '어둡게', none: '(번호 없음)', real: '실제', icpt: '가로채기: '
@@ -452,7 +465,7 @@ function writeCatalog(lang) {
       return `**${m.n}** ${t}`;
     }).join('<br>') || K.none;
     const how = s.how ? pick(s, 'how', s.how) : (en && en[s.name] && en[s.name].how) || (s.intercept ? K.icpt + Object.keys(s.intercept).join(', ') : K.real);
-    const files = `**${s.name}**<br>[${K.light}](light/${s.name}.png) · [${K.dark}](dark/${s.name}.png)`;
+    const files = `**${s.name}**<br>${shotThemes(s).map(t => `[${K[t]}](${t}/${s.name}.png)`).join(' · ')}`;
     lines.push(`| ${files} | **${esc(pick(s, 'title', s.title))}** · ${s.width || 1366}px<br>${esc(pick(s, 'desc', s.desc))} | ${marks} | ${esc(how)} |`);
   }
   fs.mkdirSync(path.join(IMAGES, lang), { recursive: true });
@@ -548,7 +561,7 @@ async function main() {
       if (i < LANGS.length - 1) { cleanup(); for (let k = 0; k < 40 && await portBusy(); k++) await sleep(250); }
     }
   }
-  for (const r of results) log(`done ${r.lang}: ${r.n - r.failed.length}/${r.n} shots × ${THEMES.length} themes${r.failed.length ? ' · failed: ' + r.failed.join(', ') : ''}`);
+  for (const r of results) log(`done ${r.lang}: ${r.n - r.failed.length}/${r.n} shots (${BOTH ? 'light and dark' : 'dark, light too for marked shots'})${r.failed.length ? ' · failed: ' + r.failed.join(', ') : ''}`);
   log(`all done in ${Math.round((Date.now() - t0) / 1000)} s`);
   if (results.some(r => r.failed.length)) process.exitCode = 2;
   if (KEEP && !REUSE) { log(`--keep: the ${LANG} demo server stays at ${BASE} (Ctrl+C stops it and removes the demo drive)`); await new Promise(() => {}); }

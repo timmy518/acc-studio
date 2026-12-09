@@ -47,15 +47,13 @@
 머리글 오른쪽 끝의 「⚙」 단추를 누르면 오른쪽 서랍에 「⚙ 설정」 패널이 열립니다. 값을 바꾸면 바로 저장되고, 패널 위쪽에 잠깐 「저장됨」이 보입니다. 패널 안내문대로 「이 기기」 묶음만 이 브라우저에 저장되고, 나머지는 서버에 저장됩니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-settings.png" alt="⚙ 설정 패널: 「🌐 화면 언어」부터 「이 기기」까지의 묶음 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-settings.png" alt="⚙ 설정 패널: 「🌐 화면 언어」부터 「이 기기」까지의 묶음 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-settings.png" alt="⚙ 설정 패널: 「🌐 화면 언어」부터 「이 기기」까지의 묶음" width="464">
 </p>
 
 ### 1-0. 화면 언어
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-settings-lang.png" alt="⚙ 맨 위 「🌐 화면 언어 · Language」 줄: 자동 · Auto, 한국어, English (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-settings-lang.png" alt="⚙ 맨 위 「🌐 화면 언어 · Language」 줄: 자동 · Auto, 한국어, English (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-settings-lang.png" alt="⚙ 맨 위 「🌐 화면 언어 · Language」 줄: 자동 · Auto, 한국어, English" width="448">
 </p>
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |
@@ -130,8 +128,7 @@
 커밋에 사용자와 그 일을 한 모델을 어떤 순서로 적을지 정합니다. 사용자마다 정하는 값이고, 고른 값은 어느 모델을 쓰든, 자동 푸시든 모델이 직접 만든 커밋이든 똑같이 적용됩니다. 규칙 전체는 [projects.md](projects.md) 7.6절에 있습니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-settings-commit.png" alt="⚙ 「커밋 표기」 묶음: 작성자, 모델을 공동 작성자로 적기, 커밋 주인 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-settings-commit.png" alt="⚙ 「커밋 표기」 묶음: 작성자, 모델을 공동 작성자로 적기, 커밋 주인 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-settings-commit.png" alt="⚙ 「커밋 표기」 묶음: 작성자, 모델을 공동 작성자로 적기, 커밋 주인" width="448">
 </p>
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |
@@ -154,13 +151,17 @@
 - 알림을 처음 켜면 브라우저가 알림 권한을 묻습니다. 권한을 거부하면 소리만 납니다.
 - 화면 테마는 대화창, 작업 기록(/versions), 백업(/backup), 클러스터(/cluster) 화면이 같은 값을 씁니다. 다른 화면의 머리글에 있는 「테마」 선택도 같은 값을 바꿉니다.
 
+<p align="center">
+  <img src="../images/ko/light/chat-mobile.png" alt="휴대폰 폭 대화창 (라이트)" width="45%">
+  <img src="../images/ko/dark/chat-mobile.png" alt="휴대폰 폭 대화창 (다크)" width="45%">
+</p>
+
 ## 2. 입력줄: 보낼 때마다 고르는 것
 
 화면 아래쪽 입력칸 주변의 선택은 그 요청에만 쓰입니다. 대부분은 서버에 저장되지 않습니다. 이 브라우저가 기억하는 것은 9장에 따로 적었습니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-composer.png" alt="입력줄: 받는 모델 단추, 모델, 강도, 권한, 옵션 ▾, 📁 작업 폴더, 이어서, 📌 지시문 (라이트)"><br>
-  <img src="../images/ko/dark/chat-composer.png" alt="입력줄: 받는 모델 단추, 모델, 강도, 권한, 옵션 ▾, 📁 작업 폴더, 이어서, 📌 지시문 (다크)">
+  <img src="../images/ko/dark/chat-composer.png" alt="입력줄: 받는 모델 단추, 모델, 강도, 권한, 옵션 ▾, 📁 작업 폴더, 이어서, 📌 지시문" width="100%">
 </p>
 
 *넓은 화면에서는 모든 칸이 펼쳐져 있습니다. 휴대폰 폭에서 「권한·폴더 ▾」로 펼친 모습은 [화면 안내](screens.md#휴대폰-폭과-어두운-테마)에 있습니다.*
@@ -222,8 +223,7 @@
 왼쪽 목록에서 대화를 고르면 기록 위에 그 대화의 머리줄이 나타납니다. 머리줄에는 대화 이름, 「🔍 자동 검토」 선택, 「✕ 전체 보기」가 있고, 나머지 항목은 「대화 메뉴 ▾」 안에 들어 있습니다. 휴대폰처럼 좁은 화면에서는 「🔍 자동 검토」도 메뉴 안으로 들어갑니다. 아래 값은 모두 대화마다 따로 서버에 저장됩니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 펼친 모습 (라이트)"><br>
-  <img src="../images/ko/dark/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 펼친 모습 (다크)">
+  <img src="../images/ko/dark/chat-banner-menu.png" alt="「대화 메뉴 ▾」를 펼친 모습" width="100%">
 </p>
 
 ### 4-1. 이름·고정·숨기기
@@ -299,8 +299,7 @@
 머리글 오른쪽의 「도구 ▾」 메뉴에는 세 화면으로 가는 링크(「작업 기록 · 턴별 변경 이력」, 「다기기 클러스터 · NAS · 프로젝트」, 「자동 백업 · 암호 금고」)와 여섯 패널(📊 사용량, ⏰ 예약, 🤝 팀, 🗂 프로젝트, 🛡 Codex 승인, 🔑 접속)이 있습니다. 「🔑 접속」은 조건이 맞을 때만 보입니다(5-6절). 에이전트 설정 도구는 이 패널들의 값을 바꾸지 못합니다(Codex 승인 패널의 「Codex가 승인을 물을 때」 하나만 예외).
 
 <p align="center">
-  <img src="../images/ko/light/chat-menu-tools.png" alt="「도구 ▾」 메뉴: 화면 링크 세 개와 패널 항목 (라이트)" width="29%">
-  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴: 화면 링크 세 개와 패널 항목 (다크)" width="29%">
+  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴: 화면 링크 세 개와 패널 항목" width="248">
 </p>
 
 ### 5-1. 📊 사용량
@@ -409,8 +408,7 @@
 「도구 ▾」 → 「자동 백업 · 암호 금고」로 엽니다. 이 화면은 이 PC에서 연 창(localhost)에서만 보고 바꿀 수 있습니다. NAS Docker 실행(`CLUSTER_ROLE=nas-coordinator`)에서는 로그인한 원격 창에서도 됩니다. 「설정 바꾸기」를 펼쳐 값을 고친 뒤 「설정 저장」을 눌러야 저장됩니다. 동작과 복원 방법은 [backup.md](backup.md)를 보세요.
 
 <p align="center">
-  <img src="../images/ko/light/backup-settings.png" alt="/backup의 「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 (라이트)"><br>
-  <img src="../images/ko/dark/backup-settings.png" alt="/backup의 「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 (다크)">
+  <img src="../images/ko/dark/backup-settings.png" alt="/backup의 「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화" width="761">
 </p>
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |

@@ -229,8 +229,7 @@ After registering a hook, ask that CLI any question once and see whether `<progr
 ## Sending your first message
 
 <p align="center">
-  <img src="../images/en/light/chat-new.png" alt="Chat window with no conversation selected (after pressing ＋ New conversation) (light)"><br>
-  <img src="../images/en/dark/chat-new.png" alt="Chat window with no conversation selected (after pressing ＋ New conversation) (dark)">
+  <img src="../images/en/dark/chat-new.png" alt="Chat window with no conversation selected (after pressing ＋ New conversation)" width="100%">
 </p>
 
 *The composer at the bottom has the model buttons, the model, effort and permission choices, the 📁 working folder field and **Send**.*

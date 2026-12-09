@@ -42,7 +42,7 @@ npm run check
 ### 문서 규칙
 
 - README나 상세 문서를 고치면 한국어판과 영어판을 함께 고칩니다: `README.ko.md` ↔ `README.md`, `docs/ko/` ↔ `docs/en/`, 그 밖의 `X.ko.md` ↔ `X.md`.
-- 화면이 바뀌면 화면 그림을 한국어 화면과 영어 화면에서 각각 라이트·다크로 다시 찍습니다([scripts/docs-shots/README.ko.md](scripts/docs-shots/README.ko.md)).
+- 화면이 바뀌면 화면 그림을 한국어 화면과 영어 화면에서 각각 다크 테마로 다시 찍습니다. 문서에서 테마를 설명하는 곳에 쓰는 그림만 라이트로도 찍고, 그런 그림은 `scripts/docs-shots/shots.js`에 `themes: ['light', 'dark']`로 표시합니다([scripts/docs-shots/README.ko.md](scripts/docs-shots/README.ko.md)).
 - 마친 뒤 `npm run docs:check`로 두 언어판이 맞는지 보고, `npm run docs:stamp`로 동기화 기록(`docs/i18n-sync.json`)을 갱신합니다.
 
 ### 화면 글자와 영어 사전

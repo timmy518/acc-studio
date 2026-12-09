@@ -41,15 +41,13 @@ The two are connected.
 - If a conversation is selected when you open it, **Selected conversation** appears at the top of the panel (section 3).
 
 <p align="center">
-  <img src="../images/en/light/chat-menu-tools.png" alt="The Tools ▾ menu (light)" width="29%">
-  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu (dark)" width="29%">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="248">
 </p>
 
 *🗂 Projects is the fourth of the panel items.*
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-projects-all.png" alt="The 🗂 Projects panel opened with no conversation selected: help text, project list with folder rows, New project (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-projects-all.png" alt="The 🗂 Projects panel opened with no conversation selected: help text, project list with folder rows, New project (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-projects-all.png" alt="The 🗂 Projects panel opened with no conversation selected: help text, project list with folder rows, New project" width="464">
 </p>
 
 ### 2.2 Parts of the panel
@@ -99,15 +97,13 @@ Every button that changes something asks once more in a confirmation dialog befo
 Once you set it, the project attached to that conversation's past turn records also changes to the new project.
 
 <p align="center">
-  <img src="../images/en/light/chat-banner-menu.png" alt="Conversation ▾ opened (light)"><br>
-  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ opened (dark)">
+  <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ opened" width="100%">
 </p>
 
 *The **🗂 Project: … (by folder)** item near the bottom opens the projects panel for this conversation.*
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-projects.png" alt="The 🗂 Projects panel opened with a conversation selected (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-projects.png" alt="The 🗂 Projects panel opened with a conversation selected (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-projects.png" alt="The 🗂 Projects panel opened with a conversation selected" width="464">
 </p>
 
 *The **Selected conversation** box at the top has the **Project** chooser and the **Set** button.*
@@ -141,8 +137,7 @@ In addition, a new conversation made by forking inherits the original conversati
 - If no project is chosen, you see **Pick a project above to create a new folder for it.**
 
 <p align="center">
-  <img src="../images/en/light/chat-new-project.png" alt="A warning under the folder row after choosing another project with 🗂 … ▾ in a new conversation (light)"><br>
-  <img src="../images/en/dark/chat-new-project.png" alt="A warning under the folder row after choosing another project with 🗂 … ▾ in a new conversation (dark)">
+  <img src="../images/en/dark/chat-new-project.png" alt="A warning under the folder row after choosing another project with 🗂 … ▾ in a new conversation" width="100%">
 </p>
 
 *The **🗂 Admin tools ▾** on the folder row is the chosen project. Below it, the **⚠ n conversations of other projects (…) also use this folder…** warning and the **Create a new folder** button have appeared. The open menu is not in the picture.*
@@ -159,8 +154,7 @@ In addition, a new conversation made by forking inherits the original conversati
 4. Once you confirm, the button changes to **✓ Registered (local only)** and **Registered as a project. (GitHub auto-push off)** appears. The name becomes the folder name.
 
 <p align="center">
-  <img src="../images/en/light/versions-register.png" alt="The version detail strip of an unregistered folder and the ＋ Register this folder as a project (local only) button (light)"><br>
-  <img src="../images/en/dark/versions-register.png" alt="The version detail strip of an unregistered folder and the ＋ Register this folder as a project (local only) button (dark)">
+  <img src="../images/en/dark/versions-register.png" alt="The version detail strip of an unregistered folder and the ＋ Register this folder as a project (local only) button" width="100%">
 </p>
 
 *The confirmation dialog that appears when you press it is a browser dialog, so it is not in the picture.*
@@ -180,8 +174,7 @@ In addition, a new conversation made by forking inherits the original conversati
 You turn auto-push on with **Turn on** in this list (section 7.1).
 
 <p align="center">
-  <img src="../images/en/light/cluster-projects.png" alt="The Register real projects box in /cluster: input boxes, Register or update project, the registered list (light)"><br>
-  <img src="../images/en/dark/cluster-projects.png" alt="The Register real projects box in /cluster: input boxes, Register or update project, the registered list (dark)">
+  <img src="../images/en/dark/cluster-projects.png" alt="The Register real projects box in /cluster: input boxes, Register or update project, the registered list" width="100%">
 </p>
 
 ### 5.2 What changes once registered
@@ -229,8 +222,7 @@ Files changed by another turn that ran at the same time are neither saved nor co
 - Under the same row there are **Push to public repositories too** (section 7.7), the public forbidden words box with **Save forbidden words** that appears only when it is allowed (section 7.8), and the **Last auto-push** result (section 7.9). Allowing **Push to public repositories too** also asks in a confirmation dialog.
 
 <p align="center">
-  <img src="../images/en/light/cluster-project-autopush.png" alt="A project row in the /cluster registered list: auto-push on, push to public repositories allowed, forbidden words box, last auto-push succeeded (light)"><br>
-  <img src="../images/en/dark/cluster-project-autopush.png" alt="A project row in the /cluster registered list: auto-push on, push to public repositories allowed, forbidden words box, last auto-push succeeded (dark)">
+  <img src="../images/en/dark/cluster-project-autopush.png" alt="A project row in the /cluster registered list: auto-push on, push to public repositories allowed, forbidden words box, last auto-push succeeded" width="100%">
 </p>
 
 *The row of the demo project shop-cart. The confirmation dialogs that appear when you press **Turn on** or **Allow** are browser dialogs, so they are not in the picture.*
@@ -354,8 +346,7 @@ node scripts/install-git-hooks.js --repo <repository folder> --owner "Name <e-ma
   - The project's public forbidden words (case-insensitive). Write things a pattern cannot know in the forbidden words box in `/cluster`, separated by commas. For example: your home domain name, your mail ID, your PC name.
 
 <p align="center">
-  <img src="../images/en/light/cluster-project-autopush-blocked.png" alt="An auto-push blocked by the public push check: two forbidden words caught after Last auto-push: failed (light)"><br>
-  <img src="../images/en/dark/cluster-project-autopush-blocked.png" alt="An auto-push blocked by the public push check: two forbidden words caught after Last auto-push: failed (dark)">
+  <img src="../images/en/dark/cluster-project-autopush-blocked.png" alt="An auto-push blocked by the public push check: two forbidden words caught after Last auto-push: failed" width="100%">
 </p>
 
 *A project row in `/cluster`. After **Last auto-push: failed · time · Push blocked: …** come up to 5 caught items (type "value" @ file (commit)). Here two forbidden words were caught.*
@@ -374,8 +365,7 @@ node scripts/install-git-hooks.js --repo <repository folder> --owner "Name <e-ma
 - There is no feature that splits memory files that have already mixed.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-projects-clash.png" alt="The ⚠ Claude memory folders overlap warning at the top of the projects panel (demo folders) (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-projects-clash.png" alt="The ⚠ Claude memory folders overlap warning at the top of the projects panel (demo folders) (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-projects-clash.png" alt="The ⚠ Claude memory folders overlap warning at the top of the projects panel (demo folders)" width="470">
 </p>
 
 ## 9. The one-time record correction on first start

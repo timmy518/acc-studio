@@ -33,13 +33,11 @@
 - 서버가 `--lan` 없이 `127.0.0.1`에서만 들으면 다른 기기는 아예 접속할 수 없습니다.
 
 <p align="center">
-  <img src="../images/ko/light/login.png" alt="비밀번호 파일 방식의 로그인 화면 (라이트)" width="49%">
-  <img src="../images/ko/dark/login.png" alt="비밀번호 파일 방식의 로그인 화면 (다크)" width="49%">
+  <img src="../images/ko/dark/login.png" alt="비밀번호 파일 방식의 로그인 화면" width="510">
 </p>
 
 <p align="center">
-  <img src="../images/ko/light/login-hash.png" alt="해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다 (라이트)" width="49%">
-  <img src="../images/ko/dark/login-hash.png" alt="해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다 (다크)" width="49%">
+  <img src="../images/ko/dark/login-hash.png" alt="해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다" width="510">
 </p>
 
 ## 로그인 쿠키
@@ -83,8 +81,7 @@
 - 다른 기기에서는 「도구 ▾」 아래쪽 「⎋ 로그아웃」으로 그 기기만 로그아웃합니다. 이 PC의 창에는 이 버튼이 없습니다.
 
 <p align="center">
-  <img src="../images/ko/light/chat-panel-access-hash.png" alt="해시 방식의 「🔑 접속」 패널: 로그인된 기기 수, 「다른 기기 모두 로그아웃」, 비밀번호 변경, 복구 코드 발급 (라이트)" width="49%">
-  <img src="../images/ko/dark/chat-panel-access-hash.png" alt="해시 방식의 「🔑 접속」 패널: 로그인된 기기 수, 「다른 기기 모두 로그아웃」, 비밀번호 변경, 복구 코드 발급 (다크)" width="49%">
+  <img src="../images/ko/dark/chat-panel-access-hash.png" alt="해시 방식의 「🔑 접속」 패널: 로그인된 기기 수, 「다른 기기 모두 로그아웃」, 비밀번호 변경, 복구 코드 발급" width="464">
 </p>
 
 ## 비밀번호 방식 두 가지

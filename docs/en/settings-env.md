@@ -39,7 +39,7 @@ These are the scripts in `package.json` and the files under `bin/`. Run all of t
 | `npm run test:all` | `scripts/run-all-tests.js` | Runs every test, one suite at a time (about 7 minutes). Arguments pick a subset (for example `npm run test:all -- window`; `-- --list` shows the list) |
 | `npm run docs:check` | `scripts/docs/check.js` | Checks the Korean and English documents: pairing, structure, links and images |
 | `npm run docs:stamp` | `scripts/docs/check.js --stamp` | Records the hashes of both files of each document pair in `docs/i18n-sync.json` |
-| `npm run docs:embed` | `scripts/docs/embed.js` | Turns screenshot lines in the documents into light/dark pair blocks |
+| `npm run docs:embed` | `scripts/docs/embed.js` | Turns screenshot lines in the documents into picture blocks (the dark picture; a light/dark pair for theme shots) |
 | (no script) `node bin/ops-health.js` | `src/studio/ops/studio-ops-health.js` | Cleans up unused objects in the work record store (section 4-2) |
 | (no script) `node bin/gateway.js <spec.json>` | `src/studio/ops/studio-gateway.js` | An external worker gateway for the agent workspace. Targets `lab-data` only and opens on the spec file's `port` (default 47863) and `host` (default 127.0.0.1). For testing |
 | (no script) `node deploy/start-nas.js` | Start command of the NAS Docker image | Runs the NAS coordinator (chapter 3, [cluster.md](cluster.md)) |

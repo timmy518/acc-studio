@@ -33,13 +33,11 @@ A window opened on this PC opens without signing in; other devices must sign in 
 - If the server listens only on `127.0.0.1` without `--lan`, other devices cannot connect at all.
 
 <p align="center">
-  <img src="../images/en/light/login.png" alt="Sign-in screen for the password file method (light)" width="49%">
-  <img src="../images/en/dark/login.png" alt="Sign-in screen for the password file method (dark)" width="49%">
+  <img src="../images/en/dark/login.png" alt="Sign-in screen for the password file method" width="510">
 </p>
 
 <p align="center">
-  <img src="../images/en/light/login-hash.png" alt="Sign-in screen for the hash method: it adds Forgot the password? Reset it with a recovery code (light)" width="49%">
-  <img src="../images/en/dark/login-hash.png" alt="Sign-in screen for the hash method: it adds Forgot the password? Reset it with a recovery code (dark)" width="49%">
+  <img src="../images/en/dark/login-hash.png" alt="Sign-in screen for the hash method: it adds Forgot the password? Reset it with a recovery code" width="510">
 </p>
 
 ## Sign-in cookie
@@ -83,8 +81,7 @@ Open **Tools ▾** → **🔑 Access**. When this menu is shown, and what it con
 - On another device, **⎋ Sign out** near the bottom of **Tools ▾** signs out only that device. The window on this PC does not have this button.
 
 <p align="center">
-  <img src="../images/en/light/chat-panel-access-hash.png" alt="The 🔑 Access panel for the hash method: number of signed-in devices, Sign out all other devices, change password, issue recovery code (light)" width="49%">
-  <img src="../images/en/dark/chat-panel-access-hash.png" alt="The 🔑 Access panel for the hash method: number of signed-in devices, Sign out all other devices, change password, issue recovery code (dark)" width="49%">
+  <img src="../images/en/dark/chat-panel-access-hash.png" alt="The 🔑 Access panel for the hash method: number of signed-in devices, Sign out all other devices, change password, issue recovery code" width="464">
 </p>
 
 ## Two password methods
