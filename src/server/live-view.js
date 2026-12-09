@@ -1263,6 +1263,8 @@ try {
 // ---------- window defaults: what "기본" means in the pickers for each tool, and the composer's starting choices. Stored with the other settings, so every device shares them. ----------
 function defaultsOf() { const d = sessions.settings.defaults; return d && typeof d === 'object' ? d : {}; }
 function defaultCwd() { const c = defaultsOf().cwd; try { if (c && fs.statSync(c).isDirectory()) return c; } catch (e) { /* gone: fall back */ } return DEFAULT_CWD; }
+// the window's commit settings for auto-push (studio/vcs/studio-catalog.js runAutoPush reads versions.commitCredit)
+if (versions) versions.commitCredit = () => sessions.settings.commit || {};
 // ---------- the settings routes' work, shared with the models' settings tool (agent-settings.js) ----------
 // What the page sends and what a model changes are checked and stored the same way. Each returns { error } or { ok, ... }.
 function applySetting(b) {
@@ -1300,6 +1302,19 @@ function applySetting(b) {
       else { let ok = false; try { ok = fs.statSync(c).isDirectory(); } catch (e) { /* not there */ } if (!ok) return { error: T`폴더가 없습니다: ${c}` }; cur.cwd = c; }
     }
     sessions.settings.defaults = cur; broadcast('meta.changed', {});
+  }
+  if (b.commit && typeof b.commit === 'object') { // who a commit credits (studio/vcs/coauthors.js): each user's own choice, the same for every model
+    const cur = { ...(sessions.settings.commit || {}) }, x = b.commit;
+    if (x.author === 'model' || x.author === 'owner') cur.author = x.author;
+    if (typeof x.credit === 'boolean') cur.credit = x.credit;
+    if (typeof x.owner === 'string') {
+      const o = x.owner.trim();
+      if (!o) delete cur.owner;
+      else { const p = require('../studio/vcs/coauthors').parseOwner(o); if (!p) return { error: T`커밋 주인은 「이름 <이메일>」 모양이어야 하고, 모델의 주소는 쓸 수 없습니다: ${o}` }; cur.owner = `${p.name} <${p.email}>`; }
+    }
+    if (cur.author !== 'model') delete cur.author; // the defaults (the owner authors, credit on) are not stored
+    if (cur.credit !== false) delete cur.credit;
+    if (Object.keys(cur).length) sessions.settings.commit = cur; else delete sessions.settings.commit;
   }
   saveSessions();
   return { ok: true };
@@ -1852,7 +1867,9 @@ function markBranchSession(job) { // a branch turn's session (work_branch run) i
 // ---------- projects (docs/records-by-conversation.md ②): the project of a turn, the env the CLIs and hooks read, the hooks' map ----------
 // Every model process learns its conversation and project: the hooks file their records under them (AGENT_CHAT_CONV is '' for a
 // brand-new conversation whose session does not exist yet; the hooks then look the session up in the map).
-function projEnv(job) { return { AGENT_CHAT_CONV: jobRoot(job) || '', AGENT_CHAT_PROJECT: (job && job.project) || '', AGENTS_PROJECT_MAP: PROJECT_MAP }; }
+// AGENT_CHAT_AGENT / AGENT_CHAT_MODEL / AGENT_CHAT_COMMIT_*: who works in this turn and the window's commit settings, read by the commit-msg hook (scripts/install-git-hooks.js) that credits the owner and the turn's model on a commit made by hand
+function projEnv(job) { const cm = sessions.settings.commit || {}; return { AGENT_CHAT_CONV: jobRoot(job) || '', AGENT_CHAT_PROJECT: (job && job.project) || '', AGENTS_PROJECT_MAP: PROJECT_MAP, AGENT_CHAT_AGENT: (job && job.agent) || '', AGENT_CHAT_MODEL: turnModelId(job), AGENT_CHAT_COMMIT_AUTHOR: cm.author === 'model' ? 'model' : 'owner', AGENT_CHAT_COMMIT_OWNER: cm.owner || '', AGENT_CHAT_COMMIT_CREDIT: cm.credit === false ? '0' : '' }; }
+function turnModelId(job) { const m = String((job && job.model) || ''); try { return (job && job.agent === 'claude' && claudeCli.ids[m]) || m; } catch { return m; } }
 // The conversation's assignment wins, else the group of the working folder. A brand-new conversation has no root yet: the project
 // the user chose for it (job.chosenProject) is assigned as soon as its first session exists (projectOnLink). A fork starts in the
 // project of the conversation it came from; a delegated sub-task in an unknown folder (a branch copy) in the project of the turn that delegated it.

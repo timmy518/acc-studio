@@ -221,7 +221,7 @@ npm start
 
 ## 기여자 (Contributors)
 
-이 프로젝트는 기획·검증·운영을 맡은 저장소 소유자(`@timmy518`)와 세 가지 AI 코딩 에이전트가 실제 협업을 통해 함께 작성했습니다. 자동 푸시와 수동 커밋 모두 작업에 참여한 에이전트를 `Co-authored-by` 트레일러로 정직하게 기록합니다.
+이 프로젝트는 기획·검증·운영을 맡은 저장소 소유자(`@timmy518`)와 세 가지 AI 코딩 에이전트가 실제 협업을 통해 함께 작성했습니다. 모든 커밋은 저장소 소유자가 작성자이고, 그 일을 한 모델이 뒤에 공동 작성자로 붙습니다. ACC Studio에서 소유자가 고른 설정이며, 어느 모델에나 똑같이 적용됩니다. 자동 푸시는 이 순서로 스스로 커밋하고, 모델이 직접 만든 커밋에는 commit-msg 훅([`scripts/install-git-hooks.js`](scripts/install-git-hooks.js))이 같은 순서를 지키게 합니다.
 
 - **Claude Code (`@claude`, Anthropic)** — ACC Studio 코어, MCP 도구·권한 브리지, 세션/테스트 기반 (`Co-authored-by: Claude <noreply@anthropic.com>`)
 - **[OpenAI Codex (@codex)](https://github.com/codex)** — 작업 버전 스튜디오 코어, 대화 라우팅·복원 안정화, 백업 무결성, 공개 문서·스크린샷. 공동 작업 커밋은 커밋 상세의 작성자 목록에서 확인할 수 있습니다.

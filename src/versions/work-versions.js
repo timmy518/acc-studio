@@ -43,6 +43,8 @@ const porcelainPaths = out => {
 };
 // Auto-commit message: 'auto-push turn <run8>' + ' · conv <root8>' + ' · <agent>' when known.
 const autoPushReason = (runId, conv, agent) => ['auto-push turn ' + String(runId).slice(0, 8), conv ? 'conv ' + String(conv).slice(0, 8) : '', agent || ''].filter(Boolean).join(' · ');
+// the turn's model rides along so the commit credits it by name ("Claude Opus 5.5"), see studio/vcs/coauthors.js
+const turnAgent = (job, result) => ({ agent: job.agent, model: (result && result.model) || job.model || null });
 function isExcludedAutoPath(absPath, extraExcludes = []) {
   if (!absPath || typeof absPath !== 'string' || absPath.includes('\0')) return true;
   const resolved = path.resolve(absPath);
@@ -125,7 +127,7 @@ class WorkVersions {
     if (!w) {
       this._pruneWatch();
       const t = Date.now(), began = Date.parse(job.startedAt || ''); // the turn's own start time when it has one
-      w = { jobId: String(job.id), conv: job.root || job.sessionId || job.resumeId || null, project: job.project || null, agent: job.agent || null,
+      w = { jobId: String(job.id), conv: job.root || job.sessionId || job.resumeId || null, project: job.project || null, agent: job.agent || null, model: job.model || null,
         startedAt: began <= t ? began : t, endedAt: null, folders: new Set(), claims: new Map(), runs: new Map() };
       this.watch.set(w.jobId, w);
     }
@@ -218,12 +220,21 @@ class WorkVersions {
         this.db.prepare('UPDATE unattributed_changes SET settled_at=? WHERE settled_at IS NULL AND id IN (SELECT value FROM json_each(?))').run(now(), JSON.stringify(ids));
         const jobs = [...new Set(list.flatMap(r => { try { return JSON.parse(r.jobs_json || '[]') || []; } catch { return []; } }))];
         const labels = jobs.map(j => { const w = this.watch.get(j) || this.recentWatch.get(j); const run = w?.runs.get(key); return run ? String(run).slice(0, 8) : String(j); });
+        // no one can say which of these turns wrote the files: the commit credits the models of all of them, the owner authors it
+        const agents = jobs.map(j => {
+          const w = this.watch.get(j) || this.recentWatch.get(j);
+          if (!w || !w.agent) return null;
+          const run = w.runs.get(key);
+          let model = w.model || null;
+          if (run) { try { model = this.db.prepare("SELECT json_extract(final,'$.model') m FROM runs WHERE id=?").get(run)?.m || model; } catch {} }
+          return { agent: w.agent, model };
+        }).filter(Boolean);
         const entries = list.map(r => ({ id: r.id, file: r.file }));
-        setImmediate(() => { try { this._commitUnattributed(folder, entries, labels); } catch {} }).unref();
+        setImmediate(() => { try { this._commitUnattributed(folder, entries, labels, agents); } catch {} }).unref();
       }
     } catch {}
   }
-  _commitUnattributed(folder, entries, labels) {
+  _commitUnattributed(folder, entries, labels, agents = []) {
     if (!this.db.isOpen || !entries.length || !fs.existsSync(path.join(folder, '.git'))) return null; // non-git folder: settled, nothing to commit
     const differs = new Set();
     const files = [...new Set(entries.map(e => e.file))];
@@ -238,7 +249,7 @@ class WorkVersions {
     const key = normDir(folder);
     const reg = this.listRegisteredProjects().find(r => { try { return normDir(fs.realpathSync(r.folder)) === key; } catch { return false; } });
     if (!reg || !reg.auto_push || !this.studio?.catalog) return null;
-    const res = this.studio.catalog.runAutoPush(this, { projectId: reg.project_id, folder, paths: remaining, agents: [],
+    const res = this.studio.catalog.runAutoPush(this, { projectId: reg.project_id, folder, paths: remaining, agents: Array.isArray(agents) ? agents : [], ownerAuthors: true,
       reason: 'auto-push shared · 출처 불명 · turns ' + (labels.length ? labels.join(',') : '?') });
     if (res && res.ok && res.committed && res.head && this.db.isOpen) {
       const done = new Set((res.paths || remaining).map(normDir));
@@ -592,7 +603,7 @@ class WorkVersions {
           this.db.prepare('UPDATE runs SET final=? WHERE id=? AND final IS NULL').run(JSON.stringify(final), version);
           this.db.prepare('UPDATE spaces SET head=? WHERE folder=?').run(version, target.folder);
           if (final.ok && target.registered && target.autoPush) {
-            autoPushList.push({ projectId: space.project, folder: target.folder, runId: version, agents: [job.agent], paths: changes.map(c => c.file),
+            autoPushList.push({ projectId: space.project, folder: target.folder, runId: version, agents: [turnAgent(job, result)], paths: changes.map(c => c.file),
               reason: autoPushReason(version, job.root || job.sessionId, job.agent) });
           }
           try {
@@ -725,7 +736,7 @@ class WorkVersions {
           this.db.prepare('UPDATE runs SET final=? WHERE id=? AND final IS NULL').run(JSON.stringify(final), version);
           this.db.prepare('UPDATE spaces SET head=? WHERE folder=?').run(version, item.folder);
           if (watched) watched.runs.set(normDir(item.folder), version);
-          if (final.ok && item.registered !== false) autoPushList.push({ projectId: space.project, folder: item.folder, runId: version, agents: [job.agent],
+          if (final.ok && item.registered !== false) autoPushList.push({ projectId: space.project, folder: item.folder, runId: version, agents: [turnAgent(job, result)],
             paths: changes.map(c => c.file), reason: autoPushReason(version, job.root || job.sessionId, job.agent) });
           try {
             const convRoot = job.root || job.sessionId || job.resumeId || item.folder;
@@ -961,7 +972,7 @@ class WorkVersions {
       if(job.studio){const assignment=this.db.prepare('SELECT * FROM studio_assignments WHERE run=?').get(version);if(assignment)this.studio.config.observe(r.project,assignment);}
       this.db.prepare('UPDATE spaces SET head=? WHERE folder=?').run(version,r.folder);
       if(final.ok && !job.studio && final.changes?.length){
-        autoPushInfo={projectId:r.project,folder:r.folder,runId:version,agents:[job.agent],paths:final.changes.map(c=>c.file),
+        autoPushInfo={projectId:r.project,folder:r.folder,runId:version,agents:[turnAgent(job,result)],paths:final.changes.map(c=>c.file),
           reason:autoPushReason(version,r.initial.root||job.root||job.sessionId,job.agent)};
       }
       // Archive lossless plaintext + auto-labels + active pre-edit decisions + FTS5 index + token-drop compaction check

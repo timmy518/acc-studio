@@ -11,7 +11,7 @@
     "worker": "node bin/worker.js",
     "backup": "node bin/backup.js",
     "check": "node scripts/privacy-check.js && node tests/page/page-test.js",
-    "test": "node --test tests/turn-step-store-test.js tests/work-diff-test.js tests/coauthor-trailers-test.js tests/file-journal-test.js tests/studio-test.js tests/context-hardening-test.js tests/ops-health-test.js tests/vcs-hardening-test.js tests/nas-coordinator-test.js tests/system-completion-test.js tests/turn-context-test.js tests/context-hardening-test.js tests/backup-automatic-test.js tests/backup-incremental-test.js tests/public-push-test.js"
+    "test": "node --test tests/turn-step-store-test.js tests/work-diff-test.js tests/coauthor-trailers-test.js tests/commit-hook-test.js tests/file-journal-test.js tests/studio-test.js tests/context-hardening-test.js tests/ops-health-test.js tests/vcs-hardening-test.js tests/nas-coordinator-test.js tests/system-completion-test.js tests/turn-context-test.js tests/context-hardening-test.js tests/backup-automatic-test.js tests/backup-incremental-test.js tests/public-push-test.js"
   },
   "dependencies": {
     "acorn": "8.15.0",

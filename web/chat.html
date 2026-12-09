@@ -157,6 +157,11 @@
   <div class="hint">모델은 작업 중에 다른 모델에게 묻고(그 모델이 작업 중이면 하던 턴에 바로 전달), 스스로 판단해 일을 나눠 맡깁니다. 맡길 때는 5시간·주간 한도가 남은 모델만 고릅니다. 칸을 비워 두면 제한하지 않습니다.</div>
   <div class="row"><label class="f">단계 제한 <input type="number" id="alDepth" min="1" max="20" placeholder="제한 없음"></label><label class="f">턴당 횟수 <input type="number" id="alPerTurn" min="1" max="100" placeholder="제한 없음"></label><span class="is">단계는 모델이 띄운 턴이 다시 턴을 띄우는 깊이(A→B→C가 2단계), 횟수는 한 턴이 묻거나 보내거나 맡기는 수입니다.</span></div>
   <div class="row"><label class="f">남길 5시간 한도 % <input type="number" id="alRes5h" min="1" max="100" placeholder="0"></label><label class="f">남길 주간 한도 % <input type="number" id="alResWeek" min="1" max="100" placeholder="0"></label><span class="is">남은 한도가 이 값 이하인 모델에는 맡기지 않습니다. 요금제마다 있는 창만 봅니다.</span></div>
+  <h3>커밋 표기</h3>
+  <div class="hint">커밋에 사용자와 그 일을 한 모델을 함께 적습니다. 어느 모델을 쓰든 같은 설정이 적용되고, 모델이 직접 만든 커밋에는 저장소에 설치한 commit-msg 훅이 같은 순서를 지키게 합니다.</div>
+  <div class="row"><label class="f" style="flex-basis:100%">작성자 <select id="cmAuthor"><option value="owner">사용자 (모델은 공동 작성자)</option><option value="model">모델 (사용자는 커미터·공동 작성자)</option></select></label><span class="is">「사용자」(기본)면 사용자가 작성자이고 그 턴의 모델이 뒤에 공동 작성자로 붙습니다. 「모델」이면 모델 하나가 한 턴의 커밋은 그 모델이 작성자가 되어 GitHub 기여자 목록에 보이고, 여러 모델이 함께 고쳤거나 출처를 모르는 커밋은 사용자가 작성자입니다.</span></div>
+  <div class="row"><label class="f"><input type="checkbox" id="cmCredit"> 모델을 공동 작성자로 적기</label></div>
+  <div class="row"><label class="f" style="flex-basis:100%">커밋 주인 <input type="text" id="cmOwner" placeholder="이름 &lt;이메일&gt; · 비우면 저장소의 git 설정"></label><span class="is">GitHub 계정으로 보이게 하려면 GitHub가 그 계정과 잇는 주소(예: users.noreply.github.com 주소)를 쓰세요.</span></div>
   <h3>이 기기</h3>
   <div class="row"><label class="f"><input type="checkbox" id="notify"> 턴이 끝나면 소리와 알림으로 알리기</label></div>
   <div class="row"><label class="f">화면 테마 <select id="themeSel"><option value="">시스템 설정을 따름</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label></div>
@@ -1514,7 +1519,8 @@ function fillSettings(){const m=state.meta&&state.meta.models;if(!m)return;const
   $('#dfCodexEffort').innerHTML=opt('',T('도구 기본값'),x.effort)+lv.map(l=>opt(l,l,x.effort)).join('');
   $('#dfAgyRow').style.display=state.meta.agy===false?'none':'';
   $('#dfAgyModel').innerHTML=agyModelOpts(g.model||'',true,T('도구 기본값'));$('#dfAgyEffort').innerHTML=agyLevelOpts($('#dfAgyModel').value,agySplit(g.model||'').level,g.model||'');
-  $('#dfAgent').value=d.agent||'claude';$('#dfMode').value=d.mode||'safe';$('#dfCwd').value=d.cwd||''}
+  $('#dfAgent').value=d.agent||'claude';$('#dfMode').value=d.mode||'safe';$('#dfCwd').value=d.cwd||'';
+  const cm=(state.meta.settings||{}).commit||{};$('#cmAuthor').value=cm.author==='model'?'model':'owner';$('#cmCredit').checked=cm.credit!==false;$('#cmOwner').value=cm.owner||''}
 async function saveDefaults(patch){const s=$('#setSaved');s.textContent=T('저장 중…');
   const r=await fetch('/api/setting',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({defaults:patch})}).then(y=>y.json()).catch(()=>({error:T('저장하지 못했습니다')}));
   if(r.error){s.textContent='';alert(r.error)}else{s.textContent=T('저장됨');setTimeout(()=>{if(s.textContent===T('저장됨'))s.textContent=''},1800)}
@@ -1533,6 +1539,14 @@ $('#dfAgyEffort').onchange=()=>saveDefaults({antigravity:{model:agySlug($('#dfAg
 $('#dfAgent').onchange=()=>saveDefaults({agent:$('#dfAgent').value});
 $('#dfMode').onchange=()=>saveDefaults({mode:$('#dfMode').value});
 $('#dfCwd').onchange=()=>saveDefaults({cwd:$('#dfCwd').value.trim()});
+// commit credit (studio/vcs/coauthors.js): this user's choice, the same for every model; a new owner goes public with the next commit, so it asks once more
+async function saveCommit(patch){const s=$('#setSaved');s.textContent=T('저장 중…');
+  const r=await fetch('/api/setting',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({commit:patch})}).then(y=>y.json()).catch(()=>({error:T('저장하지 못했습니다')}));
+  if(r.error){s.textContent='';alert(r.error)}else{s.textContent=T('저장됨');setTimeout(()=>{if(s.textContent===T('저장됨'))s.textContent=''},1800)}
+  await loadMeta();fillSettings()}
+$('#cmAuthor').onchange=()=>saveCommit({author:$('#cmAuthor').value});
+$('#cmCredit').onchange=()=>saveCommit({credit:$('#cmCredit').checked});
+$('#cmOwner').onchange=async()=>{const v=$('#cmOwner').value.trim();if(v&&!await askYes(T('커밋 주인을 「{0}」(으)로 바꿀까요? 다음 커밋부터 공개 저장소에도 이 이름과 주소가 올라갑니다.', v))){fillSettings();return}saveCommit({owner:v})};
 // ---- everyday conveniences: notices instead of alert boxes, copying, drafts, the last prompts, the theme, a note when the server changed ----
 function toast(msg,kind){const box=$('#toasts');if(!box)return;
   const label=String(msg),css='toast'+(kind?' '+kind:'');

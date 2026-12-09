@@ -10,55 +10,9 @@ const { findBin } = require('../ops/studio-bins');
 const { T: tr } = require('../../server/i18n'); // tr: runAutoPush has a local T of its own (studio-tree)
 const { findPersonal } = require('./public-scan');
 
-// account: the email resolves to a GitHub account (claude, codex). GitHub's repository Contributors list counts commit
-// AUTHORS only, never Co-authored-by trailers, so an agent shows up there only on commits it authored.
-const AGENT_COAUTHORS = Object.freeze({
-  claude: { name: 'Claude', email: 'noreply@anthropic.com', account: true },
-  codex: { name: 'Codex', email: 'codex@openai.com', account: true },
-  antigravity: { name: 'Gemini', email: 'gemini@google.com', account: false },
-  gemini: { name: 'Gemini', email: 'gemini@google.com', account: false }
-});
-
-function agentInfos(agents) {
-  const list = Array.isArray(agents) ? agents : (agents ? [agents] : []);
-  const seen = new Set(), out = [];
-  for (const raw of list) {
-    const info = AGENT_COAUTHORS[String(raw || '').trim().toLowerCase()];
-    if (!info || seen.has(info.email)) continue;
-    seen.add(info.email); out.push(info);
-  }
-  return out;
-}
-
-// extra: more people to credit as co-authors, e.g. the repository owner when an agent authors the commit.
-function formatAgentCommitMessage(baseMessage, agents = [], extra = []) {
-  const msg = String(baseMessage || '').trim();
-  // Only the last paragraph is eligible for Git trailer parsing.
-  const paragraphs = msg.split(/\r?\n[ \t]*\r?\n/);
-  const lastLines = paragraphs[paragraphs.length - 1].split(/\r?\n/);
-  const hasFooter = paragraphs.length > 1 &&
-    lastLines.every(line => /^[\w-]+:[ \t]/.test(line) || /^[ \t]+\S/.test(line));
-  const existing = new Set(hasFooter ? lastLines.map(line => line.trim().toLowerCase()) : []);
-  const trailers = [];
-  const people = agentInfos(agents).concat((extra || []).filter(p => p && p.name && p.email));
-  for (const info of people) {
-    const line = `Co-authored-by: ${info.name} <${info.email}>`;
-    if (!existing.has(line.toLowerCase()) && !trailers.includes(line)) trailers.push(line);
-  }
-  if (!trailers.length) return msg;
-  return msg + (hasFooter ? '\n' : '\n\n') + trailers.join('\n');
-}
-
-// Who authors an auto-pushed commit: a turn by one agent that has a GitHub account is authored by that agent (the owner stays
-// the committer and is credited as a co-author), so the agent appears in the repository's Contributors list. Otherwise the
-// owner authors it and the agents are co-authors.
-function commitIdentity(agents, ownerName, ownerEmail) {
-  const infos = agentInfos(agents);
-  const solo = infos.length === 1 && infos[0].account ? infos[0] : null;
-  const ownerReal = ownerEmail && ownerEmail !== 'studio@localhost';
-  if (!solo) return { author: null, extra: [] };
-  return { author: `${solo.name} <${solo.email}>`, extra: ownerReal ? [{ name: ownerName, email: ownerEmail }] : [] };
-}
+// Who a commit credits (the owner and the turn's model, by name, with their GitHub accounts) lives in coauthors.js,
+// which the commit-msg hook (scripts/install-git-hooks.js) runs as well.
+const { AGENT_COAUTHORS, formatAgentCommitMessage, commitIdentity, parseOwner, ownerIdentity } = require('./coauthors');
 
 const sha256File = file => {
   const h = crypto.createHash('sha256');
@@ -425,7 +379,9 @@ class CatalogManager {
 
   // Write .agentchat-project.json linking project_id + catalog_version, commit & push to GitHub private repo (or local bare remote)
   // paths: null = commit the whole working tree (manual sync); array = commit only these folder-relative paths (turn auto-push).
-  syncGitRemote(projectId, { folder, remoteUrl = null, githubRepo = null, createPrivate = false, requirePrivate = false, branch = 'main', commitMessage = '', catalogVersion = null, agents = [], paths = null, publicDeny = [] } = {}) {
+  // ownerAuthors: the owner authors the commit even when one agent took part (changes no turn can be named for).
+  // credit: the window's commit settings { author: 'model'|'owner', credit: false leaves the models out, owner: 'Name <email>' }.
+  syncGitRemote(projectId, { folder, remoteUrl = null, githubRepo = null, createPrivate = false, requirePrivate = false, branch = 'main', commitMessage = '', catalogVersion = null, agents = [], paths = null, publicDeny = [], ownerAuthors = false, credit = null } = {}) {
     if (!folder || !fs.existsSync(folder)) throw Error('동기화할 프로젝트 폴더가 존재하지 않습니다.');
     const git = findBin('git') || 'git';
     const gh = findBin('gh');
@@ -522,19 +478,11 @@ class CatalogManager {
     let committed = false;
     if (status) {
       const baseMsg = commitMessage || `sync(${projectId.slice(0, 8)}): catalog ${ver || 'none'}`;
-      let authorName = '', authorEmail = '';
-      try { authorName = runGit(['config', 'user.name']); } catch {}
-      try { authorEmail = runGit(['config', 'user.email']); } catch {}
-      if (!authorName || !authorEmail) {
-        try {
-          if (!authorName) authorName = runGit(['log', '-n', '1', '--format=%an']);
-          if (!authorEmail) authorEmail = runGit(['log', '-n', '1', '--format=%ae']);
-        } catch {}
-      }
-      if (!authorName) authorName = 'Work Versions';
-      if (!authorEmail) authorEmail = 'studio@localhost';
-      const who = commitIdentity(agents, authorName, authorEmail);
-      const msg = formatAgentCommitMessage(baseMsg, agents, who.extra);
+      const pref = credit && typeof credit === 'object' ? credit : {};
+      const { name: authorName, email: authorEmail } = parseOwner(pref.owner) || ownerIdentity(runGit); // never an agent identity
+      const credited = pref.credit === false ? [] : agents;
+      const who = ownerAuthors ? { author: null, extra: [] } : commitIdentity(credited, authorName, authorEmail, { author: pref.author });
+      const msg = formatAgentCommitMessage(baseMsg, credited, who.extra);
       const identity = ['-c', `user.name=${authorName}`, '-c', `user.email=${authorEmail}`];
       const author = who.author ? ['--author', who.author] : [];
       if (commitPaths) {
@@ -649,7 +597,7 @@ class CatalogManager {
   }
 
   // paths: the run's own folder-relative files; only they are committed (null keeps the whole-tree sync used by Studio merges).
-  runAutoPush(versions, { projectId, folder = null, runId = null, revId = null, treeFiles = null, reason = '', agents = null, paths = null } = {}) {
+  runAutoPush(versions, { projectId, folder = null, runId = null, revId = null, treeFiles = null, reason = '', agents = null, paths = null, ownerAuthors = false } = {}) {
     if (!versions || !projectId) return { skipped: true, reason: 'no_project' };
     if (process.env.AGENTCHAT_DISABLE_AUTO_PUSH === '1') return { skipped: true, reason: 'disabled_by_env' };
     const reg = versions.getRegisteredProject(projectId);
@@ -702,8 +650,8 @@ class CatalogManager {
       let resolvedAgents = Array.isArray(agents) ? [...agents] : (agents ? [agents] : []);
       if (!resolvedAgents.length && runId) {
         try {
-          const runAgent = versions.db.prepare("SELECT json_extract(initial,'$.agent') a FROM runs WHERE id=?").get(runId)?.a;
-          if (runAgent) resolvedAgents.push(runAgent);
+          const run = versions.db.prepare("SELECT json_extract(initial,'$.agent') a, json_extract(final,'$.model') m FROM runs WHERE id=?").get(runId);
+          if (run?.a) resolvedAgents.push({ agent: run.a, model: run.m || null });
           const editors = versions.db.prepare("SELECT DISTINCT json_extract(body,'$.agent') a FROM events WHERE run=? AND type='file.edited'").all(runId);
           for (const e of editors) if (e.a) resolvedAgents.push(e.a);
         } catch {}
@@ -717,6 +665,8 @@ class CatalogManager {
         requirePrivate: !(reg.meta && reg.meta.allowPublicPush), // a project may allow its public repository (/cluster)
         publicDeny: (reg.meta && reg.meta.publicDeny) || [],
         agents: resolvedAgents,
+        ownerAuthors: !!ownerAuthors,
+        credit: typeof versions.commitCredit === 'function' ? versions.commitCredit() : null, // ⚙ 커밋 표기
         paths: Array.isArray(paths) ? paths : null,
         commitMessage: reason || `auto-push(${projectId.slice(0, 8)}): ${runId ? runId.slice(0, 8) : (revId ? revId.slice(0, 8) : 'sync')}`
       });
@@ -939,4 +889,4 @@ class CatalogManager {
   }
 }
 
-module.exports = { CatalogManager, sha256File, parseGithubSlug, AGENT_COAUTHORS, formatAgentCommitMessage, commitIdentity, DEFAULT_GH_LIST, DEFAULT_GH_TOPIC };
+module.exports = { CatalogManager, sha256File, parseGithubSlug, AGENT_COAUTHORS, formatAgentCommitMessage, commitIdentity, ownerIdentity, DEFAULT_GH_LIST, DEFAULT_GH_TOPIC };

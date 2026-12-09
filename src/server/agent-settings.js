@@ -10,6 +10,7 @@
 // - Changes go through the same functions as the page's routes, so a value set here is exactly what the page would have stored.
 
 const { T } = require('./i18n');
+const { parseOwner } = require('../studio/vcs/coauthors');
 const AGENTS = ['claude', 'codex', 'antigravity'];
 const AGENT_NAME = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
 const MODE_NAME = { safe: '안전 · 명령은 물어봄', auto: '자동 · 묻지 않고 실행', readonly: '읽기만', plan: '계획만' };
@@ -80,6 +81,16 @@ function createAgentSettings(d) {
     applies: '다음 Codex 턴부터', get: () => (S().codexRunner === 'exec' ? 'exec' : 'appserver'), set: v => d.applySetting({ codexRunner: v }) });
   add({ key: 'reviewPrompt', label: '자동 검토 지시문', type: 'text', max: 2000, ask: true, applies: '다음 자동 검토부터', note: '비우면 기본 지시문. {who}는 검토받는 모델 이름',
     get: () => S().reviewPrompt || '', set: v => d.applySetting({ reviewPrompt: v }) });
+  // ---- commits (studio/vcs/coauthors.js): who a commit credits, each user's own choice and the same for every model ----
+  const C = () => S().commit || {};
+  add({ key: 'commit.author', label: '커밋 작성자', type: 'enum', choices: () => ['owner', 'model'], labels: () => ({ owner: '사용자 (모델은 공동 작성자)', model: '모델 (사용자는 커미터·공동 작성자)' }), ask: true,
+    applies: '다음 커밋부터', note: '기본은 사용자: 사용자가 작성자이고 그 턴의 모델이 뒤에 공동 작성자로 붙는다. 모든 모델과 자동 푸시·직접 커밋에 똑같이 적용(직접 커밋은 commit-msg 훅이 순서를 지키게 한다). 모델로 해도 여러 모델이나 출처 불명 커밋은 사용자가 작성자',
+    get: () => (C().author === 'model' ? 'model' : 'owner'), set: v => d.applySetting({ commit: { author: v } }) });
+  add({ key: 'commit.credit', label: '커밋에 모델을 공동 작성자로 적기', type: 'bool', ask: true, applies: '다음 커밋부터', note: '끄면 커밋에 모델을 적지 않고 사용자만 남긴다(자동 푸시와 commit-msg 훅 모두)',
+    get: () => C().credit !== false, set: v => d.applySetting({ commit: { credit: v } }) });
+  add({ key: 'commit.owner', label: '커밋 주인', type: 'text', max: 200, ask: true, applies: '다음 커밋부터', note: '「이름 <이메일>」. 비우면 저장소의 git 설정(user.name·user.email). 공개 저장소의 커밋에 이 이름과 주소가 올라간다',
+    check: v => (!v || parseOwner(v) ? null : '「이름 <이메일>」 모양이어야 하고, 모델의 주소는 쓸 수 없다'),
+    get: () => C().owner || '', set: v => d.applySetting({ commit: { owner: v } }) });
   for (const [k, label, max] of [['depth', '모델 간 위임 단계 제한', 20], ['perTurn', '턴당 묻기·보내기·맡기기 횟수', 100], ['reserve5h', '맡기지 않을 5시간 남은 한도 %', 100], ['reserveWeek', '맡기지 않을 주간 남은 한도 %', 100]]) {
     add({ key: 'agentLimits.' + k, label, type: 'int', min: 0, max, ask: true, note: '0이면 제한 없음(기본)', applies: '다음 요청부터',
       get: () => Number((S().agentLimits || {})[k]) || 0, set: v => d.applySetting({ agentLimits: { [k]: v } }) });
@@ -194,6 +205,8 @@ function createAgentSettings(d) {
     if (k.type === 'text') {
       const t = String(raw == null ? '' : raw).trim();
       if (t.length > k.max) return { error: `${k.key}는 ${k.max}자 이하다(받은 글 ${t.length}자)` };
+      const bad = k.check ? k.check(t) : null; // a format the screen refuses too: refused before any approval card
+      if (bad) return { error: `${k.key}: ${bad}` };
       return { v: t };
     }
     if (k.type === 'folder') {

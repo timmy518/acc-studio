@@ -155,7 +155,7 @@ sequenceDiagram
 
 ### 3. CLI 실행
 
-서버는 모델마다 아래 형태로 프로세스를 띄웁니다. 모든 실행에 공통으로 작업 폴더를 `cwd`로 주고, 환경 변수에 `AGENT_CHAT_PORT`(서버 포트), `AGENT_CHAT_JOB`(턴 번호), `AGENT_CHAT_CONV`(대화 번호), `AGENT_CHAT_PROJECT`(프로젝트 번호), `AGENTS_PROJECT_MAP`(훅이 읽는 프로젝트 지도)을 넣습니다. 서버 전용 설정(`WORK_VERSION_*` 등)은 자식 환경에서 지웁니다. `AGENT_CHAT_CLI_RUNNER`가 있으면 그 프로그램에 실행 파일과 인수를 넘겨 실행합니다(시험용).
+서버는 모델마다 아래 형태로 프로세스를 띄웁니다. 모든 실행에 공통으로 작업 폴더를 `cwd`로 주고, 환경 변수에 `AGENT_CHAT_PORT`(서버 포트), `AGENT_CHAT_JOB`(턴 번호), `AGENT_CHAT_CONV`(대화 번호), `AGENT_CHAT_PROJECT`(프로젝트 번호), `AGENTS_PROJECT_MAP`(훅이 읽는 프로젝트 지도), `AGENT_CHAT_AGENT`·`AGENT_CHAT_MODEL`(그 턴의 모델, 커밋 공동 작성자 훅용)을 넣습니다. 서버 전용 설정(`WORK_VERSION_*` 등)은 자식 환경에서 지웁니다. `AGENT_CHAT_CLI_RUNNER`가 있으면 그 프로그램에 실행 파일과 인수를 넘겨 실행합니다(시험용).
 
 **Claude Code** — 한 가지 방식입니다.
 

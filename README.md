@@ -221,7 +221,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 
 ## Contributors
 
-This project was written through real collaboration between the repository owner (`@timmy518`), who handled planning, verification and operations, and three AI coding agents. Both auto-pushes and manual commits honestly record the agents that took part with `Co-authored-by` trailers.
+This project was written through real collaboration between the repository owner (`@timmy518`), who handled planning, verification and operations, and three AI coding agents. Every commit is authored by the owner, with the model that did the work following as co-author: the owner's own setting in ACC Studio, applied the same way to every model. Auto-pushes commit this way by themselves, and a commit-msg hook ([`scripts/install-git-hooks.js`](scripts/install-git-hooks.js)) keeps the same order on commits a model makes by hand.
 
 - **Claude Code (`@claude`, Anthropic)** — chat window core, MCP tools and permission bridge, session and test foundations (`Co-authored-by: Claude <noreply@anthropic.com>`)
 - **[OpenAI Codex (@codex)](https://github.com/codex)** — work version studio core, conversation routing and restore stabilization, backup integrity, public docs and screenshots. Co-authored commits can be checked in the author list of each commit's details.

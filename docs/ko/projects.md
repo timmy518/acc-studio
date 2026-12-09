@@ -191,7 +191,7 @@
 ### 6.4 훅이 읽는 지도 파일
 
 - 서버는 `<데이터 폴더>/handoff/state/project-map.json`에 프로젝트 목록, 폴더, 대화 지정, 세션별 대화·프로젝트를 적습니다. 시작할 때, 프로젝트나 지정이 바뀔 때, 새 세션이 대화에 붙을 때 다시 쓰며, 많아야 2초에 한 번입니다.
-- 모델 프로세스에는 환경변수 `AGENT_CHAT_CONV`(대화), `AGENT_CHAT_PROJECT`(프로젝트), `AGENTS_PROJECT_MAP`(지도 파일 경로)을 넘깁니다.
+- 모델 프로세스에는 환경변수 `AGENT_CHAT_CONV`(대화), `AGENT_CHAT_PROJECT`(프로젝트), `AGENTS_PROJECT_MAP`(지도 파일 경로)을 넘깁니다. 커밋 공동 작성자 훅(7.6절)이 읽는 `AGENT_CHAT_AGENT`·`AGENT_CHAT_MODEL`(그 턴의 모델)도 함께 넘깁니다.
 - 세션 시작 기록 훅(`hooks/handoff.js`, `hooks/handoff-agy.js`)은 `hooks/handoff-project.js`로 이 지도를 읽어 다음처럼 고릅니다.
   - 지금 프로젝트를 알면, 가족 밖의 기록은 빼고, 가족 안 다른 프로젝트 기록에는 「[프로젝트 이름]」을 붙이고, 프로젝트를 모르는 기록은 같은 폴더일 때만 「(프로젝트 미확인)」을 붙여 넣습니다.
   - 지금 프로젝트를 모르면 예전처럼 고르되, 아는 기록에 프로젝트 이름을 붙입니다.
@@ -256,11 +256,39 @@ auto-push turn <버전 앞 8자리> · conv <대화 앞 8자리> · <모델>
 
 ### 7.6 공동 작성자 표기(Co-authored-by)
 
-- 모델 하나가 한 턴이고 그 모델이 GitHub 계정과 이어진 이메일을 가진 경우(Claude, Codex): 커밋 **작성자**를 그 모델(`Claude <noreply@anthropic.com>`, `Codex <codex@openai.com>`)로 하고, 커미터는 저장소 설정의 사용자로 둡니다. 메시지 끝에는 그 모델의 `Co-authored-by:` 줄이 붙고, 저장소 사용자 이메일이 기본값(`studio@localhost`)이 아니면 그 사람의 `Co-authored-by:` 줄도 붙습니다. GitHub 저장소의 기여자 목록은 작성자만 세므로, 이렇게 해야 모델이 기여자로 보입니다.
-- 그 밖의 경우(Antigravity 턴 등): 작성자는 저장소 설정의 사용자이고, 모델을 `Co-authored-by:` 줄로 붙입니다. Antigravity는 `Gemini <gemini@google.com>`으로 적습니다.
-- 7.5절의 출처 불명 공동 커밋에는 모델 줄이 붙지 않습니다.
-- 커밋 사용자 이름·이메일은 그 저장소의 `git config` 값, 없으면 마지막 커밋의 작성자, 그것도 없으면 `Work Versions <studio@localhost>`를 씁니다.
-- **공동 작성자 표기만 끄는 설정은 없습니다.** 끄려면 자동 푸시 자체를 꺼야 합니다.
+커밋마다 저장소 주인(사람)과 그 일을 한 모델이 함께 남습니다. 둘의 순서와 표기는 사용자마다 ⚙ 「커밋 표기」(에이전트 도구로는 `commit.*` 키, 아래 표)에서 정하고, 고른 값은 어느 모델을 쓰든, 자동 푸시든 모델이 직접 만든 커밋이든 똑같이 적용됩니다. 설정은 그 ACC Studio 서버에 저장되므로 사람마다 자기 서버에 자기 값을 둡니다.
+
+- **작성자 「사용자」(기본):** 모든 커밋의 작성자와 커미터가 저장소 주인이고, 그 턴의 모델이 뒤에 `Co-authored-by:` 줄로 붙습니다. GitHub에서는 주인과 모델이 이 순서로 보입니다.
+- **작성자 「모델」:** 모델 하나가 한 턴이면 커밋 **작성자**는 그 모델이고 커미터는 저장소 주인이며, 주인이 `Co-authored-by:` 줄로 붙습니다. GitHub 저장소의 기여자 목록은 작성자만 세므로 이렇게 하면 모델이 기여자로 보입니다(Claude·Codex는 GitHub 계정이 있고, `gemini@google.com`은 계정과 이어져 있지 않아 이름만 보입니다). 여러 모델이 함께 고친 커밋은 주인이 작성자입니다.
+- **7.5절의 출처 불명 공동 커밋:** 설정과 상관없이 주인이 작성자이고, 관련 턴들의 모델을 모두 `Co-authored-by:` 줄로 붙입니다. 어느 턴이 고쳤는지는 모르므로 제목의 「출처 불명」은 그대로입니다.
+- **이름에는 그 턴의 모델이 들어갑니다.** 예: `Claude Opus 5.5 <noreply@anthropic.com>`, `Codex (GPT-6.2-Astra) <codex@openai.com>`, `Gemini 4 Neon <gemini@google.com>`. 모델을 알 수 없으면 `Claude`, `Codex`, `Gemini`만 씁니다. GitHub는 이메일로 계정을 찾으므로 이름이 달라도 같은 계정으로 보입니다. Antigravity로 Claude 모델을 돌린 턴은 `Claude Opus 5.5 (Antigravity) <noreply@anthropic.com>`처럼 그 모델로 적습니다.
+- **모델을 공동 작성자로 적기(기본 켬):** 끄면 커밋에 모델을 적지 않습니다. 이때는 「작성자」 설정과 상관없이 주인이 작성자이고 `Co-authored-by:` 줄도 붙지 않습니다.
+- **저장소 주인**은 ⚙ 「커밋 주인」(`이름 <이메일>`)입니다. 비워 두면 그 저장소의 `git config user.name`·`user.email`, 그것도 없으면 사람이 작성한 가장 최근 커밋의 작성자를 쓰고, 그마저 없으면 `Work Versions <studio@localhost>`로 커밋하되 주인 줄은 붙이지 않습니다. 모델의 주소(`noreply@anthropic.com`, `codex@openai.com`, `gemini@google.com` 등)는 주인으로 치지 않습니다. 커밋이 GitHub 계정으로 보이게 하려면 GitHub가 그 계정과 잇는 주소(예: `<번호>+<아이디>@users.noreply.github.com`)를 넣으세요.
+- 같은 이메일이 메시지에 이미 있으면(이름이 달라도) 다시 붙이지 않습니다.
+
+| ⚙ 커밋 표기 | 에이전트 도구 키 | 값 | 기본 |
+|---|---|---|---|
+| 작성자 | `commit.author` (승인) | `owner`(사용자 · 모델은 공동 작성자) · `model`(모델 · 사용자는 커미터·공동 작성자) | `owner` |
+| 모델을 공동 작성자로 적기 | `commit.credit` (승인) | 켬 · 끔 | 켬 |
+| 커밋 주인 | `commit.owner` (승인) | `이름 <이메일>` 또는 빈 값(저장소의 git 설정) | 빈 값 |
+
+세 값은 서버에 저장되고(`settings.commit`, 기본값은 저장하지 않음), 어느 모델에게 「커밋 작성자를 모델로 바꿔 줘」처럼 말해도 바꿀 수 있습니다(「자동」 권한에서도 승인 카드를 띄웁니다).
+
+#### 모델이 직접 만든 커밋: commit-msg 훅
+
+자동 푸시가 아니라 모델이 턴 안에서 `git commit`을 직접 실행한 커밋에도 같은 순서와 표기를 지키게 하려면, 저장소마다 한 번 훅을 설치합니다.
+
+```
+node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이메일>"
+```
+
+- 훅은 그 저장소의 `.git/hooks/commit-msg`와 같은 폴더의 `acc-coauthors.js`(`src/studio/vcs/coauthors.js`의 사본)로 들어가고, 그 저장소의 모든 작업 트리(worktree)에 적용됩니다. 이 코드가 바뀌면 다시 실행해 사본을 새로 고칩니다.
+- `--owner`는 저장소의 `user.name`·`user.email`을 정합니다. 이미 정해져 있으면 빼도 됩니다. ACC Studio의 것이 아닌 commit-msg 훅이 있으면 `--force` 없이는 바꾸지 않습니다.
+- 서버는 턴마다 모델 프로세스에 `AGENT_CHAT_AGENT`(claude·codex·antigravity), `AGENT_CHAT_MODEL`(그 턴의 모델), `AGENT_CHAT_COMMIT_AUTHOR`(`owner`·`model`), `AGENT_CHAT_COMMIT_OWNER`(⚙ 커밋 주인), `AGENT_CHAT_COMMIT_CREDIT`(모델 표기를 껐으면 `0`)을 넘깁니다.
+- **순서 지키기:** 창의 턴 안에서 고른 순서와 다르게 만든 커밋은 훅이 막고, 바로 쓸 수 있는 명령을 알려 줍니다. 「사용자」면 모델 주소로 작성된 커밋(`--author`, `-c user.name/user.email`)을 막고 그 옵션 없이 다시 하라고 합니다(`--amend`라면 `--reset-author`). 「모델」이면 그 턴의 모델이 작성하지 않은 커밋을 막고 `git commit --author "Claude Opus 5.5 <noreply@anthropic.com>"`처럼 다시 하라고 합니다. 병합 커밋과, 진행 중인 cherry-pick·revert를 마무리하는 커밋은 막지 않습니다. 주인을 알 수 없으면(⚙ 값도 저장소 계정도 없음) 「사용자」 순서는 확인하지 않습니다.
+- 그다음 주인이 작성자가 아니면 주인 줄을, 모델이 작성자가 아니고 표기가 켜져 있으면 모델 줄을 붙입니다.
+- 막는 것은 위의 순서 확인뿐입니다. `node`가 없거나 오류가 나면 커밋은 그대로 됩니다. `git commit --no-verify`는 훅을 건너뜁니다.
+- 이 창 밖(각 회사의 앱 등)에서 만든 커밋은 순서를 확인하지 않고, 모델 값이 없어 주인 줄만 붙습니다. Claude Code는 기본 설정에서 스스로 `Co-Authored-By: Claude …` 줄을 붙입니다.
 
 ### 7.7 푸시 대상과 비공개 확인
 
@@ -347,7 +375,8 @@ auto-push turn <버전 앞 8자리> · conv <대화 앞 8자리> · <모델>
 - `src/projects/records-migration.js` (시드 실행, 기록 정정, 보고서)
 - `hooks/handoff-project.js` (훅의 프로젝트 범위)
 - `src/versions/work-versions.js` (등록, 크기 판정, 기준점 범위, 출처 판정, 출처 불명 공동 커밋, 커밋 메시지)
-- `src/studio/vcs/studio-catalog.js` (자동 푸시, 커밋 범위, 작성자·공동 작성자, 비공개 확인, 비밀값 검사, 토픽·목록, 기본 저장소 이름)
+- `src/studio/vcs/studio-catalog.js` (자동 푸시, 커밋 범위, 비공개 확인, 비밀값 검사, 토픽·목록, 기본 저장소 이름)
+- `src/studio/vcs/coauthors.js` (저장소 주인, 작성자·공동 작성자, 모델 이름, commit-msg 훅 본체), `scripts/install-git-hooks.js` (훅 설치)
 - `src/studio/ops/studio-gate.js` (비밀값 패턴)
 - `src/server/live-view.js` (`/api/projects`·`/api/conv-project`·`/api/project-folder`·`/api/work-versions/projects`·`/api/work-versions/autopush/status` 경로, 턴의 프로젝트 결정, 지도 쓰기, 기록 정정 시작)
 - `web/chat.html` (프로젝트 패널, 대화 메뉴, 새 대화 폴더 줄), `web/versions.html` (등록 단추), `web/cluster.html`, `web/cluster-ui.js`

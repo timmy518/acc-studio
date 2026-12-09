@@ -278,6 +278,11 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | `AGENT_CHAT_CONV` | 대화 id | 훅 | 공유 기록에 대화를 적기 위해 |
 | `AGENT_CHAT_PROJECT` | 대화의 프로젝트 id | 훅 | 같은 프로젝트의 기록만 넣기 위해 |
 | `AGENTS_PROJECT_MAP` | `<상태 폴더>/project-map.json` | 훅 | 프로젝트 지도 파일. 없으면 훅은 `<기록 폴더>/state/project-map.json`을 봅니다 |
+| `AGENT_CHAT_AGENT` | 그 턴의 모델 종류(`claude`·`codex`·`antigravity`) | git commit-msg 훅 | 모델이 직접 만든 커밋에 그 모델을 공동 작성자로 적기 위해([projects.md](projects.md) 7.6절) |
+| `AGENT_CHAT_MODEL` | 그 턴의 모델(예: `claude-opus-5-5`) | git commit-msg 훅 | 공동 작성자 이름에 모델을 넣기 위해 |
+| `AGENT_CHAT_COMMIT_AUTHOR` | ⚙ 커밋 표기의 작성자: `owner`(기본) 또는 `model` | git commit-msg 훅 | 모델이 직접 만든 커밋이 고른 순서를 지키게 하기 위해 |
+| `AGENT_CHAT_COMMIT_OWNER` | ⚙ 커밋 주인(`이름 <이메일>`) 또는 빈 값 | git commit-msg 훅 | 저장소 설정 대신 이 사람을 주인으로 적기 위해 |
+| `AGENT_CHAT_COMMIT_CREDIT` | 모델 표기를 껐으면 `0`, 아니면 빈 값 | git commit-msg 훅 | 모델 줄을 붙이지 않기 위해 |
 | `AGENTS_HANDOFF_SKIP` | `1` | 훅 | 제목·요약·한도 확인 같은 보조 호출과 워커 실행에서는 기록하지 않게 합니다 |
 | `AGENT_CHAT_SETTINGS` | `1` | MCP | 모델에게 `settings` 도구를 보여 줍니다(사용자가 보낸 턴만) |
 | `AGENT_CHAT_TURN_CONTEXT` | `1` | MCP | `turn_context` 도구를 보여 줍니다 |

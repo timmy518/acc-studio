@@ -370,16 +370,17 @@ test('6. auto_push pushes automatically on successful turn & merge to local bare
     assert.match(multiMsg, /Co-authored-by: Claude <noreply@anthropic\.com>/);
     assert.match(multiMsg, /Co-authored-by: Codex <codex@openai\.com>/);
     assert.match(multiMsg, /Co-authored-by: Gemini <gemini@google\.com>/);
-    // GitHub's Contributors list counts commit authors only: a one-agent turn is authored by that agent, the owner stays committer.
+    // By default the owner authors every auto-pushed commit and the model follows as co-author (the owner's setting, 2026-12-09).
     const authorLine = execFileSync('git', ['log', '-1', '--format=%an <%ae>|%cn', 'main'], { cwd: bare, encoding: 'utf8', windowsHide: true }).trim();
-    assert.match(authorLine, /^Codex <codex@openai\.com>\|/);
-    assert.doesNotMatch(authorLine, /\|Codex$/);
+    assert.doesNotMatch(authorLine, /Codex/);
     const { commitIdentity } = require('../src/studio/vcs/studio-catalog');
-    const soloClaude = commitIdentity(['claude'], 'Owner', 'owner@example.com');
+    assert.equal(commitIdentity(['claude'], 'Owner', 'owner@example.com').author, null);
+    // another user's choice, author "model": a one-model turn is authored by that model and the owner follows
+    const soloClaude = commitIdentity(['claude'], 'Owner', 'owner@example.com', { author: 'model' });
     assert.equal(soloClaude.author, 'Claude <noreply@anthropic.com>');
     assert.match(formatAgentCommitMessage('x', ['claude'], soloClaude.extra), /Co-authored-by: Owner <owner@example\.com>/);
-    assert.equal(commitIdentity(['antigravity'], 'o', 'o@x').author, null);
-    assert.equal(commitIdentity(['claude', 'codex'], 'o', 'o@x').author, null);
+    assert.equal(commitIdentity(['antigravity'], 'o', 'o@x', { author: 'model' }).author, 'Gemini <gemini@google.com>');
+    assert.equal(commitIdentity(['claude', 'codex'], 'o', 'o@x', { author: 'model' }).author, null);
 
     // Commit a secret -> auto_push MUST block and log error!
     const fakeKey = 'ghp_' + 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
