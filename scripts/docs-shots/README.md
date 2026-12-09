@@ -1,82 +1,125 @@
-# docs-shots: 문서용 화면 그림 만들기
+# docs-shots: screenshots for the docs
 
-`docs/images/*.png`(문서에 넣는 화면 그림)와 그 목록 `docs/images/catalog.md`를 처음부터 다시 만드는 도구입니다.
-실제 모델을 부르지 않고, 이 PC의 실제 대화 기록도 읽지 않습니다.
+**English** | [한국어](README.ko.md)
 
-## 전제
+This tool makes the screenshots in the docs, `docs/images/<ko|en>/<light|dark>/<name>.png`, and the screenshot catalog of each language, `docs/images/<ko|en>/catalog.md`, from scratch. It shoots the Korean and the English window, each in the light and the dark theme. It calls no real model and reads none of this PC's own conversation records.
+
+## Requirements
 
 - Windows 10/11
-- Microsoft Edge (`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`, 다른 곳이면 환경변수 `EDGE_BIN`)
-- Node 24 이상 (내장 WebSocket과 `node:sqlite`를 씁니다. 외부 패키지는 필요 없습니다)
-- `git`이 PATH에 있을 것 (시연 프로젝트를 git 저장소로 만들고, 스냅샷이 git 트리를 씁니다)
-- 포트 47881이 비어 있을 것
-- 드라이브 문자 W:~P: 중 하나가 비어 있을 것 (아래 「무엇을 하는가」 참고)
+- Microsoft Edge (`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`; set the `EDGE_BIN` environment variable if it is elsewhere)
+- Node 24 or later (for the built-in WebSocket and `node:sqlite`; no outside packages are needed)
+- `git` on the PATH (the demo project is made a git repository, and snapshots use git trees)
+- Port 47881 free
+- One free drive letter from W: to P: (see "What it does" below)
 
-## 쓰는 법
+## Usage
 
-저장소 맨 위 폴더에서:
+From the top folder of the repository:
 
 ```
-node scripts/docs-shots/capture.js                    그림 전부 (이 PC에서 약 6분)
-node scripts/docs-shots/capture.js --only chat-overview,versions-*   일부만 (이름 끝의 *는 앞부분 일치)
-node scripts/docs-shots/capture.js --keep             끝난 뒤 시연 서버를 띄워 둠 (Ctrl+C로 끝냄)
-node scripts/docs-shots/capture.js --reuse --only …   --keep으로 띄워 둔 서버에 다시 찍기만 함 (시연 자료를 다시 만들지 않아 빠름)
-node scripts/docs-shots/capture.js --catalog-only     그림은 그대로 두고 catalog.md만 다시 씀 (shots.js의 설명을 고쳤을 때)
+node scripts/docs-shots/capture.js                    everything: both languages × both themes
+node scripts/docs-shots/capture.js --lang en          one language (ko | en | all, default all)
+node scripts/docs-shots/capture.js --only chat-overview,versions-*   some shots (a trailing * matches a prefix)
+node scripts/docs-shots/capture.js --keep             leave the last language's demo server running at the end (Ctrl+C stops it)
+node scripts/docs-shots/capture.js --reuse --only …   shoot again on a server left by --keep (quick: the demo records are not made again)
+node scripts/docs-shots/capture.js --catalog-only     rewrite the catalogs only, pictures untouched (after editing the text in shots.js or shots.en.js)
 ```
 
-끝나면 서버와 Edge를 끄고, 드라이브 문자와 임시 폴더를 지웁니다. `catalog.md`는 매번 `shots.js`에서 다시 씁니다.
-`--keep`으로 띄운 서버는 브라우저로 `http://127.0.0.1:47881`을 열어 직접 둘러볼 수 있습니다.
+- Output: two pictures per shot, `docs/images/<lang>/light/<name>.png` and `docs/images/<lang>/dark/<name>.png`, and one `docs/images/<lang>/catalog.md` per language. The catalogs are rewritten every time from `shots.js` (Korean) and `shots.en.js` (English).
+- Time: about 9 minutes per language on this PC, 87 pictures per language and theme. Without options, Korean is shot first, then English.
+- A run without `--only` removes the pictures of shots that are no longer in `shots.js` from that language's folders.
+- `--reuse` shoots only in the language of the running server (a different `--lang` is refused). The hashed-password shots (`server: 'hash'`) need a server restart and cannot be taken with `--reuse`.
+- `--catalog-only` follows `--lang` too.
+- At the end the server and Edge are stopped and the drive letter and temporary folder are removed. The exit code is 2 if any shot failed.
+- While a server started with `--keep` runs, you can open `http://127.0.0.1:47881` in a browser and look around.
 
-## 무엇을 하는가
+## What it does
 
-1. `%TEMP%\agentchat-docs-shots` 폴더를 비어 있는 드라이브 문자(보통 `W:`)에 `subst`로 붙입니다. 그림에 나오는 경로가 `W:\shop-cart`처럼 짧고, 사용자 폴더 이름이 드러나지 않게 하려는 것입니다.
-2. `W:\_demo`에 상태 폴더·공유 기록·가짜 CLI를, `W:\shop-cart`에 가상의 작은 Node 프로젝트(장바구니 합계 계산)를 만듭니다.
-3. `demo-server.js`로 서버(`src/server/live-view.js`)를 포트 47881에 띄웁니다. 이 래퍼는 컴퓨터 이름을 `DEMO-PC`로, 계정 이름을 `demo`로, 네트워크 주소를 `192.0.2.20`으로 바꾸고, 개발자 자신의 프로젝트 묶음을 넣는 등록부 시드(`project-registry.js`의 `SEED`)를 비웁니다. 서버의 환경변수도 꼭 필요한 것만 남기고 홈 폴더를 `W:\_demo\home`으로 돌립니다(이 PC의 Claude·Codex 세션 목록을 가져오지 않게).
-4. `capture.js`의 `seed()`가 서버 API로 시연 대화를 만듭니다: Claude 버그 수정·쿠폰 테스트·Codex에게 위임, 세 모델에 함께 보낸 질문과 알림, Codex README 수정과 Claude 자동 검토, Antigravity 의존성 점검, 실패한 Codex 턴, 고정한 대화, 숨긴 대화, 등록하지 않은 폴더(`W:\shop-docs`)의 대화(긴 명령 출력, 다른 대화에 남긴 알림), 고정 지시문, 예약, 팀, 프로젝트 묶음.
-   모델의 행동은 `world.js`의 시나리오대로 `demo-cli.js`(가짜 claude/codex/agy)가 흉내 냅니다. 파일 수정·명령 출력·승인 요청·설정 변경·위임·알림이 실제 서버 경로로 들어갑니다.
-5. 헤드리스 Edge를 DevTools 프로토콜(CDP)로 몰아 `shots.js`의 그림을 차례로 찍습니다. 승인 카드·실행 중 카드처럼 「지금 진행 중」이어야 하는 그림(`live: true`)은 맨 끝에 찍고, 그때 기다리는 턴을 띄웁니다.
-6. `server: 'hash'`인 그림(해시 비밀번호 로그인)은 맨 끝에 찍습니다. 그 전에 시연 비밀번호를 해시(`login-auth.json`)로 저장하고 서버를 한 번 다시 띄웁니다. 그래서 이 그림들은 `--reuse`로는 찍을 수 없습니다.
-7. 서버·Edge를 끄고 드라이브 문자와 임시 폴더를 지웁니다.
+For each language, in order:
 
-## 그림을 더하는 법
+1. It attaches the folder `%TEMP%\agentchat-docs-shots` to a free drive letter (usually `W:`) with `subst`, so paths in the pictures read short, like `W:\shop-cart`, and never show the user folder name.
+2. It makes the state folder, shared log, fake CLIs and that language's scenarios (`scenarios.json`) in `W:\_demo`, and a small invented Node project (a shopping cart total) in `W:\shop-cart`. The window's language setting (`settings.lang`) and `AGENTCHAT_LANG` are set to that language.
+3. It starts the server (`src/server/live-view.js`) on port 47881 through `demo-server.js`. This wrapper changes the computer name to `DEMO-PC`, the account name to `demo` and the network address to `192.0.2.20`. It also points `AGENTCHAT_PROJECTS_SEED` at a file that does not exist, so this PC's `projects.local.json`, if any, never reaches the demo server's registry. The server gets only the environment variables it needs, with its home folder moved to `W:\_demo\home` (so this PC's Claude and Codex session lists are not read).
+4. `seed()` in `capture.js` makes the demo conversations through the server API: a Claude bug fix, coupon tests and a delegation to Codex; a question sent to three models at once, with notes; a Codex README edit with an automatic review by Claude; an Antigravity dependency check; a failed Codex turn; a pinned conversation; a hidden conversation; a conversation in a folder that is not a registered project (`W:\shop-docs`, with a long command output and a note left in another conversation); pinned instructions, schedules, a team and a project group.
+   `demo-cli.js` (fake claude/codex/agy) plays what the models do from the scenarios in `world.js`. File edits, command output, approval requests, settings changes, delegations and notes all go through the server's real paths.
+5. It drives a headless Edge over the DevTools protocol (CDP) and takes the shots of `shots.js` one by one. Each shot starts from a clean page with the browser storage cleared and goes through its preparation steps once; it is taken in the light theme, then the theme alone is switched to dark and the same state is taken again. If the area to clip moves between the two themes, it warns.
+6. Shots that need something still at work, such as approval cards or a running card (`live: true`), are taken later, with turns started that wait.
+7. Shots with `server: 'hash'` (hashed-password login) are taken last. Before them, a demo password is stored as a hash (`login-auth.json`) and the server is restarted once.
+8. It writes that language's catalog, stops the server, removes the drive letter and temporary folder, and moves on to the next language.
 
-`shots.js`에 항목을 하나 더합니다. 필드는 파일 맨 위 주석에 있습니다. 요점:
+## The English window and English text
+
+- The English pictures are English in both the window and the demo content. The window changes through its language setting; the demo conversations, files and project names come from the English world of `world.js` (`world('en')`). The English world is the Korean one put into English sentence by sentence, so both editions of the docs describe the same scene.
+- Steps that look for window text never use a Korean word directly: they get the run language's text with `ui('Korean key')` from `ui.js` (from the English dictionaries `web/i18n/en.json` and `src/i18n/en.json`). Keys that a step looked for and that have no English are listed at the end of the run.
+- `ui.js` reads the two marks of the dictionaries as the product does. A translation such as `'{0} {0|step|steps}'` picks the word for the count (`ui()` fills it with the product's own `fill` from `src/server/i18n.js`, so `ui('바뀌는 파일 {0}개: {1}', 2, …)` is `2 files change: …`), and `uiRe()` matches either word. A note in a key, such as `'고정{#묶음}'`, is never shown (`Pinned` in English, `고정` in Korean).
+- Some text stays Korean in the English pictures, because the window writes it for the models or keeps it as a record: the head of notes (`[알림 · '…'의 Claude]`), the wrapper of a delegation request (`[위임]` and the paragraph after it), the default auto review prompt, the window's instructions at the start of "Context forwarded to the model", recorded values in "Agent setup" (`CLI 기본`), and the password file name `비밀번호.txt`. The English catalog says so where it shows.
+- The English catalog's text (title, description, how it was made, the text of each number) is read from `shots.en.js`. A missing entry or field gets the Korean text instead, and writing the catalog warns how many fields were missing.
+- The shot of two projects whose memory folders collide (`chat-panel-projects-clash`) is about folders with Korean names, so its folder names stay Korean in English too.
+
+## Adding a shot
+
+Add an entry to `shots.js`. The fields are described in the comment at the top of the file. In short:
 
 ```js
-{ name: 'chat-something',            // 파일 이름 (영문 소문자와 -)
-  title: '무슨 화면', desc: '무엇이 찍혔는지 구체적으로',   // catalog.md에 들어감
-  url: '/#c=@fix',                   // @fix = seed()가 만든 대화의 root (fix·rounding·readme·outdated·deploy·csv·old)
-  width: 1366, height: 860, theme: 'light',
-  prep: [{ click: '#toolsBtn' }, { click: '#usageBtn', wait: 900 }],   // 누를 것·열 것
-  clip: '#drawer > .panel',          // 이 요소만 잘라 찍음 (없으면 화면 전체)
-  marks: [{ sel: '#side', n: 1, ko: '대화 목록', en: '' }] }  // 전체 개요 그림에만 번호
+{ name: 'chat-something',            // file name (lowercase letters and -)
+  title: '무슨 화면', desc: '무엇이 찍혔는지 구체적으로',   // goes into the Korean catalog
+  url: '/#c=@fix',                   // @fix = root of a conversation seed() made (fix · rounding · readme · outdated · deploy · csv · old · docs)
+  width: 1366, height: 860,          // page size (each run takes both themes)
+  prep: [{ click: '#toolsBtn' }, { click: '#usageBtn', wait: 900 }],   // what to click or open
+  clip: '#drawer > .panel',          // cut out this element only (none = the whole page)
+  marks: [{ sel: '#side', n: 1, ko: '대화 목록' }] }  // numbers, on overview shots only
 ```
 
-- 확대 그림(패널·카드)은 `clip`으로 그 영역만 자르고 번호(`marks`)를 쓰지 않습니다.
-- 번호 배지가 글자를 가리면 `pos`(`tl`·`tr`·`bl`·`br`·`c`·`out-l`·`out-t`·`out-b`)로 옮깁니다.
-- 가짜 CLI로 만들 수 없는 화면은 `intercept: { '/api/경로': 응답 }`으로 페이지가 받는 응답을 바꿔 채웁니다. 그렇게 만든 그림은 catalog.md에 「가로채기」로 표시됩니다. 서버 경로로 상황만 흉내 낸 그림은 `how: '재현: …'`을 적습니다.
-- 새 시연 상황이 필요하면 `world.js`에 요청 글(`REQ`)과 시나리오를, `capture.js`의 `seed()`에 보내는 순서를 더합니다.
-- 고친 뒤 빨리 확인하려면 `--keep`으로 한 번 띄워 두고 `--reuse --only 이름`으로 다시 찍습니다.
+Then add the English text under the same name in `shots.en.js`:
 
-환경변수 `DOCS_SHOTS_DEBUG=1`을 주면 그림마다 여는 주소, 준비 단계, 자르는 영역, `eval` 결과를 찍어 줍니다.
+```js
+'chat-something': { title: 'Which screen', desc: 'What exactly is in the picture', marks: { 1: 'Conversation list' } },
+```
 
-찍은 그림은 직접 열어서 글자가 읽히는지, 겹치거나 잘린 데가 없는지, 번호가 맞는 자리에 있는지 확인합니다.
+- When a step picks an element by window text, use `ui('Korean key')` or `uiRe()`; when it picks by demo content, use values from `world.js` such as `D.m.*`. A Korean word written as is will not be found in the English window.
+- Close-ups (panels, cards) are cut out with `clip` and have no numbers (`marks`).
+- If a number badge covers text, move it with `pos` (`tl` · `tr` · `bl` · `br` · `c` · `out-l` · `out-r` · `out-t` · `out-tr` · `out-b` · `out-bc`), nudge it with `dx` and `dy`, or shrink it with `size`.
+- A screen the fake CLIs cannot produce is filled in with `intercept: { '/api/path': answer }`, which replaces what the page receives. Write the text inside the answer in the run's language, as in `lang === 'en' ? … : …`. Such pictures are marked "Intercepted" in the catalog. For a picture where only the situation was staged through the server's paths, write `how: '재현: …'`, and its English in the `how` of `shots.en.js`.
+- A new demo situation needs request text (`REQ`) and sentences in both the Korean and the English world of `world.js`, a scenario in `scenarios()`, and the sending order in `seed()` of `capture.js`.
+- To check a change quickly, start once with `--keep`, then shoot again with `--reuse --only <name>`.
 
-## 알아 둘 함정
+With the environment variable `DOCS_SHOTS_DEBUG=1`, it prints the address it opens, the preparation steps, the clip area and the `eval` results for each shot.
 
-- 헤드리스 Edge는 창 폭이 500px보다 좁으면 500px로 그린 뒤 자릅니다. 폭은 `Emulation.setDeviceMetricsOverride`로 정합니다(`cdp.js`).
-- 최상위 창을 스크롤한 뒤 찍으면 검게 나옵니다. 페이지 안의 스크롤 영역(`#scroll` 등)을 스크롤합니다(`prep`의 `scroll`).
-- `/#c=a`에서 `/#c=b`로 가면 해시만 바뀌어 페이지가 다시 읽히지 않습니다. `cdp.js`는 매번 빈 페이지를 거쳐 엽니다.
-- 테마는 `Emulation.setEmulatedMedia`의 `prefers-color-scheme`으로 바꿉니다.
-- 네이티브 선택 상자(`<select>`)의 펼친 목록은 화면 그림에 나오지 않습니다.
+Open the pictures yourself, in both languages and both themes, and check that the text is readable, nothing overlaps or is cut off, and the numbers sit in the right places.
 
-## 파일
+## Pitfalls
 
-| 파일 | 하는 일 |
+- A headless Edge window narrower than 500 px is laid out at 500 px and then cut. The width is set with `Emulation.setDeviceMetricsOverride` (`cdp.js`).
+- Shooting after scrolling the top-level window gives black pictures. Scroll a scrolling area inside the page instead (`#scroll` and so on; the `scroll` step of `prep`).
+- Going from `/#c=a` to `/#c=b` changes only the hash and does not reload the page. `cdp.js` opens a blank page in between every time.
+- The theme is switched with `prefers-color-scheme` through `Emulation.setEmulatedMedia`. The pages follow the theme through CSS alone, so the same state can be taken twice without preparing again.
+- The window language is one value per server, so one demo server cannot shoot both languages. That is why each language gets new demo records and its own server.
+- The open list of a native select box (`<select>`) and the browser's confirmation dialogs do not appear in screenshots.
+
+## Putting pictures into the docs
+
+In the docs, a picture goes in as a light and dark pair block, using the pictures of the document's language. Blocks are made with the tool, not by hand.
+
+```
+node scripts/docs/embed.js               turn old picture lines into light/dark blocks and add the language switch line
+node scripts/docs/embed.js --relayout    recompute block layouts after picture widths changed
+npm run docs:check                       check the structure, links and pictures of both editions
+```
+
+- Write one line `![description](../images/<name>.png)` in a Korean doc and run `embed.js`: it becomes a block of `images/ko/light` and `images/ko/dark`. An English doc gets an `images/en/` block the same way.
+- When you add or change a picture, put it into the Korean and the English doc in the same order. `npm run docs:check` reports an error if the picture order differs or any of the four pictures (two languages × two themes) is missing.
+- When you edit this guide, edit the Korean (`README.ko.md`) and the English (`README.md`) edition together and record them with `npm run docs:stamp`.
+
+## Files
+
+| File | What it does |
 |---|---|
-| `capture.js` | 전체 순서(드라이브·서버·시연 자료·촬영·정리)와 catalog.md 쓰기 |
-| `shots.js` | 그림 목록(선언형) |
-| `world.js` | 가상 프로젝트 파일, 요청 글, 가짜 모델의 시나리오 |
-| `demo-cli.js` | 가짜 claude/codex/agy (시나리오를 실제 CLI 출력 형식으로 흉내) |
-| `demo-server.js` | 컴퓨터 이름 등을 중립값으로 바꾼 뒤 서버를 띄우는 래퍼 |
-| `cdp.js` | 헤드리스 Edge와 DevTools 프로토콜 |
+| `capture.js` | The whole run per language (drive, server, demo records, shooting, cleanup) and the catalog of each language |
+| `shots.js` | The list of shots (declarative) and the Korean catalog's text |
+| `shots.en.js` | The English catalog's text, by shot name |
+| `world.js` | The invented project files, request texts and fake models' scenarios (a Korean and an English world) |
+| `ui.js` | Window text in the run's language (looked up in the English dictionaries; count and note marks as in the product) |
+| `demo-cli.js` | Fake claude/codex/agy (plays scenarios in the real CLIs' output formats) |
+| `demo-server.js` | Wrapper that sets neutral machine facts and blocks the registry seed, then starts the server |
+| `cdp.js` | Headless Edge and the DevTools protocol |

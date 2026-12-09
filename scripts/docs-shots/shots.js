@@ -1,23 +1,32 @@
 'use strict';
-// The documentation screenshots, declared one by one. capture.js reads this list; catalog.md is written from it.
+// The documentation screenshots, declared one by one. capture.js reads this list; the catalogs are written from it.
+// The list is a function of the run's language: ({ D, ui, uiRe }) => [shots]
+//   D        the demo world's names and the texts of its conversations (world.js D), so a step finds the same card in either language
+//   ui(k)    the window's own text for the Korean key k in the run's language (ui.js); uiRe(k, '^') a RegExp source for it
+// A step never looks for a Korean word of the window directly: it uses a selector, D.m.* or ui().
+// The title, desc, how and marks[].ko here are the Korean catalog's (docs/images/ko/catalog.md); the English catalog takes its
+// words from shots.en.js. Every shot is taken in the light and the dark theme.
 //   name     file name without .png (lowercase, <screen>-<what>)
 //   title    which screen, in a few words (catalog)          desc   what exactly is in the picture (catalog)
 //   url      path on the demo server; @key is replaced by the root of the demo conversation of that key (capture.js seed())
-//   width / height / theme   page size (default 1366 × 860, light)
+//   width / height   page size (default 1366 × 860)
 //   prep     steps before the shot: { click: selector, text? } · { waitFor: selector, text?, ms? } · { scroll: box, to: 'top'|'bottom'|selector, text?, offset? }
+//            (text: the element contains it; re instead of text: a RegExp source its text matches)
 //            · { eval: js } · { hover: selector } · { tap: selector } (a real mouse click) · { files: { sel, paths } } (an <input type=file>)
 //            · { post: '/api/…', body } (straight to the demo server) · { send: { agent, text, conv, mode } } (a new turn)
+//            · { files: { sel, paths } }: '@attach' in a path is the demo's attachment folder, '@project' the project folder
 //            · { wait: ms } alone just waits; every step waits `wait` ms afterwards (default 350)
 //   after    steps after the shot (e.g. put a setting back)
 //   clip     selector (several joined with |) whose box is cut out (with `pad`), [{ sel, text?, last? }], or { x, y, width, height };
 //            none = the whole page. A clip that finds nothing fails the shot.
-//   marks    numbered badges drawn on the page before the shot: { sel ('a|b' = one box around both), n, ko, en,
+//   marks    numbered badges drawn on the page before the shot: { sel ('a|b' = one box around both), n, ko,
 //            pos: tl|tr|bl|br|c|out-l|out-r|out-t|out-tr|out-b|out-bc (below, centred), off, dx, dy (nudge the badge),
 //            size (badge diameter, default 26), inset (negative = box outside the element), box: false = badge only }
-//            (en is left for the English edition)
+//            (the English catalog's text of each number is in shots.en.js)
 //   live     needs the turns that are still at work (running card, approval cards); these shots are taken last
 //   server   'hash': taken after a restart of the demo server with a hashed password (login-auth.json); full runs only, after all others
-//   intercept { '/api/path': json }  answers the page gets instead of the server's (the catalog marks those shots)
+//   intercept { '/api/path': json | async ({ getJ }) => json }  answers the page gets instead of the server's (a function is called
+//            just before the shot, getJ(path) reads the demo server; the catalog marks those shots)
 //   how      a note for the catalog's 「만든 방법」 column (재현 …)
 const openTools = [{ click: '#toolsBtn' }];
 const panel = btn => [{ click: '#toolsBtn' }, { click: btn, wait: 900 }];
@@ -27,16 +36,39 @@ const REMOVE_GROUPS = names => `(async () => { ${PJ} const d = await fetch('/api
   for (const g of (d.groups || []).filter(g => ${JSON.stringify(names)}.includes(g.name))) { for (const p of g.paths || []) await P({ op: 'removePath', folder: p.path }); await P({ op: 'removeGroup', id: g.id }); }
   return 'removed'; })()`;
 // two projects whose folders have Korean-only names of the same length: Claude names both memory folders alike
-const CLASH = `(async () => { ${PJ} const drive = (document.querySelector('#folder').value || 'W:').slice(0, 2);
+// (the folder names stay Korean in both languages: they are what the warning is about)
+const CLASH = groups => `(async () => { ${PJ} const drive = (document.querySelector('#folder').value || 'W:').slice(0, 2);
   const id = x => x.id || (x.result && x.result.id) || (x.group && x.group.id);
-  const a = await P({ op: 'upsertGroup', name: '주문 관리' }), b = await P({ op: 'upsertGroup', name: '결제 관리' });
+  const a = await P({ op: 'upsertGroup', name: ${JSON.stringify(groups[0])} }), b = await P({ op: 'upsertGroup', name: ${JSON.stringify(groups[1])} });
   await P({ op: 'addPath', group: id(a), folder: drive + '\\\\주문서', role: 'main' }); await P({ op: 'addPath', group: id(b), folder: drive + '\\\\결제창', role: 'main' });
   return 'added'; })()`;
 // log in as another device (the shot's X-Forwarded-For header makes this page one) and log out again
 const LOGIN_REMOTE = `fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: JSON.stringify({ token: 'demo-password-1234' }) }).then(r => r.status)`;
 const LOGOUT = `fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: '{}' }).then(r => r.status)`;
 
-module.exports = [
+// a card of the demo conversation that contains text t (the open card's section with a summary that matches re)
+const cardWith = (sel, t) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.includes(${JSON.stringify(t)}))`;
+const sectionOf = (card, re) => `[...${card}.querySelectorAll('details.record-section')].find(x => new RegExp(${JSON.stringify(re)}).test(x.querySelector('summary').textContent))`;
+
+module.exports = ({ lang, D, ui, uiRe }) => {
+// /cluster with no workers and no gh login (the project shots are about the registration list below)
+const QUIET_CLUSTER = { coordinator: { hostname: 'DEMO-PC', role: 'coordinator', platform: 'win32', cpus: 8, memFreeMb: 9120, memTotalMb: 16384 }, onlineWorkers: 0, totalCpus: 8, totalMemFreeMb: 9120, capabilities: {}, tailscale: { available: false }, workers: [], tasks: [] };
+const NO_GH = { ok: false, error: lang === 'en' ? 'gh CLI is not logged in' : 'gh CLI 로그인 안 됨' };
+// the demo's real project list, with auto-push on, public pushes allowed and two forbidden words (an intercept answer may be a
+// function: capture.js calls it with { getJ } just before the shot)
+const DENY = [lang === 'en' ? 'Jane Roe' : '홍길동', 'home.example.net'];
+const PUSH_ON = async ({ getJ }) => {
+  const r = await getJ('/api/work-versions/projects');
+  for (const p of r.projects || []) if (p.name === 'shop-cart') Object.assign(p, { auto_push: 1, github_repo: 'demo-user/shop-cart', meta: { ...(p.meta || {}), allowPublicPush: true, publicDeny: DENY } });
+  return r;
+};
+// the last auto-push record of shop-cart, seven minutes ago
+const pushLog = rec => async ({ getJ }) => {
+  const p = ((await getJ('/api/work-versions/projects')).projects || []).find(x => x.name === 'shop-cart') || {};
+  return { ok: true, enabledProjects: [{ project_id: p.project_id, name: p.name, github_repo: 'demo-user/shop-cart', folder: p.folder }],
+    recent: [{ project_id: p.project_id, at: new Date(Date.now() - 7 * 60e3).toISOString(), skipped: 0, remote: 'origin', branch: 'main', ...rec }] };
+};
+return [
   // ---------------- 대화창 ----------------
   { name: 'chat-overview', title: '대화창 전체', url: '/#c=@fix',
     desc: '대화 「장바구니 합계 버그 수정」을 고르고 📊 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널.',
@@ -62,7 +94,7 @@ module.exports = [
   { name: 'chat-conv-list', title: '대화 목록', url: '/#c=@fix', clip: '#side', pad: 0, live: true,
     desc: '왼쪽 대화 목록. 「고정」 묶음(📌), 「오늘」 묶음, 모델 꼬리표, 폴더·시각·기록 수, 「교차 대화」·「이 창에서 만듦」 표시, 🎭 역할. 답을 만드는 중인 대화에는 움직이는 점이 붙습니다.' },
   { name: 'chat-conv-list-search', title: '대화 목록 · 찾기와 숨긴 대화', url: '/', clip: '#side .side-head|#convs .conv.all|#convs .conv:not(.all)', pad: 6,
-    prep: [{ click: '#showHidden' }, { eval: `(() => { const i = document.querySelector('#convSearch'); i.value = '메모'; i.dispatchEvent(new Event('input')); })()` }],
+    prep: [{ click: '#showHidden' }, { eval: `(() => { const i = document.querySelector('#convSearch'); i.value = ${JSON.stringify(D.search)}; i.dispatchEvent(new Event('input')); })()` }],
     desc: '「대화 찾기」에 「메모」를 넣고 「숨긴 대화」를 켠 모습. 숨긴 대화가 「(숨김)」 표시와 함께 보입니다.' },
   { name: 'chat-conv-menu', title: '대화 목록 · 항목의 ⋮ 메뉴', url: '/', prep: [{ hover: '#convs .conv:nth-child(3)' }, { tap: '#convs .conv:nth-child(3) button[data-cmenu]' }],
     clip: '#convs .conv:nth-child(3)|.conv-pop-menu', pad: 6,
@@ -73,20 +105,20 @@ module.exports = [
     clip: '#banner|#banner .menuwrap .menu', pad: 6,
     desc: '고른 대화 줄의 「대화 메뉴 ▾」를 연 모습. 이름 바꾸기, 작업 기록, 고정, 숨기기, 내보내기(.md), 요약, 스냅샷, 검토 설정, 포크, 전달, 역할, 프로젝트, 그리고 「다른 곳에서 열기」(터미널·앱).' },
   { name: 'chat-composer', title: '입력줄', url: '/#c=@fix', clip: '#composer', pad: 0,
-    desc: '입력줄. 받는 모델 단추(Claude·GPT (Codex)·Antigravity·여러 모델), 모델·강도·권한 선택, 「옵션 ▾」, 보낼 대화, 입력칸과 📎 첨부·📨 다른 대화로·「권한·폴더 ▾」·보내기, 아래 폴더 줄(📁 작업 폴더, 이어서, 세션, 새 대화, 📌 지시문).' },
+    desc: '입력줄. 받는 모델 단추(Claude·GPT (Codex)·Antigravity·여러 모델), 모델·강도·권한 선택, 「옵션 ▾」, 보낼 대화, 입력칸과 📎 첨부·📨 다른 대화로·🎤 음성 입력·보내기, 아래 폴더 줄(📁 작업 폴더, 이어서, 세션, 새 대화, 📌 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.)' },
   { name: 'chat-composer-options', title: '입력줄 · 「옵션 ▾」', url: '/#c=@fix', prep: [{ click: '#composer .cbar .menuwrap > button[data-menu]' }],
     clip: '#composer|#composer .cbar .menuwrap.open .menu', pad: 0, desc: '「옵션 ▾」를 연 모습. 울트라코드(Claude 다중 에이전트 허용), 📸 스냅샷, 🗣 토론 모드.' },
   { name: 'chat-composer-multi', title: '입력줄 · 여러 모델', url: '/#c=@rounding', prep: [{ click: '#agBoth', wait: 600 }], clip: '#composer', pad: 0,
     desc: '「여러 모델」을 누른 모습. 받는 모델 이름을 눌러 넣고 빼는 선택 줄과, 보낼 대화 안내가 나옵니다.' },
   { name: 'chat-composer-attach', title: '입력줄 · 첨부한 파일', url: '/#c=@fix',
-    prep: [{ files: { sel: '#fileIn', paths: ['W:\\attach\\장바구니-오류화면.png', 'W:\\attach\\주문-샘플.csv'] }, wait: 1500 }, { eval: `(() => { const t = document.querySelector('#text'); t.value = '첨부한 화면과 샘플 주문으로 합계를 다시 확인해 주세요.'; t.dispatchEvent(new Event('input')); })()` }],
+    prep: [{ files: { sel: '#fileIn', paths: ['@attach\\' + D.attach.png, '@attach\\' + D.attach.csv] }, wait: 1500 }, { eval: `(() => { const t = document.querySelector('#text'); t.value = ${JSON.stringify(D.composerText)}; t.dispatchEvent(new Event('input')); })()` }],
     clip: '#composer', pad: 0, desc: '📎로 파일 두 개(그림 1, CSV 1)를 붙이고 글을 쓴 입력줄. 입력줄 맨 위에 첨부 칩(그림 미리보기·이름·크기·×)이 나옵니다.' },
   { name: 'chat-new', title: '새 대화', url: '/', prep: [{ click: '#newChat', wait: 800 }],
     desc: '「＋ 새 대화」를 누른 모습. 대화 영역에 새 대화 안내가 나오고, 폴더 줄에 새 대화의 프로젝트(🗂) 선택이 나옵니다.' },
   { name: 'chat-new-project', title: '새 대화 · 프로젝트 고르기와 폴더 경고', url: '/',
-    prep: [{ post: '/api/projects', body: { op: 'upsertGroup', name: '관리자 도구' } }, { eval: 'location.reload()', wait: 3000 }, { click: '#newChat', wait: 1200 }, { click: '#projNew button[data-menu]' },
-      { click: '#projNew button[data-np]', text: '관리자 도구', wait: 700 }],
-    after: [{ eval: REMOVE_GROUPS(['관리자 도구']) }],
+    prep: [{ post: '/api/projects', body: { op: 'upsertGroup', name: D.adminGroup } }, { eval: 'location.reload()', wait: 3000 }, { click: '#newChat', wait: 1200 }, { click: '#projNew button[data-menu]' },
+      { click: '#projNew button[data-np]', text: D.adminGroup, wait: 700 }],
+    after: [{ eval: REMOVE_GROUPS([D.adminGroup]) }],
     clip: '#composer', pad: 4,
     desc: '새 대화에서 폴더 줄의 「🗂 … ▾」로 다른 프로젝트(관리자 도구)를 고른 모습. 다른 프로젝트(쇼핑몰 서비스)의 대화가 이미 쓰는 폴더라 아래에 「⚠ 이 폴더는 다른 프로젝트(…)의 대화 N개도 씁니다…」 경고와 「새 폴더 만들기」가 나옵니다. (열린 메뉴는 화면이 곧 다시 그려져 그림에 남지 않습니다.)',
     how: '재현: 비교용 프로젝트 「관리자 도구」를 찍기 직전에 만들고 찍은 뒤 지움' },
@@ -97,25 +129,25 @@ module.exports = [
     how: '재현: 펼친 선택 목록은 화면 그림에 나오지 않아, 같은 선택 상자를 목록 모양(size=4)으로 바꿔 찍음' },
 
   // ---------------- 카드 ----------------
-  { name: 'chat-card-user', title: '요청 카드', url: '/#c=@fix', prep: [{ scroll: '#scroll', to: '#list .card.user', text: '수량을 반영', offset: 90 }],
-    clip: [{ sel: '#list .card.user', text: '수량을 반영' }], pad: 6, desc: '사용자가 보낸 요청 카드. 보낸 사람 → 받은 모델, 시각, 내용 복사(⧉)와 ⋯ 메뉴.' },
+  { name: 'chat-card-user', title: '요청 카드', url: '/#c=@fix', prep: [{ scroll: '#scroll', to: '#list .card.user', text: D.m.fixUser, offset: 90 }],
+    clip: [{ sel: '#list .card.user', text: D.m.fixUser }], pad: 6, desc: '사용자가 보낸 요청 카드. 보낸 사람 → 받은 모델, 시각, 내용 복사(⧉)와 ⋯ 메뉴.' },
   { name: 'chat-card-answer-menu', title: '답변 카드와 ⋯ 메뉴', url: '/#c=@outdated', height: 1000,
     prep: [{ scroll: '#scroll', to: '#list .card.antigravity:not(.user)', offset: 90 }, { click: '#list .card.antigravity:not(.user) .meta .menuwrap > button.more' }],
     clip: [{ sel: '#list .card.antigravity:not(.user)' }, { sel: '#list .card .menuwrap.open .menu' }], pad: 6,
     desc: '대화 「의존성 점검」의 Antigravity 답변 카드(표가 든 답)와 ⋯ 메뉴: Claude에게·Codex에게 검토시키기, 이어가기 명령 복사, 터미널로, 바뀐 파일, ⏪ 되돌리기, 🔀 여기서 포크, 📨 다른 대화로, 🔁 같은 요청 다시 넣기, 📋 작업 기록. (「이 대화 선택」은 전체 보기에서만 나옵니다.)' },
-  { name: 'chat-steps-closed', title: '「작업 과정」 접힘', url: '/#c=@fix', prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: '원인은', offset: 90 }],
-    clip: [{ sel: '#list .card.claude:not(.user)', text: '원인은' }], pad: 6, desc: '답변 카드 위쪽의 「▶ 작업 과정 · N단계 · 걸린 시간」 줄(접힌 상태)과 아래 「📝 바뀐 파일」 줄.' },
+  { name: 'chat-steps-closed', title: '「작업 과정」 접힘', url: '/#c=@fix', prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }],
+    clip: [{ sel: '#list .card.claude:not(.user)', text: D.m.fixAnswer }], pad: 6, desc: '답변 카드 위쪽의 「▶ 작업 과정 · N단계 · 걸린 시간」 줄(접힌 상태)과 아래 「📝 바뀐 파일」 줄.' },
   { name: 'chat-steps-open', title: '「작업 과정」 펼침', url: '/#c=@fix',
-    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: '원인은', offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes('원인은')); c.querySelector('.steps .sh').click(); })()`, wait: 1500 }, { scroll: '#scroll', to: '#list .card.claude:not(.user)', text: '원인은', offset: 90 }],
-    clip: [{ sel: '#list .card.claude:not(.user)', text: '원인은' }], pad: 6,
+    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixAnswer)})); c.querySelector('.steps .sh').click(); })()`, wait: 1500 }, { scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }],
+    clip: [{ sel: '#list .card.claude:not(.user)', text: D.m.fixAnswer }], pad: 6,
     desc: '「작업 과정」을 펼친 모습. 생각(✻), 찾기(⌕), 읽기(▤), 명령(❯, 실패는 ✕), 중간 발언(❝), 수정(✎)이 차례로 한 줄씩 나옵니다. 줄을 누르면 전체 내용이 펼쳐집니다.' },
   { name: 'chat-changed-files-diff', title: '「바뀐 파일」과 바로 보는 diff', url: '/#c=@fix', height: 1000,
-    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: '원인은', offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes('원인은')); c.querySelector('.turn-files-bar a[data-diff]').click(); })()`, wait: 1500 }, { scroll: '#scroll', to: '#list .card.claude:not(.user)', text: '원인은', offset: 90 }],
-    clip: [{ sel: '#list .card.claude:not(.user)', text: '원인은' }], pad: 6,
+    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixAnswer)})); c.querySelector('.turn-files-bar a[data-diff]').click(); })()`, wait: 1500 }, { scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }],
+    clip: [{ sel: '#list .card.claude:not(.user)', text: D.m.fixAnswer }], pad: 6,
     desc: '답변 카드의 「📝 바뀐 파일」에서 cart.js를 눌러 카드 안에 diff를 연 모습(「크게 보기 ↗」로 작업 기록 화면이 열립니다).' },
   { name: 'chat-card-files-menu', title: '답변 카드 · 「바뀐 파일」 줄과 ⋯ 메뉴', url: '/#c=@fix', height: 1000,
-    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: '원인은', offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes('원인은')); c.querySelector('.meta .menuwrap > button.more').click(); })()`, wait: 500 }],
-    clip: [{ sel: '#list .card.claude:not(.user)', text: '원인은' }, { sel: '#list .card .menuwrap.open .menu' }], pad: 6,
+    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixAnswer)})); c.querySelector('.meta .menuwrap > button.more').click(); })()`, wait: 500 }],
+    clip: [{ sel: '#list .card.claude:not(.user)', text: D.m.fixAnswer }, { sel: '#list .card .menuwrap.open .menu' }], pad: 6,
     desc: '파일을 바꾼 Claude 답변 카드(장바구니 합계 수정). 카드 아래 「📝 바뀐 파일: cart.js」 줄과 끝의 「작업 기록 ↗」, 오른쪽 위 ⋯ 메뉴를 연 모습(맨 아래 「📋 작업 기록」).' },
   { name: 'chat-live-approval', title: '실행 중인 턴의 작업 과정과 승인 카드', url: '/', live: true,
     height: 1000,
@@ -123,40 +155,49 @@ module.exports = [
     // (what choosing that conversation would show)
     how: '재현: 다른 대화의 진행 카드를 숨겨 이 턴의 카드만 남김(그 대화를 고른 화면과 같은 모양)',
     prep: [{ waitFor: '#live .card.approval', text: 'npm run coverage', ms: 10000 },
-      { eval: `[...document.querySelector('#live').children].forEach(e => { if (!e.textContent.includes('커버리지') && !e.textContent.includes('npm run coverage')) e.style.display = 'none'; })`, wait: 400 },
-      { eval: `[...document.querySelectorAll('#live .card.live.hassteps')].find(x => x.textContent.includes('커버리지 명령'))?.querySelector('.steps')?.classList.add('open')`, wait: 600 },
-      { scroll: '#scroll', to: '#live .card.user', text: '커버리지', offset: 16 }],
-    clip: [{ sel: '#live .card.user', text: '커버리지' }, { sel: '#live .card.live.hassteps', text: '커버리지 명령' }, { sel: '#live .card.approval', text: 'npm run coverage' }], pad: 6,
-    desc: '권한 「안전」으로 도는 Claude 턴(커버리지 리포트 만들기)이 명령을 실행하려는 순간. 요청 카드 아래 진행 카드는 「진행 중」과 펼친 작업 과정(생각 한 줄과 명령), 아래는 같은 턴의 승인 카드(허용 · 이 작업에서 같은 도구 계속 허용 · 거부).' },
+      { eval: `[...document.querySelector('#live').children].forEach(e => { if (!e.textContent.includes(${JSON.stringify(D.m.coverage)}) && !e.textContent.includes('npm run coverage')) e.style.display = 'none'; })`, wait: 400 },
+      { eval: `[...document.querySelectorAll('#live .card.live.hassteps')].find(x => x.textContent.includes(${JSON.stringify(D.m.coverageThink)}))?.querySelector('.steps')?.classList.add('open')`, wait: 600 },
+      { scroll: '#scroll', to: '#live .card.user', text: D.m.coverage, offset: 16 }],
+    clip: [{ sel: '#live .card.user', text: D.m.coverage }, { sel: '#live .card.live.hassteps', text: D.m.coverageThink }, { sel: '#live .card.approval', text: 'npm run coverage' }], pad: 6,
+    desc: '권한 「안전」으로 도는 Claude 턴(커버리지 리포트 만들기)이 명령을 실행하려는 순간. 같은 턴의 승인 카드(허용 · 이 작업에서 같은 도구 계속 허용 · 거부), 요청 카드, 그 아래 진행 카드(「진행 중」과 펼친 작업 과정의 생각 한 줄). 승인을 기다리는 중에 창을 새로 연 모습이라 승인 카드가 맨 위에 있습니다(창을 열어 둔 채였다면 진행 카드 아래에 붙습니다).' },
   { name: 'chat-note-received', title: '다른 대화에서 온 알림', url: '/#c=@readme', prep: [{ scroll: '#scroll', to: 'bottom' }],
     clip: [{ sel: '#list .card.note', text: 'CHANGELOG' }], pad: 6,
     desc: '대화 「README 설치 안내」에 다른 대화(「변경 기록 정리」)의 Claude가 남긴 알림 카드. 「💬 알림」 머리와 `[알림 · \'변경 기록 정리\'의 Claude] …` 메모. 이 대화의 다음 턴이 이 알림을 읽습니다.' },
-  { name: 'chat-card-running', title: '실행 중인 카드', url: '/#c=@fix', live: true, prep: [{ waitFor: '#live .card.live', text: '진행 중', ms: 10000 }, { wait: 1500 }, { eval: `document.querySelector('#live .card.live.hassteps .steps')?.classList.add('open')`, wait: 600 }, { scroll: '#scroll', to: '#live .card.live.hassteps', offset: 90 }],
+  { name: 'chat-card-running', title: '실행 중인 카드', url: '/#c=@fix', live: true, prep: [{ waitFor: '#live .card.live.hassteps', ms: 10000 }, { wait: 1500 }, { eval: `document.querySelector('#live .card.live.hassteps .steps')?.classList.add('open')`, wait: 600 }, { scroll: '#scroll', to: '#live .card.live.hassteps', offset: 90 }],
     clip: [{ sel: '#live .card.live.hassteps' }], pad: 6,
     desc: '답을 만드는 중인 Claude 카드. 「Claude · 진행 중 N초」, 폴더, 📌 지시문, 「중단」 단추, 펼친 「작업 중」 단계 목록과 중간 발언.' },
-  { name: 'chat-card-failed', title: '실패한 카드', url: '/#c=@deploy', prep: [{ send: { agent: 'codex', text: '스테이징 서버에 배포 스크립트를 실행해 주세요.', conv: 'deploy', mode: 'auto' } }, { waitFor: '#live .card.live', text: '실패', ms: 15000 }, { eval: `document.querySelector('#live .card.live .steps .sh')?.click()` }, { scroll: '#scroll', to: 'bottom' }],
-    clip: [{ sel: '#live .card.user', text: '스테이징' }, { sel: '#live .card.live', text: '실패' }], pad: 6, desc: '실패한 Codex 턴의 요청과 카드. 「Codex · 실패」와 ⚠ 오류 문구, 펼친 작업 과정의 실패한 명령(✕).' },
+  { name: 'chat-card-failed', title: '실패한 카드', url: '/#c=@deploy', prep: [{ send: { agent: 'codex', text: D.REQ.deploy, conv: 'deploy', mode: 'auto' } }, { waitFor: '#live .card.live', text: ui(' · 실패').trim(), ms: 15000 },
+      // a second after the turn ends its request card moves from the live area into the conversation: wait for that, so both themes show the same
+      { wait: 3000 }, { eval: `document.querySelector('#live .card.live .steps .sh')?.click()` }, { scroll: '#scroll', to: 'bottom' }],
+    clip: [{ sel: '#list .card.user, #live .card.user', text: D.m.deploy, last: true }, { sel: '#live .card.live', text: ui(' · 실패').trim() }], pad: 6, desc: '실패한 Codex 턴의 요청과 카드. 「Codex · 실패」와 ⚠ 오류 문구, 펼친 작업 과정의 실패한 명령(✕).' },
   { name: 'chat-approval-command', title: '명령 승인 카드', url: '/', live: true, prep: [{ waitFor: '#live .card.approval', text: 'npm run coverage', ms: 10000 }, { scroll: '#scroll', to: '#live .card.approval', text: 'npm run coverage', offset: 16 }],
     clip: [{ sel: '#live .card.approval', text: 'npm run coverage' }], pad: 6,
     desc: '권한 「안전」인 Claude 턴이 명령을 실행하려 할 때 뜨는 승인 카드. ⚠ 승인 요청 · Claude, 도구 Bash, 실행할 명령, 「전체 입력 보기」, 허용 · 이 작업에서 같은 도구 계속 허용 · 거부.' },
-  { name: 'chat-approval-settings', title: '「설정 변경」 승인 카드', url: '/', live: true, prep: [{ waitFor: '#live .card.approval', text: '설정 변경', ms: 10000 }, { scroll: '#scroll', to: '#live .card.approval', text: '설정 변경', offset: 16 }],
-    clip: [{ sel: '#live .card.approval', text: '설정 변경' }], pad: 6, desc: '모델이 창의 설정(여기서는 새 세션 기준 20만 → 40만 토큰)을 바꾸려 할 때 뜨는 승인 카드.' },
-  { name: 'chat-approval-merge', title: '「분기 합치기」 승인 카드', url: '/', live: true, prep: [{ waitFor: '#live .card.approval', text: '분기 합치기', ms: 10000 }, { scroll: '#scroll', to: '#live .card.approval', text: '분기 합치기', offset: 16 }],
-    clip: [{ sel: '#live .card.approval', text: '분기 합치기' }], pad: 6, how: '재현: 실제 분기 없이 같은 승인 경로(/api/approval/ask)로 같은 문구의 카드를 띄움',
+  { name: 'chat-approval-settings', title: '「설정 변경」 승인 카드', url: '/', live: true, prep: [{ waitFor: '#live .card.approval', text: ui('설정 변경'), ms: 10000 }, { scroll: '#scroll', to: '#live .card.approval', text: ui('설정 변경'), offset: 16 }],
+    clip: [{ sel: '#live .card.approval', text: ui('설정 변경') }], pad: 6, desc: '모델이 창의 설정(여기서는 새 세션 기준 20만 → 40만 토큰)을 바꾸려 할 때 뜨는 승인 카드.' },
+  { name: 'chat-approval-merge', title: '「분기 합치기」 승인 카드', url: '/', live: true, prep: [{ waitFor: '#live .card.approval', text: ui('분기 합치기'), ms: 10000 }, { scroll: '#scroll', to: '#live .card.approval', text: ui('분기 합치기'), offset: 16 }],
+    clip: [{ sel: '#live .card.approval', text: ui('분기 합치기') }], pad: 6, how: '재현: 실제 분기 없이 같은 승인 경로(/api/approval/ask)로 같은 문구의 카드를 띄움',
     desc: '모델이 작업 분기(work_branch)를 프로젝트 폴더에 합치려 할 때 뜨는 승인 카드. 합칠 분기, 바뀌는 파일, 시험·보안·설정 파일 포함 여부.' },
-  { name: 'chat-notes', title: '「💬 알림 N개」 묶음', url: '/#c=@rounding', prep: [{ eval: `document.querySelector('#list details.notes').open = true` }, { scroll: '#scroll', to: '#list .card.user', text: '정수 원 단위', offset: 90 }],
-    clip: [{ sel: '#list .card.user', text: '정수 원 단위' }, { sel: '#list details.notes' }], pad: 6, desc: '같은 대화의 다른 모델(여기서는 Codex)이 작업 중에 남긴 알림이 이어지면 「💬 알림 2개」 한 줄로 접힙니다. 펼친 모습과 그 위의 요청 카드.' },
-  { name: 'chat-multi-answers', title: '여러 모델 답 나란히', url: '/#c=@rounding', prep: [{ scroll: '#scroll', to: 'top' }],
-    clip: [{ sel: '#list .card.user', text: '금액 반올림' }, { sel: '#list .cmp' }], pad: 6, desc: '한 요청을 세 모델에 함께 보낸 결과. 요청 카드는 하나(사용자 → Claude · Codex · Antigravity)이고 답은 「같은 요청에 대한 답 3개」로 나란히 놓입니다. 「☰ 위아래로 보기」로 바꿀 수 있습니다.' },
-  { name: 'chat-delegation', title: '위임 요청과 결과', url: '/#c=@fix', height: 1200, prep: [{ scroll: '#scroll', to: '#list .card.user', text: '다른 모델이 맡김', offset: 90 }],
-    clip: [{ sel: '#list .card.user', text: '다른 모델이 맡김' }, { sel: '#list .card.codex:not(.user)', text: '검토 결과' }, { sel: '#list .card.claude:not(.user)', text: '검토 결과를 정리' }], pad: 6,
+  { name: 'chat-notes', title: '「💬 알림 N개」 묶음', url: '/#c=@rounding', prep: [{ eval: `document.querySelector('#list details.notes').open = true` }, { scroll: '#scroll', to: '#list .card.user', text: D.m.rounding2, offset: 90 }],
+    clip: [{ sel: '#list .card.user', text: D.m.rounding2 }, { sel: '#list details.notes' }], pad: 6, desc: '같은 대화의 다른 모델(여기서는 Codex)이 작업 중에 남긴 알림이 이어지면 「💬 알림 2개」 한 줄로 접힙니다. 펼친 모습과 그 위의 요청 카드.' },
+  // taller than the default: the English answers are longer and would run under the composer
+  { name: 'chat-multi-answers', title: '여러 모델 답 나란히', url: '/#c=@rounding', height: 1000, prep: [{ scroll: '#scroll', to: 'top' }],
+    clip: [{ sel: '#list .card.user', text: D.m.rounding }, { sel: '#list .cmp' }], pad: 6, desc: '한 요청을 세 모델에 함께 보낸 결과. 요청 카드는 하나(사용자 → Claude · Codex · Antigravity)이고 답은 「같은 요청에 대한 답 3개」로 나란히 놓입니다. 「☰ 위아래로 보기」로 바꿀 수 있습니다.' },
+  { name: 'chat-delegation', title: '위임 요청과 결과', url: '/#c=@fix', height: 1200, prep: [{ scroll: '#scroll', to: '#list .card.user', text: ui('🔁 다른 모델이 맡김'), offset: 90 }],
+    clip: [{ sel: '#list .card.user', text: ui('🔁 다른 모델이 맡김') }, { sel: '#list .card.codex:not(.user)', text: D.m.codexReview }, { sel: '#list .card.claude:not(.user)', text: D.m.reviewSum }], pad: 6,
     desc: 'Claude가 Codex에게 검토를 맡긴 턴. 「🔁 다른 모델이 맡김 → Codex」 요청 카드(맡긴 지시 전문), Codex의 결과 카드, 그 결과를 정리한 Claude의 답.' },
   { name: 'chat-review', title: '자동 검토 턴', url: '/#c=@readme', prep: [{ scroll: '#scroll', to: 'bottom' }],
-    clip: [{ sel: '#list .card.user', text: '자동 검토' }, { sel: '#list .card.claude:not(.user)', text: '검토했습니다' }], pad: 6, desc: '「🔍 자동 검토 → Claude」 요청 카드와 Claude의 검토 답. 이 대화는 고른 대화 줄에서 「🔍 자동 검토: Claude가 검토」로 켜 두어 Codex 답이 끝날 때마다 검토 턴이 붙습니다.' },
+    clip: [{ sel: '#list .card.user', text: ui('🔍 자동 검토') }, { sel: '#list .card.claude:not(.user)', text: D.m.reviewed }], pad: 6, desc: '「🔍 자동 검토 → Claude」 요청 카드와 Claude의 검토 답. 이 대화는 고른 대화 줄에서 「🔍 자동 검토: Claude가 검토」로 켜 두어 Codex 답이 끝날 때마다 검토 턴이 붙습니다.' },
 
   // ---------------- 서랍 패널 ----------------
-  { name: 'chat-panel-settings', title: '⚙ 설정 패널', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], clip: '#drawer > .panel', pad: 0, height: 1500,
-    desc: '⚙ 설정: 모델별 기본값, 창을 처음 열었을 때(받는 모델·권한·작업 폴더), 동작(제목 붙이기·동시 실행·새 세션 기준), 모델 간 전달·위임 제한, 이 기기(알림·화면 테마).' },
+  { name: 'chat-panel-settings', title: '⚙ 설정 패널', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], clip: '#drawer > .panel', pad: 0, height: 2300,
+    desc: '⚙ 설정: 🌐 화면 언어, 모델별 기본값, 창을 처음 열었을 때(받는 모델·권한·작업 폴더), 동작(제목 붙이기·동시 실행·새 세션 기준), 모델 간 전달·위임 제한, 커밋 표기(작성자·모델을 공동 작성자로 적기·커밋 주인), 이 기기(알림·화면 테마). 「이 기기」만 이 브라우저에 저장되고 나머지는 서버에 저장됩니다.' },
+  { name: 'chat-panel-settings-lang', title: '⚙ 설정 · 화면 언어', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], height: 1200,
+    clip: [{ sel: '#settingsPanel > h3', text: '🌐' }, { sel: '#settingsPanel > .row:has(#langSel)' }], pad: 8,
+    desc: '⚙ 설정 맨 위 「🌐 화면 언어 · Language」 줄. 자동 · Auto(서버가 도는 컴퓨터의 언어), 한국어, English. 서버에 저장되어 모든 기기에 적용되고, 화면과 서버 안내만 바뀌며 모델에게 보내는 글과 대화 내용은 그대로입니다.' },
+  { name: 'chat-panel-settings-commit', title: '⚙ 설정 · 커밋 표기', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], height: 2300,
+    clip: [{ sel: '#settingsPanel > h3', text: ui('커밋 표기') }, { sel: '#settingsPanel > .row:has(#cmOwner)' }], pad: 8,
+    desc: '⚙ 설정의 「커밋 표기」 묶음. 작성자(사용자 — 모델은 공동 작성자 / 모델 — 사용자는 커미터·공동 작성자), 「모델을 공동 작성자로 적기」, 커밋 주인(비우면 저장소의 git 설정)과 각 설명.' },
   { name: 'chat-panel-usage', title: '📊 사용량 패널', url: '/', prep: panel('#usageBtn'), clip: '#drawer > .panel', pad: 0, height: 1400,
     desc: '📊 사용량: 기간 선택(14일), 모델별 구독 한도(5시간·주간 사용률과 리셋 시각, 값의 출처), 「턴 · 토큰」 표(오늘·7일·전체), 「최근 7일 API 환산액 · USD 추정」, 일별 턴 수 막대, 모델별 합계(턴·입력·출력·시간·환산).' },
   { name: 'chat-panel-schedule', title: '⏰ 예약 패널', url: '/', prep: panel('#schedBtn'), clip: '#drawer > .panel', pad: 0, height: 1300,
@@ -166,11 +207,11 @@ module.exports = [
   { name: 'chat-panel-projects', title: '🗂 프로젝트 패널', url: '/#c=@fix', prep: [{ click: '#toolsBtn' }, { click: '#projBtn', wait: 1200 }], clip: '#drawer > .panel', pad: 0, height: 1200,
     desc: '대화 「장바구니 합계 버그 수정」을 고른 채 연 🗂 프로젝트. 「선택한 대화」의 프로젝트 지정(지정 안 됨 · 폴더 기준: 쇼핑몰 서비스, 「지정」), 프로젝트 목록(시연: 「쇼핑몰 서비스」에 주 폴더 W:\\shop-cart와 문서 폴더 W:\\shop-docs, 「이름」·「상위」·「폴더 추가」·「삭제」·「빼기」), 「새 프로젝트」.' },
   { name: 'chat-panel-projects-all', title: '🗂 프로젝트 패널 · 대화를 고르지 않음', url: '/', prep: [{ click: '#toolsBtn' }, { click: '#projBtn', wait: 1200 }], clip: '#drawer > .panel', pad: 0, height: 1200,
-    desc: '대화를 고르지 않고 연 🗂 프로젝트. 안내 글, 「프로젝트 N개」 목록(시연: 「쇼핑몰 서비스」의 이름·id·대화 수와 「이름」·「상위」·「폴더 추가」·「삭제」, 폴더 줄 「📁 경로 · 역할 · 버전 추적」과 「빼기」), 맨 아래 「새 프로젝트」.' },
+    desc: '대화를 고르지 않고 연 🗂 프로젝트. 안내 글, 「프로젝트 N개」 목록(시연: 「쇼핑몰 서비스」의 이름·id·대화 수와 「이름」·「상위」·「폴더 추가」·「삭제」, 폴더 줄 「📁 경로 · 역할」(버전을 추적하는 폴더면 「· 버전 추적」이 붙음)과 「빼기」), 맨 아래 「새 프로젝트」.' },
   { name: 'chat-panel-projects-clash', title: '🗂 프로젝트 패널 · 메모리 폴더 경고', url: '/',
-    prep: [{ eval: CLASH, wait: 600 }, { click: '#toolsBtn' }, { click: '#projBtn', wait: 1200 }],
-    after: [{ eval: REMOVE_GROUPS(['주문 관리', '결제 관리']) }],
-    clip: [{ sel: '#drawer > .panel .ph' }, { sel: '#drawer > .panel .hint', text: '메모리 폴더가 겹칩니다' }], pad: 6,
+    prep: [{ eval: CLASH(D.clashGroups), wait: 600 }, { click: '#toolsBtn' }, { click: '#projBtn', wait: 1200 }],
+    after: [{ eval: REMOVE_GROUPS(D.clashGroups) }],
+    clip: [{ sel: '#drawer > .panel .ph' }, { sel: '#drawer > .panel .hint', text: '주문서' }], pad: 6,
     desc: '서로 다른 프로젝트(주문 관리, 결제 관리)의 폴더 W:\\주문서와 W:\\결제창이 같은 Claude 메모리 폴더 이름이 될 때 패널 위쪽에 뜨는 「⚠ Claude 메모리 폴더가 겹칩니다: …」 경고.',
     how: '재현: 한글 이름 폴더를 가진 프로젝트 둘을 찍기 직전에 만들고 찍은 뒤 지움' },
   { name: 'chat-panel-codex', title: '🛡 Codex 승인 패널', url: '/',
@@ -198,7 +239,7 @@ module.exports = [
   { name: 'chat-dialog-text', title: '글 입력 대화상자', url: '/#c=@fix', prep: [{ click: '#convs .conv.sel button[data-rename]', wait: 700 }],
     clip: '.ask .askb', pad: 10, desc: '이름 바꾸기처럼 글을 받는 창. 입력칸, 「취소」·「확인」(Enter로도 확인).' },
 
-  // ---------------- 휴대폰 · 어두운 테마 · 로그인 ----------------
+  // ---------------- 휴대폰 · 로그인 ----------------
   { name: 'chat-mobile', title: '휴대폰 폭 대화창', url: '/#c=@fix', width: 375, height: 760, prep: [{ scroll: '#scroll', to: 'bottom' }],
     desc: '폭 375px. 대화 목록은 ☰로 여닫고, 입력줄의 권한·폴더 줄은 접혀 있습니다.' },
   { name: 'chat-mobile-config', title: '휴대폰 폭 · 「권한·폴더 ▾」', url: '/#c=@fix', width: 375, height: 760, prep: [{ scroll: '#scroll', to: 'bottom' }, { click: '#cfgToggle', wait: 600 }],
@@ -207,10 +248,8 @@ module.exports = [
     desc: '휴대폰 폭에서 ☰를 눌러 대화 목록을 연 모습.' },
   { name: 'chat-mobile-panel', title: '휴대폰 폭 · 패널', url: '/', width: 375, height: 760, prep: [{ click: '#settingsBtn', wait: 800 }],
     desc: '휴대폰 폭에서 ⚙ 설정 패널을 연 모습. 패널이 화면 전체를 덮습니다.' },
-  { name: 'chat-dark', title: '어두운 테마', url: '/#c=@rounding', theme: 'dark', prep: [{ scroll: '#scroll', to: 'top' }],
-    desc: '시스템이 어두운 테마일 때의 대화창(⚙ 설정 → 화면 테마에서 고정할 수도 있습니다).' },
   { name: 'login', title: '로그인 화면', url: '/login', headers: { 'X-Forwarded-For': '203.0.113.7' }, width: 1366, height: 700, clip: '.box', pad: 40,
-    desc: '이 PC가 아닌 기기에서 처음 열 때 나오는 비밀번호 화면(평문 비밀번호 방식). 테마와 관계없이 늘 어둡습니다.', how: '실제(다른 기기에서 온 요청처럼 보이도록 X-Forwarded-For 헤더를 붙여 엶)' },
+    desc: '이 PC가 아닌 기기에서 처음 열 때 나오는 비밀번호 화면(평문 비밀번호 방식). 「비밀번호」 칸, 그 아래 안내 줄 「비밀번호: MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt 첫 줄」, 「들어가기」. 테마와 관계없이 늘 어둡습니다.', how: '실제(다른 기기에서 온 요청처럼 보이도록 X-Forwarded-For 헤더를 붙여 엶)' },
   { name: 'login-hash', title: '로그인 화면 · 해시 방식', url: '/login', server: 'hash', headers: { 'X-Forwarded-For': '203.0.113.7' }, width: 1366, height: 700, clip: '.box', pad: 40,
     desc: '해시 비밀번호 방식(login-auth.json)으로 뜬 서버의 로그인 화면. 「접속 비밀번호」 칸, 「들어가기」, 그 아래 「비밀번호를 잊으셨나요? 복구 코드로 재설정」.',
     how: '실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄운 뒤, X-Forwarded-For 헤더를 붙여 엶)' },
@@ -233,40 +272,40 @@ module.exports = [
       { sel: 'header .theme-label', pos: 'out-l', off: 10, inset: -5, n: 9, ko: '화면 테마 · 「새로고침」 · 「← 대화창」' }
     ] },
   { name: 'versions-turn-card', title: '작업 기록 · 턴 카드', url: '/versions#c=@fix', settle: 3500,
-    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes('원인을 찾아서')); c.querySelector('details.record-section').open = true; })()` }, { scroll: '#scroll', to: '#activityFeed .card', text: '원인을 찾아서' }],
-    clip: [{ sel: '#activityFeed .card', text: '원인을 찾아서' }], pad: 6,
+    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixReq)})); c.querySelector('details.record-section').open = true; })()` }, { scroll: '#scroll', to: '#activityFeed .card', text: D.m.fixReq }],
+    clip: [{ sel: '#activityFeed .card', text: D.m.fixReq }], pad: 6,
     desc: '턴 카드 하나. 모델, 결과(성공), 바뀐 프로젝트와 파일 수(shop-cart · 1), 시각, 요청 글, 펼친 「응답 보기」, 「📄 변경 Diff」, 「수행 단계 N개」.' },
   { name: 'versions-steps', title: '작업 기록 · 「수행 단계」', url: '/versions#c=@fix', settle: 3500, height: 1300,
-    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes('원인을 찾아서')); const d = [...c.querySelectorAll('details.record-section')].find(x => /^수행 단계/.test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 2500 },
+    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixReq)})); const d = [...c.querySelectorAll('details.record-section')].find(x => new RegExp(${JSON.stringify(uiRe("수행 단계 {0}개", '^'))}).test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 2500 },
       { scroll: '#scroll', to: '#activityFeed details.record-section[open]' }],
     clip: '#activityFeed details.record-section[open]', pad: 8,
-    desc: '「수행 단계」를 펼친 모습. 도구 호출마다 명령창 모양 상자에 넘긴 입력(위)과 돌려받은 결과(아래)가 나옵니다. 실패한 명령은 「실패」·「종료 코드 1」, 수정은 지운 줄(-)과 넣은 줄(+), 생각·중간 발언은 글로 나옵니다.' },
+    desc: '「수행 단계」를 펼친 모습. 도구 호출마다 명령창 모양 상자에 넘긴 입력(위)과 돌려받은 결과(아래)가 나옵니다. 실패한 명령은 빨간 테두리와 「실패」, 수정은 지운 줄(-)과 넣은 줄(+), 생각·중간 발언은 글로 나옵니다.' },
   { name: 'versions-diff', title: '작업 기록 · 코드 전후 비교', url: '/versions#c=@fix', settle: 3500, height: 1200,
-    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes('할인 쿠폰 계산에도')); const d = [...c.querySelectorAll('details.record-section')].find(x => /변경 Diff/.test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 2500 },
+    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes(${JSON.stringify(D.m.couponReq)})); const d = [...c.querySelectorAll('details.record-section')].find(x => new RegExp(${JSON.stringify(uiRe("📄 변경 Diff · {0}"))}).test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 2500 },
       { scroll: '#scroll', to: '#activityFeed details.record-section[open]' }],
     clip: '#activityFeed details.record-section[open]', pad: 8,
     desc: '턴 카드의 「📄 변경 Diff」를 펼친 모습. 위에 「버전 상세 열기」·「시작 전 분기」·「종료 후 분기」, 아래에 바뀐 파일 목록과 파일별 전후 비교(추가 줄 초록, 삭제 줄 빨강).' },
   { name: 'versions-fork-done', title: '작업 기록 · 분기한 결과', url: '/versions#c=@fix', settle: 3500, height: 1000,
-    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes('할인 쿠폰 계산에도')); const d = [...c.querySelectorAll('details.record-section')].find(x => /변경 Diff/.test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 2500 },
-      { click: '#activityFeed details.record-section[open] .record-actions button', text: '시작 전 분기', wait: 4000 },
+    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes(${JSON.stringify(D.m.couponReq)})); const d = [...c.querySelectorAll('details.record-section')].find(x => new RegExp(${JSON.stringify(uiRe("📄 변경 Diff · {0}"))}).test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 2500 },
+      { click: '#activityFeed details.record-section[open] .record-actions button', text: ui('시작 전 분기'), wait: 4000 },
       { scroll: '#scroll', to: '#activityFeed details.record-section[open]', offset: 20 }],
     clip: '#activityFeed details.record-section[open] summary|#activityFeed details.record-section[open] .record-actions|#activityFeed details.record-section[open] .inline-diff-host > p', pad: 8,
     desc: '「📄 변경 Diff」의 「시작 전 분기」를 누른 뒤. 그 턴을 시작하기 전 파일 상태가 새 폴더에 복원되고 「복원 완료 · (폴더)」와 「복원 폴더에서 대화 열기」 링크가 나옵니다.' },
   { name: 'versions-feed', title: '작업 기록 · 턴 거르기 줄과 턴 카드', url: '/versions#c=@fix', settle: 3500, height: 1500,
-    clip: [{ sel: '.conv-head-bar' }, { sel: '#turnFilterBar' }, { sel: '#activityFeed .card', text: '할인 쿠폰 계산에도' }], pad: 8,
+    clip: [{ sel: '.conv-head-bar' }, { sel: '#turnFilterBar' }, { sel: '#activityFeed .card', text: D.m.couponReq }], pad: 8,
     desc: '대화 「장바구니 합계 버그 수정」을 연 오른쪽 본문 위쪽. 대화 이름과 「대화창 열기」, 턴 거르기 줄(「전체 턴」·「코드 변경 턴만」·프로젝트 단추), 그 아래 턴 카드 세 장(새 턴이 위). 맨 아래 카드는 「📄 변경 Diff」와 「수행 단계 N개」가 접힌 채입니다.' },
   { name: 'versions-conv-rows', title: '작업 기록 · 대화 줄 확대', url: '/versions#c=@fix', settle: 3500,
-    clip: [{ sel: '#list .conv', text: '변경 기록 정리' }, { sel: '#list .conv', text: 'CSV 내보내기' }], pad: 6,
+    clip: [{ sel: '#list .conv', text: D.names.docs }, { sel: '#list .conv', text: D.names.csv }], pad: 6,
     desc: '왼쪽 대화 목록의 일부. 「CSV 내보내기 초안」은 등록한 프로젝트 shop-cart를 고친 대화로 프로젝트 이름표가 실선, 「변경 기록 정리」는 등록하지 않은 폴더(W:\\shop-docs)를 고친 대화로 이름표가 점선(자동 추적)입니다. 줄마다 대화 이름, 모델 이름표, 「변경 N턴」, 마지막 시각.' },
   { name: 'versions-steps-long', title: '작업 기록 · 출력이 긴 명령', url: '/versions#c=@docs', settle: 3500, height: 1300,
-    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes('CHANGELOG.md)을 만들어')); const d = [...c.querySelectorAll('details.record-section')].find(x => /^수행 단계/.test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 2500 },
+    prep: [{ eval: `(() => { const c = [...document.querySelectorAll('#activityFeed .card')].find(x => x.textContent.includes(${JSON.stringify(D.m.changelogReq)})); const d = [...c.querySelectorAll('details.record-section')].find(x => new RegExp(${JSON.stringify(uiRe("수행 단계 {0}개", '^'))}).test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 2500 },
       { scroll: '#scroll', to: '#activityFeed details.record-section[open]' }],
     clip: [{ sel: '#activityFeed details.record-section[open] li', text: 'git -C' }], pad: 8,
     desc: '「수행 단계」에서 출력이 3,000자를 넘는 명령(git log 120줄). 입력 상자 아래 출력은 앞쪽과 뒤쪽 일부만 보이고, 맨 아래에 「길어서 앞뒤 일부만 보입니다 · 결과 N줄」과 「전체 보기」가 나옵니다.' },
   { name: 'versions-conv-list', title: '작업 기록 · 대화 목록과 거르기', url: '/versions#c=@fix', settle: 3500, clip: '#side', pad: 0,
     prep: [{ click: '#changedOnlyToggle', wait: 900 }],
     desc: '왼쪽 대화 목록에서 「코드 변경 있는 대화만」을 켠 모습. 대화마다 모델 꼬리표, 「변경 N턴」, 프로젝트, 마지막 시각.' },
-  { name: 'versions-timeline', title: '작업 기록 · 프로젝트별 타임라인', url: '/versions?view=versions', settle: 3500, prep: [{ click: '#list button.conv', text: '원인을 찾아서', wait: 1800 }],
+  { name: 'versions-timeline', title: '작업 기록 · 프로젝트별 타임라인', url: '/versions?view=versions', settle: 3500, prep: [{ click: '#list button.conv', text: D.m.fixReq, wait: 1800 }],
     desc: '「프로젝트별 타임라인」 보기에서 턴 「장바구니 합계가 수량을 반영하지 않는 것 같아요…」를 고른 모습. 왼쪽은 파일을 바꾼 턴 목록, 오른쪽은 그 턴의 작업 폴더 줄, 요청, 결과(실행 이력 21개), 코드 변경(cart.js 한 줄 수정), 아래 「작업 버전」의 시작.',
     marks: [
       { sel: '#list', pos: 'bl', n: 1, ko: '파일을 바꾼 턴 목록(요청, 모델, 프로젝트, 「파일 N개」, 결과, 시각)' },
@@ -277,17 +316,17 @@ module.exports = [
     ] },
   { name: 'versions-code-diff', title: '작업 기록 · 「코드 변경」 카드(통합 보기)', url: '/versions?view=versions', settle: 3500, height: 1300,
     storage: { 'agentchat.diff-layout': 'unified' },
-    prep: [{ click: '#list button.conv', text: '할인 쿠폰 계산에도', wait: 2500 }, { scroll: '#scroll', to: '#item .code-diff-card', offset: 12 }],
+    prep: [{ click: '#list button.conv', text: D.m.couponReq, wait: 2500 }, { scroll: '#scroll', to: '#item .code-diff-card', offset: 12 }],
     clip: '#item .code-diff-card', pad: 6,
     desc: '타임라인 상세(쿠폰 테스트 턴)의 「코드 변경」 카드. 위에 「비교 기준」(이 작업 시작 → 종료), 바뀐 파일 목록(수정·추가 표시, +N −N, 편집을 보고한 모델 이름표), 고른 파일의 통합 보기(이전·이후 줄 번호, 삭제 줄 빨강, 추가 줄 초록, 바뀐 단어 강조)와 「통합 보기」·「나란히 보기」·「원문」 단추.' },
   { name: 'versions-code-split', title: '작업 기록 · 나란히 보기', url: '/versions?view=versions', settle: 3500, height: 1300,
     storage: { 'agentchat.diff-layout': 'unified' },
-    prep: [{ click: '#list button.conv', text: '할인 쿠폰 계산에도', wait: 2500 }, { click: '#item .code-diff-card .diff-switches button[data-mode="split"]', wait: 1200 }, { scroll: '#scroll', to: '#item .code-diff-card .patch-file', offset: 12 }],
+    prep: [{ click: '#list button.conv', text: D.m.couponReq, wait: 2500 }, { click: '#item .code-diff-card .diff-switches button[data-mode="split"]', wait: 1200 }, { scroll: '#scroll', to: '#item .code-diff-card .patch-file', offset: 12 }],
     clip: '#item .code-diff-card .patch-file', pad: 6,
     desc: '같은 파일을 「나란히 보기」로 바꾼 모습. 왼쪽이 변경 전, 오른쪽이 변경 후입니다.' },
   { name: 'versions-code-source', title: '작업 기록 · 원문', url: '/versions?view=versions', settle: 3500, height: 1300,
     storage: { 'agentchat.diff-layout': 'unified' },
-    prep: [{ click: '#list button.conv', text: '할인 쿠폰 계산에도', wait: 2500 }, { click: '#item .code-diff-card .diff-switches button[data-mode="source"]', wait: 1200 }, { scroll: '#scroll', to: '#item .code-diff-card .patch-file', offset: 12 }],
+    prep: [{ click: '#list button.conv', text: D.m.couponReq, wait: 2500 }, { click: '#item .code-diff-card .diff-switches button[data-mode="source"]', wait: 1200 }, { scroll: '#scroll', to: '#item .code-diff-card .patch-file', offset: 12 }],
     clip: '#item .code-diff-card .patch-file', pad: 6,
     desc: '같은 파일을 「원문」으로 바꾼 모습. 「이 작업 시작」과 「이 작업 종료」 두 열에 파일 전체가 나오고, 열마다 크기·줄바꿈 방식이 표시됩니다.' },
   { name: 'versions-register', title: '작업 기록 · 등록하지 않은 폴더의 버전', url: '/versions?view=versions', settle: 3500,
@@ -295,27 +334,27 @@ module.exports = [
     clip: '#item .banner', pad: 8,
     desc: '등록하지 않은 폴더(W:\\shop-docs)에서 파일을 바꾼 턴의 버전 상세 맨 위 띠. 폴더 이름과 경로, 「💬 이 대화 통합 기록」, 「＋ 이 폴더 프로젝트 등록 (로컬 전용)」. (누르면 뜨는 확인 창은 브라우저 기본 창이라 그림에 없습니다.)' },
   { name: 'versions-version-fork', title: '작업 기록 · 「작업 버전」에서 분기한 뒤', url: '/versions?view=versions', settle: 3500, height: 1300,
-    prep: [{ click: '#list button.conv', text: '원인을 찾아서', wait: 1800 }, { click: '#item section.card:last-of-type button', text: '종료 후 파일로 분기', wait: 4000 }, { scroll: '#scroll', to: '#item h2', text: '작업 버전', offset: 90 }],
+    prep: [{ click: '#list button.conv', text: D.m.fixReq, wait: 1800 }, { click: '#item section.card:last-of-type button', text: ui('{0} 파일로 분기', ui('종료 후')), wait: 4000 }, { scroll: '#scroll', to: '#item h2', text: ui('작업 버전'), offset: 90 }],
     clip: '#item section.card:last-of-type', pad: 6,
     desc: '「작업 버전」 카드에서 「종료 후 파일로 분기」를 누른 뒤. 단추 아래에 「복원 완료 · (복원한 폴더)」와 「복원 폴더에서 대화 열기」 링크가 나옵니다.' },
   { name: 'chat-fork-folder', title: '복원 폴더에서 연 대화창', url: '/versions?view=versions', settle: 3500,
-    prep: [{ click: '#list button.conv', text: '원인을 찾아서', wait: 1800 }, { click: '#item section.card:last-of-type button', text: '종료 후 파일로 분기', wait: 4000 },
+    prep: [{ click: '#list button.conv', text: D.m.fixReq, wait: 1800 }, { click: '#item section.card:last-of-type button', text: ui('{0} 파일로 분기', ui('종료 후')), wait: 4000 },
       { eval: `(() => { const a = document.querySelector('#item a[href^="/?workFolder="]'); if (!a) return 'no link'; location.href = a.href; return a.href; })()`, wait: 4000 }],
     desc: '「복원 폴더에서 대화 열기」를 누른 직후의 대화창. 대화를 고르지 않은 새 대화 상태이고, 작업 폴더 칸에 복원한 폴더가 들어가 있으며 「이어서」는 꺼져 있습니다.' },
   { name: 'versions-history', title: '작업 기록 · 「실행 이력」', url: '/versions?view=versions', settle: 3500, height: 1400,
-    prep: [{ click: '#list button.conv', text: '원인을 찾아서', wait: 1800 }, { eval: `(() => { const d = [...document.querySelectorAll('#item details.record-section')].find(x => /^실행 이력/.test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 500 }, { scroll: '#scroll', to: '#item details.record-section[open]', offset: 70 }],
+    prep: [{ click: '#list button.conv', text: D.m.fixReq, wait: 1800 }, { eval: `(() => { const d = [...document.querySelectorAll('#item details.record-section')].find(x => new RegExp(${JSON.stringify(uiRe("실행 이력 ({0}", '^'))}).test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 500 }, { scroll: '#scroll', to: '#item details.record-section[open]', offset: 70 }],
     clip: '#item details.record-section[open]', pad: 8,
     desc: '타임라인 상세(장바구니 합계 수정 턴)의 「실행 이력」을 펼친 모습. 작업 시작, 실행 알림(턴 전 스냅샷, 모델), 실행 환경, 세션 연결, 도구 단계(run/done/fail)와 그 입력, 도구 결과(검색 결과, 읽은 파일 내용, 실패한 테스트 출력)가 시각 순서로 나옵니다.' },
   { name: 'versions-version-card', title: '작업 기록 · 「작업 버전」과 분기', url: '/versions?view=versions', settle: 3500, height: 1300,
-    prep: [{ click: '#list button.conv', text: '원인을 찾아서', wait: 1800 }, { scroll: '#scroll', to: '#item h2', text: '작업 버전', offset: 90 }],
+    prep: [{ click: '#list button.conv', text: D.m.fixReq, wait: 1800 }, { scroll: '#scroll', to: '#item h2', text: ui('작업 버전'), offset: 90 }],
     clip: '#item section.card:last-of-type', pad: 6,
-    desc: '타임라인 상세 아래쪽 「작업 버전」 카드. 「시작 전 파일로 분기」·「종료 후 파일로 분기」 단추, 사용 자료, 모델에 전달한 맥락, 에이전트 구성, 워크플로 정의, 구성 버전 편집, 프로젝트와 버전 식별자.' },
+    desc: '타임라인 상세 아래쪽 「작업 버전」 카드. 「시작 전 파일로 분기」·「종료 후 파일로 분기」 단추, 사용 자료, 모델에 전달한 맥락, 에이전트 구성, 워크플로 정의, 구성 버전 편집 및 새 분기에 적용, 프로젝트와 버전 식별자, 후속 작업과 복원 폴더.' },
   { name: 'versions-context', title: '작업 기록 · 「모델에 전달한 맥락」', url: '/versions?view=versions', settle: 3500, height: 1300,
-    prep: [{ click: '#list button.conv', text: '원인을 찾아서', wait: 1800 }, { eval: `(() => { const d = [...document.querySelectorAll('#item details.record-section')].find(x => /^모델에 전달한 맥락/.test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 500 }, { scroll: '#scroll', to: '#item details.record-section[open]', offset: 70 }],
+    prep: [{ click: '#list button.conv', text: D.m.fixReq, wait: 1800 }, { eval: `(() => { const d = [...document.querySelectorAll('#item details.record-section')].find(x => new RegExp(${JSON.stringify(uiRe("모델에 전달한 맥락", '^'))}).test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 500 }, { scroll: '#scroll', to: '#item details.record-section[open]', offset: 70 }],
     clip: '#item details.record-section[open]', pad: 8,
     desc: '「모델에 전달한 맥락」을 펼친 모습. 그 턴에 실제로 보낸 프롬프트 전문(고정 지시문, 이전 대화 맥락, 요청)과 첨부.' },
   { name: 'versions-config', title: '작업 기록 · 「에이전트 구성」', url: '/versions?view=versions', settle: 3500, height: 1300,
-    prep: [{ click: '#list button.conv', text: '원인을 찾아서', wait: 1800 }, { eval: `(() => { const d = [...document.querySelectorAll('#item details.record-section')].find(x => /^에이전트 구성/.test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 500 }, { scroll: '#scroll', to: '#item details.record-section[open]', offset: 70 }],
+    prep: [{ click: '#list button.conv', text: D.m.fixReq, wait: 1800 }, { eval: `(() => { const d = [...document.querySelectorAll('#item details.record-section')].find(x => new RegExp(${JSON.stringify(uiRe("에이전트 구성", '^'))}).test(x.querySelector('summary').textContent)); d.open = true; })()`, wait: 500 }, { scroll: '#scroll', to: '#item details.record-section[open]', offset: 70 }],
     clip: '#item details.record-section[open]', pad: 8,
     desc: '「에이전트 구성」을 펼친 모습. 모델·강도·권한 등 턴을 시작할 때의 설정과, 실행기가 알려 온 모델.' },
 
@@ -330,14 +369,14 @@ module.exports = [
   { name: 'backup-settings', title: '자동 백업 · 설정 바꾸기', url: '/backup', settle: 2500, height: 1700, prep: [{ eval: `document.querySelector('details').open = true` }],
     clip: 'details', pad: 8, desc: '「설정 바꾸기」를 펼친 모습. 이 PC(폴더에 백업 켜기·폴더), 추가 위치(NAS·외장 디스크 폴더, NAS 로그인 계정·암호), 보존 규칙(최근 시점 개수, 하루 1개씩 남길 날 수, 전체 백업 주기·개수), 암호화(백업 파일 암호화·암호), 「설정 저장」·「자동 백업 끄기」.' },
   { name: 'backup-run-done', title: '자동 백업 · 「지금 즉시 백업+검증」 뒤', url: '/backup', settle: 2500, height: 1000,
-    prep: [{ click: '#backupRunNow' }, { waitFor: '#healthResult', text: '마쳤습니다', ms: 60000 }, { wait: 600 }],
-    clip: [{ sel: 'h2', text: '자동 백업' }, { sel: '#healthResult' }], pad: 10,
+    prep: [{ click: '#backupRunNow' }, { waitFor: '#healthResult', text: ui('백업과 복원 검사를 마쳤습니다.'), ms: 60000 }, { wait: 600 }],
+    clip: [{ sel: 'h2', text: ui('자동 백업') }, { sel: '#healthResult' }], pad: 10,
     desc: '「지금 즉시 백업+검증」을 누른 뒤의 상태 상자. 맨 위에 백업과 복원 검사를 마쳤다는 줄과 위치별 결과, 그 아래 평소의 상태(저장 위치, 되돌릴 시점 수, 보존 규칙, 최근 작업).' },
   { name: 'backup-remote', title: '자동 백업 · 다른 기기에서 연 창', url: '/login', settle: 1500, headers: { 'X-Forwarded-For': '203.0.113.7' },
     prep: [{ eval: LOGIN_REMOTE, wait: 600 }, { eval: `location.href = '/backup'`, wait: 3500 }, { click: '#backupRunNow', wait: 1500 }],
     after: [{ eval: LOGOUT }],
     clip: 'main', pad: 0, height: 700,
-    desc: '다른 기기(로그인한 휴대폰 등)에서 /backup을 열고 단추를 누른 모습. 「이 설정은 이 PC에서 연 창(http://localhost:47831)에서만 보고 바꿀 수 있습니다. …」 안내가 나오고 상태는 비어 있습니다.',
+    desc: '다른 기기(로그인한 휴대폰 등)에서 /backup을 열고 단추를 누른 모습. 「이 설정은 이 PC에서 연 창(http://localhost:서버 포트)에서만 보고 바꿀 수 있습니다. …」 안내가 나오고 상태는 비어 있습니다. 주소의 포트는 서버가 실제로 쓰는 포트입니다(그림은 시연 서버의 47881).',
     how: '실제(X-Forwarded-For 헤더를 붙여 다른 기기로 보이게 하고 시연 비밀번호로 로그인했다가 찍은 뒤 로그아웃)' },
   { name: 'cluster-overview', title: '다기기 클러스터 화면', url: '/cluster', settle: 2500, height: 1100,
     desc: '다기기 클러스터 · NAS · 프로젝트 화면. 시연에서는 워커 기기 1대와 Tailscale 피어를 가로채기로 채웠습니다.',
@@ -358,10 +397,23 @@ module.exports = [
       { sel: '#joinCmd', pos: 'tr', inset: -3, n: 4, ko: '다른 PC를 워커로 연결하는 명령' },
       { sel: '#workerList', pos: 'tr', inset: -3, n: 5, ko: '연결된 워커 기기' },
       { sel: 'main section:nth-of-type(2)', pos: 'tr', n: 6, ko: 'GitHub 에이전트 전용 리스트·토픽' },
-      { sel: 'main section:nth-of-type(3)', n: 7, ko: '실제 프로젝트 등록', pos: 'tr' }
+      { sel: 'main section:nth-of-type(3)', n: 7, ko: '실제 프로젝트 등록 · 프로젝트별 자동 푸시', pos: 'tr' }
     ] },
   { name: 'cluster-projects', title: '다기기 클러스터 · 프로젝트 등록', url: '/cluster', settle: 2500, height: 1600,
-    intercept: { '/api/cluster/status': { coordinator: { hostname: 'DEMO-PC', role: 'coordinator', platform: 'win32', cpus: 8, memFreeMb: 9120, memTotalMb: 16384 }, onlineWorkers: 0, totalCpus: 8, totalMemFreeMb: 9120, capabilities: {}, tailscale: { available: false }, workers: [], tasks: [] }, '/api/work-versions/github-list': { ok: false, error: 'gh CLI 로그인 안 됨' } },
+    intercept: { '/api/cluster/status': QUIET_CLUSTER, '/api/work-versions/github-list': NO_GH },
     how: '가로채기: /api/cluster/status, /api/work-versions/github-list (프로젝트 목록은 실제)',
-    clip: 'main section:nth-of-type(3)', pad: 6, desc: '「실제 프로젝트 등록」 영역. 폴더·이름·project_id·자료 폴더·GitHub 저장소 입력과 등록된 프로젝트 목록(시연: shop-cart).' }
-];
+    clip: 'main section:nth-of-type(3)', pad: 6,
+    desc: '「실제 프로젝트 등록」 영역. 폴더·이름·project_id·자료 폴더·GitHub 저장소 입력과 아래 등록 목록(시연: shop-cart). 프로젝트마다 「GitHub 자동 푸시: 꺼짐」·「켜기」, 「공개 저장소에도 푸시: 막음 (비공개 저장소에만 푸시)」·「허용」, 「등록 해제」.' },
+  // the auto-push rows: the demo server must never push, so the page is given a project that has it on and a last push record
+  { name: 'cluster-project-autopush', title: '다기기 클러스터 · 프로젝트의 자동 푸시', url: '/cluster', settle: 2500, height: 1600,
+    intercept: { '/api/cluster/status': QUIET_CLUSTER, '/api/work-versions/github-list': NO_GH, '/api/work-versions/projects': PUSH_ON, '/api/work-versions/autopush/status': pushLog({ ok: 1, pushed: 1 }) },
+    how: '가로채기: /api/work-versions/projects(자동 푸시 켜짐·공개 저장소 허용·금지어), /api/work-versions/autopush/status(마지막 푸시 기록), /api/cluster/status, /api/work-versions/github-list. 시연 서버는 실제로 푸시하지 않음',
+    clip: [{ sel: '#projList article', text: 'shop-cart' }], pad: 8,
+    desc: '등록 목록의 프로젝트 줄(shop-cart). 「GitHub 자동 푸시: 켜짐」·「끄기」, 「공개 저장소에도 푸시: 허용」·「막기」, 허용했을 때만 나오는 금지어 칸과 「금지어 저장」, 「마지막 자동 푸시: 성공 · 시각」, 「등록 해제」. (켜기·허용을 누를 때 뜨는 확인 창은 브라우저 기본 창이라 그림에 없습니다.)' },
+  { name: 'cluster-project-autopush-blocked', title: '다기기 클러스터 · 공개 푸시 검사에 막힌 자동 푸시', url: '/cluster', settle: 2500, height: 1600,
+    intercept: { '/api/cluster/status': QUIET_CLUSTER, '/api/work-versions/github-list': NO_GH, '/api/work-versions/projects': PUSH_ON,
+      '/api/work-versions/autopush/status': pushLog({ ok: 0, pushed: 0, error: ui('푸시 차단: 공개 저장소로 보낼 내용에 개인정보로 보이는 것이 있습니다 — {0}', `forbidden word "${DENY[1]}" @ docs/deploy.md (4e1b9c2); forbidden word "${DENY[0]}" @ src/config.js (4e1b9c2)`) }) },
+    how: '가로채기: /api/work-versions/autopush/status(공개 푸시 검사에 막힌 기록, 문구는 서버가 쓰는 그대로), /api/work-versions/projects, /api/cluster/status, /api/work-versions/github-list. 시연 서버는 실제로 푸시하지 않음',
+    clip: [{ sel: '#projList article', text: 'shop-cart' }], pad: 8,
+    desc: '같은 프로젝트 줄에서 마지막 자동 푸시가 공개 푸시 검사에 막힌 모습. 「마지막 자동 푸시: 실패 · 시각 · 푸시 차단: 공개 저장소로 보낼 내용에 개인정보로 보이는 것이 있습니다 — …」 뒤에 걸린 항목(종류 "값" @ 파일 (커밋))이 최대 5개 나옵니다. 여기서는 금지어 두 개.' }
+]; };

@@ -1,0 +1,420 @@
+'use strict';
+// The English catalog's words (docs/images/en/catalog.md) for the shots of shots.js, by shot name:
+//   '<name>': { title, desc, how, marks: { <n>: '<what number n points at>' } }
+// title / desc / how / marks are what shots.js has in Korean (title, desc, how, marks[].ko), put into English. `how` may be left
+// out when the shot was taken as the server drew it (the catalog then writes "Real", or "Intercepted: …" for a shot with intercept).
+// A shot with no entry here, or a field left out, gets the Korean text in the English catalog and a warning when it is written.
+// The words describe the English pictures: the window's text as the English window shows it (web/i18n/en.json, src/i18n/en.json)
+// and the English demo world of world.js. Text that stays Korean in the English window is said to be Korean.
+module.exports = {
+  // ---------------- chat window ----------------
+  'chat-overview': {
+    title: 'The whole chat window',
+    desc: 'The conversation "Fix the cart total bug" chosen and the 📊 Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right.',
+    marks: {
+      1: 'Record search · "Filter" (which models and user input to show, narrowing by folder or computer)',
+      2: 'Plan limits (5-hour and weekly usage per model). Click it for the Usage panel',
+      3: '"Tools ▾" menu: work history, cluster and backup pages; Usage, Schedules, Teams, Project, Codex approvals and Access panels',
+      4: '⚙ Settings panel',
+      5: 'Conversation list (New conversation, find a conversation, groups such as Pinned and Today)',
+      6: 'The chosen conversation\'s bar: name, 🔍 Auto review, "Conversation ▾", "Show all"',
+      7: 'Conversation area: request cards and answer cards',
+      8: 'Composer: receiving model, model, effort and permission, options, the text box, folder row',
+      9: 'Drawer panel (here 📊 Usage). One opens at a time'
+    }
+  },
+  'chat-limits': {
+    title: 'Top bar · plan limits',
+    desc: 'The limits badge showing each model\'s usage of its 5-hour and weekly windows. The demo values (Claude 42% and 18%, and so on) were put in beforehand.',
+    how: 'Staged: the limit values were put into the demo\'s file (usage-limits.json) beforehand'
+  },
+  'chat-menu-tools': {
+    title: 'The "Tools ▾" menu',
+    desc: 'The top bar\'s "Tools ▾" opened: the links "Work history · changes per turn", "Multi-device cluster · NAS · projects" and "Automatic backup · secret vault", the Usage, Schedules, Teams, Project, Codex approvals and Access panels, and the connection state at the bottom.'
+  },
+  'chat-menu-filter': {
+    title: 'The "Filter" menu',
+    desc: 'The top bar\'s "Filter" opened: "Visible items" (Claude, Codex and Antigravity answers, user input) and "Narrow the full view" by folder and computer.'
+  },
+  'chat-conv-list': {
+    title: 'Conversation list',
+    desc: 'The conversation list on the left: the "Pinned" group (📌), the "Today" group, model tags, folder, time and record count, the "Cross-conversation" and "Made in this window" marks, 🎭 roles. A conversation whose answer is being written has moving dots.'
+  },
+  'chat-conv-list-search': {
+    title: 'Conversation list · finding and hidden conversations',
+    desc: '"notes" typed into "Find a conversation" with "Hidden conversations" on. A hidden conversation shows with a "(hidden)" mark.'
+  },
+  'chat-conv-menu': {
+    title: 'Conversation list · the ⋮ menu of a row',
+    desc: 'The ✏️, 📌, 🗄 and ⋮ buttons that appear when the mouse is over a conversation row, and the menu ⋮ opens: "Work history of this conversation", "Changes per turn (diff)", "Rename", "Unpin" (this row is pinned; others show "Pin"), "Hide from list".'
+  },
+  'chat-banner': {
+    title: 'The chosen conversation\'s bar',
+    desc: 'The bar above the conversation area when a conversation is chosen: model tags and name, folder, session count and first request, the 🔍 Auto review choice, "Conversation ▾", "Show all".'
+  },
+  'chat-banner-menu': {
+    title: '"Conversation ▾"',
+    desc: 'The chosen conversation\'s "Conversation ▾" opened: Rename, Work history, Pin, Hide, Export (.md), Summarize, Snapshots, Review settings, Fork, Forward, Role, Project, and "Open elsewhere" (terminal, app).'
+  },
+  'chat-composer': {
+    title: 'Composer',
+    desc: 'The composer: receiving model buttons (Claude, GPT (Codex), Antigravity, Multiple models), model, effort and permission choices, "Options ▾", the conversation it sends to, the text box with 📎 attach, 📨 to another conversation, 🎤 voice input and Send, and the folder row below (📁 working folder, Continue, session, New conversation, 📌 Instructions). ("Permission · folder ▾" appears only at phone width.) The English labels are longer, so "Options ▾" and "Instructions on" move to a row of their own.'
+  },
+  'chat-composer-options': {
+    title: 'Composer · "Options ▾"',
+    desc: '"Options ▾" opened: Ultracode (allow Claude multi-agent), 📸 Snapshots, 🗣 Debate mode.'
+  },
+  'chat-composer-multi': {
+    title: 'Composer · multiple models',
+    desc: '"Multiple models" pressed: a row where clicking a model\'s name adds or removes it ("Click a model name to add or remove it"), a model and effort choice per chosen model, and the conversation the request goes to.'
+  },
+  'chat-composer-attach': {
+    title: 'Composer · attached files',
+    desc: 'The composer with two files attached with 📎 (a picture and a CSV) and some text typed. Attachment chips (picture preview, name, size, ×) sit at the top of the composer.'
+  },
+  'chat-new': {
+    title: 'New conversation',
+    desc: '"＋ New conversation" pressed: the conversation area shows the new-conversation help, and the folder row has the new conversation\'s project (🗂) choice ("Shop service · by folder").'
+  },
+  'chat-new-project': {
+    title: 'New conversation · choosing a project and the folder warning',
+    desc: 'In a new conversation, another project (Admin tools) chosen with "🗂 … ▾" on the folder row. The folder is already used by conversations of another project (Shop service), so a warning "⚠ n conversations of other projects (…) also use this folder…" and "Create a new folder" appear below. (The open menu is not in the picture: the screen redraws right away.)',
+    how: 'Staged: the project "Admin tools" to compare with was made just before the shot and removed after it'
+  },
+  'chat-mode-list': {
+    title: 'Composer · the "Permission" choices',
+    desc: 'The four choices of the composer\'s "Permission" box: Safe · asks first, Auto · no asking, Read-only, Plan only.',
+    how: 'Staged: an unfolded select list does not appear in a screenshot, so the same select box was turned into a list (size=4)'
+  },
+
+  // ---------------- cards ----------------
+  'chat-card-user': {
+    title: 'Request card',
+    desc: 'A request card sent by the user: sender → receiving model, time, copy (⧉) and the ⋯ menu.'
+  },
+  'chat-card-answer-menu': {
+    title: 'Answer card and the ⋯ menu',
+    desc: 'The Antigravity answer card (an answer with a table) of the conversation "Dependency check" and its ⋯ menu: Ask Claude to review, Ask Codex to review, Copy resume command, In terminal, Changed files, ⏪ Revert, 🔀 Fork here, 📨 To another conversation, 🔁 Reuse the same request, 📋 Work history. ("Select this conversation" appears only in Show all.)'
+  },
+  'chat-steps-closed': {
+    title: '"Steps" folded',
+    desc: 'The "▶ Steps · n · time taken" line at the top of an answer card (folded) and the "📝 Changed files" line below.'
+  },
+  'chat-steps-open': {
+    title: '"Steps" unfolded',
+    desc: '"Steps" unfolded: thinking (✻), search (⌕), read (▤), command (❯, ✕ when it failed), remarks along the way (❝) and edits (✎), one line each in order. Clicking a line unfolds all of it.'
+  },
+  'chat-changed-files-diff': {
+    title: '"Changed files" and the diff in place',
+    desc: 'cart.js clicked under the answer card\'s "📝 Changed files", with its diff opened inside the card ("Open large ↗" opens the work history page).'
+  },
+  'chat-card-files-menu': {
+    title: 'Answer card · the "Changed files" line and the ⋯ menu',
+    desc: 'A Claude answer card that changed a file (the cart total fix): the "📝 Changed files: cart.js" line under the card with "Work history ↗" at its end, and the ⋯ menu at the top right opened ("📋 Work history" at the bottom).'
+  },
+  'chat-live-approval': {
+    title: 'A running turn\'s steps and its approval card',
+    desc: 'A Claude turn running with the permission "Safe" (make a coverage report) at the moment it wants to run a command. The same turn\'s approval card (Allow · Keep allowing this tool for this task · Decline), the request card, and the running card below it ("n s in progress" and one thinking line of the unfolded steps). The window was opened again while the approval was waiting, so the approval card is at the top (in a window left open it sits under the running card).',
+    how: 'Staged: the other conversations\' running cards are hidden so only this turn\'s cards remain (as it looks with that conversation chosen)'
+  },
+  'chat-note-received': {
+    title: 'A note from another conversation',
+    desc: 'A note card in the conversation "README install guide", left by the Claude of another conversation ("Write the changelog"): the "💬 Note" head and the memo `[알림 · \'Write the changelog\'의 Claude] …`. The head of the memo is written for the models and stays Korean in the English window. The next turn of this conversation reads the note.'
+  },
+  'chat-card-running': {
+    title: 'Running card',
+    desc: 'A Claude card whose answer is being written: "Claude · n s in progress", folder, 📌 Instructions, the "Stop" button, the unfolded "Working" step list and a remark along the way.'
+  },
+  'chat-card-failed': {
+    title: 'Failed card',
+    desc: 'The request and the card of a Codex turn that failed: "Codex · failed" with the ⚠ error text, and the failed command (✕) in the unfolded steps.'
+  },
+  'chat-approval-command': {
+    title: 'Command approval card',
+    desc: 'The approval card that appears when a Claude turn with the permission "Safe" wants to run a command: ⚠ Approval request · Claude, tool Bash, the command to run, "Show full input", Allow · Keep allowing this tool for this task · Decline.'
+  },
+  'chat-approval-settings': {
+    title: '"Change setting" approval card',
+    desc: 'The approval card that appears when a model wants to change a window setting (here the new-session threshold, 200K → 400K tokens): tool "Change setting", the setting, its current → new value and when it takes effect.'
+  },
+  'chat-approval-merge': {
+    title: '"Merge branch" approval card',
+    desc: 'The approval card that appears when a model wants to merge a work branch (work_branch) into the project folder: tool "Merge branch", the branch to merge, the files that change, and whether test, security or config files are among them.',
+    how: 'Staged: no real branch; a card with the same text was raised through the same approval path (/api/approval/ask)'
+  },
+  'chat-notes': {
+    title: 'The "💬 n notes" group',
+    desc: 'Notes that another model of the same conversation (here Codex) left while working fold into one line, "💬 2 notes". Shown unfolded, with the request card above it. The memo heads (`[알림 · \'…\'의 Codex(GPT)]`) are written for the models and stay Korean.'
+  },
+  'chat-multi-answers': {
+    title: 'Answers of several models side by side',
+    desc: 'One request sent to three models at once. There is one request card (User → Claude · Codex · Antigravity), and the answers sit side by side as "3 answers to the same request". "☰ Stack vertically" switches the layout.'
+  },
+  'chat-delegation': {
+    title: 'Delegation request and result',
+    desc: 'A turn in which Claude handed a review to Codex: the "🔁 Handed over by another model → Codex" request card (the full instruction handed over), Codex\'s result card, and Claude\'s answer summing up that result. In the request card only Claude\'s own instruction is English; the "[위임]" label and the paragraph after it are the window\'s text for the models and stay Korean.'
+  },
+  'chat-review': {
+    title: 'Automatic review turn',
+    desc: 'The "🔍 Auto review → Claude" request card and Claude\'s review answer. This conversation has the chosen conversation\'s bar set to have Claude review, so a review turn follows every Codex answer. The request text is the default review prompt for the models, which stays Korean in the English window.'
+  },
+
+  // ---------------- drawer panels ----------------
+  'chat-panel-settings': {
+    title: '⚙ Settings panel',
+    desc: '⚙ Settings: 🌐 Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), this device (notification, theme). Only "This device" is kept in this browser; the rest is kept on the server.'
+  },
+  'chat-panel-settings-lang': {
+    title: '⚙ Settings · Language',
+    desc: 'The "🌐 Language" row at the top of ⚙ Settings: Auto (the language of the computer the server runs on), 한국어, English. It is kept on the server and applies to every device; only the screens and the server\'s messages change, not what is sent to the models or the conversations.'
+  },
+  'chat-panel-settings-commit': {
+    title: '⚙ Settings · Commit credit',
+    desc: 'The "Commit credit" group of ⚙ Settings: Author ("You (the model as co-author)" / the model, with you as committer and co-author), "Credit the model as co-author", Commit owner (empty = the repository\'s git settings), each with its explanation.'
+  },
+  'chat-panel-usage': {
+    title: '📊 Usage panel',
+    desc: '📊 Usage: the period (14 days), subscription limits per model (5-hour and weekly usage with reset times and where the values come from), the "Turns · tokens" table (today, 7 days, all), "API-equivalent cost, last 7 days · USD estimate", turns per day as bars, and totals by model (turns, input, output, time, cost).'
+  },
+  'chat-panel-schedule': {
+    title: '⏰ Schedules panel',
+    desc: '⏰ Schedules · daily digest: schedules that run an instruction at a set time (demo: weekdays 09:00, "Morning test check") and the once-a-day digest.'
+  },
+  'chat-panel-team': {
+    title: '🤝 Teams panel',
+    desc: '🤝 Teams: a team splits one task among several conversations that have roles (demo: "Build and review", sequential).'
+  },
+  'chat-panel-projects': {
+    title: '🗂 Projects panel',
+    desc: '🗂 Projects opened with the conversation "Fix the cart total bug" chosen: the project of the "Selected conversation" (Not set · by folder: Shop service, "Set"), the project list (demo: "Shop service" with the main folder W:\\shop-cart and the docs folder W:\\shop-docs, "Rename", "Parent", "Add folder", "Delete", "Remove"), and "New project".'
+  },
+  'chat-panel-projects-all': {
+    title: '🗂 Projects panel · no conversation chosen',
+    desc: '🗂 Projects opened with no conversation chosen: the help text, the list "Projects (n)" (demo: "Shop service" with its id and conversation count, "Rename", "Parent", "Add folder", "Delete", and the folder rows "📁 path · role" (a version-tracked folder adds "· version tracked") with "Remove"), and "New project" at the bottom.'
+  },
+  'chat-panel-projects-clash': {
+    title: '🗂 Projects panel · memory folder warning',
+    desc: 'The "⚠ Claude memory folders overlap: …" warning at the top of the panel when the folders W:\\주문서 and W:\\결제창 of two different projects (Order management, Payment management) end up with the same Claude memory folder name. (The folder names are Korean on purpose: Korean-only names of the same length are what the warning is about.)',
+    how: 'Staged: two projects with Korean-named folders were made just before the shot and removed after it'
+  },
+  'chat-panel-codex': {
+    title: '🛡 Codex approvals panel',
+    desc: '🛡 Codex approvals: "When Codex asks for approval" (Show a card in this window) with its explanation, and the "Always allowed" list (demo: one item, "Computer Use · Microsoft Edge") with "Revoke".',
+    how: 'Staged: the one "always allow" item was put into the demo\'s settings file (webchat-sessions.json) beforehand'
+  },
+  'chat-panel-access': {
+    title: '🔑 Access panel',
+    desc: '🔑 Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (its name, 비밀번호.txt, is Korean in both languages), a note on the outside proxy mode, "Make a new password (signs out every device)" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
+    how: 'Real (the password is a demo value)'
+  },
+  'chat-panel-instructions': {
+    title: '📌 Fixed instructions panel',
+    desc: '📌 Fixed instructions: the global instructions put before every request ("Apply to every folder"), this folder\'s instructions ("This folder only"), and the models they apply to.'
+  },
+  'chat-panel-snapshots': {
+    title: '📸 Snapshots panel',
+    desc: '📸 Snapshots: the states saved in this folder before turns started ("Before turn · id"), and "Revert" for each.'
+  },
+  'chat-panel-review': {
+    title: 'Auto review settings panel',
+    desc: '"Auto review settings": this conversation\'s review permission, the reviewer model for each model that is reviewed, and the review prompt. The prompt box shows the default prompt as its placeholder, which is Korean in both languages.'
+  },
+  'chat-panel-relay': {
+    title: '📨 Forward to another conversation panel',
+    desc: '📨 Forward to another conversation: the panel that sends the typed instruction (and the chosen answers) to another conversation as a new turn.'
+  },
+  'chat-panel-role': {
+    title: '🎭 Role',
+    desc: '"🎭 Role": this conversation\'s role name and role instructions (used by teams).'
+  },
+  'chat-debate': {
+    title: 'The 🗣 debate mode bar',
+    desc: 'The composer with "Options ▾ → 🗣 Debate mode" on: who speaks first, the opponent, back-and-forth count, the mode (rebut and verify / cooperate and fill in), the tool (talk only / read allowed / work allowed), and "Start debate".'
+  },
+  'chat-dialog-confirm': {
+    title: 'Confirmation dialog',
+    desc: 'The dialog that asks once more before something that is a bother to undo, such as registering or assigning (here assigning a conversation to a project): "Cancel" and "Continue".'
+  },
+  'chat-dialog-text': {
+    title: 'Text input dialog',
+    desc: 'A dialog that takes text, such as rename: the text box, "Cancel" and "OK" (Enter also confirms).'
+  },
+
+  // ---------------- phone · login ----------------
+  'chat-mobile': {
+    title: 'Chat window at phone width',
+    desc: '375 px wide. The conversation list opens and closes with ☰, and the composer\'s permission and folder rows are folded.'
+  },
+  'chat-mobile-config': {
+    title: 'Phone width · "Permission · folder ▾"',
+    desc: '"Permission · folder ▾" pressed at phone width: model, effort, permission, options and the folder row unfolded.'
+  },
+  'chat-mobile-list': {
+    title: 'Phone width · conversation list',
+    desc: 'The conversation list opened with ☰ at phone width.'
+  },
+  'chat-mobile-panel': {
+    title: 'Phone width · panel',
+    desc: 'The ⚙ Settings panel opened at phone width. The panel covers the whole screen.'
+  },
+  login: {
+    title: 'Login page',
+    desc: 'The password page a device other than this PC sees the first time (plain password mode): the "Password" box, the line below it "The password is the first line of the password file in the server folder.", and "Sign in". It is always dark, whatever the theme.',
+    how: 'Real (opened with an X-Forwarded-For header so the request looks as if it came from another device)'
+  },
+  'login-hash': {
+    title: 'Login page · hashed method',
+    desc: 'The login page of a server started with the hashed password method (login-auth.json): the "Access password" box, "Sign in", and below them "Forgot the password? Reset it with a recovery code".',
+    how: 'Real (the demo password was stored as a hash and the server restarted, then opened with an X-Forwarded-For header)'
+  },
+  'chat-panel-access-hash': {
+    title: '🔑 Access panel · hashed method',
+    desc: 'The "🔑 Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", the "Change password" boxes and the boxes to issue a new recovery code.',
+    how: 'Real (the demo password was stored as a hash and the server restarted)'
+  },
+
+  // ---------------- work history (/versions) ----------------
+  'versions-overview': {
+    title: 'Work history · combined record per conversation',
+    desc: 'The default view of the work history page (combined record per conversation) with "Fix the cart total bug" chosen.',
+    marks: {
+      1: 'Switch views: "Combined record per conversation" · "Timeline per project"',
+      2: 'Search (conversation names and projects)',
+      3: 'Conversation count · filter by the model that ran',
+      4: 'Filter by project · "Only conversations with code changes"',
+      5: 'Conversation list (model tags, "n turns with changes", project, last time)',
+      6: 'The chosen conversation\'s name · "Open window"',
+      7: 'Turn filter: all turns · only turns with code changes · per project',
+      8: 'Turn cards (newest on top). Unfold View response, Changes diff and the steps',
+      9: 'Theme · "Refresh" · "← Window"'
+    }
+  },
+  'versions-turn-card': {
+    title: 'Work history · turn card',
+    desc: 'One turn card: model, result (Succeeded), the project changed and its file count (shop-cart · 1), time, the request, "View response" unfolded, "📄 Changes diff", and "n steps".'
+  },
+  'versions-steps': {
+    title: 'Work history · the steps',
+    desc: '"n steps" unfolded. For each tool call a terminal-like box shows the input passed in (top) and the result returned (bottom). A failed command has a red border and "Failed", an edit shows the removed lines (-) and the added lines (+), and thinking and interim messages appear as text.'
+  },
+  'versions-diff': {
+    title: 'Work history · code before and after',
+    desc: 'A turn card\'s "📄 Changes diff" unfolded: "Open version details", "Branch before start" and "Branch after finish" at the top, the changed files and the before/after comparison of each file below (added lines green, removed lines red).'
+  },
+  'versions-fork-done': {
+    title: 'Work history · the result of a branch',
+    desc: 'After pressing "Branch before start" in "📄 Changes diff": the files as they were before that turn started are restored into a new folder, and "Restore complete · (folder)" with the "Open conversation in the restored folder" link appears.'
+  },
+  'versions-feed': {
+    title: 'Work history · the turn filter row and turn cards',
+    desc: 'The top of the right-hand body with the conversation "Fix the cart total bug" open: the conversation name and "Open window", the turn filter row ("All turns", "Only turns with code changes", project buttons), and three turn cards below (newest on top). The bottom card has "📄 Changes diff" and "n steps" folded.'
+  },
+  'versions-conv-rows': {
+    title: 'Work history · conversation rows up close',
+    desc: 'Part of the conversation list on the left. "CSV export draft" changed the registered project shop-cart, so its project tag has a solid border; "Write the changelog" changed a folder that is not registered (W:\\shop-docs), so its tag has a dashed border (tracked automatically). Each row has the conversation name, model tags, "n turns with changes" and the last time.'
+  },
+  'versions-steps-long': {
+    title: 'Work history · a command with long output',
+    desc: 'A command in the steps whose output is longer than 3,000 characters (git log, 120 lines). Only the start and the end of the output show under the input box, with "Long, so only the start and end are shown · n result lines" and "Show all" at the bottom.'
+  },
+  'versions-conv-list': {
+    title: 'Work history · conversation list and filters',
+    desc: 'The conversation list on the left with "Only conversations with code changes" on. Each conversation has model tags, "n turns with changes", project and last time.'
+  },
+  'versions-timeline': {
+    title: 'Work history · timeline per project',
+    desc: 'The "Timeline per project" view with the turn "The cart total doesn\'t seem to account for quantity…" chosen. On the left the turns that changed files; on the right that turn\'s working folder row, the request, the result ("Run history (21)"), the code changes (one line of cart.js), and the start of "Work version" below.',
+    marks: {
+      1: 'Turns that changed files (request, model, project, "n files", result, time)',
+      2: 'Working folder · "💬 Combined record of this conversation"',
+      3: 'This turn\'s request',
+      4: 'Result card: "Run history (n)" and the answer',
+      5: 'Code before and after (diff)'
+    }
+  },
+  'versions-code-diff': {
+    title: 'Work history · the "Code changes" card (unified view)',
+    desc: 'The "Code changes" card of a timeline detail (the coupon test turn): "Compare" at the top (this run start → end), the changed files (Edit or Add, +n −n, tags of the models that reported the edit), the unified view of the chosen file (before and after line numbers, removed lines red, added lines green, changed words highlighted), and the "Unified view", "Side by side" and "Raw" buttons.'
+  },
+  'versions-code-split': {
+    title: 'Work history · side by side',
+    desc: 'The same file switched to "Side by side": before the change on the left, after it on the right.'
+  },
+  'versions-code-source': {
+    title: 'Work history · raw',
+    desc: 'The same file switched to "Raw": the whole file in two columns, "Start of this run" and "End of this run", each with its size and line ending style.'
+  },
+  'versions-register': {
+    title: 'Work history · a version of an unregistered folder',
+    desc: 'The strip at the top of the version detail of a turn that changed files in a folder that is not registered (W:\\shop-docs): folder name and path, "💬 Combined record of this conversation", "＋ Register this folder as a project (local only)". (The confirmation it asks is the browser\'s own dialog and is not in the picture.)'
+  },
+  'versions-version-fork': {
+    title: 'Work history · after branching from "Work version"',
+    desc: 'After pressing "Branch from files: After finish" on the "Work version" card: "Restore complete · (restored folder)" and the "Open conversation in the restored folder" link appear under the buttons.'
+  },
+  'chat-fork-folder': {
+    title: 'The chat window opened in the restored folder',
+    desc: 'The chat window right after "Open conversation in the restored folder": a new conversation with none chosen, the restored folder in the working folder box, and "Continue" off.'
+  },
+  'versions-history': {
+    title: 'Work history · "Run history"',
+    desc: 'The "Run history" of a timeline detail (the cart total fix turn) unfolded: work started, run notes (pre-turn snapshot, model), run environment, session linked, tool steps (run/done/fail) with their input, and tool results (search results, the contents of a file read, the output of the failing tests), in time order.'
+  },
+  'versions-version-card': {
+    title: 'Work history · "Work version" and branching',
+    desc: 'The "Work version" card at the bottom of a timeline detail: the "Branch from files: Before start" and "Branch from files: After finish" buttons, materials used, context forwarded to the model, agent setup, workflow definition, edit setup version and apply to a new branch, project and version IDs, follow-up runs and restore folders.'
+  },
+  'versions-context': {
+    title: 'Work history · "Context forwarded to the model"',
+    desc: '"Context forwarded to the model" unfolded: the full prompt actually sent in that turn (fixed instructions, earlier conversation context, the request) and attachments. The window\'s own instructions for the models at the start of the prompt are Korean in both languages.'
+  },
+  'versions-config': {
+    title: 'Work history · "Agent setup"',
+    desc: '"Agent setup" unfolded: the settings when the turn started, such as model, effort and permission, and the model the runner reported. Recorded values such as "CLI 기본" and "기본" (default) stay Korean.'
+  },
+
+  // ---------------- backup · cluster ----------------
+  'backup-overview': {
+    title: 'Automatic backup page',
+    desc: 'The Automatic backup · secret vault page (after the demo server made a few backups).',
+    marks: {
+      1: '"Reload backup status" · "Secret vault status" · "Back up and verify now"',
+      2: 'Status: where it is kept (This PC, Extra location), number of restore points, retention rules ("Keep: …"), recent work ("This PC: Done · Extra location: N/A")',
+      3: '"Change settings" (unfold it for location, retention and encryption settings)'
+    }
+  },
+  'backup-settings': {
+    title: 'Automatic backup · Change settings',
+    desc: '"Change settings" unfolded: This PC (back up to a folder on this PC, the folder), Extra location (a NAS or external disk folder, NAS login account and password), Retention rules (number of recent points, days to keep one per day, full backup interval and number of full backups), Encryption (encrypt backup files, password), "Save settings" and "Turn off auto backup".'
+  },
+  'backup-run-done': {
+    title: 'Automatic backup · after "Back up and verify now"',
+    desc: 'The status box after pressing "Back up and verify now": "Backup and restore check finished." at the top and the result per location, and the usual status below (where it is kept, number of restore points, retention rules, recent work).'
+  },
+  'backup-remote': {
+    title: 'Automatic backup · a window opened on another device',
+    desc: '/backup opened on another device (a signed-in phone and so on) with a button pressed. The message "This setting can only be viewed and changed in a window opened on this PC (http://localhost:<server port>). …" appears and the status is empty. The port in the address is the one the server really uses (47881, the demo server\'s, in the picture).',
+    how: 'Real (an X-Forwarded-For header makes it look like another device; signed in with the demo password, signed out after the shot)'
+  },
+  'cluster-overview': {
+    title: 'Multi-device cluster page',
+    desc: 'The Multi-device cluster · NAS · projects page. In the demo, one worker device and the Tailscale peers were filled in by interception.',
+    how: 'Intercepted: /api/cluster/status (coordinator, engines, Tailscale, workers), /api/work-versions/github-list (GitHub account)',
+    marks: { 1: 'Coordinator status (this PC)', 2: 'Native engines (git and so on): installed or not', 3: 'Tailscale peers', 4: 'The command that connects another PC as a worker', 5: 'Connected worker devices', 6: 'GitHub list and topic for agents', 7: 'Register real projects · auto-push per project' }
+  },
+  'cluster-projects': {
+    title: 'Multi-device cluster · project registration',
+    desc: 'The "Register real projects" area: folder, name, project_id, data folder and GitHub repository inputs, "Register or update project", and the registered list below (demo: shop-cart). Each project has "GitHub auto-push: off" with "Turn on", "Push to public repositories too: blocked (private repositories only)" with "Allow", and "Unregister".',
+    how: 'Intercepted: /api/cluster/status, /api/work-versions/github-list (the project list is real)'
+  },
+  'cluster-project-autopush': {
+    title: 'Multi-device cluster · a project\'s auto-push',
+    desc: 'A project row of the registered list (shop-cart): "GitHub auto-push: on" with "Turn off", "Push to public repositories too: allowed" with "Block", the forbidden words box and "Save forbidden words" (shown only while public pushes are allowed), "Last auto-push: pushed · time", and "Unregister". (The confirmation that "Turn on" and "Allow" ask is the browser\'s own dialog and is not in the picture.)',
+    how: 'Intercepted: /api/work-versions/projects (auto-push on, public pushes allowed, forbidden words), /api/work-versions/autopush/status (the last push), /api/cluster/status, /api/work-versions/github-list. The demo server never pushes'
+  },
+  'cluster-project-autopush-blocked': {
+    title: 'Multi-device cluster · an auto-push stopped by the public push check',
+    desc: 'The same project row when the last auto-push was stopped by the public push check: "Last auto-push: failed · time · Push blocked: what would go to the public repository looks like personal information — …", followed by up to five findings (kind "value" @ file (commit)). Here, two forbidden words.',
+    how: 'Intercepted: /api/work-versions/autopush/status (a push stopped by the public push check, in the words the server writes), /api/work-versions/projects, /api/cluster/status, /api/work-versions/github-list. The demo server never pushes'
+  }
+};

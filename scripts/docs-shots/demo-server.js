@@ -16,8 +16,8 @@ process.env.USERNAME = 'demo';
 process.env.USERDOMAIN = 'DEMO-PC';
 const port = process.argv[2] || '47881';
 const src = path.join(__dirname, '..', '..', 'src');
-// The project registry seeds a fresh database with the developer's own project groups (project-registry.js SEED). None of those
-// belong in a demo: the list is emptied in place before the server reads it.
+// A fresh database takes its project groups from projects.local.json in the program folder (src/projects/local-seed.js), which
+// may hold this PC's own projects. None of those belong in a demo: the seed file is pointed at one that does not exist.
 process.env.AGENTCHAT_PROJECTS_SEED = path.join(__dirname, 'no-project-seed.json'); // a file that does not exist: no developer projects
 const file = path.join(src, 'server', 'live-view.js');
 process.argv = [process.execPath, file, port];

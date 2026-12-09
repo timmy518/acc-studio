@@ -5,12 +5,12 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const EDGE = process.env.EDGE_BIN || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function launch() {
+async function launch(lang = 'ko') {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-shots-edge-'));
   // The window is sized larger than any shot; the page size itself is set with Emulation.setDeviceMetricsOverride (a headless
   // window narrower than ~500 px is laid out at 500 px and then cut).
   const edge = spawn(EDGE, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
-    '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1600,1200', '--lang=ko-KR', 'about:blank'], { stdio: 'ignore' });
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1600,1200', `--lang=${lang === 'en' ? 'en-US' : 'ko-KR'}`, 'about:blank'], { stdio: 'ignore' });
   let wsUrl = null;
   for (let i = 0; i < 100 && !wsUrl; i++) {
     try {
@@ -52,8 +52,12 @@ async function launch() {
     send, evaluate, sleep,
     listen(fn) { listeners.push(fn); },
     async view(width, height, theme) {
-      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme || 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await this.theme(theme);
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
+    },
+    // the system theme the page sees; the pages follow it through CSS alone, so an open page changes at once
+    async theme(theme) {
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme || 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
     },
     async headers(h) { await send('Network.enable'); await send('Network.setExtraHTTPHeaders', { headers: h || {} }); },
     async go(url) {

@@ -3,7 +3,7 @@
 // No model is called. capture.js copies this file into the demo folder and points CLAUDE_BIN / CODEX_BIN / AGY_BIN at small
 // wrappers that run it as:  node demo-cli.js <claude|codex|antigravity> <the arguments the server passes>
 //
-// What a turn does comes from scenarios.json beside the shared log: the first scenario whose `match` is found in the request
+// What a turn does comes from scenarios.json beside the shared log (world.js, in the run's language): the first scenario whose `match` is found in the request
 // (and whose `agent`, when set, is this CLI) is played. Steps:
 //   { think }                          a thought (Claude thinking / Codex reasoning / Antigravity thought)
 //   { say }                            something said on the way
@@ -65,8 +65,11 @@ async function turn() {
   if (who === 'antigravity') { try { prompt = JSON.parse(input.trim().split('\n')[0]).message.content; } catch (e) { /* as it came */ } }
   const cut = prompt.lastIndexOf(END);
   const said = (cut >= 0 ? prompt.slice(cut + END.length) : prompt).trim();
-  let list = []; try { list = JSON.parse(fs.readFileSync(path.join(DIR, 'scenarios.json'), 'utf8')); } catch (e) { /* none */ }
-  const sc = list.find(s => (!s.agent || s.agent === who) && said.includes(s.match)) || { steps: [], answer: `${who === 'claude' ? 'Claude' : who === 'codex' ? 'Codex' : 'Antigravity'}가 요청을 확인했습니다.` };
+  // scenarios.json: { list: [scenario], fallback: { claude, codex, antigravity } } (an older plain list is read too)
+  let file = {}; try { file = JSON.parse(fs.readFileSync(path.join(DIR, 'scenarios.json'), 'utf8')); } catch (e) { /* none */ }
+  const list = Array.isArray(file) ? file : (file.list || []);
+  const fallback = (!Array.isArray(file) && file.fallback && file.fallback[who]) || `${who === 'claude' ? 'Claude' : who === 'codex' ? 'Codex' : 'Antigravity'}가 요청을 확인했습니다.`;
+  const sc = list.find(s => (!s.agent || s.agent === who) && said.includes(s.match)) || { steps: [], answer: fallback };
   const resume = who === 'claude' ? after('--resume') : who === 'codex' ? after('resume') : after('--conversation');
   const sid = resume && !args.includes('--fork-session') ? resume : crypto.randomUUID();
   const started = new Date().toISOString();

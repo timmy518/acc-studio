@@ -1,29 +1,51 @@
 'use strict';
-// Makes the screenshots of the documentation (docs/images/*.png) and their table (docs/images/catalog.md) from scratch:
-// a demo server with fake CLIs in a temporary folder on port 47881, demo conversations and records, a headless Edge driven over
-// CDP, then everything is stopped again. No model is called and nothing of this PC's own records is read.
-//   node scripts/docs-shots/capture.js                 every shot
+// Makes the screenshots of the documentation and their tables from scratch, in Korean and English and in the light and the dark
+// theme: docs/images/<lang>/<theme>/<name>.png and docs/images/<lang>/catalog.md. For each language: a demo server with fake CLIs
+// in a temporary folder on port 47881, in that language, with demo conversations and records written in it; a headless Edge driven
+// over CDP takes every shot twice (light, then dark, without preparing the page again); then everything is stopped. No model is
+// called and nothing of this PC's own records is read.
+//   node scripts/docs-shots/capture.js                 every shot, both languages, both themes
+//   node scripts/docs-shots/capture.js --lang en       one language (ko | en | all, default all)
 //   node scripts/docs-shots/capture.js --only a,b      only these shots (names from shots.js; a trailing * matches a prefix)
-//   node scripts/docs-shots/capture.js --keep          leave the demo server running at the end (stop it with Ctrl+C)
+//   node scripts/docs-shots/capture.js --keep          leave the demo server running at the end (the last language's; Ctrl+C stops it)
+//   node scripts/docs-shots/capture.js --reuse --only a  shoot again on a server left by --keep (its language), without seeding
+//   node scripts/docs-shots/capture.js --catalog-only  rewrite the catalogs only (after editing shots.js or shots.en.js)
 // See README.md beside this file.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http');
 const { spawn, spawnSync } = require('node:child_process');
-const { REQ, scenarios, writeProject } = require('./world');
+const { world } = require('./world');
 const { launch } = require('./cdp');
-const SHOTS = require('./shots');
+const forLang = require('./ui');
+const shotList = require('./shots');
 
 const PORT = 47881;
 const REPO = path.resolve(__dirname, '..', '..');
-const OUT = path.join(REPO, 'docs', 'images');
+const IMAGES = path.join(REPO, 'docs', 'images');
 const BASE = `http://127.0.0.1:${PORT}`;
+const THEMES = ['light', 'dark'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const argv = process.argv.slice(2);
 const opt = n => { const i = argv.indexOf(n); return i >= 0 ? (argv[i + 1] || '') : null; };
 const ONLY = (opt('--only') || '').split(',').map(s => s.trim()).filter(Boolean);
 const KEEP = argv.includes('--keep');
 const REUSE = argv.includes('--reuse');
+const LANG_ARG = opt('--lang');
+const LANGS = (() => {
+  const v = String(LANG_ARG || 'all').toLowerCase();
+  if (v === 'all') return ['ko', 'en'];
+  if (v === 'ko' || v === 'en') return [v];
+  throw Error('--lang takes ko, en or all');
+})();
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const dbg = (...a) => { if (process.env.DOCS_SHOTS_DEBUG) log('   ·', ...a); };
+
+// ---------- the language of the current run ----------
+let LANG = 'ko', W = null, U = null, SHOTS = [];
+function useLang(lang) {
+  LANG = lang; W = world(lang); U = forLang(lang);
+  SHOTS = shotList({ lang, D: { ...W.D, REQ: W.REQ }, ui: U.ui, uiRe: U.uiRe });
+}
+const outDir = (lang, theme) => path.join(IMAGES, lang, theme);
 
 // ---------- the demo drive ----------
 // The demo lives on a substituted drive letter (subst), so paths in the pictures read W:\shop-cart and never the account folder.
@@ -66,7 +88,8 @@ function demoEnv(st, project) {
     AGENT_CHAT_CLI_RUNNER: process.execPath, AGENTS_HANDOFF_LOG: path.join(st, 'handoff.jsonl'), AGENTS_STATE_DIR: path.join(st, 'state'),
     LIVE_VIEW_TOKEN_DIR: path.join(st, 'token'), LIVE_VIEW_TOKEN: 'demo-password-1234', AGENTS_DEFAULT_CWD: project, AGY_PRINT: '1',
     LIVE_VIEW_PROXY: '1', // a request carrying X-Forwarded-For counts as another device: the login shot uses it
-    CLAUDE_PROBE_START_MS: '600000', CLAUDE_UPDATE_START_MS: '600000'
+    CLAUDE_PROBE_START_MS: '600000', CLAUDE_UPDATE_START_MS: '600000',
+    AGENTCHAT_LANG: LANG // the window's language (settings.lang below says the same; this one reaches the backup worker too)
   });
   return env;
 }
@@ -75,12 +98,13 @@ function writeDemoFiles(st, project) {
   fs.copyFileSync(path.join(__dirname, 'demo-cli.js'), path.join(st, 'bin', 'demo-cli.js'));
   for (const a of ['claude', 'codex', 'antigravity']) fs.writeFileSync(path.join(st, 'bin', a + '.cjs'), `#!/usr/bin/env node\nprocess.argv.splice(2, 0, ${JSON.stringify(a)});\nrequire('./demo-cli.js');\n`);
   fs.writeFileSync(path.join(st, 'handoff.jsonl'), '');
-  fs.writeFileSync(path.join(st, 'scenarios.json'), JSON.stringify(scenarios(project), null, 1));
+  fs.writeFileSync(path.join(st, 'scenarios.json'), JSON.stringify({ lang: LANG, fallback: W.fallbacks, list: W.scenarios(project) }, null, 1));
   const now = Date.now(), iso = ms => new Date(now + ms).toISOString(), at = new Date(now).toISOString();
   // 4: the live shots keep four Claude turns waiting at once. codexAllow: one 「항상 허용」 entry for the Codex approvals panel
-  // (the demo's fake Codex runs in exec mode and cannot ask for one through a card).
-  fs.writeFileSync(path.join(st, 'state', 'webchat-sessions.json'), JSON.stringify({ byFolder: {}, settings: { autoName: false, snapshots: true, codexRunner: 'exec', parallel: 4,
+  // (the demo's fake Codex runs in exec mode and cannot ask for one through a card). lang: the window's language (⚙ 🌐).
+  fs.writeFileSync(path.join(st, 'state', 'webchat-sessions.json'), JSON.stringify({ byFolder: {}, settings: { autoName: false, snapshots: true, codexRunner: 'exec', parallel: 4, lang: LANG,
     codexAllow: { 'DEMO-PC': { 'computer-use:msedge': { label: 'Computer Use · Microsoft Edge', at: iso(-26 * 3600e3) } } } } }));
+  // the sources are written in Korean, as the server itself writes them (live-view.js); the page shows them in its language
   fs.writeFileSync(path.join(st, 'state', 'usage-limits.json'), JSON.stringify({
     claude: { at, windows: { five_hour: { pct: 42, resetsAt: iso(2.5 * 3600e3), status: 'allowed', at }, seven_day: { pct: 18, resetsAt: iso(4 * 86400e3), status: 'allowed', at } }, status: 'allowed', source: '이 창의 Claude 턴' },
     codex: { at, windows: { five_hour: { pct: 12, resetsAt: iso(3.2 * 3600e3), at }, seven_day: { pct: 35, resetsAt: iso(2 * 86400e3), at } }, source: 'Codex 세션 파일', plan: 'plus' },
@@ -95,11 +119,11 @@ function writeDemoFiles(st, project) {
     { slug: 'gpt-6.2-sol', display_name: 'GPT-6.2-Sol', default_reasoning_level: 'high', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }, { effort: 'high' }, { effort: 'xhigh' }], visibility: 'list' },
     { slug: 'gpt-6-luna', display_name: 'GPT-6-Luna', default_reasoning_level: 'medium', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }, { effort: 'high' }], visibility: 'list' }
   ] }));
-  writeProject(project);
+  W.writeProject(project);
   const g = (...a) => spawnSync('git', a, { cwd: project, env: demoEnv(st, project), encoding: 'utf8' });
-  g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-q', '-m', '처음 올림');
+  g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-q', '-m', W.D.commit);
   fs.mkdirSync(path.join(DRIVE + '\\', 'shop-docs'), { recursive: true });
-  fs.writeFileSync(path.join(DRIVE + '\\', 'shop-docs', 'README.md'), '# shop 문서\n');
+  fs.writeFileSync(path.join(DRIVE + '\\', 'shop-docs', 'README.md'), W.D.docsReadme);
 }
 async function startServer(st, project) {
   serverLog = fs.openSync(path.join(st, 'server.log'), 'a');
@@ -152,73 +176,74 @@ const rootOfJob = id => { const d = doneOf(id); return d && (d.d.root || d.d.ses
 let PROJECT = null;
 const C = {}; // conversation key -> root, filled by seed()
 async function seed(st) {
+  const { REQ, D } = W, N = D.names;
   log('seed: project registration');
   const reg = await post('/api/work-versions/projects', { folder: PROJECT, name: 'shop-cart', autoPush: false });
   if (!reg.project_id) log('  ! register:', JSON.stringify(reg).slice(0, 200));
-  const grp = await post('/api/projects', { op: 'upsertGroup', name: '쇼핑몰 서비스' });
-  const gid = grp.id || (grp.group && grp.group.id) || ((await getJ('/api/projects')).groups || []).find(g => g.name === '쇼핑몰 서비스')?.id;
+  const grp = await post('/api/projects', { op: 'upsertGroup', name: D.group });
+  const gid = grp.id || (grp.group && grp.group.id) || ((await getJ('/api/projects')).groups || []).find(g => g.name === D.group)?.id;
   if (gid) { await post('/api/projects', { op: 'addPath', group: gid, folder: PROJECT, role: 'main' }); await post('/api/projects', { op: 'addPath', group: gid, folder: path.join(DRIVE + '\\', 'shop-docs'), role: 'docs' }); }
-  await post('/api/instructions', { scope: 'global', text: '답은 한국어로, 바꾼 파일과 확인한 방법을 마지막에 적는다.', on: true, apply: 'both' });
-  await post('/api/instructions', { scope: 'folder', cwd: PROJECT, text: '금액은 원 단위 정수로 다룬다. 테스트는 npm test로 확인한다.', on: true, apply: 'both' });
+  await post('/api/instructions', { scope: 'global', text: D.global, on: true, apply: 'both' });
+  await post('/api/instructions', { scope: 'folder', cwd: PROJECT, text: D.folderInstr, on: true, apply: 'both' });
 
   log('seed: conversation 1 (Claude, fix → coupon → review by delegation)');
   let id = await send('claude', REQ.fix, { resume: false }); await waitDone([id]); C.fix = rootOfJob(id);
   id = await send('claude', REQ.coupon, { sessionId: C.fix }); await waitDone([id]);
   id = await send('claude', REQ.review, { sessionId: C.fix }); await waitDone([id], 90000); await sleep(1500);
-  await post('/api/name', { root: C.fix, name: '장바구니 합계 버그 수정' });
-  await post('/api/role', { root: C.fix, name: '구현 담당', prompt: '작은 단위로 고치고 매번 테스트를 돌린다.' });
+  await post('/api/name', { root: C.fix, name: N.fix });
+  await post('/api/role', { root: C.fix, name: D.role.name, prompt: D.role.prompt });
 
   log('seed: conversation 2 (three models at once, notes)');
   const ids = await sendGroup(['claude', 'codex', 'antigravity'], REQ.rounding, { mode: 'readonly', resume: false });
   await waitDone(ids); C.rounding = rootOfJob(ids[0]);
   const ids2 = await sendGroup(['claude', 'codex'], REQ.rounding2, { mode: 'readonly', sessionId: C.rounding });
   await waitDone(ids2);
-  await post('/api/name', { root: C.rounding, name: '반올림 정책 의견 모으기' });
+  await post('/api/name', { root: C.rounding, name: N.rounding });
 
   log('seed: conversation 3 (Codex README, auto review by Claude)');
   id = await send('codex', REQ.readme, { mode: 'auto', resume: false }); await waitDone([id]); C.readme = rootOfJob(id);
   await post('/api/review', { root: C.readme, mode: 'claude', perm: 'readonly' });
   id = await send('codex', REQ.readme2, { mode: 'auto', sessionId: C.readme }); await waitDone([id]); await waitIdle();
-  await post('/api/name', { root: C.readme, name: 'README 설치 안내' });
+  await post('/api/name', { root: C.readme, name: N.readme });
 
   log('seed: conversation 4 (Antigravity)');
   id = await send('antigravity', REQ.outdated, { resume: false }); await waitDone([id]); C.outdated = rootOfJob(id);
-  await post('/api/name', { root: C.outdated, name: '의존성 점검' });
+  await post('/api/name', { root: C.outdated, name: N.outdated });
 
   log('seed: conversation 5 (a failed Codex turn)');
   id = await send('codex', REQ.deploy, { mode: 'auto', resume: false }); await waitDone([id]); C.deploy = rootOfJob(id);
-  if (C.deploy) await post('/api/name', { root: C.deploy, name: '스테이징 배포' });
+  if (C.deploy) await post('/api/name', { root: C.deploy, name: N.deploy });
 
   log('seed: conversation 6 (pinned) and 7 (hidden)');
   id = await send('claude', REQ.csv, { resume: false }); await waitDone([id]); C.csv = rootOfJob(id);
-  await post('/api/name', { root: C.csv, name: 'CSV 내보내기 초안' }); await post('/api/flag', { root: C.csv, pinned: true });
+  await post('/api/name', { root: C.csv, name: N.csv }); await post('/api/flag', { root: C.csv, pinned: true });
   id = await send('claude', REQ.old, { resume: false, mode: 'readonly' }); await waitDone([id]); C.old = rootOfJob(id);
-  await post('/api/name', { root: C.old, name: '예전 실험 메모' }); await post('/api/flag', { root: C.old, hidden: true });
+  await post('/api/name', { root: C.old, name: N.old }); await post('/api/flag', { root: C.old, hidden: true });
 
   log('seed: conversation 8 (a folder that is not a registered project, a long command output)');
   id = await send('claude', REQ.changelog, { resume: false, mode: 'auto', cwd: path.join(DRIVE + '\\', 'shop-docs') }); await waitDone([id]); C.docs = rootOfJob(id);
-  if (C.docs) await post('/api/name', { root: C.docs, name: '변경 기록 정리' });
+  if (C.docs) await post('/api/name', { root: C.docs, name: N.docs });
   id = await send('claude', REQ.changelog2, { mode: 'auto', sessionId: C.docs, cwd: path.join(DRIVE + '\\', 'shop-docs') }); await waitDone([id]);
 
   log('seed: schedules, team, automatic review');
-  await post('/api/schedule', { op: 'save', schedule: { kind: 'prompt', name: '아침 테스트 점검', time: '09:00', days: [1, 2, 3, 4, 5], agent: 'claude', mode: 'readonly', conv: 'new', cwd: PROJECT, text: 'npm test를 돌리고 실패한 테스트가 있으면 원인을 요약해 줘.' } });
-  await post('/api/schedule', { op: 'save', schedule: { kind: 'digest', name: '일일 다이제스트', time: '22:00', days: [], enabled: true } });
-  await post('/api/team', { op: 'save', team: { name: '구현과 검토', flow: 'pipeline', merge: true, members: [{ root: C.fix, role: { name: '구현', prompt: '요청을 구현한다' } }, { root: C.readme, role: { name: '검토', prompt: '바뀐 부분을 검토한다' } }] } });
+  await post('/api/schedule', { op: 'save', schedule: { kind: 'prompt', name: D.schedule.name, time: '09:00', days: [1, 2, 3, 4, 5], agent: 'claude', mode: 'readonly', conv: 'new', cwd: PROJECT, text: D.schedule.text } });
+  await post('/api/schedule', { op: 'save', schedule: { kind: 'digest', name: D.digest, time: '22:00', days: [], enabled: true } });
+  await post('/api/team', { op: 'save', team: { name: D.team.name, flow: 'pipeline', merge: true, members: [{ root: C.fix, role: { name: D.team.a.name, prompt: D.team.a.prompt } }, { root: C.readme, role: { name: D.team.b.name, prompt: D.team.b.prompt } }] } });
   log('seed: done', JSON.stringify(C));
-  fs.writeFileSync(path.join(st, 'roots.json'), JSON.stringify({ drive: DRIVE, project: PROJECT, C }));
+  fs.writeFileSync(path.join(st, 'roots.json'), JSON.stringify({ lang: LANG, drive: DRIVE, project: PROJECT, C }));
 }
 
 // The turns that are still at work when the live shots are taken (a running card, approval cards).
-const live = { started: false, ids: [] };
+let live = { started: false, ids: [] };
 async function startLive(st) {
   if (live.started) return; live.started = true;
   try { fs.unlinkSync(path.join(st, 'release-running')); } catch (e) { /* not there */ }
   log('live: starting turns that wait (running card, approval cards)');
-  live.ids.push(await send('claude', REQ.running, { sessionId: C.fix }));
-  live.ids.push(await send('claude', REQ.coverage, { resume: false }));
+  live.ids.push(await send('claude', W.REQ.running, { sessionId: C.fix }));
+  live.ids.push(await send('claude', W.REQ.coverage, { resume: false }));
   await sleep(1500);
-  live.ids.push(await send('claude', REQ.setting, { resume: false }));
-  live.ids.push(await send('claude', REQ.merge, { resume: false }));
+  live.ids.push(await send('claude', W.REQ.setting, { resume: false }));
+  live.ids.push(await send('claude', W.REQ.merge, { resume: false }));
   await sleep(4000);
 }
 async function stopLive(st) {
@@ -283,26 +308,29 @@ const OVERLAY = `(marks) => {
   document.body.appendChild(box);
   return missing;
 }`;
+// a page-side test of an element's text: s.text (contains) or s.re (a RegExp source); true when neither is given
+const textTest = s => (s.re ? `(e => new RegExp(${JSON.stringify(s.re)}).test(e.textContent))` : s.text ? `(e => e.textContent.includes(${JSON.stringify(s.text)}))` : '(e => true)');
+const what = s => s.text || (s.re ? '/' + s.re + '/' : '');
 async function runPrep(page, steps) {
   for (const s of steps || []) {
     if (s.click) {
-      const ok = await page.evaluate(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(s.click)})].filter(e => e.getClientRects().length)${s.text ? `.find(e => e.textContent.includes(${JSON.stringify(s.text)}))` : '[0]'}; if (!el) return false; el.scrollIntoView({ block: 'nearest' }); el.click(); return true; })()`);
-      if (!ok && !s.optional) log('  ! prep click found nothing:', s.click, s.text || '');
+      const ok = await page.evaluate(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(s.click)})].filter(e => e.getClientRects().length).find(${textTest(s)}); if (!el) return false; el.scrollIntoView({ block: 'nearest' }); el.click(); return true; })()`);
+      if (!ok && !s.optional) log('  ! prep click found nothing:', s.click, what(s));
     } else if (s.eval) { const r = await page.evaluate(s.eval); if (r !== undefined) dbg('eval →', String(r).slice(0, 600)); }
     else if (s.post) await post(s.post, s.body || {});
     else if (s.files) { // put files into an <input type=file> as if they were picked
       const doc = await page.send('DOM.getDocument', { depth: 0 });
       const q = await page.send('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: s.files.sel });
-      await page.send('DOM.setFileInputFiles', { nodeId: q.result.nodeId, files: s.files.paths.map(p => p.replace('@project', PROJECT)) });
+      await page.send('DOM.setFileInputFiles', { nodeId: q.result.nodeId, files: s.files.paths.map(p => p.replace('@project', PROJECT).replace('@attach', path.join(path.dirname(PROJECT), 'attach'))) });
     }
     else if (s.send) await send(s.send.agent, s.send.text, { sessionId: s.send.conv ? C[s.send.conv] : undefined, resume: !!s.send.conv, mode: s.send.mode || 'safe' });
     else if (s.waitFor) {
       const t0 = Date.now(); let ok = false;
-      while (Date.now() - t0 < (s.ms || 8000)) { ok = await page.evaluate(`!!([...document.querySelectorAll(${JSON.stringify(s.waitFor)})].find(e => e.getClientRects().length${s.text ? ` && e.textContent.includes(${JSON.stringify(s.text)})` : ''}))`); if (ok) break; await sleep(150); }
-      if (!ok && !s.optional) log('  ! prep waitFor timed out:', s.waitFor, s.text || '');
+      while (Date.now() - t0 < (s.ms || 8000)) { ok = await page.evaluate(`!!([...document.querySelectorAll(${JSON.stringify(s.waitFor)})].filter(e => e.getClientRects().length).find(${textTest(s)}))`); if (ok) break; await sleep(150); }
+      if (!ok && !s.optional) log('  ! prep waitFor timed out:', s.waitFor, what(s));
     } else if (s.scroll) {
       // scroll a scrolling box inside the page (scrolling the top-level window gives black shots in headless Edge)
-      await page.evaluate(`(() => { const sc = document.querySelector(${JSON.stringify(s.scroll)}); if (!sc) return; ${s.to === 'bottom' ? 'sc.scrollTop = sc.scrollHeight;' : s.to === 'top' ? 'sc.scrollTop = 0;' : `const el = [...sc.querySelectorAll(${JSON.stringify(s.to)})].filter(e => e.getClientRects().length)${s.text ? `.find(e => e.textContent.includes(${JSON.stringify(s.text)}))` : '[0]'}; if (el) sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - ${s.offset ?? 12};`} })()`);
+      await page.evaluate(`(() => { const sc = document.querySelector(${JSON.stringify(s.scroll)}); if (!sc) return; ${s.to === 'bottom' ? 'sc.scrollTop = sc.scrollHeight;' : s.to === 'top' ? 'sc.scrollTop = 0;' : `const el = [...sc.querySelectorAll(${JSON.stringify(s.to)})].filter(e => e.getClientRects().length).find(${textTest(s)}); if (el) sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - ${s.offset ?? 12};`} })()`);
     } else if (s.hover || s.tap) {
       // a real mouse: buttons that only appear while the pointer is over a row need it
       const r = await page.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(s.hover || s.tap)}); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
@@ -319,10 +347,10 @@ async function clipOf(page, shot) {
   if (!shot.clip) return null;
   if (typeof shot.clip === 'object' && !Array.isArray(shot.clip)) return shot.clip;
   const pad = shot.pad ?? 8;
-  // clip: 'a|b' (the first visible match of each), or [{ sel, text }] (the first visible match containing that text)
+  // clip: 'a|b' (the first visible match of each), or [{ sel, text | re, last }] (the first visible match whose text fits)
   const parts = Array.isArray(shot.clip) ? shot.clip.map(p => (typeof p === 'string' ? { sel: p } : p)) : shot.clip.split('|').map(sel => ({ sel, text: shot.clipText }));
   return page.evaluate(`(() => {
-    const els = ${JSON.stringify(parts)}.map(p => { const all = [...document.querySelectorAll(p.sel)].filter(e => e.getClientRects().length && (!p.text || e.textContent.includes(p.text))); return p.last ? all[all.length - 1] : all[0]; }).filter(Boolean);
+    const els = ${JSON.stringify(parts)}.map(p => { const all = [...document.querySelectorAll(p.sel)].filter(e => e.getClientRects().length && (p.re ? new RegExp(p.re).test(e.textContent) : !p.text || e.textContent.includes(p.text))); return p.last ? all[all.length - 1] : all[0]; }).filter(Boolean);
     if (!els.length) return null;
     let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
     for (const e of els) { const x = e.getBoundingClientRect(); l = Math.min(l, x.left); t = Math.min(t, x.top); r = Math.max(r, x.right); b = Math.max(b, x.bottom); }
@@ -332,14 +360,19 @@ async function clipOf(page, shot) {
     return { x: l, y: t, width: r - l, height: b - t };
   })()`);
 }
+// One shot: the page is prepared once, then taken in each theme (the pages follow the system theme through CSS, so switching the
+// emulated theme repaints the same page in the same state).
 async function shoot(page, st, shot) {
   if (shot.server === 'hash') await switchToHash(st);
   else if (shot.live) await startLive(st);
   await page.headers(shot.headers || {});
   if (shot.intercept) {
-    await page.send('Fetch.enable', { patterns: Object.keys(shot.intercept).map(u => ({ urlPattern: '*' + u + '*' })) });
+    // an answer given as a function is made now, from the demo server's current state
+    shot.answers = {};
+    for (const [k, v] of Object.entries(shot.intercept)) shot.answers[k] = typeof v === 'function' ? await v({ getJ }) : v;
+    await page.send('Fetch.enable',{ patterns: Object.keys(shot.intercept).map(u => ({ urlPattern: '*' + u + '*' })) });
   } else await page.send('Fetch.disable');
-  await page.view(shot.width || 1366, shot.height || 860, shot.theme || 'light');
+  await page.view(shot.width || 1366, shot.height || 860, THEMES[0]);
   // every shot starts from a clean page: what an earlier shot chose (model, theme, open panel) is kept in localStorage
   await page.go(BASE + '/api/meta');
   await page.evaluate(`try { localStorage.clear(); sessionStorage.clear(); ${shot.storage ? Object.entries(shot.storage).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') : ''} } catch (e) {}`);
@@ -356,88 +389,171 @@ async function shoot(page, st, shot) {
     if (missing.length) log('  ! marks not found:', missing.join(' · '));
   }
   await sleep(250);
-  const clip = await clipOf(page, shot);
-  if (shot.clip && !clip) throw Error('clip element not found or outside the page: ' + JSON.stringify(shot.clip));
-  dbg('clip', JSON.stringify(clip));
-  const file = path.join(OUT, shot.name + '.png');
-  const size = await page.shot(file, clip);
-  log(`  ${shot.name}.png ${Math.round(size / 1024)} KB${size > 400 * 1024 ? '  (over 400 KB)' : ''}`);
+  const sizes = [];
+  let first = null;
+  for (const theme of THEMES) {
+    if (theme !== THEMES[0]) { await page.theme(theme); await sleep(400); }
+    const clip = await clipOf(page, shot);
+    if (shot.clip && !clip) throw Error(`clip element not found or outside the page (${theme}): ` + JSON.stringify(shot.clip));
+    dbg('clip', theme, JSON.stringify(clip));
+    // the page changed between the themes (a turn ended, a list reloaded): the two pictures would not show the same state
+    if (first && clip && ['x', 'y', 'width', 'height'].some(k => Math.abs(first[k] - clip[k]) > 2)) log(`  ! ${theme}: the clipped area moved from ${JSON.stringify(first)} to ${JSON.stringify(clip)}`);
+    if (!first) first = clip;
+    const size = await page.shot(path.join(outDir(LANG, theme), shot.name + '.png'), clip);
+    sizes.push(`${theme} ${Math.round(size / 1024)} KB${size > 400 * 1024 ? ' (over 400 KB)' : ''}`);
+  }
+  log(`  ${LANG}/${shot.name}.png  ${sizes.join(' · ')}`);
+  await page.theme(THEMES[0]);
   await page.evaluate(`document.getElementById('__docmarks')?.remove()`).catch(() => {});
   if (shot.after) await runPrep(page, shot.after);
 }
 
-// ---------- catalog.md ----------
-function writeCatalog() {
+// ---------- catalog.md (one per language) ----------
+function loadEnglish() {
+  const f = path.join(__dirname, 'shots.en.js');
+  try { delete require.cache[require.resolve(f)]; return require(f) || {}; } catch (e) { log('  ! shots.en.js could not be read:', e.message); return {}; }
+}
+function writeCatalog(lang) {
+  if (LANG !== lang || !SHOTS.length) useLang(lang);
   const esc = s => String(s || '').replace(/\|/g, '\\|').replace(/\n/g, '<br>');
-  const lines = ['# 그림 목록 (docs/images)', '', '> `node scripts/docs-shots/capture.js`가 이 표와 그림을 함께 다시 만듭니다. 손으로 고치지 말고 `scripts/docs-shots/shots.js`를 고치세요.',
-    '> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트 `W:\\shop-cart`, 컴퓨터 이름 `DEMO-PC`). 실제 모델 호출이나 실제 기록은 없습니다.',
-    '> 「만든 방법」 칸: **실제** = 시연 서버가 실제로 그린 화면 · **재현** = 시연 서버의 실제 경로로 띄웠지만 그 상황 자체는 흉내 낸 것 · **가로채기** = 페이지가 받는 응답 일부를 바꿔 채운 것.', '',
-    '| 파일 | 화면 · 상태 | 번호별 설명 | 만든 방법 |', '|---|---|---|---|'];
+  const en = lang === 'en' ? loadEnglish() : null;
+  const gaps = [];
+  // the English words of a shot; a missing one falls back to the Korean and is reported
+  const pick = (s, field, ko) => {
+    if (!en) return ko;
+    const v = en[s.name] && en[s.name][field];
+    if (v) return v;
+    if (ko) gaps.push(`${s.name}.${field}`);
+    return ko;
+  };
+  const K = lang === 'en' ? {
+    head: ['# Screenshots (docs/images/en)', '',
+      '> `node scripts/docs-shots/capture.js` makes this table and the pictures together. Do not edit it by hand: edit `scripts/docs-shots/shots.js` (the shots) and `scripts/docs-shots/shots.en.js` (the English words).',
+      '> Every picture was taken on a demo server driven by fake CLIs (an invented project `W:\\shop-cart`, computer name `DEMO-PC`), with the window in English. No real model was called and no real records were used.',
+      '> Each picture comes in a light and a dark version (`light/<name>.png`, `dark/<name>.png`).',
+      '> "How it was made": **Real** = what the demo server drew · **Staged** = shown through the demo server\'s real path, but the situation itself was set up · **Intercepted** = part of what the page received was replaced.', '',
+      '| File | Screen · state | Numbers | How it was made |', '|---|---|---|---|'],
+    light: 'light', dark: 'dark', none: '(no numbers)', real: 'Real', icpt: 'Intercepted: '
+  } : {
+    head: ['# 그림 목록 (docs/images/ko)', '',
+      '> `node scripts/docs-shots/capture.js`가 이 표와 그림을 함께 다시 만듭니다. 손으로 고치지 말고 `scripts/docs-shots/shots.js`를 고치세요.',
+      '> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트 `W:\\shop-cart`, 컴퓨터 이름 `DEMO-PC`, 화면 언어 한국어). 실제 모델 호출이나 실제 기록은 없습니다.',
+      '> 그림마다 밝은 테마와 어두운 테마 두 장이 있습니다(`light/<이름>.png`, `dark/<이름>.png`).',
+      '> 「만든 방법」 칸: **실제** = 시연 서버가 실제로 그린 화면 · **재현** = 시연 서버의 실제 경로로 띄웠지만 그 상황 자체는 흉내 낸 것 · **가로채기** = 페이지가 받는 응답 일부를 바꿔 채운 것.', '',
+      '| 파일 | 화면 · 상태 | 번호별 설명 | 만든 방법 |', '|---|---|---|---|'],
+    light: '밝게', dark: '어둡게', none: '(번호 없음)', real: '실제', icpt: '가로채기: '
+  };
+  const lines = [...K.head];
   for (const s of SHOTS) {
-    const marks = (s.marks || []).map(m => `**${m.n}** ${m.ko}`).join('<br>') || '(번호 없음)';
-    const how = s.how || (s.intercept ? '가로채기: ' + Object.keys(s.intercept).join(', ') : '실제');
-    lines.push(`| [${s.name}.png](${s.name}.png) | **${esc(s.title)}** · ${s.width || 1366}px${s.theme === 'dark' ? ' · 어두운 테마' : ''}<br>${esc(s.desc)} | ${marks} | ${esc(how)} |`);
+    const enMarks = en && en[s.name] && en[s.name].marks || {};
+    const marks = (s.marks || []).map(m => {
+      let t = m.ko;
+      if (en) { if (enMarks[m.n]) t = enMarks[m.n]; else gaps.push(`${s.name}.marks.${m.n}`); }
+      return `**${m.n}** ${t}`;
+    }).join('<br>') || K.none;
+    const how = s.how ? pick(s, 'how', s.how) : (en && en[s.name] && en[s.name].how) || (s.intercept ? K.icpt + Object.keys(s.intercept).join(', ') : K.real);
+    const files = `**${s.name}**<br>[${K.light}](light/${s.name}.png) · [${K.dark}](dark/${s.name}.png)`;
+    lines.push(`| ${files} | **${esc(pick(s, 'title', s.title))}** · ${s.width || 1366}px<br>${esc(pick(s, 'desc', s.desc))} | ${marks} | ${esc(how)} |`);
   }
-  fs.writeFileSync(path.join(OUT, 'catalog.md'), lines.join('\n') + '\n');
+  fs.mkdirSync(path.join(IMAGES, lang), { recursive: true });
+  fs.writeFileSync(path.join(IMAGES, lang, 'catalog.md'), lines.join('\n') + '\n');
+  log(`${lang}/catalog.md written (${SHOTS.length} shots)`);
+  if (gaps.length) {
+    const byShot = new Set(gaps.map(g => g.split('.')[0]));
+    log(`  ! shots.en.js has no English for ${gaps.length} field(s) of ${byShot.size} shot(s); the Korean text stands in. First: ${gaps.slice(0, 6).join(', ')}${gaps.length > 6 ? ' …' : ''}`);
+  }
 }
 
-// ---------- main ----------
-async function main() {
-  const t0 = Date.now();
-  if (argv.includes('--catalog-only')) { writeCatalog(); log('catalog.md written'); return; }
-  let st;
-  if (REUSE) {
-    // a demo server left running by an earlier `--keep` run: shoot again without seeding (quick while editing shots.js)
-    const m = await getJ('/api/meta').catch(() => null);
-    const bin = m && m.bins && m.bins.claude ? String(m.bins.claude) : '';
-    if (!/\\_demo\\bin\\claude\.cjs$/i.test(bin)) throw Error('--reuse: no demo server of this tool answers on port ' + PORT);
-    st = path.dirname(path.dirname(bin));
-    const saved = JSON.parse(fs.readFileSync(path.join(st, 'roots.json'), 'utf8'));
-    PROJECT = saved.project; Object.assign(C, saved.C);
-    listen(); await sleep(300);
-  } else {
-    if (await portBusy()) throw Error(`port ${PORT} is already in use: stop what runs there first`);
-    setupDrive();
-    st = path.join(DRIVE + '\\', '_demo');
-    PROJECT = path.join(DRIVE + '\\', 'shop-cart');
-    log('demo drive', DRIVE, '→', ROOT);
-    writeDemoFiles(st, PROJECT);
-    await startServer(st, PROJECT);
-    listen(); await sleep(400);
-    await seed(st);
-  }
-  fs.mkdirSync(OUT, { recursive: true });
-  const want = s => !ONLY.length || ONLY.some(o => o.endsWith('*') ? s.name.startsWith(o.slice(0, -1)) : s.name === o);
+// ---------- one language ----------
+const want = s => !ONLY.length || ONLY.some(o => o.endsWith('*') ? s.name.startsWith(o.slice(0, -1)) : s.name === o);
+async function shootAll(st) {
   const list = SHOTS.filter(want);
   // shots that need the waiting turns go last, so the earlier ones show a quiet window
   // and the hashed-password shots come after those (the server is restarted for them)
   const rank = s => (s.server === 'hash' ? 2 : s.live ? 1 : 0);
   list.sort((a, b) => rank(a) - rank(b));
-  const page = await launch();
+  for (const t of THEMES) fs.mkdirSync(outDir(LANG, t), { recursive: true });
+  const page = await launch(LANG);
   const handler = shot => d => {
     if (d.method !== 'Fetch.requestPaused' || !shot || !shot.intercept) return;
     const key = Object.keys(shot.intercept).find(u => d.params.request.url.includes(u));
     if (!key) return page.send('Fetch.continueRequest', { requestId: d.params.requestId });
-    page.send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json; charset=utf-8' }], body: Buffer.from(JSON.stringify(shot.intercept[key])).toString('base64') });
+    page.send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json; charset=utf-8' }], body: Buffer.from(JSON.stringify((shot.answers || shot.intercept)[key])).toString('base64') });
   };
   let current = null;
   page.listen(d => handler(current)(d));
-  let failed = 0;
+  const failed = [];
   try {
     for (const shot of list) {
       current = shot;
-      log('shot', shot.name);
-      try { await shoot(page, st, shot); } catch (e) { failed++; log('  ! failed:', e.message); }
+      log('shot', `${LANG}/${shot.name}`);
+      try { await shoot(page, st, shot); } catch (e) { failed.push(shot.name); log('  ! failed:', e.message); }
     }
   } finally {
     await page.close();
     await stopLive(st).catch(() => {});
   }
-  writeCatalog();
-  log(`done: ${list.length - failed}/${list.length} shots in ${Math.round((Date.now() - t0) / 1000)} s`);
-  if (KEEP) { log('--keep: the demo server stays at ' + BASE + ' (Ctrl+C stops it and removes the demo drive)'); await new Promise(() => {}); }
+  // a full run owns its folders: a picture of a shot that is no longer in shots.js goes
+  if (!ONLY.length) {
+    const names = new Set(SHOTS.map(s => s.name + '.png'));
+    for (const t of THEMES) for (const f of fs.readdirSync(outDir(LANG, t))) if (f.endsWith('.png') && !names.has(f)) { fs.unlinkSync(path.join(outDir(LANG, t), f)); log(`  removed ${LANG}/${t}/${f} (no longer in shots.js)`); }
+  }
+  if (U.missing.size) log(`  ! ${LANG}: UI text the steps looked for has no translation (the window shows it in Korean too): ${[...U.missing].join(' · ')}`);
+  return { n: list.length, failed };
 }
-function cleanup() { try { if (sse) sse.destroy(); } catch (e) { /* closed */ } stopServer(); teardownDrive(); try { fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { /* locked: left in the temp folder */ } }
-process.on('SIGINT', () => { cleanup(); process.exit(130); });
-if (require.main === module) main().then(() => { if (REUSE) { try { sse && sse.destroy(); } catch (e) { /* closed */ } process.exit(0); } cleanup(); }, e => { console.error('error:', e.stack || e.message); if (!REUSE) cleanup(); process.exitCode = 1; setTimeout(() => process.exit(1), 300); });
+function resetRun() {
+  events.length = 0; for (const k of Object.keys(C)) delete C[k];
+  live = { started: false, ids: [] }; hashMode = false; PROJECT = null;
+}
+async function runLang(lang) {
+  resetRun();
+  useLang(lang);
+  log(`==== ${lang}: ${lang === 'en' ? 'English' : 'Korean'} window and demo ====`);
+  setupDrive();
+  const st = path.join(DRIVE + '\\', '_demo');
+  PROJECT = path.join(DRIVE + '\\', 'shop-cart');
+  log('demo drive', DRIVE, '→', ROOT);
+  writeDemoFiles(st, PROJECT);
+  await startServer(st, PROJECT);
+  listen(); await sleep(400);
+  await seed(st);
+  const r = await shootAll(st);
+  writeCatalog(lang);
+  return r;
+}
+
+// ---------- main ----------
+async function main() {
+  const t0 = Date.now();
+  if (argv.includes('--catalog-only')) { for (const l of LANGS) writeCatalog(l); return; }
+  const results = [];
+  if (REUSE) {
+    // a demo server left running by an earlier `--keep` run: shoot again without seeding (quick while editing shots.js)
+    const m = await getJ('/api/meta').catch(() => null);
+    const bin = m && m.bins && m.bins.claude ? String(m.bins.claude) : '';
+    if (!/\\_demo\\bin\\claude\.cjs$/i.test(bin)) throw Error('--reuse: no demo server of this tool answers on port ' + PORT);
+    const st = path.dirname(path.dirname(bin));
+    const saved = JSON.parse(fs.readFileSync(path.join(st, 'roots.json'), 'utf8'));
+    const lang = saved.lang || 'ko';
+    if (LANG_ARG && LANG_ARG !== 'all' && LANG_ARG !== lang) throw Error(`--reuse: the running demo server is in ${lang}, not ${LANG_ARG}`);
+    resetRun(); useLang(lang);
+    PROJECT = saved.project; Object.assign(C, saved.C);
+    listen(); await sleep(300);
+    results.push({ lang, ...(await shootAll(st)) });
+    writeCatalog(lang);
+  } else {
+    if (await portBusy()) throw Error(`port ${PORT} is already in use: stop what runs there first`);
+    for (let i = 0; i < LANGS.length; i++) {
+      results.push({ lang: LANGS[i], ...(await runLang(LANGS[i])) });
+      if (i < LANGS.length - 1) { cleanup(); for (let k = 0; k < 40 && await portBusy(); k++) await sleep(250); }
+    }
+  }
+  for (const r of results) log(`done ${r.lang}: ${r.n - r.failed.length}/${r.n} shots × ${THEMES.length} themes${r.failed.length ? ' · failed: ' + r.failed.join(', ') : ''}`);
+  log(`all done in ${Math.round((Date.now() - t0) / 1000)} s`);
+  if (results.some(r => r.failed.length)) process.exitCode = 2;
+  if (KEEP && !REUSE) { log(`--keep: the ${LANG} demo server stays at ${BASE} (Ctrl+C stops it and removes the demo drive)`); await new Promise(() => {}); }
+}
+function cleanup() { try { if (sse) sse.destroy(); } catch (e) { /* closed */ } sse = null; stopServer(); teardownDrive(); try { fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { /* locked: left in the temp folder */ } }
+process.on('SIGINT', () => { if (!REUSE) cleanup(); process.exit(130); });
+if (require.main === module) main().then(() => { if (REUSE) { try { sse && sse.destroy(); } catch (e) { /* closed */ } process.exit(process.exitCode || 0); } cleanup(); }, e => { console.error('error:', e.stack || e.message); if (!REUSE) cleanup(); process.exitCode = 1; setTimeout(() => process.exit(1), 300); });
 module.exports = { BASE, C, PORT };
