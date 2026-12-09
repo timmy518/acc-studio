@@ -10,9 +10,11 @@
 //   * Composer runs the real tools — Claude Code (`claude -p`) or Codex (`codex exec`) — under the user's
 //     own subscription logins and streams progress back. A Claude session this page did not create is
 //     continued as a fork (--fork-session) so a session open in the desktop app is never written to twice.
-// Usage: node src/server/live-view.js [port] [--lan] [--proxy]   (usually `npm start -- ...`, which runs bin/server.js)
+// Usage: node src/server/live-view.js [port] [--lan] [--proxy] [--tunnel-port=<n>]   (usually `npm start -- ...`, which runs bin/server.js)
 //   port: the first number argument, else PORT, else 47862. Binds 127.0.0.1 unless --lan (or LIVE_VIEW_HOST=0.0.0.0);
-//   --proxy (or LIVE_VIEW_PROXY=1) treats forwarded requests as other devices. POSTs need a same-origin header.
+//   --proxy (or LIVE_VIEW_PROXY=1): a reverse proxy is in front, read the visitor's address from its header;
+//   --tunnel-port=<n> (or AGENTCHAT_TUNNEL_PORT): a second listener on 127.0.0.1:<n> for a tunnel on this PC, where every
+//   request is another device. Who counts as this PC: src/server/request-trust.js. POSTs need a same-origin header.
 //   Needs Node.js 24 or later (src/server/launch-guard.js). At start the API-key variables that make a CLI bill an API account
 //   instead of the subscription login are removed from the environment, unless AGENTCHAT_ALLOW_API_KEYS=1.
 // Env: AGENTS_HANDOFF_LOG (log path; default ./handoff/handoff.jsonl in the program folder), AGENTS_STATE_DIR,
@@ -191,7 +193,7 @@ function syncAuthHash() {
     authHashMtime = m;
     logins = {};
     saveLogins();
-    loginFails.clear();
+    loginLimit.reset();
     console.log('접속 비밀번호 해시가 갱신되어 다시 읽었습니다(모든 기기 로그아웃 · 잠금 해제)');
   }
 }
@@ -207,13 +209,17 @@ function verifyLoginPassword(candidate) {
   }
   return safeEq(String(candidate || '').trim(), currentToken());
 }
-// --proxy: the server sits behind a reverse proxy or tunnel (NAS reverse proxy, cloudflared, …). Requests that carry forwarding
-// headers are then treated as remote even when they arrive from 127.0.0.1, and cookies are marked Secure when the proxy spoke https.
+// Who counts as this PC (no password, PC-only actions) and which address a request comes from: src/server/request-trust.js.
+// --proxy: a reverse proxy sits in front (NAS reverse proxy, cloudflared, …); the visitor's address is read from the header it
+// writes when the connection comes from a trusted proxy address (AGENTCHAT_TRUSTED_PROXIES), and cookies are marked Secure
+// when it spoke https. --tunnel-port=<n>: a tunnel on this PC forwards to 127.0.0.1:<n>; nothing arriving there is this PC.
 const TRUST_PROXY = process.argv.includes('--proxy') || process.env.LIVE_VIEW_PROXY === '1';
-const forwarded = req => !!(req.headers['x-forwarded-for'] || req.headers['cf-connecting-ip'] || req.headers['x-real-ip']);
-const isLoopback = req => { const a = String(req.socket.remoteAddress || ''); const lo = a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1'; return lo && !(TRUST_PROXY && forwarded(req)); };
-const clientIp = req => (TRUST_PROXY && (String(req.headers['cf-connecting-ip'] || '').trim() || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || String(req.headers['x-real-ip'] || '').trim())) || String(req.socket.remoteAddress || '');
-const isHttps = req => TRUST_PROXY && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+if (process.argv.includes('--tunnel-port')) { console.error('--tunnel-port 에는 값을 = 로 붙여 주세요. 예: --tunnel-port=47864'); process.exit(2); }
+const TUNNEL_PORT = (() => { const a = process.argv.find(x => x.startsWith('--tunnel-port=')); const v = a ? a.slice('--tunnel-port='.length) : process.env.AGENTCHAT_TUNNEL_PORT; if (v === undefined || v === '') return 0; const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 65535 || n === PORT) { console.error(`터널 포트 값이 맞지 않습니다: ${v} (1~65535, 서버 포트 ${PORT}와 달라야 합니다)`); process.exit(2); } return n; })();
+const reqTrust = require('./request-trust').createRequestTrust({ proxy: TRUST_PROXY, tunnelPort: TUNNEL_PORT, trustedProxies: process.env.AGENTCHAT_TRUSTED_PROXIES, clientIpHeader: process.env.AGENTCHAT_CLIENT_IP_HEADER });
+const isLoopback = reqTrust.isLocal;
+const clientIp = reqTrust.clientIp;
+const isHttps = reqTrust.isHttps;
 function cookies(req) { const m = {}; for (const part of String(req.headers.cookie || '').split(';')) { const i = part.indexOf('='); if (i > 0) m[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } return m; }
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 // Logins issue a random session id (the password itself never travels in the cookie); ids live 30 days and can be revoked by rotating the password.
@@ -222,10 +228,15 @@ let logins = {}; try { logins = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8')) |
 function saveLogins() { try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.writeFileSync(AUTH_FILE, JSON.stringify(logins, null, 1)); } catch (e) { /* memory only */ } }
 const LOGIN_TTL = 30 * 86400000;
 function loginOk(sid) { const s = sid && logins[sid]; if (!s) return false; if (Date.now() - new Date(s.created).getTime() > LOGIN_TTL) { delete logins[sid]; saveLogins(); return false; } const now = Date.now(); if (!s.lastMs || now - s.lastMs > 600000) { s.lastMs = now; s.last = new Date(now).toISOString(); saveLogins(); } return true; }
-const authed = req => { if (HASH_AUTH) syncAuthHash(); if (isLoopback(req)) return true; const c = cookies(req).agentchat || ''; if (!c) return false; if (loginOk(c)) return true; return !HASH_AUTH && !TRUST_PROXY && safeEq(c, currentToken()); };
-const loginFails = new Map(); // ip -> { n, first, until }: 10 wrong passwords in 15 minutes lock that address out for 15 minutes
-function loginAllowed(ip) { const f = loginFails.get(ip); if (!f) return true; if (f.until && f.until > Date.now()) return false; if (Date.now() - f.first > 15 * 60000) loginFails.delete(ip); return true; }
-function loginFailed(ip) { const now = Date.now(); const f = loginFails.get(ip); const rec = f && now - f.first <= 15 * 60000 ? f : { n: 0, first: now, until: 0 }; rec.n++; if (rec.n >= 10) rec.until = now + 15 * 60000; loginFails.set(ip, rec); return rec; }
+// Only a session id from /api/login opens the door. (A cookie holding the password itself was accepted too until 1.3.0; it was
+// checked on every request without counting failures, so it let anyone guess the password with no limit.)
+const authed = req => { if (HASH_AUTH) syncAuthHash(); if (isLoopback(req)) return true; const c = cookies(req).agentchat || ''; return !!c && loginOk(c); };
+// Wrong-password limits (src/server/login-limit.js): 10 per address (IPv6 per /64) in 15 minutes lock that address for 15 minutes;
+// AGENTCHAT_LOGIN_GLOBAL_LIMIT (default 30, 0 = off) failures from all addresses together lock every password try for 15 minutes.
+const LOGIN_GLOBAL_LIMIT = (() => { const v = process.env.AGENTCHAT_LOGIN_GLOBAL_LIMIT; const n = v === undefined || v === '' ? 30 : Number(v); return Number.isInteger(n) && n >= 0 ? n : 30; })();
+const loginLimit = require('./login-limit').createLoginLimiter({ globalMax: LOGIN_GLOBAL_LIMIT });
+const tooMany = (res, gate) => { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: false, error: 'too many attempts', scope: gate.scope })); };
+const failNote = f => (f.until ? ' → 15분 잠금' : '') + (f.all ? ` · 모든 주소를 합쳐 15분 안에 ${LOGIN_GLOBAL_LIMIT}회 틀려 15분 동안 다른 기기의 로그인을 모두 막습니다` : '');
 function rotateToken() { if (HASH_AUTH) throw Error('단방향 해시 모드에서는 비밀번호 변경 또는 set-password를 사용하세요'); TOKEN = crypto.randomBytes(12).toString('base64url'); try { fs.mkdirSync(TOKEN_DIR, { recursive: true }); fs.writeFileSync(TOKEN_FILE, TOKEN + '\r\n'); tokenMtime = fs.statSync(TOKEN_FILE).mtimeMs; writeTokenReadme(); } catch (e) { /* memory only */ } logins = {}; saveLogins(); return TOKEN; }
 function lanAddresses() { const out = []; for (const [name, list] of Object.entries(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push({ name, address: i.address }); return out; }
 const lpEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -3713,32 +3724,34 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/login') {
       if (HASH_AUTH) syncAuthHash();
       const ip = clientIp(req);
-      if (!loginAllowed(ip)) { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end('{"ok":false,"error":"too many attempts"}'); }
+      const gate = loginLimit.check(ip);
+      if (!gate.ok) return tooMany(res, gate);
       let b; try { b = JSON.parse(await readBody(req, 10000) || '{}'); } catch (e) { b = {}; }
       if (verifyLoginPassword(b.token)) {
-        loginFails.delete(ip);
+        loginLimit.succeeded(ip);
         const sid = crypto.randomBytes(24).toString('hex');
         logins[sid] = { created: new Date().toISOString(), ip, ua: String(req.headers['user-agent'] || '').slice(0, 120) }; saveLogins();
         console.log(`로그인: ${ip}${isHttps(req) ? ' (https)' : ''}`);
         res.writeHead(200, { 'Set-Cookie': `agentchat=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${isHttps(req) ? '; Secure' : ''}`, 'Content-Type': 'application/json' }); return res.end('{"ok":true}');
       }
-      const f = loginFailed(ip); console.log(`로그인 실패 ${f.n}회: ${ip}${f.until ? ' → 15분 잠금' : ''}`);
+      const f = loginLimit.failed(ip); console.log(`로그인 실패 ${f.n}회: ${ip}${failNote(f)}`);
       res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"ok":false}');
     }
     if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/recover') {
       if (req.headers['x-agent-chat'] !== '1') return json(res, 403, { ok: false, error: T('요청 헤더가 필요합니다') });
       syncAuthHash();
       const ip = clientIp(req);
-      if (!loginAllowed(ip)) { res.writeHead(429, { 'Content-Type': 'application/json' }); return res.end('{"ok":false,"error":"too many attempts"}'); }
+      const gate = loginLimit.check(ip);
+      if (!gate.ok) return tooMany(res, gate);
       let b; try { b = JSON.parse(await readBody(req, 10000) || '{}'); } catch (e) { b = {}; }
       try {
         const rec = loginAuth.recoverWithCode(STATE_DIR, b.recoveryCode, b.newPassword);
         if (!rec.ok) {
-          const f = loginFailed(ip); console.log(`복구 코드 실패 ${f.n}회: ${ip}${f.until ? ' → 15분 잠금' : ''}`);
+          const f = loginLimit.failed(ip); console.log(`복구 코드 실패 ${f.n}회: ${ip}${failNote(f)}`);
           return json(res, 401, { ok: false, error: rec.error || T('복구 코드가 일치하지 않습니다.') });
         }
         authHashMtime = loginAuth.authMtime(STATE_DIR);
-        loginFails.delete(ip);
+        loginLimit.succeeded(ip);
         logins = {};
         const sid = crypto.randomBytes(24).toString('hex');
         logins[sid] = { created: new Date().toISOString(), ip, ua: String(req.headers['user-agent'] || '').slice(0, 120) }; saveLogins();
@@ -4178,7 +4191,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { log: LOG, logSize: cache.cur.size, archives: cache.archives.size, total: cache.entries.length, host: os.hostname(), lang: { current: i18n.current(), chosen: i18n.chosen(), system: i18n.systemLang() }, defaultCwd: defaultCwd(), folders: folderList(), sessions: sessions.byFolder,
       running: Object.fromEntries(AGENTS.map(a => [a, [...running[a]].map(j => j.id)])), queued: Object.fromEntries(AGENTS.map(a => [a, queues[a].length])), busy: busyReason(), bins: { claude: CLAUDE_BIN, codex: CODEX_BIN, antigravity: AGY_BIN },
       models: { claude: claudeModelList(), claudeEfforts: CLAUDE_EFFORTS, codex: effectiveCodexModels(), codexLevels: codexLevelUnion(), antigravity: effectiveAgyModels() }, claudeCli: claudeCliState(), agy: hasAgentAvailable('antigravity'),
-      lan: LAN, proxy: TRUST_PROXY, local: isLoopback(req), token: !HASH_AUTH && isLoopback(req) && (LAN || TRUST_PROXY) ? TOKEN : undefined, logins: Object.keys(logins).length,
+      lan: LAN, proxy: TRUST_PROXY, tunnel: TUNNEL_PORT, local: isLoopback(req), token: !HASH_AUTH && isLoopback(req) && (LAN || TRUST_PROXY || TUNNEL_PORT) ? TOKEN : undefined, logins: Object.keys(logins).length,
       authMode: HASH_AUTH ? 'hash' : 'token', hasRecovery: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).hasRecovery : false, authUpdatedAt: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).updatedAt : null,
       addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], tokenFile: HASH_AUTH ? '' : TOKEN_FILE, settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: REVIEW_DEFAULT });
   }
@@ -5052,5 +5065,12 @@ server.listening || whenPortFree(() => server.listen(PORT, HOSTNAME, () => {
       finally { scheduleHookMap(); }
     })();
   })();
-  if (TRUST_PROXY) console.log('외부 프록시 모드(--proxy): 전달 헤더(X-Forwarded-For 등)가 붙은 요청은 이 PC에서 온 것으로 보지 않고 비밀번호를 요구합니다. https로 전달되면 Secure 쿠키를 씁니다. 10회 틀리면 15분 잠금.');
+  if (TRUST_PROXY) console.log(`외부 프록시 모드(--proxy): ${reqTrust.defaultTrusted ? '이 PC와 사설망 주소' : 'AGENTCHAT_TRUSTED_PROXIES의 주소와 이 PC'}에서 온 요청은 접속 주소를 ${reqTrust.ipHeader === 'x-forwarded-for' ? 'X-Forwarded-For의 마지막 값' : reqTrust.ipHeader}에서 읽고, https로 전달되면 Secure 쿠키를 씁니다.`);
+  if (reqTrust.badTrusted.length) console.warn(`AGENTCHAT_TRUSTED_PROXIES에서 주소로 읽지 못해 뺀 값: ${reqTrust.badTrusted.join(', ')}`);
+  console.log(`로그인 제한: 한 주소에서 15분 안에 10회 틀리면 그 주소를 15분 잠급니다${LOGIN_GLOBAL_LIMIT ? `. 모든 주소를 합쳐 ${LOGIN_GLOBAL_LIMIT}회면 15분 동안 다른 기기의 로그인을 모두 막습니다` : ''}. 전달 헤더가 붙었거나 주소창 이름이 localhost가 아닌 요청은 이 PC에서 왔어도 비밀번호를 요구합니다.`);
+  if (TUNNEL_PORT) {
+    const tunnel = http.createServer(server.listeners('request')[0]);
+    tunnel.on('error', e => console.error(`터널 포트 ${TUNNEL_PORT} 을 열지 못했습니다(${e.code || e.message}). 터널이 이 포트로 보내는 요청은 닿지 않습니다.`));
+    tunnel.listen(TUNNEL_PORT, '127.0.0.1', () => console.log(`터널 포트: 127.0.0.1:${TUNNEL_PORT} — 이 포트로 들어온 요청은 모두 다른 기기로 보고 비밀번호를 요구합니다. 이 PC의 터널(Tailscale Funnel 등)은 이 포트로 보내세요.`));
+  }
 }));

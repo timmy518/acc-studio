@@ -52,6 +52,7 @@ const SUITES = [
   ['preempt', 'window', s('tests/preempt/preempt-test.js')],
   ['restart-busy', 'window', s('tests/restart-busy/restart-busy-test.js')],
   ['server-guard', 'window', s('tests/server-guard/guard-test.js')],
+  ['login-trust', 'window', s('tests/login-trust/login-trust-test.js')],
   ['limits/claude', 'window', s('tests/limits/claude-limits-test.js')],
   ['claude-cli', 'window', s('tests/claude-cli/claude-cli-test.js')],
   ['usage-cost', 'window', s('tests/usage/usage-cost-test.js')],
