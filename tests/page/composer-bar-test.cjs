@@ -4,12 +4,13 @@
 //   - 울트라코드 is an on/off button beside the effort picker (not inside 「옵션 ▾」), shown only while Claude is picked;
 //     it keeps agentchat.ultracode and puts ultracode on Claude's request.
 //   - the row (.cbar) is as tall whatever is picked (Claude, Codex, Antigravity, 여러 모델 with two or three, 울트라코드 on or off), so the
-//     tabs above it never move; model and effort stay in sight at every width.
+//     tabs above it never move; model and effort stay in sight at every width. It has two lines at every width: from 641 px up the tabs
+//     and permission·옵션 on the first and the model row alone on the second.
 //   - 여러 모델 shows one button per model that opens a menu with its model and effort pickers; what is picked there is stored
 //     under the same keys as the single pickers and goes out with the request.
 //   - every picker and button of the row (울트라코드 included) is wholly in sight without scrolling sideways, for every pick, in Korean
-//     and in English: the 여러 모델 buttons share the row equally (「■ model · effort ▾」, the company in title and aria-label), and
-//     울트라코드 keeps only ⚡ when the row is tight.
+//     and in English: the 여러 모델 buttons share the row from their content up (「■ model · effort ▾」, the company in title and
+//     aria-label), so at 1366 and 1000 px the three model names are whole, and 울트라코드 keeps only ⚡ when the row is tight.
 // Usage: node tests/page/composer-bar-test.cjs [path to a live-view.js]
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
 const { execFile } = require('node:child_process'), { promisify } = require('node:util');
@@ -86,7 +87,9 @@ try{
  const h0=hs.claude;
  check('the model row is as tall for every pick ('+h0+' px)',Object.values(hs).every(h=>h===h0),hs);
  check('the tabs above it do not move',Object.values(tops).every(t=>t===tops.claude),tops);
- check(W>1180?'one line on a wide window':'two lines below 1180 px',W>1180?h0<50:h0>50&&h0<100,h0);
+ check('two lines at every width',h0>50&&h0<100,h0);
+ if(W>640){const sr=$('.cbar .seg').getBoundingClientRect(),mr=$('#cmore').getBoundingClientRect(),cr=crowBox();
+   check('from 641 px: tabs and permission on the first line, the model row alone on the second with the whole width',Math.abs(sr.top-mr.top)<2&&cr.top>=sr.bottom&&Math.abs(cr.width-$('.cbar').getBoundingClientRect().width)<2,{seg:sr.top,more:mr.top,crow:[cr.top,cr.width]})}
  if(W<=640)check('on a phone the tabs fill their own line above the pickers',Math.abs($('.cbar .seg').getBoundingClientRect().width-crowBox().width)<2&&$('.cbar .seg').getBoundingClientRect().bottom<=crowBox().top);
  for(const a of ['claude','codex','antigravity']){setAgent(a);await tick();check('model and effort in sight for '+a,inView($('#model'))&&inView($('#effort')))}
  // every picker and button of the row in sight without scrolling sideways (the scroll is only the last resort on a very narrow window)
@@ -107,11 +110,11 @@ try{
  check('no pickers or hint text outside the buttons',!document.querySelector('#multiPick > label, #multiPick > select, #multiHint'));
  check('the hint is a title now',/여러|모델|model/i.test($('#multiPick').title)&&/모델|model/i.test($('.cbar .seg').title));
  check('the Claude button and 울트라코드 right after it are in sight',inView(btns[0].querySelector('button'))&&ub.previousElementSibling===btns[0]&&inView(ub));
- const bw=btns.map(w=>Math.round(w.getBoundingClientRect().width));
- check('the three buttons share the row equally',Math.max(...bw)-Math.min(...bw)<=1,bw);
+ const bw=btns.map(w=>Math.round(w.getBoundingClientRect().width)),last=btns[2].getBoundingClientRect().right,ur=ub.getBoundingClientRect().right;
+ check('the three buttons fill the row (none shorter than its minimum)',bw.every(w=>w>=58)&&Math.abs(Math.max(last,ur)-crowBox().right)<=2,{bw,last,ultra:ur,crow:crowBox().right});
  check('each button: the model colour square, then model and effort; the company in title and aria-label, buttons in tab order',btns.map(w=>w.dataset.a).join()==='claude,codex,antigravity'&&btns.every(w=>{const b=w.querySelector('button'),a=w.dataset.a,mk=b.querySelector('.mk.'+a);
    return mk&&mk===b.firstElementChild&&getComputedStyle(mk).backgroundColor!==getComputedStyle(b).backgroundColor&&!b.querySelector('.who')&&b.title.startsWith(NAME[a]+' · ')&&b.getAttribute('aria-label').startsWith(NAME[a]+' · ')&&!b.textContent.includes(NAME[a])}),btns.map(w=>w.querySelector('button').textContent));
- if(W===1000)check('with the model row on a line of its own the three model names are whole',btns.every(w=>{const n=w.querySelector('.mn');return n.textContent&&n.scrollWidth<=n.clientWidth+1}),btns.map(w=>{const n=w.querySelector('.mn');return n.clientWidth+'/'+n.scrollWidth}));
+ if(W>640)check('with the model row on a line of its own the three model names are whole',btns.every(w=>{const n=w.querySelector('.mn');return n.textContent&&n.scrollWidth<=n.clientWidth+1}),btns.map(w=>{const n=w.querySelector('.mn');return n.clientWidth+'/'+n.scrollWidth}));
  check('a button shows model and effort, the whole of it in the title',btns[0].textContent.includes('Opus 5.5')&&btns[0].textContent.includes('high')&&/Claude · Opus 5\.5 · high/.test(btns[0].querySelector('button').title));
  const cw=btns[1];cw.querySelector('button').click();await tick();
  const mr=cw.querySelector('.menu').getBoundingClientRect(),br=cw.querySelector('button').getBoundingClientRect();

@@ -226,8 +226,9 @@ button.sm.showall{margin-top:6px}
 /* The model row keeps its number of lines whatever is picked (one more line would push the tabs above it up):
    tabs, then .crow (model and effort, or one button per model under 여러 모델, and 울트라코드), then .cmore (permission, 옵션).
    .crow never wraps: what does not fit scrolls sideways, and the room of its thin scroll bar is always kept.
-   Wide window: one line. Up to 1180 px: .cmore on a second line. Phone: tabs, .crow, and .cmore only when opened. */
-.cbar{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:6px;margin:0 2px 6px}
+   From 641 px up: two lines at every width, the tabs and .cmore on the first, .crow alone on the second with the whole width.
+   Phone: tabs, .crow, and .cmore only when opened. */
+.cbar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;margin:0 2px 6px}
 .cbar>.seg,.cmore{flex:none}
 .crow{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;flex:1 1 0;min-width:0;overflow-x:scroll;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:transparent transparent}
 .crow.over{scrollbar-color:var(--line) transparent}
@@ -381,8 +382,6 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   #drawer{position:fixed;top:0;right:0;bottom:0;width:min(100vw,540px);z-index:45;box-shadow:var(--shadow)}
   body.has-drawer #scrim{display:block}
   #limitBadge{display:none}
-  .cbar{flex-wrap:wrap}
-  .cmore{flex:1 1 100%}
   .seg button{padding:0 5px}
   #model{width:136px}
 }
@@ -407,7 +406,7 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   .card.user{max-width:94%}
   .body{font-size:15px}
   input[type=search],input[type=text],input[type=password],input[type=number],textarea,#text,.aski{font-size:16px}
-  .cbar>.seg,.crow{flex:1 1 100%}
+  .cbar>.seg,.crow,.cmore{flex:1 1 100%}
   .seg button{flex:1 1 auto;padding:0 5px;font-size:12px}
   .folder{flex:1 1 100%;max-width:none}
   .panel{padding:0 8px 20px}
@@ -428,7 +427,8 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
 #crow>#modelWrap,#crow>#effortWrap{display:flex}
 #crow #model,#crow #effort{flex:1 1 0;width:100%;min-width:0}
 #crow>#multiPick{flex:1 1 auto;min-width:0}
-#multiPick .mpw{flex:1 1 0;min-width:58px;display:flex}
+#multiPick .mpw{flex:1 1 auto;min-width:58px;display:flex} /* from its content up: a short name leaves its room to a long one */
+@media (max-width:640px){#multiPick .mpw{flex:1 1 0}} /* a phone has room for none of the names: equal shares, so no name shrinks to nothing */
 #multiPick .mpb{width:100%;min-width:0;max-width:none;overflow:hidden;gap:4px;padding:0 6px}
 .mpb .mk{flex:none;display:inline-block;width:8px;height:8px;background:var(--muted)}
 .mpb .mk.claude{background:var(--claude)}.mpb .mk.codex{background:var(--codex)}.mpb .mk.antigravity{background:var(--agy)}
@@ -439,8 +439,8 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
 .crow.tight #ultraBtn{padding:0 9px}
 .crow.tight #ultraBtn .ul{display:none}
 .cfoot>#sess{flex:1 1 0} /* the line under the box keeps its wrap whatever model is picked (a longer English 'continues in …' would push the tabs up) */
-@media (min-width:641px) and (max-width:1180px){
-  /* two lines: the tabs and permission·옵션 on the first, the model row alone on the second with the whole width */
+@media (min-width:641px){
+  /* two lines at every width: the tabs and permission·옵션 on the first, the model row alone on the second with the whole width */
   .cbar>.seg{order:0}
   .cbar>.cmore{order:1;flex:0 1 auto}
   .cbar>.crow{order:2;flex:1 1 100%}
