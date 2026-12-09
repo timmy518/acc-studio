@@ -20,7 +20,7 @@ const REVIEW_MODEL_RE = /^[a-z0-9.\-]{0,40}$/i;     // what /api/review keeps fo
 // Areas the tool does not change: they are lists of things (or live in the browser) and stay on the screen.
 const NOT_COVERED = [
   '예약·다이제스트 (도구 ▾ → 예약)', '팀 (도구 ▾ → 팀)', '토론 시작 (입력줄 옵션)', '프로젝트 등록·지정 (도구 ▾ → 프로젝트)',
-  '자동 백업·암호 금고 (도구 ▾ → 자동 백업)', 'Codex 「항상 허용」 목록 (⚙ → Codex)', '화면 테마·완료 알림·입력줄에서 고른 모델 (각 브라우저에 저장)',
+  '자동 백업·암호 금고 (도구 ▾ → 자동 백업)', 'Codex 「항상 허용」 목록 (⚙ → Codex)', '완료 알림·입력줄에서 고른 모델 (각 브라우저에 저장)',
 ];
 
 function createAgentSettings(d) {

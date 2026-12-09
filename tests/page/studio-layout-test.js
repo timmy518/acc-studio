@@ -30,12 +30,9 @@ function checkFrames() {
     get('reviews').hidden = false;
     const patch = get('patch');
     win.WorkCodeDiff.paintPatch(patch, '@@ -1 +1 @@\n-old\n+new', true);
-    for (const theme of ['light', 'dark']) {
-      doc.documentElement.dataset.theme = theme;
-      const color = selector => win.getComputedStyle(patch.querySelector(selector)).backgroundColor;
-      const added = color('td.insert.code'), removed = color('td.delete.code');
-      check(added !== 'rgba(0, 0, 0, 0)' && removed !== 'rgba(0, 0, 0, 0)' && added !== removed, theme + ' edit colors are missing');
-    }
+    const color = selector => win.getComputedStyle(patch.querySelector(selector)).backgroundColor;
+    const added = color('td.insert.code'), removed = color('td.delete.code');
+    check(added !== 'rgba(0, 0, 0, 0)' && removed !== 'rgba(0, 0, 0, 0)' && added !== removed, 'edit colors are missing');
   }
   document.getElementById('outcome').textContent = JSON.stringify(failures);
 }

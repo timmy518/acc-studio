@@ -13,7 +13,6 @@
 <style>
 [hidden]{display:none!important}
 header a.back{height:32px;border-radius:8px;padding:0 11px;font-size:13px}
-header .theme-label{margin-right:4px}
 .side-heading{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 8px}
 .side-heading h2{font-size:14px;margin:0}
 .history-views{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
@@ -90,7 +89,7 @@ header .theme-label{margin-right:4px}
 #message:not(:empty){padding:7px 16px;background:var(--panel2);border-bottom:1px solid var(--line);font-size:13px}
 #message:empty{display:none}
 @media (max-width:900px){#sideClose{display:inline-flex}}
-@media (max-width:640px){#item .diff{grid-template-columns:minmax(0,1fr)}header .theme-label{margin:0}header .theme-label span{display:none}header .theme-label select{max-width:86px}header a.back{padding:0 8px}.record-section{max-width:100%}}
+@media (max-width:640px){#item .diff{grid-template-columns:minmax(0,1fr)}header a.back{padding:0 8px}.record-section{max-width:100%}}
 header .refresh-icon{display:none}
 @media (max-width:420px){
   header{gap:4px;padding-inline:6px}
@@ -98,7 +97,7 @@ header .refresh-icon{display:none}
   header #refresh .refresh-text{display:none}
   header #refresh .refresh-icon{display:inline;font-size:18px}
 }
-@media (max-width:360px){header{gap:2px;padding-inline:4px}header .theme-label select{max-width:70px}header a.back{padding-inline:6px}}
+@media (max-width:360px){header{gap:2px;padding-inline:4px}header a.back{padding-inline:6px}}
 @media (pointer:coarse){header a.back{height:36px}#item button.sm{min-height:32px}}
 @media (prefers-reduced-motion:reduce){#side{transition:none}}
 </style>
@@ -108,7 +107,6 @@ header .refresh-icon{display:none}
   <button type="button" class="icon" id="sideToggle" aria-controls="side" aria-expanded="false" aria-label="작업 목록 열기" title="작업 목록">☰</button>
   <h1><span class="dot" id="dot" aria-hidden="true"></span>작업 기록</h1>
   <span class="grow"></span>
-  <label class="f theme-label"><span>화면 테마</span> <select id="themeSel" aria-label="화면 테마"><option value="">시스템 설정</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label>
   <button class="tb" id="refresh" type="button" aria-label="새로고침" title="새로고침"><span class="refresh-icon" aria-hidden="true">↻</span><span class="refresh-text">새로고침</span></button>
   <a class="sm back" id="backToChat" href="/">← 대화창</a>
 </header>

@@ -1,18 +1,4 @@
 'use strict';
-const themeKey = 'agentchat.theme';
-function applySavedTheme() {
-  let choice = '';
-  try { choice = localStorage.getItem(themeKey); } catch {}
-  setChatTheme(choice);
-}
-function setChatTheme(choice) {
-  const theme = choice === 'light' || choice === 'dark' ? choice : '';
-  if (theme) document.documentElement.dataset.theme = theme;
-  else delete document.documentElement.dataset.theme;
-  const select = document.getElementById('themeSel');
-  if (select) select.value = theme;
-}
-applySavedTheme();
 
 // ---- helper sessions: the sessions Codex started by itself inside a conversation ----
 // They fold under the conversation's row in the sidebar; a helper's work log opens in the side panel column (#childPanel),
@@ -169,17 +155,6 @@ function showChildLog(conversation, session) {
   more.onclick = load;
   load();
 }
-document.addEventListener('DOMContentLoaded', applySavedTheme);
-window.addEventListener('pageshow', applySavedTheme);
-window.addEventListener('storage', event => {
-  if (!event.key || event.key === themeKey) applySavedTheme();
-});
-document.addEventListener('change', event => {
-  if (event.target.id !== 'themeSel') return;
-  const choice = event.target.value;
-  try { localStorage.setItem(themeKey, choice); } catch {}
-  setChatTheme(choice);
-});
 
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 // Markdown, enough of it for answers to read well: headings, lists, tables, quotes, code, bold and links. The text is escaped before anything else.
