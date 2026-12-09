@@ -1,0 +1,27 @@
+# Docker build context exclusions (keep image clean, fast, Linux-only, zero plaintext secrets)
+.git/
+node_modules/
+lab-data/
+nas-data/
+nas-deploy/data/
+nas-deploy/backups/
+nas-deploy/.env
+handoff/
+tests/
+접속용 비밀번호/
+agentchat-secrets/
+secrets.enc.json
+backup-settings.json
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.agbackup
+*.key
+*.pem
+.env
+.env.*
+README.md
+*.cmd
+*.bak*

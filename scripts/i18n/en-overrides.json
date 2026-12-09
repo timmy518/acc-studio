@@ -1,0 +1,4 @@
+{
+ "자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. 시작 프로그램의 「통합대화창 자동실행.vbs」로 루프를 먼저 띄운 뒤 다시 누르세요.": "The auto-start loop is not running, so the server would not come back if stopped now. Start the loop first with “통합대화창 자동실행.vbs” in Startup, then press again.",
+ "한국어": "한국어"
+}

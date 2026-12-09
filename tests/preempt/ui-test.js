@@ -1,0 +1,126 @@
+'use strict';
+// UI regressions for concurrent forked conversations. Requires no server or model process.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const page = require('../page/read-page').readPage(path.join(__dirname, '..', '..', 'src', 'server', 'live-view.js'));
+function section(from, to) {
+  const start = page.indexOf(from);
+  const finish = page.indexOf(to, start);
+  assert.ok(start !== -1 && finish > start, from);
+  return page.slice(start, finish);
+}
+
+const controls = {
+  go: { disabled: false, classList: { toggle() {} } },
+  text: { value: '', focus() {}, addEventListener(event, fn) { this[event] = fn; } },
+  toasts: { children: [], appendChild(el) { this.children.push(el); } },
+};
+function deferred() {
+  let resolve;
+  const promise = new Promise(r => { resolve = r; });
+  return { promise, resolve };
+}
+
+const state = { jobs: {}, agent: 'codex', attachments: [], sel: { root: 'fork', members: ['fork-session'] } };
+const identityT = (s, ...v) => s && s.raw ? s.reduce((a, x, i) => a + (i ? String(v[i - 1]) : '') + x, '') : String(s).replace(/\{(\d+)\}/g, (m, i) => (i < v.length ? String(v[i]) : m)); // the pages' T (web/i18n.js) with no dictionary
+const ui = vm.createContext({
+  T: identityT,
+  state,
+  $: selector => controls[selector.slice(1)],
+  composerRouteReady: () => true, draftUploadTarget: () => state.sel.root, draftTargetKey: x => x,
+  draftAttachments: () => [], draftAttachmentsSave() {}, lsGet: () => '',
+  multiList: () => ['codex', 'claude'],
+  document: { querySelector: () => null, createElement: () => ({}) },
+  setTimeout() {}, draftSave() {}, fitText() {}, histPush() {}, renderChips() {},
+  alert(message) { throw Error(message); },
+});
+vm.runInContext(section('function jobInConversation(', "$('#stop').onclick="), ui);
+const toast = page.slice(page.indexOf('function toast('));
+vm.runInContext(toast.slice(0, toast.indexOf('\n', toast.indexOf('setTimeout('))), ui);
+
+vm.runInContext(section('function openPendingFork()', '// ---- automatic review chain'), ui);
+async function run() {
+  function queue(id, agent, root, sessionId) {
+    state.jobs[id] = { jobId: id, agent, root, sessionId, status: 'queued' };
+  }
+  const ids = () => Array.from(ui.queuedForView(), item => item.jobId);
+  queue('old', 'codex', 'fork');
+  queue('latest', 'codex', 'fork');
+  queue('parent', 'codex', 'parent', 'fork-session');
+  queue('claude', 'claude', 'fork');
+  assert.deepEqual(ids(), ['latest']);
+  state.agent = 'both';
+  assert.deepEqual(ids(), ['latest', 'claude']);
+
+  const reply = deferred();
+  let preempts = 0;
+  ui.fetch = async (_path, options) => {
+    preempts++;
+    assert.deepEqual(JSON.parse(options.body).jobIds, ['latest']);
+    return { json: () => reply.promise };
+  };
+  const first = ui.preemptJobs(['latest', 'latest']);
+  await ui.preemptJobs(['latest']);
+  assert.equal(preempts, 1);
+  assert.deepEqual(ids(), ['claude']);
+  reply.resolve({ error: '대기 중' });
+  await first;
+  assert.deepEqual(ids(), ['latest', 'claude']);
+  ui.toast('대기 중', 'err');
+  assert.equal(controls.toasts.children.length, 1);
+
+  controls.text.value = '원래 요청';
+  let prevented = false;
+  controls.text.keydown({ key: 'Enter', repeat: true, preventDefault() { prevented = true; } });
+  assert.ok(prevented);
+  const response = deferred();
+  const requests = [];
+  ui.agentBody = (agent, text) => ({ agent, text, root: state.sel.root });
+  ui.postSend = async body => {
+    requests.push(body);
+    return requests.length === 1 ? response.promise : { status: 'running' };
+  };
+  const sending = ui.send(false);
+  await ui.send(true);
+  assert.equal(requests.length, 1);
+  state.sel = { root: 'other', members: [] };
+  controls.text.value = '다른 대화 초안';
+  response.resolve({ status: 'running' });
+  await sending;
+  assert.deepEqual(requests.map(x => [x.agent, x.root]), [['codex', 'fork'], ['claude', 'fork']]);
+  assert.equal(controls.text.value, '다른 대화 초안');
+  assert.equal(controls.go.disabled, false);
+  state.sel = { root: 'origin', members: [] };
+  state.convs = [];
+  const forkResponse = deferred(), submitted = deferred();
+  const opened = [];
+  ui.askText = async () => '포크';
+  ui.lsGet = () => '';
+  controls.mode = {value: 'safe'};
+  ui.selectConv = c => { state.sel = c; opened.push(c.root); };
+  ui.loadConvs = () => {};
+  ui.fetch = async () => { submitted.resolve(); return { json: () => forkResponse.promise }; };
+  const origin = { root: 'origin', cwd: 'folder', agents: ['codex'] };
+  const creating = ui.forkConv(origin);
+  await submitted.promise;
+  ui.forkSessionSeen({ jobId: 'other-job', forkFrom: 'origin' }, 'other-session');
+  ui.forkSessionSeen({ jobId: 'my-job', forkFrom: 'origin' }, 'my-session');
+  forkResponse.resolve({ jobId: 'my-job' });
+  await creating;
+  assert.equal(state.pendingFork.sessionId, 'my-session');
+  assert.deepEqual(opened, []);
+  state.convs = [{root: 'other-session'}, {root: 'my-session'}];
+  ui.openPendingFork();
+  assert.deepEqual(opened, ['my-session']);
+  const later = ui.forkConv(origin);
+  await later;
+  state.sel = { root: 'different', members: [] };
+  ui.forkSessionSeen({ jobId: 'my-job' }, 'my-session');
+  ui.openPendingFork();
+  assert.deepEqual(opened, ['my-session']);
+  console.log('ok: fork/model targeting, request deduplication, held Enter, draft preservation, early fork session and navigation isolation');
+}
+run().catch(err => { console.error(err); process.exitCode = 1; });

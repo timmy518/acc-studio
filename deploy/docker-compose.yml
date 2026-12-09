@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  agentchat-nas:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: agentchat-vcs
+    restart: always
+    ports:
+      - "47862:47862"
+    environment:
+      - TZ=Asia/Seoul
+      - PORT=47862
+      - LIVE_VIEW_HOST=0.0.0.0
+      - LIVE_VIEW_PROXY=1
+      - CLUSTER_ROLE=nas-coordinator
+      - NAS_DATA_DIR=/data
+      - NAS_DEFAULT_BACKUP_MOUNT=/backups
+      - WORK_ALLOW_REMOTE=1
+      - AGENTCHAT_MASTER_KEY_FILE=/run/secrets/agentchat/master.key
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+      - ../agentchat-secrets:/run/secrets/agentchat:ro

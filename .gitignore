@@ -1,0 +1,52 @@
+# Plaintext passwords, session cookies, tokens & keys
+접속용 비밀번호/
+비밀번호.txt
+webchat-logins.json
+webchat-token.txt
+login-auth.json
+worker-models-cache.json
+cluster-token.txt
+native-connections.json
+credentials.json
+auth.json
+secrets.enc.json
+agentchat-secrets/
+backup-settings.json
+option-a.local.json
+master.key
+*.agbackup
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+
+# Runtime conversation logs, SQLite state, snapshots & local data
+handoff/
+lab-data/
+nas-data/
+nas-deploy/data/
+nas-deploy/.env
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+*.bak*
+backups/
+deploy/data/
+deploy/backups/
+
+# Personal operational diary & environment-specific launchers (contain DDNS/LAN IP/local paths)
+README.local.md
+통합대화창 열기(외부망).cmd
+*.local.*
+*.private.*
+*-local.json
+
+# Dependencies & OS noise
+node_modules/
+.DS_Store
+Thumbs.db

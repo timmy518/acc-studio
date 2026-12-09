@@ -1,0 +1,277 @@
+# 로그인·외부 접속·암호 금고
+
+> 기준: 2026-12-09 · 첫 공개판
+
+이 PC에서 연 창은 로그인 없이 열리고, 다른 기기는 비밀번호로 로그인해야 합니다. 이 문서는 로그인 쿠키와 실패 잠금, 비밀번호 방식 두 가지와 바꾸는 법, `--lan`과 `--proxy`의 뜻과 주의, 운영 비밀값을 담는 암호 금고, 커밋하면 안 되는 파일과 푸시 전 점검을 다룹니다.
+
+## 목차
+
+- [누가 로그인 없이 여는지](#누가-로그인-없이-여는지)
+- [로그인 쿠키](#로그인-쿠키)
+- [실패 잠금](#실패-잠금)
+- [로그인한 기기 관리 (🔑 접속)](#로그인한-기기-관리--접속)
+- [비밀번호 방식 두 가지](#비밀번호-방식-두-가지)
+- [비밀번호 파일 방식](#비밀번호-파일-방식)
+- [해시 방식과 1회용 복구 코드](#해시-방식과-1회용-복구-코드)
+- [금고 명령 (deploy/vault-cli.js)](#금고-명령-deployvault-clijs)
+- [--lan과 --proxy](#--lan과---proxy)
+- [요청 위조 방지](#요청-위조-방지)
+- [암호 금고](#암호-금고)
+- [같은 PC에서 도는 모델 턴](#같은-pc에서-도는-모델-턴)
+- [커밋하면 안 되는 파일](#커밋하면-안-되는-파일)
+- [푸시 전 점검](#푸시-전-점검)
+- [화면 문구와 실제가 다른 곳](#화면-문구와-실제가-다른-곳)
+- [관련 문서](#관련-문서)
+- [근거 코드](#근거-코드)
+
+## 누가 로그인 없이 여는지
+
+- **이 PC의 브라우저:** 요청이 `127.0.0.1`이나 `::1`에서 오면 로그인 없이 통과합니다. 단, 서버가 `--proxy`로 떠 있고 요청에 전달 헤더(`X-Forwarded-For`, `CF-Connecting-IP`, `X-Real-IP` 중 하나)가 붙어 있으면 이 PC에서 왔더라도 다른 기기로 봅니다. 같은 PC에 있는 역방향 프록시·터널을 거친 요청을 막기 위해서입니다.
+- **다른 기기:** 로그인 쿠키가 있어야 합니다. 없으면 화면 주소(`/`)는 로그인 화면(`/login`)으로 넘어가고, API는 401을 돌려줍니다.
+- 서버가 `--lan` 없이 `127.0.0.1`에서만 들으면 다른 기기는 아예 접속할 수 없습니다.
+
+![비밀번호 파일 방식의 로그인 화면](../images/login.png)
+
+![해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다](../images/login-hash.png)
+
+## 로그인 쿠키
+
+| 항목 | 값 |
+|---|---|
+| 이름 | `agentchat` |
+| 값 | 로그인할 때마다 새로 만드는 무작위 세션 번호(24바이트). 비밀번호 자체는 쿠키에 넣지 않습니다 |
+| 속성 | `HttpOnly`, `SameSite=Lax`, `Path=/` |
+| `Secure` | `--proxy`로 떠 있고 프록시가 `X-Forwarded-Proto: https`를 붙였을 때만 |
+| 유효 기간 | 로그인한 때부터 30일. 쓰는 동안 늘어나지 않습니다 |
+| 저장 위치 | 서버 상태 폴더의 `webchat-logins.json` (만든 시각, 접속 주소, 브라우저 정보 앞 120자, 마지막 사용 시각) |
+
+- 마지막 사용 시각은 10분에 한 번까지만 고쳐 씁니다.
+- 비밀번호 파일 방식이고 `--proxy`가 없을 때는, 예전 방식과 맞추려고 쿠키 값이 비밀번호와 같아도 통과합니다.
+- 로그인 세션 파일은 자동 백업에 넣지 않습니다([backup.md](backup.md)).
+
+## 실패 잠금
+
+- **같은 주소에서 15분 안에 10번** 틀리면 그 주소를 **15분** 잠급니다. 옛 README의 "5회"는 틀린 값입니다.
+- 잠긴 동안 로그인 요청은 429로 거절되고, 화면에 "시도가 너무 많습니다. 15분 뒤 다시 시도하거나 복구/재설정하세요."가 뜹니다.
+- 해시 방식의 복구 코드 입력 실패도 같은 횟수에 들어갑니다.
+- 맞는 비밀번호로 로그인하면 그 주소의 실패 횟수를 지웁니다.
+- 잠금 기록은 서버 메모리에만 있습니다. 서버를 다시 시작하면 사라집니다. 해시 방식에서 비밀번호 파일(`login-auth.json`)이 바뀌어도 모두 풀립니다.
+- "주소"는 보통 접속한 기기의 IP입니다. `--proxy`일 때는 전달 헤더의 값을 씁니다([--lan과 --proxy](#--lan과---proxy)).
+- 서버 콘솔에 "로그인 실패 N회: <주소>"와 잠글 때 "→ 15분 잠금"이 찍힙니다.
+
+## 로그인한 기기 관리 (🔑 접속)
+
+「도구 ▾」 → 「🔑 접속」을 엽니다. 이 메뉴가 보이는 조건과 내용은 비밀번호 방식에 따라 다릅니다.
+
+| | 비밀번호 파일 방식 | 해시 방식 |
+|---|---|---|
+| 메뉴가 보이는 곳 | 이 PC의 창, 서버가 `--lan`이나 `--proxy`로 떠 있을 때만 | 이 PC와 로그인한 다른 기기 모두 |
+| 보이는 것 | 현재 비밀번호와 「복사」, 로그인된 기기 수, 비밀번호 파일 경로, 같은 네트워크 주소 | 인증 방식, 로그인된 기기 수, 복구 코드 등록 여부 |
+| 다른 기기 모두 로그아웃 | 「비밀번호 새로 만들기 (모든 기기 로그아웃)」 | 「다른 기기 모두 로그아웃」 (지금 기기는 남음) |
+| 비밀번호 바꾸기 | 비밀번호 파일 첫 줄을 고침 | 「비밀번호 변경」 |
+| 그 밖 | 「서버 다시 시작」([operations.md](operations.md#서버-다시-시작)) | 「복구 코드 발급」 |
+
+- 기기마다 따로 보고 끊는 목록은 없습니다. 로그인된 기기의 **수**만 보이고, 끊을 때는 한꺼번에 끊습니다.
+- 다른 기기에서는 「도구 ▾」 아래쪽 「⎋ 로그아웃」으로 그 기기만 로그아웃합니다. 이 PC의 창에는 이 버튼이 없습니다.
+
+![해시 방식의 「🔑 접속」 패널: 로그인된 기기 수, 「다른 기기 모두 로그아웃」, 비밀번호 변경, 복구 코드 발급](../images/chat-panel-access-hash.png)
+
+## 비밀번호 방식 두 가지
+
+| | 비밀번호 파일 방식 (기본) | 해시 방식 |
+|---|---|---|
+| 저장 | 비밀번호 원문을 파일 첫 줄에 | scrypt 단방향 해시만 `login-auth.json`에 |
+| 켜지는 조건 | 아래 조건이 아닐 때 | 서버 시작 때 환경변수 `LIVE_VIEW_AUTH_MODE=hash`이거나, 상태 폴더의 `login-auth.json`에 비밀번호가 있을 때 |
+| 비밀번호 보기 | 이 PC 창의 「🔑 접속」 | 볼 수 없음 |
+| 잊었을 때 | 이 PC에서 파일을 열어 봄 | 복구 코드, 또는 이 PC·서버에서 금고 명령 |
+| 작성자 환경 | 이 방식을 씀 | 쓰지 않음 |
+
+방식은 **서버를 시작할 때 한 번** 정해집니다. 비밀번호 파일 방식으로 돌고 있는 서버에서 `login-auth.json`을 만들어도, 서버를 다시 시작해야 해시 방식으로 바뀝니다. `npm run start:pc`는 상태 폴더에 해시 비밀번호가 있으면 `LIVE_VIEW_AUTH_MODE=hash`를 켜고 서버를 띄웁니다.
+
+## 비밀번호 파일 방식
+
+- **위치:** `<접속 비밀번호 폴더>\비밀번호.txt`. 폴더는 기본으로 `<프로그램 폴더>\접속용 비밀번호\`이고, 환경변수 `LIVE_VIEW_TOKEN_DIR`로 바꿉니다(`npm run start:pc`는 `<데이터>\access\`, `npm run lab`은 `lab-data\access\`). 같은 폴더에 설명 파일 `읽어주세요.txt`가 생깁니다.
+- **처음:** 서버를 처음 띄울 때 파일이 없으면 무작위 비밀번호(12자)를 만들어 씁니다. 예전 위치(상태 폴더의 `webchat-token.txt`)에 있던 비밀번호는 옮겨 오고 옛 파일을 지웁니다.
+- **바꾸기:**
+  - 파일 첫 줄을 원하는 문자열로 고쳐 저장합니다. 서버가 다음 요청 때 바뀐 것을 알아채 새 비밀번호를 쓰고, 다른 기기를 모두 로그아웃시킵니다. 다시 시작할 필요가 없습니다.
+  - 이 PC 창의 「🔑 접속」 → 「비밀번호 새로 만들기 (모든 기기 로그아웃)」를 누르면 무작위 비밀번호(16자)로 바꾸고 모든 기기를 로그아웃시킵니다.
+- **잊었을 때:** 이 PC에서 파일을 열거나 「🔑 접속」에서 봅니다.
+- 환경변수 `LIVE_VIEW_TOKEN`으로 비밀번호를 줄 수도 있습니다(자세한 우선순위는 [settings-env.md](settings-env.md)).
+- 원문이 파일에 있으므로 이 PC의 파일을 읽을 수 있는 사람과 프로그램은 비밀번호를 압니다.
+
+## 해시 방식과 1회용 복구 코드
+
+### 저장 방식
+
+- 비밀번호는 scrypt(N=16384, r=8, p=1, 32바이트, 무작위 솔트 16바이트) 해시로만 저장합니다. 원문은 파일·로그·API 응답 어디에도 남기지 않습니다.
+- 비밀번호는 앞뒤 공백을 뺀 뒤 6자 이상 256자 이하여야 합니다.
+- 복구 코드는 `XXXX-XXXX-XXXX-XXXX` 꼴 16글자입니다(헷갈리는 0·O·1·I를 뺀 32글자 중에서). 이것도 해시로만 저장하고, 발급할 때 **한 번만** 보여 줍니다.
+
+### 처음 설정
+
+해시 방식에는 화면에서 첫 비밀번호를 정하는 곳이 없습니다. 금고 명령으로 정합니다.
+
+```bash
+node deploy/vault-cli.js set-password --state "<상태 폴더>"
+```
+
+- `<상태 폴더>`는 서버의 상태 폴더입니다: `npm start`면 `<프로그램 폴더>\handoff\state`, `npm run start:pc`면 `%LOCALAPPDATA%\agentchat-vcs-local\handoff\state`.
+- 새 비밀번호를 두 번 묻고(화면에 `*`로 표시), 복구 코드가 아직 없으면 하나 만들어 한 번 보여 줍니다.
+- 이미 해시 방식으로 도는 서버는 파일이 바뀐 것을 알아채 다시 시작하지 않아도 새 비밀번호를 쓰고, 모든 기기를 로그아웃시키고 잠금을 풉니다. 비밀번호 파일 방식으로 돌던 서버는 다시 시작해야 해시 방식이 됩니다.
+
+### 바꾸기
+
+- 「🔑 접속」 → 「비밀번호 변경」에 현재 비밀번호와 새 비밀번호(6자 이상, 두 번)를 넣고 「변경」. 지금 기기는 로그인을 유지하고 다른 기기는 모두 로그아웃됩니다.
+- 「외부 비상 복구 코드 (1회용)」에 현재 비밀번호를 넣고 「복구 코드 발급」(이미 있으면 「복구 코드 새로 발급 (기존 폐기)」). 새 코드를 한 번 보여 주고 이전 코드는 쓸 수 없게 됩니다.
+
+### 잊었을 때
+
+1. **복구 코드가 있으면:** 로그인 화면에서 「비밀번호를 잊으셨나요? 복구 코드로 재설정」을 누르고 복구 코드와 새 비밀번호를 넣습니다. 성공하면 비밀번호가 바뀌고, 다른 기기는 모두 로그아웃되며, 지금 기기는 로그인되고, **새 복구 코드**가 한 번 보입니다. 쓴 코드는 다시 쓸 수 없습니다.
+2. **복구 코드도 없으면:** 서버가 도는 PC(또는 컨테이너)에서 금고 명령 `set-password`를 실행합니다. 이 PC의 창은 로그인 없이 열리므로, 이 PC 앞에 있다면 `set-password`로 새로 정하면 됩니다.
+
+## 금고 명령 (deploy/vault-cli.js)
+
+실제 경로는 `<프로그램 폴더>\deploy\vault-cli.js`입니다. NAS Docker 컨테이너 안에서는 `/app/deploy/vault-cli.js`입니다.
+
+```bash
+node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--master-key <키 파일>]
+```
+
+- `--state`를 주지 않으면 환경변수 `AGENTS_STATE_DIR`, 그것도 없으면 `/data/handoff/state`(컨테이너용 값)를 씁니다. PC에서는 `--state`를 꼭 줍니다.
+- `--master-key`는 금고 마스터 키 파일을 직접 가리킵니다(환경변수 `AGENTCHAT_MASTER_KEY_FILE`과 같음).
+- 비밀값의 원문, 일부 글자, 길이를 출력하지 않습니다. 예외는 새로 만든 복구 코드 한 번입니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `status` | 금고 상태(마스터 키 유무, 키 ID, 저장된 항목 이름, 금고·키 경로)와 로그인 해시 상태 |
+| `auth-status` | 로그인 해시 상태만 |
+| `set-password` | 로그인 비밀번호를 해시로 저장. 복구 코드가 없으면 하나 발급. `--new-recovery`면 있어도 새로 발급. `--stdin`이나 터미널이 아닌 입력이면 표준 입력 첫 줄을, 환경변수 `VAULT_NEW_PASSWORD`가 있으면 그 값을 씀. `--json`이면 JSON으로 출력 |
+| `reset-recovery` | 복구 코드 새로 발급(기존 폐기). 비밀번호가 먼저 있어야 함 |
+| `init-key` | 마스터 키가 없으면 만듦 |
+| `set <이름> --value <값>` | 금고에 비밀값 저장(값은 환경변수 `VAULT_SECRET_VALUE`로도). `live_view.token`은 거절 |
+| `delete <이름>` | 금고 항목 지우기 |
+| `ensure-nas-tokens` | 클러스터 토큰이 없으면 만들고, 로그인 비밀번호가 없으면 무작위로 정함. 이때 정한 비밀번호는 **어디에도 보여 주지 않으므로** 곧바로 `set-password`로 다시 정해야 합니다 |
+
+## --lan과 --proxy
+
+| 인수 | 같은 뜻의 환경변수 | 하는 일 |
+|---|---|---|
+| `--lan` | `LIVE_VIEW_HOST=0.0.0.0` (또는 `::`) | 모든 주소에서 듣습니다. 같은 네트워크·VPN의 기기가 접속할 수 있고, 로그인이 필요합니다. 콘솔과 「🔑 접속」에 이 PC의 네트워크 주소가 나옵니다 |
+| `--proxy` | `LIVE_VIEW_PROXY=1` | 앞에 역방향 프록시나 터널이 있다고 봅니다. 전달 헤더가 붙은 요청은 이 PC에서 왔어도 로그인을 요구하고, 접속 주소를 전달 헤더에서 읽고, HTTPS로 전달되면 쿠키에 `Secure`를 붙입니다 |
+
+`--lan` 없이 `LIVE_VIEW_HOST`에 특정 주소를 주면 그 주소에서만 듣습니다. 실행 방식별 기본값은 [getting-started.md](getting-started.md#실행-방식-네-가지)에 있습니다. `npm run start:pc`는 항상 `--lan --proxy`로 뜹니다.
+
+### --proxy를 켤 때의 주의
+
+`--proxy`가 켜져 있으면 서버는 접속 주소를 `CF-Connecting-IP`, `X-Forwarded-For`의 첫 값, `X-Real-IP` 순서로 **요청 헤더에서** 읽습니다. 헤더는 보내는 쪽이 마음대로 쓸 수 있습니다.
+
+- 앞에 프록시가 있으면 프록시가 이 헤더를 채우므로 문제가 적습니다(프록시가 들어온 헤더를 덮어쓰는지는 프록시 설정에 달렸습니다. 확인하지 못함).
+- **앞에 프록시가 없는데 `--proxy`를 켜면**, 같은 네트워크의 기기가 요청마다 `X-Forwarded-For` 값을 바꿔 보내 매번 다른 주소인 척할 수 있습니다. 실패 잠금은 주소별로 세므로, 이렇게 하면 10회 잠금을 피해 비밀번호를 계속 시도할 수 있습니다.
+- 그래서 `--proxy`는 앞에 프록시나 터널이 있을 때만 켭니다. 같은 네트워크나 VPN으로만 쓰면 `--lan`만 씁니다.
+- 반대로 같은 PC에서 도는 프록시를 쓰면서 `--proxy`를 빼면, 프록시를 거친 바깥 요청이 모두 `127.0.0.1`에서 온 것으로 보여 로그인 없이 통과합니다. 같은 PC에서 프록시·터널을 돌린다면 `--proxy`를 반드시 켭니다.
+
+## 요청 위조 방지
+
+- 모든 요청에서 `Origin` 헤더가 있으면 `http://<Host>`나 `https://<Host>`와 같아야 합니다. 다르면 403 `forbidden`입니다.
+- 상태를 바꾸는 POST 요청에는 `X-Agent-Chat: 1` 헤더가 있어야 합니다. 화면은 이 헤더를 붙여 보냅니다.
+- 응답에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`를 붙입니다.
+- 「서버 다시 시작」, 비밀번호 새로 만들기, 자동 백업·금고 화면의 API처럼 일부 동작은 이 PC에서 온 요청만 받습니다.
+
+## 암호 금고
+
+운영 비밀값을 파일에 평문으로 두지 않으려고 쓰는 저장소입니다.
+
+### 담는 것
+
+| 항목 이름 | 내용 | 넣는 곳 |
+|---|---|---|
+| `backup.passphrase` | 백업 파일 암호 | 「자동 백업 · 암호 금고」 화면([backup.md](backup.md)) |
+| `nas.password` | NAS 계정 암호 | 같은 화면 |
+| `cluster.token` | 클러스터 토큰 | NAS 조정 서버·워커([cluster.md](cluster.md)) |
+
+로그인 비밀번호는 금고에 넣지 않습니다(해시 방식은 `login-auth.json`, 파일 방식은 비밀번호 파일). 예전에 금고에 있던 `live_view.token`은 해시 비밀번호를 정할 때 지웁니다.
+
+### 저장 방식
+
+- 항목마다 AES-256-GCM으로 암호화하고, 항목마다 새 12바이트 무작위 nonce와 `agentchat-vault:v1:<항목 이름>`이라는 추가 인증 데이터를 씁니다. 이름이 바뀌거나 파일이 변조되면 풀리지 않습니다.
+- 암호문은 상태 폴더의 `secrets.enc.json`에 둡니다(환경변수 `AGENTCHAT_VAULT_FILE`로 바꿈). 파일에는 마스터 키의 지문(SHA-256 앞 16자)이 함께 들어가, 다른 키로 쓰려 하면 거절합니다.
+- 항목 이름은 영문·숫자·`.`·`_`·`-`로 80자까지입니다.
+
+### 마스터 키
+
+- 32바이트 무작위 키를 base64로 적은 파일입니다. 처음 비밀값을 저장할 때 만들어집니다.
+- **위치:** 환경변수 `AGENTCHAT_MASTER_KEY_FILE`이 있으면 그곳, 없으면 **상태 폴더의 한 단계 위** `agentchat-secrets\master.key`.
+  - `npm start`: `<프로그램 폴더>\handoff\agentchat-secrets\master.key`. 상태 폴더 밖이지만 프로그램 폴더 안입니다.
+  - `npm run start:pc`: `%LOCALAPPDATA%\agentchat-vcs-local\handoff\agentchat-secrets\master.key`.
+  - NAS Docker: 컨테이너 밖 `agentchat-secrets` 폴더를 읽기 전용으로 붙여 `/run/secrets/agentchat/master.key`.
+- Windows에서는 만든 뒤 `icacls`로 상속 권한을 끊고 현재 사용자에게만 읽기·쓰기를 줍니다. 다른 운영체제에서는 권한 `0600`입니다. 실패해도 저장은 됩니다.
+- 금고가 쓰는 상태 폴더는 작업 기록 쪽 상태 폴더(`WORK_VERSION_STATE_DIR`, 없으면 대화 쪽 상태 폴더)입니다. 작성자 환경처럼 두 폴더를 나누면 로그인 파일과 금고가 다른 곳에 있습니다([environment.md](environment.md#무엇이-어디에-있는지)).
+- **키를 잃으면** 금고 항목을 풀 수 없습니다. 백업 암호 등을 다시 넣어야 합니다. 암호화된 백업과 금고 키의 관계는 [backup.md](backup.md)에 있습니다. 마스터 키와 금고 파일은 자동 백업에 넣지 않습니다.
+
+## 같은 PC에서 도는 모델 턴
+
+모델 턴은 이 PC에서 실행되므로 서버 API를 `127.0.0.1`로 부를 수 있고, 이 요청은 로그인 없이 통과합니다. 자동 권한의 턴이 명령으로 설정 API를 부르거나 금고 명령으로 로그인 비밀번호를 바꿀 수도 있다는 뜻입니다. 권한별로 무엇을 막는지는 [permissions.md](permissions.md)에 있습니다.
+
+## 커밋하면 안 되는 파일
+
+`.gitignore`에 들어 있는 것:
+
+| 분류 | 항목 |
+|---|---|
+| 비밀번호·세션·키 | `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `master.key`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`, `.env`, `.env.*` |
+| 설정 | `backup-settings.json`, `option-a.local.json`, `worker-models-cache.json`, `*.local.*`, `*.private.*`, `*-local.json` |
+| 기록·데이터 | `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`, `*.agbackup` |
+| 개인 운영 파일 | `README.local.md`, `통합대화창 열기(외부망).cmd` |
+| 그 밖 | `node_modules/`, `.DS_Store`, `Thumbs.db` |
+
+**빠져 있는 것:** `npm start`의 기본 백업 위치 `<프로그램 폴더>\backups\`는 `.gitignore`에 없습니다. 그 안의 백업 시점 파일(`*.agbackup`)은 걸러지지만, 조각 묶음(`agentchat-backup\store\` 아래 `pack-*.agpack`, `pack-*.keys`, `store.json`)은 걸러지지 않습니다. 작업 기록 DB의 파일 내용이 들어 있으므로 `git add -A`나 `git add .`을 쓰기 전에 확인합니다. NAS Docker 구성의 `deploy/data/`, `deploy/backups/`도 `.gitignore`의 `nas-deploy/…` 항목과 이름이 달라 걸러지지 않습니다.
+
+## 푸시 전 점검
+
+```bash
+npm run check
+```
+
+`npm run check`는 `node scripts/privacy-check.js`를 먼저 돌리고, 통과하면 화면 점검(`tests/page/page-test.js`)을 돌립니다. 점검만 하려면 `node scripts/privacy-check.js [폴더]`.
+
+`privacy-check.js`가 하는 일:
+
+- git이 커밋에 넣을 수 있는 파일(추적 중인 파일과 `.gitignore`에 걸리지 않은 새 파일)을 모두 읽습니다. 이진 파일과 자기 자신은 건너뜁니다.
+- 다음을 찾습니다: 개인 키(PEM), AWS 접근 키, GitHub 토큰, OpenAI·Anthropic 키(`sk-…`), Google API 키, Slack 토큰, Tailscale 키, DDNS 호스트 이름(`synology.me`, `myqnapcloud.com`, `duckdns.org`, `iptime.org`, `ddns.net`), 사설 IP(`192.168.*`, `10.*`, `172.16~31.*`), Tailscale IP(`100.64~127.*`), 개인 이메일, Windows 사용자 경로(`<드라이브>:\Users\<이름>`).
+- 예외: AI 공동 작성자 주소(`noreply@anthropic.com`, `codex@openai.com`, `gemini@google.com`)와 `tests/` 안의 정해진 시험용 가짜 값.
+- 찾으면 `FAIL`과 함께 종류·파일·줄을 출력하고 종료 코드 1로 끝납니다. 없으면 `PASS`.
+
+이 점검은 정해진 무늬만 찾습니다. 사람 이름, 한글 경로의 사용자 폴더 이름, 프로젝트 이름 같은 것은 찾지 못합니다. 예를 들어 미리 넣는 프로젝트 목록(`src/projects/project-registry.js`)에는 작성자 PC의 경로가 들어 있는데, 위 사용자 경로 무늬에 걸리는지는 경로마다 다릅니다. 공개하기 전에는 사람이 한 번 더 봅니다.
+
+## 화면 문구와 실제가 다른 곳
+
+| 곳 | 화면 문구 | 실제 |
+|---|---|---|
+| 로그인 화면(해시 방식), 「🔑 접속」 패널(해시 방식) | 복구 코드도 잃으면 "Synology DSM Container Manager 터미널에서 `node /app/nas-deploy/vault-cli.js set-password`" | 파일은 `deploy/vault-cli.js`로 옮겨졌습니다. 컨테이너 안 경로는 `/app/deploy/vault-cli.js`, PC에서는 `node deploy/vault-cli.js set-password --state "<상태 폴더>"`입니다. 또 이 안내는 PC 서버에서도 NAS 컨테이너만 가리킵니다 |
+| 로그인 화면(비밀번호 파일 방식) | 비밀번호 칸 안내 "비밀번호 (MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt)" | "MCP 폴더"는 작성자의 프로그램 폴더 이름입니다. 실제로는 `<프로그램 폴더>\접속용 비밀번호\비밀번호.txt`(또는 `LIVE_VIEW_TOKEN_DIR`) |
+| 「서버 다시 시작」 거절 문구 | "시작 프로그램의 「통합대화창 자동실행.vbs」로 루프를 먼저 띄운 뒤…" | 이 파일은 작성자 PC에만 있고 저장소에 없습니다([operations.md](operations.md#루프가-없을-때)) |
+| 옛 README 6장 | 5회 실패 시 15분 잠금 | 15분 안에 10회 실패 시 15분 잠금 |
+| 옛 README 6장 | 금고 명령 `node nas-deploy/vault-cli.js` | `node deploy/vault-cli.js` |
+| 옛 README 6장 | 마스터 키는 "프로젝트/상태 폴더 바깥" | 상태 폴더 밖이지만, `npm start`에서는 프로그램 폴더 안(`handoff\agentchat-secrets\`)입니다 |
+
+## 관련 문서
+
+- [getting-started.md](getting-started.md) — 다른 기기에서 접속하기
+- [permissions.md](permissions.md) — 권한과 승인 카드, 같은 PC 턴의 API 접근
+- [backup.md](backup.md) — 백업 암호와 금고 키
+- [cluster.md](cluster.md) — 클러스터 토큰
+- [settings-env.md](settings-env.md) — `LIVE_VIEW_*`, `AGENTCHAT_*` 환경변수
+- [operations.md](operations.md) — 「서버 다시 시작」, 문제 해결
+- [environment.md](environment.md) — 작성자의 외부 접속 구성
+
+## 근거 코드
+
+- `src/server/live-view.js` — 접속 비밀번호 파일(`loadToken`, `currentToken`, `rotateToken`), 해시 방식(`HASH_AUTH`, `syncAuthHash`), `isLoopback`·`clientIp`·`isHttps`, 쿠키와 로그인 세션(`LOGIN_TTL`, `loginOk`, `authed`), 실패 잠금(`loginAllowed`, `loginFailed`), 로그인 화면(`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, `/api/meta`의 접속 정보, `sameOrigin`, 응답 헤더
+- `src/auth/login-auth.js` — scrypt 해시, 복구 코드
+- `src/auth/secret-vault.js` — 금고, 마스터 키 위치와 권한, 백업 설정의 비밀값
+- `deploy/vault-cli.js` — 금고 명령
+- `deploy/Dockerfile`, `deploy/docker-compose.yml` — 컨테이너 안 경로와 키 위치
+- `bin/option-a.js` — PC 실행기의 해시 방식 선택
+- `src/backup/backup-incremental.js` — 백업 폴더 구조
+- `web/chat.html` — 「🔑 접속」 패널, 「⎋ 로그아웃」
+- `.gitignore`, `scripts/privacy-check.js`

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자동 백업 · 암호 금고 · ACC Studio</title>
+<link rel="stylesheet" href="/chat-ui.css">
+<link rel="stylesheet" href="/versions/studio.css">
+<script src="/i18n.js"></script>
+<script src="/chat-ui.js"></script>
+<style>
+  details h3{margin:18px 0 4px;font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 14px}
+  label.check{color:var(--text)}
+</style>
+</head>
+<body>
+<header>
+  <a class="sm" href="/">← 대화창</a>
+  <strong>자동 백업 · 암호 금고</strong>
+  <label>테마 <select id="themeSel"><option value="">시스템 설정</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label>
+</header>
+<main style="max-width:880px;margin:0 auto">
+  <div id="status" role="status" aria-live="polite"></div>
+  <section>
+    <h2>자동 백업</h2>
+    <p class="meta">작업이 끝날 때마다 바뀐 부분만 백업합니다. 기본 위치는 이 PC의 폴더이고, NAS나 다른 디스크를 추가 위치로 더할 수 있습니다. 작업 기록 DB와 대화 기록(공유 기록, 대화 이름·설정, 작업 과정, 첨부)이 함께 들어갑니다. 이 PC에서 연 창(localhost)에서만 보고 바꿀 수 있습니다.</p>
+    <div class="actions"><button id="backupStatus" class="primary">백업 상태 새로 읽기</button><button id="vaultStatusBtn">암호 금고 상태</button><button id="backupRunNow">지금 즉시 백업+검증</button></div>
+    <pre id="healthResult"></pre>
+    <details>
+      <summary>설정 바꾸기 (비밀값은 AES-256-GCM 암호 금고에 보관)</summary>
+      <h3>이 PC</h3>
+      <label class="check"><input id="localOn" type="checkbox"> 이 PC의 폴더에 백업</label>
+      <label>폴더 (비워 두면 기본 위치)<input id="localDir" autocomplete="off"></label>
+      <h3>추가 위치 (선택)</h3>
+      <p class="meta">NAS 공유 폴더나 외장 디스크처럼 이 PC 밖의 위치입니다. 연결이 끊겨 있으면 다시 연결될 때까지 기다렸다가 이어서 백업합니다.</p>
+      <label class="check"><input id="extraOn" type="checkbox"> 추가 위치에도 백업</label>
+      <label>폴더 (Windows 연결 경로 또는 UNC)<input id="extraDir" placeholder="예: Z:\agentchat-backups 또는 \\NAS\share\backups" autocomplete="off"></label>
+      <label>NAS 로그인 계정 (선택)<input id="nasUser" placeholder="직접 로그인 필요 시만 입력" autocomplete="off"></label>
+      <label>NAS 로그인 암호 (선택 · 입력 시 암호 금고에 저장)<input id="nasLoginPass" type="password" placeholder="비워두면 기존 금고 암호 유지" autocomplete="new-password"></label>
+      <h3>보존 규칙</h3>
+      <div class="grid">
+        <label>최근 시점 개수<input id="keepRecent" type="number" min="1" max="1000" step="1"></label>
+        <label>하루 1개씩 남길 날 수<input id="keepDays" type="number" min="0" max="3650" step="1"></label>
+        <label>전체 백업 주기 (일, 0이면 안 함)<input id="fullEvery" type="number" min="0" max="365" step="1"></label>
+        <label>전체 백업 개수<input id="fullKeep" type="number" min="1" max="100" step="1"></label>
+      </div>
+      <h3>암호화</h3>
+      <label class="check"><input id="nasEncrypt" type="checkbox"> 백업 파일도 암호화 (내 PC·개인 NAS면 꺼두고 경로만 사용 가능)</label>
+      <label>백업 파일 암호 (8자 이상 · 입력 시 암호 금고에 저장, 평문 미저장)<input id="nasPass" type="password" placeholder="비워두면 기존 금고 암호 유지" autocomplete="new-password"></label>
+      <div class="actions"><button id="backupSaveCfg" class="primary">설정 저장</button><button id="backupDisable">자동 백업 끄기</button></div>
+    </details>
+  </section>
+</main>
+<script>
+'use strict';
+// The backup and vault part of the former studio page (closed: the agent workspace is for the models only). The server answers
+// these APIs only to a window opened on this PC (loopback), so a window opened through the outside address gets a plain explanation.
+// Locations: "이 PC" (on by default, an empty folder means the default next to the program's data) and an optional added location.
+const $ = k => document.getElementById(k);
+const show = v => { $('healthResult').textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2); };
+const msg = (v, failed) => { $('status').textContent = v; $('status').className = failed ? 'error' : ''; };
+const ONLY_HERE = T('이 설정은 이 PC에서 연 창(http://localhost:47831)에서만 보고 바꿀 수 있습니다. 지금 창은 외부 주소나 다른 기기로 열려 있습니다.');
+async function api(url, opts) {
+  const r = await fetch(url, { cache: 'no-store', ...opts });
+  let j = {}; try { j = await r.json(); } catch (e) { /* not json */ }
+  if (r.status === 403 && /이 PC|this PC/i.test(j.error || '')) throw Error(ONLY_HERE);
+  if (!r.ok) throw Error(j.error || (T('요청 실패 ({0}', r.status) + ')'));
+  return j;
+}
+const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: JSON.stringify(body) });
+let busy = false;
+async function run(fn) { if (busy) return; busy = true; msg(T('처리 중…')); try { await fn(); msg(''); } catch (e) { msg(e.message, true); } finally { busy = false; } }
+const size = n => !n ? '0B' : n >= 1073741824 ? (n / 1073741824).toFixed(1) + 'GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : n >= 1024 ? Math.round(n / 1024) + 'KB' : n + 'B';
+const when = t => t ? new Date(t).toLocaleString(I18N.locale, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : T('없음');
+const QUEUE = { pending: T('대기'), done: T('완료'), skip: T('해당 없음') };
+const NAMES = { local: T('이 PC'), extra: T('추가 위치') };
+
+function describe(st) {
+  const lines = [];
+  for (const d of st.destinations || []) {
+    if (!d.enabled && !d.directory) { lines.push(T('{0} · 꺼짐', d.label)); continue; }
+    const s = d.summary || {};
+    lines.push(d.label + (d.enabled ? '' : T(' (꺼짐)')) + ' · ' + d.directory + (d.isDefault ? T(' (기본 위치)') : '') + (d.fromEnv ? T(' (서버 설정)') : ''));
+    if (s.exists && (s.points || s.fulls || s.packs)) {
+      lines.push(T('  되돌릴 시점 {0}개 · 전체 백업 {1}개 · 조각 묶음 {2}개 · {3} · 마지막 시점 {4} · 마지막 전체 백업 {5}', s.points, s.fulls, s.packs, size(s.bytes), when(s.lastPoint), when(s.lastFull)));
+    } else if (d.enabled) {
+      lines.push('  ' + (s.exists || d.key === 'local' ? T('아직 백업한 시점이 없습니다.') : T('폴더가 열리지 않습니다. 연결되면 이어서 백업합니다.')));
+    }
+    if (s.legacy && s.legacy.count) lines.push(T('  이전 방식 백업 {0}개 · {1} (자동으로 지우지 않습니다)', s.legacy.count, size(s.legacy.bytes)));
+  }
+  const r = st.retention || {};
+  lines.push(T('보존: 최근 {0}개 + 하루 1개씩 {1}일 · 전체 백업 {2} · {3} · 금고키 {4}', r.recent, r.dailyDays, (r.fullEveryDays ? T('{0}일마다, {1}개', r.fullEveryDays, r.fullKeep) : T('안 함')), (st.encryptArchive ? T('암호화 아카이브(AGBK02)') : T('경로 전용 무결성 아카이브(AGBK03)')), (st.vaultKeyId || T('미생성'))));
+  if (!st.configured) lines.push(T('자동 백업이 꺼져 있습니다.'));
+  if (st.error) lines.push(T('문제: {0}', st.error));
+  const rows = (st.recent || []).slice(0, 8);
+  if (rows.length) lines.push(T('최근 작업:'));
+  for (const row of rows) {
+    lines.push('  ' + [row.run_id && row.run_id.slice(0, 8), row.git_head && row.git_head.slice(0, 12), T('이 PC {0}', (QUEUE[row.local_status] || row.local_status)),
+      T('추가 위치 {0}', (QUEUE[row.extra_status] || row.extra_status)), row.last_error].filter(Boolean).join(' · '));
+  }
+  return lines.join('\n');
+}
+
+async function loadBackupStatus() {
+  const st = await api('/api/work-versions/backup/status');
+  const local = (st.destinations || []).find(d => d.key === 'local') || {};
+  const extra = (st.destinations || []).find(d => d.key === 'extra') || {};
+  $('localOn').checked = !!local.enabled;
+  $('localDir').value = local.isDefault ? '' : (local.directory || '');
+  $('localDir').placeholder = T('기본: {0}', (local.defaultDirectory || st.defaultLocalDir || ''));
+  $('extraOn').checked = !!extra.enabled;
+  $('extraDir').value = extra.directory || '';
+  $('extraOn').disabled = $('extraDir').disabled = !!extra.fromEnv;
+  const r = st.retention || {};
+  $('keepRecent').value = r.recent; $('keepDays').value = r.dailyDays; $('fullEvery').value = r.fullEveryDays; $('fullKeep').value = r.fullKeep;
+  $('nasEncrypt').checked = !!st.encryptArchive;
+  $('nasUser').value = st.nasUsername || '';
+  $('nasPass').placeholder = st.hasPassphrase ? T('암호 금고에 보관됨 (바꿀 때만 입력)') : T('8자 이상 (백업 파일 암호화 시 입력)');
+  $('nasLoginPass').placeholder = st.hasNasPassword ? T('암호 금고에 보관됨 (바꿀 때만 입력)') : T('직접 로그인 필요 시만 입력');
+  show(describe(st));
+}
+
+function describeRun(res) {
+  const lines = [res.ok ? T('백업과 복원 검사를 마쳤습니다.') : T('일부 위치에서 실패했습니다.')];
+  const checks = new Map(((res.verified || {}).results || []).map(c => [c.key, c]));
+  for (const r of (res.created || {}).results || []) {
+    const c = checks.get(r.key);
+    lines.push(NAMES[r.key] + ' · ' + (r.ok ? T('시점 {0}, 새 조각 {1}개 ({2}', size(r.pointBytes), (r.newRows || 0), size(r.newBytes)) + ')' +
+      (c ? (c.ok ? T(', 복원 검사 통과') : T(', 복원 검사 실패: {0}', c.error)) : '') : T('실패: {0}', r.error)));
+  }
+  return lines.join('\n');
+}
+
+$('backupStatus').onclick = () => run(loadBackupStatus);
+$('vaultStatusBtn').onclick = () => run(async () => show(await api('/api/work-versions/vault/status')));
+$('backupRunNow').onclick = () => run(async () => {
+  const res = await post('/api/work-versions/backup/run-now', {});
+  await loadBackupStatus();
+  show(describeRun(res) + '\n\n' + $('healthResult').textContent);
+});
+$('backupSaveCfg').onclick = () => run(async () => {
+  const num = id => $(id).value === '' ? undefined : Number($(id).value);
+  const body = {
+    local: { enabled: $('localOn').checked, directory: $('localDir').value.trim() },
+    retention: { recent: num('keepRecent'), dailyDays: num('keepDays'), fullEveryDays: num('fullEvery'), fullKeep: num('fullKeep') },
+    encryptArchive: $('nasEncrypt').checked, nasUsername: $('nasUser').value.trim()
+  };
+  if (!$('extraDir').disabled) body.extra = { enabled: $('extraOn').checked && !!$('extraDir').value.trim(), directory: $('extraDir').value.trim() };
+  if ($('nasPass').value) body.backupPassphrase = $('nasPass').value;
+  if ($('nasLoginPass').value) body.nasPassword = $('nasLoginPass').value;
+  await post('/api/work-versions/backup/config', body);
+  $('nasPass').value = ''; $('nasLoginPass').value = '';
+  await loadBackupStatus();
+});
+$('backupDisable').onclick = () => {
+  if (!confirm(T('자동 백업을 끌까요?\n\n이 PC와 추가 위치 모두 백업을 멈춥니다. 이미 만든 백업은 지우지 않습니다.'))) return;
+  run(async () => { await post('/api/work-versions/backup/config', { local: { enabled: false }, extra: { enabled: false } }); await loadBackupStatus(); });
+};
+run(loadBackupStatus);
+</script>
+</body>
+</html>

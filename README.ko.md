@@ -1,0 +1,234 @@
+# ACC Studio — Agent Chat & Code
+
+**Agent Chat & Code Studio(ACC Studio)**는 Claude Code · Codex · Antigravity 세 CLI를 한 브라우저 창에서 쓰고, 턴마다 작업 기록을 남기는 셀프호스팅 프로그램입니다.
+
+[English](README.md) | **한국어**
+
+![대화창 전체: 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 사용량 패널](docs/images/chat-overview.png)
+
+> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트, 컴퓨터 이름 `DEMO-PC`). 그림 목록은 [docs/images/catalog.md](docs/images/catalog.md)에 있습니다.
+
+## 목차
+
+1. [무엇을 하는 프로그램인가](#무엇을-하는-프로그램인가)
+2. [작성자의 사용 환경](#작성자의-사용-환경)
+3. [빠른 시작](#빠른-시작)
+4. [문서 안내](#문서-안내)
+5. [화면 한눈에](#화면-한눈에)
+6. [알아둘 점](#알아둘-점)
+7. [저장소 구조](#저장소-구조)
+8. [문서와 그림 고치는 법](#문서와-그림-고치는-법)
+9. [기여자 (Contributors)](#기여자-contributors)
+10. [라이선스](#라이선스)
+
+## 무엇을 하는 프로그램인가
+
+Node 서버 하나가 이 PC에 설치된 CLI(`claude`, `codex`, `agy`)를 프로세스로 띄우고, 그 출력을 브라우저에 실시간으로 넘깁니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다([동작 원리](docs/ko/how-it-works.md)).
+
+- **세 CLI를 한 창에서 씁니다.** 입력줄에서 「Claude」, 「GPT (Codex)」, 「Antigravity」 중 하나를 골라 보냅니다. 「여러 모델」은 같은 글을 여러 모델에 한꺼번에 보냅니다. 한 대화 안에서 모델을 바꿔 이어 갈 수 있고, 이 창 밖에서 쓴 CLI 세션도 훅을 거치면 같은 목록에 나타납니다. 이 PC의 브라우저와 휴대폰 브라우저 모두에서 엽니다. → [기능 목록](docs/ko/features.md), [화면 안내](docs/ko/screens.md)
+- **진행 과정을 보고, 명령은 카드로 승인합니다.** 턴이 도는 동안 생각·찾기·읽기·명령·수정 단계가 카드에 한 줄씩 흐릅니다. 권한 「안전」에서 모델이 명령을 실행하려 하면 승인 카드가 뜨고, 「허용」·「이 작업에서 같은 도구 계속 허용」·「거부」 중 하나를 누릅니다. 10분 안에 답하지 않으면 거부됩니다. 권한은 안전·자동·읽기만·계획만 네 가지입니다. → [권한과 승인 카드](docs/ko/permissions.md)
+- **턴마다 작업 기록을 남깁니다.** 요청, 모델에 실제로 보낸 프롬프트, 도구 호출의 입력과 출력, 답, 파일의 전후 내용을 한 덩어리로 남깁니다. 「작업 기록」 화면(`/versions`)에서 파일 전후 차이를 보고, 지난 턴의 시작 전이나 완료 후 상태로 분기해 다시 작업합니다. git과 따로 돌아가며, git이 없어도 동작합니다. → [작업 기록](docs/ko/version-control.md)
+- **모델끼리 함께 일합니다.** 모델이 다른 대화를 읽고 메시지를 보내고, 다른 회사 모델에 일을 맡깁니다(위임). 사람이 켜는 협업으로 토론 모드, 자동 검토, 팀이 있고, 정한 시각에 지시를 돌리는 예약도 있습니다. → [기능 목록](docs/ko/features.md#4-모델끼리-함께-일하기), [모델이 쓰는 내부 도구](docs/ko/agent-tools.md)
+- **창에 관한 일을 말로 맡깁니다.** "Codex 기본 모델을 바꿔 줘"처럼 말하면 모델이 설정 도구로 창 설정을 바꿉니다. 지난 기록 찾기, 모델별 작업 분기도 맡길 수 있습니다. 권한에 따라 바로 되거나, 승인 카드가 뜨거나, 거절됩니다. → [에이전트에게 맡길 수 있는 일](docs/ko/agent-settings.md), [MCP 서버 구성](docs/ko/mcp.md)
+- **폴더를 프로젝트로 묶고, 끝난 턴을 자동으로 푸시합니다.** 폴더 여러 개를 한 프로젝트로 묶어 대화마다 정합니다. 작업 기록에 등록한 폴더는 턴이 끝나면 바뀐 파일을 커밋하고 GitHub에 푸시할 수 있습니다. → [프로젝트 등록과 자동 푸시](docs/ko/projects.md)
+- **자동으로 백업하고, 다른 기기에서도 접속합니다.** 아무 설정 없이 이 PC 폴더에 백업하고, NAS나 외장 디스크를 「추가 위치」로 더합니다. 다른 기기는 비밀번호로 로그인합니다. 다른 PC를 워커로 붙이는 클러스터도 있습니다. → [자동 백업과 복원](docs/ko/backup.md), [로그인·외부 접속·암호 금고](docs/ko/security.md), [다기기 클러스터](docs/ko/cluster.md)
+
+## 작성자의 사용 환경
+
+이 프로그램을 만든 사람이 날마다 쓰는 구성입니다. 문서의 측정값(백업 시간·크기 등)은 모두 이 환경 기준입니다. 자세한 것은 [docs/ko/environment.md](docs/ko/environment.md)에 있습니다.
+
+- **PC 한 대가 중심입니다.** Windows 11 Pro PC에서 서버와 Claude Code CLI, Codex CLI, Antigravity CLI가 모두 돕니다. 모델 턴은 전부 이 PC에서 실행됩니다.
+- **서버는 늘 켜져 있습니다.** Windows 로그인 때 시작 프로그램이 자동 실행 루프를 띄우고, 루프가 서버를 `47831` 포트에 `--lan --proxy`로 실행합니다. 서버가 끝나면 루프가 다시 띄웁니다. 이 루프 스크립트는 저장소에 없습니다([운영과 문제 해결](docs/ko/operations.md#서버를-늘-켜-두기)).
+- **NAS는 더한 것입니다.** Synology NAS의 공유 폴더를 PC에 드라이브 문자로 연결해 두고, 프로그램 실행 사본·대화 기록·자료 보관소·추가 백업을 둡니다. NAS의 역방향 프록시(HTTPS)가 집 밖의 접속을 PC 서버로 넘깁니다.
+- **API 키는 쓰지 않습니다.** 세 CLI는 구독 로그인만 쓰고, 자동 실행 루프가 API 키 환경변수를 지운 뒤 서버를 띄웁니다.
+
+| 무엇 | 어디 |
+|---|---|
+| 서버와 세 CLI의 실행 | PC |
+| 프로그램 실행 사본, 대화 기록 `handoff.jsonl`, 상태 파일, 접속 비밀번호 파일 | NAS 공유 폴더 (PC에 드라이브 문자로 연결) |
+| 작업 기록 DB(SQLite), 분기 저장소(jj·Dolt), 금고 마스터 키 | PC 로컬 디스크 (`%LOCALAPPDATA%\agentchat-vcs-local`) |
+| 자료 보관소, NAS 카탈로그 | NAS의 Docker 폴더 |
+| 자동 백업 | PC 기본 위치 + NAS 「추가 위치」 |
+| 집 밖 접속 | NAS 역방향 프록시(HTTPS) → PC 서버. 예비로 Tailscale |
+| 훅 설정 | 세 CLI의 사용자 설정 파일에 손으로 등록 |
+
+**NAS 없이 PC 한 대로도 씁니다. 이것이 기본입니다.** 저장소의 기본 실행(`npm start`)은 NAS 없이 모든 기록을 프로그램 폴더 안에 둡니다. 작성자 환경은 그 위에 NAS를 더한 형태입니다. 두 구성의 차이는 [environment.md](docs/ko/environment.md#nas-없이-pc-한-대만-쓰는-경우와-무엇이-다른지)에 표로 있습니다.
+
+**이 환경에서만 확인했습니다.** 확인하지 못한 것은 다음과 같습니다.
+
+- macOS와 Linux에서 서버를 돌려 본 적이 없습니다. 코드에 Windows 전용 경로 탐색과 기능이 있습니다(CLI 위치, 「다른 앱에서 열기」 등).
+- Safari와 Firefox에서 화면을 본 기록이 없습니다. 작성자는 PC 브라우저와 휴대폰 브라우저로 쓰며, 브라우저 종류별로 따로 확인하지는 않았습니다.
+- 해시 방식 로그인은 쓰지 않습니다. 비밀번호 파일 방식만 매일 씁니다.
+- Antigravity가 실행 중인 턴에 다른 모델의 질문을 받는 경로는 실제 턴으로 시험하지 않았습니다.
+- 다른 기기를 워커로 붙이는 구성(`npm run worker`)은 쓰지 않습니다.
+
+## 빠른 시작
+
+자세한 순서와 설명은 [설치와 초기 설정](docs/ko/getting-started.md)에 있습니다.
+
+### 1. 준비물
+
+- **Node.js 24와 npm.** 서버는 Node에 들어 있는 `node:sqlite`를 씁니다. 확인: `node --version`.
+- **모델 CLI 하나 이상.** 설치하고 구독 계정으로 로그인해 둡니다.
+
+| CLI | 버전 확인 | 로그인 상태 확인 |
+|---|---|---|
+| Claude Code CLI (`claude`) | `claude --version` | `claude auth status` |
+| Codex CLI (`codex`) | `codex --version` | `codex login status` |
+| Antigravity CLI (`agy`) | `agy --version` | `agy usage` (계정 한도가 나오는지) |
+
+- **선택 도구.** `git`, `jj`, `dolt`, `gh`, `python`, `tailscale`이 있으면 자동으로 찾아 씁니다. 없어도 대화는 됩니다.
+
+### 2. 설치
+
+```bash
+git clone https://github.com/timmy518/acc-studio.git
+cd acc-studio
+npm ci
+```
+
+`npm ci`는 순수 JavaScript 패키지 세 개(`acorn`, `mysql2`, `pg`)를 설치합니다. 네이티브 컴파일은 없습니다.
+
+### 3. 실행
+
+```bash
+npm start
+```
+
+- 포트를 주지 않으면 **47862**를 씁니다. 바꾸려면 `npm start -- 47831`처럼 숫자를 붙이거나 환경변수 `PORT`를 씁니다.
+- 실행 인수가 없으면 `127.0.0.1`에서만 듣습니다. 기록은 모두 `<프로그램 폴더>\handoff\` 아래에 생깁니다.
+- 같은 포트에 서버가 이미 돌고 있으면 새 서버는 종료 코드 3으로 끝납니다.
+
+### 4. 브라우저에서 열기
+
+`http://127.0.0.1:47862/`를 엽니다. 이 PC에서 연 창은 비밀번호를 묻지 않습니다.
+
+### 5. 첫 대화
+
+1. 입력줄 위에서 받는 모델(「Claude」, 「GPT (Codex)」, 「Antigravity」)을 고릅니다.
+2. 「권한」에서 「안전 · 명령은 물어봄」을 고릅니다. 처음에는 이것을 권합니다.
+3. 입력창 아래 📁 칸의 작업 폴더를 확인합니다. 칸이 보이지 않으면 「권한·폴더 ▾」를 눌러 펼칩니다.
+4. 요청을 쓰고 「보내기」를 누릅니다(Enter). 이때부터 그 CLI의 구독 한도를 씁니다.
+5. 승인 카드가 뜨면 명령과 작업 폴더를 확인하고 답합니다.
+6. 끝나면 「도구 ▾」 → 「작업 기록 · 턴별 변경 이력」(`/versions`)에서 그 턴을 엽니다.
+
+기존 세션과 섞지 않고 먼저 해 보려면 `npm run lab`을 씁니다. 예제 폴더(일부러 틀린 `sum.js`와 `test.js`)를 만들어 둡니다([격리 시험판](docs/ko/getting-started.md#격리-시험판으로-먼저-해-보기)).
+
+### 처음 쓰는 사람이 꼭 손봐야 하는 것
+
+코드에 작성자 환경에 맞춘 값이 몇 군데 남아 있습니다. 자세한 것은 [getting-started.md](docs/ko/getting-started.md#처음-쓰는-사람이-직접-손봐야-하는-것)에 있습니다.
+
+- **처음 열 때의 작업 폴더.** 코드의 기본값이 작성자의 바탕 화면 폴더(`%USERPROFILE%\Desktop\클로드 프로젝트`)입니다. 이 폴더가 없으면 첫 요청이 「폴더가 없습니다: …」로 거절됩니다. ⚙ → 「창을 처음 열었을 때」 → 「작업 폴더」에 쓰려는 폴더를 넣거나, 서버를 띄울 때 `AGENTS_DEFAULT_CWD`를 줍니다.
+- **미리 들어 있는 작성자의 프로젝트 목록.** 서버는 처음 시작할 때 한 번 작성자의 프로젝트 묶음 5개를 등록부에 넣습니다. 「도구 ▾」 → 「🗂 프로젝트」에서 폴더를 모두 「빼기」한 뒤 「삭제」합니다.
+- **훅 등록.** 대화 화면은 공유 기록(`handoff.jsonl`)에서만 기록을 읽고, 그 기록을 적는 것은 각 CLI에 등록한 훅입니다. 서버는 훅을 자동으로 등록하지 않습니다. 훅이 없으면 끝난 턴이 대화 화면에 남지 않습니다. Claude는 `%USERPROFILE%\.claude\settings.json`, Codex는 `%USERPROFILE%\.codex\hooks.json`, Antigravity는 `%USERPROFILE%\.gemini\config\hooks.json`에 등록합니다([훅 등록하기](docs/ko/getting-started.md#훅-등록하기-공유-기록)).
+- **API 키 환경변수.** `npm start`는 환경변수를 그대로 CLI에 넘깁니다. `ANTHROPIC_API_KEY` 같은 키가 있으면 CLI가 구독 대신 키로 과금할 수 있으니 지워 둡니다([과금 주의](docs/ko/operations.md#과금-주의)).
+- **작업 기록 대상 폴더.** `npm start`는 "등록한 폴더만 기록"으로 켜집니다. 프로젝트로 등록한 폴더, `work-context.json`이 있는 폴더, 프로젝트 영역 바로 아래 폴더만 기록됩니다([프로젝트 등록](docs/ko/projects.md)).
+
+### 실행 방식 네 가지
+
+| 명령 | 기본 주소 | 데이터 위치 | 쓰는 경우 |
+|---|---|---|---|
+| `npm start` | `127.0.0.1:47862` | `<프로그램 폴더>\handoff\` | 기본. PC 한 대에서 쓸 때 |
+| `npm run start:pc` | `0.0.0.0:47862` (항상 `--lan --proxy`) | `%LOCALAPPDATA%\agentchat-vcs-local\` | 데이터를 프로그램 폴더 밖에 두고 NAS를 붙일 때 |
+| `npm run lab` | `127.0.0.1:47862` (고정) | `<프로그램 폴더>\lab-data\` | 처음 시험할 때 |
+| `npm run worker` | 서버 없음 | `%LOCALAPPDATA%\agentchat-worker\` | NAS 조정 서버에 이 PC를 워커로 붙일 때 |
+
+다른 기기에서 접속하려면 같은 네트워크는 `npm start -- 47862 --lan`, 밖에서는 VPN(`--lan`)이나 역방향 프록시·터널(`--lan --proxy`)을 씁니다. `--proxy`는 앞에 프록시가 있을 때만 켭니다([security.md](docs/ko/security.md)).
+
+## 문서 안내
+
+상세 문서는 [docs/ko/](docs/ko/README.md)에 있습니다. 처음이라면 사용 환경 → 설치와 초기 설정 → 화면 안내 → 기능 목록 순서로 읽기를 권합니다.
+
+| 묶음 | 알고 싶은 것 | 읽을 문서 |
+|---|---|---|
+| 시작하기 | 작성자가 실제로 쓰는 구성, 무엇이 어디에 있는지, 확인하지 못한 것 | [environment.md](docs/ko/environment.md) 작성자의 실제 사용 환경 |
+| | 준비물, 설치, 첫 실행, 훅 등록, 실행 방식 네 가지, 업데이트와 삭제 | [getting-started.md](docs/ko/getting-started.md) 설치와 초기 설정 |
+| | 요청 하나가 답과 기록이 되기까지의 순서, 파일이 남는 곳, 주소 목록 | [how-it-works.md](docs/ko/how-it-works.md) 동작 원리 |
+| 화면과 기능 | 화면마다 어디에 무엇이 있는지 (그림과 번호) | [screens.md](docs/ko/screens.md) 화면 안내 |
+| | 대화창에서 쓸 수 있는 기능 전부와 사용법 | [features.md](docs/ko/features.md) 기능 목록과 사용법 |
+| | 권한 네 가지가 모델마다 하는 일, 승인 카드, 보안상 한계 | [permissions.md](docs/ko/permissions.md) 권한과 승인 카드 |
+| 작업 기록(버전관리) | 무엇이 언제 기록되는지, `/versions` 보는 법, 지난 시점에서 다시 작업하기 | [version-control.md](docs/ko/version-control.md) 작업 기록 |
+| | 폴더 묶음 프로젝트, 작업 기록 등록 폴더, GitHub 자동 푸시의 조건 | [projects.md](docs/ko/projects.md) 프로젝트 등록과 자동 푸시 |
+| | 백업 위치, 담기는 것, 보존 규칙, 암호화, 명령으로 복원하기 | [backup.md](docs/ko/backup.md) 자동 백업과 복원 |
+| 에이전트 | 모델이 부르는 도구 하나하나의 인수, 제공 조건, 권한별 차이 | [agent-tools.md](docs/ko/agent-tools.md) 모델이 쓰는 내부 도구 |
+| | MCP 서버 세 개와 턴마다 붙는 방식, 내 MCP 서버를 더하는 법 | [mcp.md](docs/ko/mcp.md) MCP 서버 구성 |
+| | 설정 맡기기, 다른 대화·다른 모델 다루기, 기록 찾기를 말로 시키는 법 | [agent-settings.md](docs/ko/agent-settings.md) 에이전트에게 맡길 수 있는 일 |
+| 설정 | 화면에서 바꾸는 설정 전부: 기본값, 고를 수 있는 값, 적용 시점 | [settings.md](docs/ko/settings.md) 설정 전체 목록 |
+| | 실행 명령과 인수, 환경변수 전부, 설정 파일과 상태 파일의 위치 | [settings-env.md](docs/ko/settings-env.md) 환경변수·실행 인수·설정 파일 |
+| 운영·보안 | 로그인과 실패 잠금, `--lan`·`--proxy`, 암호 금고, 커밋하면 안 되는 파일 | [security.md](docs/ko/security.md) 로그인·외부 접속·암호 금고 |
+| | 다른 PC를 워커로 붙이기, NAS Docker 구성, Git Smart HTTP·WebDAV | [cluster.md](docs/ko/cluster.md) 다기기 클러스터와 NAS Docker |
+| | 서버 상시 실행, 「서버 다시 시작」, 과금 주의, 로그, 문제 해결, 시험 | [operations.md](docs/ko/operations.md) 운영과 문제 해결 |
+
+## 화면 한눈에
+
+| 화면 | 주소 | 하는 일 | 다른 기기에서 |
+|---|---|---|---|
+| 대화창 | `/` | 세 모델에 요청을 보내고 답·진행 과정·승인 카드를 봄 | 비밀번호로 로그인한 뒤 열림(30일 유지) |
+| 로그인 화면 | `/login` | 다른 기기가 처음 들어올 때 비밀번호를 넣음 | 로그인하지 않은 기기가 `/`를 열면 이리로 감 |
+| 작업 기록 | `/versions` | 대화별 통합 기록, 프로젝트별 타임라인, 파일 전후 차이, 분기 | 열림. `WORK_ALLOW_REMOTE=0`이면 이 PC에서만 |
+| 다기기 클러스터 | `/cluster` | 워커 상태, 설치된 도구, 프로젝트 등록 | 작업 기록과 같음 |
+| 자동 백업 | `/backup` | 백업 상태, 즉시 백업, 위치·보존 설정 | 화면은 열리지만 상태 읽기와 설정은 이 PC에서만 |
+
+예전 사람용 작업공간 화면(`/versions/studio`)은 닫혀 있어 404를 돌려줍니다(`WORK_STUDIO_UI=1`이면 열림). 화면마다 자세한 그림은 [화면 안내](docs/ko/screens.md)에 있습니다.
+
+**작업 기록 · 대화별 통합 기록.** 대화를 고르면 턴 카드가 새 것부터 나옵니다.
+
+![작업 기록 화면의 대화별 통합 기록](docs/images/versions-overview.png)
+
+**수행 단계.** 도구 호출마다 넘긴 입력과 돌려받은 결과가 나옵니다.
+
+![작업 기록 턴 카드의 수행 단계](docs/images/versions-steps.png)
+
+**코드 전후 비교.** 바뀐 파일 목록과 파일별 차이, 「시작 전 분기」·「종료 후 분기」 단추가 나옵니다.
+
+![작업 기록 턴 카드의 변경 Diff](docs/images/versions-diff.png)
+
+## 알아둘 점
+
+- **각 CLI의 구독 로그인을 그대로 씁니다.** 이 프로그램은 모델을 CLI로만 부르고 API 키를 넣지 않습니다. 다만 과금은 사용자가 확인해야 합니다([과금 주의](docs/ko/operations.md#과금-주의)).
+  - `npm start`는 API 키 환경변수를 지우지 않습니다. `npm run start:pc`와 `npm run lab`만 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`를 지웁니다.
+  - Antigravity 설정에 「AI 크레딧 사용(Use AI Credits)」이 켜져 있으면 서버는 Antigravity 턴을 실행하지 않습니다. `AGY_ALLOW_CREDITS=1`로 이 차단을 풉니다.
+  - 각 CLI 자체의 설정(Claude의 추가 사용량, Codex 크레딧 등)은 바꾸지 않습니다. 사용량 패널에 표시만 합니다.
+  - 「옵션 ▾」의 「울트라코드」는 Claude가 여러 에이전트를 돌려 한도를 많이 씁니다. ⚙의 「이름 없는 새 대화에 제목 붙이기」는 대화당 Haiku를 한 번 부릅니다.
+- **검증된 환경은 Windows 11 PC 한 대입니다.** macOS·Linux, Safari·Firefox는 확인하지 못했습니다([작성자의 사용 환경](#작성자의-사용-환경)).
+- **화면 글자는 한국어와 영어 중에 고릅니다.** ⚙ 설정 맨 위의 「🌐 화면 언어」에서 바꿉니다. 「자동」은 서버가 도는 컴퓨터의 언어(또는 `AGENTCHAT_LANG`)를 따릅니다. 화면, 로그인 화면, 서버 안내 문구가 바뀌고 음성 입력도 고른 언어를 따릅니다. 창이 모델에게 보내는 지시문은 한국어 그대로이고, 대화 내용은 번역하지 않습니다. 문서의 그림은 한국어 화면입니다.
+
+## 저장소 구조
+
+| 폴더 | 내용 |
+|---|---|
+| `bin/` | 실행 명령: `server.js`(`npm start`), `option-a.js`(`start:pc`), `lab.js`(`lab`), `worker.js`(`worker`), `backup.js`(`backup`), `ops-health.js`(저장소 정리), `gateway.js`(시험용 게이트웨이) |
+| `hooks/` | CLI 훅 `handoff.js`·`handoff-agy.js`·`handoff-project.js`와 MCP 서버 `agentchat-mcp.js`·`approval-mcp.js`·`claude-mcp.js` |
+| `src/server/` | 메인 서버 `live-view.js`, Codex app-server 실행기, 모델 간 메시지, 설정 도구, 작업 과정 저장 |
+| `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
+| `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |
+| `src/backup/` | 자동 백업, 시점·전체 백업, 대화 기록 백업, 복원 |
+| `src/projects/` | 프로젝트 등록부, 지난 기록 정정 |
+| `src/cluster/` | 조정 서버와 워커 |
+| `src/auth/` | 해시 방식 로그인, 암호 금고 |
+| `web/` | 화면: `chat.html`(대화창), `versions.html`, `backup.html`, `cluster.html`, 코드 비교, 닫아 둔 `studio.html` |
+| `deploy/` | NAS Docker(`Dockerfile`, `docker-compose.yml`, `start-nas.js`), 금고 명령 `vault-cli.js`, NAS 설치 가이드 |
+| `scripts/` | 개인정보 점검 `privacy-check.js`, 문서 그림 찍기 `docs-shots/` |
+| `docs/` | 상세 문서 `ko/`, 그림 `images/`, 심화 설계 문서, README 대기 목록 |
+| `tests/` | 단위·통합 시험과 가짜 CLI로 도는 서버 시험 |
+
+## 문서와 그림 고치는 법
+
+- **그림 다시 찍기.** `node scripts/docs-shots/capture.js`가 시연용 서버를 띄워 `docs/images/`의 그림과 [catalog.md](docs/images/catalog.md)를 함께 다시 만듭니다. 실제 모델을 부르지 않고 실제 기록도 읽지 않습니다. 전제와 옵션은 [scripts/docs-shots/README.md](scripts/docs-shots/README.md)에 있습니다.
+- **심화 설계 문서.** [docs/work-versions.md](docs/work-versions.md)(작업 버전 시험판), [docs/context-versions.md](docs/context-versions.md)(턴 컨텍스트), [docs/records-by-conversation.md](docs/records-by-conversation.md)(대화 단위 작업 기록).
+- **시험과 푸시 전 점검.** `npm test`(핵심 시험, 모델 호출 없음)와 `npm run check`(개인정보 점검 + 화면 구문 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다.
+- **README에 아직 넣지 않은 것.** [docs/readme-backlog.md](docs/readme-backlog.md)에 모읍니다.
+
+## 기여자 (Contributors)
+
+이 프로젝트는 기획·검증·운영을 맡은 저장소 소유자(`@timmy518`)와 세 가지 AI 코딩 에이전트가 실제 협업을 통해 함께 작성했습니다. 자동 푸시와 수동 커밋 모두 작업에 참여한 에이전트를 `Co-authored-by` 트레일러로 정직하게 기록합니다.
+
+- **Claude Code (`@claude`, Anthropic)** — ACC Studio 코어, MCP 도구·권한 브리지, 세션/테스트 기반 (`Co-authored-by: Claude <noreply@anthropic.com>`)
+- **[OpenAI Codex (@codex)](https://github.com/codex)** — 작업 버전 스튜디오 코어, 대화 라우팅·복원 안정화, 백업 무결성, 공개 문서·스크린샷. 공동 작업 커밋은 커밋 상세의 작성자 목록에서 확인할 수 있습니다.
+- **Gemini (Google Antigravity)** — `jj`/Dolt/FTS5/클러스터/NAS 배포, Git 무의존 자체 VCS, 내장 순수 JS Diff 엔진, 기본 활성화 및 구조 정리 (`Co-authored-by: Gemini <gemini@google.com>`)
+
+공개 전 이력(2026-12-07~09, 커밋 82개)은 이 저장소의 첫 커밋 하나로 합쳤고, 그 커밋에 세 에이전트를 공동 작성자로 적었습니다. 전체 이력은 비공개 개발 저장소에 남아 있습니다. 2026-11-04 첫 문제 정의부터 첫 공개판까지 어떻게 발전했는지는 [개발 연혁](docs/ko/history.md)에 정리했습니다.
+
+## 라이선스
+
+ACC Studio는 [Apache License 2.0](LICENSE)을 따릅니다. 저작권은 손명기(`@timmy518`)에게 있습니다([NOTICE](NOTICE)).

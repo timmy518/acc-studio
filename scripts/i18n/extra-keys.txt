@@ -1,0 +1,12 @@
+# Korean text the pages show that is not in their source: titles put in by src/server/chat-page.js and run status values the server sends (shown through T)
+ACC Studio · 작업 버전 시험판
+ACC Studio · 시험판
+실행 중
+성공
+실패·중단
+종료 기록 없음
+대기 중
+이 창의 Claude 턴
+claude /usage (모델 호출 없음)
+Codex 세션 파일
+agy /usage (남은 비율을 사용률로 환산)

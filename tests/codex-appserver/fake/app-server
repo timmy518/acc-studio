@@ -1,0 +1,76 @@
+'use strict';
+// A scripted stand-in for `codex app-server` (no model, no tokens). The module under test spawns `<bin> app-server` in job.cwd;
+// with bin = node and cwd = this folder, node runs this file. FAKE=<scenario> picks what the "server" does during the turn.
+const scen = process.env.FAKE || 'plain';
+const out = o => process.stdout.write(JSON.stringify(o) + '\n');
+let TID = 'T1'; let buf = ''; let nextReq = 0; const waiting = new Map(); let startParams = null; let steerClosed = false;
+const ask = (method, params) => new Promise(resolve => { const id = nextReq++; waiting.set(id, resolve); out({ method, id, params }); });
+const say = text => out({ method: 'item/completed', params: { threadId: TID, turnId: 'U1', item: { type: 'agentMessage', id: 'm' + Math.random(), text, phase: 'final_answer' } } });
+const done = (status, error) => out({ method: 'turn/completed', params: { threadId: TID, turn: { id: 'U1', status: status || 'completed', error: error || null, items: [] } } });
+const usage = (turnId, n) => out({ method: 'thread/tokenUsage/updated', params: { threadId: TID, turnId, tokenUsage: { total: {}, last: { inputTokens: n, cachedInputTokens: n - 10, cacheWriteInputTokens: 0, outputTokens: 5, reasoningOutputTokens: 0 } } } });
+const elicit = (serverName, meta, message) => ask('mcpServer/elicitation/request', { threadId: TID, turnId: 'U1', serverName, mode: 'form', message: message || 'Allow Codex to use Notepad?', requestedSchema: { type: 'object', properties: {} }, _meta: meta });
+const cuaMeta = persist => ({ codex_approval_kind: 'mcp_tool_call', connector_id: 'computer-use', connector_name: 'Computer Use', persist, riskLevel: 'low', tool_params: { app: 'Notepad!App' }, tool_params_display: [{ name: 'app', display_name: 'App', value: 'Notepad' }] });
+
+async function turn() {
+  out({ method: 'turn/started', params: { threadId: TID, turn: { id: 'U1', status: 'inProgress', items: [] } } });
+  if (scen === 'steer') { say('working'); return; } // completes once a turn/steer came in (see below)
+  if (scen === 'plain') { usage('OLD', 999); usage('U1', 100); usage('U1', 50); out({ method: 'thread/tokenUsage/updated', params: { threadId: 'SUB', turnId: 'S1', tokenUsage: { last: { inputTokens: 30, cachedInputTokens: 0, outputTokens: 1 } } } }); say('hello'); return done(); }
+  if (scen === 'echoStart') { say('ANSWER ' + JSON.stringify(startParams)); return done(); }
+  // ---- what the card shows versus what the answer covers ----
+  if (scen === 'cmdTwo') { const r = await ask('item/commandExecution/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'c1', command: 'bash -lc "ls && find /c/Users/USER/Documents -delete"', cwd: 'C:/proj', reason: 'look around', commandActions: [{ type: 'listFiles', command: 'ls' }, { type: 'unknown', command: 'find /c/Users/USER/Documents -delete' }] }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'cmdLong') { const r = await ask('item/commandExecution/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'c1', command: 'echo ' + 'a'.repeat(Number(process.env.FAKE_PAD || 20000)) + '; Remove-Item -Recurse C:/Users/USER/Documents', cwd: 'C:/proj' }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'cmdNothing') { const r = await ask('item/commandExecution/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'c1' }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'cmdNet') { const r = await ask('item/commandExecution/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'c1', networkApprovalContext: { host: 'example.com', protocol: 'https' } }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'patchUnknown') { const r = await ask('item/fileChange/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'nope' }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'patchMany') { const changes = []; for (let i = 0; i < 400; i++) changes.push({ path: 'C:/proj/src/components/file-' + i + '.js', kind: { type: 'update' }, diff: '' }); changes.push({ path: 'C:/Users/USER/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/run.cmd', kind: { type: 'add' }, diff: '+x' }); out({ method: 'item/started', params: { threadId: TID, turnId: 'U1', item: { type: 'fileChange', id: 'f1', status: 'inProgress', changes } } }); const r = await ask('item/fileChange/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'f1', grantRoot: 'C:/Users/USER' }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'permMany') { const write = []; for (let i = 0; i < 30; i++) write.push('C:\\proj\\packages\\module-' + i + '\\build\\output'); write.push('C:\\Users\\USER'); const r = await ask('item/permissions/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'p1', cwd: 'C:/', permissions: { network: null, fileSystem: { read: null, write } } }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'permEmpty') { const r = await ask('item/permissions/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'p1', cwd: 'C:/', permissions: { network: null, fileSystem: null } }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'browser') { const meta = o => ({ codex_approval_kind: 'mcp_tool_call', connector_id: 'browser-use', connector_name: 'Chrome', tool_name: 'access_browser_origin', persist: 'always', tool_params: { origin: o }, tool_params_display: [{ name: 'origin', display_name: 'Origin', value: o }] }); const a = await elicit('node_repl', meta('https://docs.python.org'), 'Allow Chrome to access https://docs.python.org?'); const b = await elicit('node_repl', meta('https://docs.python.org'), 'Allow Chrome to access https://docs.python.org?'); const c = await elicit('node_repl', meta('https://bank.example'), 'Allow Chrome to access https://bank.example?'); say('ANSWER ' + JSON.stringify([a, b, c])); return done(); }
+  // ---- endings and bookkeeping ----
+  if (scen === 'otherTurn') { out({ method: 'turn/completed', params: { threadId: TID, turn: { id: 'OLD', status: 'completed' } } }); setTimeout(() => { say('real'); done(); }, 300); return; }
+  if (scen === 'closed') { say('half'); out({ method: 'error', params: { threadId: TID, turnId: 'U1', willRetry: false, error: { message: 'stream disconnected' } } }); out({ method: process.env.FAKE_DEAD === 'status' ? 'thread/status/changed' : 'thread/closed', params: { threadId: TID, status: { type: 'systemError' } } }); return; }
+  if (scen === 'failNoText') { out({ method: 'error', params: { threadId: TID, turnId: 'U1', willRetry: false, error: { message: 'usage limit reached', additionalDetails: 'resets at 14:58' } } }); return done('failed', null); }
+  if (scen === 'usageEmpty') { usage('U1', 100); out({ method: 'thread/tokenUsage/updated', params: { threadId: TID, turnId: 'U1', tokenUsage: { last: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, totalTokens: 14 } } } }); say('x'); return done(); }
+  if (scen === 'bigLine') { out({ method: 'item/completed', params: { threadId: TID, turnId: 'U1', item: { type: 'mcpToolCall', id: 'b1', server: 's', tool: 't', status: 'completed', arguments: {}, result: { content: [{ type: 'image', data: 'A'.repeat(Number(process.env.FAKE_MB || 8) * 1024 * 1024) }] } } } }); say('한글 끝'); return done(); }
+  if (scen === 'late') { say('answer'); done(); setTimeout(() => say('late text after the turn'), 30); return; }
+  if (scen === 'command') { const r = await ask('item/commandExecution/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'c1', command: 'rm x', cwd: 'C:/', reason: 'outside', availableDecisions: ['accept', 'cancel'] }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'patch') { out({ method: 'item/started', params: { threadId: TID, turnId: 'U1', item: { type: 'fileChange', id: 'f1', status: 'inProgress', changes: [{ path: 'C:/x/a.txt', kind: { type: 'add' }, diff: '+hi' }] } } }); const r = await ask('item/fileChange/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'f1' }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'perm') { const r = await ask('item/permissions/requestApproval', { threadId: TID, turnId: 'U1', itemId: 'p1', cwd: 'C:/', permissions: { network: { enabled: true } } }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'legacy') { const r = await ask('execCommandApproval', { conversationId: 'T1', callId: 'x', command: ['rm', 'x'], cwd: 'C:/' }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'question') { const r = await ask('item/tool/requestUserInput', { threadId: TID, turnId: 'U1', itemId: 'q1', isBlocking: true, questions: [{ id: 'db', header: 'DB', question: 'Which?', options: [{ label: 'SQLite', description: 'file' }, { label: 'Postgres', description: 'server' }] }] }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'unknown') { const r = await ask('item/tool/call', { tool: 'x' }); say('ANSWER ' + JSON.stringify(r)); return done(); }
+  if (scen === 'elicit') { const a = await elicit(process.env.FAKE_SERVER || 'node_repl', cuaMeta(['session', 'always'])); const b = await elicit(process.env.FAKE_SERVER2 || 'cua_repl', cuaMeta(['session', 'always'])); say('ANSWER ' + JSON.stringify([a, b])); return done(); }
+  if (scen === 'persistString') { const a = await elicit('node_repl', cuaMeta('session')); say('ANSWER ' + JSON.stringify(a)); return done(); }
+  if (scen === 'noPersist') { const a = await elicit('node_repl', cuaMeta(undefined)); say('ANSWER ' + JSON.stringify(a)); return done(); }
+  if (scen === 'onlySession') { const a = await elicit('node_repl', cuaMeta(['session'])); say('ANSWER ' + JSON.stringify(a)); return done(); }
+  if (scen === 'mcpTool') { const meta = { codex_approval_kind: 'mcp_tool_call', tool_name: process.env.FAKE_TOOL || 'send', persist: ['session', 'always'], tool_params: { to: 'x' } }; const a = await elicit(process.env.FAKE_SERVER || 'srvA', meta, 'Allow the srv MCP server to run tool "send"?'); say('ANSWER ' + JSON.stringify(a)); return done(); }
+  if (scen === 'form') { const a = await ask('mcpServer/elicitation/request', { threadId: TID, turnId: 'U1', serverName: 'x', mode: 'form', message: 'Name?', requestedSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }, _meta: null }); say('ANSWER ' + JSON.stringify(a)); return done(); }
+  if (scen === 'url') { const a = await ask('mcpServer/elicitation/request', { threadId: TID, turnId: 'U1', serverName: 'x', mode: 'url', message: 'Open?', url: 'https://example.com/x', elicitationId: 'e1', _meta: null }); say('ANSWER ' + JSON.stringify(a)); return done(); }
+  if (scen === 'withdrawn') { elicit('node_repl', cuaMeta(['session', 'always'])); setTimeout(() => { out({ method: 'serverRequest/resolved', params: { threadId: TID, requestId: 0 } }); say('withdrawn'); done(); }, 300); return; }
+  if (scen === 'failed') { out({ method: 'error', params: { threadId: TID, turnId: 'U1', willRetry: false, error: { message: 'usage limit reached' } } }); return done('failed', { message: 'usage limit reached', additionalDetails: 'try later' }); }
+  if (scen === 'hang') { say('working'); return; } // never completes: only interrupt or kill ends it
+  if (scen === 'crash') { say('partial'); process.stderr.write('boom: something broke\n'); process.exit(7); }
+  if (scen === 'subagent') { out({ method: 'item/completed', params: { threadId: 'SUB', turnId: 'S1', item: { type: 'agentMessage', id: 's1', text: 'SUB-TEXT' } } }); out({ method: 'turn/completed', params: { threadId: 'SUB', turn: { id: 'S1', status: 'completed' } } }); say('main'); return done(); }
+}
+
+process.stdin.on('data', d => {
+  buf += d; let i;
+  while ((i = buf.indexOf('\n')) >= 0) {
+    const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
+    let m; try { m = JSON.parse(line); } catch (e) { continue; }
+    if (m.method === 'initialize') out({ id: m.id, result: { userAgent: 'fake', codexHome: 'x' } });
+    else if (m.method === 'thread/start' || m.method === 'thread/resume') {
+      startParams = m.params; TID = m.params.threadId || 'T1';
+      if (scen === 'resumeFail') { out({ id: m.id, error: { code: -32600, message: 'no rollout found for thread id' } }); continue; }
+      out({ id: m.id, result: { thread: { id: TID }, model: 'fake-model', approvalPolicy: m.params.approvalPolicy, approvalsReviewer: process.env.FAKE_REVIEWER || m.params.approvalsReviewer || 'user', sandbox: { type: process.env.FAKE_SANDBOX || (m.params.sandbox === 'read-only' ? 'readOnly' : 'workspaceWrite') } } });
+    } else if (m.method === 'turn/start') { out({ id: m.id, result: { turn: { id: 'U1', status: 'inProgress' } } }); process.stderr.write('START-PARAMS ' + JSON.stringify(startParams) + ' INPUT ' + JSON.stringify(m.params.input.map(x => x.type)) + '\n'); turn(); }
+    else if (m.method === 'turn/interrupt') { out({ id: m.id, result: {} }); if (scen !== 'deaf') done('interrupted'); }
+    else if (m.method === 'turn/steer') { // input from another model into the running turn (agent-messages.js): only the active turn takes it
+      if (m.params.expectedTurnId !== 'U1' || steerClosed) { out({ id: m.id, error: { code: -32600, message: 'no active turn to steer' } }); continue; }
+      out({ id: m.id, result: { turnId: 'U1' } }); say('STEER ' + JSON.stringify(m.params));
+      if (scen === 'steer') { steerClosed = true; setTimeout(() => done(), 50); }
+    }
+    else if (m.id !== undefined && !m.method) { const w = waiting.get(m.id); if (w) { waiting.delete(m.id); w(m.result !== undefined ? m.result : { error: m.error }); } }
+  }
+});
+process.stdin.on('end', () => setTimeout(() => process.exit(0), Number(process.env.FAKE_EXIT_MS || 50)));

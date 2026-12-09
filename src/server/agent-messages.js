@@ -1,0 +1,200 @@
+'use strict';
+// Messages between models while they work (live-view.js /api/agent/send · reply · msg_wait · hook_inbox; agentchat-mcp.js
+// send_to_conversation and reply).
+// A question to a model whose turn is running goes INTO that turn instead of starting a new one: Claude through its session inbox
+// (claude-inbox.js), Codex through app-server turn/steer, Antigravity through its PreInvocation hook, which asks for waiting messages
+// before every model call. The receiver answers with the reply tool, and the answer goes back to the asker's waiting tool call, or
+// into the asker's running turn the same way when nothing waits for it.
+// Order per receiver: questions are handed over one at a time (the next one after the current one is answered, given up or the
+// receiver's turn ends); answers, delegate results and notices ask for nothing and go out at once, in arrival order. Deliveries to
+// one receiver never overlap (one promise chain per receiver).
+
+const OPEN = new Set(['delivering', 'pickup', 'delivered']);   // a question in these states waits for its answer
+const SETTLED = new Set(['answered', 'expired', 'failed', 'undeliverable', 'done']);
+
+function createMessenger(deps) {
+  const now = deps.now || (() => Date.now());
+  const answerTimeoutMs = deps.answerTimeoutMs || 20 * 60 * 1000;
+  const msgs = new Map();         // id -> message
+  const byReceiver = new Map();   // receiver job id -> message ids in arrival order
+  const waits = new Map();        // question id -> Set(fn): asker tool calls waiting for the answer
+  const inboxWaits = new Map();   // job id -> Set(fn): that job is waiting; a question to it ends the wait (no deadlock)
+  const chains = new Map();       // receiver job id -> promise of its last delivery
+  let seq = 0;
+
+  const iso = () => new Date(now()).toISOString();
+  const note = (m, ev, extra) => { try { if (deps.note) deps.note(m, ev, extra); } catch (e) { /* display only */ } };
+  const listOf = id => { let l = byReceiver.get(id); if (!l) byReceiver.set(id, l = []); return l; };
+
+  function format(m) {
+    const t = m.text.trim();
+    if (m.kind === 'question') return `[질문 #${m.id} · ${m.from.label}] ${t}\n(사용자가 아니라 다른 모델이 보낸 질문이다. 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply 도구(id=${m.id})로 짧게 답한 뒤 하던 일을 이어서 하라. 답에 필요한 확인만 하고 새 작업은 시작하지 마라. 시간이 드는 부탁이면 언제 할 수 있는지만 답하라.)`;
+    if (m.kind === 'answer') return `[답 #${m.replyTo} · ${m.from.label}] ${t}\n(네가 보낸 질문 #${m.replyTo}의 답이다. 참고해서 하던 일을 이어서 하라. 이 메시지에는 답하지 않는다.)`;
+    if (m.kind === 'result') return `[위임 결과 · ${m.from.label}] ${t}\n(네가 delegate로 맡긴 작업의 결과다. 확인해서 하던 일에 반영하라.${m.meta.childJobId ? ` 전체는 delegate_status(child_job_id=${m.meta.childJobId})로 볼 수 있다.` : ''} 이 메시지에는 답하지 않는다.)`;
+    return `[알림 · ${m.from.label}] ${t}\n(참고만 하고 하던 일을 이어서 하라. 이 메시지에는 답하지 않는다.)`;
+  }
+
+  function prune() {
+    const cut = now() - 6 * 3600 * 1000;
+    for (const [id, m] of msgs) if (SETTLED.has(m.state) && Date.parse(m.createdAt) < cut) msgs.delete(id);
+    for (const [jid, l] of byReceiver) { const kept = l.filter(id => msgs.has(id)); if (kept.length) byReceiver.set(jid, kept); else byReceiver.delete(jid); }
+  }
+
+  // from / to: { jobId, agent, label, root }
+  function post({ kind, from, to, text, replyTo, meta }) {
+    if (seq % 50 === 0) prune();
+    const m = { id: ++seq, kind: kind || 'notice', from, to, text: String(text || '').slice(0, 20000), replyTo: replyTo || null, meta: meta || {}, state: 'queued', createdAt: iso(), askerWaiting: false };
+    msgs.set(m.id, m); listOf(to.jobId).push(m.id);
+    note(m, 'posted');
+    pump(to.jobId);
+    return m;
+  }
+
+  function pump(jobId) {
+    const next = (chains.get(jobId) || Promise.resolve()).then(() => pumpOnce(jobId)).catch(() => {});
+    chains.set(jobId, next);
+    return next;
+  }
+
+  function notifyInbox(jobId) { for (const f of [...(inboxWaits.get(jobId) || [])]) f(); }
+  function settleWaits(id, r) { const ws = waits.get(id); if (!ws || !ws.size) return false; for (const f of [...ws]) f(r); waits.delete(id); return true; }
+
+  function startTimer(m) {
+    clearTimeout(m.timer);
+    m.timer = setTimeout(() => {
+      if (!OPEN.has(m.state)) return;
+      m.state = 'expired'; m.error = `${Math.round(answerTimeoutMs / 60000)}분 안에 답이 없었다`;
+      note(m, 'expired');
+      if (!settleWaits(m.id, { state: 'expired', error: m.error })) post({ kind: 'notice', from: m.to, to: m.from, text: `질문 #${m.id}에 ${m.error}. 늦게라도 답이 오면 전달한다.`, replyTo: m.id });
+      pump(m.to.jobId);
+    }, answerTimeoutMs);
+    if (m.timer.unref) m.timer.unref();
+  }
+
+  function undeliverable(m, reason) {
+    m.state = 'undeliverable'; m.error = reason;
+    let r = null; try { r = deps.onUndeliverable ? deps.onUndeliverable(m, reason) : null; } catch (e) { r = null; }
+    note(m, 'undeliverable', r);
+    if (m.kind === 'question') settleWaits(m.id, { state: 'undeliverable', error: reason, ...(r || {}) });
+    return r;
+  }
+
+  async function pumpOnce(jobId) {
+    const job = deps.jobById(jobId);
+    const ids = byReceiver.get(jobId) || [];
+    if (!deps.isRunning(job)) { for (const id of ids) { const m = msgs.get(id); if (m && m.state === 'queued') undeliverable(m, '받을 턴이 실행 중이 아니다'); } return; }
+    for (const id of ids) {
+      const m = msgs.get(id); if (!m || m.state !== 'queued') continue;
+      if (m.kind === 'question' && ids.some(x => { const o = msgs.get(x); return o && o !== m && o.kind === 'question' && OPEN.has(o.state); })) continue; // one question at a time
+      m.state = 'delivering';
+      let r;
+      try { r = await deps.deliver(job, format(m), m); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+      if (m.state !== 'delivering') continue; // settled meanwhile (the turn ended)
+      if (!r || !r.ok) { m.state = 'queued'; undeliverable(m, (r && r.error) || '전달하지 못했다'); continue; }
+      m.via = r.via || ''; m.deliveredAt = iso();
+      if (r.pickup) { m.state = 'pickup'; note(m, 'pickup'); if (m.kind === 'question') startTimer(m); continue; }
+      if (m.kind === 'question') { m.state = 'delivered'; startTimer(m); note(m, 'delivered'); notifyInbox(jobId); }
+      else { m.state = 'done'; note(m, 'delivered'); }
+    }
+  }
+
+  // The questions a job has been given and not answered yet.
+  function openQuestionsFor(jobId) {
+    return (byReceiver.get(jobId) || []).map(id => msgs.get(id)).filter(m => m && m.kind === 'question' && (m.state === 'delivered' || m.state === 'pickup'))
+      .map(m => ({ id: m.id, from: m.from.label, text: m.text.slice(0, 2000) }));
+  }
+
+  function reply(job, id, text) {
+    const m = msgs.get(Number(id));
+    if (!m || m.kind !== 'question') return { error: `질문 #${id}이(가) 없다` };
+    if (!job || m.to.jobId !== job.id) return { error: `질문 #${id}은(는) 이 턴에 온 것이 아니다` };
+    if (m.state === 'answered') return { error: `질문 #${id}에는 이미 답했다` };
+    const answer = String(text || '').trim(); if (!answer) return { error: 'message가 비어 있다' };
+    if (!OPEN.has(m.state) && m.state !== 'expired') return { error: `질문 #${id}은(는) 답할 수 있는 상태가 아니다(${m.state})` };
+    clearTimeout(m.timer);
+    m.state = 'answered'; m.answer = answer.slice(0, 20000); m.answeredAt = iso();
+    note(m, 'answered');
+    const waiting = settleWaits(m.id, { state: 'answered', answer: m.answer });
+    if (!waiting) post({ kind: 'answer', from: m.to, to: m.from, text: m.answer, replyTo: m.id });
+    pump(job.id);
+    return { ok: true, id: m.id, to: m.from.label, delivered: waiting ? '기다리던 쪽에 바로 전달했다' : '보낸 쪽 턴에 전달한다' };
+  }
+
+  // An asker's tool call waits for the answer. It also comes back when a question reaches the asker itself, so two models that ask
+  // each other at the same moment do not wait on each other until the time runs out.
+  function wait(id, ms, askerJobId) {
+    const m = msgs.get(Number(id));
+    if (!m) return Promise.resolve({ state: 'unknown', error: `질문 #${id}이(가) 없다` });
+    if (m.state === 'answered') return Promise.resolve({ state: 'answered', answer: m.answer });
+    if (SETTLED.has(m.state)) return Promise.resolve({ state: m.state, error: m.error || null });
+    const incoming = askerJobId ? openQuestionsFor(askerJobId) : [];
+    if (incoming.length) return Promise.resolve({ state: 'incoming', incoming });
+    return new Promise(resolve => {
+      let done = false, t = null;
+      const ws = waits.get(m.id) || new Set(); waits.set(m.id, ws);
+      const iw = askerJobId ? (inboxWaits.get(askerJobId) || new Set()) : null; if (iw) inboxWaits.set(askerJobId, iw);
+      const fin = r => { if (done) return; done = true; clearTimeout(t); ws.delete(fin); if (iw) iw.delete(onIn); if (r.state !== 'answered') m.askerWaiting = false; resolve(r); };
+      const onIn = () => { const q = openQuestionsFor(askerJobId); fin(q.length ? { state: 'incoming', incoming: q } : { state: 'ended', error: '이 턴이 끝났다' }); };
+      ws.add(fin); if (iw) iw.add(onIn);
+      m.askerWaiting = true;
+      t = setTimeout(() => fin({ state: 'timeout' }), Math.max(1000, Number(ms) || 0));
+    });
+  }
+
+  // Antigravity's hook, before each model call: what is waiting for this turn, as one text. Questions not answered yet are given again
+  // (the hook's message lives for one model call only).
+  function hookPickup(job) {
+    const parts = [];
+    for (const id of byReceiver.get(job.id) || []) {
+      const m = msgs.get(id); if (!m) continue;
+      if (m.state === 'pickup') {
+        m.deliveredAt = iso();
+        if (m.kind === 'question') { m.state = 'delivered'; note(m, 'delivered'); notifyInbox(job.id); }
+        else { m.state = 'done'; note(m, 'delivered'); }
+        parts.push(format(m));
+      } else if (m.kind === 'question' && m.state === 'delivered' && m.via === 'hook') parts.push(format(m) + '\n(아직 reply로 답하지 않은 질문이다.)');
+    }
+    return parts.join('\n\n');
+  }
+
+  // The receiver's turn ended: an open question gets the end of what that turn said instead of an answer, anything not handed over
+  // goes the other way (a new turn for a question, a note in the conversation for the rest; see onUndeliverable).
+  function jobEnded(job, finalText) {
+    if (!job) return;
+    for (const id of byReceiver.get(job.id) || []) {
+      const m = msgs.get(id); if (!m) continue;
+      if (m.kind === 'question' && m.state === 'delivered') {
+        clearTimeout(m.timer); m.state = 'expired'; m.error = 'reply 없이 상대 턴이 끝났다';
+        const tail = String(finalText || '').trim().slice(-1500);
+        note(m, 'expired');
+        const r = { state: 'ended', error: m.error, ...(tail ? { last_answer: tail } : {}) };
+        if (!settleWaits(m.id, r)) post({ kind: 'notice', from: m.to, to: m.from, text: `질문 #${m.id}에 reply 없이 ${m.to.label}의 턴이 끝났다.${tail ? ` 그 턴의 마지막 답변 끝부분: ${tail}` : ''}`, replyTo: m.id });
+      } else if (m.state === 'queued' || m.state === 'pickup' || m.state === 'delivering') { // never seen by the model
+        clearTimeout(m.timer);
+        undeliverable(m, '받을 턴이 끝났다');
+      }
+    }
+    for (const f of [...(inboxWaits.get(job.id) || [])]) f();
+    inboxWaits.delete(job.id);
+  }
+
+  // For any other wait of a job's tool call (delegate): resolves with the open questions once one reaches that job; cancel() when done.
+  function incoming(jobId) {
+    const open = openQuestionsFor(jobId);
+    if (open.length) return { promise: Promise.resolve(open), cancel() {} };
+    let fin = null;
+    const promise = new Promise(resolve => {
+      const iw = inboxWaits.get(jobId) || new Set(); inboxWaits.set(jobId, iw);
+      const on = () => { const q = openQuestionsFor(jobId); fin(q.length ? q : null); };
+      fin = v => { iw.delete(on); fin = () => {}; if (v) resolve(v); };
+      iw.add(on);
+    });
+    return { promise, cancel: () => fin && fin(null) };
+  }
+
+  function get(id) { return msgs.get(Number(id)) || null; }
+  function list(filter) { return [...msgs.values()].filter(m => !filter || filter(m)); }
+  return { post, reply, wait, hookPickup, jobEnded, openQuestionsFor, incoming, get, list, format, pump };
+}
+
+module.exports = { createMessenger };

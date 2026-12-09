@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1e2026" media="(prefers-color-scheme: dark)">
+<title>작업 기록 · ACC Studio</title>
+<link rel="stylesheet" href="/chat-ui.css">
+<script src="/i18n.js"></script>
+<script src="/chat-ui.js"></script>
+<link rel="stylesheet" href="/versions/code-diff.css">
+<script src="/versions/code-diff.js"></script>
+<style>
+[hidden]{display:none!important}
+header a.back{height:32px;border-radius:8px;padding:0 11px;font-size:13px}
+header .theme-label{margin-right:4px}
+.side-heading{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 8px}
+.side-heading h2{font-size:14px;margin:0}
+.history-views{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.history-views [aria-current="page"]{font-weight:700;background:var(--sel)}
+.side-filters{display:flex;flex-direction:column;gap:5px;margin-top:6px}
+.side-filters select{width:100%;font-size:12px}
+.side-filters label.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none}
+.chg-pill{display:inline-block;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.proj-chip{display:inline-block;padding:1px 6px;border-radius:5px;font-size:11px;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+.proj-chip.auto{border-style:dashed;color:var(--muted)}
+.conv-head-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.conv-head-bar h2{margin:0;margin-right:auto}
+.chip-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chip-row button.sm.on{background:var(--sel);border-color:var(--accent);color:var(--accent);font-weight:700}
+.inline-diff-host{margin-top:8px}
+.activity-text{white-space:pre-wrap;overflow-wrap:anywhere}
+#runAgent{max-width:65%;margin-left:auto}
+#sideClose{display:none}
+#side #list{padding-top:0}
+#side .conv{display:block;width:100%;text-align:left;background:transparent;color:var(--text)}
+#side .conv:hover{background:var(--hover)}
+#side .conv.sel{background:var(--sel)}
+.conv .t{overflow-wrap:anywhere}
+.conv .m time{margin-left:auto}
+#more{margin:6px 0}
+#item{min-width:0}
+#item a:not(.sm){color:var(--accent);text-underline-offset:2px}
+#item h2{font-size:15px;margin:0 0 8px}
+#item h3{font-size:13px;margin:12px 0 5px}
+#item .record-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#item .record-actions>button,#item .record-actions>a{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#item .record-section{margin:8px 0;border-top:1px solid var(--line);padding-top:7px;min-width:0}
+#item .record-section>summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:13px;overflow-wrap:anywhere}
+#item .record-section>summary:hover,#item .record-section[open]>summary{color:var(--text)}
+#item .record-section .record-section{border:0;padding:0 0 0 8px}
+#item pre:not(.body pre){background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:46vh;margin:6px 0}
+#item pre:empty::after{content:' ';white-space:pre}
+#item .diff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.diff>div,.field{min-width:0}
+.file-view{margin-top:8px;overflow-wrap:anywhere}
+#item p,.meta{overflow-wrap:anywhere}
+#item .meta{margin-top:0}
+#item .warn,#message{color:var(--warn)}
+.outcome[data-ok="true"]{color:var(--live)}.outcome[data-ok="false"]{color:var(--danger)}
+.field{display:block;color:var(--muted);font-size:12.5px;margin:8px 0}
+.field input,.field textarea{display:block;width:100%;margin-top:3px}
+.field textarea{resize:vertical}
+.event-list{list-style:none;margin:6px 0 10px 3px;border-left:2px solid var(--line);padding:0 0 0 12px}
+.event-list li{padding:5px 0;overflow-wrap:anywhere}
+.event-list time{color:var(--muted);font-size:11.5px;margin-right:8px}
+.event-list strong{font-weight:600;font-size:13px}
+/* 수행 단계 (대화별 통합 기록): one terminal-like box per tool call, what it was given on top and what came back below */
+.step-list{list-style:none;margin:8px 0 4px;padding:0;display:flex;flex-direction:column;gap:12px}
+.step-list>li{min-width:0}
+.step-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:13px}
+.step-head strong{font-weight:600;overflow-wrap:anywhere;min-width:0}
+.step-head .st{font-size:11px;line-height:1.55;padding:0 7px;border:1px solid currentColor;border-radius:999px;white-space:nowrap}
+.step-head .st.fail{color:var(--danger)}.step-head .st.stop,.step-head .st.run{color:var(--warn)}
+.step-head .ms{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.term{margin-top:5px;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
+.step-list li[data-state="fail"] .term{border-color:color-mix(in srgb,var(--danger) 45%,var(--line))}
+#item .step-list .term pre{margin:0;border:0;border-radius:0;background:transparent;padding:7px 11px;max-height:none;font:12.5px/1.55 ui-monospace,Consolas,"D2Coding",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#item .step-list .term pre+pre{border-top:1px dashed var(--line)}
+#item .step-list .term .term-in.exec::before{content:'> ';color:var(--accent);font-weight:700}
+#item .step-list .term .term-out,#item .step-list .term .term-diff{max-height:15em;overflow:auto}
+#item .step-list .term .term-out{color:var(--muted)}
+#item .step-list .term .full{max-height:60vh}
+#item .step-list .term .term-diff{word-break:break-all} /* wrap at the edge like a terminal, so a "- " never sits alone on a line */
+.term-diff .del{color:var(--danger)}.term-diff .add{color:var(--live)}.term-diff .hd{color:var(--muted)}
+.term-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 11px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.say-text{padding:1px 0 1px 10px;border-left:2px solid var(--line);color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.say-kind{display:block;font-size:11px;font-weight:600}
+#item .step-note{margin:8px 0 0;font-size:12px}
+#message:not(:empty){padding:7px 16px;background:var(--panel2);border-bottom:1px solid var(--line);font-size:13px}
+#message:empty{display:none}
+@media (max-width:900px){#sideClose{display:inline-flex}}
+@media (max-width:640px){#item .diff{grid-template-columns:minmax(0,1fr)}header .theme-label{margin:0}header .theme-label span{display:none}header .theme-label select{max-width:86px}header a.back{padding:0 8px}.record-section{max-width:100%}}
+header .refresh-icon{display:none}
+@media (max-width:420px){
+  header{gap:4px;padding-inline:6px}
+  header #refresh{width:32px;justify-content:center;padding:0}
+  header #refresh .refresh-text{display:none}
+  header #refresh .refresh-icon{display:inline;font-size:18px}
+}
+@media (max-width:360px){header{gap:2px;padding-inline:4px}header .theme-label select{max-width:70px}header a.back{padding-inline:6px}}
+@media (pointer:coarse){header a.back{height:36px}#item button.sm{min-height:32px}}
+@media (prefers-reduced-motion:reduce){#side{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <button type="button" class="icon" id="sideToggle" aria-controls="side" aria-expanded="false" aria-label="작업 목록 열기" title="작업 목록">☰</button>
+  <h1><span class="dot" id="dot" aria-hidden="true"></span>작업 기록</h1>
+  <span class="grow"></span>
+  <label class="f theme-label"><span>화면 테마</span> <select id="themeSel" aria-label="화면 테마"><option value="">시스템 설정</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label>
+  <button class="tb" id="refresh" type="button" aria-label="새로고침" title="새로고침"><span class="refresh-icon" aria-hidden="true">↻</span><span class="refresh-text">새로고침</span></button>
+  <a class="sm back" id="backToChat" href="/">← 대화창</a>
+</header>
+<div id="layout">
+  <aside id="side" aria-label="작업 목록">
+    <div class="side-head">
+      <nav class="history-views" aria-label="기록 보기"><a class="sm" id="conversationView" href="/versions?view=conversations">대화별 통합 기록</a><a class="sm" id="versionView" href="/versions?view=versions">프로젝트별 타임라인</a></nav>
+      <div class="side-heading"><h2>작업 목록</h2><button id="sideClose" class="icon" type="button" aria-label="작업 목록 닫기">×</button></div>
+      <input id="filter" type="search" placeholder="요청·프로젝트·변경 파일 검색" aria-label="요청, 프로젝트 또는 변경 파일 검색">
+      <div class="side-sub"><span id="count"></span><select id="runAgent" aria-label="실행 모델별 작업 보기">
+        <option value="">전체 실행 모델</option><option value="claude">Claude</option><option value="codex">Codex</option><option value="antigravity">Antigravity (Gemini)</option>
+      </select></div>
+      <div class="side-filters">
+        <select id="projectFilter" aria-label="프로젝트별 필터"><option value="">전체 프로젝트</option></select>
+        <label class="chk" id="changedOnlyWrap" hidden><input type="checkbox" id="changedOnlyToggle"> 코드 변경 있는 대화만</label>
+      </div>
+    </div>
+    <div id="list"></div><button class="sm" id="more" type="button" hidden>이전 기록 더 보기</button>
+  </aside>
+  <div id="col">
+    <div id="message" role="status"></div>
+    <main id="scroll"><article id="item" tabindex="-1" aria-label="선택한 작업"></article></main>
+  </div>
+</div>
+<div id="scrim" aria-hidden="true"></div>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const base='/api/work-versions';
+const names={claude:'Claude',codex:'Codex',antigravity:'Antigravity'};
+const date=s=>s ? new Date(s).toLocaleString(I18N.locale) : '';
+const value=v=>typeof v==='string'?v:JSON.stringify(v,null,2);
+function node(tag,text,parent,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;if(parent)parent.append(el);return el;}
+// A button whose job is done (data-done) stays disabled, so a finished registration cannot be pressed again.
+function button(label,parent,handler){const b=node('button',label,parent);b.type='button';b.className='sm';b.onclick=async()=>{b.disabled=true;try{await handler();}catch(e){get('message').textContent=e.message;}finally{if(!b.dataset.done)b.disabled=false;}};return b;}
+// Registering a folder changes what every later turn records, so it asks once more (the user's request, 2026-12-09).
+function confirmRegister(folder){return confirm(T('이 폴더를 프로젝트로 등록할까요?\n{0}\n\n등록하면 창에서 도는 턴마다 이 폴더의 변경을 작업 기록에 남깁니다. GitHub 자동 푸시는 끈 채로 등록합니다.', folder));}
+function section(label,parent){const d=node('details',null,parent,'record-section');node('summary',label,d);return d;}
+function detail(label,obj,parent){node('pre',value(obj),section(label,parent));}
+function linkVersion(label,id,parent){const a=node('a',label,parent);a.href='#'+id;return a;}
+async function api(url,body){
+  const r=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(body)});
+  const j=await r.json();if(!r.ok)throw Error(j.error || String(r.status));return j;
+}
+let rows=[],searchSeq=0,showSeq=0;
+const currentId=()=>location.hash.slice(1);
+const drawerMedia=matchMedia('(max-width:900px)');
+function setDrawer(open,focus=false){
+  const narrow=drawerMedia.matches, expanded=narrow && open;
+  get('side').classList.toggle('open',expanded);
+  document.body.classList.toggle('side-open',expanded);
+  get('side').inert=narrow && !expanded;
+  get('col').inert=expanded;
+  get('sideToggle').setAttribute('aria-expanded',String(expanded));
+  if(focus)(expanded?get('filter'):get('sideToggle')).focus();
+}
+function closeDrawerForRecord(){
+  if(drawerMedia.matches){setDrawer(false);get('item').focus({preventScroll:true});}
+}
+get('sideToggle').onclick=()=>setDrawer(!get('side').classList.contains('open'),true);
+get('sideClose').onclick=get('scrim').onclick=()=>setDrawer(false,true);
+drawerMedia.addEventListener('change',()=>setDrawer(false));
+setDrawer(false);
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase()==='k'){
+    e.preventDefault();
+    if(drawerMedia.matches)setDrawer(true);
+    get('filter').focus();get('filter').select();
+  }else if(e.key==='Escape' && get('side').classList.contains('open')){
+    e.preventDefault();setDrawer(false,true);
+  }else if(e.key==='Tab' && get('side').classList.contains('open')){
+    const options=Array.from(get('side').querySelectorAll('button,input,select,a[href]')).filter(el=>!el.hidden && !el.disabled && el.getClientRects().length);
+    if(options.length && e.shiftKey && document.activeElement===options[0]){e.preventDefault();options.at(-1).focus();}
+    else if(options.length && !e.shiftKey && document.activeElement===options.at(-1)){e.preventDefault();options[0].focus();}
+  }
+});
+function markSelected(){
+  for(const row of get('list').querySelectorAll('button[data-id]')){
+    const selected=row.dataset.id===currentId();
+    row.classList.toggle('sel',selected);
+    row.setAttribute('aria-current',String(selected));
+  }
+}
+async function load(more=false,selectMatch=false){
+  const offset=more?rows.length:0,seq=++searchSeq;
+  const fresh=await api(base+'?'+new URLSearchParams({q:get('filter').value.trim(),agent:get('runAgent').value,project:get('projectFilter').value,offset,changedOnly:'1'}));
+  if(seq!==searchSeq)return;
+  if(!more){rows=[];get('list').replaceChildren();}
+  rows.push(...fresh);
+  for(const v of fresh){
+    const entry=button('',get('list'),()=>{
+      closeDrawerForRecord();
+      if(currentId()===v.id)return show(v.id);
+      location.hash=v.id;
+    });
+    entry.className='conv';entry.dataset.id=v.id;
+    node('span',v.request,entry,'t');
+    const meta=node('span',null,entry,'m');
+    node('span',names[v.agent]||v.agent,meta,'tag '+v.agent);
+    const projLabel=(v.projectName&&v.projectName!==v.project)?v.projectName:(v.folder?v.folder.split(/[\\/]/).filter(Boolean).pop():'');
+    if(projLabel)node('span',projLabel,meta,'proj-chip'+(v.captureMode==='touched'?' auto':''));
+    if(v.files?.length)node('span',T('파일 {0}개', v.files.length),meta,'chg-pill');
+    node('span',T(v.status),meta);
+    node('time',date(v.started),meta).dateTime=v.started;
+  }
+  get('count').textContent=T('표시 {0}개', rows.length);
+  if(!rows.length)node('p',get('filter').value||get('runAgent').value?T('조건에 맞는 작업이 없습니다.'):T('아직 저장된 작업이 없습니다.'),get('list'),'empty');
+  get('more').hidden=fresh.length!==200;
+  get('dot').classList.add('on');
+  markSelected();
+  if(selectMatch && !rows.some(row=>row.id===currentId())){
+    const id=rows[0]?.id||'';
+    history.replaceState(null,'',location.pathname+location.search+(id?'#'+id:''));
+    await show(id);
+  }
+}
+function timeline(r,parent){
+  const d=section(T('실행 이력 ({0}', r.events.length)+')',parent), list=node('ol',null,d,'event-list');
+  for(const e of r.events){
+    const b=e.body,s=b.step;
+    const title=e.type==='file.edited'?T('{0} 편집 도구 완료 · {1}', (names[b.agent]||b.agent), b.file):
+      e.type==='job.step'?[s.label||s.tool,s.state].filter(Boolean).join(' · '):
+      e.type==='tool.result'?[T('도구 결과'),b.state,b.exitCode!=null?T('종료 코드 {0}', b.exitCode):''].filter(Boolean).join(' · '):
+      ({'job.start':T('작업 시작'),'job.session':T('세션 연결'),'job.note':T('실행 알림'),'agent.ready':T('실행 환경'),'approval.ask':T('승인 요청'),'approval.done':T('승인 응답'),'workspace.shared':T('같은 폴더 동시 사용'),'context.followup':T('추가로 전달한 맥락')}[e.type]||e.type);
+    const li=node('li',null,list);node('time',date(e.at),li).dateTime=e.at;node('strong',title,li);
+    if(e.type==='file.edited'){
+      if(b.source!==r.id)linkVersion(T('해당 턴 열기'),b.source,li);
+      continue;
+    }
+    if(e.type==='tool.result') {if(b.output)node('pre',b.output+(b.truncated?T('\n(출력 일부만 저장됨)'):''),li);}
+    else if(s?.detail)node('pre',s.detail,li);else if(b.note)node('span',' '+b.note,li);else detail(T('상세'),b,li);
+  }
+}
+// The steps of one turn in 대화별 통합 기록, one terminal-like box per tool call: what the call was given on top and what came
+// back below. The list comes with the turn; inputs and outputs come from the turn's context record (kept whole for every
+// window turn since 2026-12-08), fetched once the list is opened. Speech and thoughts stay plain text.
+const STEP_STATE={fail:T('실패'),stop:T('중단'),run:T('진행 중')};
+const EXEC_TOOL=/^(bash|powershell)$|command|run_command|terminal|shell/i;
+const stepTook=ms=>{if(!(ms>=1000))return '';const s=Math.round(ms/1000);return s<60?T('{0}초', s):T('{0}분 {1}초', Math.floor(s/60), (s%60));};
+const stepObj=e=>e&&e.input&&typeof e.input==='object'&&!Array.isArray(e.input)?e.input:null;
+function stepInput(step,e){
+  const i=stepObj(e);
+  if(i){
+    const acts=Array.isArray(i.commandActions)?i.commandActions.map(a=>a&&a.command).filter(x=>typeof x==='string'&&x):[];
+    if(acts.length)return acts.join('\n');                                   // Codex: the command without its shell wrapper
+    if(typeof i.command==='string'&&i.command)return i.command;              // Bash, PowerShell
+    if(Array.isArray(i.command))return i.command.join(' ');
+    if(typeof i.CommandLine==='string'&&i.CommandLine)return i.CommandLine;  // Antigravity
+    if(typeof i.file_path==='string'&&(i.offset||i.limit)){const a=Number(i.offset)||1;return i.file_path+'  · '+(i.limit?a+T('~{0}줄', (a+Number(i.limit)-1)):T('{0}줄부터', a));}
+    if(e.kind==='mcp'||e.kind==='agent'){
+      const lines=Object.entries(i).filter(([,v])=>v!=null&&v!=='').map(([k,v])=>k+': '+(typeof v==='string'?v:JSON.stringify(v)));
+      if(lines.length)return lines.join('\n');
+    }
+  }
+  return step.detail||(e&&typeof e.input==='string'?e.input:'');
+}
+// What an edit changed, from the call's input: old lines (-) and new lines (+), or the unified diffs of a Codex file change.
+function stepDiff(e){
+  const i=stepObj(e);if(!i)return null;
+  const out=[],pair=(a,b)=>{
+    if(out.length)out.push(['hd','…']);
+    if(a)for(const l of String(a).split('\n'))out.push(['del','- '+l]);
+    if(b)for(const l of String(b).split('\n'))out.push(['add','+ '+l]);
+  };
+  if(typeof i.old_string==='string'||typeof i.new_string==='string')pair(i.old_string,i.new_string);
+  if(Array.isArray(i.edits))for(const x of i.edits)if(x&&typeof x==='object')pair(x.old_string,x.new_string);
+  if(!out.length&&typeof i.content==='string'&&e.kind==='edit')pair('',i.content); // Write: the whole new file
+  if(Array.isArray(i.changes))for(const c of i.changes){
+    if(!c||typeof c!=='object')continue;
+    out.push(['hd',String(c.path||'')]);
+    for(const l of String(c.diff||c.unified_diff||(c.kind&&c.kind.unified_diff)||'').split('\n'))if(l)out.push([/^\+(?!\+\+)/.test(l)?'add':/^-(?!--)/.test(l)?'del':/^@@/.test(l)?'hd':'',l]);
+  }
+  return out.length?out:null;
+}
+function paintTerm(row,e,jobId,whole){
+  const {step,term}=row;term.replaceChildren();
+  const text=stepInput(step,e),exec=e?e.kind==='exec':EXEC_TOOL.test(step.tool||'');
+  if(text)node('pre',text,term,'term-in'+(exec?' exec':''));
+  const diff=stepDiff(e);
+  if(diff){const pre=node('pre',null,term,'term-diff'+(whole?' full':''));for(const [c,l] of diff)node('span',l+'\n',pre,c||null);}
+  const showOut=!!(e&&e.done&&e.output&&!(diff&&e.status!=='fail')); // an edit that worked says only "updated": the change above says more
+  if(showOut)node('pre',e.output,term,'term-out'+(whole?' full':''));
+  if(e&&!whole&&((showOut&&e.outputCut)||e.inputCut)){
+    const foot=node('div',null,term,'term-foot');
+    node('span',T('길어서 앞뒤 일부만 보입니다{0}', (showOut&&e.outputCut&&e.outputLines>1?T(' · 결과 {0}줄', e.outputLines.toLocaleString(I18N.locale)):'')),foot);
+    button(T('전체 보기'),foot,async()=>{
+      const res=await api('/api/turns?op=steps&job='+encodeURIComponent(jobId)+'&seq='+encodeURIComponent(e.seq));
+      const w=res.entries&&res.entries[0];if(!w)throw Error(T('이 단계의 기록을 찾지 못했습니다'));
+      paintTerm(row,w,jobId,true);
+    });
+  }
+  term.hidden=!term.childElementCount;
+}
+function renderSteps(r,parent){
+  const ol=node('ol',null,parent,'step-list'),rows=[];
+  for(const step of r.steps){
+    const li=node('li',null,ol);
+    if(step.kind!=='tool'){
+      const t=node('div',null,li,'say-text');
+      node('span',step.kind==='think'?T('생각'):step.kind==='sum'?T('요약'):T('중간 발언'),t,'say-kind');
+      t.append(step.detail||step.label||'');
+      continue;
+    }
+    li.dataset.state=step.state||'';
+    const head=node('div',null,li,'step-head');
+    node('strong',step.label||step.tool||T('도구'),head);
+    if(STEP_STATE[step.state])node('span',STEP_STATE[step.state],head,'st '+step.state);
+    const took=stepTook(step.ms);if(took)node('span',took,head,'ms');
+    const row={step,li,head,term:node('div',null,li,'term')};
+    paintTerm(row,null,r.jobId,false);
+    rows.push(row);
+  }
+  if(!rows.length||!r.jobId)return;
+  const note=node('p',T('도구 입력과 결과를 불러오는 중…'),null,'meta step-note');parent.insertBefore(note,ol);
+  api('/api/turns?op=steps&job='+encodeURIComponent(r.jobId)).then(res=>{
+    const entries=res.entries||[];
+    if(!entries.length){note.textContent=T('이 턴은 도구 결과가 따로 저장되지 않은 기록이라 각 단계의 입력만 보입니다.');return;}
+    note.remove();
+    const byId=new Map(),loose=[];
+    for(const e of entries){if(e.toolId&&!byId.has(e.toolId))byId.set(e.toolId,e);else loose.push(e);}
+    const key=s=>String(s||'').replace(/\s+/g,' ').replace(/ …$/,'').trim().slice(0,120);
+    for(const row of rows){
+      const id=row.step.id?String(row.step.id):'';
+      let e=id?byId.get(id):null;
+      if(e)byId.delete(id);
+      else{const k=loose.findIndex(x=>key(x.label)===key(row.step.label));if(k>=0)e=loose.splice(k,1)[0];}
+      if(!e)continue;
+      if(e.status==='fail'&&row.step.state!=='fail'){row.li.dataset.state='fail';node('span',T('실패'),row.head,'st fail');}
+      if(e.exitCode!=null&&e.exitCode!==0)node('span',T('종료 코드 {0}', e.exitCode),row.head,'st fail');
+      paintTerm(row,e,r.jobId,false);
+    }
+  }).catch(err=>{note.textContent=T('도구 결과를 불러오지 못했습니다: {0}', err.message);});
+}
+function materialList(r,parent){
+  const materials=r.initial.materials||[],d=section(T('사용 자료 ({0}', materials.length)+')',parent);
+  node('p',T('목록 버전 · {0}', (r.initial.catalogVersion||T('미지정'))),d,'meta');
+  for(const m of materials){
+    const s=node('div',null,d);node('strong',m.id+' · '+(m.version||m.sha256.slice(0,10)),s);
+    node('p',m.source+' / '+m.path+' · SHA-256 '+m.sha256,s,'meta');detail(T('전달한 발췌'),m.excerpt||T('발췌 없음'),s);
+    button(T('저장한 자료 확인'),s,async()=>{const full=await api(base+'/'+r.id+'/material?id='+encodeURIComponent(m.id));node('pre',full.content??(T('바이너리 또는 대형 자료 · {0}', full.bytes)+' bytes'),s);});
+  }
+}
+function branchLink(b,p){
+  const box=node('p',null,p);node('span',T('복원 완료 · {0}', b.folder)+' ',box);
+  const a=node('a',T('복원 폴더에서 대화 열기'),box);a.href='/?workFolder='+encodeURIComponent(b.folder);
+}
+function definitionEditor(r,p){
+  const sec=section(T('구성 버전 편집 및 새 분기에 적용'),p);
+  sec.addEventListener('toggle',async()=>{
+    if(!sec.open || sec.dataset.loaded)return;
+    sec.dataset.loaded='1';
+    try {
+      let versions=await api(base+'/'+r.id+'/definitions');
+      const label=node('label',T('불러올 구성 '),sec), pick=node('select',null,label);
+      const nameLabel=node('label',T('새 구성 이름'),sec,'field'), title=node('input',null,nameLabel);
+      title.type='text';title.maxLength=120;
+      const fields={};
+      for(const [k,label] of [...Object.entries(names),['workflow',T('워크플로')]]){
+        const field=node('label',k==='workflow'?label:T('{0} 지침', label),sec,'field');
+        fields[k]=node('textarea',null,field); fields[k].rows=2; fields[k].maxLength=8000;
+      }
+      const render=id=>{
+        pick.replaceChildren();node('option',T('작업 시작 당시 구성'),pick).value='';
+        for(const v of versions.history)node('option',v.name+' · '+date(v.created),pick).value=v.id;
+        pick.value=id||'';
+        const selected=versions.history.find(v=>v.id===pick.value);
+        const spec=selected?.spec||versions.base;
+        title.value=selected?.name||'';
+        for(const k of Object.keys(names))fields[k].value=spec.agents?.[k]||'';
+        fields.workflow.value=spec.workflow||'';
+      };
+      pick.onchange=()=>render(pick.value);render(versions.active);
+      const buttons=node('div',null,sec,'record-actions');
+      button(T('새 구성 버전 저장'),buttons,async()=>{
+        const spec={workflow:fields.workflow.value,agents:Object.fromEntries(Object.keys(names).map(k=>[k,fields[k].value]))};
+        const saved=await api(base+'/'+r.id+'/definitions',{name:title.value.trim(),parent:pick.value||null,spec});
+        versions=await api(base+'/'+r.id+'/definitions');render(saved.id);
+        get('message').textContent=T('구성 버전을 저장했습니다.');
+      });
+      if(r.final?.after && !r.final.after.skipped.length)button(T('선택한 저장 버전으로 종료 후 분기'),buttons,async()=>{
+        if(!pick.value)throw Error(T('적용할 저장 버전을 선택하세요.'));
+        const selected=versions.history.find(v=>v.id===pick.value);
+        if(!selected || fields.workflow.value!==selected.spec.workflow || Object.keys(names).some(k=>fields[k].value!==(selected.spec.agents[k]||'')))
+          throw Error(T('편집한 내용을 새 버전으로 저장한 뒤 분기하세요.'));
+        const b=await api(base+'/'+r.id+'/fork',{point:'after',definition:pick.value});
+        branchLink(b,sec);
+      });
+    } catch(e){delete sec.dataset.loaded;get('message').textContent=e.message;}
+  });
+}
+async function show(id){
+  const seq=++showSeq;
+  const article=get('item');
+  if(!/^[a-f0-9-]{36}$/.test(id)){
+    article.replaceChildren();delete article.dataset.version;
+    node('p',T('목록에서 작업을 선택하면 파일 변경과 실행 이력을 볼 수 있습니다.'),article,'empty');
+    markSelected();return;
+  }
+  const r=await api(base+'/'+id);
+  if(seq!==showSeq)return;
+  const changed=article.dataset.version!==id;
+  const i=r.initial,f=r.final;
+  article.replaceChildren();article.dataset.version=id;markSelected();
+  if(changed)get('scroll').scrollTop=0;
+  const banner=node('div',null,article,'banner'), folder=node('span',null,banner);
+  node('span',r.folder.split(/[\\/]/).filter(Boolean).pop()||r.folder,folder,'bn');
+  node('span',r.folder,folder,'bs').title=r.folder;
+  const convRef=f?.session||i.root||'';
+  if(convRef){const cl=node('a',T('💬 이 대화 통합 기록'),banner,'sm');cl.href='/versions#c='+encodeURIComponent(convRef);syncBackLink(convRef);}
+  if(i.registered===false){
+    const rb=button(T('＋ 이 폴더 프로젝트 등록 (로컬 전용)'),banner,async()=>{
+      if(!confirmRegister(r.folder))return;
+      await api(base+'/projects',{folder:r.folder,name:r.folder.split(/[\\/]/).filter(Boolean).pop()||r.project,autoPush:false});
+      rb.textContent=T('✓ 등록 완료 (로컬 전용)');rb.dataset.done='1';
+      get('message').textContent=T('프로젝트로 등록했습니다. (GitHub 자동 푸시 꺼짐)');
+    });
+  }
+  if(r.parent)linkVersion(T('부모 작업 열기'),r.parent,banner).className='sm';
+  const request=node('section',null,article,'card user');
+  const requestMeta=node('div',null,request,'meta');
+  node('span',T('사용자 → {0}', (names[i.agent]||i.agent)),requestMeta,'who '+i.agent);
+  node('time',date(r.started),requestMeta).dateTime=r.started;
+  node('div',null,request,'body').innerHTML=md(i.request);
+  const result=node('section',null,article,'card '+i.agent);
+  const meta=node('div',null,result,'meta');
+  node('span',names[i.agent]||i.agent,meta,'who '+i.agent);
+  const status=node('span',T(r.status),meta,'outcome');
+  if(f)status.dataset.ok=String(f.ok);
+  if(f?.at)node('time',date(f.at),meta).dateTime=f.at;
+  timeline(r,result);
+  if(f?.answer)node('div',null,result,'body').innerHTML=md(f.answer);
+  if(f?.error)node('p',f.error,result,'warn');
+  if(i.concurrent?.length || r.events.some(e=>e.type==='workspace.shared')){
+    node('p',T('이 폴더에서 여러 작업이 겹쳤습니다. 파일 옆 모델 이름은 성공한 편집 도구 기록이며, 줄별 작성자는 구분할 수 없습니다.'),result,'warn');
+  }
+  if(f?.after) WorkCodeDiff.mount(node('section',null,article,'card code-diff-card'),r);
+  else if(f) node('p',T('종료 시점 파일을 저장하지 못했습니다.'),result,'warn');
+  const p=node('section',null,article,'card');
+  node('h2',T('작업 버전'),p);
+  if(i.captureMode==='touched')node('p',T('수정 파일 기준 스냅샷 (대용량 또는 미등록 폴더 자동 추적 · GitHub 자동 푸시 안 함)'),p,'meta');
+  const bar=node('div',null,p,'record-actions');
+  if(i.captureMode!=='touched')for(const [point,snap] of [['before',i.base],['after',f?.after]]){
+    if(!snap)continue;
+    const when=point==='before'?T('시작 전'):T('종료 후');
+    if(snap.skipped.length){detail(T('{0} 저장 제외 ({1}', when, snap.skipped.length)+')',snap.skipped,p);continue;}
+    if(r.status==='실행 중')continue;
+    button(T('{0} 파일로 분기', when),bar,async()=>branchLink(await api(base+'/'+id+'/fork',{point}),p));
+  }
+  materialList(r,p);
+  detail(T('모델에 전달한 맥락'),{prompt:i.prompt,attachments:i.attachments},p);
+  detail(T('에이전트 구성'),{...i.config,reportedModel:f?.model||T('실행기 미보고'),reportedSettings:r.events.filter(e=>e.type==='agent.ready').map(e=>e.body)},p);
+  detail(T('워크플로 정의'),i.workflow,p);
+  definitionEditor(r,p);
+  detail(T('프로젝트와 버전 식별자'),{project:r.project,version:r.id,parent:r.parent,branch:i.branchPoint,gitBefore:i.gitHead,gitAfter:f?.gitHead,session:f?.session,job:i.job,previousJob:i.parentJob||i.reviewOf,relay:i.relayFrom,team:i.teamRun,debate:i.debate,host:i.host,catalog:i.catalogVersion,definition:i.definitionRevision,config:i.configVersion,observedConfig:r.observedConfigVersion,workflow:i.workflowVersion,context:i.contextVersion},p);
+  if(r.parent)button(T('부모 작업과 실행 조건 비교'),p,async()=>{
+    const prev=await api(base+'/'+r.parent);
+    const keys=['config','workflow','catalogVersion','materials','prompt','attachments'];
+    const delta=Object.fromEntries(keys.filter(k=>JSON.stringify(prev.initial[k])!==JSON.stringify(i[k])).map(k=>[k,{before:prev.initial[k],after:i[k]}]));
+    if(prev.observedConfigVersion!==r.observedConfigVersion)delta.reportedModelAndSettings={before:{model:prev.final?.model,reported:prev.events.filter(e=>e.type==='agent.ready').map(e=>e.body)},after:{model:f?.model,reported:r.events.filter(e=>e.type==='agent.ready').map(e=>e.body)}};
+    const d=section(T('달라진 실행 조건 ({0}', Object.keys(delta).length)+')',p);d.open=true;node('pre',value(delta),d);
+  });
+  if(r.children?.length || r.branches?.length){
+    const branches=section(T('후속 작업과 복원 폴더'),p);
+    for(const v of r.children||[])linkVersion((names[v.agent]||v.agent)+' · '+v.request,v.id,node('p',null,branches));
+    for(const b of r.branches||[]){const line=node('p',null,branches);node('span',(b.point==='before'?T('시작 전'):T('종료 후'))+' · ',line);const a=node('a',b.folder,line);a.href='/?workFolder='+encodeURIComponent(b.folder);}
+  }
+  if(r.related?.length){const group=section(T('연결된 위임·검토·팀 작업'),p);for(const v of r.related)linkVersion((names[v.agent]||v.agent)+' · '+v.request,v.id,node('p',null,group));}
+}
+const fail=e=>{get('dot').classList.remove('on');get('message').textContent=e.message;};
+let timer;
+get('filter').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>load().catch(fail),150);};
+get('runAgent').onchange=()=>{clearTimeout(timer);load(false,true).catch(fail);};
+get('more').onclick=()=>load(true).catch(fail);
+get('refresh').onclick=()=>{get('message').textContent='';Promise.all([load(),show(currentId())]).catch(fail);};
+async function fillProjectFilter(summary){
+  const sel=get('projectFilter');if(!sel)return;
+  const cur=sel.value;
+  sel.replaceChildren();
+  node('option',T('전체 프로젝트'),sel).value='';
+  for(const pr of (summary?.projects||[])){
+    const label=pr.name+(pr.changeRuns?T(' ({0}턴)', pr.changeRuns):'')+(pr.registered?'':T(' · 자동'));
+    node('option',label,sel).value=pr.project;
+  }
+  if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+}
+async function openHistory(){
+  get('projectFilter').onchange=()=>{clearTimeout(timer);load(false,true).catch(fail);};
+  try{await fillProjectFilter(await api(base+'/summary'));}catch{}
+  if(currentId()){await Promise.all([load(),show(currentId())]);return;}
+  await load();
+  if(currentId())return;
+  if(rows.length)history.replaceState(null,'','#'+rows[0].id);
+  await show(currentId());
+}
+function groupConversationTurns(records){
+  const runs=records.filter(x=>x.kind==='run').map(x=>({...x.data,kind:'turn',observed:new Set()}));
+  const rest=[],messages=[],journals=new Map();
+  const one=items=>items.length===1?items[0]:null;
+  const same=(r,e)=>r.agent===e.agent && !!e.session_id && (r.session_id||r.root)===e.session_id;
+  const interval=(r,from,to)=>{
+    const start=Date.parse(r.started),end=Date.parse(r.finishedAt||r.ts);
+    return Number.isFinite(start) && from>=start && to<=end;
+  };
+  function fallback(data,kind){rest.push({kind,data});}
+  for(const {kind,data:e} of records){
+    if(kind==='run')continue;
+    if(kind==='message'){messages.push(e);continue;}
+    if(kind==='journal'){
+      if(!journals.has(e.journal))journals.set(e.journal,[]);
+      journals.get(e.journal).push(e);continue;
+    }
+    const r=one(runs.filter(r=>e.jobId?r.jobId===e.jobId:same(r,e)&&(r.finishedAt||r.ts)===e.ts));
+    if(r){for(const f of e.files||[])r.reported=(r.reported||new Set()).add(f.path);}
+    else fallback(e,'files');
+  }
+  for(const group of journals.values()){
+    const e=group[0];let from=Infinity,to=-Infinity;
+    for(const file of group){from=Math.min(from,Date.parse(file.firstAt));to=Math.max(to,Date.parse(file.lastAt));}
+    let r=one(runs.filter(r=>r.journal===e.journal || (e.version && r.version===e.version)));
+    if(!r)r=one(runs.filter(r=>same(r,e) && !r.journal && interval(r,from,to)));
+    if(!r){r={kind:'turn',agent:e.agent,session_id:e.session_id,ts:new Date(to).toISOString(),started:new Date(from).toISOString(),status:T('저장 이력'),observed:new Set()};runs.push(r);}
+    r.journal=e.journal;
+    for(const x of group)r.observed.add(x.file);
+  }
+  const streams=new Map();
+  for(const msg of messages){
+    if(!['user','assistant'].includes(msg.role)){fallback(msg,'message');continue;}
+    const key=JSON.stringify([msg.session_id,msg.agent]);
+    if(!streams.has(key))streams.set(key,[]);streams.get(key).push(msg);
+  }
+  for(const stream of streams.values()){
+    stream.sort((a,b)=>String(a.ts).localeCompare(String(b.ts)));
+    for(let i=0;i<stream.length;i++){
+      const m=stream[i],user=m.role==='user'?m:null;
+      const reply=user?(stream[i+1]?.role==='assistant'?stream[++i]:null):m;
+      const from=Date.parse(m.ts),to=Date.parse((reply||m).ts);
+      const candidates=runs.filter(r=>!r.transcript && same(r,m));
+      let r=one(candidates.filter(r=>interval(r,from,to)));
+      if(!r && user)r=one(candidates.filter(r=>r.request && user.summary && r.request.trim()===user.summary.trim()));
+      if(!r && reply?.summary)r=one(candidates.filter(r=>r.tail?.length>=12 && reply.summary.trim().endsWith(r.tail.trim())));
+      if(!r){
+        r={kind:'turn',agent:m.agent,session_id:m.session_id,ts:(reply||m).ts,status:reply?T('대화 기록'):T('요청 기록'),observed:new Set()};
+        runs.push(r);
+      }
+      r.transcript=true;
+      if(user)r.request=r.request||user.summary;
+      if(reply)r.answer=reply.summary||r.answer;
+    }
+  }
+  return [...runs.map(data=>({kind:'turn',data})),...rest].sort((a,b)=>String(b.data.ts).localeCompare(String(a.data.ts)));
+}
+function conversationHistory(){
+  const search=get('filter'),agent=get('runAgent'),projSel=get('projectFilter'),chgOnly=get('changedOnlyToggle'),list=get('list'),article=get('item');
+  get('conversationView').setAttribute('aria-current','page');
+  get('changedOnlyWrap').hidden=false;
+  document.querySelector('.side-heading h2').textContent=T('대화 목록');
+  search.placeholder=T('대화 이름·프로젝트 검색');search.setAttribute('aria-label',search.placeholder);
+  let all=[],visible=[],selected='',request=0,listRequest=0,activity=[],shown=0,summary={bySession:{},projects:[]},turnFilter='all';
+  const recordCache=new Map();
+  function convStats(c){
+    const byS=summary.bySession||{};
+    const projs=new Map();let changeRuns=0;
+    const keys=new Set([c.root,...(c.members||[])]);
+    for(const k of keys){
+      const s=byS[k];if(!s)continue;
+      changeRuns+=s.changeRuns||0;
+      for(const p of Object.values(s.projects||{})){
+        const cur=projs.get(p.project)||{...p,count:0};
+        cur.count+=p.count;projs.set(p.project,cur);
+      }
+    }
+    return {changeRuns,projects:[...projs.values()].sort((a,b)=>b.count-a.count)};
+  }
+  function turnVersionsOf(r){
+    const net=Array.isArray(r.changedFiles)?r.changedFiles:null;
+    const raw=Array.isArray(r.versions)&&r.versions.length?r.versions:(r.version?[{version:r.version,project:r.project||'',projectName:r.projectName||'',folder:r.folder||'',registered:r.registered!==false,captureMode:r.captureMode||'full',changedFiles:net,completeDiff:r.completeDiff}]:[]);
+    return raw.filter(v=>v.version&&(v.changedFiles===null||v.changedFiles?.length||!v.completeDiff));
+  }
+  function mountInlineDiff(v,card){
+    const label=T('📄 변경 Diff · {0}', (v.projectName||v.project||T('프로젝트')))+(v.changedFiles?.length?T(' ({0}개 파일)', v.changedFiles.length):'')+(v.captureMode==='touched'?T(' · 수정 파일 기준'):'');
+    const box=section(label,card);
+    const host=node('div',null,box,'inline-diff-host');
+    box.addEventListener('toggle',async()=>{
+      if(!box.open||box.dataset.loaded)return;
+      box.dataset.loaded='1';
+      host.textContent=T('변경 내역을 불러오는 중…');
+      try{
+        let rec=recordCache.get(v.version);
+        if(!rec){rec=await api(base+'/'+encodeURIComponent(v.version));recordCache.set(v.version,rec);}
+        host.replaceChildren();
+        const bar=node('div',null,host,'record-actions');
+        const full=node('a',T('버전 상세 열기'),bar,'sm');full.href='/versions?view=versions#'+encodeURIComponent(v.version);
+        if(rec.initial?.captureMode!=='touched'){
+          for(const [pt,snap,lbl] of [['before',rec.initial?.base,T('시작 전 분기')],['after',rec.final?.after,T('종료 후 분기')]]){
+            if(snap&&!snap.skipped?.length&&rec.status!=='실행 중'){
+              button(lbl,bar,async()=>branchLink(await api(base+'/'+v.version+'/fork',{point:pt}),host));
+            }
+          }
+        }
+        if(v.registered===false&&rec.folder){
+          const rb=button(T('＋ 이 폴더 프로젝트 등록 (로컬 전용)'),bar,async()=>{
+            if(!confirmRegister(rec.folder))return;
+            await api(base+'/projects',{folder:rec.folder,name:v.projectName||rec.folder.split(/[\\/]/).filter(Boolean).pop(),autoPush:false});
+            rb.textContent=T('✓ 프로젝트 등록됨');rb.dataset.done='1';
+            get('message').textContent=T('프로젝트로 등록했습니다. (GitHub 자동 푸시 꺼짐)');
+          });
+        }
+        if(rec.final?.after) WorkCodeDiff.mount(node('div',null,host,'code-diff-card'),rec);
+        else node('p',T('이 턴의 종료 스냅샷이 없어 diff를 표시할 수 없습니다.'),host,'meta');
+      }catch(e){delete box.dataset.loaded;host.textContent=T('diff 불러오기 실패: {0}', e.message);}
+    });
+  }
+  function filteredActivity(){
+    return activity.filter(row=>{
+      if(agent.value && row.data.agent!==agent.value)return false;
+      if(turnFilter==='all')return true;
+      if(row.kind!=='turn')return false;
+      const vs=turnVersionsOf(row.data);
+      if(turnFilter==='changed')return vs.length>0;
+      return vs.some(v=>v.project===turnFilter);
+    });
+  }
+  function drawRows(){
+    const items=filteredActivity();
+    const feed=get('activityFeed');
+    if(!feed)return;
+    const end=Math.min(items.length,shown+40);
+    for(const {kind,data:r} of items.slice(shown,end)){
+      const card=node('section',null,feed,'card'),meta=node('div',null,card,'meta');
+      node('span',names[r.agent]||r.agent||T('기록'),meta,'tag '+r.agent);
+      const label=kind==='message'?({user:T('사용자 요청'),assistant:T('답변'),note:T('메모')}[r.role]||r.role):
+        kind==='files'?T('파일 변경'):(r.status&&T(r.status))||(r.ok===false||r.ok===0?T('실패·중단'):r.ok===true||r.ok===1?T('실행 완료'):T('실행 기록'));
+      node('strong',label,meta);
+      if(kind==='turn'){
+        for(const v of turnVersionsOf(r)){
+          node('span',(v.projectName||v.project||T('프로젝트'))+(v.changedFiles?.length?' · '+v.changedFiles.length:''),meta,'proj-chip'+(v.registered===false?' auto':''));
+        }
+      }
+      node('time',date(r.ts),meta);
+      if(kind==='turn'){
+        card.dataset.turn=r.jobId||r.version||r.journal||'conversation';
+        if(r.request)node('p',r.request,card,'activity-text');
+        if(r.error)node('p',r.error,card,'warn');
+        const result=r.answer||r.tail;
+        if(result)node('div',result,section(T('응답 보기'),card),'activity-text');
+        const visibleDiffs=turnVersionsOf(r);
+        if(visibleDiffs.length){
+          for(const v of visibleDiffs)mountInlineDiff(v,card);
+        }else{
+          const net=Array.isArray(r.changedFiles)?r.changedFiles:null;
+          const paths=net||[...(r.observed?.size?r.observed:r.reported||[])];
+          if(paths.length){
+            const files=section(T('도구가 보고한 파일 {0}개', paths.length),card);
+            for(const file of paths)node('div',file,files,'activity-text');
+          }else if(net && r.completeDiff)node('span',T('최종 파일 변경 없음'),card,'meta');
+        }
+        if(r.steps?.length){
+          const box=section(T('수행 단계 {0}개', r.steps.length),card);
+          box.addEventListener('toggle',()=>{
+            if(!box.open||box.dataset.ready)return;box.dataset.ready='1';
+            renderSteps(r,box);
+          });
+        }
+      }else if(kind==='message')node('div',r.summary,card,'activity-text');
+      else if(kind==='files'){
+        const files=section(T('연결된 턴을 식별할 수 없는 파일 기록'),card);
+        for(const f of r.files||[])node('p',[f.kind,f.path].filter(Boolean).join(' · '),files);
+      }
+    }
+    shown=end;
+    if(!items.length)node('p',T('이 조건에서 확인할 수 있는 수행 내역이 없습니다.'),feed,'empty');
+    get('olderActivity').hidden=end>=items.length;
+  }
+  function renderTurnChips(){
+    const bar=get('turnFilterBar');if(!bar)return;
+    bar.replaceChildren();
+    const projCounts=new Map();let changedTurns=0;
+    for(const row of activity){
+      if(row.kind!=='turn')continue;
+      const vs=turnVersionsOf(row.data);
+      if(vs.length)changedTurns++;
+      for(const v of vs){
+        const cur=projCounts.get(v.project)||{project:v.project,name:v.projectName||v.project,count:0};
+        cur.count++;projCounts.set(v.project,cur);
+      }
+    }
+    if(!changedTurns)return;
+    const mkChip=(val,lbl)=>{
+      const b=button(lbl,bar,()=>{turnFilter=val;renderTurnChips();get('activityFeed').replaceChildren();shown=0;drawRows();});
+      if(turnFilter===val)b.classList.add('on');
+    };
+    mkChip('all',T('전체 턴 ({0}', activity.length)+')');
+    mkChip('changed',T('코드 변경 턴만 ({0}', changedTurns)+')');
+    for(const p of projCounts.values())mkChip(p.project,p.name+' ('+p.count+')');
+  }
+  async function open(root,focus=false){
+    const seq=++request;selected=root;shown=0;activity=[];turnFilter='all';
+    article.replaceChildren();get('message').textContent='';
+    for(const entry of list.children)entry.classList.toggle('sel',entry.dataset.root===root);
+    if(!root){node('p',T('조회할 대화를 선택하세요.'),article,'empty');return;}
+    if(focus)closeDrawerForRecord();
+    const c=all.find(v=>v.root===root);
+    const head=node('div',null,article,'conv-head-bar');
+    node('h2',c?.name||T('대화 통합 기록'),head);
+    const jump=node('a',T('대화창 열기'),head,'sm');jump.href='/#c='+encodeURIComponent(root);
+    syncBackLink(root);
+    const progress=node('p',T('수행 내역을 읽는 중…'),article,'meta');
+    const q='session='+encodeURIComponent(root)+'&history=1';
+    const sources=[['message',T('대화'),'/api/entries?'+q+'&limit=5000','entries'],['run',T('수행 단계'),'/api/steps?'+q,'records'],['files',T('파일'),'/api/files?'+q,'records']];
+    const responses=await Promise.allSettled(sources.map(s=>api(s[2])));
+    if(seq!==request)return;
+    progress.remove();
+    const missing=[];
+    responses.forEach((response,i)=>{
+      const [kind,label,,key]=sources[i];
+      if(response.status==='rejected'){missing.push(label);return;}
+      if(response.value.error)missing.push(label);
+      for(const data of response.value[key]||[])activity.push({kind,data});
+    });
+    if(missing.length)get('message').textContent=T('{0} 기록을 불러오지 못했습니다. 새로고침으로 다시 시도하세요.', missing.join(' · '));
+    activity=groupConversationTurns(activity);
+    if(projSel.value && activity.some(r=>r.kind==='turn'&&turnVersionsOf(r.data).some(v=>v.project===projSel.value)))turnFilter=projSel.value;
+    node('div',null,article,'chip-row').id='turnFilterBar';
+    renderTurnChips();
+    node('div',null,article).id='activityFeed';
+    const older=button(T('이전 내역 더 보기'),article,drawRows);older.id='olderActivity';drawRows();
+  }
+  function render(force=false){
+    const q=search.value.trim().toLowerCase();
+    const wantProj=projSel.value, wantChanged=chgOnly.checked;
+    visible=all.filter(c=>{
+      if(agent.value&&!c.agents.includes(agent.value))return false;
+      const st=convStats(c);
+      if(wantChanged&&!st.changeRuns)return false;
+      if(wantProj&&!st.projects.some(p=>p.project===wantProj))return false;
+      const projNames=st.projects.map(p=>p.name+' '+p.folder).join(' ');
+      return [c.name,c.title,c.project,c.cwd,projNames].some(s=>String(s||'').toLowerCase().includes(q));
+    });
+    list.replaceChildren();
+    for(const c of visible){
+      const st=convStats(c);
+      const b=button('',list,()=>{
+        if(selected===c.root)return open(c.root,true);
+        closeDrawerForRecord();location.hash='c='+encodeURIComponent(c.root);
+      });
+      b.className='conv';b.dataset.root=c.root;
+      node('span',c.name||c.title||c.root,b,'t');
+      const m=node('span',null,b,'m');
+      for(const a of c.agents)node('span',names[a]||a,m,'tag '+a);
+      if(st.changeRuns)node('span',T('변경 {0}턴', st.changeRuns),m,'chg-pill');
+      for(const p of st.projects.slice(0,2))node('span',p.name,m,'proj-chip'+(p.registered?'':' auto'));
+      node('time',date(c.last_ts),m);
+    }
+    get('count').textContent=T('{0}개 대화', visible.length);
+    const deep=location.hash.startsWith('#c=')?decodeURIComponent(location.hash.slice(3)):'';
+    const next=visible.some(c=>c.root===deep)?deep:visible[0]?.root||'';
+    history.replaceState(null,'',location.pathname+location.search+(next?'#c='+encodeURIComponent(next):''));
+    if(!force && next===selected && get('activityFeed')){
+      for(const entry of list.children)entry.classList.toggle('sel',entry.dataset.root===next);
+      get('activityFeed').replaceChildren();shown=0;drawRows();return Promise.resolve();
+    }
+    return open(next);
+  }
+  async function refreshList(){
+    const seq=++listRequest;
+    const [sessRes, sumRes]=await Promise.all([api('/api/sessions?history=1'), api(base+'/summary').catch(()=>({bySession:{},projects:[]}))]);
+    if(seq!==listRequest)return;
+    all=sessRes.sessions;summary=sumRes||{bySession:{},projects:[]};
+    await fillProjectFilter(summary);
+    get('dot').classList.add('on');await render(true);
+  }
+  search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>render().catch(fail),180);};
+  agent.onchange=()=>render().catch(fail);
+  projSel.onchange=()=>render(true).catch(fail);
+  chgOnly.onchange=()=>render().catch(fail);
+  get('refresh').onclick=()=>refreshList().catch(fail);
+  window.addEventListener('hashchange',()=>render().catch(fail));
+  return refreshList();
+}
+function syncBackLink(convRoot){
+  const a=get('backToChat');if(!a)return;
+  let target=convRoot||'';
+  if(!target)try{target=localStorage.getItem('agentchat.lastConv')||'';}catch{}
+  a.href=target?'/#c='+encodeURIComponent(target):'/';
+}
+syncBackLink(location.hash.startsWith('#c=')?decodeURIComponent(location.hash.slice(3)):'');
+const viewParam=new URLSearchParams(location.search).get('view');
+if(viewParam==='versions' || /^[a-f0-9-]{36}$/.test(currentId())){
+  get('versionView').setAttribute('aria-current','page');
+  window.addEventListener('hashchange',()=>show(currentId()).catch(fail));
+  openHistory().catch(fail);
+}else{
+  conversationHistory().catch(fail);
+}
+</script></body></html>

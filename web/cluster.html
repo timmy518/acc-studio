@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다기기 클러스터 · NAS · 프로젝트 관리 · ACC Studio</title>
+<link rel="stylesheet" href="/chat-ui.css">
+<link rel="stylesheet" href="/versions/studio.css">
+<script src="/i18n.js"></script>
+<script src="/chat-ui.js"></script>
+<script defer src="/versions/cluster.js"></script>
+</head>
+<body>
+<header>
+  <a class="sm" href="/">← 대화창</a>
+  <a class="sm" href="/versions">작업 기록</a>
+  <strong>다기기 클러스터 · NAS · 프로젝트</strong>
+  <label>테마 <select id="themeSel"><option value="">시스템 설정</option><option value="light">밝게</option><option value="dark">어둡게</option></select></label>
+</header>
+<div id="layout">
+  <aside>
+    <h2>코디네이터 상태</h2>
+    <div id="coordMeta" class="meta">불러오는 중…</div>
+    <h2>네이티브 엔진</h2>
+    <div id="capList" class="meta"></div>
+    <h2>Tailscale 피어</h2>
+    <div id="tsList" class="meta"></div>
+    <div class="actions" style="margin-top:12px"><button id="refreshBtn" class="primary">새로고침</button></div>
+  </aside>
+  <main>
+    <div id="status" role="status" aria-live="polite"></div>
+
+    <section>
+      <h2>연결된 연산 워커 기기 (0 토큰 GUI)</h2>
+      <p class="meta">다른 PC·노트북을 아래 명령으로 연결하면 모바일·타 기기에서 접속하거나 주 PC가 꺼져 있어도 연결된 기기들의 연산 파워를 분산해 사용합니다.</p>
+      <pre id="joinCmd"></pre>
+      <div id="workerList"></div>
+      <details>
+        <summary>다기기 병렬 연산 팬아웃 시험 실행 (토큰 미소모)</summary>
+        <label>실행 런타임 <select id="fanRuntime"><option value="node">Node.js</option><option value="python">Python</option></select></label>
+        <label>분산 작업 스크립트 (한 줄당 1개 하위 작업으로 여러 워커에 동시 배분)
+          <textarea id="fanScripts" rows="4" spellcheck="false">console.log('part-1 on ' + require('os').hostname())
+console.log('part-2 on ' + require('os').hostname())</textarea>
+        </label>
+        <div class="actions"><button id="fanRun" class="primary">연결된 워커에 병렬 분산 실행</button></div>
+        <pre id="fanOut"></pre>
+      </details>
+    </section>
+
+    <section>
+      <h2>GitHub 에이전트 전용 리스트(`AI-Agents`) · 토픽(`agent-managed`)</h2>
+      <p class="meta">GitHub 푸시 시 자동으로 <code>agent-managed</code> 토픽을 달고 <code>AI-Agents</code> 전용 리스트에 추가합니다.</p>
+      <div id="ghListMeta" class="meta">확인 중…</div>
+      <div class="actions" style="margin-top:8px">
+        <button id="ghListEnsure" class="primary">AI-Agents 리스트 생성·확인</button>
+        <a id="ghTopicLink" class="sm" href="#" target="_blank" rel="noopener" hidden>토픽 필터 열기 ↗</a>
+        <a id="ghListLink" class="sm" href="#" target="_blank" rel="noopener" hidden>AI-Agents 리스트 열기 ↗</a>
+      </div>
+      <label>기존 GitHub 레포에 바로 리스트·토픽 적용 (예: owner/repo-name) <input id="ghTagRepo" placeholder="owner/repo-name"></label>
+      <div class="actions"><button id="ghTagBtn">리스트+토픽 자동 적용</button></div>
+      <pre id="ghListOut"></pre>
+    </section>
+
+    <section>
+      <h2>실제 프로젝트 등록 · 고유코드(project_id) · GitHub/NAS 연계</h2>
+      <p class="meta">시험 폴더 바깥의 실제 프로젝트 폴더도 여기에 등록하면 작업 버전관리·자료 경로 분리·GitHub 비공개 자동 동기화에 연결됩니다.</p>
+      <label>프로젝트 폴더 절대 경로 <input id="regFolder" placeholder="C:\Projects\my-project"></label>
+      <label>프로젝트 이름 (선택) <input id="regName" placeholder="내 프로젝트"></label>
+      <label>프로젝트 고유코드 project_id (비우면 자동 발급) <input id="regId" placeholder="my-project-id"></label>
+      <label>분리된 AI 자료 폴더 경로 (선택, NAS/로컬) <input id="regMat" placeholder="/data/materials/my-project"></label>
+      <label>GitHub 비공개 저장소 (예: owner/my-private-repo) <input id="regGh" placeholder="owner/project-private"></label>
+      <div class="actions"><button id="regBtn" class="primary">프로젝트 등록·갱신</button></div>
+      <div id="projList" style="margin-top:12px"></div>
+    </section>
+
+    <section>
+      <h2>기존 프로젝트 정리 분석기 (읽기 전용 미리보기)</h2>
+      <p class="meta">파일을 이동·삭제하지 않고 Git 코드 대상, 분리할 대용량/AI 자료, 구버전·중복 파일 후보를 자동 분류합니다.</p>
+      <label>분석할 기존 프로젝트 폴더 경로 <input id="anaFolder" placeholder="C:\Projects\existing-project"></label>
+      <div class="actions"><button id="anaBtn" class="primary">읽기 전용 분류 분석</button></div>
+      <pre id="anaOut"></pre>
+    </section>
+
+    <section>
+      <h2>최근 분산 작업 이력</h2>
+      <div id="taskList" class="meta">기록 없음</div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

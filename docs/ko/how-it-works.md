@@ -1,0 +1,485 @@
+# 동작 원리
+
+> 기준: 2026-12-09 · 첫 공개판
+
+ACC Studio는 Node 서버 하나(`src/server/live-view.js`)가 이 PC에 설치된 Claude Code·Codex·Antigravity CLI를 프로세스로 띄워 돌리고, 그 출력을 브라우저에 실시간으로 넘기는 프로그램입니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다. 이 문서는 요청 하나가 들어와서 답과 기록으로 남기까지 무엇이 어떤 순서로 일어나는지, 그리고 그 결과가 어느 파일에 남는지를 설명합니다.
+
+## 목차
+
+- [한눈에 보는 구조](#한눈에-보는-구조)
+- [한 턴의 일생](#한-턴의-일생)
+  - [1. 보내기와 대기열](#1-보내기와-대기열)
+  - [2. 프롬프트 조립](#2-프롬프트-조립)
+  - [3. CLI 실행](#3-cli-실행)
+  - [4. 실시간 전달](#4-실시간-전달)
+  - [5. 끝난 뒤 따라오는 일](#5-끝난-뒤-따라오는-일)
+- [대화와 세션](#대화와-세션)
+- [공유 기록과 훅](#공유-기록과-훅)
+- [도구와 승인이 붙는 방식](#도구와-승인이-붙는-방식)
+- [모델끼리 메시지가 오가는 길](#모델끼리-메시지가-오가는-길)
+- [작업 기록이 만들어지는 원리](#작업-기록이-만들어지는-원리)
+- [자료가 저장되는 곳](#자료가-저장되는-곳)
+- [주소 목록](#주소-목록)
+- [실행 방식별 구조 차이](#실행-방식별-구조-차이)
+- [심화 설계 문서](#심화-설계-문서)
+- [관련 문서](#관련-문서)
+- [근거 코드](#근거-코드)
+
+## 한눈에 보는 구조
+
+```mermaid
+flowchart LR
+    B["브라우저<br/>대화창 · /versions · /backup · /cluster"]
+    S["서버 (Node 프로세스 하나)<br/>src/server/live-view.js"]
+    C1["claude -p"]
+    C2["codex app-server<br/>또는 codex exec"]
+    C3["agy acp<br/>또는 agy 인쇄 모드"]
+    M["MCP 서버 (턴마다 새로)<br/>agentchat-mcp.js · approval-mcp.js"]
+    H["CLI 훅<br/>handoff.js · handoff-agy.js"]
+    L["공유 기록<br/>handoff.jsonl"]
+    ST["상태 폴더<br/>webchat-sessions.json 등"]
+    DB["작업 기록 DB<br/>work-versions.sqlite"]
+
+    B -- "HTTP 요청 · SSE /api/events" --> S
+    S -- "프로세스 실행 · stdin" --> C1
+    S --> C2
+    S --> C3
+    C1 -- "stdout 이벤트" --> S
+    C2 --> S
+    C3 --> S
+    C1 -. "도구 호출" .-> M
+    C2 -.-> M
+    C3 -.-> M
+    M -- "/api/agent/* · /api/approval/ask" --> S
+    C1 -. "턴 시작·끝" .-> H
+    C2 -.-> H
+    C3 -.-> H
+    H -- "턴마다 한 줄씩 추가" --> L
+    S -- "2초마다 읽기" --> L
+    S --> ST
+    S --> DB
+```
+
+구성 요소는 다음과 같습니다.
+
+- **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
+- **서버**: `bin/server.js`는 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다.
+- **CLI 세 개**: 서버는 각 회사의 CLI 실행 파일을 찾아 자식 프로세스로 띄웁니다. 실행 파일은 `CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`으로 직접 정할 수 있고, 없으면 사용자 홈의 기본 설치 위치와 PATH에서 찾습니다. 서버는 API 키를 따로 넣지 않으므로 CLI는 각자 로그인한 계정(구독)으로 돕니다. 다만 서버를 띄운 환경에 API 키 변수가 있으면 자식 프로세스가 그대로 물려받습니다. `bin/option-a.js`와 `bin/lab.js`는 실행 전에 `OPENAI_API_KEY`·`ANTHROPIC_API_KEY`·`GEMINI_API_KEY`·`GOOGLE_API_KEY`를 환경에서 지웁니다.
+- **MCP 서버**: 턴마다 CLI에 붙여 주는 작은 Node 프로그램입니다. 모델이 창의 도구를 부르면 이 프로그램이 서버의 `/api/agent/*`로 요청을 보냅니다.
+- **훅**: 각 CLI 설정에 등록해 두는 스크립트입니다. 창에서 돌린 턴이든 회사 앱이나 터미널에서 돌린 턴이든, 턴이 끝날 때마다 요청과 답을 공유 기록(`handoff.jsonl`)에 적습니다.
+- **저장소**: 공유 기록 파일, 상태 폴더의 JSON 파일들, 작업 기록 DB(SQLite)입니다. 자세한 목록은 [자료가 저장되는 곳](#자료가-저장되는-곳)에 있습니다.
+
+## 한 턴의 일생
+
+"턴"은 요청 하나를 모델 하나에 보내 답을 받기까지입니다. 서버 안에서는 `job`이라는 객체 하나가 턴 하나입니다.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as 브라우저
+    participant S as 서버
+    participant C as CLI 프로세스
+    participant M as MCP 서버
+    participant H as 훅
+    participant F as 파일·DB
+
+    B->>S: POST /api/send (모델·폴더·권한·대화)
+    S->>S: 대화 연결, 대기열·동시 실행 수 확인
+    alt 막힘 (같은 대화가 실행 중이거나 한도)
+        S-->>B: SSE job.queued
+    end
+    S->>S: 프롬프트 조립 (안내문·고정 지시·역할·넘겨받은 맥락)
+    S->>F: 작업 기록 시작 (추적 폴더일 때)
+    S-->>B: SSE job.start
+    S->>C: 프로세스 실행, 프롬프트 전달
+    C->>H: 세션 시작·요청 제출 훅
+    H-->>C: 다른 에이전트의 최근 기록 주입
+    loop 실행 중
+        C-->>S: stdout 이벤트 한 줄씩
+        S-->>B: SSE job.text · job.tool · job.step · job.note
+        C->>M: 도구 호출
+        M->>S: /api/agent/* 또는 /api/approval/ask
+        opt 승인이 필요할 때
+            S-->>B: SSE approval.ask (승인 카드)
+            B->>S: POST /api/approval/decide
+            S-->>M: 허용 또는 거부
+        end
+    end
+    C->>H: Stop 훅
+    H->>F: handoff.jsonl에 요청·답 추가
+    C-->>S: 끝 이벤트, 프로세스 종료
+    S->>F: 작업 기록 마무리, 작업 과정, 사용량 저장
+    S-->>B: SSE job.done
+    S->>S: 대기 중인 다음 턴 시작, 자동 검토 예약
+    B->>S: 2초마다 GET /api/entries
+    S-->>B: 기록 파일에 새로 붙은 요청과 답
+```
+
+### 1. 보내기와 대기열
+
+1. 입력줄에서 보내면 화면이 `POST /api/send`를 부릅니다. 본문에는 모델(`agent`), 내용, 작업 폴더(`cwd`), 권한(`safe`·`auto`·`readonly`·`plan`), 모델과 강도, 첨부, 이어 갈 대화(`sessionId`), 여러 모델 묶음 표시(`group`)가 들어갑니다.
+2. 서버는 폴더가 실제로 있는지 확인합니다. 대화가 쓰던 폴더가 없어졌으면 그 대화가 마지막으로 쓴 폴더 중 아직 있는 곳으로 옮겨 실행하고 그렇다고 알립니다.
+3. 첨부가 있으면 요청 끝에 `[첨부 파일]` 목록과 열어 보는 방법을 덧붙입니다.
+4. 어느 대화에 붙을지 정합니다. 규칙은 [대화와 세션](#대화와-세션)에 있습니다.
+5. 대기열 검사(`blockedBy`)를 합니다. 아래 셋 중 하나면 `job.queued` 이벤트와 함께 기다립니다.
+   - 같은 모델의 **같은 대화**가 이미 실행 중일 때(`lane`). 같은 대화의 턴은 차례로 돕니다. 분기 사본에서 도는 턴은 예외입니다.
+   - 그 모델의 실행 중인 턴 수가 동시 실행 한도에 닿았을 때(`limit`). 한도는 설정의 `parallel`이고 기본 3, 1~6 사이입니다. 한도는 모델마다 따로 셉니다.
+   - Claude CLI 자동 업데이트가 도는 중일 때(`update`, Claude 턴만).
+6. 실행 중인 턴이 끝날 때마다 서버가 대기열을 다시 훑어 막히지 않은 턴을 시작합니다(`pump`). 대기 중인 요청 카드의 「⚡ 바로 실행」을 누르면 같은 대화의 실행 중인 턴만 멈추고 대기 중인 턴을 먼저 시작합니다(`/api/preempt`). 다른 대화의 턴은 건드리지 않습니다.
+
+### 2. 프롬프트 조립
+
+턴이 시작되면(`startJob`) 서버는 사용자가 쓴 글 앞에 여러 덩어리를 붙여 CLI에 넘길 프롬프트를 만듭니다. 붙이는 순서는 다음과 같고, 위에 적은 것이 프롬프트의 앞쪽입니다.
+
+| 순서 | 덩어리 | 언제 붙는가 |
+|---|---|---|
+| 1 | 압축 손실 복구 인덱스 | 추적 폴더에서, 앞 턴에 CLI가 컨텍스트를 압축한 기록이 있을 때 한 번 |
+| 2 | 이전 작업 인계(`versions.handoff`) | 추적 폴더일 때 |
+| 3 | `[프로젝트 작업 지침]` | 추적 폴더의 `work-context.json`에 모델별 지침이나 워크플로가 있을 때 |
+| 4 | 참고 자료 목록 | 추적 폴더의 구성에 자료가 있을 때 |
+| 5 | `[이 창의 안내와 고정 지시문]` | 아래 항목 중 하나라도 있을 때 |
+| 6 | 넘겨받은 맥락 | 다른 모델로 바꿔 보낼 때, 이어받은 맥락 묶음, 포크, 그 사이 오간 내용 |
+| 7 | 사용자의 요청 | 항상 |
+
+5번 머리말 안에는 다음이 들어갑니다.
+
+- 창 도구 안내(`TOOLS_HEAD`): 새 세션, 다른 모델로 넘어온 세션, 안내문 내용이 바뀐 경우, 같은 세션에서 20턴마다 다시 넣습니다.
+- 다른 모델이나 다른 대화에서 전달된 요청이라는 표시.
+- 대화에 정한 역할(`[역할] 너는 이 대화에서 '…' 역할을 맡는다`).
+- 고정 지시문: 전체 공통 하나와 폴더별 하나. 모델별로 적용 대상을 고를 수 있습니다.
+- Antigravity 읽기 전용·계획 턴에는 하지 말아야 할 일을 미리 적습니다. Antigravity는 요청이 거부되면 턴을 끝내 버리기 때문입니다.
+
+5번과 6번 덩어리 뒤에는 `<<<HANDOFF_CONTEXT_END>>>` 표시를 넣습니다. 훅과 화면은 이 표시 뒤만 사용자의 말로 봅니다. 그래서 공유 기록과 대화 제목에는 붙인 안내문이 들어가지 않습니다.
+
+추적 폴더란 작업 기록 대상 폴더입니다. 기본값(`WORK_TRACK_ONLY=1`)에서는 등록한 프로젝트 폴더나 `work-context.json`이 있는 폴더만 해당합니다. 1~4번은 추적 폴더에서만 붙습니다.
+
+### 3. CLI 실행
+
+서버는 모델마다 아래 형태로 프로세스를 띄웁니다. 모든 실행에 공통으로 작업 폴더를 `cwd`로 주고, 환경 변수에 `AGENT_CHAT_PORT`(서버 포트), `AGENT_CHAT_JOB`(턴 번호), `AGENT_CHAT_CONV`(대화 번호), `AGENT_CHAT_PROJECT`(프로젝트 번호), `AGENTS_PROJECT_MAP`(훅이 읽는 프로젝트 지도)을 넣습니다. 서버 전용 설정(`WORK_VERSION_*` 등)은 자식 환경에서 지웁니다. `AGENT_CHAT_CLI_RUNNER`가 있으면 그 프로그램에 실행 파일과 인수를 넘겨 실행합니다(시험용).
+
+**Claude Code** — 한 가지 방식입니다.
+
+```text
+claude -p --output-format stream-json --verbose
+       --permission-mode <manual | acceptEdits | plan>   (권한에 따라, 아래 참고)
+       [--model <별칭>] [--effort <강도>]
+       [--resume <세션 id> [--fork-session]]
+       --permission-prompt-tool mcp__approvals__ask
+       --mcp-config '{"mcpServers":{"approvals":{…},"agentchat":{…}}}'
+       --settings '{"crossSessionInbound":"accept"}'
+```
+
+- 프롬프트는 표준 입력으로 넣습니다. 출력은 한 줄에 JSON 하나(stream-json)입니다.
+- 권한별 인수: 안전 = `--permission-mode manual`, 자동 = `acceptEdits`와 `--allowedTools Bash PowerShell WebFetch WebSearch mcp__agentchat`, 읽기 전용 = `manual`과 `--disallowedTools Edit Write NotebookEdit Bash PowerShell`, 계획 = `plan`.
+- `--settings`의 `crossSessionInbound: accept`는 다른 모델이 보낸 메시지를 사람 확인 없이 받게 하는 설정입니다. 창 도구가 붙은 턴에만 넣습니다.
+
+**Codex** — 두 가지 방식이 있습니다. 기본은 app-server이고, 설정의 `codexRunner`를 `exec`로 바꾸면 exec를 씁니다.
+
+```text
+# app-server (기본): 턴마다 프로세스 하나, JSON-RPC
+codex app-server -c mcp_servers.agentchat.command=… -c mcp_servers.agentchat.args=[…] -c mcp_servers.agentchat.env={…}
+  → thread/start 또는 thread/resume → turn/start
+
+# exec (예전 방식)
+codex exec --json --skip-git-repo-check --sandbox <workspace-write | read-only>
+      [-m <모델>] [-c model_reasoning_effort="<강도>"] -c mcp_servers.agentchat.… [-i <이미지>]
+      -C <폴더> -          (새 세션)
+      resume <세션 id> -   (이어 가기)
+```
+
+- app-server는 Codex가 명령 실행·파일 수정·추가 권한·MCP 앱 사용을 물어 오면 그 질문을 승인 카드로 바꿉니다(`src/server/codex-appserver.js`). 실행 중인 턴에 메시지를 넣는 `turn/steer`도 이 방식에서만 됩니다.
+- exec는 물어볼 길이 없습니다. 안전과 자동이 같은 `workspace-write` 샌드박스로 돌고, 샌드박스를 벗어나는 요청은 Codex가 스스로 거절합니다.
+- 두 방식 모두 창 도구(`agentchat`)를 `-c` 덮어쓰기로 붙이고, 그 도구는 Codex가 묻지 않고 쓰게 합니다(`default_tools_approval_mode="approve"`). 무엇을 허용할지는 서버가 정합니다.
+
+**Antigravity** — 두 가지 방식이 있습니다. 기본은 ACP입니다.
+
+```text
+# ACP (기본): JSON-RPC
+agy acp
+  → initialize → session/new 또는 session/resume(안 되면 session/load)
+  → session/set_model → session/set_mode → session/prompt
+
+# 인쇄 모드
+agy --input-format stream-json --output-format stream-json --disable-slash-commands --mode accept-edits
+    [--settings '{"useG1Credits":false,"permissions":{"deny":[…]}}'] [--model <모델>] [--effort <강도>]
+    [--conversation <대화 id>]
+```
+
+- ACP는 CLI가 권한을 물어 오면(`session/request_permission`) 승인 카드를 띄웁니다. 창 도구도 세션마다 붙입니다. 권한은 안전·자동 = `accept-edits`, 계획 = `plan`, 읽기 전용 = `default` 모드입니다. 자동에서는 서버가 명령·파일·검색·웹 요청에 바로 "허용"으로 답합니다.
+- 인쇄 모드는 물어볼 수 없습니다. 승인 카드와 창 도구가 없습니다. `AGY_PRINT=1`이면 항상 이 방식으로 돌고, 그렇지 않아도 agy 설정에 미리 허용해 둔 규칙이 있으면 읽기 전용·계획 턴만 이 방식으로 돌립니다. 거부 규칙으로 쓰기와 명령을 막기 위해서입니다.
+- Antigravity 설정에 「AI 크레딧 사용」이 켜져 있으면 서버는 턴을 실행하지 않습니다. `AGY_ALLOW_CREDITS=1`이면 실행합니다.
+
+### 4. 실시간 전달
+
+CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLine`, Codex app-server는 `codex-appserver.js`, ACP는 `startAgyAcp`). 해석한 결과는 SSE로 열려 있는 모든 브라우저에 보냅니다. 이벤트 이름과 내용은 다음과 같습니다.
+
+| 이벤트 | 내용 |
+|---|---|
+| `job.queued` | 대기열에 들어감, 몇 번째인지, 막힌 이유 |
+| `job.start` | 턴 시작: 모델, 폴더, 권한, 요청 원문, 대화 |
+| `job.session` | CLI가 세션 번호를 알려 줌. 새 대화는 이때 대화 번호가 정해집니다 |
+| `job.text` | 답 본문 조각 |
+| `job.tool` / `job.step` | 도구 호출과 그 결과, 생각 요약. 답 위의 「작업 과정」 목록이 됩니다 |
+| `job.note` | 서버 알림(모델 이름, 새 세션으로 넘어감, 스냅샷 등) |
+| `approval.ask` / `approval.done` | 승인 카드 띄우기와 닫기 |
+| `job.done` | 턴 끝: 성공 여부, 최종 답, 사용량, 바뀐 파일, 작업 기록 번호 |
+| `usage.turn` | 사용량 한 건 |
+
+새로 연 브라우저가 SSE에 붙으면 서버는 실행 중인 턴, 대기 중인 턴, 열린 승인 카드를 먼저 다시 보내 줍니다. 그래서 휴대폰에서 나중에 열어도 진행 중인 턴과 카드가 보입니다. 15초마다 빈 줄(`: ping`)을 보내 연결을 유지합니다.
+
+![실행 중인 Claude 턴의 작업 과정과, 같은 턴이 띄운 승인 카드](../images/chat-live-approval.png)
+
+### 5. 끝난 뒤 따라오는 일
+
+CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob`을 부릅니다. 이 함수는 아래 순서로 일합니다.
+
+1. 세션 정리: 이 폴더에서 이 모델이 마지막으로 쓴 세션(`byFolder`), 창이 만든 세션 목록(`created`), 대화 연결(`links`)을 `webchat-sessions.json`에 저장합니다.
+2. 그 턴에 열려 있던 승인 카드를 "작업이 끝났습니다"로 닫습니다.
+3. 작업 기록 마무리: 추적 폴더 턴은 작업 버전을 닫고(`versions.finish`), 등록 프로젝트의 기준점 비교 결과와 모델이 고친 파일을 기록합니다(`commitWatchedChanges`, `commitTouchedEdits`). 기록이 생기면 `📌 턴별 변경 기록` 알림을 보냅니다.
+4. 자동 푸시 예약: 3번에서 자동 푸시가 켜진 등록 프로젝트의 성공한 턴이면 같은 이벤트 루프가 비는 대로 푸시를 시작합니다(`runAutoPush`). 자세한 조건은 [projects.md](projects.md)에 있습니다.
+5. 바뀐 파일 목록을 `turn-files.jsonl`에, 작업 과정을 `state/steps/<세션>.jsonl`에, 사용량을 `state/usage.jsonl`에 한 줄씩 추가합니다.
+6. 턴 컨텍스트 기록(`turn-context`)을 닫습니다. 다음 턴의 「이어받은 맥락 묶음」과 `turn_context` 도구가 이 기록을 씁니다.
+7. `job.done`을 보냅니다.
+8. 실행 목록에서 빼고, 이 턴에 오가던 모델 간 메시지를 정리한 뒤(`messenger.jobEnded`), 대기열을 다시 훑습니다.
+9. 대화에 자동 검토가 켜져 있으면 5초 뒤 검토 턴을 대기열에 넣습니다(`maybeAutoReview`).
+10. 4초 뒤 공유 기록을 다시 읽고(훅이 답을 쓸 시간을 둡니다) 대화 이름 자동 짓기를 시도합니다.
+
+자동 백업은 이 순서 밖에서 돕니다. 작업 기록 DB의 `runs` 표에 성공한 턴의 결과가 적히는 순간 SQLite 트리거가 백업 대기열에 한 줄을 넣고, 백업 모듈이 5초마다 대기열을 보고 별도 프로세스로 백업 지점을 만듭니다. 자세한 내용은 [backup.md](backup.md)에 있습니다.
+
+## 대화와 세션
+
+화면의 **대화** 하나는 CLI **세션** 여러 개를 묶은 것입니다. CLI는 회사마다 자기 세션 번호를 따로 매기므로, 한 대화에서 Claude와 Codex가 번갈아 답하면 세션이 최소 두 개 생깁니다.
+
+- 묶음 정보는 `webchat-sessions.json`의 `links`에 있습니다. "세션 → 대화의 첫 세션(뿌리)" 형태입니다. 뿌리 세션의 번호가 곧 대화 번호입니다.
+- 대화 목록은 공유 기록(`handoff.jsonl`)에 나온 세션과 각 CLI의 세션 파일을 합쳐 만든 뒤, 같은 뿌리끼리 묶어 보여 줍니다. 그래서 창 밖에서 만든 세션도 목록에 나옵니다. Codex의 하위 에이전트 세션은 부모 대화 밑에 붙습니다.
+
+**같은 모델로 이어 보낼 때.** 대화를 고르고 보내면 서버는 그 대화에서 이 모델이 마지막으로 쓴 세션을 이어 갑니다(Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). CLI가 자기 세션에 앞 대화를 모두 갖고 있으므로 서버는 대화 기록을 다시 보내지 않습니다. 다만 그 모델의 마지막 답 뒤에 다른 모델이 답한 것이 있으면 그 부분만 `[그 사이 이 대화에서 오간 내용]`으로 붙입니다.
+
+**다른 모델로 바꿔 보낼 때.** 그 모델이 이 대화에서 처음 말하는 경우 새 세션을 만들고, 지금까지의 대화를 `[교차 대화 맥락]`으로 넘깁니다. 넘기는 양은 다음과 같습니다.
+
+- 공유 기록의 항목을 최신부터 거슬러 담되, 항목 하나는 2,500자에서 자르고 전체는 12,000자까지입니다.
+- 이 한도를 넘는 긴 대화는 넘친 앞부분을 버리지 않고 목차로 줄입니다. 한 줄에 한 항목(시각·누가·앞 90자)씩 최대 60줄입니다. 턴 컨텍스트 기록이 있으면 작은 맥락 묶음도 함께 넣고, 앞부분이 필요하면 `read_conversation`이나 `turn_context` 도구로 열라고 안내합니다.
+
+**여러 모델에 함께 보낼 때.** 화면에서 「여러 모델」을 켜고 보내면 화면은 모델마다 `/api/send`를 따로 부르되 같은 묶음 표시(`group`)를 붙입니다. 서버의 규칙은 다음과 같습니다.
+
+- 대화를 골라 둔 상태면 각 모델이 그 대화에 붙습니다.
+- 대화를 고르지 않았고 「이어서」가 켜져 있으면, 이 폴더에서 고른 모델들의 마지막 세션이 모두 같은 대화에 속할 때만 그 대화를 이어 갑니다(`sharedConversationOf`).
+- 그 밖에는 새 대화가 됩니다. 묶음 안에서 세션이 가장 먼저 생긴 모델의 세션이 뿌리가 되고, 나머지 모델의 세션이 거기에 연결됩니다. 묶음 정보는 6시간 동안 서버 메모리에만 둡니다.
+
+**앱에서 열려 있을 수 있는 Claude 세션.** 창이 만들지 않은 Claude 세션(데스크톱 앱이나 터미널에서 시작한 세션)을 이어 갈 때는 항상 `--fork-session`을 붙여 새 세션으로 갈라서 이어받습니다. 원래 세션 파일에 두 프로그램이 동시에 쓰지 않게 하려는 것입니다. 갈라진 새 세션은 창이 만든 세션으로 기록되므로 그다음 턴부터는 그대로 이어 갑니다. Codex와 Antigravity 세션에는 이 처리가 없습니다.
+
+**긴 세션을 새 세션으로 바꾸는 기준.** 이어 가려는 세션의 마지막 모델 호출이 실은 컨텍스트가 기준(기본 200,000토큰, 설정 `contextResetTokens`, 0이면 끔)을 넘었으면 그 세션을 이어 가지 않습니다(`maybeStartFresh`). 같은 대화 안에서 같은 모델의 새 세션을 만들고, `[이어받은 맥락 묶음]`을 맨 앞에 넣습니다. 묶음에는 최근 턴, 목차, 관련 파일 메모, 지금까지의 결정이 들어 있고, 그 밖의 것은 모델이 `turn_context` 도구로 엽니다. 화면에는 `🧳 이어가던 세션의 컨텍스트가 약 …K 토큰이라 … 새 세션으로 이어갑니다` 알림이 뜹니다. 포크·토론·분기 턴에는 적용하지 않습니다. 묶음을 만드는 방식은 [../context-versions.md](../context-versions.md)에 있습니다.
+
+## 공유 기록과 훅
+
+창의 대화 본문은 **공유 기록 파일 `handoff.jsonl`에서만** 읽습니다. 이 파일에 한 줄씩 쓰는 것은 서버가 아니라 각 CLI에 등록한 훅입니다(예외: NAS 조정 서버가 원격 워커에 맡긴 턴과 모델이 남긴 메모는 서버가 직접 씁니다). 그래서 훅을 등록하지 않으면 창에서 보낸 턴도 실시간 표시만 되고, 창을 다시 열었을 때 그 요청과 답이 대화에 보이지 않습니다(코드로 본 결과이며 직접 시험하지는 않았습니다). 훅 등록 방법은 [getting-started.md](getting-started.md)에 있습니다.
+
+훅은 세 파일입니다.
+
+| 파일 | 붙는 CLI | 실행 형태 |
+|---|---|---|
+| `hooks/handoff.js` | Claude Code, Codex | `node handoff.js --agent <claude\|codex> --event <start\|prompt\|stop>` |
+| `hooks/handoff-agy.js` | Antigravity | `node handoff-agy.js <session-start\|pre-invocation\|stop>` (`~/.gemini/config/hooks.json`) |
+| `hooks/handoff-project.js` | 위 두 훅이 불러 씀 | 단독 실행하지 않음 |
+
+**턴이 끝날 때(stop).** 요청 제출 때 임시 폴더(`%TEMP%\agents-handoff`, `AGENTS_HANDOFF_PENDING`)에 적어 둔 사용자 요청과, CLI가 넘겨준 마지막 답을 공유 기록에 한 줄씩 추가합니다. 한 줄에는 `ts`, `agent`, `role`(user·assistant), `session_id`, `cwd`(git 저장소면 그 최상위), `project`(폴더 이름), `host`, `summary`(본문)가 있고, 창에서 돈 턴이면 `conv`(대화 번호)와 `project_id`(프로젝트 번호)도 붙습니다. 요청은 8,000자, 답은 20,000자까지 저장합니다. 답이 JSON 덩어리뿐인 백그라운드 작업이나 Codex 앱 자체 폴더의 턴은 적지 않습니다. 공유 기록 폴더에 쓸 수 없으면(NAS가 끊긴 경우) 작업 폴더의 `.agents/handoff.jsonl`에 적어 두었다가 다음에 쓸 수 있을 때 옮깁니다.
+
+**세션을 시작할 때(start).** 다른 에이전트가 남긴 최근 답을 최대 5개, 9,000자 안에서 세션 맥락으로 넣어 줍니다. 같은 프로젝트(또는 같은 폴더)의 기록을 먼저 고릅니다.
+
+**요청을 낼 때(prompt).** 요청에 "이어서", "클로드가 한 것", "codex" 같은 말이 있으면 최근 기록을 최대 12개, 없으면 이 세션이 마지막으로 본 뒤 새로 생긴 기록만 최대 5개 넣습니다(3,600자 안). 새 기록이 없으면 아무것도 넣지 않습니다. 세션마다 "마지막으로 본 시각"을 `state/<에이전트>-<세션>.json`에 적어 둡니다.
+
+**프로젝트 범위.** 서버는 `state/project-map.json`(프로젝트 묶음, 폴더, 대화·세션별 프로젝트)을 많아야 2초에 한 번 다시 씁니다. 훅은 이 지도가 읽히면 현재 프로젝트와 그 상위·하위 프로젝트의 기록만 넣고, 지도가 없거나 깨졌으면 폴더 기준으로 고릅니다. 자세한 규칙은 [../records-by-conversation.md](../records-by-conversation.md)에 있습니다.
+
+**창 밖에서 한 작업.** Claude 데스크톱 앱, Codex 앱, 터미널에서 돌린 턴도, 그 프로그램이 같은 CLI 설정에 등록된 훅을 실행한다면 같은 파일에 기록됩니다(앱별로 직접 확인하지는 않았습니다). 서버는 2초마다 그 파일의 늘어난 부분만 읽으므로, 창 밖 턴도 몇 초 안에 해당 대화에 나타납니다. 세션 파일만 있고 훅 기록이 없는 세션(훅 등록 전에 만든 세션 등)은 목록에는 나오지만 본문이 비어 있습니다.
+
+주의할 점이 하나 있습니다. 훅은 `AGENTS_HANDOFF_DIR` 환경 변수가 없으면 `<프로그램 폴더>/handoff/`에 씁니다. 서버는 창에서 띄운 CLI에는 자기 기록 폴더를 환경 변수로 넘기지만, 회사 앱이나 터미널에서 돈 CLI에는 넘길 방법이 없습니다. `npm run start:pc`처럼 기록 폴더를 다른 곳에 두는 실행 방식에서는 시스템 환경 변수로 `AGENTS_HANDOFF_DIR`를 맞춰 두지 않으면 창 밖 턴이 서버가 읽는 파일에 들어오지 않습니다(코드로 본 결과). 서버의 도움 실행(이름 짓기, 요약)과 원격 워커의 실행은 `AGENTS_HANDOFF_SKIP=1`을 넣어 기록하지 않습니다.
+
+## 도구와 승인이 붙는 방식
+
+자세한 내용은 [mcp.md](mcp.md), [agent-tools.md](agent-tools.md), [permissions.md](permissions.md)에 있습니다. 여기서는 길만 적습니다.
+
+- 서버는 턴마다 CLI에 MCP 서버를 새로 붙입니다. 하나는 창 도구 `agentchat`(`hooks/agentchat-mcp.js`)로, 세 CLI 모두에 붙습니다. 다른 하나는 Claude 전용 승인 다리 `approvals`(`hooks/approval-mcp.js`)입니다. 턴 번호(`AGENT_CHAT_JOB`)를 환경으로 받으므로 서버는 어느 턴이 부른 것인지 압니다. 턴에 따라 `WORK_BRANCH_KEY`, `WORK_CONTEXT_INDEX`, `AGENT_CHAT_TURN_CONTEXT`, `AGENT_CHAT_SETTINGS`를 더 넣어 해당 도구를 켭니다.
+- 모델이 창 도구를 부르면 MCP 서버가 `POST /api/agent/<도구>`로 서버에 묻고, 서버가 답한 내용을 모델에게 돌려줍니다.
+- 승인 카드가 뜨는 길은 CLI마다 다릅니다.
+  - Claude: CLI가 권한이 필요한 도구를 만나면 `mcp__approvals__ask`를 부르고, 승인 다리가 `/api/approval/ask`로 넘깁니다. 안전 모드의 파일 편집처럼 서버가 정책으로 바로 허용하는 것은 카드 없이 돌아갑니다.
+  - Codex app-server: Codex가 JSON-RPC로 승인을 요청하면 `codex-appserver.js`가 카드로 바꿉니다.
+  - Antigravity ACP: `session/request_permission`을 카드로 바꿉니다.
+- 카드는 SSE `approval.ask`로 모든 열린 화면에 뜹니다. 누군가 누르면 화면이 `/api/approval/decide`를 부르고, 서버가 기다리던 쪽에 답을 돌려준 뒤 `approval.done`으로 카드를 닫습니다. 10분 안에 답이 없으면 거부로 끝납니다.
+
+## 모델끼리 메시지가 오가는 길
+
+모델이 `send_to_conversation`으로 다른 대화의 모델에게 질문을 보낼 때, 받는 쪽 턴이 **실행 중이면** 새 턴을 띄우지 않고 그 턴 안으로 넣습니다(`src/server/agent-messages.js`). 넣는 방법은 모델마다 다릅니다.
+
+| 받는 모델 | 넣는 방법 |
+|---|---|
+| Claude | 세션 수신함. Claude CLI가 `~/.claude/sessions/<pid>.json`에 등록한 named pipe에 연결해 인증 줄과 사용자 메시지 한 줄을 씁니다(`src/server/claude-inbox.js`). CLI는 다음 도구 단계에서 이 메시지를 읽습니다 |
+| Codex | app-server의 `turn/steer`로 실행 중인 턴에 입력을 추가합니다. exec 방식 턴은 받을 수 없습니다 |
+| Antigravity | 서버는 메시지를 맡아 두기만 합니다. 모델 호출 직전마다 도는 훅(`handoff-agy.js pre-invocation`)이 `/api/agent/hook_inbox`에 물어 가져갑니다 |
+
+받은 모델은 하던 단계를 끊지 않고, 다음 단계로 넘어가기 전에 `reply` 도구로 답합니다. 답은 묻던 쪽의 기다리는 도구 호출로 돌아가고, 기다리는 호출이 없으면 같은 방법으로 묻던 쪽의 실행 중인 턴에 들어갑니다.
+
+- 한 턴에 들어오는 질문은 하나씩 차례로 넘깁니다. 앞 질문에 답하거나, 20분이 지나거나, 그 턴이 끝나야 다음 질문을 넘깁니다. 답·위임 결과·알림은 묻는 것이 없으므로 도착 순서대로 바로 넘깁니다.
+- 서로 동시에 묻더라도, 기다리던 쪽은 상대의 질문이 오는 순간 기다림을 끝내므로 서로 멈춰 서지 않습니다.
+- 받는 쪽 턴이 **쉬고 있거나** 메시지를 받을 수 없으면, 질문은 예전처럼 그 대화에서 그 모델의 새 턴이 되고, 나머지 종류는 그 대화의 공유 기록에 알림 줄(`role: note`)로 남습니다. 다음 턴이 그 알림을 봅니다.
+- `delegate`로 다른 모델에게 일을 맡기면 새 턴(종류 `delegate`)이 생깁니다. `wait=false`로 맡기면 결과가 끝나는 대로 맡긴 턴에 `[위임 결과]`로 들어옵니다.
+- 사용자가 설정에서 단계 수, 턴당 횟수, 남겨 둘 구독 한도를 정할 수 있고, 비워 두면 제한하지 않습니다. 설정 화면은 [settings.md](settings.md)에 있습니다.
+
+이 길들은 가짜 CLI를 쓰는 시험(`tests/agent-messages/`)으로 확인하도록 되어 있습니다. 이 문서를 쓰면서 실제 모델로 다시 돌려 보지는 않았습니다.
+
+## 작업 기록이 만들어지는 원리
+
+요약만 적습니다. 화면과 사용법은 [version-control.md](version-control.md), 설계는 [../work-versions.md](../work-versions.md)에 있습니다.
+
+- 추적 폴더의 턴은 시작할 때 작업 버전을 열고(`versions.begin`) 요청 원문, 실제로 보낸 프롬프트, 설정, 참고 자료를 적습니다. 실행 중에는 도구 호출과 결과, 승인 카드를 사건으로 적고, 끝날 때 폴더 상태를 비교해 바뀐 파일과 전후 내용을 남깁니다.
+- 추적 폴더가 아닌 곳에서도 서버는 등록 프로젝트의 기준점을 잡고, 모델이 고친 파일은 고치기 직전과 직후를 따로 잡아 둡니다. 끝날 때 실제로 바뀐 것이 있으면 기록합니다.
+- 기록은 작업 기록 DB(`work-versions.sqlite`) 하나에 들어갑니다. git이 없어도 동작합니다.
+
+## 자료가 저장되는 곳
+
+아래 표의 기본 위치는 `npm start`(`bin/server.js`)로 띄웠을 때입니다. `<기록 폴더>`는 `AGENTS_HANDOFF_LOG`가 가리키는 파일의 폴더로, 기본은 `<프로그램 폴더>/handoff`입니다. `<상태 폴더>`는 `AGENTS_STATE_DIR`, 기본은 `<기록 폴더>/state`입니다. 다른 실행 방식의 위치는 [실행 방식별 구조 차이](#실행-방식별-구조-차이)를, 환경 변수 전체는 [settings-env.md](settings-env.md)를 보세요.
+
+| 자료 | 위치 | 쓰는 쪽 |
+|---|---|---|
+| 공유 대화 기록 | `<기록 폴더>/handoff.jsonl`. 30MB를 넘으면 `handoff-YYYYMMDD-HHMM.jsonl`로 이름을 바꾸고 새로 시작(1시간마다 확인) | 훅, 일부는 서버 |
+| 훅이 거른 항목 진단 | `<기록 폴더>/skipped.log` (100KB까지) | 훅 |
+| 아직 기록 전인 요청 | `%TEMP%\agents-handoff\` (`AGENTS_HANDOFF_PENDING`) | 훅 |
+| 대화 묶음·폴더별 마지막 세션·이름·고정·역할·검토·설정 | `<상태 폴더>/webchat-sessions.json` | 서버 |
+| 작업 과정(답 위의 단계 목록) | `<상태 폴더>/steps/<세션>.jsonl` | 서버 |
+| 턴별 바뀐 파일 | `<기록 폴더>/turn-files.jsonl` | 서버 |
+| 사용량 | `<상태 폴더>/usage.jsonl`, 구독 한도 `usage-limits.json` | 서버 |
+| 훅의 "마지막으로 본 시각" | `<상태 폴더>/<에이전트>-<세션>.json` (30일 지나면 지움) | 훅 |
+| 훅용 프로젝트 지도 | `<상태 폴더>/project-map.json` | 서버 |
+| 로그인 세션 | `<상태 폴더>/webchat-logins.json` (30일) | 서버 |
+| 단방향 해시 비밀번호 | `<상태 폴더>/login-auth.json` | 서버, `deploy/vault-cli.js` |
+| 암호 금고 | `<상태 폴더>/secrets.enc.json`, 마스터 키 `<상태 폴더의 부모>/agentchat-secrets/master.key` | 서버 |
+| 백업 설정 | `<상태 폴더>/backup-settings.json` | 서버 |
+| 그 밖의 상태 | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | 서버 |
+| 작업 기록 DB | `<작업 상태 폴더>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, 기본은 상태 폴더). 턴 컨텍스트와 프로젝트 등록부도 같은 DB를 씁니다. DB가 꺼져 있으면 `turn-context.sqlite`, `projects.sqlite`를 상태 폴더에 따로 만듭니다 | 서버 |
+| 작업공간 폴더 | `<작업 상태 폴더>/projects` (`WORK_VERSION_AREA`) | 서버 |
+| `/work-git/`용 git 저장소 | `<작업 상태 폴더>/project-git/<해시>.git` | 서버 |
+| 첨부 | `<기록 폴더>/uploads/<YYYYMMDD>/` | 서버 |
+| 하루 요약 | `<기록 폴더>/digests/<날짜>.md` | 서버 |
+| 도움 실행 작업 폴더 | `<기록 폴더>/helper/` | 서버 |
+| 접속 비밀번호(토큰 모드) | `<프로그램 폴더>/접속용 비밀번호/비밀번호.txt` (`LIVE_VIEW_TOKEN_DIR`) | 서버, 사용자 |
+| 브라우저 저장값 | localStorage: `agentchat.theme`, `agentchat.model.<모델>`, `agentchat.effort.<모델>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`. sessionStorage: `agentchat.keep`, 초안 첨부 | 화면 |
+
+각 CLI 자신의 파일(서버는 읽기만 합니다):
+
+| CLI | 세션 파일 | 그 밖에 서버가 읽는 것 |
+|---|---|---|
+| Claude Code | `%USERPROFILE%\.claude\projects\<폴더 이름>\<세션>.jsonl` (최근 80개) | `.claude\sessions\<pid>.json`과 키 파일(수신함) |
+| Codex | `%USERPROFILE%\.codex\sessions\**\rollout-*.jsonl` | `.codex\session_index.jsonl`(대화 이름), `.codex\models_cache.json`(모델 목록) |
+| Antigravity | `%USERPROFILE%\.gemini\antigravity-cli\brain\<대화 id>\` | `.gemini\antigravity-cli\settings.json`(미리 허용 규칙, 크레딧 설정), `.gemini\config\config.json` |
+
+Antigravity 세션은 회사 앱의 세션 파일을 훑지 않습니다. 이 창이 돌린 대화(사용량 기록과 폴더별 마지막 세션) 가운데 `brain` 폴더에 아직 남아 있는 것만 목록에 올립니다.
+
+## 주소 목록
+
+화면 경로입니다. 화면 안의 배치는 [screens.md](screens.md)에 있습니다.
+
+| 경로 | 화면 |
+|---|---|
+| `/` | 대화창 |
+| `/login` | 다른 기기에서 들어올 때의 비밀번호 화면 |
+| `/versions` | 작업 기록 |
+| `/backup` | 자동 백업·암호 금고 (설정 변경은 이 PC에서 연 창에서만) |
+| `/cluster` | 다기기 클러스터·프로젝트 등록 |
+| `/versions/studio` | 에이전트 작업공간. 기본으로 닫혀 있어 404를 돌려줍니다(`WORK_STUDIO_UI=1`이면 열림) |
+| `/work-git/<저장소>` | git Smart HTTP ([cluster.md](cluster.md#git-smart-http와-webdav)) |
+| `/work-mount/<토큰>/` | WebDAV ([cluster.md](cluster.md#git-smart-http와-webdav)) |
+
+API 묶음입니다(전부 나열하지 않았습니다).
+
+| 묶음 | 예 | 하는 일 |
+|---|---|---|
+| 실시간·조회 | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns` | SSE, 공유 기록, 대화 목록, 서버 정보, 작업 과정, 바뀐 파일, 차이, 사용량, 턴 컨텍스트 |
+| 턴 실행 | `/api/send`, `/api/stop`, `/api/preempt`, `/api/relay`, `/api/fork`, `/api/team*`, `/api/debate*`, `/api/review`, `/api/schedule*`, `/api/digest*`, `/api/summarize` | 보내기, 멈추기, 전환, 전달, 포크, 팀, 토론, 자동 검토, 예약, 요약 |
+| 승인 | `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list` | 카드 열기, 답하기, 목록 |
+| 대화 관리 | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open` | 새 대화(폴더의 마지막 세션 잊기), 이름, 고정·숨김, 역할, 대화 합치기·떼기, 프로젝트 지정, 내보내기, 세션을 터미널이나 앱에서 열기(이 PC에서만) |
+| 설정 | `/api/setting`, `/api/instructions`, `/api/projects`, `/api/project-folder` | 설정, 고정 지시문, 프로젝트 등록부 |
+| 모델 전용 | `/api/agent/*` | MCP 서버가 부르는 창 도구 |
+| 작업 기록 | `/api/work-versions/*` | 작업 기록, 프로젝트 등록, 백업, 자동 푸시 상태, 금고 상태 |
+| 클러스터 | `/api/cluster/status`, `/api/cluster/dispatch`, `/api/cluster/fanout`, `/api/cluster/dispatch-agent`, 워커용 `register`·`heartbeat`·`poll`·`stream`·`approval`·`complete`·`unregister` | [cluster.md](cluster.md) |
+| 접속 | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
+| 스냅샷 | `/api/snapshot`, `/api/snapshots`, `/api/restore`, `/api/gitinit` | 예전 방식의 턴 전 git 스냅샷과 되돌리기 |
+| 운영 | `/api/restart`, `/api/upload` | 서버 다시 시작, 첨부 올리기. [operations.md](operations.md) |
+
+로컬에서 직접 부를 때 지켜야 할 것:
+
+- `Origin` 헤더가 있으면 `Host`와 같은 출처여야 합니다. 다르면 403입니다.
+- POST에는 `X-Agent-Chat: 1` 헤더가 있어야 합니다. 없으면 403입니다(로그인 POST 등 몇 개는 예외지만 화면은 모두 붙여 보냅니다).
+- 이 PC(127.0.0.1)에서 온 요청은 로그인이 필요 없습니다. `--proxy` 모드에서는 전달 헤더(`X-Forwarded-For` 등)가 붙은 요청을 이 PC로 보지 않습니다. 다른 기기는 `agentchat` 쿠키가 있어야 합니다.
+- 워커용 클러스터 API와 `/work-git/`은 이 PC가 아니면 `X-Cluster-Token` 헤더(또는 `Authorization: Bearer`)가 필요합니다.
+
+```bash
+# 예: 대화 목록 보기 (GET은 헤더 없이 됩니다)
+curl http://127.0.0.1:47862/api/sessions
+
+# 예: 보내기 (POST는 X-Agent-Chat 헤더가 필요합니다. cwd는 실제로 있는 폴더여야 합니다)
+curl -X POST http://127.0.0.1:47862/api/send \
+     -H 'Content-Type: application/json' -H 'X-Agent-Chat: 1' \
+     -d '{"agent":"claude","text":"안녕","cwd":"C:/work","mode":"readonly"}'
+```
+
+## 실행 방식별 구조 차이
+
+포트는 실행 인수의 숫자 → `PORT` 환경 변수 → 47862 순으로 정합니다. 서버 파일 머리 주석과 옛 README는 기본 포트를 47831이라고 적었지만 코드의 기본값은 47862입니다. 실행 인수와 설정 파일 전체는 [settings-env.md](settings-env.md)에 있습니다.
+
+| 실행 방식 | 명령 | 무엇이 어디서 도는가 |
+|---|---|---|
+| 기본(PC 한 대) | `npm start` 또는 `node bin/server.js [포트] [--lan] [--proxy]` | 서버와 CLI가 이 PC에서 돕니다. 기록·상태·작업 기록 DB가 모두 `<프로그램 폴더>/handoff` 아래에 생깁니다. 기본은 127.0.0.1에만 엽니다 |
+| PC + 로컬 디스크 + NAS | `npm run start:pc` (`bin/option-a.js`) | 서버와 CLI는 이 PC. 기록·상태·작업 기록 DB는 로컬 디스크 `%LOCALAPPDATA%\agentchat-vcs-local`(`AGENTCHAT_LOCAL_DATA`로 변경). `AGENTCHAT_NAS_ROOT`가 가리키는 폴더가 있으면 자료(`data/materials`)와 NAS 카탈로그(`data/nas-catalog`)를 거기 두고 `<NAS>/backups`를 추가 백업 위치로 잡습니다. 항상 `--lan --proxy`로 열고 기본 포트는 47862입니다 |
+| 같은 구성을 기본 서버에 덧씌우기 | `<프로그램 폴더>/option-a.local.json` | 기본 서버가 시작할 때 이 파일의 `env` 값을 읽어, 아직 정해지지 않은 환경 변수만 채웁니다. 경로는 직접 적어야 합니다 |
+| NAS Docker + PC 워커 | NAS: `deploy/docker-compose.yml`, PC: `npm run worker` | NAS 컨테이너가 서버(조정 서버)를 돌리고 모든 기록을 NAS에 둡니다. 컨테이너 안에는 CLI가 없으므로 대화 턴은 연결된 PC 워커가 실행합니다. [cluster.md](cluster.md)에 있습니다 |
+| 격리 시험판 | `npm run lab` (`bin/lab.js`) | `<프로그램 폴더>/lab-data/`에 따로 기록하고, 다른 세션 목록을 가져오지 않습니다(`WORK_ISOLATE_IMPORTS=1`). 127.0.0.1:47862 고정. 첫 실행 때 시험용 `projects/demo`(일부러 틀린 `sum.js`와 `test.js`)를 만듭니다. CLI 로그인은 평소 계정을 그대로 씁니다 |
+
+옛 README가 쓰던 `live-view.js`(루트), `start-option-a.js`, `start-lab.js`, `start-worker.js`, `nas-deploy/`는 지금 각각 `src/server/live-view.js`(`bin/server.js`), `bin/option-a.js`, `bin/lab.js`, `bin/worker.js`, `deploy/`입니다. 그 밖의 실행 파일 `bin/backup.js`, `bin/ops-health.js`, `bin/gateway.js`는 [operations.md](operations.md)를 보세요.
+
+```mermaid
+flowchart TB
+    subgraph A["기본 · PC 한 대"]
+      A1["서버 + CLI"] --- A2["프로그램 폴더/handoff"]
+    end
+    subgraph B["PC + 로컬 디스크 + NAS"]
+      B1["서버 + CLI"] --- B2["로컬 디스크<br/>기록·상태·DB"]
+      B1 -. "있으면" .- B3["NAS<br/>자료·카탈로그·추가 백업"]
+    end
+    subgraph C["NAS Docker + PC 워커"]
+      C1["NAS 컨테이너<br/>조정 서버·모든 기록"] -- "작업 배정" --> C2["PC 워커<br/>CLI 실행"]
+      C2 -- "실시간 줄·결과" --> C1
+    end
+```
+
+## 심화 설계 문서
+
+- [../work-versions.md](../work-versions.md) — 작업 기록의 설계와 시나리오
+- [../context-versions.md](../context-versions.md) — 턴 컨텍스트, 목차, 이어받은 맥락 묶음
+- [../records-by-conversation.md](../records-by-conversation.md) — 대화별 기록과 프로젝트 등록부
+
+## 관련 문서
+
+- [getting-started.md](getting-started.md) — 설치, 훅 등록, 첫 실행
+- [screens.md](screens.md) — 화면 안내
+- [features.md](features.md) — 기능 목록
+- [permissions.md](permissions.md) — 권한 모드와 승인 카드
+- [mcp.md](mcp.md), [agent-tools.md](agent-tools.md) — MCP 구성과 창 도구
+- [version-control.md](version-control.md) — 작업 기록
+- [projects.md](projects.md) — 프로젝트 등록과 자동 푸시
+- [backup.md](backup.md) — 자동 백업
+- [settings.md](settings.md), [settings-env.md](settings-env.md) — 설정과 환경 변수
+- [security.md](security.md) — 로그인과 외부 접속
+- [cluster.md](cluster.md) — 다기기 클러스터와 NAS Docker
+- [operations.md](operations.md) — 운영과 문제 해결
+
+## 근거 코드
+
+- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `composePrompt`·`composeBody`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/codex-appserver.js` — Codex app-server 실행, 권한 정책, `turn/steer`
+- `src/server/agent-messages.js`, `src/server/claude-inbox.js` — 실행 중인 턴에 메시지 넣기
+- `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`
+- `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`, `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`
+- `src/versions/work-versions.js` — DB 파일 이름, 자동 푸시 예약
+- `src/backup/backup-automatic.js` — 백업 트리거와 대기열
+- `src/auth/secret-vault.js` — 금고와 마스터 키 위치
+- `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js`, `deploy/start-nas.js`, `package.json`
+- `web/chat.html`, `web/chat-ui.js` — 보내기 본문, 조회 주기, 브라우저 저장값
