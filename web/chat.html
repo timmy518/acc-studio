@@ -6,8 +6,10 @@
 <meta name="theme-color" content="#0b0d10">
 <title>{{CHAT_TITLE}}</title>
 <link rel="stylesheet" href="/chat-ui.css">
+<link rel="stylesheet" href="/side-pane.css">
 <script src="/i18n.js"></script>
 <script src="/chat-ui.js"></script>
+<script src="/side-pane.js" defer></script>
 </head>
 <body>
 <header>
@@ -33,6 +35,7 @@
       <a class="mi" href="/versions" id="workHistoryLink">작업 기록 · 턴별 변경 이력</a>
       <a class="mi" href="/cluster">다기기 클러스터 · NAS · 프로젝트</a>
       <a class="mi" href="/backup">자동 백업 · 암호 금고</a>
+      <button class="mi" id="sidePaneBtn"><span class="ic">📄</span><span class="tx">옆 패널<small>파일 보기 · 이 대화에서 다룬 파일</small></span></button>
       <button class="mi" id="usageBtn"><span class="ic">📊</span><span class="tx">사용량<small>모든 모델의 턴·토큰과 구독 한도</small></span></button>
       <button class="mi" id="schedBtn"><span class="ic">⏰</span><span class="tx">예약<small>정한 시각에 지시 실행 · 하루 한 번 다이제스트</small></span></button>
       <button class="mi" id="teamBtn"><span class="ic">🤝</span><span class="tx">팀<small>역할을 가진 여러 대화에 한 작업을 나눠 맡기기</small></span></button>
@@ -126,6 +129,7 @@
   </div></div>
 </div>
 <aside id="drawer">
+<div id="sidePanel" class="panel sp" style="display:none"></div>
 <div id="usagePanel" class="panel" style="display:none"></div>
 <div id="instrPanel" class="panel" style="display:none"></div>
 <div id="snapPanel" class="panel" style="display:none"></div>
@@ -352,7 +356,7 @@ async function showDiff(cwd,file,anchor,ver,rel,sid){
     else body='<div class="is">'+esc(j.error||T('표시할 내용이 없습니다'))+'</div>';
     box.innerHTML=head+body;const cb=box.querySelector('.close-diff');if(cb)cb.onclick=()=>box.remove()}catch(err){box.innerHTML=T('<div style="font-size:12px;color:var(--danger)">불러오지 못했습니다</div>')}
 }
-document.addEventListener('click',ev=>{const a=ev.target.closest('a[data-diff]');if(a){ev.preventDefault();showDiff(a.dataset.cwd,a.dataset.diff,a,a.dataset.ver||'',a.dataset.rel||'',a.dataset.sid||'')}});
+document.addEventListener('click',ev=>{const a=ev.target.closest('a[data-diff]');if(a){ev.preventDefault();if(window.SidePane&&SidePane.openChange(a))return; /* the side pane (web/side-pane.js) shows the change and the file */showDiff(a.dataset.cwd,a.dataset.diff,a,a.dataset.ver||'',a.dataset.rel||'',a.dataset.sid||'')}});
 function render() {
   const list = $('#list');
   if (!routeViewReady()) { list.innerHTML = T('<div class="empty">선택한 대화를 확인하는 중입니다. 대화 목록에서 다시 선택해 주세요.</div>'); return; }

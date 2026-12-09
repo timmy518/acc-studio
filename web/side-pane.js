@@ -1,0 +1,614 @@
+'use strict';
+/* The side pane: one panel of the right-hand column (#drawer) of web/chat.html, with a row of tabs.
+   Like the column's other panels it is shown one at a time (chat.html panelSync); its tabs stay while another panel is open.
+   It opens by itself when a file link or a changed file of an answer is clicked, and from 「도구 ▾ → 옆 패널」.
+   Tab kinds are registered; this file brings the 「파일」 kind. Another file can add a kind without changing this one:
+
+     SidePane.register({
+       type: 'terminal',                 // the kind's id (one word)
+       icon: '⌨',                        // shown before the tab's title
+       title: args => 'Terminal',        // the tab's first title (tab.setTitle changes it later)
+       key: args => args.id,             // tabs with the same key are one tab: open() again focuses it (default: JSON of args)
+       localOnly: true,                  // the tab starts marked 「이 PC에서만 조작」 (tab.setLocalOnly changes it)
+       mount(host, tab) {},              // build the tab into host (an empty div), once, when the tab is made
+       update(host, tab, args) {},       // optional: open() was called again for this tab with new args (default: tab.args = args)
+       show(host, tab) {},               // optional: the tab became visible (its panel shown and the tab picked)
+       hide(host, tab) {},               // optional: the tab stopped being visible (another tab, another panel, panel closed)
+       unmount(host, tab) {},            // optional: the tab is being closed for good
+       newTab: { label: '새 터미널', hint: '…', args: () => ({}) }   // optional: an entry under 「새 탭」 of the pane's menu
+     });
+     const tab = SidePane.open('terminal', { id: 't1' }, { focus: true, show: true });
+
+   The tab object that mount and the other hooks get, and open() returns:
+     tab.id, tab.type, tab.args, tab.host (the tab's div), tab.data ({} the kind may keep things in)
+     tab.bar         a div above the host's content area for notes such as 「보기 전용」 (empty and hidden until used)
+     tab.setTitle(text, tooltip)
+     tab.setLocalOnly(on, note)   marks the tab 「PC」 and, when this window is not on this PC, shows note (or a default) in tab.bar
+     tab.attention(message, { open })  marks the tab until it is looked at; open:true also shows the pane and picks the tab
+                                       (for a terminal waiting for input); the message is shown as a toast
+     tab.activate(), tab.close(), tab.isActive(), tab.visible()
+   SidePane: register(kind), open(type, args, opts), show(), hide(), toggle(), isShown(), tabs(), active(), close(tabId),
+     find(type, key), isLocal() (this window was opened on this PC: /api/meta local), parseRef(link text), openFile(path, opts),
+     openChange(anchor) (an a[data-diff] of an answer card).
+   Events on window (CustomEvent, detail { tab } unless noted): sidepane:open (a tab made), sidepane:close, sidepane:activate,
+     sidepane:attention ({ tab, message }), sidepane:show and sidepane:hide (detail {}).
+   CSS (web/side-pane.css): #sidePanel.sp, .sp-grip, .sp-tabs, .sp-tab (aria-selected, .att, .sp-ti .sp-tt .sp-lo .sp-x), .sp-body,
+     .sp-host (one per tab, hidden unless picked), .sp-bar, .sp-empty; body classes sp-on (pane shown) and sp-wide (wide view);
+     the width is the body's --sp-w (stored in localStorage agentchat.sidePane.width).
+   The page's own helpers are used as they are: T, esc, md, copyText, toast, askYes, sideShow, closeMenus, state. */
+(() => {
+  const byId = id => document.getElementById(id);
+  const pageState = () => (typeof state === 'object' && state ? state : null);
+  const say = (msg, kind) => { if (typeof toast === 'function') toast(msg, kind); };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const button = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; return b; };
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } } };
+  const W_KEY = 'agentchat.sidePane.width', WIDE_KEY = 'agentchat.sidePane.wide', WRAP_KEY = 'agentchat.sidePane.wrap';
+  const emit = (name, detail) => window.dispatchEvent(new CustomEvent('sidepane:' + name, { detail: detail || {} }));
+  const kinds = new Map(), tabs = [], closed = [];
+  let active = null, seq = 0, built = false, wasShown = false;
+
+  // ---- paths ----
+  const isAbs = p => /^[a-zA-Z]:[\\/]/.test(p) || /^[\\/]/.test(p);
+  function joinPath(base, p) {
+    p = String(p || ''); base = String(base || '');
+    const full = !base || isAbs(p) ? p : base.replace(/[\\/]+$/, '') + '/' + p;
+    const win = /^[a-zA-Z]:/.test(full) || full.includes('\\'), unc = /^[\\/]{2}[^\\/]/.test(full);
+    const parts = [];
+    for (const x of full.split(/[\\/]+/)) { if (x === '.' || (x === '' && parts.length)) continue; if (x === '..' && parts.length > 1 && parts[parts.length - 1] !== '..') parts.pop(); else parts.push(x); }
+    return (unc ? (win ? '\\\\' : '//') : '') + parts.join(win ? '\\' : '/');
+  }
+  const baseName = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || String(p || '');
+  const dirName = p => { const s = String(p || ''), i = Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\')); return i > 0 ? s.slice(0, i) : ''; };
+  const pathKey = p => joinPath('', p).replace(/\\/g, '/').toLowerCase();
+  // a link target of an answer: a path, maybe with :12, :12-20, #L12 or #L12-L20 after it; web addresses and other schemes are not files
+  function parseRef(raw) {
+    let s = String(raw || '').trim();
+    if (!s || /^(https?|mailto|data|javascript|vbscript|ftp|vscode|about|blob):/i.test(s)) return null;
+    if (/^file:/i.test(s)) { s = s.replace(/^file:\/\/(localhost)?/i, ''); if (/^\/[a-zA-Z]:/.test(s)) s = s.slice(1); }
+    else if (/^[a-zA-Z][\w+.-]+:/.test(s) && !/^[a-zA-Z]:[\\/]/.test(s)) return null;
+    try { s = decodeURIComponent(s); } catch { /* keep it as written */ }
+    let line = 0, end = 0, m;
+    if ((m = /#L(\d+)(?:C\d+)?(?:-L?(\d+)(?:C\d+)?)?$/i.exec(s))) { line = +m[1]; end = +(m[2] || 0); s = s.slice(0, m.index); }
+    else if ((m = /#[^\\/]*$/.exec(s))) s = s.slice(0, m.index);
+    if (!line && (m = /:(\d+)(?::\d+)?(?:-(\d+))?$/.exec(s)) && m.index > 1) { line = +m[1]; end = +(m[2] || 0); s = s.slice(0, m.index); }
+    s = s.trim();
+    return s ? { path: s, line, end: end >= line ? end : 0 } : null;
+  }
+  const size = n => n < 1024 ? T('{0} B', n) : n < 1048576 ? T('{0} KB', (n / 1024).toFixed(1)) : T('{0} MB', (n / 1048576).toFixed(1));
+  const isLocal = () => { const st = pageState(); return !!(st && st.meta && st.meta.local); };
+  const currentConv = () => { const st = pageState(); return (st && st.sel && st.sel.root) || ''; };
+
+  // ---- the panel ----
+  const panel = () => byId('sidePanel');
+  const isShown = () => { const p = panel(); return !!p && !!p.style.display && p.style.display !== 'none'; };
+  let strip = null, body = null, empty = null, wideBtn = null;
+  function build() {
+    const p = panel();
+    if (!p || built) return p;
+    built = true;
+    p.textContent = '';
+    p.setAttribute('data-i18n', 'skip'); // file contents are never translated; the pane's own words go through T
+    const grip = el('div', 'sp-grip'); grip.title = T('끌어서 폭을 바꿉니다 · 두 번 누르면 기본 폭');
+    const head = el('div', 'ph'), title = el('b', null, T('옆 패널'));
+    const mw = el('span', 'menuwrap'), mb = button('sm', T('파일 ▾'), T('이 대화에서 다룬 파일, 닫은 탭, 새 탭'));
+    mb.id = 'sidePaneMenuBtn'; mb.dataset.menu = '';
+    const menu = el('div', 'menu'); menu.id = 'sidePaneMenu';
+    mw.append(mb, menu);
+    wideBtn = button('sm', '⤢', T('넓게 보기 · 대화 영역을 덮습니다')); wideBtn.id = 'sidePaneWide';
+    const close = button('sm', T('닫기'), T('옆 패널을 닫습니다. 열어 둔 탭은 남습니다')); close.id = 'sidePaneClose';
+    head.append(title, mw, wideBtn, close);
+    strip = el('div', 'sp-tabs'); strip.setAttribute('role', 'tablist'); strip.setAttribute('aria-label', T('옆 패널 탭'));
+    body = el('div', 'sp-body');
+    empty = el('div', 'sp-host sp-empty');
+    body.append(empty);
+    p.append(grip, head, strip, body);
+    mb.addEventListener('click', () => fillMenu(menu)); // runs before the page's menu handler opens it
+    wideBtn.onclick = () => setWide(!document.body.classList.contains('sp-wide'));
+    close.onclick = hide;
+    grip.addEventListener('pointerdown', ev => dragStart(ev, grip));
+    grip.ondblclick = () => { store.set(W_KEY, null); document.body.style.removeProperty('--sp-w'); };
+    strip.addEventListener('wheel', ev => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) { strip.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });
+    new MutationObserver(sync).observe(p, { attributes: true, attributeFilter: ['style'] });
+    setWide(store.get(WIDE_KEY) === '1', true);
+    paintEmpty();
+    return p;
+  }
+  function sync() {
+    const on = isShown();
+    document.body.classList.toggle('sp-on', on);
+    if (on === wasShown) return;
+    wasShown = on;
+    if (active) { const k = kinds.get(active.type); try { if (on) { active.el.classList.remove('att'); k.show && k.show(active.host, active.api); } else if (k.hide) k.hide(active.host, active.api); } catch (e) { console.error(e); } }
+    if (on && !active) paintEmpty();
+    emit(on ? 'show' : 'hide');
+  }
+  function show() {
+    const p = build();
+    if (!p) return;
+    if (!isShown()) p.style.display = 'flex';
+    if (typeof sideShow === 'function') sideShow(false); // on a narrow screen the conversation list gives way
+    sync();
+  }
+  function hide() { const p = panel(); if (p) p.style.display = 'none'; }
+  function setWide(on, quiet) {
+    document.body.classList.toggle('sp-wide', !!on);
+    if (wideBtn) { wideBtn.textContent = on ? '⤡' : '⤢'; wideBtn.title = on ? T('기본 폭으로 · 대화 영역이 다시 보입니다') : T('넓게 보기 · 대화 영역을 덮습니다'); wideBtn.setAttribute('aria-pressed', String(!!on)); }
+    if (!quiet) store.set(WIDE_KEY, on ? '1' : null);
+  }
+  // the width: the border is dragged; the width is kept in this browser
+  function clampW(w) { const vw = innerWidth, max = vw > 1180 ? vw - 300 - 360 : vw - 40; return Math.round(Math.max(320, Math.min(Math.max(320, max), w))); }
+  function setWidth(w, save) { w = clampW(w); document.body.style.setProperty('--sp-w', w + 'px'); if (save) store.set(W_KEY, String(w)); return w; }
+  function dragStart(ev, grip) {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    const drawer = byId('drawer'), right = drawer ? drawer.getBoundingClientRect().right : innerWidth;
+    let w = 0;
+    try { grip.setPointerCapture(ev.pointerId); } catch { /* old browser */ }
+    grip.classList.add('on'); document.body.classList.add('sp-drag');
+    const move = e => { w = setWidth(right - e.clientX, false); };
+    const up = () => { grip.removeEventListener('pointermove', move); grip.classList.remove('on'); document.body.classList.remove('sp-drag'); if (w) setWidth(w, true); };
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', up, { once: true });
+    grip.addEventListener('pointercancel', up, { once: true });
+  }
+  { const w = Number(store.get(W_KEY)); if (w > 0) setWidth(w, false); }
+  addEventListener('resize', () => { const w = Number(store.get(W_KEY)); if (w > 0) setWidth(w, false); });
+
+  // ---- tabs ----
+  function register(kind) {
+    if (!kind || !/^[\w-]+$/.test(String(kind.type || '')) || typeof kind.mount !== 'function') throw Error('SidePane.register: a kind needs type and mount');
+    kinds.set(kind.type, kind);
+    return kind;
+  }
+  function keyOf(kind, args) { return kind.type + ':' + (kind.key ? String(kind.key(args)) : JSON.stringify(args || {})); }
+  function find(type, key) { return (tabs.find(t => t.type === type && t.key === type + ':' + key) || {}).api || null; }
+  function open(type, args, opts) {
+    opts = opts || {};
+    const kind = kinds.get(type);
+    if (!kind) throw Error('SidePane.open: unknown tab kind ' + type);
+    if (!build()) return null;
+    args = args || {};
+    const key = keyOf(kind, args);
+    let tab = tabs.find(t => t.key === key);
+    if (tab) { try { if (kind.update) kind.update(tab.host, tab.api, args); else tab.args = tab.api.args = args; } catch (e) { console.error(e); } }
+    else tab = makeTab(kind, key, args);
+    if (opts.show !== false) show();
+    if (opts.focus !== false || !active) activate(tab);
+    return tab.api;
+  }
+  function makeTab(kind, key, args) {
+    const tab = { id: 'sp' + (++seq), type: kind.type, key, args };
+    const b = el('button', 'sp-tab'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); b.id = tab.id + '-tab';
+    const ic = el('span', 'sp-ti', kind.icon || ''), tt = el('span', 'sp-tt'), lo = el('span', 'sp-lo', T('PC')), x = el('span', 'sp-x', '×');
+    lo.hidden = true; lo.title = T('이 PC에서 연 창에서만 조작할 수 있습니다');
+    x.setAttribute('role', 'button'); x.title = T('탭 닫기'); x.setAttribute('aria-label', T('탭 닫기'));
+    b.append(ic, tt, lo, x);
+    b.addEventListener('click', ev => { if (ev.target === x) { closeTab(tab); return; } activate(tab); });
+    b.addEventListener('auxclick', ev => { if (ev.button === 1) { ev.preventDefault(); closeTab(tab); } });
+    const host = el('div', 'sp-host'); host.hidden = true; host.id = tab.id; host.setAttribute('role', 'tabpanel'); host.setAttribute('aria-labelledby', b.id);
+    const bar = el('div', 'sp-bar'); bar.hidden = true; host.append(bar);
+    tab.el = b; tab.host = host;
+    const api = tab.api = {
+      id: tab.id, type: kind.type, args, host, bar, data: {},
+      setTitle(text, tip) { tt.textContent = String(text || ''); b.title = String(tip || text || ''); },
+      setLocalOnly(on, note) {
+        tab.localOnly = !!on; lo.hidden = !on;
+        const remote = on && !isLocal();
+        bar.hidden = !remote; bar.textContent = remote ? (note || T('보기 전용 · 조작은 이 PC에서 연 창에서만 할 수 있습니다 (⚙ 설정에서 풀 수 있습니다)')) : '';
+      },
+      attention(message, o) {
+        if (!(tab === active && isShown())) b.classList.add('att');
+        if (o && o.open) { show(); activate(tab); }
+        if (message) say(message);
+        emit('attention', { tab: api, message: message || '' });
+      },
+      activate() { activate(tab); show(); },
+      close() { closeTab(tab); },
+      isActive() { return tab === active; },
+      visible() { return tab === active && isShown(); }
+    };
+    Object.defineProperty(api, 'args', { get: () => tab.args, set: v => { tab.args = v; } });
+    api.setTitle(kind.title ? kind.title(args) : kind.type);
+    if (kind.localOnly) api.setLocalOnly(true);
+    strip.append(b); body.append(host);
+    tabs.push(tab);
+    try { kind.mount(host, api); } catch (e) { console.error(e); host.append(el('div', 'hint', T('이 탭을 그리지 못했습니다: {0}', e.message))); }
+    emit('open', { tab: api });
+    return tab;
+  }
+  function activate(tab) {
+    if (!tab || !tabs.includes(tab)) return;
+    if (active && active !== tab) {
+      active.el.setAttribute('aria-selected', 'false'); active.host.hidden = true;
+      const k = kinds.get(active.type); if (k.hide && isShown()) try { k.hide(active.host, active.api); } catch (e) { console.error(e); }
+    }
+    const was = active; active = tab;
+    tab.el.setAttribute('aria-selected', 'true'); tab.host.hidden = false; empty.hidden = true;
+    if (isShown()) tab.el.classList.remove('att');
+    tab.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (was !== tab && isShown()) { const k = kinds.get(tab.type); if (k.show) try { k.show(tab.host, tab.api); } catch (e) { console.error(e); } }
+    emit('activate', { tab: tab.api });
+  }
+  function closeTab(tab) {
+    const i = tabs.indexOf(tab);
+    if (i < 0) return;
+    const k = kinds.get(tab.type);
+    if (tab === active && k.hide && isShown()) try { k.hide(tab.host, tab.api); } catch (e) { console.error(e); }
+    try { k.unmount && k.unmount(tab.host, tab.api); } catch (e) { console.error(e); }
+    tabs.splice(i, 1); tab.el.remove(); tab.host.remove();
+    closed.unshift({ type: tab.type, args: tab.args, title: tab.el.querySelector('.sp-tt').textContent, key: tab.key });
+    closed.splice(10);
+    if (tab === active) { active = null; const next = tabs[i] || tabs[i - 1]; if (next) activate(next); else paintEmpty(); }
+    emit('close', { tab: tab.api });
+  }
+  function reopenClosed(c) { const i = closed.indexOf(c); if (i >= 0) closed.splice(i, 1); open(c.type, c.args); }
+
+  // ---- the files this conversation worked on (the turn records, /api/files) ----
+  async function discussedFiles(conv) {
+    if (!conv) return [];
+    const r = await fetch('/api/files?session=' + encodeURIComponent(conv), { cache: 'no-store' });
+    if (!r.ok) throw Error('HTTP ' + r.status);
+    const j = await r.json(), seen = new Map();
+    for (const rec of (j.records || []).slice().reverse()) for (const f of rec.files || []) {
+      if (!f || !f.path) continue;
+      const abs = joinPath(rec.cwd || '', f.path), k = pathKey(abs);
+      if (!seen.has(k)) seen.set(k, { path: abs, kind: f.kind || '', ts: rec.ts, cwd: rec.cwd || '', sid: rec.session_id || conv });
+    }
+    return [...seen.values()];
+  }
+  const openDiscussed = (f, conv) => open('file', { path: f.path, conv, cwd: f.cwd, view: 'diff', diff: { cwd: f.cwd, file: f.path, sid: f.sid } });
+  function fileRow(f, conv) {
+    const b = button('item sp-frow', null, f.path);
+    b.append(el('b', null, baseName(f.path)), el('span', 'is', dirName(f.path) + (f.kind === 'delete' ? ' · ' + T('삭제됨') : '')));
+    b.onclick = () => openDiscussed(f, conv);
+    return b;
+  }
+  function paintEmpty() {
+    if (!empty) return;
+    const none = !active;
+    empty.hidden = !none;
+    if (!none) return;
+    const conv = currentConv(), stamp = ++paintEmpty.n;
+    empty.textContent = '';
+    empty.append(el('div', 'hint', T('답 안의 파일 링크나 「📝 바뀐 파일」을 누르면 여기에 탭으로 열립니다. 탭은 다른 패널을 열었다 돌아와도 남아 있습니다.')));
+    empty.append(el('h3', null, T('이 대화에서 다룬 파일')));
+    const list = el('div', 'sp-flist');
+    empty.append(list);
+    if (!conv) list.append(el('div', 'hint', T('대화를 고르면 그 대화의 턴이 고친 파일이 여기에 나옵니다.')));
+    else {
+      list.append(el('div', 'hint', T('불러오는 중…')));
+      discussedFiles(conv).then(files => {
+        if (stamp !== paintEmpty.n) return;
+        list.textContent = '';
+        if (!files.length) list.append(el('div', 'hint', T('이 대화의 턴 기록에 파일이 없습니다(이 창에서 보낸 턴만 기록됩니다).')));
+        for (const f of files.slice(0, 200)) list.append(fileRow(f, conv));
+      }).catch(() => { if (stamp === paintEmpty.n) { list.textContent = ''; list.append(el('div', 'hint', T('목록을 불러오지 못했습니다.'))); } });
+    }
+    empty.append(el('h3', null, T('경로로 열기')));
+    const row = el('div', 'row act'), inp = el('input'); inp.type = 'text'; inp.className = 'sp-pathin';
+    inp.placeholder = T('파일 경로 · 작업 폴더 기준의 상대 경로도 됩니다'); inp.setAttribute('aria-label', T('파일 경로'));
+    const go = button('sm', T('열기'));
+    const run = () => { const ref = parseRef(inp.value); if (!ref) return; const st = pageState(); open('file', { path: ref.path, line: ref.line, end: ref.end, conv, cwd: (st && st.sel && st.sel.cwd) || '' }); };
+    go.onclick = run; inp.onkeydown = ev => { if (ev.key === 'Enter') run(); };
+    row.append(inp, go);
+    empty.append(row);
+  }
+  paintEmpty.n = 0;
+  function fillMenu(menu) {
+    menu.textContent = '';
+    const conv = currentConv();
+    const item = (text, small, run, title) => { const b = button('mi', null, title); const tx = el('span', 'tx', text); if (small) tx.append(el('small', null, small)); b.append(tx); b.onclick = run; menu.append(b); return b; };
+    menu.append(el('div', 'mh', T('이 대화에서 다룬 파일')));
+    const wait = el('div', 'mstatus', conv ? T('불러오는 중…') : T('대화를 고르면 나옵니다'));
+    menu.append(wait);
+    if (conv) discussedFiles(conv).then(files => {
+      if (!wait.isConnected) return;
+      if (!files.length) { wait.textContent = T('턴 기록에 파일이 없습니다'); return; }
+      const frag = document.createDocumentFragment();
+      for (const f of files.slice(0, 40)) { const b = button('mi', null, f.path); const tx = el('span', 'tx', baseName(f.path)); tx.append(el('small', null, dirName(f.path))); b.append(tx); b.onclick = () => openDiscussed(f, conv); frag.append(b); }
+      wait.replaceWith(frag);
+    }).catch(() => { wait.textContent = T('목록을 불러오지 못했습니다.'); });
+    const news = [...kinds.values()].filter(k => k.newTab);
+    if (news.length) { menu.append(el('div', 'sep'), el('div', 'mh', T('새 탭'))); for (const k of news) item(k.newTab.label, k.newTab.hint || '', () => open(k.type, k.newTab.args ? k.newTab.args() : {})); }
+    if (closed.length) { menu.append(el('div', 'sep'), el('div', 'mh', T('닫은 탭 다시 열기'))); for (const c of closed.slice(0, 5)) item(c.title || c.type, '', () => reopenClosed(c)); }
+    if (tabs.length) { menu.append(el('div', 'sep')); item(T('탭 모두 닫기'), '', () => { for (const t of tabs.slice()) closeTab(t); }); }
+  }
+
+  // ---- links in answers open files here ----
+  document.addEventListener('click', ev => {
+    const lk = ev.target.closest && ev.target.closest('.lk');
+    if (!lk || ev.defaultPrevented || !kinds.has('file')) return;
+    const ref = parseRef(lk.getAttribute('title') || lk.dataset.href || '');
+    if (!ref) return;
+    ev.preventDefault();
+    const host = lk.closest('.sp-host[data-dir]'), st = pageState();
+    let conv, cwd;
+    if (host) { conv = host.dataset.conv || ''; cwd = host.dataset.dir || ''; } // a link inside a Markdown preview: next to that file
+    else { const card = lk.closest('.card'); conv = (card && card.dataset.sid) || currentConv(); cwd = (st && st.sel && st.sel.cwd) || ''; }
+    open('file', { path: ref.path, line: ref.line, end: ref.end, conv, cwd });
+  });
+  { const tb = byId('sidePaneBtn'); if (tb) tb.addEventListener('click', show); }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The 「파일」 kind: a file's text with line numbers (and light highlighting), a Markdown preview, a picture, or a turn's change.
+  const HL_MAX = 256 * 1024, MD_MAX = 512 * 1024, LINE_CAP = 50000, BLOCK = 200;
+  const IMG_EXT = /\.(png|jpe?g|gif|webp|svg)$/i, MD_EXT = /\.(md|markdown|mdx)$/i;
+  const LANG = { js: 'js', mjs: 'js', cjs: 'js', jsx: 'js', ts: 'js', tsx: 'js', mts: 'js', cts: 'js', json: 'js', jsonc: 'js', json5: 'js', jsonl: 'js',
+    py: 'py', pyw: 'py', ps1: 'ps', psm1: 'ps', psd1: 'ps', sh: 'sh', bash: 'sh', zsh: 'sh', dockerfile: 'sh', css: 'css', scss: 'css', less: 'css',
+    html: 'html', htm: 'html', xml: 'html', svg: 'html', vue: 'html', xaml: 'html', csproj: 'html', md: 'md', markdown: 'md', mdx: 'md',
+    c: 'c', h: 'c', cpp: 'c', cc: 'c', hpp: 'c', cs: 'c', java: 'c', kt: 'c', go: 'c', rs: 'c', swift: 'c', php: 'c',
+    yml: 'conf', yaml: 'conf', toml: 'conf', ini: 'conf', cfg: 'conf', conf: 'conf', properties: 'conf', gitignore: 'conf', editorconfig: 'conf' };
+  const langOf = name => { const n = String(name || '').toLowerCase(), m = /\.([\w]+)$/.exec(n); return LANG[m ? m[1] : n] || LANG[n.replace(/^\./, '')] || ''; };
+  // a tiny highlighter: comments, strings, numbers and keywords only; one regex per language, scanned once
+  const NUM = String.raw`\b(?:0[xX][\da-fA-F_]+|0[bBoO][0-7_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?[nLlUuFf]?)\b`;
+  const WORD = String.raw`[A-Za-z_$][\w$]*`;
+  const DQ = String.raw`"(?:[^"\\\n]|\\.)*"?`, SQ = String.raw`'(?:[^'\\\n]|\\.)*'?`;
+  const kw = s => new Set(s.split(' '));
+  const SPEC = {
+    js: { rules: [['c', String.raw`\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)`], ['s', DQ + '|' + SQ + '|' + String.raw`\x60(?:[^\x60\\]|\\[\s\S])*\x60?`], ['n', NUM], ['w', WORD]],
+      kw: kw('break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new return super switch this throw try typeof var void while with yield async await of static get set true false null undefined NaN Infinity interface type enum implements private public protected readonly declare namespace abstract as from') },
+    py: { rules: [['c', '#[^\\n]*'], ['s', String.raw`"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|` + DQ + '|' + SQ], ['n', NUM], ['w', String.raw`[A-Za-z_]\w*`]],
+      kw: kw('False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self match case') },
+    ps: { rules: [['c', String.raw`<#[\s\S]*?(?:#>|$)|#[^\n]*`], ['s', String.raw`@"[\s\S]*?(?:\n"@|$)|@'[\s\S]*?(?:\n'@|$)|"(?:[^"\x60]|\x60[\s\S])*"?|'(?:[^']|'')*'?`], ['n', NUM], ['w', String.raw`\$?[A-Za-z_]\w*`]],
+      kw: kw('begin break catch class continue data define do dynamicparam else elseif end exit filter finally for foreach from function if in param process return switch throw trap try until using var while workflow $true $false $null'), ci: true },
+    sh: { rules: [['c', String.raw`(?<!\S)#[^\n]*`], ['s', String.raw`"(?:[^"\\]|\\[\s\S])*"?|'[^']*'?`], ['n', NUM], ['w', String.raw`[A-Za-z_]\w*`]],
+      kw: kw('if then else elif fi case esac for select while until do done in function time return exit export local readonly declare set unset shift true false') },
+    css: { rules: [['c', String.raw`\/\*[\s\S]*?(?:\*\/|$)`], ['s', DQ + '|' + SQ], ['n', String.raw`#[\da-fA-F]{3,8}\b|\b\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|vmin|vmax|ch|ex|s|ms|deg|turn|fr|pt|dpi)?\b|\B\.\d+`], ['k', String.raw`@[\w-]+|!important`]], kw: kw('') },
+    html: { rules: [['c', String.raw`<!--[\s\S]*?(?:-->|$)`], ['k', String.raw`<\/?[A-Za-z][\w:.-]*|\/?>`], ['s', String.raw`"[^"\n]*"(?=[^<>]*>)|'[^'\n]*'(?=[^<>]*>)`], ['n', String.raw`&#?\w+;`]], kw: kw('') },
+    md: { rules: [['c', String.raw`<!--[\s\S]*?(?:-->|(?![\s\S]))`], ['s', String.raw`^[ \t]*\x60\x60\x60[\s\S]*?(?:\n[ \t]*\x60\x60\x60[^\n]*|(?![\s\S]))|\x60[^\x60\n]+\x60`], ['k', String.raw`^#{1,6}[ \t][^\n]*`]], kw: kw(''), flags: 'gm' },
+    c: { rules: [['c', String.raw`\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)`], ['k', String.raw`(?<![^\n])[ \t]*#[ \t]*\w+`], ['s', DQ + '|' + SQ], ['n', NUM], ['w', String.raw`[A-Za-z_]\w*`]],
+      kw: kw('auto break case char const continue default do double else enum extern float for goto if int long return short signed sizeof static struct switch typedef union unsigned void volatile while class public private protected new delete this true false null nullptr namespace using template typename virtual override final package import interface extends implements fn let mut pub impl trait use mod match loop func go defer chan select type var map range string bool') },
+    conf: { rules: [['c', String.raw`(?<!\S)[#;][^\n]*`], ['k', String.raw`^[ \t]*\[[^\]\n]*\]`], ['s', DQ + '|' + SQ], ['n', NUM], ['w', String.raw`[A-Za-z_]\w*`]], kw: kw('true false null yes no on off'), flags: 'gm' }
+  };
+  for (const s of Object.values(SPEC)) { s.re = new RegExp(s.rules.map(r => '(' + r[1] + ')').join('|'), s.flags || 'g'); s.cls = s.rules.map(r => r[0]); }
+  // lines of HTML for text (\n line ends), or null for a language this does not know
+  function highlight(text, lang) {
+    const spec = SPEC[lang];
+    if (!spec) return null;
+    const re = spec.re, out = [];
+    let line = '', last = 0, m;
+    const put = (cls, s) => {
+      const parts = s.split('\n');
+      for (let i = 0; i < parts.length; i++) { if (i) { out.push(line); line = ''; } if (parts[i]) line += cls ? '<span class="t-' + cls + '">' + esc(parts[i]) + '</span>' : esc(parts[i]); }
+    };
+    re.lastIndex = 0;
+    while ((m = re.exec(text))) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      if (m.index > last) put('', text.slice(last, m.index));
+      let cls = '';
+      for (let g = 1; g < m.length; g++) if (m[g] !== undefined) { cls = spec.cls[g - 1]; break; }
+      if (cls === 'w') cls = spec.kw.has(spec.ci ? m[0].toLowerCase() : m[0]) ? 'k' : '';
+      put(cls, m[0]);
+      last = re.lastIndex;
+    }
+    if (last < text.length) put('', text.slice(last));
+    out.push(line);
+    return out;
+  }
+
+  let diffLib = null;
+  function loadDiffLib() { // the work record's diff view (web/code-diff.js), loaded the first time a change is shown
+    if (window.WorkCodeDiff) return Promise.resolve(true);
+    if (diffLib) return diffLib;
+    if (!document.querySelector('link[href="/code-diff.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/code-diff.css'; document.head.append(l); }
+    diffLib = new Promise(res => { const s = document.createElement('script'); s.src = '/code-diff.js'; s.onload = () => res(!!window.WorkCodeDiff); s.onerror = () => { diffLib = null; res(false); }; document.head.append(s); });
+    return diffLib;
+  }
+
+  function fileTab(host, tab) {
+    const st = tab.data;
+    st.wrap = store.get(WRAP_KEY) === '1';
+    const head = el('div', 'sp-fhead'), where = el('div', 'sp-fpath'), tools = el('div', 'sp-ftools');
+    const seg = el('span', 'sp-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T('보기'));
+    const views = { diff: button('', T('변경'), T('이 턴이 바꾼 내용')), source: button('', T('원문'), T('줄 번호가 붙은 원문')), preview: button('', T('미리보기'), T('마크다운을 그려서 봅니다')) };
+    for (const [k, b] of Object.entries(views)) { b.dataset.view = k; b.onclick = () => { st.view = k; render(); }; seg.append(b); }
+    const wrapB = button('sm', T('줄 바꿈'), T('긴 줄을 창 폭에서 접습니다')), copyB = button('sm', T('복사'), T('내용 복사')), pathB = button('sm', T('경로 복사'), T('파일 경로 복사')), reB = button('sm', '⟳', T('새로 읽기'));
+    reB.setAttribute('aria-label', T('새로 읽기'));
+    tools.append(seg, el('span', 'grow'), wrapB, copyB, pathB, reB);
+    head.append(where, tools);
+    const notes = el('div', 'sp-notes'), view = el('div', 'sp-view');
+    host.append(head, notes, view);
+    host.dataset.conv = tab.args.conv || '';
+    wrapB.onclick = () => { st.wrap = !st.wrap; store.set(WRAP_KEY, st.wrap ? '1' : null); const src = view.querySelector('.sp-src'); if (src) src.classList.toggle('wrap', st.wrap); wrapB.setAttribute('aria-pressed', String(st.wrap)); };
+    copyB.onclick = () => { if (!st.data || st.data.kind !== 'text') return; copyText(st.data.text).then(ok => say(ok ? (st.data.truncated ? T('앞부분을 복사했습니다(파일이 커서 전체가 아닙니다)') : T('내용을 복사했습니다')) : T('복사하지 못했습니다'), ok ? '' : 'err')); };
+    pathB.onclick = () => { const p = (st.data && st.data.path) || tab.args.path; copyText(p).then(ok => say(ok ? T('경로를 복사했습니다') : T('복사하지 못했습니다'), ok ? '' : 'err')); };
+    reB.onclick = () => load(true);
+
+    function paintWhere(p) {
+      where.textContent = '';
+      const d = dirName(p);
+      if (d) where.append(el('span', null, d + (p.includes('\\') ? '\\' : '/')));
+      where.append(el('b', null, baseName(p)));
+      where.title = p;
+    }
+    paintWhere(joinPath(tab.args.cwd || '', tab.args.path));
+
+    async function load(again) {
+      const a = tab.args, q = new URLSearchParams({ conv: a.conv || '', path: a.path });
+      if (a.cwd) q.set('cwd', a.cwd);
+      if (st.reveal) q.set('reveal', '1');
+      const keep = again ? view.scrollTop : 0, mine = st.loading = {};
+      if (!st.data) { view.textContent = ''; view.append(el('div', 'hint', T('불러오는 중…'))); }
+      let j = null;
+      try { const r = await fetch('/api/file?' + q, { cache: 'no-store' }); j = await r.json().catch(() => null); if (!j) j = { ok: false, error: T('서버에서 답을 받지 못했습니다. (HTTP {0})', r.status) }; }
+      catch { j = { ok: false, error: T('서버에 연결하지 못했습니다.') }; }
+      if (mine !== st.loading) return;
+      st.data = j; st.rendered = '';
+      if (j.ok) { tab.setTitle(j.name || baseName(a.path), j.path); paintWhere(j.path); host.dataset.dir = dirName(j.path); }
+      if (!st.view) st.view = a.view === 'diff' && a.diff ? 'diff' : j.kind === 'text' && MD_EXT.test(j.name || '') && !a.line ? 'preview' : 'source';
+      render();
+      if (again) view.scrollTop = keep;
+    }
+    st.load = load;
+
+    function setNotes(list) { notes.textContent = ''; for (const n of list) if (n) notes.append(n instanceof Node ? n : el('div', 'hint', n)); }
+    function render() {
+      const d = st.data || {}, a = tab.args, text = d.ok && d.kind === 'text';
+      const can = { diff: !!a.diff, source: true, preview: text && MD_EXT.test(d.name || '') };
+      if (!can[st.view]) st.view = 'source';
+      views.source.textContent = text || !d.ok ? T('원문') : T('지금 파일');
+      for (const [k, b] of Object.entries(views)) { b.hidden = !can[k]; b.setAttribute('aria-pressed', String(st.view === k)); }
+      seg.hidden = Object.values(can).filter(Boolean).length < 2;
+      const onSource = st.view === 'source' && text;
+      wrapB.hidden = !onSource; wrapB.setAttribute('aria-pressed', String(st.wrap));
+      copyB.hidden = !text || st.view === 'diff';
+      if (st.view === 'diff') return renderDiff();
+      if (!d.ok) return renderError(d);
+      const info = [];
+      if (d.truncated) info.push(T('큰 파일이라 앞부분 {0}만 보여 줍니다(전체 {1}).', size(d.shown), size(d.size)));
+      if (text && d.encoding && d.encoding !== 'UTF-8') info.push(T('글자 인코딩: {0}', d.encoding));
+      if (d.kind === 'image') return renderImage(d, info);
+      if (d.kind === 'binary') {
+        setNotes(info); view.textContent = '';
+        const ext = (/\.([^.\\/]+)$/.exec(d.name || '') || [])[1];
+        view.append(el('div', 'hint sp-pad', T('글자 파일이 아니라 내용을 보여 주지 않습니다. 크기 {0} · 종류 {1}', size(d.size), ext ? ext.toUpperCase() : T('알 수 없음'))));
+        return;
+      }
+      if (st.view === 'preview') {
+        if (d.text.length > MD_MAX) { info.push(T('미리보기에는 너무 커서 원문으로 보여 줍니다.')); st.view = 'source'; for (const [k, b] of Object.entries(views)) b.setAttribute('aria-pressed', String(st.view === k)); }
+        else {
+          setNotes(info); view.textContent = '';
+          const box = el('div', 'body sp-md');
+          box.innerHTML = md(d.text);
+          view.append(box); view.scrollTop = 0; st.rendered = 'preview';
+          return;
+        }
+      }
+      renderSource(d, info);
+    }
+    function renderError(d) {
+      setNotes([]); view.textContent = '';
+      const box = el('div', 'sp-pad');
+      box.append(el('div', 'hint', d.error || T('파일을 열지 못했습니다.')));
+      if (d.secret && d.canReveal) {
+        const b = button('sm', T('확인하고 열기'));
+        b.onclick = async () => {
+          if (!await askYes(T('비밀값(.env, 키, 토큰, 비밀번호 등)이 들어 있을 수 있는 파일입니다. 이 창에 내용을 띄울까요?\n{0}', d.path || tab.args.path), { ok: T('열기') })) return;
+          st.reveal = true; load();
+        };
+        box.append(b);
+      }
+      view.append(box);
+    }
+    function renderImage(d, info) {
+      if (d.tooBig) info.push(T('그림이 너무 커서({0}) 보여 주지 않습니다. 한도 {1}', size(d.size), size(d.limit || 0)));
+      else info.push(T('{0} · {1}', d.mime, size(d.size)));
+      setNotes(info); view.textContent = '';
+      if (d.tooBig || !d.src) return;
+      const box = el('div', 'sp-img'), img = new Image();
+      img.alt = d.name || ''; img.decoding = 'async'; img.src = d.src;
+      img.onerror = () => { box.textContent = ''; box.append(el('div', 'hint', T('그림을 그리지 못했습니다.'))); };
+      img.onload = () => { const n = notes.querySelector('.hint'); if (n && img.naturalWidth) n.textContent = T('{0} · {1} · {2}×{3}', d.mime, size(d.size), img.naturalWidth, img.naturalHeight); };
+      box.append(img); view.append(box);
+    }
+    function renderSource(d, info) {
+      const text = d.text.replace(/\r\n?/g, '\n');
+      let lines = null;
+      const lang = langOf(d.name);
+      if (lang && text.length <= HL_MAX) lines = highlight(text, lang);
+      if (!lines) lines = text.split('\n').map(s => esc(s));
+      if (lines.length > 1 && lines[lines.length - 1] === '' && text.endsWith('\n')) lines.pop();
+      if (lang && text.length > HL_MAX) info.push(T('파일이 커서 색 구분 없이 보여 줍니다.'));
+      const total = lines.length;
+      if (total > LINE_CAP) { info.push(T('줄이 많아 앞 {0}줄만 보여 줍니다(전체 {1}줄).', LINE_CAP.toLocaleString(), total.toLocaleString())); lines.length = LINE_CAP; }
+      setNotes(info);
+      const parts = [];
+      for (let i = 0; i < lines.length; i += BLOCK) {
+        const n = Math.min(BLOCK, lines.length - i);
+        parts.push('<div class="sp-blk" style="contain-intrinsic-size:auto ' + (n * 19) + 'px">');
+        for (let k = i; k < i + n; k++) parts.push('<div class="sp-l"><span class="sp-n">' + (k + 1) + '</span><span class="sp-c">' + lines[k] + '</span></div>');
+        parts.push('</div>');
+      }
+      view.textContent = '';
+      const src = el('div', 'sp-src' + (st.wrap ? ' wrap' : '') + (lang && text.length <= HL_MAX ? ' hl-' + lang : ''));
+      src.style.setProperty('--sp-gw', (String(lines.length).length + 1) + 'ch');
+      const inner = el('div', 'sp-lines');
+      inner.innerHTML = parts.join('');
+      src.append(inner); view.append(src);
+      st.rendered = 'source';
+      if (tab.args.line) jump(tab.args.line, tab.args.end); else view.scrollTop = 0;
+    }
+    // go to a line (and mark it, or the range up to end)
+    function jump(line, end) {
+      const src = view.querySelector('.sp-src');
+      if (!src || !line) return;
+      for (const x of src.querySelectorAll('.sp-l.hl')) x.classList.remove('hl');
+      const at = n => { const b = src.querySelectorAll('.sp-blk')[Math.floor((n - 1) / BLOCK)]; return b ? b.children[(n - 1) % BLOCK] : null; };
+      const first = at(line);
+      if (!first) return;
+      for (let n = line; n <= Math.max(line, Math.min(end || line, line + 500)); n++) { const x = at(n); if (x) x.classList.add('hl'); }
+      /* by the boxes on screen: a block with content-visibility is the line's offsetParent, so offsetTop would be inside the block */
+      const go = () => { view.scrollTop = Math.max(0, view.scrollTop + first.getBoundingClientRect().top - view.getBoundingClientRect().top - Math.round(view.clientHeight / 3)); };
+      go(); requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+      st.jumped = line;
+    }
+    async function renderDiff() {
+      const a = tab.args, dd = a.diff || {};
+      setNotes([]); view.textContent = '';
+      view.append(el('div', 'hint sp-pad', T('변경을 불러오는 중…')));
+      const key = JSON.stringify(dd);
+      if (!st.diff || st.diffKey !== key) {
+        const q = new URLSearchParams();
+        if (dd.cwd) q.set('cwd', dd.cwd); if (dd.file) q.set('file', dd.file); if (dd.ver) q.set('version', dd.ver); if (dd.rel) q.set('rel', dd.rel); if (dd.sid) q.set('session', dd.sid);
+        try { const [r] = await Promise.all([fetch('/api/diff?' + q, { cache: 'no-store' }).then(x => x.json()), loadDiffLib()]); st.diff = r; st.diffKey = key; }
+        catch { st.diff = { error: T('변경을 불러오지 못했습니다.') }; st.diffKey = ''; }
+      }
+      if (st.view !== 'diff') return;
+      const j = st.diff;
+      view.textContent = '';
+      if (j.note || j.file) setNotes([[j.file, j.note].filter(Boolean).join(' · ')]);
+      const box = el('div', 'code-diff-card sp-diff');
+      if (j.diff) {
+        const lines = String(j.diff).split('\n'), at = lines.findIndex(l => l.startsWith('@@'));
+        const patch = (at >= 0 ? lines.slice(at) : lines).filter(l => !/^(diff --git|index |--- |\+\+\+ |new file mode|deleted file mode)/.test(l)).join('\n');
+        if (window.WorkCodeDiff && WorkCodeDiff.paintPatch) WorkCodeDiff.paintPatch(box, patch, false);
+        else box.append(el('pre', null, patch));
+      } else if (j.newFile) {
+        box.append(el('div', 'hint', T('새 파일입니다.')));
+        if (j.content) box.append(el('pre', null, j.content));
+      } else box.append(el('div', 'hint sp-pad', j.error || T('표시할 변경이 없습니다.')));
+      view.append(box);
+      if (j.version) { const lk = el('a', 'sm sp-more', T('작업 기록에서 크게 보기 ↗')); lk.href = '/versions#' + encodeURIComponent(j.version); view.append(lk); }
+    }
+    st.render = render; st.jump = jump;
+    load();
+  }
+
+  register({
+    type: 'file', icon: '📄',
+    key: a => pathKey(joinPath(a.cwd || '', a.path)),
+    title: a => baseName(a.path),
+    mount: fileTab,
+    update(host, tab, args) { // the same file again: a new line to go to, or a turn's change to show
+      const st = tab.data, a = tab.args;
+      if (args.conv && !a.conv) a.conv = args.conv;
+      if (args.diff) { a.diff = args.diff; st.view = 'diff'; st.diff = null; }
+      a.line = args.line || 0; a.end = args.end || 0;
+      if (a.line && st.view !== 'source' && st.data && st.data.kind === 'text' && !args.diff) st.view = 'source';
+      if (!st.render) return;
+      if (args.diff || st.rendered !== st.view) st.render();
+      else if (a.line) st.jump(a.line, a.end);
+    },
+    show(host, tab) { const st = tab.data; if (st.jump && tab.args.line && st.rendered === 'source') requestAnimationFrame(() => st.jump(tab.args.line, tab.args.end)); }
+  });
+
+  const SidePane = window.SidePane = {
+    register, open, show, hide, find, parseRef, isLocal,
+    toggle() { if (isShown()) hide(); else show(); },
+    isShown,
+    tabs: () => tabs.map(t => t.api),
+    active: () => (active ? active.api : null),
+    close(id) { const t = tabs.find(x => x.id === id); if (t) closeTab(t); },
+    openFile(p, o) { const ref = parseRef(p) || { path: p }; return open('file', Object.assign({ path: ref.path, line: ref.line || 0, end: ref.end || 0, conv: currentConv() }, o || {})); },
+    // a changed file of an answer card (a[data-diff] made by chat.html buildChangedFilesBar): its change, then its text
+    openChange(a) {
+      const d = a.dataset || {};
+      if (!d.diff) return false;
+      const conv = d.sid || currentConv();
+      open('file', { path: d.diff, cwd: d.cwd || '', conv, view: 'diff', diff: { cwd: d.cwd || '', file: d.diff, ver: d.ver || '', rel: d.rel || '', sid: d.sid || '' } });
+      return true;
+    }
+  };
+  void SidePane;
+})();
