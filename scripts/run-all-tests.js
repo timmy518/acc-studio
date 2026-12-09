@@ -93,6 +93,7 @@ const LEFT_OUT = {
   'tests/codex-appserver/fake/app-server': 'helper: the scripted stand-in for `codex app-server`',
   'tests/page/preview.js': 'tool, not a test: serves a live-view.js page with real data for a manual look',
   'tests/page/read-page.js': 'helper: reads the page script out of live-view.js',
+  'tests/setup-env.js': 'helper: loaded before the `npm test` files, fixes the language the tests compare (Korean)',
   'tests/studio-scale.js': 'measurement, not a pass/fail test: writer contention and fork timings, machine-dependent',
 };
 
@@ -155,6 +156,8 @@ function main() {
     if (process.stdout.isTTY) process.stdout.write(`…    ${name}\r`);
     const r = spawnSync(cmd[0], cmd.slice(1), {
       cwd: ROOT, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, windowsHide: true,
+      // the suites compare the server's Korean messages; without this an English system would run them in English
+      env: { ...process.env, AGENTCHAT_LANG: process.env.AGENTCHAT_LANG || 'ko' },
       shell: /\.cmd$/i.test(cmd[0]),
     });
     const out = (r.stdout || '') + '\n' + (r.stderr || '') + (r.error ? '\n' + r.error.message : '');
