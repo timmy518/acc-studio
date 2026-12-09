@@ -4,6 +4,7 @@
 //      follows again once they are back at the bottom or press ↓
 //   3. a stopped or failed turn: 「■ 중지됨」 / 「✕ 실패」, under its request in time order (inside the group of a send to several models),
 //      no 「기록 대기」, the same after a reload (drawn from the turn records), old records guessed from their reason
+//   7. on a narrow list (390 px) no card element, steps unfolded, long paths and addresses included, runs past the card's right edge
 // Usage: node tests/page/live-cards-test.cjs [path to a live-view.js]
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
 const {execFile}=require('node:child_process'),{promisify}=require('node:util');
@@ -138,6 +139,27 @@ try{
  await selectConv(null);await tick();
  check('leaving the conversation leaves no card of it behind',!$('#list [data-endjob]')&&!$('#live').querySelector('.card:not(.off)'));
  await selectConv(testConvs[0]);await until(()=>$('#list [data-endjob="run1"]'),'the cards on coming back');
+ // ---- 7. nothing runs out of a card on a narrow screen (the list made 390 px wide; the media queries are checked with a real phone width elsewhere) ----
+ const lp='C:\\\\Users\\\\USER\\\\Desktop\\\\'+'a-very-long-folder-name-without-any-spaces-'.repeat(3)+'\\\\file.js',url='https://example.com/'+'path/segment-without-breaks-'.repeat(6);
+ const tools=['Bash','Read','Grep','Edit','WebFetch','Skill','mcp__srv__tool','Task'];
+ onEvent('job.start',{jobId:'w1',agent:'codex',root:'conv-a',sessionId:'sess-b',startedAt:iso(20*60000),text:'narrow '+lp,model:'gpt-'+'x'.repeat(40)});
+ tools.forEach((tool,n)=>onEvent('job.step',{jobId:'w1',step:{n,kind:'tool',tool,label:tool+' '+lp,detail:(n%2?url:lp)+' '+lp,state:n===3?'fail':'done'}}));
+ onEvent('job.step',{jobId:'w1',step:{n:8,kind:'think',label:'thinking about '+url,detail:'thought '+url}});
+ onEvent('job.text',{jobId:'w1',text:'see '+lp+' and '+url+'\\n\\n\`'+lp+'\`'});
+ fakeSteps.push(recOf('w2',{ts:iso(21*60000),started:iso(21*60000-4000),end:'error',error:'종료 코드 1. '+lp+' '+url,request:'narrow fail '+url,text:'partial '+url,tail:'x',stepCount:3}));
+ fakeTurns.w2=[{n:0,kind:'tool',tool:'Bash',label:'Bash '+lp,detail:url,state:'fail'},{n:1,kind:'tool',tool:'Read',label:'Read '+url,detail:lp,state:'done'},{n:2,kind:'say',label:'said',detail:'said '+url}];
+ state.stepCache={};drawEnded();await until(()=>$('#list [data-endjob="w2"]'),'the failed card');
+ const w2=$('#list [data-endjob="w2"]');w2.querySelector('.steps .sh').click();await until(()=>w2.querySelector('.step'),'its steps');
+ const w1=$('#live-w1');for(const r of [...w1.querySelectorAll('.step'),...w2.querySelectorAll('.step')])r.classList.add('more');
+ const clipped=(el,top)=>{for(let p=el.parentElement;p&&p!==top;p=p.parentElement){if(getComputedStyle(p).overflowX!=='visible')return true}return false};
+ const sticking=c=>{const right=c.getBoundingClientRect().right+0.5;return [...c.querySelectorAll('*')].filter(el=>el.getClientRects().length&&!clipped(el,c)&&el.getBoundingClientRect().right>right).map(el=>(el.className||el.tagName)+':'+Math.round(el.getBoundingClientRect().right-right))};
+ const scroller=$('#scroll'),oldCss=scroller.style.cssText;scroller.style.cssText+=';width:390px;max-width:390px;flex:none';await frames(3);
+ const narrow={scroll:[scroller.scrollWidth,scroller.clientWidth],run:sticking(w1),failed:sticking(w2),stopped:sticking($('#list [data-endjob="run1"]')),request:sticking($('#list [data-endreq="w2"]')||w2)};
+ check('at 390 px the list does not scroll sideways',narrow.scroll[0]<=narrow.scroll[1],narrow);
+ check('nothing in a running card, opened and with every step unfolded, runs past its right edge',!narrow.run.length,narrow.run.slice(0,6));
+ check('nor in a failed or stopped card and its request',!narrow.failed.length&&!narrow.stopped.length&&!narrow.request.length,[narrow.failed.slice(0,4),narrow.stopped.slice(0,4),narrow.request.slice(0,4)]);
+ check('the step-list title wraps instead of running on',w1.querySelector('.steps .ttl').getClientRects().length>=1&&w1.querySelector('.steps .ttl').getBoundingClientRect().height>20,w1.querySelector('.steps .ttl').getBoundingClientRect().height);
+ scroller.style.cssText=oldCss;
  check('No browser runtime errors',testErrors.length===0,testErrors);
 }catch(e){results.push({name:'test exception',ok:false,info:e.stack})}
 const out=document.createElement('pre');out.id='cards-result';out.textContent=JSON.stringify(results);document.body.appendChild(out);
