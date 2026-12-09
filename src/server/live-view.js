@@ -370,8 +370,10 @@ function rebuild() {
   for (const k of [...cache.archives.keys()].sort()) all.push(...cache.archives.get(k));
   all.push(...cache.cur.entries);
   all.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
-  cache.entries = all;
+  cache.entries = sessions.deleted && Object.keys(sessions.deleted).length ? all.filter(e => !isDeleted(e.session_id, e.ts)) : all; // the records of a deleted conversation (deleteConversation)
 }
+// Is an entry of session `id` written at `ts` covered by the tombstone of a deleted conversation (sessions.deleted[id] = the time of the delete)?
+function isDeleted(id, ts) { const d = sessions.deleted, t = id && d && Object.prototype.hasOwnProperty.call(d, id) ? String(d[id] || '') : ''; return !!t && String(ts || '') <= t; }
 function scanArchives() {
   const now = Date.now(); if (now - cache.lastScan < 60000) return false; cache.lastScan = now;
   let changed = false;
@@ -417,10 +419,10 @@ setTimeout(rotateIfNeeded, 10000);
 
 // ---------- persisted state: last session per folder, ids this page created, conversation links ----------
 const norm = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-let sessions = { byFolder: {}, created: {}, links: {}, names: {}, pins: {}, hidden: {}, autoNamed: {}, summaries: {}, review: {}, schedules: [], forks: {}, roles: {}, teams: {}, toolsSeen: {}, settings: { autoName: true } };
+let sessions = { byFolder: {}, created: {}, links: {}, names: {}, pins: {}, hidden: {}, autoNamed: {}, summaries: {}, review: {}, schedules: [], forks: {}, roles: {}, teams: {}, toolsSeen: {}, deleted: {}, deletePending: [], settings: { autoName: true } };
 try {
   const raw = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8'));
-  if (raw && raw.byFolder) sessions = { byFolder: raw.byFolder || {}, created: raw.created || {}, links: raw.links || {}, names: raw.names || {}, pins: raw.pins || {}, hidden: raw.hidden || {}, autoNamed: raw.autoNamed || {}, summaries: raw.summaries || {}, review: raw.review || {}, schedules: Array.isArray(raw.schedules) ? raw.schedules : [], forks: raw.forks || {}, roles: raw.roles || {}, teams: raw.teams || {}, toolsSeen: raw.toolsSeen || {}, settings: Object.assign({ autoName: true }, raw.settings || {}) };
+  if (raw && raw.byFolder) sessions = { byFolder: raw.byFolder || {}, created: raw.created || {}, links: raw.links || {}, names: raw.names || {}, pins: raw.pins || {}, hidden: raw.hidden || {}, autoNamed: raw.autoNamed || {}, summaries: raw.summaries || {}, review: raw.review || {}, schedules: Array.isArray(raw.schedules) ? raw.schedules : [], forks: raw.forks || {}, roles: raw.roles || {}, teams: raw.teams || {}, toolsSeen: raw.toolsSeen || {}, deleted: raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}, deletePending: Array.isArray(raw.deletePending) ? raw.deletePending : [], settings: Object.assign({ autoName: true }, raw.settings || {}) };
   else if (raw && typeof raw === 'object') { sessions.byFolder = raw; for (const v of Object.values(raw)) if (v && v.session_id) sessions.created[v.session_id] = v.updated || ''; }
 } catch (e) { /* fresh */ }
 i18n.setLang(sessions.settings.lang || ''); // '' = automatic: AGENTCHAT_LANG, else this computer's language
@@ -592,7 +594,7 @@ function allSessions(includeImports) {
     if (s.source === 'import' && !includeImports) continue;
     list.push({ ...s, first_ts: s.last_ts });
   }
-  return list;
+  return list.filter(s => !isDeleted(s.session_id, s.last_ts)); // a deleted conversation's sessions (the CLIs keep their own files), unless one went on after the delete: then it counts with its new records only
 }
 // Conversations = sessions grouped by their root (cross-agent links).
 function conversationList(includeImports, limit=200) {
@@ -789,8 +791,9 @@ let underWaySeq = 0;
 // the request handler, and readBody for a request whose body was still on its way) and no schedule fires.
 let restarting = false;
 const STATE_ONLY = /^\/api\/(logout|setting|flag|name|reset)$/; // POSTs that do one synchronous write and start nothing: refusing them would protect nothing, and the page does not read their answer
-function holdWork(why) { const k = ++underWaySeq; underWay.set(k, why); return () => { underWay.delete(k); }; }
-function later(ms, why, fn) { const release = holdWork(why); setTimeout(() => { release(); fn(); }, ms); return release; } // the timer that starts the next turn of a sequence
+const underWayRoot = new Map(); // holdWork key -> the conversation the work is for, when it is for one (deleting that conversation waits for it)
+function holdWork(why, root) { const k = ++underWaySeq; underWay.set(k, why); if (root) underWayRoot.set(k, root); return () => { underWay.delete(k); underWayRoot.delete(k); }; }
+function later(ms, why, fn, root) { const release = holdWork(why, root); setTimeout(() => { release(); fn(); }, ms); return release; } // the timer that starts the next turn of a sequence
 function busyReason() {
   for (const j of jobs.values()) if (j.status === 'running' || j.status === 'queued') return T('진행 중인 작업이 끝난 뒤 다시 시작하세요');
   for (const why of underWay.values()) return why;
@@ -1115,7 +1118,8 @@ function activeJobs() { return [...jobs.values()].filter(j => j.status === 'runn
 // A restart in the middle of a restore would leave the folder half restored, so a restore counts as work under way.
 async function restoreSnapshot(id, dry) {
   if (dry) return restoreSnapshotNow(id, true);
-  const release = holdWork(T('파일을 되돌리는 중입니다. 끝난 뒤 다시 시작하세요'));
+  const snap = snapshots.find(x => x.id === id), owner = snap && (snap.root || snap.sessionId);
+  const release = holdWork(T('파일을 되돌리는 중입니다. 끝난 뒤 다시 시작하세요'), owner ? rootOf(owner) : null);
   try { return await restoreSnapshotNow(id, false); } finally { release(); }
 }
 async function restoreSnapshotNow(id, dry) {
@@ -1373,6 +1377,112 @@ function setConvFlags(root, b) {
   saveSessions();
   return { ok: true, root, pinned: !!sessions.pins[root], hidden: !!sessions.hidden[root] };
 }
+// ---------- deleting a conversation (POST /api/delete: the page's 「🗑 대화 삭제」; not offered to the models) ----------
+// The conversation = its root and every session filed under it (all models of a shared conversation, fresh-session continuations,
+// delegated and branch sessions). Forks are conversations of their own and stay. A tombstone comes first: sessions.deleted[id] = the
+// time of the delete, and every log entry of that session at or before it is left out from then on (rebuild, allSessions); a turn on
+// the same session after that time (say, continued in the CLI's own app) is a new conversation that holds only the new records.
+// Then the stores are purged (purgeDeleted); sessions.deletePending keeps what is still to do, and the next start finishes it.
+// Kept on purpose: the CLIs' own session files, the work versions (the projects' file history), snapshots, the usage ledger, digests,
+// backups and the merge notes (merge-log.jsonl).
+const convDelete = require('./conversation-delete');
+function convBusyReason(root, members) {
+  const mine = id => !!id && (members.has(id) || rootOf(id) === root);
+  for (const j of jobs.values()) if ((j.status === 'running' || j.status === 'queued') && [jobRoot(j), j.root, j.sessionId, j.kind === 'fork' ? '' : j.resumeId, j.teamMember].some(mine)) return T('이 대화에서 진행 중이거나 기다리는 턴이 있습니다. 끝나거나 멈춘 뒤 삭제하세요');
+  for (const a of approvals.values()) { const j = jobs.get(a.jobId); if (j && [jobRoot(j), j.sessionId].some(mine)) return T('이 대화에 답을 기다리는 승인 카드가 있습니다. 답한 뒤 삭제하세요'); }
+  for (const d of debates.values()) if (d.status !== 'done' && mine(d.root)) return T('이 대화에서 토론이 진행 중입니다. 끝나거나 중단한 뒤 삭제하세요');
+  for (const r of teamRuns.values()) if (r.status !== 'done' && ((r.members || []).some(m => mine(m.root)) || mine(r.mergeRoot))) return T('이 대화가 맡은 팀 작업이 진행 중입니다. 끝나거나 중단한 뒤 삭제하세요');
+  for (const r of underWayRoot.values()) if (mine(r)) return T('이 대화에서 진행 중인 작업(자동 검토 대기, 되돌리기, 요약 등)이 있습니다. 끝난 뒤 삭제하세요');
+  return '';
+}
+// Schedules and teams that name the conversation: the user removes or changes those first (nothing else is changed behind their back).
+function convReferences(root, members) {
+  const mine = id => !!id && (members.has(id) || rootOf(id) === root);
+  const out = [];
+  for (const s of sessions.schedules) if (s && s.kind === 'prompt' && s.conv === 'same' && mine(s.root)) out.push(T('예약 「{0}」', s.name || s.id));
+  for (const t of Object.values(sessions.teams || {})) if (t && ((t.members || []).some(m => mine(m.root)) || mine(t.mergeRoot))) out.push(T('팀 「{0}」', t.name || t.id));
+  return out;
+}
+async function deleteConversation(root) {
+  refresh();
+  const conv = conversationList(true, Infinity).find(c => c.root === root) || null; // hidden ones too, and past the first 200
+  if (!conv) return Object.prototype.hasOwnProperty.call(sessions.deleted, root) ? { ok: true, root, already: true } : { status: 404, error: T('그런 대화가 없습니다') };
+  const members = membersOf(root); for (const m of conv.members) members.add(m);
+  const busy = convBusyReason(root, members); if (busy) return { status: 409, error: busy };
+  const refs = convReferences(root, members); if (refs.length) return { status: 409, error: T('이 대화를 쓰는 {0}이(가) 있습니다. 먼저 지우거나 다른 대화로 바꾼 뒤 삭제하세요', refs.join(', ')), refs };
+  const ids = [...members];
+  const own = cache.entries.filter(e => members.has(e.session_id));
+  let at = new Date().toISOString();
+  for (const e of own) if (String(e.ts) > at) at = String(e.ts); // a record from a PC whose clock runs ahead is covered as well
+  if (String(conv.last_ts || '') > at) at = String(conv.last_ts);
+  const uploads = new Set(); // the files attached to its requests; removed later only when nothing else refers to them
+  for (const e of own) if (e.role === 'user') for (const p of convDelete.attachmentPaths(e.summary)) uploads.add(p);
+  for (const j of jobs.values()) if ([jobRoot(j), j.sessionId].some(id => id && members.has(id))) for (const p of convDelete.attachmentPaths(j.text)) uploads.add(p);
+  for (const id of ids) {
+    sessions.deleted[id] = at;
+    for (const k of ['names', 'pins', 'hidden', 'autoNamed', 'summaries', 'review', 'roles', 'forks', 'created', 'toolsSeen', 'links', 'tcSessions', 'branchSessions']) if (sessions[k]) delete sessions[k][id];
+  }
+  for (const [k, v] of Object.entries(sessions.links)) if (members.has(v)) delete sessions.links[k];
+  for (const [k, v] of Object.entries(sessions.byFolder)) if (v && members.has(v.session_id)) delete sessions.byFolder[k]; // a new message in that folder must not resume a deleted session
+  for (const k of [...codexAllowSession.keys()]) if (members.has(k.slice(0, k.indexOf('|')))) codexAllowSession.delete(k);
+  for (const [k, j] of jobs) if (j.status === 'done' && [jobRoot(j), j.root, j.sessionId].some(id => id && members.has(id))) jobs.delete(k);
+  for (const [k, g] of sendBatches) if (g.root && members.has(g.root)) sendBatches.delete(k);
+  convNameCache.delete(root);
+  sessions.deletePending.push({ root, ids, at, uploads: [...uploads] });
+  saveSessions(); // the tombstones are on disk before any store is touched
+  rebuild();
+  broadcast('conv.deleted', { root, members: ids }); // other pages and devices drop it
+  const r = await purgePending();
+  return { ok: true, root, members: ids, complete: r.complete, removed: r.removed };
+}
+// One purge at a time; a delete that comes meanwhile runs after it. Each item stays in sessions.deletePending until all of it is done.
+let purgeChain = Promise.resolve();
+function purgePending() {
+  const run = async () => {
+    const release = holdWork(T('대화를 삭제하는 중입니다. 끝난 뒤 다시 시작하세요'));
+    const removed = { log: 0, turnFiles: 0, steps: 0, turns: 0, uploads: 0 }; let complete = true;
+    try {
+      for (const item of [...sessions.deletePending]) {
+        let r; try { r = await purgeDeleted(item); } catch (e) { console.warn('대화 삭제: 정리하지 못했습니다(다음 시작 때 다시 합니다):', e.message); complete = false; continue; }
+        for (const k of Object.keys(removed)) removed[k] += r.removed[k] || 0;
+        if (r.complete) { sessions.deletePending = sessions.deletePending.filter(x => x !== item); saveSessions(); } else complete = false;
+      }
+    } finally { release(); }
+    return { complete, removed };
+  };
+  const p = purgeChain.then(run, run);
+  purgeChain = p.catch(() => {});
+  return p;
+}
+async function purgeDeleted(item) {
+  const ids = new Set((item.ids || []).map(String));
+  const gone = (id, ts) => !!id && ids.has(String(id)) && isDeleted(String(id), ts);
+  const dropEntry = o => gone(o.session_id, o.ts);
+  const removed = { log: 0, turnFiles: 0, steps: 0, turns: 0, uploads: 0 }; let complete = true;
+  const count = (what, r) => { if (r.ok) return r.removed; complete = false; console.warn(`대화 삭제: ${what}을(를) 다시 쓰지 못했습니다(기록은 이미 보이지 않고, 다음 시작 때 다시 합니다): ${r.error}`); return 0; };
+  // The shared log (hooks append to it from other processes): once it is replaced this server reads it again from the start, so it
+  // neither takes the old lines for new ones (page and notices go by time) nor misses what is appended later.
+  removed.log += count(LOG, await convDelete.guardedRewrite(LOG, dropEntry, { onReplaced: () => { cache.cur = { size: 0, rest: '', entries: [] }; refresh(); } }));
+  let archived = []; try { archived = fs.readdirSync(LOG_DIR).filter(f => f.startsWith(LOG_BASE + '-') && f.endsWith('.jsonl')); } catch (e) { complete = false; }
+  let reread = false;
+  for (const f of archived) removed.log += count(f, await convDelete.guardedRewrite(path.join(LOG_DIR, f), dropEntry, { onReplaced: () => { cache.archives.delete(f); reread = true; } }));
+  if (reread) { cache.lastScan = 0; refresh(); }
+  removed.turnFiles = count(TURN_FILES, await convDelete.guardedRewrite(TURN_FILES, o => (o.session_id ? gone(o.session_id, o.ts) : gone(o.root, o.ts))));
+  for (const id of ids) {
+    const f = stepsFile(id);
+    removed.steps += count(f, await convDelete.guardedRewrite(f, o => gone(id, o.ts)));
+    try { if (fs.statSync(f).size === 0) fs.unlinkSync(f); } catch (e) { /* none */ }
+  }
+  if (turnCtx) { try { removed.turns = turnCtx.deleteTurns([...ids].map(id => ({ id, until: sessions.deleted[id] }))); } catch (e) { complete = false; console.warn('대화 삭제: 턴 기록을 지우지 못했습니다:', e.message); } }
+  if (registry) { try { for (const id of ids) registry.setConvProject(id, null); } catch (e) { complete = false; } writeHookMapNow(); }
+  for (const p of item.uploads || []) {
+    if (!convDelete.insideDir(UPLOAD_DIR, p)) continue; // outside the uploads folder, or gone already
+    if (cache.entries.some(e => String(e.summary || '').includes(p)) || [...jobs.values()].some(j => String(j.text || '').includes(p))) continue; // still used elsewhere
+    try { fs.unlinkSync(p); removed.uploads++; } catch (e) { /* in use: it stays */ }
+  }
+  return { complete, removed };
+}
+setTimeout(() => { if (sessions.deletePending.length) purgePending().then(r => { if (!r.complete) console.warn('대화 삭제: 끝내지 못한 정리가 남아 있습니다(다음 시작 때 다시 합니다)'); }).catch(() => {}); }, 3000); // a delete cut short (crash, stop) is finished at the next start
 function setConvName(root, raw) {
   const name = String(raw || '').trim().slice(0, 80);
   if (name) sessions.names[root] = name; else delete sessions.names[root];
@@ -2716,14 +2826,14 @@ async function maybeAutoName(job) {
   try {
     const name = await askHaiku(`다음 대화에 붙일 제목을 한국어 명사구로 12자 이내로 지어라. 따옴표나 설명 없이 제목만 한 줄로 출력하라.\n\n사용자: ${stripContext(String(firstUser.summary)).slice(0, 600)}\n답변: ${String(firstAnswer.summary).slice(0, 600)}`, 60000);
     const clean = (name || '').split('\n')[0].replace(/^["'「『\[]+|["'」』\]]+$/g, '').trim().slice(0, 30);
-    if (clean && !sessions.names[root]) { sessions.names[root] = clean; sessions.autoNamed[root] = new Date().toISOString(); saveSessions(); broadcast('conv.renamed', { root, name: clean, auto: true }); }
+    if (clean && !sessions.names[root] && !sessions.deleted[root]) { sessions.names[root] = clean; sessions.autoNamed[root] = new Date().toISOString(); saveSessions(); broadcast('conv.renamed', { root, name: clean, auto: true }); }
   } finally { naming.delete(root); }
 }
 async function summarize(root) {
   const conv = findConversation(root); const members = membersOf(root); if (conv) for (const m of conv.members) members.add(m);
   const tr = transcriptOf(members);
   if (!tr.turns) return { error: T('요약할 기록이 없습니다') };
-  const release = holdWork(T('대화 요약을 만드는 중입니다. 끝난 뒤 다시 시작하세요')); let text;
+  const release = holdWork(T('대화 요약을 만드는 중입니다. 끝난 뒤 다시 시작하세요'), root); let text;
   try { text = await askHaiku(`다음은 사용자와 AI(${AGENTS.map(a => NAME[a]).join('·')})의 대화 기록이다. 한국어로 5줄 이내로 요약하라. 결정된 것, 만들어진 것, 남은 일을 구분해 적고, 추측은 하지 마라.\n\n${tr.text}`, 120000); } finally { release(); }
   if (!text) return { error: T('요약을 만들지 못했습니다(Claude 호출 실패)') };
   sessions.summaries[root] = { ts: new Date().toISOString(), text }; saveSessions();
@@ -3043,7 +3153,7 @@ function maybeAutoReview(job) {
   const lc = lastChoiceFor(root, reviewer);
   const rj = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: reviewer, text, cwd: job.cwd, mode: cfg.perm === 'safe' ? 'safe' : 'readonly', model: (cfg.models && cfg.models[reviewer]) || lc.model, effort: (cfg.efforts && cfg.efforts[reviewer]) || lc.effort, attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), review: true, kind: 'review', reviewOf: job.id };
   broadcast('job.note', { jobId: job.id, note: T`🔍 ${NAME[reviewer]}의 자동 검토가 잠시 뒤 시작됩니다` });
-  later(5000, T('자동 검토가 곧 시작됩니다. 끝난 뒤 다시 시작하세요'), () => { try { refresh(); attachToConversation(rj, root, false); enqueue(rj); } catch (e) { /* ignore */ } }); // after the hooks have written this answer
+  later(5000, T('자동 검토가 곧 시작됩니다. 끝난 뒤 다시 시작하세요'), () => { try { refresh(); attachToConversation(rj, root, false); enqueue(rj); } catch (e) { /* ignore */ } }, root); // after the hooks have written this answer
 }
 // ---------- teams: several conversations (each with a role) work one task, all at once or as a pipeline; optionally one of them merges the answers ----------
 const teamRuns = new Map();
@@ -3984,6 +4094,7 @@ const server = http.createServer(async (req, res) => {
     else list = since ? cache.entries.filter(e => String(e.ts) > since) : cache.entries.slice(-limit);
     return json(res, 200, { now: new Date().toISOString(), total: cache.entries.length, logSize: cache.cur.size, error: cache.error, build: pageBuild(), entries: list });
   }
+  if (url.pathname === '/api/deleted') { const id = String(url.searchParams.get('session') || ''); return json(res, 200, { session: id, deleted: (id && Object.prototype.hasOwnProperty.call(sessions.deleted, id) && sessions.deleted[id]) || null }); } // /versions: the conversation that made a version may be gone
   if (url.pathname === '/api/sessions') return json(res, 200, { now: new Date().toISOString(), sessions: conversationList(url.searchParams.get('imports') === '1',url.searchParams.get('history')==='1'?Infinity:200) });
   if (req.method === 'GET' && url.pathname === '/api/child-session-log') {
     const id = url.searchParams.get('session'), root = url.searchParams.get('root');
@@ -4096,7 +4207,7 @@ const server = http.createServer(async (req, res) => {
         records.set(j.id,{...records.get(j.id),jobId:j.id,agent:j.agent,ts:j.startedAt||j.createdAt,request:j.text,
           status:j.status==='queued'?'대기 중':'실행 중',session_id:j.sessionId||jobRoot(j),steps:j.steps||[],version:j.version,journal:j.fileJournal?.id});
       }
-      return json(res,200,{records:[...records.values()],fileEdits:fileJournal?fileJournal.conversationEdits([...ids]):[]});
+      return json(res,200,{records:[...records.values()].filter(r=>!isDeleted(r.session_id,r.ts)),fileEdits:fileJournal?fileJournal.conversationEdits([...ids]):[]});
     }
     const stepRecs = turnStepsFor(ids);
     if (sid && versions) {
@@ -4793,6 +4904,12 @@ const server = http.createServer(async (req, res) => {
     const root = rootOf(String(b.root || ''));
     if (!root) return json(res, 400, { error: 'root required' });
     return json(res, 200, setConvFlags(root, b));
+  }
+  if (req.method === 'POST' && url.pathname === '/api/delete') { // deleting a conversation for good (the page asks first); not offered to the models
+    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
+    const id = String(b.root || ''); if (!/^[\w-]{8,80}$/.test(id)) return json(res, 400, { error: 'root required' });
+    const r = await deleteConversation(rootOf(id));
+    return json(res, r.status || 200, r);
   }
   if (req.method === 'POST' && url.pathname === '/api/name') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }

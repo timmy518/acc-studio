@@ -417,7 +417,8 @@ async function show(id){
   node('span',r.folder.split(/[\\/]/).filter(Boolean).pop()||r.folder,folder,'bn');
   node('span',r.folder,folder,'bs').title=r.folder;
   const convRef=f?.session||i.root||'';
-  if(convRef){const cl=node('a',T('💬 이 대화 통합 기록'),banner,'sm');cl.href='/versions#c='+encodeURIComponent(convRef);syncBackLink(convRef);}
+  if(convRef){const cl=node('a',T('💬 이 대화 통합 기록'),banner,'sm');cl.href='/versions#c='+encodeURIComponent(convRef);syncBackLink(convRef);
+    api('/api/deleted?session='+encodeURIComponent(convRef)).then(d=>{if(!d||!d.deleted||!cl.isConnected)return;const s=node('span',T('💬 (삭제된 대화)'),null,'bs');s.title=T('이 작업을 한 대화는 삭제되었습니다');cl.replaceWith(s);syncBackLink('')}).catch(()=>{});}
   if(i.registered===false){
     const rb=button(T('＋ 이 폴더 프로젝트 등록 (로컬 전용)'),banner,async()=>{
       if(!confirmRegister(r.folder))return;

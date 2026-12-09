@@ -558,6 +558,27 @@ class TurnContext {
     });
     return { job: id, version: 'v' + this.shortId(t), entries };
   }
+  // ---- deleting a conversation (live-view.js POST /api/delete) ----
+  // list = [{ id, until }]: the turns of session id (or of the conversation whose root it is, or that resumed it without getting a
+  // session of their own) that started at or before until, with their entries, file references, search rows and links in both
+  // directions. Safe to run again. The stored objects their o: references point to stay: the object table is shared with the work
+  // versions and deduplicated, and nothing collects unreferenced objects, so deleting one here could break a version or another turn.
+  deleteTurns(list) {
+    const q = this.db.prepare("SELECT id FROM tc_turns WHERE (session_id=? OR conv_root=? OR (session_id IS NULL AND resume_id=?)) AND COALESCE(started_at,'')<=?");
+    const turns = new Set();
+    for (const x of list || []) { if (!x || !x.id) continue; const id = String(x.id); for (const r of q.all(id, id, id, String(x.until || ''))) turns.add(r.id); }
+    if (!turns.size) return 0;
+    this.tx(() => {
+      for (const t of turns) {
+        this.db.prepare('DELETE FROM tc_entries WHERE turn_id=?').run(t);
+        this.db.prepare('DELETE FROM tc_file_refs WHERE turn_id=?').run(t);
+        this.db.prepare('DELETE FROM tc_fts WHERE turn_id=?').run(t);
+        this.db.prepare('DELETE FROM tc_links WHERE from_turn=? OR to_turn=?').run(t, t);
+        this.db.prepare('DELETE FROM tc_turns WHERE id=?').run(t);
+      }
+    });
+    return turns.size;
+  }
   // ---- filling older records (the records migration calls these; both are safe to run again) ----
   // Fill-only by default (the migration); overwrite: true moves every turn of the conversation (a user reassignment).
   setProjectForConversation(convRoot, project, { overwrite = false } = {}) {
