@@ -43,7 +43,7 @@ function checkFrames() {
 test('Studio editor and diff fit narrow and wide viewports', async t => {
   const root = process.env.STUDIO_ASSET_DIR || path.join(__dirname, '..', '..', 'web');
   const routes = new Map([
-    ['/studio', 'studio.html'], ['/chat-ui.css', 'chat-ui.css'], ['/chat-ui.js', 'chat-ui.js'],
+    ['/studio', 'studio.html'], ['/i18n.js', 'i18n.js'], ['/chat-ui.css', 'chat-ui.css'], ['/chat-ui.js', 'chat-ui.js'],
     ['/versions/studio.css', 'studio.css'], ['/versions/studio.js', 'studio-ui.js'],
     ['/versions/code-diff.css', 'code-diff.css'], ['/versions/code-diff.js', 'code-diff.js']
   ]);

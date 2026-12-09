@@ -1,5 +1,5 @@
 'use strict';
-// Records migration, step ⑤ of docs/records-by-conversation.md ("지난 기록 정정"). Runs once at server start (live-view wires it):
+// Records migration, step ⑤ of docs/en/design/records-by-conversation.md ("Correcting past records"). Runs once at server start (live-view wires it):
 //   A. projects-seed-v1: the project registry's seed, once.
 //   B. records-v1: conversation → project assignments (user-confirmed, by name, by the files a conversation changed), the project
 //      column of older turns, links between conversations from older file references, and a check of every "auto-push turn <run8>"

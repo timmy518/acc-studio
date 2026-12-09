@@ -461,7 +461,9 @@ class CatalogManager {
         }
         const present = wanted.filter(p => { try { const st = fs.lstatSync(path.join(dir, ...p.split('/'))); return st.isFile() || st.isSymbolicLink(); } catch { return false; } });
         const untracked = present.filter(p => !indexed.has(p));
-        const ignored = new Set(untracked.length ? listGit(['--literal-pathspecs', 'check-ignore', '-z', '--stdin'], untracked.join('\0') + '\0').list : []);
+        // check-ignore takes plain paths (no pathspec magic): with --literal-pathspecs git refuses it outright, which left every
+        // ignored file in `git add` and made the whole auto-push fail
+        const ignored = new Set(untracked.length ? listGit(['check-ignore', '-z', '--stdin'], untracked.join('\0') + '\0').list : []);
         // add: tracked paths (changed or deleted) and new files git does not ignore
         const toAdd = wanted.filter(p => indexed.has(p) || (present.includes(p) && !ignored.has(p)));
         if (toAdd.length) runGit(['--literal-pathspecs', 'add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'], toAdd.join('\0'));

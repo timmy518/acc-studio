@@ -1,5 +1,5 @@
 'use strict';
-// Project scope for the handoff hooks (handoff.js, handoff-agy.js), 2026-12-08 (docs/records-by-conversation.md ④).
+// Project scope for the handoff hooks (handoff.js, handoff-agy.js), 2026-12-08 (docs/en/design/records-by-conversation.md ④).
 // The chat server writes <state dir>/project-map.json:
 //   {version:1, groups:{id:{name,parent}}, paths:[{key,path,group}], convs:{root:group}, sessions:{sessionId:{conv,project}}}
 // Records carry `conv` and `project_id` (the project group id). The older `project` field stays the folder basename.

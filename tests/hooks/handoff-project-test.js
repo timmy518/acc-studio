@@ -1,5 +1,5 @@
 'use strict';
-// Project scope of the handoff hooks (docs/records-by-conversation.md ④). Token-free: runs hooks/handoff.js and
+// Project scope of the handoff hooks (docs/en/design/records-by-conversation.md ④). Token-free: runs hooks/handoff.js and
 // hooks/handoff-agy.js as child processes against a temporary central folder (AGENTS_HANDOFF_DIR) and a project-map.json.
 // Run: node --test tests/hooks/handoff-project-test.js
 const test = require('node:test');

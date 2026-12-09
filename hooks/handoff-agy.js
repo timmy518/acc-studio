@@ -32,7 +32,7 @@ const PER_ENTRY = { 'session-start': 1500, 'pre-invocation': 700 };
 // A prompt with one of these words gets the fuller view (the same list handoff.js uses for Claude and Codex).
 const KEYWORDS = /(gpt|codex|코덱스|claude|클로드|anti[-\s]?gravity|[안앤]티\s*그[래레라][비피]티|(^|[^a-z])agy([^a-z]|$)|gemini|제미나이|제미니|이어서|이어받|이어가|handoff|핸드오프|진행\s*상황|뭐\s*했|뭐\s*하|무엇을\s*했|어디까지|what did|pick up where|continue (the|from|where))/i;
 const NAMED = { claude: /claude|클로드/i, codex: /gpt|codex|코덱스/i }; // as in handoff.js: a prompt that names one of them is shown that agent's records
-// Project scope (2026-12-08, docs/records-by-conversation.md ④, shared with handoff.js). A failed load keeps the old selection.
+// Project scope (2026-12-08, docs/en/design/records-by-conversation.md ④, shared with handoff.js). A failed load keeps the old selection.
 let projectScope = null;
 try { projectScope = require('./handoff-project'); } catch (e) { /* old selection */ }
 

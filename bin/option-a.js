@@ -5,6 +5,7 @@
 // - Backs up to a local folder by default (<local data>/backups); when a NAS is mounted it is added as a second backup
 //   location (AGBK03 path-only integrity mode), and the materials catalog moves there.
 // - Supports LAN + Synology Reverse Proxy (--lan --proxy) with one-way scrypt login hash + one-time external recovery code.
+require('../src/server/launch-guard').checkNode();
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -80,7 +81,7 @@ Object.assign(process.env, {
   PORT: port
 });
 if (useHashAuth) process.env.LIVE_VIEW_AUTH_MODE = 'hash';
-for (const k of ['AGENT_CHAT_JOB', 'AGENT_CHAT_PORT', 'LIVE_VIEW_TOKEN', 'AGENTS_HANDOFF_SKIP', 'CLUSTER_ROLE', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY']) {
+for (const k of ['AGENT_CHAT_JOB', 'AGENT_CHAT_PORT', 'LIVE_VIEW_TOKEN', 'AGENTS_HANDOFF_SKIP', 'CLUSTER_ROLE']) { // API keys: live-view.js removes them (src/server/launch-guard.js)
   delete process.env[k];
 }
 

@@ -127,14 +127,18 @@ test('3. MCP exposes context_index in normal trial chats and search/get/pin/trac
     return JSON.parse(out.trim().split('\n')[0]).result.tools;
   };
 
-  // Normal trial chat (WORK_CONTEXT_INDEX=1, no WORK_CAP): 8 agentchat tools + context_index
+  // The base agentchat tools (their number is pinned by tests/token-opt); each case below adds exactly one tool.
+  const baseTools = await listTools({});
+  assert.ok(!baseTools.some(t => t.name === 'context_index' || t.name === 'work_version'));
+
+  // Normal trial chat (WORK_CONTEXT_INDEX=1, no WORK_CAP): base tools + context_index
   const normalTools = await listTools({ WORK_CONTEXT_INDEX: '1' });
   assert.ok(normalTools.some(t => t.name === 'context_index'));
-  assert.equal(normalTools.length, 9);
+  assert.equal(normalTools.length, baseTools.length + 1);
 
-  // Studio branch (WORK_CAP set): 8 agentchat tools + work_version (with context ops) = 9 tools
+  // Studio branch (WORK_CAP set): base tools + work_version (with context ops)
   const studioTools = await listTools({ WORK_CAP: 'cafebabe' });
-  assert.equal(studioTools.length, 9);
+  assert.equal(studioTools.length, baseTools.length + 1);
 
   // turn_context only where the server asks for it (a fresh session started with a pack)
   const withTurns = await listTools({ AGENT_CHAT_TURN_CONTEXT: '1' });

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Every turn of the window pushes on its own, so a newer push to the same branch cancels the run before it.
+# A run started by hand has its own group, so a push does not cancel it.
+concurrency:
+  group: ci-${{ github.event_name == 'workflow_dispatch' && 'manual' || 'auto' }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # No git identity is set on purpose: the tests that commit give their temporary repositories one,
+      # and the commit-credit code reads user.name, so a global value here could hide a missing one.
+      - id: install
+        run: npm ci
+
+      # Privacy check, page check, then the bilingual documentation check.
+      - run: npm run check
+
+      # Runs even when the check above failed, so one red step does not hide the other.
+      - run: npm test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+
+  # `npm run test:all` runs every suite one at a time: the window suites that start a server with fake CLIs on
+  # fixed ports, the Chrome page tests and the optional-tool suites. It is not run on every push: it takes about
+  # 7 minutes on a desktop PC, several window suites depend on timing (delays of a few hundred milliseconds), and
+  # one backup test has failed once on a transient Windows file lock. Start it by hand from the Actions tab
+  # ("Run workflow"), or run it locally before a release.
+  all:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:all

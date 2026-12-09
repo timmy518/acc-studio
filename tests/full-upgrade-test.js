@@ -64,7 +64,7 @@ test('1. native binaries (git, jj, dolt, gh, python) are detected and runnable',
   assert.match(caps.dolt.version, /dolt version/i);
 });
 
-test('2. agentchat-mcp keeps ALL 8 chat tools alongside work_version when WORK_CAP is set', async () => {
+test('2. agentchat-mcp keeps ALL 9 chat tools alongside work_version when WORK_CAP is set', async () => {
   const child = spawn(process.execPath, [path.join(root, 'hooks', 'agentchat-mcp.js')], {
     env: { ...process.env, AGENT_CHAT_PORT: '47899', AGENT_CHAT_JOB: 'j-test', WORK_CAP: 'deadbeef' },
     windowsHide: true,
@@ -77,10 +77,10 @@ test('2. agentchat-mcp keeps ALL 8 chat tools alongside work_version when WORK_C
   await once(child, 'close');
   const msg = JSON.parse(out.trim().split('\n')[0]);
   const names = msg.result.tools.map(t => t.name);
-  for (const required of ['list_conversations', 'conversation_status', 'read_conversation', 'send_to_conversation', 'leave_note', 'stop_conversation', 'delegate', 'delegate_status', 'work_version']) {
+  for (const required of ['list_conversations', 'conversation_status', 'read_conversation', 'send_to_conversation', 'leave_note', 'stop_conversation', 'delegate', 'delegate_status', 'reply', 'work_version']) {
     assert.ok(names.includes(required), 'missing MCP tool: ' + required);
   }
-  assert.equal(names.length, 9);
+  assert.equal(names.length, 10);
 });
 
 test('3. multi-project registry allows external projects + separated materials + incremental snapshot', () => makeStudioFixture(async ({ tmp, v }) => {

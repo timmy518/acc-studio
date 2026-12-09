@@ -7,7 +7,7 @@
 const http = require('http');
 const readline = require('readline');
 
-const PORT = Number(process.env.AGENT_CHAT_PORT || 47831);
+const PORT = Number(process.env.AGENT_CHAT_PORT || 47862); // inherited from the claude process the window starts; the default is for a hand run
 const JOB = process.env.AGENT_CHAT_JOB || '';
 
 function send(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }

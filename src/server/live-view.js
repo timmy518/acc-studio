@@ -10,10 +10,17 @@
 //   * Composer runs the real tools — Claude Code (`claude -p`) or Codex (`codex exec`) — under the user's
 //     own subscription logins and streams progress back. A Claude session this page did not create is
 //     continued as a fork (--fork-session) so a session open in the desktop app is never written to twice.
-// Usage: node live-view.js [port]      (default 47831, binds 127.0.0.1 only; POSTs need a same-origin header)
-// Env: AGENTS_HANDOFF_LOG (log path; default ./handoff/handoff.jsonl next to this script),
-//      LIVE_VIEW_HOST (bind address), CLAUDE_BIN / CODEX_BIN / AGY_BIN (executables), AGENTS_DEFAULT_CWD,
+// Usage: node src/server/live-view.js [port] [--lan] [--proxy]   (usually `npm start -- ...`, which runs bin/server.js)
+//   port: the first number argument, else PORT, else 47862. Binds 127.0.0.1 unless --lan (or LIVE_VIEW_HOST=0.0.0.0);
+//   --proxy (or LIVE_VIEW_PROXY=1) treats forwarded requests as other devices. POSTs need a same-origin header.
+//   Needs Node.js 24 or later (src/server/launch-guard.js). At start the API-key variables that make a CLI bill an API account
+//   instead of the subscription login are removed from the environment, unless AGENTCHAT_ALLOW_API_KEYS=1.
+// Env: AGENTS_HANDOFF_LOG (log path; default ./handoff/handoff.jsonl in the program folder), AGENTS_STATE_DIR,
+//      LIVE_VIEW_HOST (bind address), CLAUDE_BIN / CODEX_BIN / AGY_BIN (executables),
+//      AGENTS_DEFAULT_CWD (default working folder after the ⚙ setting; the user's home folder when neither is a folder),
 //      AGY_PRINT=1 (run Antigravity in print mode instead of over ACP: no approval cards, no conversation tools).
+//      The full list: docs/en/settings-env.md.
+require('./launch-guard').checkNode(); // before anything that loads node:sqlite
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -40,6 +47,7 @@ try {
     }
   }
 } catch {}
+require('./launch-guard').stripApiKeys(); // every launcher comes through here; the CLIs started later inherit what is left
 
 const backupModule = require('../backup/backup-automatic');
 const backupConfig = backupModule.captureBackupConfig();
@@ -77,7 +85,7 @@ try {
   if (!tcDb) { fs.mkdirSync(STATE_DIR, { recursive: true }); tcDb = new (require('node:sqlite').DatabaseSync)(path.join(STATE_DIR, 'turn-context.sqlite')); }
   turnCtx = new (require('../studio/ops/turn-context').TurnContext)({ db: tcDb, objects: require('../studio/core/studio-objects') });
 } catch (e) { console.error('턴 컨텍스트 저장소를 열지 못했습니다:', e.message); turnCtx = null; }
-// Project registry (src/projects/project-registry.js, docs/records-by-conversation.md ②): groups of folders, and the project of each
+// Project registry (src/projects/project-registry.js, docs/en/design/records-by-conversation.md ②): groups of folders, and the project of each
 // conversation. It shares the version store's database when there is one. If it cannot be opened, everything works as before.
 let registry = null;
 try {
@@ -123,7 +131,7 @@ const USAGE_FILE = path.join(STATE_DIR, 'usage.jsonl');          // one line per
 const LIMITS_FILE = path.join(STATE_DIR, 'usage-limits.json');   // the latest subscription-limit snapshot each tool reported
 const SNAP_FILE = path.join(STATE_DIR, 'snapshots.json');         // working-folder snapshots taken before turns (git trees + refs/agent-chat/*)
 const HOME = os.homedir();
-const DEFAULT_CWD = process.env.AGENTS_DEFAULT_CWD || path.join(HOME, 'Desktop', '클로드 프로젝트');
+const DEFAULT_CWD_ENV = (process.env.AGENTS_DEFAULT_CWD || '').trim(); // see defaultCwd(): ⚙ setting → this → the home folder
 const importHome = (versions && process.env.WORK_ISOLATE_IMPORTS === '1') ? path.join(STATE_DIR, 'isolated-imports') : HOME;
 const CLAUDE_PROJECTS = path.join(importHome, '.claude', 'projects');
 const CODEX_SESSIONS = path.join(importHome, '.codex', 'sessions');
@@ -221,12 +229,12 @@ function loginFailed(ip) { const now = Date.now(); const f = loginFails.get(ip);
 function rotateToken() { if (HASH_AUTH) throw Error('단방향 해시 모드에서는 비밀번호 변경 또는 set-password를 사용하세요'); TOKEN = crypto.randomBytes(12).toString('base64url'); try { fs.mkdirSync(TOKEN_DIR, { recursive: true }); fs.writeFileSync(TOKEN_FILE, TOKEN + '\r\n'); tokenMtime = fs.statSync(TOKEN_FILE).mtimeMs; writeTokenReadme(); } catch (e) { /* memory only */ } logins = {}; saveLogins(); return TOKEN; }
 function lanAddresses() { const out = []; for (const [name, list] of Object.entries(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push({ name, address: i.address }); return out; }
 const lpEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const lpH = (s, ...v) => lpEsc(T(s)).replace(/\{(\d+)\}/g, (m, i) => (i < v.length ? v[i] : m)); // translated text for HTML; values go in as they are
+const lpH = (s, ...v) => i18n.fill(lpEsc(T(s)), v); // translated text for HTML; values go in as they are
 const lpJs = s => JSON.stringify(T(s)); // translated text as a script string
 const loginPage = () => `<!doctype html><html lang="${i18n.current()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${lpH('ACC Studio · 비밀번호')}</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#15161a;color:#ecebe6;font:15px -apple-system,"Segoe UI","Malgun Gothic",sans-serif}.box{background:#1e2026;border:1px solid #2e3038;border-radius:14px;padding:22px 24px;width:min(92vw,380px)}h1{font-size:16px;margin:0 0 12px}input{width:100%;box-sizing:border-box;font:inherit;padding:9px 10px;border:1px solid #2e3038;border-radius:8px;background:#15161a;color:#ecebe6;margin-top:8px}button{margin-top:10px;width:100%;font:inherit;font-weight:700;padding:10px;border:0;border-radius:9px;background:#7ea2ff;color:#fff;cursor:pointer}button.sec{background:#2a2d36;color:#d6d5d0;font-weight:500}.lnk{display:inline-block;margin-top:12px;color:#9bb7ff;font-size:12px;cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;width:auto}p{color:#9a978f;font-size:12px;margin:10px 0 0;line-height:1.5}.err{color:#ff8a8a}.codebox{background:#12141a;border:1px solid #3c4660;border-radius:10px;padding:12px;margin-top:12px;text-align:center}.codebox code{display:block;font-size:16px;letter-spacing:1.2px;color:#ffd27e;margin:8px 0;user-select:all}</style></head>
 <body><div class="box"><h1>ACC Studio — Agent Chat & Code</h1>
-<form id="f"><input id="t" type="password" placeholder="${HASH_AUTH ? lpH('접속 비밀번호') : lpH('비밀번호 (MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt)')}" autocomplete="current-password" autofocus><button>${lpH('들어가기')}</button><p id="m" class="err"></p>${HASH_AUTH ? `<button type="button" class="lnk" id="showRec">${lpH('비밀번호를 잊으셨나요? 복구 코드로 재설정')}</button>` : ''}</form>
+<form id="f"><input id="t" type="password" placeholder="${HASH_AUTH ? lpH('접속 비밀번호') : lpH('비밀번호')}" autocomplete="current-password" autofocus>${HASH_AUTH ? '' : `<p>${lpH('비밀번호: MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt 첫 줄')}</p>`}<button>${lpH('들어가기')}</button><p id="m" class="err"></p>${HASH_AUTH ? `<button type="button" class="lnk" id="showRec">${lpH('비밀번호를 잊으셨나요? 복구 코드로 재설정')}</button>` : ''}</form>
 ${HASH_AUTH ? `<form id="rf" style="display:none"><p style="margin-top:0">${lpH('발급받아 둔 1회용 복구 코드로 새 비밀번호를 바로 설정할 수 있습니다.')}</p><input id="rc" type="text" placeholder="${lpH('복구 코드 (XXXX-XXXX-XXXX-XXXX)')}" autocomplete="off"><input id="np1" type="password" placeholder="${lpH('새 비밀번호 (6자 이상)')}" autocomplete="new-password"><input id="np2" type="password" placeholder="${lpH('새 비밀번호 확인')}" autocomplete="new-password"><button>${lpH('비밀번호 재설정')}</button><button type="button" class="sec" id="backLogin">${lpH('로그인으로 돌아가기')}</button><p id="rm" class="err"></p><p>${lpH('복구 코드도 분실했다면 Synology DSM Container Manager 터미널에서 {0}로 즉시 재설정할 수 있습니다.', '<code>node /app/nas-deploy/vault-cli.js set-password</code>')}</p></form><div id="recDone" style="display:none"><p style="color:#8ee5a1;font-weight:700;margin-top:0">${lpH('✅ 비밀번호가 재설정되었고 로그인되었습니다.')}</p><div class="codebox"><div style="font-size:12px;color:#b8c1d9">${lpH('새 1회용 비상 복구 코드 (지금 한 번만 표시됩니다)')}</div><code id="newCode"></code><button type="button" class="sec" id="copyCode">${lpH('복구 코드 복사')}</button></div><button type="button" id="goHome">${lpH('대화창으로 들어가기')}</button></div>` : ''}
 </div>
 <script>const f=document.getElementById('f'),rf=document.getElementById('rf'),rd=document.getElementById('recDone');
@@ -1262,7 +1270,18 @@ try {
 
 // ---------- window defaults: what "기본" means in the pickers for each tool, and the composer's starting choices. Stored with the other settings, so every device shares them. ----------
 function defaultsOf() { const d = sessions.settings.defaults; return d && typeof d === 'object' ? d : {}; }
-function defaultCwd() { const c = defaultsOf().cwd; try { if (c && fs.statSync(c).isDirectory()) return c; } catch (e) { /* gone: fall back */ } return DEFAULT_CWD; }
+// The default working folder: ⚙ 「창을 처음 열었을 때 → 작업 폴더」 (settings.defaults.cwd) → AGENTS_DEFAULT_CWD → the user's home folder.
+// One that is not a folder (any more) is skipped for the next, so a fresh install's first message is never refused for its folder;
+// each skipped value is reported once on the console.
+const cwdSkipped = new Set();
+function defaultCwd() {
+  for (const [from, c] of [['⚙ settings.defaults.cwd', defaultsOf().cwd], ['AGENTS_DEFAULT_CWD', DEFAULT_CWD_ENV]]) {
+    if (!c) continue;
+    try { if (fs.statSync(c).isDirectory()) return c; } catch (e) { /* gone: try the next */ }
+    if (!cwdSkipped.has(from + '\0' + c)) { cwdSkipped.add(from + '\0' + c); console.log(`기본 작업 폴더를 건너뜁니다(폴더가 없음): ${from} = ${c}`); }
+  }
+  return HOME;
+}
 // the window's commit settings for auto-push (studio/vcs/studio-catalog.js runAutoPush reads versions.commitCredit)
 if (versions) versions.commitCredit = () => sessions.settings.commit || {};
 // ---------- the settings routes' work, shared with the models' settings tool (agent-settings.js) ----------
@@ -1502,7 +1521,7 @@ async function startJob(job) {
     if(job.fileJournal)fileJournal.gap(job.fileJournal,'','원격 워커 디스크의 개별 쓰기는 확인할 수 없음');
     const eligible = cluster.onlineWorkers().filter(w => w.agents.includes(job.agent));
     if (!eligible.length) {
-      return finishJob(job, { ok: false, error: T`현재 '${job.agent}' 모델을 실행할 온라인 PC 워커가 연결되어 있지 않습니다. PC에서 워커(node start-worker.js)를 실행하면 NAS와 자동 연결됩니다.` });
+      return finishJob(job, { ok: false, error: T`현재 '${job.agent}' 모델을 실행할 온라인 PC 워커가 연결되어 있지 않습니다. PC에서 워커(npm run worker 또는 node bin/worker.js)를 실행하면 NAS와 자동 연결됩니다.` });
     }
     try {
       // Assign persistent sessionId so NAS handoff.jsonl, sidebar conversations, and follow-up turns work seamlessly
@@ -1864,7 +1883,7 @@ function markBranchSession(job) { // a branch turn's session (work_branch run) i
   if (m[job.sessionId]) return;
   m[job.sessionId] = job.branchOf; saveSessions();
 }
-// ---------- projects (docs/records-by-conversation.md ②): the project of a turn, the env the CLIs and hooks read, the hooks' map ----------
+// ---------- projects (docs/en/design/records-by-conversation.md ②): the project of a turn, the env the CLIs and hooks read, the hooks' map ----------
 // Every model process learns its conversation and project: the hooks file their records under them (AGENT_CHAT_CONV is '' for a
 // brand-new conversation whose session does not exist yet; the hooks then look the session up in the map).
 // AGENT_CHAT_AGENT / AGENT_CHAT_MODEL / AGENT_CHAT_COMMIT_*: who works in this turn and the window's commit settings, read by the commit-msg hook (scripts/install-git-hooks.js) that credits the owner and the turn's model on a commit made by hand
@@ -3613,7 +3632,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/backup' && req.method === 'GET') { // NAS automatic backup and vault settings, moved out of the closed studio page; the APIs it calls answer this PC only
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
-    return res.end(fs.readFileSync(path.join(WEB_DIR, 'backup.html')));
+    return res.end(fs.readFileSync(path.join(WEB_DIR, 'backup.html'), 'utf8').replace('</head>', `<meta name="acc-port" content="${PORT}">\n</head>`)); // the page names this server's own port
   }
   if (url.pathname.startsWith('/api/cluster/')) {
     if(!workRemoteOk())return json(res,403,{error:T('접근 권한이 없습니다')});
@@ -4672,7 +4691,7 @@ const server = http.createServer(async (req, res) => {
     const r = setInstructions(b);
     return json(res, r.error ? 400 : 200, r);
   }
-  // ---- projects (docs/records-by-conversation.md ②): groups of folders, the project of each conversation, a new folder for a project ----
+  // ---- projects (docs/en/design/records-by-conversation.md ②): groups of folders, the project of each conversation, a new folder for a project ----
   if (url.pathname === '/api/projects' || url.pathname === '/api/conv-project' || url.pathname === '/api/project-folder') {
     if (!registry) return json(res, 503, { error: T('프로젝트 등록부를 쓸 수 없습니다') });
     if (req.method === 'GET' && url.pathname === '/api/projects') {
@@ -4828,7 +4847,7 @@ const PAGE = require('./chat-page').loadChatPage(WEB_DIR);
 
 server.listening || whenPortFree(() => server.listen(PORT, HOSTNAME, () => {
   console.log(`ACC Studio: http://${HOSTNAME === '0.0.0.0' ? 'localhost' : HOSTNAME}:${PORT}  (기록: ${LOG})`);
-  console.log(`claude: ${CLAUDE_BIN}\ncodex: ${CODEX_BIN}\nantigravity: ${AGY_BIN} (${AGY_PRINT ? 'print 모드: 승인 카드 없음' : 'ACP'})\n기본 폴더: ${DEFAULT_CWD}`);
+  console.log(`claude: ${CLAUDE_BIN}\ncodex: ${CODEX_BIN}\nantigravity: ${AGY_BIN} (${AGY_PRINT ? 'print 모드: 승인 카드 없음' : 'ACP'})\n기본 폴더: ${defaultCwd()}`);
   if (LAN) {
     console.log('다른 기기에서 열기(같은 네트워크): ' + (lanAddresses().map(a => `http://${a.address}:${PORT}`).join('  ') || '(네트워크 주소 없음)'));
     console.log(`비밀번호: ${TOKEN_FILE} 파일의 한 줄 (다른 기기에서 처음 열 때 한 번 입력)`);

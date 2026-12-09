@@ -3,25 +3,27 @@
 node_modules/
 lab-data/
 nas-data/
-nas-deploy/data/
-nas-deploy/backups/
-nas-deploy/.env
+# what the NAS container writes next to the compose file (./data, ./backups): DB, sign-in hash, vault, backups
+deploy/data/
+deploy/backups/
+deploy/.env
 handoff/
 tests/
 접속용 비밀번호/
 agentchat-secrets/
-secrets.enc.json
-backup-settings.json
-*.log
-*.sqlite
-*.sqlite-wal
-*.sqlite-shm
-*.db
-*.agbackup
-*.key
-*.pem
-.env
-.env.*
+# secrets and data files in any folder, not only at the top (a bare *.sqlite matches the top folder only)
+**/secrets.enc.json
+**/backup-settings.json
+**/*.log
+**/*.sqlite
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.db
+**/*.agbackup
+**/*.key
+**/*.pem
+**/.env
+**/.env.*
 README.md
 *.cmd
 *.bak*

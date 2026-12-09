@@ -14,6 +14,11 @@ async function api(url, body) {
   return data;
 }
 
+// The public-push check names what it found in English ('forbidden word "x" @ file'); the record keeps that text and the page
+// shows the kind in its own language.
+const PUSH_KINDS = { 'forbidden word': T('금지어'), 'email': T('이메일 주소'), 'user folder path': T('사용자 폴더 경로'), 'public IP': T('공인 IP'), 'IPv6 address': T('IPv6 주소'), 'DDNS host': T('DDNS 호스트') };
+const pushKinds = s => String(s || '').replace(/(^|— |; )(forbidden word|email|user folder path|public IP|IPv6 address|DDNS host)(?= ")/g, (m, lead, kind) => lead + PUSH_KINDS[kind]);
+
 function el(tag, text) {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;
@@ -134,7 +139,7 @@ async function loadAll() {
         const last = ((ap && ap.recent) || []).find(r => r.project_id === p.project_id);
         if (last) {
           const when = new Date(last.at).toLocaleString(I18N.locale);
-          row.append(el('div', !last.ok ? T('마지막 자동 푸시: 실패 · {0} · {1}', when, last.error || '') : last.pushed ? T('마지막 자동 푸시: 성공 · {0}', when) : T('마지막 자동 푸시: 보낼 것 없음 · {0}', when)));
+          row.append(el('div', !last.ok ? T('마지막 자동 푸시: 실패 · {0} · {1}', when, pushKinds(last.error)) : last.pushed ? T('마지막 자동 푸시: 성공 · {0}', when) : T('마지막 자동 푸시: 보낼 것 없음 · {0}', when)));
         }
         row.append(rm);
         pl.append(row);

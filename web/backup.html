@@ -60,7 +60,9 @@
 const $ = k => document.getElementById(k);
 const show = v => { $('healthResult').textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2); };
 const msg = (v, failed) => { $('status').textContent = v; $('status').className = failed ? 'error' : ''; };
-const ONLY_HERE = T('이 설정은 이 PC에서 연 창(http://localhost:47831)에서만 보고 바꿀 수 있습니다. 지금 창은 외부 주소나 다른 기기로 열려 있습니다.');
+// the address of a window on this PC: the server's own port (behind a reverse proxy the page's own port is the proxy's)
+const SERVER_PORT = (document.querySelector('meta[name="acc-port"]') || {}).content || location.port;
+const ONLY_HERE = T('이 설정은 이 PC에서 연 창({0})에서만 보고 바꿀 수 있습니다. 지금 창은 외부 주소나 다른 기기로 열려 있습니다.', 'http://localhost' + (SERVER_PORT ? ':' + SERVER_PORT : ''));
 async function api(url, opts) {
   const r = await fetch(url, { cache: 'no-store', ...opts });
   let j = {}; try { j = await r.json(); } catch (e) { /* not json */ }

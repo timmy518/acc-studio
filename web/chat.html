@@ -175,7 +175,7 @@ const $=s=>document.querySelector(s);
 const NAME={claude:'Claude',codex:'Codex',antigravity:'Antigravity'};
 function reviewTargetOf(a){return a==='claude'?'codex':'claude'}
 const state={entries:[],lastTs:'',projects:new Set(),hosts:new Set(),atBottom:true,unseen:0,lastOk:0,agent:'claude',meta:null,jobs:{},convs:[],sel:null};
-// ---- projects (docs/records-by-conversation.md ②): groups of folders and the project of each conversation (/api/projects) ----
+// ---- projects (docs/en/design/records-by-conversation.md ②): groups of folders and the project of each conversation (/api/projects) ----
 const projState={data:null,at:0,newProj:'',focus:null,loading:null};
 const PROJ_ROLE={main:T('주 폴더'),dev:T('개발판'),public:T('공개판'),deploy:T('배포본'),variant:T('변형'),prototype:T('시안'),docs:T('문서'),module:T('모듈')};
 function projPost(p,b){return fetch(p,{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({error:T('요청 실패')}))}
@@ -201,7 +201,7 @@ async function openProjects(focus){
   else h+=T('<div class="hint">대화를 고른 뒤 대화 메뉴 ▾ → 프로젝트로 열면 그 대화의 프로젝트를 여기서 정합니다.</div>');
   for(const c of d.collisions||[])h+=T('<div class="hint">⚠ Claude 메모리 폴더가 겹칩니다: {0}. 이 폴더들은 같은 메모리 폴더({1})를 씁니다. 한쪽 폴더 이름에 영문이나 숫자를 넣으면 나뉩니다.</div>', (c.folders||[]).map(f=>esc(f.path)+' ('+esc(projNameOf(f.group))+')').join(' · '), esc(c.dir));
   h+=T('<h3>프로젝트 {0}개</h3>{1}<div class="row act"><button class="sm" id="projNewBtn">새 프로젝트</button></div>', groups.length, (groups.map(g=>'<div class="item"><div class="it"><b>'+esc(g.name)+'</b><span class="is">'+esc(g.id)+(g.parent?T(' · 상위: {0}', esc(projNameOf(g.parent))):'')+T('{0} · 대화 {1}개</span>', (g.virtual?T(' · 등록 폴더'):''), (g.convCount||0))
-    +'<span class="ia"><button class="sm" data-pj="rename" data-id="'+T('{0}">이름</button><button class="sm" data-pj="parent" data-id="{1}">상위</button><button class="sm" data-pj="add" data-id="{2}">폴더 추가</button>{3}', esc(g.id), esc(g.id), esc(g.id), (g.virtual?'':'<button class="sm" data-pj="del" data-id="'+T('{0}">삭제</button>', esc(g.id))))+'</span></div>'
+    +'<span class="ia"><button class="sm" data-pj="rename" data-id="'+T('{0}">이름{#이름 바꾸기}</button><button class="sm" data-pj="parent" data-id="{1}">상위</button><button class="sm" data-pj="add" data-id="{2}">폴더 추가</button>{3}', esc(g.id), esc(g.id), esc(g.id), (g.virtual?'':'<button class="sm" data-pj="del" data-id="'+T('{0}">삭제</button>', esc(g.id))))+'</span></div>'
     +(g.paths||[]).map(p=>'<div class="is" style="overflow-wrap:anywhere">📁 '+esc(p.path)+' · '+esc(PROJ_ROLE[p.role]||p.role)+(p.registered_project?T(' · 버전 추적'):'')+(g.virtual?'':' <button class="link" data-pjrm="'+T('{0}">빼기</button>', esc(p.path)))+'</div>').join('')
     +'<div data-pjform="'+esc(g.id)+'"></div></div>').join('')||T('<div class="hint">프로젝트가 없습니다.</div>')));
   box.innerHTML=h;
@@ -1266,7 +1266,7 @@ $('#snapBtn').onclick=()=>{if($('#snapPanel').style.display!=='none')$('#snapPan
 // ---- schedules: run a prompt at set times (Korean time) and a daily digest of the shared log ----
 const DAYS=[T('일'),T('월'),T('화'),T('수'),T('목'),T('금'),T('토')];
 function schedPost(b){return fetch('/api/schedule',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(b)}).then(r=>r.json())}
-function fmtDays(d){return !d||!d.length?T('매일'):d.map(x=>DAYS[x]).join('')}
+function fmtDays(d){return !d||!d.length?T('매일'):d.map(x=>DAYS[x]).join(I18N.lang==='ko'?'':' ')} // 월화수 / Mon Tue Wed
 async function openSched(){
   const box=$('#schedPanel');box.style.display='block';
   let j;try{const r=await fetch('/api/schedules');j=await r.json()}catch(e){box.innerHTML=PANEL_FAIL;return}
@@ -1425,6 +1425,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){notify.ba
 $('#notify').addEventListener('change',()=>setNotify($('#notify').checked,true));
 setNotify(lsGet('agentchat.notify')==='1',false);
 // ---- approval cards ----
+// The cards the server raises itself carry Korean tool names ('설정 변경', '분기 합치기', '맥락 기록 변경', '작업 버전 · <op>') that it
+// compares and stores as they are; only the label on the card is translated (scripts/i18n/extra-keys.txt lists them).
+function apTool(t){const s=String(t||'');return s.startsWith('작업 버전 · ')?T('작업 버전 · {0}', s.slice(8)):T(s)}
 function approvalCard(a){
   if(document.getElementById('ap-'+a.id))return;
   const div=document.createElement('div');div.id='ap-'+a.id;div.className='card approval';
@@ -1433,7 +1436,7 @@ function approvalCard(a){
   const lead=a.kind==='question'?T('{0}가 묻습니다.', who):a.kind==='elicitation'?T('{0}가 다음 허락을 요청합니다.', who):a.kind==='fileChange'?T('{0}가 다음 파일 변경의 승인을 요청합니다.', who):a.kind==='permissions'?T('{0}가 추가 권한을 요청합니다.', who):a.kind==='command'?T('{0}가 샌드박스 밖 실행의 승인을 요청합니다.', who):T('{0}가 다음을 실행하려고 합니다.', who);
   const remote=!!(state.meta&&state.meta.local===false); // "always" is given from this PC's own window only (the server refuses it from elsewhere)
   const btns=a.choices&&a.choices.length?a.choices.filter(c=>!(remote&&c.key==='always')).map(c=>'<button class="ap'+(c.style==='allow'?' allow':c.style==='deny'?' deny':'')+'" data-k="'+esc(c.key)+'">'+esc(c.label)+'</button>').join(''):T('<button class="ap allow" data-d="allow">허용</button><button class="ap" data-d="remember">이 작업에서 같은 도구 계속 허용</button><button class="ap deny" data-d="deny">거부</button>');
-  div.innerHTML=T('<div class="meta"><span class="who" style="color:#d9a21b">⚠ 승인 요청 · {0}', who)+'</span><span>'+kst(a.created)+'</span><span>'+(a.choices?T('요청'):T('도구'))+' <b>'+esc(a.tool)+'</b></span></div>'
+  div.innerHTML=T('<div class="meta"><span class="who" style="color:#d9a21b">⚠ 승인 요청 · {0}', who)+'</span><span>'+kst(a.created)+'</span><span>'+(a.choices?T('요청'):T('도구'))+' <b>'+esc(apTool(a.tool))+'</b></span></div>'
     +'<div>'+lead+'</div><div class="ap-cmd">'+esc(a.summary||T('(내용 없음)'))+'</div>'
     +(full.length>2&&full!==JSON.stringify({})?T('<details><summary style="cursor:pointer;color:var(--muted);font-size:12px">전체 입력 보기</summary><pre style="font-size:12px;max-height:50vh;overflow:auto">{0}', esc(full.length>30000?T('{0}\n… (이하 {1}자 생략)', full.slice(0,30000), (full.length-30000)):full))+'</pre></details>':'')
     +'<div class="ap-btns">'+btns+'</div>';
@@ -1557,7 +1560,7 @@ document.addEventListener('click',ev=>{
   const c=ev.target.closest('button[data-copy]');if(c){const cd=c.closest('.card');copyText(cd&&cd._raw).then(ok=>toast(ok?T('내용을 복사했습니다'):T('복사하지 못했습니다'),ok?'':'err'));return}
 });
 // the conversation list: under 고정 (pinned) first, then by the day of the last turn
-function convGroup(c){if(c.pinned)return T('고정');const day=t=>dateText(dayKeyFormat,t),now=Date.now(),ts=new Date(c.last_ts||0).getTime(),d=day(ts);
+function convGroup(c){if(c.pinned)return T('고정{#묶음}');const day=t=>dateText(dayKeyFormat,t),now=Date.now(),ts=new Date(c.last_ts||0).getTime(),d=day(ts);
   if(d===day(now))return T('오늘');if(d===day(now-864e5))return T('어제');return now-ts<7*864e5?T('지난 7일'):now-ts<30*864e5?T('지난 30일'):T('그 이전')}
 // A new conversation starts on an empty screen, as elsewhere: the records of other conversations stay out of it, and once the first
 // request has a session its conversation opens by itself.

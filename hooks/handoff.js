@@ -47,7 +47,7 @@ const KEYWORDS = /(gpt|codex|코덱스|claude|클로드|anti[-\s]?gravity|[안�
 // When the prompt names an agent, that agent's records are the ones shown (the budget holds only a few, and there are two other agents).
 const NAMED = { claude: /claude|클로드/i, codex: /gpt|codex|코덱스/i, antigravity: /anti[-\s]?gravity|[안앤]티\s*그[래레라][비피]티|(^|[^a-z])agy([^a-z]|$)|gemini|제미나이|제미니/i };
 const INTERNAL_DIR = /[\\/]OpenAI[\\/]Codex[\\/]/i; // the Codex app's own install folder
-// Project scope (2026-12-08, docs/records-by-conversation.md ④). A failed load keeps the old selection.
+// Project scope (2026-12-08, docs/en/design/records-by-conversation.md ④). A failed load keeps the old selection.
 let projectScope = null;
 try { projectScope = require('./handoff-project'); } catch (e) { /* old selection */ }
 

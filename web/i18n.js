@@ -5,6 +5,10 @@
      T('저장')                    -> 'Save'
      T('프로젝트 {0}개', n)        -> 'Projects ({0})' with {0} filled in
      T`세션 ${id}`                -> key '세션 {0}'
+   A translation picks the word for a count with {n|one|other}: '{0} {0|file|files}' gives '1 file' and '2 files'
+   (one when value n is 1, otherwise other; the plain {n} still shows the number).
+   A key may carry a note {#...} that tells two uses of the same Korean apart; it is never shown:
+   T('고정') is the Pin button, T('고정{#묶음}') the Pinned group of the conversation list, both '고정' in Korean.
    A key with no translation shows the Korean, so a missing entry never breaks a page.
    The static text of the HTML (text nodes, title, placeholder, aria-label ...) is translated while the page is
    parsed, by the same keys with whitespace collapsed. Text that comes later is translated where the code calls T.
@@ -17,21 +21,25 @@
   I.locale = I.lang === 'en' ? 'en-US' : 'ko-KR';
 
   function fill(s, vals) {
-    return vals.length ? s.replace(/\{(\d+)\}/g, function (m, i) { return i < vals.length ? String(vals[i]) : m; }) : s;
+    if (!vals.length) return s;
+    return s.replace(/\{(\d+)\|([^|{}]*)\|([^|{}]*)\}/g, function (m, i, one, other) { return i < vals.length ? (Number(String(vals[i]).replace(/,/g, '')) === 1 ? one : other) : m; })
+      .replace(/\{(\d+)\}/g, function (m, i) { return i < vals.length ? String(vals[i]) : m; });
   }
+  function bare(s) { return s.indexOf('{#') < 0 ? s : s.replace(/\{#[^{}]*\}/g, ''); }
   function T(first) {
     var vals = Array.prototype.slice.call(arguments, 1);
     if (first == null) return first;
     if (Array.isArray(first) && first.raw) { // tagged template
-      var key = first[0], out = first[0];
-      for (var i = 0; i < vals.length; i++) { key += '{' + i + '}' + first[i + 1]; out += String(vals[i]) + first[i + 1]; }
+      var key = first[0], out = bare(first[0]);
+      for (var i = 0; i < vals.length; i++) { key += '{' + i + '}' + first[i + 1]; out += String(vals[i]) + bare(first[i + 1]); }
       var t = I.dict && I.dict[key];
       return t != null ? fill(t, vals) : out;
     }
     var s = String(first), tr = I.dict && I.dict[s];
-    return fill(tr != null ? tr : s, vals);
+    return fill(tr != null ? tr : bare(s), vals);
   }
   window.T = I.T = T;
+  I.fill = fill; I.bare = bare;
 
   try { document.documentElement.lang = I.lang; } catch (e) { /* no document yet */ }
   if (!I.dict) return;

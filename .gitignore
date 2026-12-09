@@ -46,6 +46,9 @@ README.local.md
 *.private.*
 *-local.json
 
+# Registered-project link file written by auto-push (the registry in the state DB is what counts; it names the GitHub repo)
+.agentchat-project.json
+
 # Dependencies & OS noise
 node_modules/
 .DS_Store

@@ -2,7 +2,9 @@
 // The English UI option, token-free.
 // Part 1, static: every Korean text of the pages goes through T (scripts/i18n/scan.js finds nothing left unwrapped), every key has an
 // English entry with the same {0} placeholders and no Korean left (except the names in scripts/i18n/en-overrides.json), and every
-// key the server modules pass to T has an English entry in src/i18n/en.json or web/i18n/en.json.
+// key the server modules pass to T has an English entry in src/i18n/en.json or web/i18n/en.json. A count-dependent word
+// {n|one|other} names a value the key has, and both T runtimes (web/i18n.js, src/server/i18n.js) pick it by the count and drop a
+// key's note {#...}.
 // Part 2, live: a live-view.js on port 47873 with fake CLIs (tests/shared-conversation/instance.js), AGENTCHAT_LANG=ko and the
 // proxy mode: /i18n.js starts in Korean with no dictionary; POST /api/setting {lang:'en'} switches /i18n.js, /api/meta and the page
 // build; the sign-in page seen from "another device" (a forwarded request) is English; {lang:''} and an unknown value go back to
@@ -62,6 +64,32 @@ const missingServer = [];
 let serverKeyCount = 0;
 for (const rel of serverFiles) { const f = path.join(ROOT, rel); if (!fs.existsSync(f)) continue; for (const k of tKeys(f)) { serverKeyCount++; if (HANGUL.test(k) && serverDict[k] == null && pageDict[k] == null) missingServer.push(`${rel}: ${JSON.stringify(k).slice(0, 60)}`); } }
 check(`every key the server passes to T has an English entry (${serverKeyCount} calls)`, !missingServer.length, `${missingServer.length} missing, e.g. ${missingServer.slice(0, 3).join(' | ')}`);
+
+// count-dependent words and notes
+const PLURAL = /\{(\d+)\|([^|{}]*)\|([^|{}]*)\}/g;
+for (const [name, dict] of [['page', pageDict], ['server', serverDict]]) {
+  const bad = Object.entries(dict).filter(([k, v]) => [...String(v).matchAll(PLURAL)].some(m => !holes(k).split(',').includes('{' + m[1] + '}')) || /\{\d+\|/.test(String(v).replace(PLURAL, '')));
+  check(`${name} dictionary: every {n|one|other} names a value of its key and is well formed`, !bad.length, bad.slice(0, 3).map(([k, v]) => JSON.stringify(v).slice(0, 60)).join(' | '));
+  const notes = Object.entries(dict).filter(([, v]) => /\{#/.test(v));
+  check(`${name} dictionary: no note {#...} left in the English`, !notes.length, notes.slice(0, 3).map(([k]) => JSON.stringify(k).slice(0, 60)).join(' | '));
+}
+{
+  const vm = require('vm');
+  const runtime = (lang, dict) => {
+    const win = { __I18N_BOOT: { lang, dict } };
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'web', 'i18n.js'), 'utf8'), { window: win, document: { documentElement: {}, addEventListener() {} }, MutationObserver: class { observe() {} } });
+    return win.T;
+  };
+  const d = { '파일 {0}개': '{0} {0|file|files}', '고정{#묶음}': 'Pinned', '고정': 'Pin', '총 {0}턴 · {1}': '{0} {0|turn|turns} · {1}' };
+  const en = runtime('en', d), ko = runtime('ko', null);
+  const got = [en('파일 {0}개', 1), en('파일 {0}개', 2), en('파일 {0}개', 0), en('파일 {0}개', '1,000'), en('고정{#묶음}'), en('고정'), en('총 {0}턴 · {1}', 1, 'x'), ko('고정{#묶음}'), ko('파일 {0}개', 1), en`파일 ${1}개`, ko`고정{#묶음} ${2}`];
+  const want = ['1 file', '2 files', '0 files', '1,000 files', 'Pinned', 'Pin', '1 turn · x', '고정', '파일 1개', '1 file', '고정 2'];
+  check('the page T picks the word for a count and drops a note', JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
+  const si = require(path.join(ROOT, 'src', 'server', 'i18n.js'));
+  const sgot = [si.fill('{0} {0|file|files}', [1]), si.fill('{0} {0|file|files}', [3]), si.bare('고정{#묶음}'), si.Tin('ko', '고정{#묶음}'), si.Tin('en', '바뀌는 파일 {0}개: {1}', 1, 'a.js')];
+  const swant = ['1 file', '3 files', '고정', '고정', '1 file changes: a.js'];
+  check('the server T picks the word for a count and drops a note', JSON.stringify(sgot) === JSON.stringify(swant), JSON.stringify(sgot));
+}
 
 // ---------- part 2: the running server ----------
 const call = (method, pth, body, headers = {}) => new Promise(resolve => {

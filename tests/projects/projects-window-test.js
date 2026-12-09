@@ -1,5 +1,5 @@
 'use strict';
-// Token-free test of projects in a running window (docs/records-by-conversation.md ②): live-view.js as a second instance on port
+// Token-free test of projects in a running window (docs/en/design/records-by-conversation.md ②): live-view.js as a second instance on port
 // 47865 with the fake CLIs of tests/shared-conversation. Covers the project routes (/api/projects, /api/conv-project,
 // /api/project-folder), the project chosen for a new conversation, the env every model process gets (AGENT_CHAT_CONV,
 // AGENT_CHAT_PROJECT, AGENTS_PROJECT_MAP), the hooks' map (state/project-map.json) and turn_context's scope=project and op=refs.

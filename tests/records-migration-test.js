@@ -1,5 +1,5 @@
 'use strict';
-// Token-free tests of step ⑤ of docs/records-by-conversation.md (src/projects/records-migration.js): conversation assignments
+// Token-free tests of step ⑤ of docs/en/design/records-by-conversation.md (src/projects/records-migration.js): conversation assignments
 // (user list, existing assignment kept, majority of changed files), the project column and links of older turns, the check of
 // auto-push commits against the turns that really changed each file, the report, idempotency and a failed run left unapplied.
 const { test } = require('node:test');

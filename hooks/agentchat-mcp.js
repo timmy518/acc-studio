@@ -7,7 +7,7 @@
 const http = require('http');
 const readline = require('readline');
 
-const PORT = Number(process.env.AGENT_CHAT_PORT || 47831);
+const PORT = Number(process.env.AGENT_CHAT_PORT || 47862); // the window always passes its port; this default is for a hand-run helper
 const JOB = process.env.AGENT_CHAT_JOB || '';
 // A host CLI that gives up on a tool call early (Antigravity: 3 minutes) sets this, in seconds: a wait then comes back
 // in time with "still running" (delegate_status / conversation_status tell the rest) instead of being cut off.

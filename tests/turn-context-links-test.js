@@ -1,5 +1,5 @@
 'use strict';
-// Token-free tests of step ③ of docs/records-by-conversation.md in the per-turn context store (src/studio/ops/turn-context.js):
+// Token-free tests of step ③ of docs/en/design/records-by-conversation.md in the per-turn context store (src/studio/ops/turn-context.js):
 // the project column, links between conversations through the files they read and changed (with the exclusion list), the
 // project scope over a parent/child family, conversation labels on lines, op refs, the pack's last section and the backfill
 // helpers the records migration uses.

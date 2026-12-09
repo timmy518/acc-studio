@@ -1,5 +1,5 @@
 'use strict';
-// NAS Main Coordinator & Versioned Agent Studio Launcher (Docker / Native Node 22.5+).
+// NAS Main Coordinator & Versioned Agent Studio Launcher (Docker / Native Node 24+; src/server/launch-guard.js refuses older versions).
 // - Operational secrets (`cluster.token`, `backup.passphrase`, `nas.password`) live ONLY in AES-256-GCM Secret Vault.
 // - Web login password & one-time recovery code live ONLY as irreversible salted scrypt hashes in `login-auth.json`.
 // - Plaintext secrets are NEVER written to disk or printed to logs.

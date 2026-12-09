@@ -7,7 +7,9 @@
        every phrase (id TAB phrase; newlines written \n), in the order of first use, plus a count of keys
    node scripts/i18n/phrases.js build <keys.json> <phrases.tsv> <translations.tsv...> --out web/i18n/en.json [--overrides file.json]
        turns phrase translations (id TAB English) into the page dictionary { key: English } and reports
-       phrases left untranslated, placeholder mismatches and any Korean left in a result */
+       phrases left untranslated, placeholder mismatches and any Korean left in a result
+   A translation may pick the word for a count with {n|one|other} ('{0} {0|file|files}', see web/i18n.js); it keeps the plain {n}
+   as well, so the placeholder check still matches. A phrase with a note ('고정{#묶음}') is a phrase of its own. */
 const fs = require('node:fs');
 
 const HANGUL = /[ㄱ-ㆎ가-힣]/;

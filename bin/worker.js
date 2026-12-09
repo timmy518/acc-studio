@@ -4,9 +4,12 @@
 // - Mirrors NAS vault token into local PC encrypted vault so Windows auto-start survives SMB mount delays.
 // - Auto-reconnects seamlessly whenever NAS container restarts or network briefly drops.
 // - Runs Claude/Codex/Antigravity & compute tasks in ephemeral temp folders deleted right after each job.
-// Usage:
-//   First-time setup: node start-worker.js --coordinator http://<NAS-IP>:47862 --vault-state <stateDir> --master-key <keyFile>
-//   Subsequent runs:  node start-worker.js [--max-jobs 0] [--replace]
+// Usage (from the program folder; `npm run worker -- <options>` is the same as `node bin/worker.js <options>`):
+//   First-time setup: npm run worker -- --coordinator http://<NAS-IP>:47862 --vault-state <stateDir> --master-key <keyFile>
+//                     (or --token <CLUSTER_TOKEN> instead of --vault-state/--master-key)
+//   Subsequent runs:  npm run worker   [-- --max-jobs 0 --replace]
+require('../src/server/launch-guard').checkNode();
+require('../src/server/launch-guard').stripApiKeys(); // the worker starts the CLIs too; AGENTCHAT_ALLOW_API_KEYS=1 keeps the keys
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -76,7 +79,7 @@ function loadOrSaveConfig(args) {
   }
 
   if (!coordinator) {
-    throw Error('NAS 코디네이터 주소가 필요합니다. 최초 1회: node start-worker.js --coordinator http://<NAS-IP>:47862 --vault-state <경로> --master-key <키>');
+    throw Error('NAS 코디네이터 주소가 필요합니다. 최초 1회: npm run worker -- --coordinator http://<NAS-IP>:47862 --vault-state <경로> --master-key <키> (또는 node bin/worker.js …)');
   }
   if (!token) {
     throw Error('클러스터 토큰이 암호 금고에 없습니다. 최초 1회 --token 또는 --vault-state/--master-key를 지정하세요.');

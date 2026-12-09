@@ -1,4 +1,4 @@
-# Korean text the pages show that is not in their source: titles put in by src/server/chat-page.js and run status values the server sends (shown through T)
+# Korean text the pages show that is not in their source: titles put in by src/server/chat-page.js, run status values and approval-card tool names the server sends (shown through T)
 ACC Studio · 작업 버전 시험판
 ACC Studio · 시험판
 실행 중
@@ -10,3 +10,6 @@ ACC Studio · 시험판
 claude /usage (모델 호출 없음)
 Codex 세션 파일
 agy /usage (남은 비율을 사용률로 환산)
+설정 변경
+분기 합치기
+맥락 기록 변경

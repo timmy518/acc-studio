@@ -4,6 +4,8 @@
      T('저장했습니다')                -> 'Saved' when the language is English
      T('파일 {0}개를 지웠습니다', n)  -> 'Deleted {0} files' with {0} filled in
      T`세션 ${id} 없음`               -> key '세션 {0} 없음'
+   As on the pages, a translation picks the word for a count with {n|one|other} ('{0} {0|file|files}') and a key may
+   carry a note {#...} that is never shown ('고정{#묶음}' is shown as '고정' in Korean).
    A key with no translation is returned as written, so nothing breaks while a translation is missing.
    Text for the models (prompts, tool descriptions, tool results) and console logs stay as they are.
 
@@ -38,7 +40,10 @@ function dict(l) {
   }
   return dicts.get(l);
 }
-const fill = (s, vals) => vals.length ? s.replace(/\{(\d+)\}/g, (m, i) => (i < vals.length ? String(vals[i]) : m)) : s;
+const fill = (s, vals) => !vals.length ? s : s
+  .replace(/\{(\d+)\|([^|{}]*)\|([^|{}]*)\}/g, (m, i, one, other) => (i < vals.length ? (Number(String(vals[i]).replace(/,/g, '')) === 1 ? one : other) : m))
+  .replace(/\{(\d+)\}/g, (m, i) => (i < vals.length ? String(vals[i]) : m));
+const bare = s => (s.includes('{#') ? s.replace(/\{#[^{}]*\}/g, '') : s);
 
 function T(first, ...vals) {
   if (first == null) return first;
@@ -47,15 +52,15 @@ function T(first, ...vals) {
     let key = first[0];
     for (let i = 0; i < vals.length; i++) key += `{${i}}` + first[i + 1];
     if (d && d[key] != null) return fill(d[key], vals);
-    let out = first[0];
-    for (let i = 0; i < vals.length; i++) out += String(vals[i]) + first[i + 1];
+    let out = bare(first[0]);
+    for (let i = 0; i < vals.length; i++) out += String(vals[i]) + bare(first[i + 1]);
     return out;
   }
   const s = String(first);
-  return fill(d && d[s] != null ? d[s] : s, vals);
+  return fill(d && d[s] != null ? d[s] : bare(s), vals);
 }
 // the same text in a given language, whatever the server's language is (for a page that asked for another one)
 function Tin(l, first, ...vals) { const keep = lang; lang = resolve(l); try { return T(first, ...vals); } finally { lang = keep; } }
 function reload() { dicts.clear(); }
 
-module.exports = { T, Tin, setLang, current, chosen, systemLang, reload, SUPPORTED, DICT_FILES };
+module.exports = { T, Tin, setLang, current, chosen, systemLang, reload, fill, bare, SUPPORTED, DICT_FILES };

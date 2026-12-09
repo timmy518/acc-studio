@@ -1,7 +1,7 @@
 {
   "name": "acc-studio",
   "description": "ACC Studio — Agent Chat & Code: Claude Code, Codex and Antigravity in one browser window, with a work record for every turn",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "private": true,
   "scripts": {
@@ -10,8 +10,15 @@
     "start:pc": "node bin/option-a.js",
     "worker": "node bin/worker.js",
     "backup": "node bin/backup.js",
-    "check": "node scripts/privacy-check.js && node tests/page/page-test.js",
-    "test": "node --test tests/turn-step-store-test.js tests/work-diff-test.js tests/coauthor-trailers-test.js tests/commit-hook-test.js tests/file-journal-test.js tests/studio-test.js tests/context-hardening-test.js tests/ops-health-test.js tests/vcs-hardening-test.js tests/nas-coordinator-test.js tests/system-completion-test.js tests/turn-context-test.js tests/context-hardening-test.js tests/backup-automatic-test.js tests/backup-incremental-test.js tests/public-push-test.js"
+    "check": "node scripts/privacy-check.js && node tests/page/page-test.js && node scripts/docs/check.js",
+    "docs:check": "node scripts/docs/check.js",
+    "docs:stamp": "node scripts/docs/check.js --stamp",
+    "docs:embed": "node scripts/docs/embed.js",
+    "test": "node --test tests/turn-step-store-test.js tests/work-diff-test.js tests/coauthor-trailers-test.js tests/commit-hook-test.js tests/file-journal-test.js tests/studio-test.js tests/context-hardening-test.js tests/ops-health-test.js tests/vcs-hardening-test.js tests/nas-coordinator-test.js tests/system-completion-test.js tests/turn-context-test.js tests/backup-automatic-test.js tests/backup-incremental-test.js tests/public-push-test.js tests/docs-check-test.js tests/launch-defaults-test.js",
+    "test:all": "node scripts/run-all-tests.js"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "dependencies": {
     "acorn": "8.15.0",

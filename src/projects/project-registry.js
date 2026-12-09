@@ -1,5 +1,5 @@
 'use strict';
-// Project registry (docs/records-by-conversation.md, 「데이터 모델: 프로젝트 등록부」).
+// Project registry (docs/en/design/records-by-conversation.md, "Data model: the project registry").
 // A project (group) is what the user calls a project: several folders, an optional parent. Registered projects
 // (work-versions.js, one folder each) stay where they are; a registered folder that is not a group path belongs to the
 // group whose path contains it, or else is seen as a virtual group whose id is its project_id.

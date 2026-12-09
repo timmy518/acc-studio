@@ -1,4 +1,5 @@
 'use strict';
+require('../src/server/launch-guard').checkNode();
 const fs=require('node:fs'), path=require('node:path');
 const APP_ROOT=path.resolve(__dirname,'..');
 const root=path.join(APP_ROOT,'lab-data'), area=path.join(root,'projects'), demo=path.join(area,'demo');
@@ -18,6 +19,6 @@ seed(path.join(state,'webchat-sessions.json'),JSON.stringify({byFolder:{},settin
 Object.assign(process.env,{WORK_VERSION_AREA:area,WORK_VERSION_LIBRARY:library,WORK_ISOLATE_IMPORTS:'1',AGENTS_HANDOFF_DIR:history,AGENTS_HANDOFF_PENDING:path.join(root,'pending'),
   AGENTS_HANDOFF_LOG:path.join(history,'handoff.jsonl'),AGENTS_STATE_DIR:state,AGENTS_DEFAULT_CWD:demo,
   LIVE_VIEW_HOST:'127.0.0.1',LIVE_VIEW_TOKEN_DIR:path.join(root,'access'),PORT:'47862'});
-for(const k of ['AGENT_CHAT_LOOP_PID','AGENT_CHAT_JOB','AGENT_CHAT_PORT','LIVE_VIEW_TOKEN','LIVE_VIEW_PROXY','AGENTS_HANDOFF_SKIP','OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY','GOOGLE_API_KEY'])delete process.env[k];
+for(const k of ['AGENT_CHAT_LOOP_PID','AGENT_CHAT_JOB','AGENT_CHAT_PORT','LIVE_VIEW_TOKEN','LIVE_VIEW_PROXY','AGENTS_HANDOFF_SKIP'])delete process.env[k]; // API keys: live-view.js removes them (src/server/launch-guard.js)
 process.argv=[process.execPath,path.join(APP_ROOT,'src','server','live-view.js'),'47862'];
 require('../src/server/live-view.js');
