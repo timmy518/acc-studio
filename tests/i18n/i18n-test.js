@@ -40,6 +40,13 @@ for (const line of fs.readFileSync(path.join(ROOT, 'scripts', 'i18n', 'extra-key
 check('every Korean text in the pages goes through T (run node scripts/i18n/scan.js --write)', !unwrapped.length, unwrapped.slice(0, 5).join(' | '));
 const missingPage = [...pageKeys].filter(k => pageDict[k] == null);
 check(`every page key has an English entry (${pageKeys.size} keys)`, !missingPage.length, `${missingPage.length} missing, e.g. ${missingPage.slice(0, 3).map(k => JSON.stringify(k).slice(0, 60)).join(' | ')}`);
+// web/i18n/en.json is built from scripts/i18n/en-phrases.json (phrases.js build): an entry written into en.json alone is lost at the next build
+{
+  const { pieces } = require(path.join(ROOT, 'scripts', 'i18n', 'phrases.js'));
+  const phrases = readJson(path.join(ROOT, 'scripts', 'i18n', 'en-phrases.json'));
+  const lost = [...new Set([...pageKeys].filter(k => overrides[k] === undefined).flatMap(k => pieces(k).filter(p => p.ph !== undefined && phrases[p.ph] === undefined).map(p => p.ph)))];
+  check('every phrase of the page keys is in scripts/i18n/en-phrases.json, so a rebuild of en.json keeps every entry', !lost.length, `${lost.length} missing, e.g. ${lost.slice(0, 3).map(p => JSON.stringify(p).slice(0, 60)).join(' | ')}`);
+}
 for (const [name, dict] of [['page', pageDict], ['server', serverDict]]) {
   const badHoles = Object.entries(dict).filter(([k, v]) => holes(k) !== holes(v));
   check(`${name} dictionary: placeholders match`, !badHoles.length, badHoles.slice(0, 3).map(([k]) => JSON.stringify(k).slice(0, 60)).join(' | '));

@@ -1152,7 +1152,14 @@
  "✕ 실패": "✕ Failed",
  "중지됨": "Stopped",
  "스냅샷, 토론 모드": "Snapshots, debate mode",
- "스냅샷, 토론 모드": "Snapshots, debate mode",
  "눌러서 모델과 강도를 고릅니다": "Click to pick the model and effort",
- "{0}에게 함께 보냅니다. 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상). 모델별 단추를 눌러 모델·강도를 고릅니다.": "Sent to {0} together. Click a model name to add or remove a receiving model (two or more). Click each model's button to pick its model and effort."
+ "{0}에게 함께 보냅니다. 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상). 모델별 단추를 눌러 모델·강도를 고릅니다.": "Sent to {0} together. Click a model name to add or remove a receiving model (two or more). Click each model's button to pick its model and effort.",
+ "🗑 대화 삭제": "🗑 Delete conversation",
+ "「{0}」 대화를 삭제할까요?": "Delete the conversation “{0}”?",
+ "이 창에 남은 이 대화의 기록(요청·답변·작업 과정·턴 기록·첨부 파일)을 지웁니다. 되돌릴 수 없습니다.": "This removes what this window keeps of the conversation (requests, answers, work steps, turn records, attached files). It cannot be undone.",
+ "Claude·Codex·Antigravity가 각자 보관하는 세션 파일과 프로젝트의 파일 버전 기록은 그대로 남습니다.": "The session files that Claude, Codex and Antigravity keep themselves, and the projects' file version history, stay.",
+ "삭제하지 못했습니다": "Could not delete",
+ "대화를 삭제했습니다": "Conversation deleted",
+ "💬 (삭제된 대화)": "💬 (deleted conversation)",
+ "이 작업을 한 대화는 삭제되었습니다": "The conversation that made this version was deleted"
 }
