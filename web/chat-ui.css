@@ -405,7 +405,7 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   .card{padding:9px 10px}
   .card.user{max-width:94%}
   .body{font-size:15px}
-  input[type=search],input[type=text],input[type=password],input[type=number],textarea,#text,.aski{font-size:16px}
+  input[type=search],input[type=text],input[type=password],input[type=number],textarea,#text,.aski,.cbar select{font-size:16px} /* iOS zooms into a box under 16 px */
   .cbar>.seg,.crow,.cmore{flex:1 1 100%}
   .seg button{flex:1 1 auto;padding:0 5px;font-size:12px}
   .folder{flex:1 1 100%;max-width:none}

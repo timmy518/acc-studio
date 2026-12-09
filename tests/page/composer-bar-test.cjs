@@ -90,6 +90,8 @@ try{
  check('two lines at every width',h0>50&&h0<100,h0);
  if(W>640){const sr=$('.cbar .seg').getBoundingClientRect(),mr=$('#cmore').getBoundingClientRect(),cr=crowBox();
    check('from 641 px: tabs and permission on the first line, the model row alone on the second with the whole width',Math.abs(sr.top-mr.top)<2&&cr.top>=sr.bottom&&Math.abs(cr.width-$('.cbar').getBoundingClientRect().width)<2,{seg:sr.top,more:mr.top,crow:[cr.top,cr.width]})}
+ if(W<=640){const small=[...document.querySelectorAll('.cbar select')].filter(s=>parseFloat(getComputedStyle(s).fontSize)<16).map(s=>s.id||s.dataset.k);
+   check('on a phone every picker of the row has 16 px text (iOS zooms into a smaller one)',!small.length,small)}
  if(W<=640)check('on a phone the tabs fill their own line above the pickers',Math.abs($('.cbar .seg').getBoundingClientRect().width-crowBox().width)<2&&$('.cbar .seg').getBoundingClientRect().bottom<=crowBox().top);
  for(const a of ['claude','codex','antigravity']){setAgent(a);await tick();check('model and effort in sight for '+a,inView($('#model'))&&inView($('#effort')))}
  // every picker and button of the row in sight without scrolling sideways (the scroll is only the last resort on a very narrow window)
