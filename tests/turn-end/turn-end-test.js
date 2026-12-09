@@ -1,7 +1,10 @@
 'use strict';
 // How a turn ended (job.done `end` and the turn's step record), through a real server with the fake CLIs (port 47869, temp folder):
 //   stopped by the user, replaced by a new request, cancelled while queued, failed, timed out; Claude, Codex (exec) and Antigravity
-//   (print); and the record a reload reads back (/api/steps?view=summary): the end, the reason, the request and the text received.
+//   (print); and the record a reload reads back (/api/steps?view=summary): the end, the reason, the request and the text received;
+//   the whole view's single request for several sessions (/api/steps?view=ended).
+//   Then Antigravity over ACP as in production (a second instance with FAKE_ACP=1 on port 47870): stopped while it works, replaced by
+//   a new request, timed out, an error answer to the prompt, the CLI ending mid-turn, and their records.
 // No real model is called.
 const cp = require('child_process'), fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
 const assert = require('assert');
@@ -10,7 +13,9 @@ const { turnEnd, END_KINDS } = require('../../src/server/turn-end');
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..'));
 const PORT = Number(process.env.TURN_END_TEST_PORT || 47869);
 const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-turn-end-'));
-const work = path.join(ST, 'work'); fs.mkdirSync(work, { recursive: true });
+const ST2 = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-turn-end-acp-'));
+let work = path.join(ST, 'work'); fs.mkdirSync(work, { recursive: true });
+let dir = ST; // the folder of the instance under test (its fake.json)
 let pass = 0, fail = 0;
 const ok = (cond, msg, info) => { if (cond) { console.log('ok  ', msg); pass++; } else { console.error('FAIL', msg, info === undefined ? '' : JSON.stringify(info)); fail++; } };
 
@@ -23,7 +28,7 @@ ok(turnEnd({ stopped: true }, false, true) === 'cancelled', 'a stop before the s
 ok(turnEnd({ stopped: true }, false, false) === 'stopped', 'a stop while running is stopped');
 ok(turnEnd({}, false, false) === 'error', 'anything else is an error');
 
-const base = { host: '127.0.0.1', port: PORT };
+let base = { host: '127.0.0.1', port: PORT };
 function req(method, p, body) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : '';
@@ -53,20 +58,20 @@ function listen() {
 async function until(fn, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await sleep(60); } return null; }
 const doneOf = id => until(() => { const e = events.find(x => x.ev === 'job.done' && x.d.jobId === id); return e && e.d; });
 const started = id => until(() => events.find(x => x.ev === 'job.start' && x.d.jobId === id));
-const fake = cfg => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify(cfg));
+const fake = cfg => fs.writeFileSync(path.join(dir, 'fake.json'), JSON.stringify(cfg));
 const send = body => req('POST', '/api/send', { cwd: work, mode: 'safe', ...body }).then(r => r.json);
 const stop = jobId => req('POST', '/api/stop', { jobId });
 
-const server = cp.spawn(process.execPath, [path.join(ROOT, 'tests', 'shared-conversation', 'instance.js'), path.join(ROOT, 'src', 'server', 'live-view.js'), String(PORT)], {
-  env: { ...process.env, SHARED_TEST_DIR: ST, AGENT_CHAT_JOB_TIMEOUT_MS: '4000' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-});
-let srvOut = ''; server.stdout.on('data', d => { srvOut += d; }); server.stderr.on('data', d => { srvOut += d; });
-function finish(code) { try { server.kill(); } catch (e) { /* gone */ } setTimeout(() => { try { fs.rmSync(ST, { recursive: true, force: true }); } catch (e) { /* busy */ } process.exit(code); }, 500); }
+let srvOut = '';
+const startInstance = (port, st, env) => { const s = cp.spawn(process.execPath, [path.join(ROOT, 'tests', 'shared-conversation', 'instance.js'), path.join(ROOT, 'src', 'server', 'live-view.js'), String(port)], {
+  env: { ...process.env, SHARED_TEST_DIR: st, AGENT_CHAT_JOB_TIMEOUT_MS: '4000', ...env }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+}); s.stdout.on('data', d => { srvOut += d; }); s.stderr.on('data', d => { srvOut += d; }); return s; };
+let server = startInstance(PORT, ST, {});
+function finish(code) { try { server.kill(); } catch (e) { /* gone */ } setTimeout(() => { for (const d of [ST, ST2]) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* busy */ } } process.exit(code); }, 500); }
+async function waitUp() { let up = false; for (let i = 0; i < 80 && !up; i++) { try { up = (await req('GET', '/api/meta')).status === 200; } catch (e) { /* not yet */ } if (!up) await sleep(150); } return up; }
 
 (async () => {
-  let up = false;
-  for (let i = 0; i < 80 && !up; i++) { try { up = (await req('GET', '/api/meta')).status === 200; } catch (e) { /* not yet */ } if (!up) await sleep(150); }
-  if (!up) { console.error('FAIL server did not start:\n' + srvOut.slice(-1500)); return finish(2); }
+  if (!await waitUp()) { console.error('FAIL server did not start:\n' + srvOut.slice(-1500)); return finish(2); }
   listen(); await sleep(300);
 
   fake({ delay: { claude: 150, codex: 150, antigravity: 150 } });
@@ -147,6 +152,77 @@ function finish(code) { try { server.kill(); } catch (e) { /* gone */ } setTimeo
   const frecs = fsid ? ((await req('GET', '/api/steps?view=summary&session=' + encodeURIComponent(fsid))).json || {}).records || [] : [];
   const rf = frecs.find(r => r.jobId === f.jobId);
   ok(rf && rf.end === 'stopped' && rf.text === 'codex so far', 'a stopped Codex turn is recorded too', rf);
+
+  // the whole view: the stopped and failed turns of several sessions in one request, from a given time on
+  const ended = async q => ((await req('GET', '/api/steps?' + new URLSearchParams(q))).json || {}).records || [];
+  const both = await ended({ view: 'ended', sessions: [sid, fsid].join(','), since: '' });
+  const ids = new Set(both.map(r => r.jobId));
+  ok([a, b, c2, c, d, e, f].every(x => ids.has(x.jobId)) && !ids.has(seed.jobId) && !ids.has(b2.jobId) && both.every(r => r.ok === false && r.agent && r.end),
+    'one request returns the stopped and failed turns of both sessions and no finished one', both.map(r => [r.jobId, r.end]));
+  const ra2 = both.find(r => r.jobId === a.jobId);
+  ok(ra2 && ra2.request === 'please stop me' && ra2.text === 'half of the answer' && ra2.error === '사용자가 중단' && !!ra2.started && ra2.session_id === sid && ra2.steps === undefined,
+    'its records carry what a card needs, without the step lists', ra2);
+  const eRec = rec(e.jobId);
+  const later = await ended({ view: 'ended', sessions: sid, since: eRec ? eRec.ts : '' });
+  ok(later.length >= 1 && later.every(r => r.ts >= eRec.ts) && later.some(r => r.jobId === e.jobId) && !later.some(r => r.jobId === a.jobId), 'since leaves out the turns that ended before it', later.map(r => r.jobId));
+  ok((await ended({ view: 'ended', sessions: '' })).length === 0, 'no sessions, no records');
+
+  // ---- Antigravity over ACP, as in production: a second instance with FAKE_ACP=1 ----
+  try { server.kill(); } catch (e2) { /* gone */ }
+  await sleep(500);
+  dir = ST2; work = path.join(ST2, 'work'); fs.mkdirSync(work, { recursive: true });
+  base = { host: '127.0.0.1', port: PORT + 1 }; events.length = 0;
+  server = startInstance(PORT + 1, ST2, { FAKE_ACP: '1' });
+  if (!await waitUp()) { console.error('FAIL the ACP instance did not start:\n' + srvOut.slice(-1500)); return finish(2); }
+  listen(); await sleep(300);
+  const live = async id => { await until(() => events.find(x => x.ev === 'job.session' && x.d.jobId === id), 8000); await sleep(500); }; // the session is set up and the prompt sent
+  fake({ delay: { antigravity: 150 } });
+  const as = await send({ agent: 'antigravity', text: 'acp seed', resume: false });
+  const asDone = await doneOf(as.jobId);
+  const asid = asDone && asDone.sessionId;
+  ok(asDone && asDone.ok === true && asDone.end === 'ok', 'ACP: a finished turn ends as ok', asDone && [asDone.end, asDone.error]);
+
+  fake({ delay: { antigravity: 10000 }, partial: { antigravity: 'acp so far' } });
+  const h = await send({ agent: 'antigravity', text: 'acp stop me', resume: true, sessionId: asid });
+  await live(h.jobId); await until(() => events.find(x => x.ev === 'job.text' && x.d.jobId === h.jobId), 5000);
+  const hAt = Date.now(); await stop(h.jobId);
+  const hDone = await doneOf(h.jobId);
+  ok(hDone && hDone.ok === false && hDone.end === 'stopped' && hDone.error === '사용자가 중단', 'ACP: stopped by the user while it works: end stopped', hDone && [hDone.ok, hDone.end, hDone.error]);
+  ok(hDone && Date.now() - hAt < 6000, 'ACP: the stop ends the turn without waiting out the answer', Date.now() - hAt);
+
+  fake({ delay: { antigravity: 10000 } });
+  const i1 = await send({ agent: 'antigravity', text: 'acp slow one', resume: true, sessionId: asid });
+  await live(i1.jobId);
+  fake({ delay: { antigravity: 200 } });
+  const i2 = await send({ agent: 'antigravity', text: 'acp new direction', resume: true, sessionId: asid, interrupt: true });
+  const i1Done = await doneOf(i1.jobId), i2Done = await doneOf(i2.jobId);
+  ok(i1Done && i1Done.ok === false && i1Done.end === 'preempted', 'ACP: replaced by a new request: end preempted', i1Done && [i1Done.end, i1Done.error]);
+  ok(i2Done && i2Done.end === 'ok', 'ACP: the new request ends as ok', i2Done && [i2Done.end, i2Done.error]);
+
+  fake({ delay: { antigravity: 10000 } });
+  const k = await send({ agent: 'antigravity', text: 'acp too slow', resume: true, sessionId: asid });
+  const kDone = await doneOf(k.jobId);
+  ok(kDone && kDone.ok === false && kDone.end === 'timeout', 'ACP: past the time limit: end timeout', kDone && [kDone.end, kDone.error]);
+
+  fake({ delay: { antigravity: 150 }, acpError: 'fake ACP prompt failure' });
+  const l = await send({ agent: 'antigravity', text: 'acp error answer', resume: true, sessionId: asid });
+  const lDone = await doneOf(l.jobId);
+  ok(lDone && lDone.ok === false && lDone.end === 'error' && /fake ACP prompt failure/.test(lDone.error || ''), 'ACP: an error answer to the prompt: end error with its message', lDone && [lDone.end, lDone.error]);
+
+  fake({ delay: { antigravity: 150 }, fail: ['antigravity'] });
+  const n = await send({ agent: 'antigravity', text: 'acp dies', resume: true, sessionId: asid });
+  const nDone = await doneOf(n.jobId);
+  ok(nDone && nDone.ok === false && nDone.end === 'error' && /종료 코드|exit code/i.test(nDone.error || ''), 'ACP: the CLI ending in the middle of the turn: end error', nDone && [nDone.end, nDone.error]);
+
+  fake({ delay: { antigravity: 150 } });
+  const arecs = ((await req('GET', '/api/steps?view=summary&session=' + encodeURIComponent(asid))).json || {}).records || [];
+  const arec = id => arecs.find(r => r.jobId === id);
+  const rh = arec(h.jobId);
+  ok(rh && rh.end === 'stopped' && rh.request === 'acp stop me' && rh.text === 'acp so far' && rh.agent === 'antigravity', 'ACP: the record of the stopped turn keeps its end, request and received text', rh);
+  ok(arec(i1.jobId) && arec(i1.jobId).end === 'preempted' && arec(k.jobId) && arec(k.jobId).end === 'timeout' && arec(l.jobId) && arec(l.jobId).end === 'error' && arec(n.jobId) && arec(n.jobId).end === 'error',
+    'ACP: the records say preempted, timeout and error', [i1, k, l, n].map(x => arec(x.jobId) && arec(x.jobId).end));
+  const aEnded = await ended({ view: 'ended', sessions: asid, since: '' });
+  ok([h, i1, k, l, n].every(x => aEnded.some(r => r.jobId === x.jobId)) && !aEnded.some(r => r.jobId === as.jobId || r.jobId === i2.jobId), 'ACP: the whole view gets the same turns', aEnded.map(r => [r.jobId, r.end]));
 
   console.log(`${pass} passed, ${fail} failed`);
   finish(fail ? 1 : 0);

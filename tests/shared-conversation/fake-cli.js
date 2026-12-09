@@ -153,14 +153,21 @@ if (updateRun) {
 // and one prompt at a time. fake.json may carry "acpAsks": [{ "kind": "delete", "name": "delete_file", "rawInput": { "Path": "…" } }]:
 // the permission requests the first prompt of a turn makes, one after another. The answer text names what came back for each
 // ("delete:allow", "move:deny", "other:cancelled"). Unlike the real CLI it goes on after a refusal, so one turn can show them all.
+// Like the real CLI a session/cancel ends the prompt under way at once with stopReason "cancelled" (nothing goes into the test log).
+// "partial": { "antigravity": "text" } = that much of the answer comes at once; "fail": ["antigravity"] = the process exits in the middle
+// of the prompt; "acpError": "message" = the prompt is answered with that JSON-RPC error.
 if (who === 'antigravity' && args[0] === 'acp') {
-  const waiting = new Map(); let seq = 1000, session = '', prompts = 0, buf = '';
+  const waiting = new Map(); let seq = 1000, session = '', prompts = 0, buf = '', current = null;
   const ask = (method, params) => new Promise(res => { const id = ++seq; waiting.set(id, res); out({ jsonrpc: '2.0', id, method, params }); });
   const update = u => out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: session, update: u } });
   const prompt = async m => {
     const text = (((m.params || {}).prompt || []).find(x => x && x.type === 'text') || {}).text || '';
     const cut = text.lastIndexOf(END); const said = (cut >= 0 ? text.slice(cut + END.length) : text).trim();
     const started = new Date().toISOString(); const got = [];
+    const turn = current = { id: m.id, over: false, wake: null };
+    if (cfg.partial && cfg.partial[who]) update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: cfg.partial[who] } });
+    if ((cfg.fail || []).includes(who)) { process.stderr.write('fake acp failure in the middle of a turn\n'); setTimeout(() => process.exit(2), 100); return; }
+    if (cfg.acpError) { current = null; out({ jsonrpc: '2.0', id: m.id, error: { code: -32603, message: String(cfg.acpError) } }); return; }
     if (!prompts++) for (const [i, a] of (cfg.acpAsks || []).entries()) {
       const toolCall = { toolCallId: 't' + i, name: a.name || 'tool', kind: a.kind || 'other', title: a.title || '', rawInput: a.rawInput || {} };
       update({ sessionUpdate: 'tool_call', ...toolCall, status: 'pending' });
@@ -169,7 +176,9 @@ if (who === 'antigravity' && args[0] === 'acp') {
       got.push(toolCall.kind + ':' + (o.outcome === 'selected' ? o.optionId : o.outcome || 'none'));
       update({ sessionUpdate: 'tool_call_update', toolCallId: toolCall.toolCallId, name: toolCall.name, kind: toolCall.kind, status: o.optionId === 'allow' ? 'completed' : 'failed' });
     }
-    await new Promise(r => setTimeout(r, delay));
+    if (!turn.over) await new Promise(r => { turn.wake = r; setTimeout(r, delay); });
+    if (turn.over) return; // cancelled: already answered
+    current = null;
     const answer = `antigravity의 답 · ${got.join(' ') || '물은 것 없음'} · ${said.replace(/\s+/g, ' ').slice(0, 40)}`;
     update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: answer } });
     const base = { agent: who, host: 'TEST', cwd: process.cwd(), project: path.basename(process.cwd()), session_id: session };
@@ -186,6 +195,7 @@ if (who === 'antigravity' && args[0] === 'acp') {
       else if (m.method === 'session/new') { session = crypto.randomUUID(); out({ jsonrpc: '2.0', id: m.id, result: { sessionId: session, models: { availableModels: [{ modelId: 'fake-model', name: 'Fake' }], currentModelId: 'fake-model' } } }); }
       else if (m.method === 'session/resume' || m.method === 'session/load') { session = (m.params || {}).sessionId || crypto.randomUUID(); out({ jsonrpc: '2.0', id: m.id, result: {} }); }
       else if (m.method === 'session/prompt') prompt(m);
+      else if (m.method === 'session/cancel') { const t = current; if (t && !t.over) { t.over = true; current = null; out({ jsonrpc: '2.0', id: t.id, result: { stopReason: 'cancelled' } }); if (t.wake) t.wake(); } }
       else if (m.id !== undefined) out({ jsonrpc: '2.0', id: m.id, result: {} }); // session/set_model, session/set_mode
     }
   }).on('end', () => process.exit(0));
