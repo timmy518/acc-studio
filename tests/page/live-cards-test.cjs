@@ -4,6 +4,8 @@
 //      follows again once they are back at the bottom or press ↓
 //   3. a stopped or failed turn: 「■ 중지됨」 / 「✕ 실패」, under its request in time order (inside the group of a send to several models),
 //      no 「기록 대기」, the same after a reload (drawn from the turn records), old records guessed from their reason
+//  3b. the same in the whole view (no conversation picked), from one request for every session it shows (/api/steps?view=ended);
+//      switching conversations, deleting one, 「이전 기록 더 보기」 and a send to several models leave no card twice or behind
 //   7. on a narrow list (390 px) no card element, steps unfolded, long paths and addresses included, runs past the card's right edge
 // Usage: node tests/page/live-cards-test.cjs [path to a live-view.js]
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
@@ -14,15 +16,16 @@ const page=require('./read-page').readPage(file);
 const pre=`<script>
 window.testErrors=[];window.addEventListener('error',e=>testErrors.push(e.message));
 window.testConvs=[{root:'conv-a',members:['sess-a','sess-b'],agents:['claude','codex'],latest:{claude:'sess-a'},agent:'claude',name:'Cards',cwd:'C:/work',project:'work',last_ts:'2026-12-10T01:00:00Z',webchat:true}];
-window.fakeEntries=[];window.fakeSteps=[];window.fakeTurns={};
+window.fakeEntries=[];window.fakeSteps=[];window.fakeTurns={};window.stepCalls=[];
 window.EventSource=class {constructor(){this.handlers={};window.lastTestStream=this}addEventListener(name,fn){this.handlers[name]=fn}close(){}};
 window.fetch=async(url,opts)=>{
  let data={};const u=String(url);
  if(u==='/api/sessions')data={sessions:testConvs};
  else if(u==='/api/meta')data={folders:[],defaultCwd:'C:/work',settings:{},sessions:{},local:true,agy:false,models:{claude:[{slug:'claude',name:'Claude'}],codex:[{slug:'codex',name:'Codex'}],claudeEfforts:[],codexLevels:[]}};
  else if(u.startsWith('/api/entries'))data={entries:fakeEntries,total:fakeEntries.length,logSize:0,now:new Date().toISOString()};
- else if(u.startsWith('/api/steps?')){const q=new URL(u,location.href).searchParams;
+ else if(u.startsWith('/api/steps?')){const q=new URL(u,location.href).searchParams;stepCalls.push(u);
    if(q.get('view')==='turn'){const t=fakeTurns[q.get('job')];data=t?{steps:t}:{error:'none'}}
+   else if(q.get('view')==='ended'){const ids=(q.get('sessions')||'').split(','),since=q.get('since')||'';data={records:fakeSteps.filter(r=>r.ok===false&&ids.includes(r.session_id)&&String(r.ts)>=since)}}
    else data={records:fakeSteps}}
  return {ok:true,status:200,json:async()=>data,text:async()=>JSON.stringify(data)};
 };
@@ -136,8 +139,8 @@ try{
  check('an old record whose reason says stopped reads 중지됨',$('#list [data-endjob="old1"] .endtag.stopped'));
  check('an old record with another reason reads 실패',$('#list [data-endjob="old2"] .endtag.failed'));
  check('an old record with nothing kept reads 실패 and still has its place',$('#list [data-endjob="old3"] .endtag.failed')&&order().indexOf('E:')>=0);
- await selectConv(null);await tick();
- check('leaving the conversation leaves no card of it behind',!$('#list [data-endjob]')&&!$('#live').querySelector('.card:not(.off)'));
+ await selectConv(null);await until(()=>$('#list [data-endjob="run1"]')&&$('#list [data-endjob="old3"]'),'the cards in the whole view');await tick();
+ check('leaving the conversation: the whole view has each of its cards once and nothing of it at the bottom',['run1','g2','old1','old2','old3'].every(id=>$('#list').querySelectorAll('[data-endjob="'+id+'"]').length===1)&&!$('#live').querySelector('.card:not(.off)'),order().slice(-8));
  await selectConv(testConvs[0]);await until(()=>$('#list [data-endjob="run1"]'),'the cards on coming back');
  // ---- 7. nothing runs out of a card on a narrow screen (the list made 390 px wide; the media queries are checked with a real phone width elsewhere) ----
  const lp='C:\\\\Users\\\\USER\\\\Desktop\\\\'+'a-very-long-folder-name-without-any-spaces-'.repeat(3)+'\\\\file.js',url='https://example.com/'+'path/segment-without-breaks-'.repeat(6);
@@ -160,6 +163,67 @@ try{
  check('nor in a failed or stopped card and its request',!narrow.failed.length&&!narrow.stopped.length&&!narrow.request.length,[narrow.failed.slice(0,4),narrow.stopped.slice(0,4),narrow.request.slice(0,4)]);
  check('the step-list title wraps instead of running on',w1.querySelector('.steps .ttl').getClientRects().length>=1&&w1.querySelector('.steps .ttl').getBoundingClientRect().height>20,w1.querySelector('.steps .ttl').getBoundingClientRect().height);
  scroller.style.cssText=oldCss;
+ // ---- 3c. 「이전 기록 더 보기」 in a long conversation: a turn above the shown part waits for it, then comes once ----
+ retireLiveCard('w1',state.jobs.w1);
+ state.historyShown=3;render();await until(()=>$('#list .earlier-history'),'the earlier-history button');await tick();await tick();
+ check('a stopped turn above the shown part of a long conversation is not drawn yet',!$('#list [data-endjob="run1"]'),order().slice(0,4));
+ showEarlierHistory();await until(()=>$('#list [data-endjob="run1"]'),'the stopped card after 「이전 기록 더 보기」');await tick();
+ check('after 「이전 기록 더 보기」 it is there once, under its request',$('#list').querySelectorAll('[data-endjob="run1"]').length===1&&$('#list [data-endjob="run1"]').previousElementSibling.classList.contains('user'),order());
+ // ---- 3b. the whole view (no conversation picked) ----
+ testConvs.push({root:'conv-b',members:['sess-c'],agents:['claude'],latest:{claude:'sess-c'},agent:'claude',name:'Other',cwd:'C:/other',project:'other',last_ts:iso(25*60000),webchat:true});
+ await loadConvs();
+ fakeEntries.push({role:'user',agent:'claude',session_id:'sess-c',ts:iso(22*60000),summary:'other question',project:'other'},{role:'assistant',agent:'claude',session_id:'sess-c',ts:iso(22*60000+20000),summary:'other answer',project:'other'});
+ await selectConv(null);await poll();await tick();
+ check('the whole view shows both conversations',$('#list').textContent.includes('other answer')&&$('#list').textContent.includes('next answer'),order().slice(-4));
+ onEvent('job.start',{jobId:'x1',agent:'claude',root:'conv-b',sessionId:'sess-c',startedAt:iso(23*60000),text:'whole view request'});
+ onEvent('job.text',{jobId:'x1',text:'x1 so far'});await tick();
+ check('whole view: a running card shows at the bottom',$('#live-x1')&&!$('#live-x1').classList.contains('off'));
+ fakeSteps.push(recOf('x1',{session_id:'sess-c',ts:iso(23*60000+9000),started:iso(23*60000),end:'stopped',error:'사용자가 중단',request:'whole view request',text:'x1 so far',tail:'x1 so far'}));
+ onEvent('job.done',{jobId:'x1',agent:'claude',ok:false,end:'stopped',error:'사용자가 중단',sessionId:'sess-c',root:'conv-b',finishedAt:iso(23*60000+9000)});
+ await until(()=>$('#list [data-endjob="x1"]')&&!$('#live-x1'),'the stopped card to move into the whole view');
+ const x1=$('#list [data-endjob="x1"]');
+ check('whole view: a stopped card reads 「■ 중지됨」 and sits right under its request',x1.querySelector('.endtag.stopped')&&x1.previousElementSibling&&x1.previousElementSibling.classList.contains('user')&&x1.previousElementSibling.textContent.includes('whole view request'),order().slice(-6));
+ check('whole view: it names its project like the other cards',x1.querySelector('.meta .ctx')&&x1.querySelector('.meta .ctx').textContent.includes('other'),x1.querySelector('.meta').textContent);
+ check('whole view: nothing of it is left at the bottom',!$('#live').querySelector('.card:not(.off)')&&!$('#scroll').textContent.includes('기록 대기'),$('#live').innerHTML.slice(0,200));
+ onEvent('job.start',{jobId:'x2',agent:'claude',root:'conv-a',sessionId:'sess-a',startedAt:iso(24*60000),text:'whole view failing'});
+ fakeSteps.push(recOf('x2',{ts:iso(24*60000+4000),started:iso(24*60000),end:'error',error:'종료 코드 1. whole boom',request:'whole view failing',text:''}));
+ onEvent('job.done',{jobId:'x2',agent:'claude',ok:false,end:'error',error:'종료 코드 1. whole boom',sessionId:'sess-a',root:'conv-a',finishedAt:iso(24*60000+4000)});
+ await until(()=>$('#list [data-endjob="x2"]')&&!$('#live-x2'),'the failed card to move into the whole view');
+ const x2=$('#list [data-endjob="x2"]');
+ check('whole view: a failed card of another conversation reads 「✕ 실패」 under its request',x2.querySelector('.endtag.failed')&&x2.previousElementSibling.classList.contains('user')&&x2.previousElementSibling.textContent.includes('whole view failing'),order().slice(-6));
+ fakeEntries.push({role:'user',agent:'claude',session_id:'sess-c',ts:iso(25*60000),summary:'later question',project:'other'},{role:'assistant',agent:'claude',session_id:'sess-c',ts:iso(25*60000+20000),summary:'later answer',project:'other'});
+ await poll();await tick();
+ o=order();
+ check('whole view: later turns come after them',o.indexOf('E:x1 so far')>=0&&o.indexOf('E:x1 so far')<o.indexOf('U:later question')&&o.indexOf('U:whole view failing')<o.indexOf('U:later question'),o.slice(-8));
+ // a send to two models in the whole view: Codex fails, Claude answers
+ onEvent('job.start',{jobId:'g3',agent:'claude',group:'grp2',root:'conv-a',sessionId:'sess-a',startedAt:iso(26*60000),text:'group two'});
+ onEvent('job.start',{jobId:'g4',agent:'codex',group:'grp2',root:'conv-a',sessionId:'sess-b',startedAt:iso(26*60000),text:'group two'});
+ fakeSteps.push(recOf('g4',{session_id:'sess-b',agent:'codex',ts:iso(26*60000+5000),started:iso(26*60000),end:'error',error:'종료 코드 1. boom two',request:'group two',text:''}));
+ onEvent('job.done',{jobId:'g4',agent:'codex',ok:false,end:'error',error:'종료 코드 1. boom two',sessionId:'sess-b',root:'conv-a',finishedAt:iso(26*60000+5000)});
+ await tick();await tick();
+ check('whole view: while the other model of the send works, the failed one waits beside it',$('#live-g4')&&!$('#list [data-endjob="g4"]'));
+ fakeEntries.push({role:'user',agent:'claude',session_id:'sess-a',ts:iso(26*60000+1000),summary:'group two'},{role:'assistant',agent:'claude',session_id:'sess-a',ts:iso(26*60000+30000),summary:'group two answer'});
+ onEvent('job.done',{jobId:'g3',agent:'claude',ok:true,end:'ok',sessionId:'sess-a',root:'conv-a',finishedAt:iso(26*60000+30000),finalText:'group two answer'});
+ await poll();await until(()=>$('#list [data-endjob="g4"]')&&!$('#live-g4')&&!$('#live-g3'),'the whole-view group to settle');
+ const g2=$('#list [data-endjob="g4"]').closest('.cmp');
+ check('whole view: the failed answer joins the other answer of the same request',g2&&g2.querySelectorAll(':scope > .card').length===2&&g2.previousElementSibling.classList.contains('user'),order().slice(-4));
+ check('whole view: the request shows once',[...$('#list').querySelectorAll('.card.user')].filter(c=>c.textContent.includes('group two')).length===1,order().slice(-6));
+ // a reload in the whole view
+ const wBefore=order();
+ for(const id of Object.keys(state.jobs))delete state.jobs[id];$('#live').innerHTML='';state.stepCache={};state.endedAll=null;state.entries=[];state.lastTs='';state.polledOnce=false;stepCalls.length=0;await poll();
+ await until(()=>$('#list [data-endjob="x1"]')&&$('#list [data-endjob="x2"]')&&$('#list [data-endjob="g4"]'),'the whole-view cards after a reload');await tick();
+ const wAfter=order();
+ check('whole view: after a reload the same cards are back in the same places',JSON.stringify(wAfter)===JSON.stringify(wBefore),[wBefore.slice(-10),wAfter.slice(-10)]);
+ check('whole view: with the same marks',$('#list [data-endjob="x1"] .endtag.stopped')&&$('#list [data-endjob="x2"] .endtag.failed')&&$('#list [data-endjob="g4"]').closest('.cmp'));
+ check('whole view: the turn records come in one request, none per conversation',stepCalls.filter(u=>u.includes('view=ended')).length===1&&!stepCalls.some(u=>u.includes('session=')),stepCalls);
+ // switching to a conversation and back
+ await selectConv(testConvs[0]);await until(()=>$('#list [data-endjob="x2"]'),'conversation A');await tick();
+ check('in conversation A only its own stopped and failed turns, each once',!$('#list [data-endjob="x1"]')&&$('#list').querySelectorAll('[data-endjob="x2"]').length===1&&$('#list').querySelectorAll('[data-endjob="g4"]').length===1&&!$('#live').querySelector('.card:not(.off)'));
+ await selectConv(null);await until(()=>$('#list [data-endjob="x1"]')&&$('#list [data-endjob="x2"]'),'back in the whole view');await tick();
+ check('back in the whole view every card is there once',['x1','x2','g4','run1'].every(id=>$('#list').querySelectorAll('[data-endjob="'+id+'"]').length===1)&&JSON.stringify(order())===JSON.stringify(wAfter),order().slice(-10));
+ // deleting conversation B in the whole view takes its cards along
+ dropConv('conv-b',['sess-c']);await tick();await tick();await tick();
+ check('deleting a conversation removes its stopped card and request from the whole view',!$('#list [data-endjob="x1"]')&&!$('#list').textContent.includes('whole view request')&&$('#list [data-endjob="x2"]'),order().slice(-8));
  check('No browser runtime errors',testErrors.length===0,testErrors);
 }catch(e){results.push({name:'test exception',ok:false,info:e.stack})}
 const out=document.createElement('pre');out.id='cards-result';out.textContent=JSON.stringify(results);document.body.appendChild(out);
@@ -171,7 +235,7 @@ async function main(){
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'cards-test-'));
  try{
   const chrome=process.env.CHROME_BIN||path.join(process.env.ProgramFiles||'C:\\Program Files','Google','Chrome','Application','chrome.exe');
-  const {stdout}=await promisify(execFile)(chrome,['--headless=new','--disable-background-networking','--disable-extensions','--no-first-run','--window-size=1000,800','--user-data-dir='+profile,'--virtual-time-budget=20000','--dump-dom','http://127.0.0.1:'+server.address().port+'/#c=conv-a'],{windowsHide:true,timeout:60000,maxBuffer:32*1024*1024});
+  const {stdout}=await promisify(execFile)(chrome,['--headless=new','--disable-background-networking','--disable-extensions','--no-first-run','--window-size=1000,800','--user-data-dir='+profile,'--virtual-time-budget=40000','--dump-dom','http://127.0.0.1:'+server.address().port+'/#c=conv-a'],{windowsHide:true,timeout:90000,maxBuffer:32*1024*1024});
   const m=stdout.match(/<pre id="cards-result">([\s\S]*?)<\/pre>/);if(!m)throw Error('Browser tests did not finish.');
   const results=JSON.parse(m[1].replace(/&quot;/g,'"').replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&amp;/g,'&'));
   for(const r of results)console.log((r.ok?'PASS ':'FAIL ')+r.name+(r.info!==undefined?' '+JSON.stringify(r.info):''));

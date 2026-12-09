@@ -688,6 +688,7 @@ function dropConv(root,members){
   state.convs=state.convs.filter(x=>x.root!==root);
   state.entries=state.entries.filter(e=>!ids.has(e.session_id));
   for(const [k,j] of Object.entries(state.jobs))if(j.status==='done'&&(ids.has(j.root)||ids.has(j.sessionId)))delete state.jobs[k];
+  if(state.endedSids)for(const id of ids)state.endedSids.delete(id);
   if(seen[root]){delete seen[root];saveSeen()}
   try{localStorage.removeItem('agentchat.draft.'+root);sessionStorage.removeItem('agentchat.draft.'+root+'.attachments');if(lsGet('agentchat.lastConv')===root)localStorage.removeItem('agentchat.lastConv')}catch(e){}
   renderConvs();render();
@@ -1202,7 +1203,7 @@ function onEvent(type,d){
   }
   if(type==='job.done'){const c=liveCard(j);const endCls=endClass(d);c.querySelector('.who').textContent=NAME[j.agent]+(d.ok?T(' · 완료'):'');if(!d.ok)endMark(c,endCls);
     const sb0=c.querySelector('.steps');if(sb0 && !liveJobVisible(j)){j.stepsDirty=true}else if(sb0){sb0.classList.remove('open');stepsPaint(sb0,j.steps||[],false,j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0)}
-    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);if(!d.ok&&state.sel&&state.stepCache&&liveJobVisible(j))delete state.stepCache[state.sel.root]; /* its record is new: drawEnded reads it */const pb=c.querySelector('button[data-preempt]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;row.textContent=(endCls==='failed'?'⚠ ':'')+d.error;t.appendChild(row)}
+    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);if(!d.ok&&state.sel&&state.stepCache&&liveJobVisible(j))delete state.stepCache[state.sel.root];if(!d.ok)state.endedAll=null; /* its record is new: drawEnded reads it */const pb=c.querySelector('button[data-preempt]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;row.textContent=(endCls==='failed'?'⚠ ':'')+d.error;t.appendChild(row)}
     if(d.finalText&&!j.textAcc){j.textAcc=d.finalText;j.bodyDirty=true;if(liveJobVisible(j))paintPendingLive(j,c)}
     else if(d.ok&&!d.finalText&&!j.textAcc){const t=c.querySelector('.tools');const row=document.createElement('div');row.textContent=T('⚠ 답변이 비어 있습니다');t.appendChild(row)}
     if(d.usage){const t=c.querySelector('.tools');const row=document.createElement('div');const u=d.usage;const ms=j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0;row.textContent=T('📊 {0}입력 {1}{2} · 출력 {3}', (ms>0?fmtMs(ms)+' · ':''), fmtTok((u.input||0)+(u.cached||0)+(u.cache_write||0)), (u.cached?T(' (캐시 {0}', fmtTok(u.cached))+')':''), fmtTok(u.output||0))+(u.model?' · '+u.model:'');t.appendChild(row)}
@@ -1229,9 +1230,10 @@ function endMark(card,cls){card.classList.add('ended',cls);card.classList.remove
 // of that request arriving later folds into it (endedReq).
 function endedReq(e){const a=state.ucards&&state.ucards.get(sendKey(e.summary));if(!a)return null;const t=new Date(e.ts).getTime(),r=pageRoot(e.session_id);for(const x of a){if(x.el.isConnected&&Math.abs(t-x.t)<=120000&&pageRoot(x.sid)===r&&(x.el.dataset.endagents||'').split(' ').includes(e.agent))return x.el}return null}
 function sendSettled(id){for(const u of document.querySelectorAll('#live .card.user')){const ids=(u.dataset.jobs||'').split(' ').filter(Boolean);if(ids.includes(id)&&ids.some(x=>x!==id&&state.jobs[x]&&state.jobs[x].status!=='done'))return false}return true}
-function endedCard(r){const cls=endClass(r);const div=document.createElement('div');div.className='card ended '+cls+' '+(r.agent||'');
+function endedCard(r,ref){const cls=endClass(r);const div=document.createElement('div');div.className='card ended '+cls+' '+(r.agent||'');
   div.dataset.endjob=r.jobId;div.dataset.agent=r.agent||'';div.dataset.sid=r.session_id||'';div.dataset.ts=r.ts||'';
-  div.innerHTML='<div class="meta"><span class="who '+esc(r.agent||'')+'">'+esc(NAME[r.agent]||r.agent||'')+'</span><span>'+kst(r.ts)+'</span></div><div class="body"></div><div class="tools"></div>';
+  const proj=!state.sel&&ref&&ref.project?'<span class="ctx">📁 '+esc(ref.project)+'</span>':''; /* the whole view names the project, as on the other cards */
+  div.innerHTML='<div class="meta"><span class="who '+esc(r.agent||'')+'">'+esc(NAME[r.agent]||r.agent||'')+'</span><span>'+kst(r.ts)+'</span>'+proj+'</div><div class="body"></div><div class="tools"></div>';
   div.querySelector('.who').after(endTag(cls));
   if(r.text)div.querySelector('.body').innerHTML=md(r.text);
   if(r.error){const row=document.createElement('div');row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+r.error;div.querySelector('.tools').appendChild(row)}
@@ -1257,23 +1259,46 @@ function endedOnAnswer(r){if(!r.tail)return false;const norm=x=>String(x||'').re
     if(!c.querySelector('.meta .endtag')){const cls=endClass(r);c.classList.add('ended',cls);c.querySelector('.meta .who').after(endTag(cls));c.dataset.endjob=r.jobId;if(r.error){const w=document.createElement('div'),row=document.createElement('div');w.className='tools';row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+r.error;w.appendChild(row);c.appendChild(w)}}
     return true}
   return false}
-function endedPut(r){const k=sendKey(r.request||''),t=Date.parse(r.started||r.ts),root=pageRoot(r.session_id);let req=null;
+// ref: in the whole view, a record of the same session (its project, host and folder)
+function endedPut(r,ref){const k=sendKey(r.request||''),t=Date.parse(r.started||r.ts),root=pageRoot(r.session_id);let req=null;
   for(const x of (k&&state.ucards&&state.ucards.get(k))||[]){if(x.el.isConnected&&Math.abs(x.t-t)<=120000&&pageRoot(x.sid)===root){req=x.el;break}}
-  if(!req&&k&&state.f.user){const e={role:'user',agent:r.agent,session_id:r.session_id,ts:r.started||r.ts,summary:r.request,project:(state.sel&&state.sel.project)||'',cwd:(state.sel&&state.sel.cwd)||''};
+  if(!req&&k&&state.f.user){const from=state.sel||ref||{};const e={role:'user',agent:r.agent,session_id:r.session_id,ts:r.started||r.ts,summary:r.request,project:from.project||'',host:state.sel?'':from.host||'',cwd:from.cwd||''};
     req=card(e);req.dataset.endreq=r.jobId;$('#list').insertBefore(req,listAt(e.ts));noteUser(e,req);foldLiveUser(e,req)}
-  const div=endedCard(r);
+  const div=endedCard(r,ref);
   if(req){whoLabel(req,r.agent);req.dataset.endagents=((req.dataset.endagents||'')+' '+r.agent).trim();endedAfter(req,div,r)}
   else $('#list').insertBefore(div,listAt(r.ts))}
-function drawEnded(){if(!state.sel||!routeViewReady())return;const root=state.sel.root,lookup=stepsOf(root);
-  lookup.then(recs=>{if(!state.sel||state.sel.root!==root)return;let changed=false;
+// The whole view asks for the stopped and failed turns of every session it shows in one request (/api/steps?view=ended), each session from
+// its earliest record on the page. The other sessions of the same conversations come along from the conversation's earliest record (a model
+// whose every turn there failed has no record of its own), and so do the sessions of stopped turns with no record yet (a new conversation
+// stopped at once).
+function endedAllOf(){const at=new Map(),last=new Map(),put=(id,ts)=>{if(!id)return;ts=String(ts||'');if(!at.has(id)||ts<at.get(id))at.set(id,ts);if(!last.has(id)||ts>last.get(id))last.set(id,ts)};
+  for(const e of state.entries)if(e.role!=='note')put(e.session_id,e.ts);
+  for(const c of state.convs){const m=(c.members||[]).filter(id=>at.has(id));if(!m.length)continue;const from=m.reduce((x,id)=>at.get(id)<x?at.get(id):x,at.get(m[0])),to=m.reduce((x,id)=>last.get(id)>x?last.get(id):x,last.get(m[0]));
+    for(const id of c.members)if(!at.has(id)){put(id,from);put(id,to)}}
+  const sids=state.endedSids||(state.endedSids=new Map()),start=String((state.entries[0]||{}).ts||'');
+  for(const j of Object.values(state.jobs))if(j.status==='done'&&j.ok===false&&(j.sessionId||j.root)&&!sids.has(j.sessionId||j.root))sids.set(j.sessionId||j.root,String(j.startedAt||start));
+  for(const [id,ts] of sids)put(id,ts);
+  const ids=[...at.keys()].sort((a,b)=>last.get(b).localeCompare(last.get(a))).slice(0,200).sort();
+  if(!ids.length)return Promise.resolve([]);
+  const since=ids.reduce((m,id)=>at.get(id)<m?at.get(id):m,at.get(ids[0])),key=since+'|'+ids.join(',');
+  if(state.endedAll&&state.endedAll.key===key)return state.endedAll.p;
+  const p=fetch('/api/steps?'+new URLSearchParams({view:'ended',since,sessions:ids.join(',')}))
+    .then(r=>{if(r.ok===false)throw Error();return r.json()})
+    .then(d=>(d.records||[]).filter(r=>at.has(r.session_id)&&String(r.ts||'')>=at.get(r.session_id)))
+    .catch(()=>{if(state.endedAll&&state.endedAll.p===p)state.endedAll=null;return []});
+  state.endedAll={key,p};return p}
+function drawEnded(){if(!routeViewReady()||(state.fresh&&!state.sel))return;const root=state.sel?state.sel.root:'',lookup=root?stepsOf(root):endedAllOf();
+  lookup.then(recs=>{if((state.sel?state.sel.root:'')!==root||(state.fresh&&!state.sel)||!routeViewReady())return;let changed=false;
     const older=$('#list .earlier-history')?Date.parse(($('#list .card[data-ts]')||{dataset:{}}).dataset.ts||''):NaN; /* turns before the shown part of a long conversation wait for 「이전 기록 더 보기」 */
+    const ref=new Map();if(!root)for(const e of state.entries)if(e.role!=='note'&&e.session_id)ref.set(e.session_id,e); /* the whole view: a record of the turn's session gives its project and host, for the filters and the card */
     for(const r of recs.filter(x=>x&&x.ok===false&&x.jobId).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)))){
-      if(!passes({role:'assistant',agent:r.agent,session_id:r.session_id,summary:(r.text||'')+' '+(r.request||''),project:(state.sel&&state.sel.project)||''}))continue;
+      const at=root?null:ref.get(r.session_id);
+      if(!passes({role:'assistant',agent:r.agent,session_id:r.session_id,summary:(r.text||'')+' '+(r.request||''),project:root?(state.sel.project||''):(at&&at.project)||'',host:(at&&at.host)||''}))continue;
       if(Date.parse(r.ts)<older)continue;
       const j=state.jobs[r.jobId];
       if(j){if(j.status!=='done'||!sendSettled(r.jobId))continue;retireLiveCard(r.jobId,j);changed=true}
       if(document.querySelector('#list [data-endjob="'+CSS.escape(r.jobId)+'"]')||endedOnAnswer(r))continue;
-      endedPut(r);changed=true}
+      endedPut(r,at);changed=true}
     if(changed){groupAnswers();if(state.atBottom)scrollBottom()}})}
 function dropLiveUser(id){for(const u of document.querySelectorAll('#live .card.user')){const ids=(u.dataset.jobs||'').split(' ').filter(Boolean);if(!ids.includes(id))continue;const left=ids.filter(x=>x!==id);if(left.length)u.dataset.jobs=left.join(' ');else u.remove()}}
 function retireLiveCard(id,j){const a=document.getElementById('live-'+id);if(a){const openDiff=a.querySelector('.diffbox');if(openDiff){const target=[...document.querySelectorAll('#list .card:not(.user):not(.note)')].reverse().find(c=>c.dataset.agent===j.agent&&(!j.sessionId||c.dataset.sid===j.sessionId));if(target)target.appendChild(openDiff)}a.remove()}dropLiveUser(id);delete state.jobs[id]}

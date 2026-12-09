@@ -1072,6 +1072,8 @@ function recordTurnSteps(job) {
     turnStepStore.append(session, { ts: job.finishedAt, started: job.startedAt || job.createdAt || null, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: job.startedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(versions?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null}:{}),...ended,steps:job.steps||[] });
   } catch (e) { /* the list is a convenience: a turn never fails over it */ }
 }
+// what the window draws a stopped or failed turn from (its card after a reload); older records have no end: the page guesses it from the reason
+const endedFields = r => (r.ok === false ? { ok: false, end: r.end || null, error: r.error || '', request: r.request || '', text: r.text || '', started: r.started || null, agent: r.agent || '' } : {});
 function turnStepsFor(sessionIds) {
   const out = [];
   for (const id of sessionIds) {
@@ -4305,6 +4307,18 @@ const server = http.createServer(async (req, res) => {
     const sid = url.searchParams.get('session') || '';
     const ids = new Set([sid]); for (const m of membersOf(rootOf(sid))) ids.add(m);
     const view = url.searchParams.get('view');
+    // the whole view: the stopped and failed turns of every session it shows (sessions=a,b,…, finished at or after since), in one answer
+    // instead of one request per conversation
+    if (view === 'ended') {
+      const since = String(url.searchParams.get('since') || '');
+      const list = [...new Set(String(url.searchParams.get('sessions') || '').split(',').map(s => s.trim()).filter(Boolean))].slice(0, 300);
+      const records = [];
+      for (const id of list) for (const r of turnStepStore.read(id)) {
+        if (r.ok !== false || !r.jobId || (since && String(r.ts || '') < since) || isDeleted(r.session_id, r.ts)) continue;
+        records.push({ session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms, stepCount: Array.isArray(r.steps) ? r.steps.length : 0, ...endedFields(r) });
+      }
+      return json(res, 200, { records });
+    }
     if (view === 'turn') {
       const ts = url.searchParams.get('ts');
       const job = url.searchParams.get('job') || '';
@@ -4358,8 +4372,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { records: stepRecs.map(r => ({
         session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms,
         stepCount: Array.isArray(r.steps) ? r.steps.length : 0, versions: r.versions,
-        // a turn that was stopped or failed: what its card shows after a reload (older records have no end: the page guesses it from the reason)
-        ...(r.ok === false ? { ok: false, end: r.end || null, error: r.error || '', request: r.request || '', text: r.text || '', started: r.started || null, agent: r.agent || '' } : {})
+        ...endedFields(r) // a turn that was stopped or failed: what its card shows after a reload
       })) });
     }
     return json(res, 200, { records: stepRecs });
