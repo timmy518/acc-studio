@@ -761,7 +761,11 @@ const versionAssets = new Map([
 const pageAssets = new Map([
   ['/chat-ui.css', 'text/css; charset=utf-8'],
   ['/chat-ui.js', 'text/javascript; charset=utf-8'],
-  ['/context-usage.js', 'text/javascript; charset=utf-8']
+  ['/context-usage.js', 'text/javascript; charset=utf-8'],
+  ['/side-pane.css', 'text/css; charset=utf-8'], // the side pane beside the conversation (tabs: files, later terminal and browser)
+  ['/side-pane.js', 'text/javascript; charset=utf-8'],
+  ['/code-diff.css', 'text/css; charset=utf-8'], // the side pane draws a turn's change with the work record's diff view
+  ['/code-diff.js', 'text/javascript; charset=utf-8']
 ].map(([url, type]) => [url, {type, body:fs.readFileSync(path.join(WEB_DIR, url.slice(1)))}]));
 // ---------- the pages' language: /i18n.js is web/i18n.js with the chosen language and its dictionary in front ----------
 let i18nCache = null;
@@ -967,6 +971,27 @@ function recordTurnFiles(job) {
 function turnFilesFor(sessionIds) {
   try { return fs.readFileSync(TURN_FILES, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(r => r && sessionIds.has(r.session_id)); } catch (e) { return []; }
 }
+// The side pane's file reader (src/server/file-view.js): a conversation reads the files under its working folders and the registered
+// project folders, and the files its turn records name; the password folder and the state folder are never read.
+const fileView = require('./file-view').createFileView({
+  isLocal: req => isLoopback(req),
+  scope(conv) {
+    const folders = new Set(), files = new Set();
+    if (conv) {
+      const root = rootOf(conv), ids = membersOf(root); ids.add(conv);
+      try { refresh(); } catch (e) { /* the log as last read */ }
+      for (const e of cache.entries) if (e.cwd && ids.has(e.session_id)) folders.add(e.cwd);
+      for (const j of jobs.values()) if (j.cwd && (ids.has(j.sessionId) || jobRoot(j) === root)) folders.add(j.cwd);
+      for (const r of turnFilesFor(ids)) { if (r.cwd) folders.add(r.cwd); for (const f of r.files || []) if (f && f.path) files.add(path.resolve(r.cwd || '', String(f.path))); }
+      if (versions) try { for (const r of versions.conversationRuns([...ids])) if (r.folder && Array.isArray(r.changedFiles)) for (const f of r.changedFiles) files.add(path.resolve(r.folder, String(f))); } catch (e) { /* no work record */ }
+    }
+    if (registry) try { for (const g of registry.groups({ virtual: true })) for (const p of g.paths || []) if (p.path) folders.add(p.path); } catch (e) { /* no registry */ }
+    return { folders: [...folders], files: [...files] };
+  },
+  never: () => [STATE_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR), path.join(APP_ROOT, '접속용 비밀번호'), process.env.AGENTCHAT_MASTER_KEY_FILE, process.env.AGENTCHAT_VAULT_FILE],
+  maxText: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_TEXT) || undefined, // tests make the limits small
+  maxImage: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_IMAGE) || undefined
+});
 // ---------- the steps of a turn, for the "작업 과정" list above each answer ----------
 // What the model did on the way to its answer, in order: thoughts (or their summaries, when the tool sends them), tool calls with
 // how they ended, and what it said before going on. Sent live as job.step events and kept per session for finished turns.
@@ -4298,6 +4323,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (url.pathname === '/api/approval/list') return json(res, 200, { pending: [...approvals.values()].map(approvalView) });
+  if (fileView.handle(req, res, url)) return; // GET /api/file, /api/file/raw: one file for the side pane, never a folder listing
   if (url.pathname === '/api/files') {
     const sid = url.searchParams.get('session') || '';
     const ids = new Set([sid]); for (const m of membersOf(rootOf(sid))) ids.add(m);

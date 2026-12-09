@@ -230,4 +230,4 @@ class FileJournal {
     return {body:output,name:path.basename(entry.file)};
   }
 }
-module.exports={FileJournal};
+module.exports={FileJournal,secretDir,privateFile}; // the names: the side pane's file reader (src/server/file-view.js) treats them as secrets too
