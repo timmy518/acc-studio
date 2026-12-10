@@ -120,7 +120,9 @@ test('쿠폰이 없으면 그대로', () => {
       changelog2: 'README를 고치는 대화에 변경 기록을 만들었다고 알려 주세요.',
       // the side pane's terminal shots (taken last: these turns are added to 「장바구니 합계 버그 수정」 and 「README 설치 안내」)
       termAsk: '고친 내용을 원격 저장소에 올려 주세요.',
-      termOut: '테스트를 돌려서 README의 테스트 절에 적힌 대로 실행되는지 확인해 주세요.'
+      termOut: '테스트를 돌려서 README의 테스트 절에 적힌 대로 실행되는지 확인해 주세요.',
+      // a Claude subagent (taken late too: this turn is added to 「장바구니 합계 버그 수정」)
+      agents: '테스트가 없는 함수가 있는지 하위 에이전트로 찾아봐 주세요.'
     },
     // the demo site the side pane's browser tab opens (capture.js serves it on localhost; world() builds the page)
     SITE: { lang: 'ko', title: '장바구니 · shop-cart', products: '상품', cart: '장바구니', badge: '개발 서버', heading: '장바구니', count: '상품 3개',
@@ -199,6 +201,10 @@ test('쿠폰이 없으면 그대로', () => {
       termAsk: { say: '터미널에서 git push를 실행하겠습니다.', message: 'git push가 저장소의 사용자 이름과 비밀번호를 묻습니다. 옆 패널의 터미널에 직접 입력해 주세요.',
         answer: '원격 저장소에 올렸습니다.' },
       termOut: { say: 'README의 테스트 절에 적힌 대로 npm test를 실행하겠습니다.', answer: '`npm test`로 테스트 5개가 모두 통과했습니다. README의 테스트 절과 맞습니다.' },
+      agents: { think: '함수와 테스트를 하나씩 맞춰 보는 일은 하위 에이전트에 맡기면 이 대화의 컨텍스트를 아낄 수 있다.', desc: '테스트가 없는 함수 찾기',
+        prompt: 'src/cart.js의 함수마다 test 폴더에 그 함수를 시험하는 테스트가 있는지 확인하고, 테스트가 없는 경우를 알려 주세요.',
+        say: 'src/cart.js의 함수 목록부터 뽑고 테스트 파일과 맞춰 보겠습니다.', found: '`total`에는 쿠폰 없이 부르는 경우의 테스트가 없습니다. 나머지 두 함수는 테스트가 있습니다.',
+        answer: '하위 에이전트가 src/cart.js의 함수 3개를 확인했습니다. `subtotal`과 `applyCoupon`에는 테스트가 있고, `total`은 쿠폰 없이 부르는 경우를 시험하지 않습니다. 그 테스트를 추가할까요?' },
       fallback: who => `${who}가 요청을 확인했습니다.`
     },
     D: {
@@ -225,7 +231,7 @@ test('쿠폰이 없으면 그대로', () => {
         fixUser: '수량을 반영', fixReq: '원인을 찾아서', fixAnswer: '원인은', couponReq: '할인 쿠폰 계산에도',
         coverage: '커버리지', coverageThink: '커버리지 명령', deploy: '스테이징', rounding: '금액 반올림', rounding2: '정수 원 단위',
         codexReview: '검토 결과', reviewSum: '검토 결과를 정리', reviewed: '검토했습니다', changelogReq: 'CHANGELOG.md)을 만들어',
-        csvStop: '따옴표로 감싸', couponAnswer: '쿠폰 테스트 3개'
+        csvStop: '따옴표로 감싸', couponAnswer: '쿠폰 테스트 3개', agentsAnswer: '하위 에이전트가 src/cart.js'
       }
     }
   };
@@ -342,7 +348,9 @@ test('no coupon leaves the total as it is', () => {
       changelog: 'Please create a changelog (CHANGELOG.md) in the docs folder, based on the recent commits.',
       changelog2: 'Let the conversation that edits the README know that I made a changelog.',
       termAsk: 'Please push the fix to the remote repository.',
-      termOut: 'Run the tests and check that they run the way the README test section says.'
+      termOut: 'Run the tests and check that they run the way the README test section says.',
+      // a Claude subagent (taken late too: this turn is added to "Fix the cart total bug")
+      agents: 'Use a subagent to find functions that have no tests.'
     },
     SITE: { lang: 'en', title: 'Cart · shop-cart', products: 'Products', cart: 'Cart', badge: 'dev server', heading: 'Your cart', count: '3 items',
       items: [['Mug', 'White · 350 ml'], ['Coffee beans 200g', 'Colombia · whole bean']], won: n => '₩' + n.toLocaleString('en-US'),
@@ -420,6 +428,10 @@ test('no coupon leaves the total as it is', () => {
       termAsk: { say: 'Running git push in the terminal.', message: 'git push is asking for your user name and password for the repository. Please type them in the terminal in the side pane.',
         answer: 'Pushed to the remote repository.' },
       termOut: { say: 'Running npm test as the README test section says.', answer: 'All 5 tests passed with `npm test`, as the README test section says.' },
+      agents: { think: 'Matching each function against the tests is work a subagent can do without filling this conversation\'s context.', desc: 'Find functions without tests',
+        prompt: 'For each function in src/cart.js, check whether the test folder has a test for it, and list the cases without one.',
+        say: 'Listing the functions in src/cart.js first, then matching them against the test files.', found: '`total` has no test for a call without a coupon. The other two functions have tests.',
+        answer: 'The subagent checked the 3 functions in src/cart.js. `subtotal` and `applyCoupon` have tests; `total` is not tested for a call without a coupon. Shall I add that test?' },
       fallback: who => `${who} got the request.`
     },
     D: {
@@ -444,7 +456,7 @@ test('no coupon leaves the total as it is', () => {
         fixUser: 'account for quantity', fixReq: 'find the cause', fixAnswer: 'The cause was', couponReq: 'discount coupon calculation',
         coverage: 'coverage', coverageThink: 'coverage command', deploy: 'staging server', rounding: 'round amounts', rounding2: 'whole won',
         codexReview: 'Review notes', reviewSum: "summed up Codex's review", reviewed: 'Reviewed.', changelogReq: 'changelog (CHANGELOG.md)',
-        csvStop: 'put quotes around', couponAnswer: 'Added 3 coupon tests'
+        csvStop: 'put quotes around', couponAnswer: 'Added 3 coupon tests', agentsAnswer: 'The subagent checked the 3 functions'
       }
     }
   };
@@ -594,6 +606,17 @@ ul{list-style:none;margin:0;padding:0;background:#fff;border:1px solid #e3e6ec;b
       ], answer: S.csvStop.answer },
 
       { match: REQ.old, agent: 'claude', steps: [], answer: S.old.answer },
+
+      { match: REQ.agents, agent: 'claude', steps: [
+        { think: S.agents.think },
+        { agent: { type: 'Explore', description: S.agents.desc, prompt: S.agents.prompt, model: 'claude-haiku-5-5', ms: 74000, steps: [
+          { say: S.agents.say },
+          { grep: 'function ', path: 'src', out: 'src/cart.js:2:function subtotal(items) {\nsrc/cart.js:6:function applyCoupon(total, coupon) {\nsrc/cart.js:12:function total(items, coupon) {' },
+          { read: 'test/cart.test.js' },
+          { read: 'test/coupon.test.js' },
+          { say: S.agents.found }
+        ] } }
+      ], answer: S.agents.answer, usage: { input: 2100, output: 900, cache: 52000 } },
 
       { match: REQ.coverage, agent: 'claude', steps: [
         { think: S.coverage.think },

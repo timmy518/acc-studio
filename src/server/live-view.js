@@ -523,26 +523,34 @@ function claudeAppSessions() {
     for (const n of names) if (n.endsWith('.jsonl')) { const f = path.join(dir, n); try { const st = fs.statSync(f); files.push({ f, mtime: st.mtimeMs, size: st.size, id: n.slice(0, -6) }); } catch (e) { /* ignore */ } }
   }
   files.sort((a, b) => b.mtime - a.mtime);
+  // A transcript written by `claude -p` (entrypoint sdk-cli: a script, a test or another tool on this PC) is listed only when this
+  // window ran that session; Claude's desktop app leaves such runs out of its own list too. Until 1.6.0 every one was listed, and a
+  // check run by hand showed up as a conversation of its own.
+  const keep = info => { if (!(info.sdk && !sessions.created[info.session_id])) out.push(info); };
   for (const it of files.slice(0, 80)) {
     const c = headCache.get(it.f);
-    if (c && c.mtime === it.mtime) { if (c.info) out.push(c.info); continue; }
-    let cwd = null, title = null, appTitle = null;
+    if (c && c.mtime === it.mtime) { if (c.info) keep(c.info); continue; }
+    // talk: the transcript holds a conversation (a prompt someone wrote, or an answer). A run of a slash command alone (claude -p /usage
+    // or /cost without --no-session-persistence) leaves a transcript with neither; it was listed as an empty "(제목 없음)" until 1.6.0.
+    let cwd = null, title = null, appTitle = null, talk = false, said = null, entry = '';
     try {
       const head = readHead(it.f, 200 * 1024);
       for (const line of head.split('\n')) {
         let o; try { o = JSON.parse(line); } catch (e) { continue; }
         if (!cwd && o.cwd) cwd = o.cwd;
-        if (!title && o.type === 'user' && o.message && !o.toolUseResult) {
+        if (!entry && o.entrypoint) entry = String(o.entrypoint);
+        if (o.type === 'assistant' && o.message && !o.isSidechain) { talk = true; if (!said && Array.isArray(o.message.content)) { const t = o.message.content.filter(x => x && x.type === 'text').map(x => x.text).join(' ').replace(/\s+/g, ' ').trim(); if (t) said = t.slice(0, 120); } }
+        if (!title && o.type === 'user' && o.message && !o.toolUseResult && !o.isMeta) {
           const ct = o.message.content; const t = typeof ct === 'string' ? ct : (ct || []).filter(x => x.type === 'text').map(x => x.text).join(' ');
-          if (!isAutomated(t)) title = stripContext(t).trim().slice(0, 120);
+          if (!isAutomated(t)) { title = stripContext(t).trim().slice(0, 120); talk = true; }
         }
       }
       appTitle = lastCustomTitle(head);
       if (it.size > 200 * 1024) { const t = lastCustomTitle(readTail(it.f, 256 * 1024)); if (t) appTitle = t; }
     } catch (e) { continue; }
-    if ((!cwd && !title && !appTitle) || (cwd && (norm(cwd).startsWith(norm(path.dirname(LOG))) || norm(cwd).startsWith(norm(HELPER_FALLBACK))))) { headCache.set(it.f, { mtime: it.mtime, info: null }); continue; } // skip helper runs (helper folder)
-    const info = { agent: 'claude', session_id: it.id, cwd: cwd || '', project: cwd ? path.basename(cwd) : '', title: title || '(제목 없음)', appTitle, last_ts: new Date(it.mtime).toISOString(), count: 0, source: 'app' };
-    headCache.set(it.f, { mtime: it.mtime, info }); out.push(info);
+    if ((!cwd && !title && !appTitle) || (!talk && !appTitle && it.size <= 200 * 1024) || (cwd && (norm(cwd).startsWith(norm(path.dirname(LOG))) || norm(cwd).startsWith(norm(HELPER_FALLBACK))))) { headCache.set(it.f, { mtime: it.mtime, info: null }); continue; } // skip helper runs (helper folder) and transcripts with no conversation in them
+    const info = { agent: 'claude', session_id: it.id, cwd: cwd || '', project: cwd ? path.basename(cwd) : '', title: title || said || '(제목 없음)', appTitle, last_ts: new Date(it.mtime).toISOString(), count: 0, source: 'app', ...(/^sdk/i.test(entry) ? { sdk: true } : {}) };
+    headCache.set(it.f, { mtime: it.mtime, info }); keep(info);
   }
   return out;
 }
@@ -551,8 +559,11 @@ function codexThreadNames() {
   try { for (const l of fs.readFileSync(CODEX_INDEX, 'utf8').split('\n')) { try { const o = JSON.parse(l); if (o.id && o.thread_name) m[o.id] = o.thread_name; } catch (e) { /* skip */ } } } catch (e) { /* none */ }
   return m;
 }
-const { ChildSessions, readWorkPage, rolloutId } = require('./codex-child-sessions');
+const { ChildSessions, readWorkPage, rolloutId, tokenTotals: codexChildTotals } = require('./codex-child-sessions');
 const codexChildren = new ChildSessions();
+const claudeSubs = require('./claude-subagents'); // Claude subagents: a turn's live record of them, its usage outside the main loop, their files
+const claudeSubFiles = new claudeSubs.ClaudeSubagentFiles(CLAUDE_PROJECTS);
+const CLAUDE_KIDS = 60; // the newest Claude subagents a conversation's helper list shows
 function codexAppSessions() {
   const out = []; const files = [];
   const walk = (dir, depth) => { let names = []; try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; } for (const d of names) { const p = path.join(dir, d.name); if (d.isDirectory()) { if (depth < 4) walk(p, depth + 1); } else if (d.isFile() && d.name.startsWith('rollout-') && d.name.endsWith('.jsonl')) { try { const st = fs.statSync(p); files.push({ f: p, mtime: st.mtimeMs, size: st.size }); } catch (e) { /* ignore */ } } } };
@@ -661,7 +672,7 @@ function conversationList(includeImports, limit=200) {
     const root = rootOf(s.session_id);
     let g = groups.get(root);
     if (!g) { g = { root, session_id: root, members: [], agents: new Set(), latest: {}, latestTs: {}, title: null, rootTitle: null, appTitle: null, rootAppTitle: null, cwd: '', project: '', last_ts: '', first_ts: null, count: 0, source: 'log', webchat: false }; groups.set(root, g); }
-    g.members.push(s.session_id); g.agents.add(s.agent); g.count += s.count;
+    g.members.push(s.session_id); g.agents.add(s.agent); g.count += s.count; if (s.agent === 'claude') (g.claude || (g.claude = [])).push(s.session_id);
     if (String(s.last_ts) > String(g.last_ts)) { g.last_ts = s.last_ts; }
     if (!g.first_ts || String(s.first_ts) < String(g.first_ts)) { g.first_ts = s.first_ts; g.title = s.title; g.appTitle = s.appTitle || g.appTitle; g.cwd = s.cwd; g.project = s.project; g.source = s.source; }
     if (s.session_id === root) { g.rootTitle = s.title; g.rootAppTitle = s.appTitle || null; g.cwd = s.cwd || g.cwd; g.project = s.project || g.project; }
@@ -678,7 +689,14 @@ function conversationList(includeImports, limit=200) {
   }
   const childGroups = codexChildren.byConversation(rootOf);
   for (const conv of list) {
-    if (childGroups.has(conv.root)) conv.childSessions = childGroups.get(conv.root);
+    // helper sessions: the threads Codex started by itself, then Claude's subagents (newest first, at most CLAUDE_KIDS)
+    const kids = (childGroups.get(conv.root) || []).map(c => ({ ...c, agent: 'codex' }));
+    const claude = [];
+    for (const sid of (groups.get(conv.root) || {}).claude || []) for (const c of claudeSubFiles.children(sid)) claude.push(c);
+    claude.sort((a, b) => b.mtime - a.mtime);
+    for (const c of claude.slice(0, CLAUDE_KIDS)) kids.push({ id: c.id, parent: '', name: c.name, last_ts: c.last_ts, depth: 1, agent: 'claude', type: c.type, model: claudeModelName(c.model) || c.model, ...(c.bg ? { bg: true } : {}) });
+    if (kids.length) conv.childSessions = kids;
+    if (claude.length > CLAUDE_KIDS) conv.childMore = claude.length - CLAUDE_KIDS;
   }
   list.sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || String(b.last_ts).localeCompare(String(a.last_ts)));
   for (const c of list) convNameCache.set(c.root, c.name);
@@ -1066,6 +1084,7 @@ const browserToolOn = job => browserPane.available && settingsToolOn(job);
 // kind: 'think' | 'tool' | 'say' | 'sum' (a one-line summary of the calls before it); state of a tool step: run | done | fail | stop.
 const STEPS_DIR = path.join(STATE_DIR, 'steps');
 const STEP_MAX = 500;
+const SUB_STEP_MAX = 150, SUB_STEP_ALL = 2000; // a subagent's own steps sit under its Agent call: capped per agent and per turn, apart from the turn's own
 const stepClip = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + ' …' : s; };
 const baseName = p => String(p || '').replace(/\\/g, '/').split('/').filter(Boolean).pop() || '';
 const stepsFile = id => path.join(STEPS_DIR, String(id).replace(/[^\w.-]+/g, '_').slice(0, 120) + '.jsonl');
@@ -1075,8 +1094,10 @@ function stepAdd(job, s, force) {
   if (job.status === 'done' && !force) return null;
   if (turnCtx && job.tc) turnCtx.step(job, s); // the turn's context record keeps every step in full, also past the list's cap
   job.steps = job.steps || [];
-  if (job.steps.length >= STEP_MAX) return null;
-  const step = { n: job.steps.length, at: Math.max(0, Date.now() - new Date(job.startedAt || Date.now()).getTime()), kind: s.kind, tool: s.tool || '', label: stepClip(String(s.label || '').replace(/\s+/g, ' ').trim(), 300), detail: stepClip(s.detail || '', s.kind === 'tool' ? 800 : 6000), id: s.id ? String(s.id) : '', state: s.state || (s.kind === 'tool' ? 'run' : 'done') };
+  const par = s.parent ? String(s.parent) : '';
+  if (par) { const c = job.subSteps || (job.subSteps = new Map()); c.set(par, (c.get(par) || 0) + 1); if (c.get(par) > SUB_STEP_MAX || (job.subStepAll = (job.subStepAll || 0) + 1) > SUB_STEP_ALL) return null; }
+  else if ((job.mainSteps = (job.mainSteps || 0) + 1) > STEP_MAX) return null;
+  const step = { n: job.steps.length, at: Math.max(0, Date.now() - new Date(job.startedAt || Date.now()).getTime()), kind: s.kind, tool: s.tool || '', label: stepClip(String(s.label || '').replace(/\s+/g, ' ').trim(), 300), detail: stepClip(s.detail || '', s.kind === 'tool' ? 800 : par ? 2000 : 6000), id: s.id ? String(s.id) : '', state: s.state || (s.kind === 'tool' ? 'run' : 'done'), ...(par ? { parent: par } : {}) };
   job.steps.push(step);
   broadcast('job.step', { jobId: job.id, step });
   return step;
@@ -1109,6 +1130,29 @@ function stepEnd(job, id, state, note) {
     return true;
   }
   return false;
+}
+// A subagent's own step (its message carries parent_tool_use_id): kept under its Agent call; the main loop's held text is left alone.
+function subStep(job, par, s) { return stepAdd(job, { ...s, parent: par }); }
+const stepFirst = t => String(t || '').split('\n').map(x => x.replace(/^[#*>\s-]+/, '').replace(/[*\s]+$/, '')).find(Boolean) || String(t || '');
+// The Agent call's step carries what is known of its agent (claude-subagents.js subView); each change goes to the page.
+function subStepSync(job, id) {
+  const s = job.subs && job.subs.get(id); if (!s || !job.steps) return;
+  for (let i = job.steps.length - 1; i >= 0; i--) { const st = job.steps[i]; if (st.kind === 'tool' && st.id === id && !st.parent) { st.sub = claudeSubs.subView(s, claudeModelName); broadcast('job.step', { jobId: job.id, step: st }); return; } }
+}
+// A turn whose first result waited for a background agent ends when the CLI does (every result read), or CLAUDE_HOLD_MS after it.
+const CLAUDE_HOLD_MS = 10 * 60 * 1000;
+function claudeHold(job) {
+  if (job.claudeHeld) return;
+  job.claudeHeld = true;
+  job.claudeHoldTimer = setTimeout(() => { if (job.status !== 'done') finishJob(job, claudeFinal(job)); }, CLAUDE_HOLD_MS);
+}
+// What a Claude turn ends with, from every result line it printed (claude-subagents.js noteResult). A turn already stopped, replaced or
+// timed out stays so even when a result line slips out while its process tree is being ended (taskkill takes a moment).
+function claudeFinal(job) {
+  const a = job.resAcc || { n: 0, texts: [] }, last = a.last || {}, bad = a.lastError;
+  const cut = job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : null;
+  const finalText = a.n > 1 ? (a.texts.join('\n\n') || job.text_out) : (typeof last.result === 'string' ? last.result : job.text_out);
+  return { ok: !a.error && !cut, error: cut || (a.error ? authHint(String((bad && (bad.result || bad.error)) || T('오류')).slice(0, 400)) : null), finalText, usage: claudeUsage(job, last) };
 }
 // A short label for one Claude tool call, in the manner of the step rows of the Claude Code desktop app.
 function claudeStepOf(c) {
@@ -1152,6 +1196,7 @@ function codexStepDone(job, it) {
 function recordTurnSteps(job) {
   if (job.thinkBuf) { const t = job.thinkBuf; job.thinkBuf = ''; stepThinkNow(job, t, true); }
   job.sayBuf = ''; // what was still held back is the answer
+  if (job.subs) { claudeSubs.subsEnd(job, job.ok); for (const id of job.subs.keys()) subStepSync(job, id); if (job.sessionId) claudeSubFiles.forget(job.sessionId); } // agents still marked running end with the turn; the helper list looks again
   if(!versions && !job.steps?.length && job.ok)return; // a turn that was stopped or failed is always kept: the window draws its card from this record after a reload
   for (const s of job.steps||[]) if (s.kind === 'tool' && s.state === 'run') { s.state = job.ok ? 'done' : 'stop'; broadcast('job.step', { jobId: job.id, step: s }); }
   const session=job.sessionId || jobRoot(job);
@@ -1928,10 +1973,11 @@ async function startJob(job) {
   child.on('close', code => {
     clearTimeout(timer);
     if (buf.trim()) handleLine(job, buf.trim());
+    if (job.status !== 'done' && job.claudeHeld && !job.timedOut && !job.stopped && !job.preempted) return finishJob(job, claudeFinal(job)); // a turn with a background agent: every result is in
     if (job.status !== 'done') {
       const ok = code === 0 && !job.timedOut && !job.stopped;
       const err = job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : (code !== 0 ? T`종료 코드 ${code}. ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400)}` : null);
-      finishJob(job, { ok, error: ok ? null : err });
+      finishJob(job, { ok, error: ok ? null : err, ...(job.resAcc && job.resAcc.n ? { usage: claudeUsage(job, job.resAcc.last) } : {}) }); // results it had printed still count
     }
   });
 }
@@ -2006,7 +2052,11 @@ function handleLine(job, line, opts = {}) {
   }
   if (job.agent === 'claude') {
     if (o.type === 'system' && o.subtype === 'init' && job.mode === 'auto' && o.permissionMode && o.permissionMode !== 'auto' && !job.autoFallback) { job.autoFallback = o.permissionMode; broadcast('job.note', { jobId: job.id, note: T('이 모델이나 요금제에서는 Claude 자동 모드를 쓸 수 없어, 안전처럼 명령마다 물어봅니다.') }); }
-    if (o.type === 'system' && o.subtype === 'init' && o.session_id) { versionEvent(job,'agent.ready',{model:o.model,tools:o.tools,skills:o.skills,agents:o.agents,permissionMode:o.permissionMode}); if (!defer) claudeNoteModel(job, o.model, o.claude_code_version); if (!defer) { job.sessionId = o.session_id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId }); } }
+    if (o.type === 'system' && o.subtype === 'init' && o.session_id) { if (job.claudeInit) return; job.claudeInit = true; /* a background agent's notice starts the main loop again with another init line */ versionEvent(job,'agent.ready',{model:o.model,tools:o.tools,skills:o.skills,agents:o.agents,permissionMode:o.permissionMode}); if (!defer) claudeNoteModel(job, o.model, o.claude_code_version); if (!defer) { job.sessionId = o.session_id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId }); } }
+    else if (o.type === 'system' && /^task_/.test(String(o.subtype || ''))) { // a subagent started, went on or ended (claude-subagents.js)
+      const id = claudeSubs.subEvent(job, o), s = id && job.subs.get(id);
+      if (s) { if (s.bg && s.st !== 'run') stepEnd(job, id, s.st); subStepSync(job, id); }
+    }
     else if (o.type === 'system' && (o.subtype === 'compact_boundary' || /compact/i.test(String(o.subtype || '')))) {
       if (versions) {
         try {
@@ -2017,9 +2067,23 @@ function handleLine(job, line, opts = {}) {
       }
       broadcast('job.note', { jobId: job.id, note: T('Claude 대화 컨텍스트가 압축되었습니다(다음 턴에서 복구 인덱스를 자동 주입합니다)') });
     }
+    else if (o.type === 'assistant' && o.message && Array.isArray(o.message.content) && o.parent_tool_use_id) { // a subagent's own message: its steps go under its Agent call and its text is not the answer
+      const par = String(o.parent_tool_use_id);
+      claudeSubs.subMessage(job, par, o);
+      for (const c of o.message.content) {
+        if (!c) continue;
+        if (c.type === 'text' && String(c.text || '').trim()) subStep(job, par, { kind: 'say', label: c.text.trim().split('\n')[0], detail: c.text.trim() });
+        else if (c.type === 'thinking' && c.thinking) subStep(job, par, { kind: 'think', label: stepFirst(c.thinking.trim()), detail: c.thinking.trim() });
+        else if (c.type === 'tool_use') {
+          if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(c.name) && c.input) { const file = c.input.file_path || c.input.notebook_path; addFile(job, file, c.name === 'Write' ? 'write' : 'edit'); rememberToolFile(job, c.id, file); }
+          subStep(job, par, { kind: 'tool', tool: c.name, ...claudeStepOf(c), id: c.id, input: c.input });
+        }
+      }
+      subStepSync(job, par);
+    }
     else if (o.type === 'assistant' && o.message && Array.isArray(o.message.content)) {
       if (o.message.model && !job.modelSeen) { job.modelSeen = o.message.model; broadcast('job.note', { jobId: job.id, note: T`모델: ${o.message.model}` }); }
-      if (o.message.usage && !o.parent_tool_use_id) { const mu = o.message.usage, c = num(mu.input_tokens) + num(mu.cache_read_input_tokens) + num(mu.cache_creation_input_tokens); if (c) { job.ctxTokens = c; ctxLive(job, c, 0); } } // the size of the context of the latest model call (not a subagent's)
+      if (o.message.usage) { const mu = o.message.usage, c = num(mu.input_tokens) + num(mu.cache_read_input_tokens) + num(mu.cache_creation_input_tokens); if (c) { job.ctxTokens = c; ctxLive(job, c, 0); } } // the size of the context of the latest model call (a subagent's messages are taken above)
       for (const c of o.message.content) {
         if (c.type === 'text' && c.text) { job.text_out = (job.text_out || '') + (job.text_out ? '\n\n' : '') + c.text; broadcast('job.text', { jobId: job.id, text: c.text }); stepText(job, c.text); }
         else if (c.type === 'thinking' && c.thinking) stepThink(job, c.thinking); // the thought (or its summary) when the model sends one
@@ -2030,13 +2094,17 @@ function handleLine(job, line, opts = {}) {
             rememberToolFile(job,c.id,file);
           }
           broadcast('job.tool', { jobId: job.id, ...toolSummary('claude', c) });
+          const agentCall = claudeSubs.isAgentTool(c.name) && c.id && claudeSubs.subStart(job, c); // a subagent starts: its events and messages are taken from here on
           stepTool(job, { id: c.id, tool: c.name, ...claudeStepOf(c), input: c.input });
+          if (agentCall) subStepSync(job, String(c.id));
         }
       }
     } else if (o.type === 'user' && o.message && Array.isArray(o.message.content)) { // tool results: how each call ended
       for (const c of o.message.content) if (c && c.type === 'tool_result' && c.tool_use_id) {
+        const id = String(c.tool_use_id), sub = !o.parent_tool_use_id && job.subs && job.subs.get(id);
         finishToolFile(job,c.tool_use_id,!c.is_error);
-        stepEnd(job, c.tool_use_id, c.is_error ? 'fail' : 'done');
+        if (sub) { claudeSubs.subResult(job, id, o.tool_use_result, !!c.is_error); if (!(sub.bg && sub.st === 'run')) stepEnd(job, id, sub.st === 'run' ? 'done' : sub.st); subStepSync(job, id); } // a background agent's call returns at once: its step ends with its notice
+        else stepEnd(job, c.tool_use_id, c.is_error ? 'fail' : 'done');
         versionToolResult(job,c.tool_use_id,c.is_error?'fail':'done',c.content);
       }
     } else if (o.type === 'tool_use_summary' && o.summary) { // only when CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES is set (it costs a small model call per batch)
@@ -2046,10 +2114,11 @@ function handleLine(job, line, opts = {}) {
       broadcast('job.note', { jobId: job.id, note: T('한도: {0}', limitLine(lim)) });
     } else if (o.type === 'result') {
       if (!defer && o.session_id) { job.sessionId = o.session_id; linkSession(job); }
-      // A turn already stopped, replaced or timed out stays so even when its result line slips out while the process tree is being ended
-      // (taskkill takes a moment): the user's stop is what the turn ends with.
-      const cut = job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : null;
-      finishOrDefer({ ok: !o.is_error && !cut, error: cut || (o.is_error ? authHint(String(o.result || o.error || T('오류')).slice(0, 400)) : null), finalText: typeof o.result === 'string' ? o.result : job.text_out, usage: claudeUsage(job, o) });
+      claudeSubs.noteResult(job, o);
+      // A turn that ran a background agent prints more than one result: the first waits for the agent and for the main loop's answer to
+      // its notice, the next follows at once. It ends when the CLI does, with every result's text and usage.
+      if (!defer && !job.timedOut && !job.preempted && !job.stopped && claudeSubs.subBackground(job, o)) { claudeHold(job); return; }
+      finishOrDefer(claudeFinal(job)); // the user's stop, a replacement or the time limit is what a cut turn ends with (claudeFinal)
     }
   } else if (job.agent === 'antigravity') {
     if (o.event === 'init' && o.conversation_id) {
@@ -2249,6 +2318,7 @@ function linkSession(job) {
 }
 function finishJob(job, { ok, error, finalText, usage }) {
   if (job.status === 'done') return;
+  if (job.claudeHoldTimer) clearTimeout(job.claudeHoldTimer);
   const wasQueued = job.status === 'queued' || job.status === 'new'; // stopped before it ever started: "cancelled while queued"
   job.status = 'done'; job.ok = ok; job.error = error || null; job.finishedAt = new Date().toISOString();
   if (job.sessionId) {
@@ -2568,7 +2638,14 @@ if (limits.claude && limits.claude.windows) {
 }
 // cost: total_cost_usd as the CLI reports it, which is the running total of the whole session (a resumed session carries its earlier
 // turns), not this turn's own cost; usageReport charges each turn what that total grew by (claudeTurnCosts).
+// A window turn sums every result line it printed (job.resAcc, claude-subagents.js noteResult) and carries `sub`: what it used outside its
+// main loop, per model (its subagents and any other call the CLI made), which result.usage leaves out. Helper runs pass a result alone.
 function claudeUsage(job, o) {
+  const a = job.resAcc;
+  if (a && a.n) {
+    const m = a.main, sub = claudeSubs.outsideMain(job, job.modelSeen || job.model || '');
+    return { input: m.input, cached: m.cached, cache_write: m.cache_write, output: m.output, cost: a.cost, api_ms: a.api_ms, turns: a.turns || 1, model: job.modelSeen || Object.keys((o && o.modelUsage) || {})[0] || job.model || '', ...(a.cw5mSeen ? { cw5m: m.cw5m } : {}), ...(sub ? { sub } : {}) };
+  }
   const u = o.usage || {}, cc = u.cache_creation && typeof u.cache_creation === 'object' ? u.cache_creation : null;
   return { input: num(u.input_tokens), cached: num(u.cache_read_input_tokens), cache_write: num(u.cache_creation_input_tokens), output: num(u.output_tokens), cost: Number(o.total_cost_usd) || 0, api_ms: num(o.duration_api_ms), turns: num(o.num_turns) || 1, model: job.modelSeen || Object.keys(o.modelUsage || {})[0] || job.model || '',
     ...(cc && cc.ephemeral_5m_input_tokens != null ? { cw5m: num(cc.ephemeral_5m_input_tokens) } : {}) };
@@ -2598,7 +2675,7 @@ function recordUsage(job, u) {
   const rec = { ts: job.finishedAt || new Date().toISOString(), agent: job.agent, model: u.model || job.model || '', effort: job.effort || '', kind: job.kind || (job.debateId ? 'debate' : 'chat'),
     jobId: job.id || null, session_id: job.sessionId || null, root: job.root || null, cwd: job.cwd || '', ok: job.ok !== false,
     ms: job.startedAt && job.finishedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, api_ms: num(u.api_ms), turns: num(u.turns) || 1,
-    input: num(u.input), cached: num(u.cached), cache_write: num(u.cache_write), output: num(u.output), cost: Number(u.cost) || 0, ...(u.cw5m != null ? { cw5m: num(u.cw5m) } : {}) };
+    input: num(u.input), cached: num(u.cached), cache_write: num(u.cache_write), output: num(u.output), cost: Number(u.cost) || 0, ...(u.cw5m != null ? { cw5m: num(u.cw5m) } : {}), ...(u.sub ? { sub: u.sub } : {}) };
   usageLog.push(rec);
   try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.appendFileSync(USAGE_FILE, JSON.stringify(rec) + '\n'); } catch (e) { /* memory only */ }
   broadcast('usage.turn', rec);
@@ -3002,11 +3079,20 @@ function claudeTokenCost(r) {
 // session's previous turn in this ledger (exact: it is the CLI's own figure). The first turn of a session in the ledger may carry turns
 // run elsewhere (a session handed over from the app, a fork): it is charged its tokens at list price when its total is clearly more.
 // Until 2026-12-08 the totals themselves were added up, which showed $9,088 for a week that cost about $85.
+// The list price of what a Claude turn used outside its main loop (subagents and the like), from its per-model figures (`sub`).
+function subTokenCost(r) {
+  const s = r && r.sub; if (!s || !s.models) return null;
+  let c = 0, any = false;
+  for (const [m, t] of Object.entries(s.models)) { const x = claudeTokenCost({ model: m, ...t }); if (x !== null) { c += x; any = true; } }
+  return any ? c : null;
+}
+// a whole Claude turn at list price: its main loop and what it used outside it (the CLI's own total covers both)
+function claudeEstimate(r) { const a = claudeTokenCost(r), b = subTokenCost(r); return a === null && b === null ? null : (a || 0) + (b || 0); }
 function claudeTurnCosts() {
   const last = new Map(), costs = new Map();
   for (const r of usageLog) {
     if (r.agent !== 'claude') continue;
-    const total = Number(r.cost), k = r.session_id || '', prev = k ? last.get(k) : undefined, est = claudeTokenCost(r);
+    const total = Number(r.cost), k = r.session_id || '', prev = k ? last.get(k) : undefined, est = claudeEstimate(r);
     let c;
     if (!(total > 0)) c = est; // no total (an error before any call): the tokens, if any
     else if (prev !== undefined && total >= prev) { c = total - prev; last.set(k, total); }
@@ -3037,24 +3123,41 @@ function usageReport(days) {
   const dayAgo = k => kstDay(new Date(Date.now() - k * 86400000));
   const today = dayAgo(0), weekStart = dayAgo(6), firstDay = dayAgo(n - 1);
   const blank = () => ({ turns: 0, input: 0, cached: 0, cache_write: 0, output: 0, ms: 0, cost: 0, priced: 0 });
-  const trio = () => ({ claude: blank(), codex: blank(), antigravity: blank(), helper: blank() });
+  // claude_sub: what Claude turns used outside their main loop (subagents and any other call the CLI made; agents = subagents started);
+  // codex_sub: the threads Codex started by itself in this window's turns (agents = threads). Both are left out of their turns' own figures.
+  const trio = () => ({ claude: blank(), codex: blank(), antigravity: blank(), helper: blank(), claude_sub: { ...blank(), agents: 0 }, codex_sub: { ...blank(), agents: 0 } });
   const add = (acc, r, cost) => { acc.turns++; acc.input += num(r.input); acc.cached += num(r.cached); acc.cache_write += num(r.cache_write); acc.output += num(r.output); acc.ms += num(r.ms); if (cost !== null) { acc.cost += cost; acc.priced++; } };
+  const addSub = (acc, agents, t, cost) => { acc.turns++; acc.agents = (acc.agents || 0) + agents; acc.input += num(t.input); acc.cached += num(t.cached); acc.cache_write += num(t.cache_write); acc.output += num(t.output); if (cost !== null) { acc.cost += cost; acc.priced++; } };
   const totals = { today: trio(), week: trio(), all: trio() };
   const byDay = new Map(); const models = new Map(); const claudeCosts = claudeTurnCosts();
+  const bucket = (d, key, fn) => { fn(totals.all[key]); if (d >= weekStart) fn(totals.week[key]); if (d === today) fn(totals.today[key]); if (d < firstDay) return; let row = byDay.get(d); if (!row) { row = { day: d, ...trio() }; byDay.set(d, row); } fn(row[key]); };
+  const modelRow = (mk, agent, model, sub) => { let m = models.get(mk); if (!m) { m = { agent, model, ...(sub ? { sub: true, agents: 0 } : {}), ...blank(), levels: {} }; models.set(mk, m); } return m; };
   for (const r of usageLog) {
     const d = kstDay(r.ts); const key = r.kind === 'helper' ? 'helper' : asAgent(r.agent);
-    const cost = r.agent === 'claude' ? (claudeCosts.has(r) ? claudeCosts.get(r) : null) : apiEquivalent(r);
-    add(totals.all[key], r, cost); if (d >= weekStart) add(totals.week[key], r, cost); if (d === today) add(totals.today[key], r, cost);
+    let cost = r.agent === 'claude' ? (claudeCosts.has(r) ? claudeCosts.get(r) : null) : apiEquivalent(r);
+    const sub = r.agent === 'claude' && r.kind !== 'helper' && r.sub ? r.sub : null, subCost = sub ? subTokenCost(r) : null;
+    if (subCost !== null && cost !== null) cost = Math.max(0, cost - subCost); // the CLI's cost of a turn covers its subagents, which have rows of their own
+    bucket(d, key, acc => add(acc, r, cost));
+    if (sub) bucket(d, 'claude_sub', acc => addSub(acc, num(sub.n), sub, subCost));
     if (d < firstDay) continue;
-    let row = byDay.get(d); if (!row) { row = { day: d, ...trio() }; byDay.set(d, row); } add(row[key], r, cost);
     // per model over the same days as the chart; an Antigravity model is one row whatever its level, with the levels counted inside
     const raw = r.model || T('(기본)'), lv = r.agent === 'antigravity' ? (raw.match(/-(minimal|low|medium|high|xhigh)$/) || [])[1] : '';
     const name = lv ? raw.slice(0, -lv.length - 1) : raw;
-    const mk = `${r.agent}|${name}`; let m = models.get(mk); if (!m) { m = { agent: r.agent, model: name, ...blank(), levels: {} }; models.set(mk, m); } add(m, r, cost);
+    const m = modelRow(`${r.agent}|${name}`, r.agent, name); add(m, r, cost);
     if (lv) m.levels[lv] = (m.levels[lv] || 0) + 1;
+    if (sub && sub.models) for (const [mm, t] of Object.entries(sub.models)) addSub(modelRow(`claude|${mm}|sub`, 'claude', mm, true), num(t.n), t, claudeTokenCost({ model: mm, ...t }));
+  }
+  // The threads Codex started by itself in this window's turns: each one's running total from its rollout, on the day it was last written.
+  const ownCodex = new Set(); for (const r of usageLog) if (r.agent === 'codex' && r.session_id) ownCodex.add(r.session_id);
+  for (const child of codexChildren.children.values()) {
+    const line = codexChildren.lineage(child.id); if (!line || !ownCodex.has(line.ancestor)) continue;
+    const t = codexChildTotals(child); if (!t) continue;
+    const d = kstDay(t.at || child.last_ts), rec = { agent: 'codex', model: t.model || '', input: t.input, cached: t.cached, cache_write: t.cache_write, output: t.output }, c = apiEquivalent(rec);
+    bucket(d, 'codex_sub', acc => addSub(acc, 1, rec, c));
+    if (d >= firstDay) addSub(modelRow(`codex|${rec.model || T('(기본)')}|sub`, 'codex', rec.model || T('(기본)'), true), 1, rec, c);
   }
   const dayList = []; for (let i = n - 1; i >= 0; i--) { const d = dayAgo(i); dayList.push(byDay.get(d) || { day: d, ...trio() }); }
-  return { now: new Date().toISOString(), days: dayList, totals, models: [...models.values()].sort((a, b) => b.turns - a.turns), limits: { claude: (claudeLimitsRefresh(), limitView(limits.claude, { refresh: claudeLimitState() })), codex: limitView(codexLimitsFromRollouts()), antigravity: (agyLimitsRefresh(), limitView(limits.antigravity)) /* asking agy or claude /usage costs no turn; each at most once in ten minutes */ }, recent: usageLog.slice(-15).reverse(), records: usageLog.length };
+  return { now: new Date().toISOString(), days: dayList, totals, models: [...models.values()].sort((a, b) => (Number(!!a.sub) - Number(!!b.sub)) || (b.turns - a.turns)), limits: { claude: (claudeLimitsRefresh(), limitView(limits.claude, { refresh: claudeLimitState() })), codex: limitView(codexLimitsFromRollouts()), antigravity: (agyLimitsRefresh(), limitView(limits.antigravity)) /* asking agy or claude /usage costs no turn; each at most once in ten minutes */ }, recent: usageLog.slice(-15).reverse(), records: usageLog.length };
 }
 // ---------- small helper calls to Claude (Haiku): conversation names and summaries (counted as 'helper' usage) ----------
 function askHaiku(prompt, timeoutMs, kind) {
@@ -4387,6 +4490,12 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/sessions') return json(res, 200, { now: new Date().toISOString(), sessions: conversationList(url.searchParams.get('imports') === '1',url.searchParams.get('history')==='1'?Infinity:200) });
   if (req.method === 'GET' && url.pathname === '/api/child-session-log') {
     const id = url.searchParams.get('session'), root = url.searchParams.get('root');
+    const sub = claudeSubFiles.child(id); // a Claude subagent the helper list found (never a path from the client)
+    if (sub) {
+      if (rootOf(sub.session) !== root) return json(res, 404, {error:T('보조 세션을 찾을 수 없습니다.')});
+      try { return json(res, 200, await claudeSubFiles.page(sub, Number(url.searchParams.get('cursor') || 0), { stepOf: claudeStepOf, T, modelName: claudeModelName })); }
+      catch (e) { return json(res, e instanceof RangeError ? 400 : 404, {error:T('작업 로그를 읽을 수 없습니다.')}); }
+    }
     // Only resolve server-indexed child IDs. Never take a filesystem path from a client.
     const child = codexChildren.children.get(id), lineage = child && codexChildren.lineage(id);
     if (!lineage || rootOf(lineage.ancestor) !== root) return json(res, 404, {error:T('보조 세션을 찾을 수 없습니다.')});

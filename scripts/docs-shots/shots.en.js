@@ -44,7 +44,7 @@ module.exports = {
   },
   'chat-child-log': {
     title: 'Helper session work log panel',
-    desc: 'The panel on the right opened by clicking the helper session "install-review": "install-review · Work log" and "Close" at the top, the note "Helper session of README install guide", step rows like the work steps of an answer card (Work started, Delegated task, Agent message, Tool call, Run command with its exit code (a failure with ✕), Message between agents, Final answer, Work finished) with a time on each row, and "N work records" and "Refresh" at the bottom. It reads again every 5 seconds while open.',
+    desc: 'The panel on the right opened by clicking the helper session "install-review": "install-review · Work log" and "Close" at the top, the note "Helper session of README install guide", below it "Codex helper thread · gpt-6.2-sol" and the running token total of the thread ("Tokens · input … · cache read … · output …"), step rows like the work steps of an answer card (Work started, Delegated task, Agent message, Tool call, Run command with its exit code (a failure with ✕), Message between agents, Final answer, Work finished) with a time on each row, and "N work records" and "Refresh" at the bottom. It reads again every 5 seconds while open.',
     how: 'Staged: the helper sessions\' Codex session files (rollouts) were written into the demo home folder just before the shot and removed after it'
   },
   'chat-banner': {
@@ -108,6 +108,16 @@ module.exports = {
   'chat-steps-closed': {
     title: '"Steps" folded',
     desc: 'The "▶ Steps · n · time taken" line at the top of an answer card (folded) and the "Changed files" line below.'
+  },
+  'chat-steps-subagent': {
+    title: '"Steps" · a subagent',
+    desc: 'The "Steps" of a Claude turn that used a subagent, unfolded, with the subagent\'s row opened. The head counts only the steps the turn took itself (Thinking 1 · Subagent 1). The subagent row (⑂ "Subagent · Find functions without tests") ends with the figures Claude Code reported (Done · time taken · 3 tool uses · tokens), and the steps the subagent took (a remark, a content search, two file reads, what it found) are indented below it inside a dashed line. The usage line under the answer adds "subagents etc. input … · output …".',
+    how: 'Reproduced: the fake Claude prints the subagent events Claude Code 2.1.341 prints (task_started, task_progress, task_notification, the subagent\'s messages with parent_tool_use_id, the per-model usage of the result)'
+  },
+  'chat-child-log-claude': {
+    title: 'Helper sessions · a Claude subagent\'s work log',
+    desc: 'The panel on the right opened from the helper session list of "Fix the cart total bug" for the Claude subagent "Find functions without tests". Under the note "Helper session of Fix the cart total bug" it says who it is and what it used (Claude subagent · Explore · Haiku 5.5 · Done · time taken · 3 tool uses) and the tokens of all its calls (input · cache read · cache write · output · calls), then one row each, with the time, for the delegated task, a remark, the content search, the file reads and what it found.',
+    how: 'Reproduced: the fake Claude leaves the subagent\'s record the way Claude Code does, in the demo home folder\'s .claude\\projects\\…\\subagents (removed after the shot)'
   },
   'chat-steps-open': {
     title: '"Steps" unfolded',
@@ -192,7 +202,7 @@ module.exports = {
   },
   'chat-panel-usage': {
     title: 'Usage panel',
-    desc: 'Usage: the period (14 days), subscription limits per model (5-hour and weekly usage with reset times and where the values come from), the "Turns · tokens" table (today, 7 days, all), "API-equivalent cost, last 7 days · USD estimate", turns per day as bars, and totals by model (turns, input, output, time, cost).'
+    desc: 'Usage: the period (14 days), subscription limits per model (5-hour and weekly usage with reset times and where the values come from), the "Turns · tokens" table (today, 7 days, all; the "└ Subagents etc." row under Claude and the "└ Helper threads" row under Codex count subagents and threads in the Turns column), "API-equivalent cost, last 7 days · USD estimate" (Claude incl. helper and subagents), turns per day as bars, totals by model (turns, input, output, time, cost; a model the subagents used has a "Subagents etc." row of its own) and the "Subagents · by day" table.'
   },
   'chat-panel-schedule': {
     title: 'Schedules panel',

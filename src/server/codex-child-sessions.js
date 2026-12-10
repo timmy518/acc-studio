@@ -180,13 +180,45 @@ async function ownWorkStart(child, file, size) {
   return null; // New child, no own events yet.
 }
 
+// What the helper used: the last token_count event of its rollout (total_token_usage is the thread's running total; input_tokens
+// includes the cached part) and the model its last turn_context names. Read from the end of the file, kept while size and time match.
+const totalsCache = new Map();
+function tokenTotals(child) {
+  let st; try { st = fs.statSync(child.file); } catch { return null; }
+  const hit = totalsCache.get(child.file);
+  if (hit && hit.size === st.size && hit.mtime === st.mtimeMs) return hit.totals;
+  let totals = null, model = '';
+  try {
+    const fd = fs.openSync(child.file, 'r');
+    try {
+      for (const span of [256 * 1024, 4 * 1024 * 1024]) {
+        const n = Math.min(span, st.size), buf = Buffer.alloc(n);
+        fs.readSync(fd, buf, 0, n, st.size - n);
+        const lines = buf.toString('utf8').split('\n');
+        for (let i = lines.length - 1; i >= (n < st.size ? 1 : 0) && !(totals && model); i--) {
+          const l = lines[i];
+          if (!totals && l.includes('"token_count"')) { try { const p = JSON.parse(l).payload || {}; const u = p.info && p.info.total_token_usage; if (u) totals = { input: Math.max(0, Number(u.input_tokens || 0) - Number(u.cached_input_tokens || 0)), cached: Number(u.cached_input_tokens || 0), cache_write: Number(u.cache_write_input_tokens || 0), output: Number(u.output_tokens || 0), at: JSON.parse(l).timestamp || null }; } catch { /* a line cut by the window */ } }
+          if (!model && l.includes('"turn_context"')) { const m = l.match(/"model":"([^"]+)"/); if (m) model = m[1]; }
+        }
+        if ((totals && model) || n === st.size) break;
+      }
+    } finally { fs.closeSync(fd); }
+  } catch { /* unreadable: no figures */ }
+  if (totals) totals.model = model;
+  totalsCache.set(child.file, { size: st.size, mtime: st.mtimeMs, totals });
+  while (totalsCache.size > 500) totalsCache.delete(totalsCache.keys().next().value);
+  return totals;
+}
+
 async function readWorkPage(child, cursor = 0) {
   const file = await fs.promises.open(child.file, 'r');
   try {
     const { size } = await file.stat();
     if (!Number.isSafeInteger(cursor) || cursor < 0 || cursor > size) throw new RangeError('invalid cursor');
+    const tok = tokenTotals(child);
+    const info = { agent: 'codex', ...(tok ? { model: tok.model || '', usage: { input: tok.input, cached: tok.cached, cache_write: tok.cache_write, output: tok.output } } : {}) };
     const floor = await ownWorkStart(child, file, size);
-    if (floor === null) return { events: [], cursor: 0, more: false };
+    if (floor === null) return { events: [], cursor: 0, more: false, info };
     const start = Math.max(floor, cursor);
     if (cursor > floor) {
       const byte = Buffer.alloc(1);
@@ -200,10 +232,10 @@ async function readWorkPage(child, cursor = 0) {
       const event = line.oversized ? { title: '대용량 기록 · 미리보기 생략', detail: '', time: null }
         : line.row && workEvent(line.row, child.id);
       if (event) events.push(event);
-      if (events.length >= 80 || next - start >= 4 * 1024 * 1024) return { events, cursor: next, more: next < size };
+      if (events.length >= 80 || next - start >= 4 * 1024 * 1024) return { events, cursor: next, more: next < size, info };
     }
-    return { events, cursor: next, more: false };
+    return { events, cursor: next, more: false, info };
   } finally { await file.close(); }
 }
 
-module.exports = { ChildSessions, readWorkPage, rolloutId };
+module.exports = { ChildSessions, readWorkPage, rolloutId, rolloutLines, tokenTotals };

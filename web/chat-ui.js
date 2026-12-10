@@ -1,6 +1,7 @@
 'use strict';
 
-// ---- helper sessions: the sessions Codex started by itself inside a conversation ----
+// ---- helper sessions: what the models started by themselves inside a conversation ----
+// Codex's own threads (codex-child-sessions.js) and, since 1.6.0, Claude's subagents (claude-subagents.js, newest first).
 // They fold under the conversation's row in the sidebar; a helper's work log opens in the side panel column (#childPanel),
 // built like the window's other panels, with its events drawn as the step rows of a turn's 「작업 과정」.
 const expandedChildGroups = new Set();
@@ -17,16 +18,18 @@ function childSessionList(conversation) {
   };
   const summary = document.createElement('summary'), caret = document.createElement('span');
   caret.className = 'car'; caret.textContent = '▶';
-  summary.append(caret, T('보조 세션 {0}개', conversation.childSessions.length));
-  summary.title = T('Codex가 이 대화에서 스스로 띄운 세션입니다. 눌러서 펼치거나 접기');
+  summary.append(caret, T('보조 세션 {0}개', conversation.childSessions.length + (conversation.childMore || 0)));
+  summary.title = T('모델이 이 대화에서 스스로 띄운 세션입니다: Codex의 하위 스레드와 Claude의 하위 에이전트. 눌러서 펼치거나 접기');
   group.append(summary);
   const tree = document.createElement('ul'), branches = new Map();
   for (const session of conversation.childSessions) {
     const row = document.createElement('li'), button = document.createElement('button');
     button.type = 'button';
     button.dataset.child = session.id;
+    button.dataset.agent = session.agent || 'codex';
     button.textContent = session.name;
-    button.title = T('{0} · 작업 로그 열기', session.name);
+    const who = [session.type, session.model].filter(Boolean).join(' · ');
+    button.title = session.agent === 'claude' ? T('{0} · Claude 하위 에이전트{1} · 작업 로그 열기', session.name, who ? ' · ' + who : '') : T('{0} · 작업 로그 열기', session.name);
     if (childLog && childLog.id === session.id) { button.classList.add('sel'); button.setAttribute('aria-current', 'true'); }
     button.onclick = () => showChildLog(conversation, session);
     row.append(button);
@@ -42,7 +45,25 @@ function childSessionList(conversation) {
     list.append(branches.get(session.id));
   }
   group.append(tree);
+  if (conversation.childMore) { const more = document.createElement('div'); more.className = 'hint'; more.textContent = T('오래된 Claude 하위 에이전트 {0}개는 목록에서 생략했습니다', conversation.childMore); group.append(more); }
   return group;
+}
+
+// Who the helper is and what it used in all, under its name (the log page's `info`).
+function childInfo(box, info) {
+  if (!box || !info) return;
+  const u = info.usage, lines = [];
+  if (info.agent === 'claude') {
+    const st = info.st === 'done' ? T('완료') : info.st === 'run' ? T('실행 중') : T('끝나지 않음');
+    lines.push([T('Claude 하위 에이전트'), info.type, info.model, info.bg ? T('백그라운드') : '', st, info.ms ? fmtMs(info.ms) : '', info.tools ? T('도구 {0}회', info.tools) : ''].filter(Boolean).join(' · '));
+    if (u) lines.push(T('토큰 · 입력 {0} · 캐시 읽기 {1} · 캐시 쓰기 {2} · 출력 {3} · 호출 {4}회', fmtTok(u.input), fmtTok(u.cached), fmtTok(u.cache_write), fmtTok(u.output), u.calls || 0));
+    box.title = info.st === 'idle' ? T('끝났다는 표시 없이 2분 넘게 기록이 없습니다. 중단되었을 수 있습니다.') : '';
+  } else {
+    lines.push([T('Codex 하위 스레드'), info.model].filter(Boolean).join(' · '));
+    if (u) lines.push(T('토큰 · 입력 {0} · 캐시 읽기 {1} · 출력 {2}', fmtTok(u.input), fmtTok(u.cached), fmtTok(u.output)));
+  }
+  box.textContent = lines.join('\n');
+  box.hidden = !lines.length;
 }
 
 function markChildRows() {
@@ -67,7 +88,8 @@ function childStep(event, n) {
   const title = String(event.title || ''), detail = String(event.detail || ''), part = title.split(' · ');
   const first = detail.split('\n').find(line => line.trim()) || '';
   let step;
-  if (part[0] === '명령 실행') {
+  if (event.step) step = { ...event.step }; // a Claude subagent's log comes as step rows already (claude-subagents.js)
+  else if (part[0] === '명령 실행') {
     const code = /(-?\d+)\s*$/.exec(part[1] || '');
     step = { kind: 'tool', tool: 'command', state: code && code[1] !== '0' ? 'fail' : '', label: code ? T('명령 실행 · 종료 코드 {0}', code[1]) : T('명령 실행'), detail };
   } else if (part[0] === '파일 변경') {
@@ -111,6 +133,8 @@ function showChildLog(conversation, session) {
   head.append(heading, close);
   const parent = document.createElement('div');
   parent.className = 'hint'; parent.textContent = T('{0}의 보조 세션', conversation.name || conversation.title || T('(제목 없음)'));
+  const info = document.createElement('div');
+  info.className = 'hint child-info'; info.hidden = true;
   const box = document.createElement('div'), list = document.createElement('div');
   box.className = 'steps open child-steps'; box.hidden = true;
   list.className = 'sl'; box.append(list);
@@ -120,7 +144,7 @@ function showChildLog(conversation, session) {
   actions.className = 'row act';
   more.className = 'sm'; more.type = 'button'; more.textContent = T('새로고침');
   actions.append(more);
-  panel.append(head, parent, box, status, actions);
+  panel.append(head, parent, info, box, status, actions);
   panel.style.display = 'block';
   if (typeof sideShow === 'function') sideShow(false); // on a narrow screen the sidebar overlay gives way, as when a conversation is picked
 
@@ -134,6 +158,7 @@ function showChildLog(conversation, session) {
       if (!response.ok) throw new Error();
       const page = await response.json();
       if (run !== childLog) return;
+      childInfo(info, page.info);
       for (const event of page.events || []) list.append(childStep(event, run.count++));
       run.cursor = page.cursor; run.loaded = true;
       box.hidden = !run.count;

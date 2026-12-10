@@ -15,6 +15,10 @@
 //   { ask: tool, input }               an approval card (POST /api/approval/ask, as hooks/approval-mcp.js does); waits for the answer
 //   { settings: key, value }           a settings change through the window (POST /api/agent/settings); waits for the answer
 //   { delegate: agent, instruction }   a sub-task for another model (POST /api/agent/delegate); waits for its result
+//   { agent: { type, description, prompt, model, ms, steps } }   (Claude) a subagent the way Claude Code 2.1.341 prints one: the Agent
+//                                      call, task_started, the agent's own messages (parent_tool_use_id) with task_progress after each
+//                                      of its tool calls ({ say } { grep } { read } { exec }), task_notification and the call's result;
+//                                      its record goes to <home>\.claude\projects\<folder>\<session>\subagents\ as Claude Code keeps it
 //   { note, conversation }             a note (POST /api/agent/note); conversation defaults to this turn's own (AGENT_CHAT_CONV)
 //   { hold: name }                     stay at work until a file release-<name> appears beside the log
 //   { terminal: op, command, message, timeout_sec }   the window's terminal tool (POST /api/agent/terminal, as the MCP helper
@@ -30,7 +34,7 @@
 // (item/commandExecution/outputDelta), one per line of `out` or one per string of `stream`, chunkMs apart (the side pane's
 // 「실행 출력」 shows them as they come); holdAt: name stays at work after the pieces until release-<name> appears, then prints
 // `tail` and finishes the command.
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), http = require('http');
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), http = require('http'), os = require('os');
 const [who, ...args] = process.argv.slice(2);
 const LOG = process.env.AGENTS_HANDOFF_LOG;
 const DIR = path.dirname(LOG);
@@ -170,6 +174,45 @@ async function turn() {
   let n = 0, termId = '';
   const id = () => (who === 'codex' ? 'item_' : 'toolu_demo') + (++n);
   const assistant = content => out({ type: 'assistant', message: { model, content, usage } });
+  const subTok = {}; // what the turn's subagents used, per model (the result's model_usage_since_last_result carries it beside the main loop)
+  const subagent = async a => {
+    const tid = id(), agentId = 'a' + crypto.randomBytes(8).toString('hex'), smodel = a.model || model, type = a.type || 'general-purpose', t0 = Date.now();
+    const span = a.ms || 60000, stamp = i => new Date(Date.now() - span + Math.min(span, i * span / 8)).toISOString();
+    assistant([{ type: 'tool_use', id: tid, name: 'Agent', input: { description: a.description, subagent_type: type, prompt: a.prompt } }]);
+    out({ type: 'system', subtype: 'task_started', task_id: agentId, tool_use_id: tid, description: a.description, subagent_type: type, is_backgrounded: false, spawn_depth: 1, task_type: 'local_agent', session_id: sid });
+    const rows = [{ type: 'user', message: { role: 'user', content: a.prompt }, timestamp: stamp(0) }];
+    let tools = 0, k = 0, ctx = 16800;
+    const t = subTok[smodel] || (subTok[smodel] = { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, cacheCreationEphemeral5mInputTokens: 0 });
+    const said = content => {
+      const m = { id: 'msg_demo_' + agentId + '_' + (++k), model: smodel, content, usage: { input_tokens: 2, output_tokens: 70, cache_read_input_tokens: ctx, cache_creation_input_tokens: 1300 } };
+      out({ type: 'assistant', message: m, parent_tool_use_id: tid, agent_id: agentId, subagent_type: type, session_id: sid });
+      rows.push({ type: 'assistant', message: m, timestamp: stamp(rows.length) });
+      t.inputTokens += 2; t.outputTokens += 70; t.cacheReadInputTokens += ctx; t.cacheCreationInputTokens += 1300; t.cacheCreationEphemeral5mInputTokens += 1300; ctx += 1300;
+    };
+    for (const x of a.steps || []) {
+      await sleep(x.pause || 220);
+      if (x.say) { said([{ type: 'text', text: x.say }]); continue; }
+      if (!(x.grep || x.read || x.exec)) continue;
+      const useId = id(), name = x.grep ? 'Grep' : x.read ? 'Read' : 'Bash';
+      said([{ type: 'tool_use', id: useId, name, input: x.grep ? { pattern: x.grep, path: path.join(cwd, x.path || '.') } : x.read ? { file_path: path.join(cwd, x.read) } : { command: x.exec, description: x.desc || '' } }]);
+      await sleep(150);
+      const text = x.out != null ? x.out : x.read ? (() => { try { return fs.readFileSync(path.join(cwd, x.read), 'utf8'); } catch (e) { return ''; } })() : '';
+      const m = { role: 'user', content: [{ type: 'tool_result', tool_use_id: useId, is_error: !!x.code, content: text }] };
+      out({ type: 'user', message: m, parent_tool_use_id: tid, agent_id: agentId, session_id: sid });
+      rows.push({ type: 'user', message: m, timestamp: stamp(rows.length) });
+      tools++;
+      out({ type: 'system', subtype: 'task_progress', task_id: agentId, tool_use_id: tid, description: a.description, subagent_type: type, usage: { total_tokens: ctx, tool_uses: tools, duration_ms: Date.now() - t0 }, last_tool_name: name, session_id: sid });
+    }
+    try {
+      const dir = path.join(os.homedir(), '.claude', 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'), sid, 'subagents');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'agent-' + agentId + '.jsonl'), rows.map(r => JSON.stringify({ ...r, isSidechain: true, agentId, sessionId: sid, cwd })).join('\n') + '\n');
+      fs.writeFileSync(path.join(dir, 'agent-' + agentId + '.meta.json'), JSON.stringify({ agentType: type, description: a.description, toolUseId: tid, spawnDepth: 1, requestShape: 'foreground', model: smodel, finished: true }));
+    } catch (e) { process.stderr.write('subagent record: ' + e.message + '\n'); }
+    const total = ctx + 70;
+    out({ type: 'system', subtype: 'task_notification', task_id: agentId, tool_use_id: tid, status: 'completed', summary: '', usage: { total_tokens: total, tool_uses: tools, duration_ms: span }, session_id: sid });
+    out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: tid, content: [{ type: 'text', text: a.summary || '' }] }] }, tool_use_result: { status: 'completed', agentId, agentType: type, resolvedModel: smodel, totalDurationMs: span, totalTokens: total, totalToolUseCount: tools }, session_id: sid });
+  };
   const toolCall = async (name, input, act, cmdLike) => {
     const tid = id();
     if (who === 'claude') {
@@ -230,6 +273,8 @@ async function turn() {
       if (s.then && r.behavior === 'allow') await toolCall('Bash', { command: s.input.command }, async () => ({ out: s.then }), s.input.command);
     } else if (s.settings) {
       await post('/api/agent/settings', { op: 'set', key: s.settings, value: s.value });
+    } else if (s.agent && who === 'claude') {
+      await subagent(s.agent);
     } else if (s.delegate) {
       const r = await post('/api/agent/delegate', { agent: s.delegate, instruction: s.instruction, permission: s.permission || 'readonly' });
       if (who === 'claude') await toolCall('mcp__agentchat__delegate', { agent: s.delegate, instruction: s.instruction }, async () => ({ out: String(r.answer || r.error || '') }));
@@ -261,7 +306,10 @@ async function turn() {
     setTimeout(() => process.exit(1), 50);
     return;
   }
-  if (who === 'claude') { assistant([{ type: 'text', text: answer }]); out({ type: 'result', subtype: 'success', is_error: false, session_id: sid, result: answer, usage, total_cost_usd: 0 }); }
+  // per model since the last result, as Claude Code 2.1.341 reports it: the main loop's model (its own usage) and the subagents' models
+  const since = Object.keys(subTok).length ? { ...subTok } : null;
+  if (since) { const own = since[model] || { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, cacheCreationEphemeral5mInputTokens: 0 }; since[model] = { ...own, inputTokens: own.inputTokens + usage.input_tokens, outputTokens: own.outputTokens + usage.output_tokens, cacheReadInputTokens: own.cacheReadInputTokens + usage.cache_read_input_tokens, cacheCreationInputTokens: own.cacheCreationInputTokens + usage.cache_creation_input_tokens }; }
+  if (who === 'claude') { assistant([{ type: 'text', text: answer }]); out({ type: 'result', subtype: 'success', is_error: false, session_id: sid, result: answer, usage, total_cost_usd: 0, ...(since ? { model_usage_since_last_result: since } : {}) }); }
   else if (who === 'codex') { out({ type: 'item.completed', item: { id: id(), type: 'agent_message', text: answer } }); out({ type: 'turn.completed', usage: { input_tokens: usage.input_tokens + usage.cache_read_input_tokens, cached_input_tokens: usage.cache_read_input_tokens, output_tokens: usage.output_tokens } }); }
   else { out({ event: 'step_update', step_update: { step_type: 'agent_response', state: 'DONE', text_delta: answer, usage: { input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, cache_read_tokens: usage.cache_read_input_tokens } } }); out({ event: 'result', result: { status: 'SUCCESS', response: answer, conversation_id: sid, usage: {} } }); }
   setTimeout(() => process.exit(0), 50);

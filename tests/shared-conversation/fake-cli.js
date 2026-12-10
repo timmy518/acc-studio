@@ -294,7 +294,10 @@ process.stdin.on('data', d => { input += d; }).on('end', () => {
       out({ type: 'assistant', message: { model: amodel, content: [{ type: 'tool_use', id: 'tool-' + i, name: tl.name, input: tl.input || {} }], usage: ctxUsage } });
       out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tool-' + i, is_error: !!tl.error, content: tl.output || '' }] } });
     }
-    if (who === 'claude') { out({ type: 'assistant', message: { model: amodel, content: [{ type: 'text', text: answer }], usage: ctxUsage } }); out({ type: 'result', subtype: 'success', is_error: false, session_id: sid, result: answer, usage: { input_tokens: 1, output_tokens: 1 } }); }
+    // fake.json "claudeLines": stream lines printed as they are before the answer (a real CLI's subagent events, tests/subagents);
+    // "claudeResults": result lines that take the place of the one result (each merged over it; the text defaults to the answer)
+    if (who === 'claude' && Array.isArray(cfg.claudeLines)) for (const l of cfg.claudeLines) out(l);
+    if (who === 'claude') { out({ type: 'assistant', message: { model: amodel, content: [{ type: 'text', text: answer }], usage: ctxUsage } }); const rbase = { type: 'result', subtype: 'success', is_error: false, session_id: sid, result: answer, usage: { input_tokens: 1, output_tokens: 1 } }; for (const r of (Array.isArray(cfg.claudeResults) && cfg.claudeResults.length ? cfg.claudeResults : [{}])) out({ ...rbase, ...r, session_id: sid }); }
     else if (who === 'codex') { out({ type: 'item.completed', item: { id: 'i1', type: 'agent_message', text: answer } }); out({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } }); }
     else { out({ event: 'step_update', step_update: { step_type: 'agent_response', state: 'DONE', text_delta: answer } }); out({ event: 'result', result: { status: 'SUCCESS', response: answer, conversation_id: sid, usage: cfg.agyUsage || {} } }); } // fake.json "agyUsage": the token counts Antigravity reports
     setTimeout(() => process.exit(0), 50);

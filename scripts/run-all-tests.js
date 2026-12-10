@@ -61,6 +61,7 @@ const SUITES = [
   ['limits/claude', 'window', s('tests/limits/claude-limits-test.js')],
   ['claude-cli', 'window', s('tests/claude-cli/claude-cli-test.js')],
   ['usage-cost', 'window', s('tests/usage/usage-cost-test.js')],
+  ['subagents', 'window', s('tests/subagents/subagents-test.js')],
   ['token-opt', 'window', s('tests/token-opt/token-opt-test.js')],
   ['work-branch', 'window', s('tests/work-branch/work-branch-test.js')],
   ['turn-context/window', 'window', s('tests/turn-context/window-test.js')],

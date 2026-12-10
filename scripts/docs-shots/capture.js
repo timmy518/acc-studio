@@ -317,6 +317,13 @@ async function switchToHash(st) {
 // demo conversation just before they are taken ({ helpers: 'readme' }) and remove them afterwards ({ helpers: null }), so that no
 // other picture shows them. The names and texts are the run language's (world.js D.helpers).
 let STATE = null; // the demo state folder of the current run (W:\_demo)
+// the subagent records demo Claude turns wrote (<home>\.claude\projects\<folder>\<session>\subagents, demo-cli.js { agent })
+function removeClaudeSubagents() {
+  if (!STATE) return;
+  const root = path.join(STATE, 'home', '.claude', 'projects');
+  let projects = []; try { projects = fs.readdirSync(root); } catch (e) { return; }
+  for (const p of projects) { let ss = []; try { ss = fs.readdirSync(path.join(root, p)); } catch (e) { continue; } for (const s of ss) { const d = path.join(root, p, s, 'subagents'); if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true }); } }
+}
 let helperFiles = [];
 function writeHelpers(key) {
   removeHelpers();
@@ -332,14 +339,18 @@ function writeHelpers(key) {
   const cmd = (exit, parsed) => ev('item_completed', { item: { type: 'CommandExecution', exit_code: exit, parsed_cmd: parsed } });
   const call = name => ({ type: 'response_item', timestamp: ts(), payload: { type: 'function_call', name } });
   const msg = (kind, text) => ({ type: 'response_item', timestamp: ts(), payload: { type: 'agent_message', content: [{ type: 'input_text', text: `Message Type: ${kind}\nFrom: /root\nPayload:\n${text}` }] } });
+  // the model and the running token total the panel's first lines show (codex-child-sessions.js tokenTotals); turn_context comes after
+  // task_started, which must stay the second line for the log to find where the helper's own work starts
+  const ctx = () => ({ type: 'turn_context', timestamp: ts(), payload: { model: 'gpt-6.2-sol' } });
+  const tok = (input, cached, output) => ev('token_count', { info: { total_token_usage: { input_tokens: input, cached_input_tokens: cached, cache_write_input_tokens: 0, output_tokens: output, reasoning_output_tokens: 0, total_tokens: input + output } } });
   const a = crypto.randomUUID(), b = crypto.randomUUID(), c = crypto.randomUUID();
   const files = [
-    [c, [meta(c, parent, H.c.name), ev('task_started'), msg('NEW_TASK', H.c.task), say(H.c.say), cmd(0, [{ type: 'unknown', name: 'npm install' }]), cmd(0, [{ type: 'unknown', name: 'npm test' }]),
-      ev('item_completed', { item: { type: 'FileChange', status: 'completed', changes: { 'README.md': {} } } }), say(H.c.final, 'final_answer'), ev('task_complete')]],
-    [b, [meta(b, a, H.b.name), ev('task_started'), msg('NEW_TASK', H.b.task), cmd(0, [{ type: 'unknown', name: 'npm test' }]), say(H.b.final, 'final_answer'), ev('task_complete')]],
-    [a, [meta(a, parent, H.a.name), ev('task_started'), msg('NEW_TASK', H.a.task), say(H.a.say), call('shell'),
+    [c, [meta(c, parent, H.c.name), ev('task_started'), ctx(), msg('NEW_TASK', H.c.task), say(H.c.say), cmd(0, [{ type: 'unknown', name: 'npm install' }]), cmd(0, [{ type: 'unknown', name: 'npm test' }]),
+      ev('item_completed', { item: { type: 'FileChange', status: 'completed', changes: { 'README.md': {} } } }), say(H.c.final, 'final_answer'), tok(186400, 151200, 2380), ev('task_complete')]],
+    [b, [meta(b, a, H.b.name), ev('task_started'), ctx(), msg('NEW_TASK', H.b.task), cmd(0, [{ type: 'unknown', name: 'npm test' }]), say(H.b.final, 'final_answer'), tok(61200, 47900, 910), ev('task_complete')]],
+    [a, [meta(a, parent, H.a.name), ev('task_started'), ctx(), msg('NEW_TASK', H.a.task), say(H.a.say), call('shell'),
       cmd(0, [{ type: 'read', path: 'package.json' }, { type: 'read', path: 'README.md' }]), cmd(1, [{ type: 'unknown', name: 'npm run lint' }]),
-      msg('MESSAGE', H.a.reply), cmd(0, [{ type: 'search', name: 'rg "node" README.md' }]), say(H.a.final, 'final_answer'), ev('task_complete')]]
+      msg('MESSAGE', H.a.reply), cmd(0, [{ type: 'search', name: 'rg "node" README.md' }]), say(H.a.final, 'final_answer'), tok(243500, 201300, 3120), ev('task_complete')]]
   ];
   // the list shows the newest file first: a (with b under it), then c
   files.forEach(([id, rows], i) => {
@@ -400,6 +411,7 @@ async function runPrep(page, steps) {
     else if (s.post) await post(s.post, s.body || {});
     else if (s.pane) await openPaneTab(page, s);
     else if ('helpers' in s) { if (s.helpers) writeHelpers(s.helpers); else removeHelpers(); }
+    else if ('claudeSubagents' in s) removeClaudeSubagents(); // the records a demo Claude subagent left (demo-cli.js): later pictures do not show them
     else if (s.files) { // put files into an <input type=file> as if they were picked
       const doc = await page.send('DOM.getDocument', { depth: 0 });
       const q = await page.send('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: s.files.sel });
