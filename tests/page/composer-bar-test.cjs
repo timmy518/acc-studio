@@ -92,6 +92,8 @@ try{
    check('from 641 px: tabs and permission on the first line, the model row alone on the second with the whole width',Math.abs(sr.top-mr.top)<2&&cr.top>=sr.bottom&&Math.abs(cr.width-$('.cbar').getBoundingClientRect().width)<2,{seg:sr.top,more:mr.top,crow:[cr.top,cr.width]})}
  if(W<=640){const small=[...document.querySelectorAll('.cbar select')].filter(s=>parseFloat(getComputedStyle(s).fontSize)<16).map(s=>s.id||s.dataset.k);
    check('on a phone every picker of the row has 16 px text (iOS zooms into a smaller one)',!small.length,small)}
+ if(W<=640){const go=$('#go').getBoundingClientRect(),ct=$('#cfgToggle').getBoundingClientRect();
+   check('on a phone the line under the message box fits the screen: 권한·폴더 gives way, 보내기 is wholly in sight',document.documentElement.scrollWidth<=innerWidth&&go.right<=innerWidth&&ct.right<=go.left&&shown($('#cfgToggle')),{sw:document.documentElement.scrollWidth,go:[Math.round(go.left),Math.round(go.right)],cfg:Math.round(ct.width)})}
  if(W<=640)check('on a phone the tabs fill their own line above the pickers',Math.abs($('.cbar .seg').getBoundingClientRect().width-crowBox().width)<2&&$('.cbar .seg').getBoundingClientRect().bottom<=crowBox().top);
  for(const a of ['claude','codex','antigravity']){setAgent(a);await tick();check('model and effort in sight for '+a,inView($('#model'))&&inView($('#effort')))}
  // every picker and button of the row in sight without scrolling sideways (the scroll is only the last resort on a very narrow window)
@@ -116,6 +118,10 @@ try{
  check('the three buttons fill the row (none shorter than its minimum)',bw.every(w=>w>=58)&&Math.abs(Math.max(last,ur)-crowBox().right)<=2,{bw,last,ultra:ur,crow:crowBox().right});
  check('each button: the model colour square, then model and effort; the company in title and aria-label, buttons in tab order',btns.map(w=>w.dataset.a).join()==='claude,codex,antigravity'&&btns.every(w=>{const b=w.querySelector('button'),a=w.dataset.a,mk=b.querySelector('.mk.'+a);
    return mk&&mk===b.firstElementChild&&getComputedStyle(mk).backgroundColor!==getComputedStyle(b).backgroundColor&&!b.querySelector('.who')&&b.title.startsWith(NAME[a]+' · ')&&b.getAttribute('aria-label').startsWith(NAME[a]+' · ')&&!b.textContent.includes(NAME[a])}),btns.map(w=>w.querySelector('button').textContent));
+ if(W<=640){const nm=btns.map(w=>{const n=w.querySelector('.mn'),me=w.querySelector('.me'),ch=(()=>{const s=document.createElement('span');s.textContent='0000000000';s.style.cssText='position:absolute;visibility:hidden;white-space:pre';n.append(s);const x=s.getBoundingClientRect().width/10;s.remove();return x})();
+     return {a:w.dataset.a,name:n.textContent,w:Math.round(n.clientWidth),full:Math.round(n.scrollWidth),chars:+(n.clientWidth/ch).toFixed(1),btn:Math.round(w.getBoundingClientRect().width),effort:shown(me)}});
+   check('on a phone the three model names can be read: the effort leaves the button (it is in the menu and the title), each name shows 7 characters or its whole',nm.every(x=>!x.effort&&(x.chars>=7||x.full<=x.w+1)),nm);
+   const tb=btns.map(w=>w.querySelector('button').title);check('the effort is still in each button\\'s title',/high/.test(tb[0])&&/xhigh/.test(tb[1]),tb);}
  if(W>640)check('with the model row on a line of its own the three model names are whole',btns.every(w=>{const n=w.querySelector('.mn');return n.textContent&&n.scrollWidth<=n.clientWidth+1}),btns.map(w=>{const n=w.querySelector('.mn');return n.clientWidth+'/'+n.scrollWidth}));
  check('a button shows model and effort, the whole of it in the title',btns[0].textContent.includes('Opus 5.5')&&btns[0].textContent.includes('high')&&/Claude · Opus 5\.5 · high/.test(btns[0].querySelector('button').title));
  const cw=btns[1];cw.querySelector('button').click();await tick();

@@ -415,7 +415,8 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   table.u{font-size:11px}
   table.u th,table.u td{padding:3px 2px}
   #composer:not(.open) .copt:not(.keep){display:none}
-  #cfgToggle{display:inline-flex}
+  #cfgToggle{display:inline-flex;flex:0 1 auto;min-width:0;gap:4px}
+  #cfgToggle .cfl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} /* a longer language's name is cut before the send button is pushed out of the screen */
   #composer.open #cfgToggle{background:var(--hover)}
   .banner{padding:6px 8px 6px 10px}
   .banner .bs,.banner .lbl{display:none}
@@ -428,7 +429,7 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
 #crow #model,#crow #effort{flex:1 1 0;width:100%;min-width:0}
 #crow>#multiPick{flex:1 1 auto;min-width:0}
 #multiPick .mpw{flex:1 1 auto;min-width:58px;display:flex} /* from its content up: a short name leaves its room to a long one */
-@media (max-width:640px){#multiPick .mpw{flex:1 1 0}} /* a phone has room for none of the names: equal shares, so no name shrinks to nothing */
+@media (max-width:640px){#multiPick .mpw{flex:1 1 0}#multiPick .mpb .me{display:none}} /* a phone has room for none of the names: equal shares, so no name shrinks to nothing, and the effort leaves the button for the name (it is in the menu and the title) */
 #multiPick .mpb{width:100%;min-width:0;max-width:none;overflow:hidden;gap:4px;padding:0 6px}
 .mpb .mk{flex:none;display:inline-block;width:8px;height:8px;background:var(--muted)}
 .mpb .mk.claude{background:var(--claude)}.mpb .mk.codex{background:var(--codex)}.mpb .mk.antigravity{background:var(--agy)}
