@@ -1278,7 +1278,7 @@ function endedPut(r,ref){const k=sendKey(r.request||''),t=Date.parse(r.started||
 // stopped at once).
 function endedAllOf(){const at=new Map(),last=new Map(),put=(id,ts)=>{if(!id)return;ts=String(ts||'');if(!at.has(id)||ts<at.get(id))at.set(id,ts);if(!last.has(id)||ts>last.get(id))last.set(id,ts)};
   for(const e of state.entries)if(e.role!=='note')put(e.session_id,e.ts);
-  for(const c of state.convs){const m=(c.members||[]).filter(id=>at.has(id));if(!m.length)continue;const from=m.reduce((x,id)=>at.get(id)<x?at.get(id):x,at.get(m[0])),to=m.reduce((x,id)=>last.get(id)>x?last.get(id):x,last.get(m[0]));
+  for(const c of state.convs){const m=(c.members||[]).filter(id=>at.has(id));if(!m.length){if(!c.count&&c.last_ts)for(const id of c.members||[])put(id,c.last_ts);continue} /* a conversation with no record at all: its only turn ended without an answer (stopped at once) */const from=m.reduce((x,id)=>at.get(id)<x?at.get(id):x,at.get(m[0])),to=m.reduce((x,id)=>last.get(id)>x?last.get(id):x,last.get(m[0]));
     for(const id of c.members)if(!at.has(id)){put(id,from);put(id,to)}}
   const sids=state.endedSids||(state.endedSids=new Map()),start=String((state.entries[0]||{}).ts||'');
   for(const j of Object.values(state.jobs))if(j.status==='done'&&j.ok===false&&(j.sessionId||j.root)&&!sids.has(j.sessionId||j.root))sids.set(j.sessionId||j.root,String(j.startedAt||start));

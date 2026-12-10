@@ -224,13 +224,23 @@ try{
  // deleting conversation B in the whole view takes its cards along
  dropConv('conv-b',['sess-c']);await tick();await tick();await tick();
  check('deleting a conversation removes its stopped card and request from the whole view',!$('#list [data-endjob="x1"]')&&!$('#list').textContent.includes('whole view request')&&$('#list [data-endjob="x2"]'),order().slice(-8));
+ // a new conversation whose only turn was stopped at once: no record in the log, still its request and card after a reload
+ testConvs.push({root:'sess-q',members:['sess-q'],agents:['claude'],latest:{claude:'sess-q'},agent:'claude',name:'quiet first request',cwd:'C:/work',project:'work',last_ts:iso(30*60000),count:0,webchat:true});
+ await loadConvs();
+ fakeSteps.push(recOf('q1',{session_id:'sess-q',ts:iso(30*60000+5000),started:iso(30*60000),end:'stopped',error:'사용자가 중단',request:'quiet first request',text:''}));
+ for(const id of Object.keys(state.jobs))delete state.jobs[id];$('#live').innerHTML='';state.stepCache={};state.endedAll=null;state.endedSids=null;state.entries=[];state.lastTs='';state.polledOnce=false;await poll();
+ await until(()=>$('#list [data-endjob="q1"]'),'the stopped first turn of a conversation with no record, in the whole view');await tick();
+ const q1=$('#list [data-endjob="q1"]');
+ check('whole view: a conversation whose only turn was stopped at once shows its request and 「■ 중지됨」 after a reload',q1.querySelector('.endtag.stopped')&&q1.previousElementSibling&&q1.previousElementSibling.textContent.includes('quiet first request'),order().slice(-4));
+ await selectConv(testConvs.find(c=>c.root==='sess-q'));await until(()=>$('#list [data-endjob="q1"]'),'the stopped first turn in its conversation');await tick();
+ check('and in its own conversation',$('#list').querySelectorAll('[data-endjob="q1"]').length===1&&$('#list').querySelectorAll('.card.user').length===1,{order:order(),ended:$('#list').querySelectorAll('[data-endjob="q1"]').length,users:[...$('#list').querySelectorAll('.card.user')].map(c=>c.className+' '+c.textContent.slice(0,40))});
  check('No browser runtime errors',testErrors.length===0,testErrors);
 }catch(e){results.push({name:'test exception',ok:false,info:e.stack})}
 const out=document.createElement('pre');out.id='cards-result';out.textContent=JSON.stringify(results);document.body.appendChild(out);
 })();
 </script>`;
 async function main(){
- const server=http.createServer((req,res)=>{const u=req.url.split('?')[0];if(u==='/i18n.js'||u==='/chat-ui.js'||u==='/chat-ui.css'){res.setHeader('Content-Type',(u.endsWith('.css')?'text/css':'application/javascript')+'; charset=utf-8');res.end(fs.readFileSync(path.join(web,u.slice(1)),'utf8'));return}res.setHeader('Content-Type','text/html; charset=utf-8');res.end(page.replace('<script>',pre+'<script>').replace('</body>',driver+'</body>'))});
+ const server=http.createServer((req,res)=>{const u=req.url.split('?')[0];if(/^\/[\w.-]+\.(js|css)$/.test(u)&&fs.existsSync(path.join(web,u.slice(1)))){ /* the page's own scripts and styles (side-pane.js too: served as HTML it was a syntax error) */res.setHeader('Content-Type',(u.endsWith('.css')?'text/css':'application/javascript')+'; charset=utf-8');res.end(fs.readFileSync(path.join(web,u.slice(1)),'utf8'));return}res.setHeader('Content-Type','text/html; charset=utf-8');res.end(page.replace('<script>',pre+'<script>').replace('</body>',driver+'</body>'))});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'cards-test-'));
  try{

@@ -167,6 +167,40 @@ async function waitUp() { let up = false; for (let i = 0; i < 80 && !up; i++) { 
   ok(later.length >= 1 && later.every(r => r.ts >= eRec.ts) && later.some(r => r.jobId === e.jobId) && !later.some(r => r.jobId === a.jobId), 'since leaves out the turns that ended before it', later.map(r => r.jobId));
   ok((await ended({ view: 'ended', sessions: '' })).length === 0, 'no sessions, no records');
 
+  // a turn moved to a fresh session by the context threshold, then stopped; and a new conversation stopped at once. Neither leaves
+  // anything in the log, yet each session must stay in its conversation (/api/sessions members), also after the server restarts.
+  await req('POST', '/api/setting', { contextResetTokens: 200000 });
+  fake({ delay: { claude: 150 }, ctxTokens: { claude: 312400 } });
+  const big = await doneOf((await send({ agent: 'claude', text: 'a long conversation', resume: false })).jobId);
+  const bigRoot = big && big.sessionId;
+  fake({ delay: { claude: 10000 }, partial: { claude: 'fresh half' }, ctxTokens: { claude: 312400 } });
+  const fr = await send({ agent: 'claude', text: 'goes on in a fresh session', resume: true, sessionId: bigRoot });
+  await started(fr.jobId); await until(() => events.find(x => x.ev === 'job.text' && x.d.jobId === fr.jobId), 5000);
+  await stop(fr.jobId);
+  const frDone = await doneOf(fr.jobId), frSid = frDone && frDone.sessionId;
+  ok(frDone && frDone.end === 'stopped' && frSid && frSid !== bigRoot, 'the turn past the threshold ran in a fresh session and was stopped', frDone && [frDone.end, frSid, bigRoot]);
+  fake({ delay: { claude: 10000 } });
+  const nw = await send({ agent: 'claude', text: 'a brand new conversation, stopped at once', resume: false });
+  await until(() => events.find(x => x.ev === 'job.session' && x.d.jobId === nw.jobId), 5000);
+  await stop(nw.jobId);
+  const nwDone = await doneOf(nw.jobId), nwSid = nwDone && nwDone.sessionId;
+  await req('POST', '/api/setting', { contextResetTokens: 0 });
+  const convCheck = async when => {
+    const convs = ((await req('GET', '/api/sessions')).json || {}).sessions || [];
+    const big2 = convs.find(c => c.root === bigRoot), nw2 = convs.find(c => c.root === nwSid);
+    ok(big2 && big2.members.includes(frSid), when + ': the stopped fresh session is a member of its conversation', big2 && big2.members);
+    ok(nw2 && nw2.members.includes(nwSid) && /brand new conversation/.test(nw2.title || nw2.name || ''), when + ': the new conversation stopped at once is listed, named by its request', nw2 || convs.map(c => c.root).slice(0, 5));
+    const sumBig = ((await req('GET', '/api/steps?view=summary&session=' + encodeURIComponent(bigRoot))).json || {}).records || [];
+    const sumNew = ((await req('GET', '/api/steps?view=summary&session=' + encodeURIComponent(nwSid || 'none'))).json || {}).records || [];
+    ok(sumBig.some(r => r.jobId === fr.jobId && r.session_id === frSid && r.request === 'goes on in a fresh session') && sumNew.some(r => r.jobId === nw.jobId && r.end === 'stopped'), when + ': the records a page draws the request and the stopped card from', [sumBig.length, sumNew.length]);
+  };
+  await convCheck('right away');
+  try { server.kill(); } catch (e2) { /* gone */ }
+  await sleep(600); events.length = 0;
+  server = startInstance(PORT, ST, {});
+  if (!await waitUp()) { console.error('FAIL the instance did not start again:\n' + srvOut.slice(-1500)); return finish(2); }
+  await convCheck('after a server restart');
+
   // ---- Antigravity over ACP, as in production: a second instance with FAKE_ACP=1 ----
   try { server.kill(); } catch (e2) { /* gone */ }
   await sleep(500);

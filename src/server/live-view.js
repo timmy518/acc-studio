@@ -445,10 +445,11 @@ setTimeout(rotateIfNeeded, 10000);
 const norm = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 // tcSessions: sessions started fresh with a context pack (they keep turn_context); branchSessions: sessions that ran in a work-branch copy
 // turnStart: when each session's last window turn started (its next turn is shown what other models said or noted meanwhile)
-let sessions = { byFolder: {}, created: {}, links: {}, names: {}, pins: {}, hidden: {}, autoNamed: {}, summaries: {}, review: {}, schedules: [], forks: {}, roles: {}, teams: {}, toolsSeen: {}, turnStart: {}, tcSessions: {}, branchSessions: {}, deleted: {}, deletePending: [], settings: { autoName: true } };
+// quiet: sessions whose window turn ended without an answer, so the log has nothing of them ({ agent, cwd, at, request }; allSessions)
+let sessions = { byFolder: {}, created: {}, links: {}, names: {}, pins: {}, hidden: {}, autoNamed: {}, summaries: {}, review: {}, schedules: [], forks: {}, roles: {}, teams: {}, toolsSeen: {}, turnStart: {}, tcSessions: {}, branchSessions: {}, deleted: {}, deletePending: [], quiet: {}, settings: { autoName: true } };
 try {
   const raw = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8'));
-  if (raw && raw.byFolder) sessions = { byFolder: raw.byFolder || {}, created: raw.created || {}, links: raw.links || {}, names: raw.names || {}, pins: raw.pins || {}, hidden: raw.hidden || {}, autoNamed: raw.autoNamed || {}, summaries: raw.summaries || {}, review: raw.review || {}, schedules: Array.isArray(raw.schedules) ? raw.schedules : [], forks: raw.forks || {}, roles: raw.roles || {}, teams: raw.teams || {}, toolsSeen: raw.toolsSeen || {}, turnStart: raw.turnStart && typeof raw.turnStart === 'object' ? raw.turnStart : {}, tcSessions: raw.tcSessions && typeof raw.tcSessions === 'object' ? raw.tcSessions : {}, branchSessions: raw.branchSessions && typeof raw.branchSessions === 'object' ? raw.branchSessions : {}, deleted: raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}, deletePending: Array.isArray(raw.deletePending) ? raw.deletePending : [], settings: Object.assign({ autoName: true }, raw.settings || {}) };
+  if (raw && raw.byFolder) sessions = { byFolder: raw.byFolder || {}, created: raw.created || {}, links: raw.links || {}, names: raw.names || {}, pins: raw.pins || {}, hidden: raw.hidden || {}, autoNamed: raw.autoNamed || {}, summaries: raw.summaries || {}, review: raw.review || {}, schedules: Array.isArray(raw.schedules) ? raw.schedules : [], forks: raw.forks || {}, roles: raw.roles || {}, teams: raw.teams || {}, toolsSeen: raw.toolsSeen || {}, turnStart: raw.turnStart && typeof raw.turnStart === 'object' ? raw.turnStart : {}, tcSessions: raw.tcSessions && typeof raw.tcSessions === 'object' ? raw.tcSessions : {}, branchSessions: raw.branchSessions && typeof raw.branchSessions === 'object' ? raw.branchSessions : {}, deleted: raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}, deletePending: Array.isArray(raw.deletePending) ? raw.deletePending : [], quiet: raw.quiet && typeof raw.quiet === 'object' && !Array.isArray(raw.quiet) ? raw.quiet : {}, settings: Object.assign({ autoName: true }, raw.settings || {}) };
   else if (raw && typeof raw === 'object') { sessions.byFolder = raw; for (const v of Object.values(raw)) if (v && v.session_id) sessions.created[v.session_id] = v.updated || ''; }
 } catch (e) { /* fresh */ }
 i18n.setLang(sessions.settings.lang || ''); // '' = automatic: AGENTCHAT_LANG, else this computer's language
@@ -606,6 +607,14 @@ function allSessions(includeImports) {
     if (j.kind !== 'fork' || !j.root || !j.sessionId) continue;
     const k = agent + '|' + j.sessionId;
     if (!byId.has(k)) byId.set(k, { agent, session_id: j.sessionId, cwd: j.cwd, project: path.basename(j.cwd), title: j.forkName, first_ts: j.startedAt, last_ts: j.startedAt, count: 0, source: 'log' });
+  }
+  // A session this window ran whose turn ended without an answer (stopped or failed) has nothing in the log: the CLI's hook writes a turn
+  // when it ends with an answer. It still belongs to its conversation (a turn moved to a fresh session by the context threshold), or is
+  // a conversation of its own (a new conversation stopped at once), so that its request and its stopped or failed card are drawn there.
+  for (const [id, q] of Object.entries(sessions.quiet || {})) {
+    const k = (q && q.agent) + '|' + id;
+    if (!q || !q.agent || byId.has(k)) continue;
+    byId.set(k, { agent: q.agent, session_id: id, cwd: q.cwd || '', project: q.cwd ? path.basename(q.cwd) : '', title: q.request || null, firstAnswer: null, first_ts: q.at, last_ts: q.at, count: 0, source: 'log' });
   }
   const appById = new Map(apps.map(a => [`${a.agent}|${a.session_id}`, a]));
   const list = [];
@@ -2143,6 +2152,12 @@ function finishJob(job, { ok, error, finalText, usage }) {
   if (job.sessionId) {
     if (job.kind !== 'delegate') sessions.byFolder[skey(job.agent, job.cwd)] = { session_id: job.sessionId, updated: job.finishedAt, cwd: job.cwd }; // a delegated sub-task is not the folder's "latest conversation"
     sessions.created[job.sessionId] = job.finishedAt;
+    if (!ok && job.kind !== 'delegate' && !job.studio) { // a turn with no answer leaves nothing in the log: keep its session known (allSessions)
+      if (!sessions.quiet) sessions.quiet = {};
+      if (!sessions.quiet[job.sessionId]) sessions.quiet[job.sessionId] = { agent: job.agent, cwd: job.cwd || '', at: job.startedAt || job.finishedAt, request: stripContext(String(job.text || '')).trim().replace(/\s+/g, ' ').slice(0, 120) };
+      const qs = Object.keys(sessions.quiet);
+      if (qs.length > 1000) { qs.sort((a, b) => String(sessions.quiet[a].at).localeCompare(String(sessions.quiet[b].at))); for (const k of qs.slice(0, qs.length - 500)) delete sessions.quiet[k]; }
+    }
     markBranchSession(job);
     if (ok && job.agentTools && !job.debateId) {
       if (!sessions.toolsSeen) sessions.toolsSeen = {};
