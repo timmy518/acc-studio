@@ -13,14 +13,14 @@ const check = (name, cond, detail) => { results.push(`${cond ? 'ok  ' : 'FAIL'} 
 // one run: returns { asks: [card], notes, texts, tools, files, finish, ms, memo }
 function run(scen, mode, opts = {}) {
   return new Promise(resolve => {
-    const t0 = Date.now(); const rec = { asks: [], notes: [], texts: [], tools: [], files: [], cancelled: [], remembered: [], contexts: [], finish: null, finishes: 0, session: null };
+    const t0 = Date.now(); const rec = { asks: [], notes: [], texts: [], tools: [], files: [], cancelled: [], remembered: [], contexts: [], deltas: [], finish: null, finishes: 0, session: null };
     const memo = new Map(Object.entries(opts.memo || {}));
     const job = { id: 'j-' + scen, agent: 'codex', cwd: FAKE_DIR, mode, model: '', effort: 'low', resumeId: opts.resume || null, attachments: opts.images ? opts.images.map(p => ({ path: p, type: 'image/png' })) : [] };
     const runner = createCodexAppServer({
       bin: process.execPath, timeoutMs: opts.timeoutMs !== undefined ? opts.timeoutMs : 20000, spawnArgs: () => [],
       spawnEnv: () => ({ FAKE: scen, ...(opts.env || {}) }),
       onSession: (j, id) => { rec.session = id; }, onText: (j, t) => rec.texts.push(t), onTool: (j, t) => rec.tools.push(t), onNote: (j, n) => rec.notes.push(n), onFile: (j, f, k) => rec.files.push(k + ' ' + f), onLimits: () => {},
-      onContext: (j, c) => rec.contexts.push(c),
+      onContext: (j, c) => rec.contexts.push(c), onExecOutput: (j, id, d) => rec.deltas.push([id, d]),
       ask: (j, card) => { rec.asks.push(card); const pick = typeof opts.pick === 'function' ? opts.pick(card, rec.asks.length) : opts.pick; if (pick === undefined) return new Promise(r => { card._resolve = r; }); return new Promise(r => setTimeout(() => r(pick), opts.pickDelay || 20)); },
       cancelAsk: (j, id) => { rec.cancelled.push(id); for (const c of rec.asks) if (c.requestId === id && c._resolve) c._resolve('decline'); },
       recall: (j, key) => memo.get(key) || null, remember: (j, key, scope, label) => { memo.set(key, scope); rec.remembered.push({ key, scope, label }); },
@@ -233,6 +233,11 @@ const answer = rec => { const t = rec.texts.find(x => x.startsWith('ANSWER ')); 
   check('start parameters (auto): the same sandbox as safe — on-request, workspace-write, reviewer user', answer(r).approvalsReviewer === 'user' && answer(r).approvalPolicy === 'on-request' && answer(r).sandbox === 'workspace-write', JSON.stringify(answer(r)));
   r = await run('plain', 'auto', { env: { FAKE_SANDBOX: 'dangerFullAccess' } });
   check('auto: a thread opened in a wider sandbox than workspace-write is not started', !r.finish.ok && /넓은 권한/.test(r.finish.error) && r.texts.length === 0, JSON.stringify([r.finish, r.texts]));
+
+  r = await run('cmdOutput', 'safe', {});
+  check('a command\'s output pieces go to onExecOutput as they come, with its item id; the step still opens and closes', r.finish.ok && JSON.stringify(r.deltas) === '[["c9","line1\\n"],["c9","line2\\n"]]' && r.tools.length === 2 && r.tools[0].started && r.tools[0].id === 'c9' && r.tools[1].exitCode === 0, JSON.stringify([r.deltas, r.tools.map(t => [t.id, !!t.started, t.exitCode])]));
+  r = await run('echoInit', 'safe', {});
+  check('the command output deltas are not opted out at initialize (the other deltas still are)', !answer(r).capabilities.optOutNotificationMethods.includes('item/commandExecution/outputDelta') && answer(r).capabilities.optOutNotificationMethods.includes('item/agentMessage/delta'), JSON.stringify(answer(r).capabilities));
 
   console.log(results.join('\n'));
   console.log(failed ? `\n${failed} FAILED of ${results.length}` : `\nall ${results.length} checks passed`);

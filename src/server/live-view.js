@@ -1321,12 +1321,14 @@ try {
     onSession: (job, id, thread, settings) => { if(settings?.model)job.modelSeen=settings.model; versionEvent(job,'agent.ready',settings||{}); job.sessionId = id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: id }); },
     onText: (job, text) => { broadcast('job.text', { jobId: job.id, text }); stepText(job, text); },
     onTool: (job, t) => {
+      if (t.name === 'command' && t.id) { if (t.started) terminals.execStart(job, t.id, (t.input && t.input.command) || t.detail); else terminals.execEnd(job, t.id, t.exitCode, t.output); } // 「실행 출력」 in the side pane
       if(!t.started)versionToolResult(job,t.id,t.failed?'fail':'done',t.output,t.exitCode);
       broadcast('job.tool', { jobId: job.id, name: t.name, detail: t.detail, started: !!t.started });
       if (t.started) stepTool(job, { id: t.id, tool: t.name, ...genericStepOf(t.name, t.detail), input: t.input });
       else if (!stepEnd(job, t.id, t.failed ? 'fail' : 'done')) stepTool(job, { id: t.id, tool: t.name, ...genericStepOf(t.name, t.detail), state: t.failed ? 'fail' : 'done', input: t.input });
     },
     onThink: (job, text) => stepThink(job, text),
+    onExecOutput: (job, itemId, delta) => terminals.execOutput(job, itemId, delta),
     onNote: (job, note) => broadcast('job.note', { jobId: job.id, note }),
     onCompaction: (job, reason) => {
       if (!job.studio && !shouldVersion(job.cwd)) return;
@@ -1351,7 +1353,7 @@ try {
     cancelAsk: (job, requestId) => { for (const a of approvalsOf(job.id)) if (a.requestId === requestId) approvalDecide(a.id, false, false, T('Codex가 요청을 거두었습니다')); },
     recall: (job, key) => codexAllowed(job, key),
     remember: (job, key, scope, label) => codexAllow(job, key, scope, label),
-    finish: (job, r) => finishJob(job, r),
+    finish: (job, r) => { terminals.jobEnded(job); finishJob(job, r); },
   });
 } catch (e) { console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message); }
 

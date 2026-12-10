@@ -152,6 +152,25 @@ const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t
     check('English: 「New terminal」 in the menu', await ev(`[...document.querySelectorAll('#sidePaneMenu .mi')].some(x=>/New terminal/.test(x.textContent))`), await ev(`document.getElementById('sidePaneMenu').innerText`));
     await ev(`document.body.click()`);
     await shot('side-pane-terminal-en-1366');
+    await call('POST', '/api/setting', { lang: 'ko' });
+
+    // ---- a command Codex runs in its turn: 「실행 출력」 ----
+    await call('POST', '/api/setting', { codexRunner: 'appserver' });
+    fake({ delay: { codex: 200 }, codexCommand: { command: 'npm test', chunks: ['> test\r\n', 'ok 1 - works\r\n'], exitCode: 0, holdMs: 2500 } });
+    await page(1366, 860);
+    await ev(`SidePane.show()`);
+    const cj = (await call('POST', '/api/send', { agent: 'codex', cwd: WORK, mode: 'safe', text: '시험을 돌려 줘', resume: true, sessionId: root })).json.jobId;
+    const quiet = await until(() => ev(`SidePane.tabs().some(t=>t.type==='termout')`), 10000);
+    check('Codex\'s command appears quietly as 「실행 출력」 in a pane that is open (the active tab stays)', !!quiet && await ev(`SidePane.active().type==='terminal'`), await ev(`JSON.stringify(SidePane.tabs().map(t=>t.type))`));
+    await until(async () => (await call('POST', '/api/agent/job', { id: cj })).json.status === 'done', 20000);
+    await ev(`(()=>{const t=SidePane.tabs().find(x=>x.type==='termout');if(t)t.close()})()`);
+    await ev(`SidePane.hide()`);
+    const btn = await until(() => ev(`(()=>{const st=[...document.querySelectorAll('.steps')].pop();if(st&&!st.classList.contains('open'))st.querySelector('.sh').click();const b=document.querySelector('.step .st-open');return !!b})()`), 10000);
+    check('the command\'s row in the turn\'s steps has a button for its output', !!btn, await ev(`[...document.querySelectorAll('.step')].map(s=>s.textContent).join(' | ').slice(0,300)`));
+    if (btn) await ev(`document.querySelector('.step .st-open').click()`);
+    const shown = await until(async () => await ev(`SidePane.isShown()&&SidePane.active()&&SidePane.active().type==='termout'`) && /ok 1 - works/.test(await ev(screenText)), 10000);
+    check('the button opens the pane on 「실행 출력」 with the command\'s output, read only and ended', !!shown && await ev(`(()=>{const h=${activeHost};return /실행 출력: npm test/.test(document.querySelector('#sidePanel .sp-tab[aria-selected="true"]').textContent)&&/읽기 전용/.test(h.querySelector('.st-stat').textContent)&&/끝남/.test(h.querySelector('.st-stat').textContent)&&h.querySelector('.st-head button:last-child').hidden})()`), await ev(`${activeHost}?${activeHost}.innerText.slice(0,200):''`));
+    await shot('side-pane-terminal-output-1366');
     check('no page errors', (await ev(`(window.__errs||[]).length`)) === 0, '');
   } catch (e) {
     check('the run finished', false, e.stack || e.message);

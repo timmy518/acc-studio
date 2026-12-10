@@ -45,7 +45,8 @@ const SANDBOX_RANK = { readOnly: 0, workspaceWrite: 1, externalSandbox: 2, dange
 const CUA_SERVERS = new Set(['node_repl', 'cua_repl', 'computer-use']);
 
 // streaming deltas this client does not render (it shows whole messages and finished items)
-const QUIET = ['item/agentMessage/delta', 'item/reasoning/summaryTextDelta', 'item/reasoning/summaryPartAdded', 'item/reasoning/textDelta', 'item/commandExecution/outputDelta', 'item/fileChange/outputDelta', 'item/plan/delta', 'turn/diff/updated'];
+// (a command's output, item/commandExecution/outputDelta, is wanted: deps.onExecOutput shows it live in the side pane's 「실행 출력」)
+const QUIET = ['item/agentMessage/delta', 'item/reasoning/summaryTextDelta', 'item/reasoning/summaryPartAdded', 'item/reasoning/textDelta', 'item/fileChange/outputDelta', 'item/plan/delta', 'turn/diff/updated'];
 
 const short = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '…' : s; };
 // A card must never hide the end of what is being approved: over the limit, keep the head and the tail and say what was left out.
@@ -101,6 +102,7 @@ function createCodexAppServer(deps) {
   //   onText(job, text, phase)           an assistant message finished
   //   onTool(job, {name, detail, started})
   //   onNote(job, text)
+  //   onExecOutput(job, itemId, text)    a piece of the output of a command Codex runs (item/commandExecution/outputDelta), as it comes (optional)
   //   onFile(job, absolutePath, kind)    a file change was applied
   //   onLimits(rateLimitSnapshot)        account/rateLimits/updated
   //   onContext(job, { used, window })   after each model call of this turn's own thread: the context it carried (last.totalTokens)
@@ -228,6 +230,7 @@ function createCodexAppServer(deps) {
         if (it.type === 'fileChange' && it.status === 'completed') for (const c of it.changes || []) deps.onFile(job, path.isAbsolute(String(c.path || '')) ? c.path : path.join(job.cwd, String(c.path || '')), (c.kind && c.kind.type) || 'update');
         return deps.onTool(job, { ...s, id: it.id || '', failed, exitCode:it.exitCode, output:it.aggregatedOutput || it.result?.content, input: it });
       }
+      if (method === 'item/commandExecution/outputDelta') { if (deps.onExecOutput && p.itemId) { try { deps.onExecOutput(job, p.itemId, String(p.delta || '')); } catch (e) { /* display only */ } } return; }
       if (method === 'serverRequest/resolved') { if (deps.cancelAsk && p.requestId !== undefined) deps.cancelAsk(job, p.requestId); return; }
       if (method === 'thread/tokenUsage/updated') {
         // one update per model call; `last` is that call. On resume the previous turn's last update is replayed: not this turn's usage.

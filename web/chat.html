@@ -1025,7 +1025,7 @@ function stepsHead(steps,running,ms){const cnt={};let thinks=0,fails=0;
   return {title:(running?T('작업 중'):T('작업 과정'))+(parts.length?' · '+parts.join(' · '):'')+(ms>0?' · '+fmtMs(ms):''),now:now}}
 function stepRow(s){const r=document.createElement('div');r.className='step '+s.kind+' '+(s.state||'');r.dataset.n=s.n;
   r.innerHTML='<span class="ic">'+stepIcon(s)+'</span><span class="lb">'+esc(s.label||'')+'</span>'+(s.detail?'<span class="dt">'+esc(s.detail)+'</span>':'')+(s.kind==='tool'&&s.ms>=1000?'<span class="tm">'+fmtMs(s.ms)+'</span>':'');
-  r.title=T('눌러서 전체 보기');r.onclick=()=>r.classList.toggle('more');return r}
+  r.title=T('눌러서 전체 보기');r.onclick=()=>r.classList.toggle('more');if(window.SideTerminal)SideTerminal.decorate(r,s); /* a Codex command: its output in the side pane (web/side-terminal.js) */return r}
 function stepsBox(){const b=document.createElement('div');b.className='steps';b.innerHTML=T('<div class="sh" title="눌러서 펼치거나 접기"><span class="car">▶</span><span class="ttl"></span><span class="now"></span></div><div class="sl"></div>');b.querySelector('.sh').onclick=()=>b.classList.toggle('open');return b}
 function stepsPaint(b,steps,running,ms){const h=stepsHead(steps,running,ms);b.querySelector('.ttl').textContent=h.title;b.querySelector('.now').textContent=h.now?'· '+h.now:''}
 function stepPut(b,s){const sl=b.querySelector('.sl');const old=sl.querySelector('[data-n="'+s.n+'"]');const row=stepRow(s);if(old){if(old.classList.contains('more'))row.classList.add('more');old.replaceWith(row)}else sl.appendChild(row)}

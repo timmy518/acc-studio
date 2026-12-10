@@ -111,6 +111,15 @@ if (who === 'codex' && args[0] === 'app-server') {
     const tid = 'U' + (++n), started = new Date().toISOString();
     reply(m.id, { turn: { id: tid, status: 'inProgress', items: [] } });
     out({ method: 'turn/started', params: { threadId: thread, turn: { id: tid, status: 'inProgress', items: [] } } });
+    // fake.json "codexCommand" {command, chunks: [text…], exitCode, holdMs}: the turn first runs one command whose output comes in
+    // pieces (item/commandExecution/outputDelta) and finishes holdMs later (the side pane's 「실행 출력」)
+    const cc = cfg.codexCommand, cmdId = 'cmd' + n;
+    if (cc) {
+      const item = { type: 'commandExecution', id: cmdId, command: cc.command || 'echo hi', status: 'inProgress' };
+      out({ method: 'item/started', params: { threadId: thread, turnId: tid, item } });
+      for (const ch of cc.chunks || []) out({ method: 'item/commandExecution/outputDelta', params: { threadId: thread, turnId: tid, itemId: cmdId, delta: ch } });
+      setTimeout(() => out({ method: 'item/completed', params: { threadId: thread, turnId: tid, item: { ...item, status: 'completed', exitCode: cc.exitCode || 0, aggregatedOutput: (cc.chunks || []).join('') } } }), Number(cc.holdMs) || 0);
+    }
     setTimeout(() => {
       const c = ctxOf('codex');
       if (c) out({ method: 'thread/tokenUsage/updated', params: { threadId: thread, turnId: tid, tokenUsage: { total: {}, last: { inputTokens: c - 7, cachedInputTokens: Math.max(0, c - 20), cacheWriteInputTokens: 0, outputTokens: 7, reasoningOutputTokens: 0, totalTokens: c }, modelContextWindow: Number(cfg.codexWindow) || 258400 } } });
@@ -119,7 +128,7 @@ if (who === 'codex' && args[0] === 'app-server') {
       fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');
       out({ method: 'item/completed', params: { threadId: thread, turnId: tid, item: { type: 'agentMessage', id: 'm' + n, text: answer, phase: 'final_answer' } } });
       out({ method: 'turn/completed', params: { threadId: thread, turn: { id: tid, status: 'completed', error: null, items: [] } } });
-    }, delay);
+    }, delay + (cc ? (Number(cc.holdMs) || 0) + 50 : 0));
   };
   process.stdin.on('data', d => {
     buf += d; let i;
