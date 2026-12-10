@@ -7,15 +7,14 @@ const crypto = require('node:crypto');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..', '..');
 const CONTENT_WIDTH = 830;   // GitHub body width in px (approx.)
-const SIDE_MAX_WIDTH = 520;  // light/dark side by side up to this image width; wider images stack
-const SIDE_MAX_PCT = 49;     // each image of a side-by-side pair takes at most 49% of the body
 const LANGS = ['ko', 'en'];
-const THEMES = ['light', 'dark'];
-// Screens are shown in the dark theme. Only the shots marked themes: ['light', 'dark'] in scripts/docs-shots/shots.js
-// (the ones used where the docs explain the theme) are also taken in light and shown as a light/dark pair.
+// The window has one theme (since 1.4.0). Every picture is docs/images/<lang>/dark/<name>.png: the folder keeps the name it had
+// when there were two themes, because hundreds of links in the docs use it. There are no light pictures and no light/dark
+// pairs any more: a light picture or a pair block left in a doc is an error, and embed.js turns a pair into the single picture.
 const SINGLE_THEME = 'dark';
-const SHOTS_FILE = 'scripts/docs-shots/shots.js';
-const THEME_LABEL = { ko: { light: '라이트', dark: '다크' }, en: { light: 'light', dark: 'dark' } };
+const OLD_THEME = 'light';
+// the theme labels the old pair blocks put after their alt texts (read only to take them off again)
+const OLD_THEME_LABELS = [' (라이트)', ' (다크)', ' (light)', ' (dark)'];
 const SYNC_FILE = 'docs/i18n-sync.json';
 // Pairs outside docs/<lang>/ (X.md is English, X.ko.md Korean). A pair is skipped when neither file exists.
 // AGENTS.md, CLAUDE.md and GEMINI.md carry both languages in one file and are not pairs.
@@ -196,75 +195,33 @@ function pngSize(file) {
   } catch { return null; }
 }
 const imageRel = (lang, theme, name) => `docs/images/${lang}/${theme}/${name}.png`;
-// Width of the image of that theme in the document language (light by default); falls back to the other theme and to the
-// older flat docs/images/<name>.png.
-function imageWidth(root, lang, name, theme = 'light') {
-  for (const rel of [imageRel(lang, theme, name), imageRel(lang, theme === 'light' ? 'dark' : 'light', name), `docs/images/${name}.png`]) {
+// Width of a picture in the document language; falls back to the older flat docs/images/<name>.png.
+function imageWidth(root, lang, name) {
+  for (const rel of [imageRel(lang, SINGLE_THEME, name), `docs/images/${name}.png`]) {
     const s = pngSize(abs(root, rel));
     if (s) return s.width;
   }
   return null;
 }
-// Image path relative to the root → { lang, theme, name } (lang/theme null for the old flat layout).
+// Image path relative to the root → { lang, theme, name } (lang/theme null for the old flat layout; theme 'light' only for a
+// picture of the old light theme, which is reported).
 function parseImagePath(rel) {
   const m = /^docs\/images\/(?:(ko|en)\/(light|dark)\/)?([^/]+)\.png$/.exec(rel || '');
   return m ? { lang: m[1] || null, theme: m[2] || null, name: m[3] } : null;
 }
-const autoLayout = width => (width && width <= SIDE_MAX_WIDTH ? 'side' : 'stack');
-const sidePct = width => (width ? Math.max(1, Math.min(SIDE_MAX_PCT, Math.floor(width / CONTENT_WIDTH * 100))) : SIDE_MAX_PCT);
-// A single (dark) picture: the shots are taken at device pixel ratio 1, so its natural width is its size on the screen.
+// The shots are taken at device pixel ratio 1, so a picture's natural width is its size on the screen.
 // Narrower than the body → that many px (a menu or a phone view is not blown up); as wide or wider → 100% of the body.
 const singleWidth = width => (width && width < CONTENT_WIDTH ? String(width) : '100%');
 
-// The themes of a shot definition: ['light', 'dark'] when it is marked with themes including 'light', otherwise ['dark'].
-const shotThemes = shot => (shot && Array.isArray(shot.themes) && shot.themes.includes('light') ? THEMES.slice() : [SINGLE_THEME]);
-// Names of the shots shown as a light/dark pair, read from <root>/scripts/docs-shots/shots.js (none when that file is missing).
-// shots.js is a function of the run's language; it is called with the Korean demo world (world.js, ui.js beside it) or,
-// when those are missing (small test trees), with stand-ins.
-const themeCache = new Map();
-function themeShots(root) {
-  const file = path.resolve(abs(root, SHOTS_FILE));
-  if (themeCache.has(file)) return themeCache.get(file);
-  const set = new Set();
-  if (fs.existsSync(file)) {
-    const mod = require(file);
-    let list = mod;
-    if (typeof mod === 'function') {
-      const dir = path.dirname(file);
-      let ctx = { lang: 'ko', D: {}, ui: k => k, uiRe: k => k };
-      if (fs.existsSync(path.join(dir, 'world.js')) && fs.existsSync(path.join(dir, 'ui.js'))) {
-        const W = require(path.join(dir, 'world.js')).world('ko');
-        const U = require(path.join(dir, 'ui.js'))('ko');
-        ctx = { lang: 'ko', D: { ...W.D, REQ: W.REQ }, ui: U.ui, uiRe: U.uiRe };
-      }
-      list = mod(ctx);
-    }
-    for (const s of list || []) if (s && s.name && shotThemes(s).length > 1) set.add(s.name);
-  }
-  themeCache.set(file, set);
-  return set;
-}
-
 const escAttr = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const unescAttr = s => s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-const withTheme = (alt, lang, theme) => (alt ? `${alt} (${THEME_LABEL[lang][theme]})` : `(${THEME_LABEL[lang][theme]})`);
+// an alt text without the theme label an old pair block put after it
+const stripThemeLabel = alt => { for (const s of OLD_THEME_LABELS) { if (alt === s.trim()) return ''; if (alt.endsWith(s)) return alt.slice(0, -s.length); } return alt; };
 
-// b: { docRel, indent, lang, name, alt, kind: 'single'|'pair' (default pair), and
-//      for a single picture: width ('<px>' or '100%'); for a pair: layout: 'side'|'stack', forced, pct }
-// A single picture is the dark one, with the alt text as it is; a pair is light then dark, each alt text with its theme.
+// b: { docRel, indent, lang, name, alt, width ('<px>' or '100%') } → the lines of the picture's block
 function renderBlock(b) {
-  if (b.kind === 'single') {
-    const src = relFrom(b.docRel, imageRel(b.lang, SINGLE_THEME, b.name));
-    return [`${b.indent}<p align="center">`, `${b.indent}  <img src="${src}" alt="${escAttr(b.alt || '')}" width="${b.width}">`, `${b.indent}</p>`];
-  }
-  const open = `${b.indent}<p align="center"${b.forced ? ` data-layout="${b.layout}"` : ''}>`;
-  const imgs = THEMES.map((theme, i) => {
-    const src = relFrom(b.docRel, imageRel(b.lang, theme, b.name));
-    const alt = escAttr(withTheme(b.alt, b.lang, theme));
-    if (b.layout === 'side') return `${b.indent}  <img src="${src}" alt="${alt}" width="${b.pct}%">`;
-    return `${b.indent}  <img src="${src}" alt="${alt}">${i === 0 ? '<br>' : ''}`;
-  });
-  return [open, ...imgs, `${b.indent}</p>`];
+  const src = relFrom(b.docRel, imageRel(b.lang, SINGLE_THEME, b.name));
+  return [`${b.indent}<p align="center">`, `${b.indent}  <img src="${src}" alt="${escAttr(b.alt || '')}" width="${b.width}">`, `${b.indent}</p>`];
 }
 
 const BLOCK_OPEN = /^(\s*)<p align="center"(?: data-layout="(side|stack)")?>\s*$/;
@@ -294,42 +251,32 @@ function findBlocks(lines, inCode = []) {
   return blocks;
 }
 
-// → { info, errors } ; info = { indent, lang, name, alt, kind: 'single'|'pair', layout, forced, pct, width }
+const PAIR_GONE = '라이트·다크 한 쌍 블록은 없어졌음(화면 테마가 하나): node scripts/docs/embed.js가 다크 그림 한 장짜리 블록으로 바꿈';
+
+// → { info, errors } ; info = { indent, lang, name, alt, kind: 'single'|'pair', width }
+// kind 'pair' is an old light/dark pair block (always an error); its name and alt text (without the theme labels) are read so
+// that embed.js can turn it into the single picture.
 function parseBlock(block, docRel) {
   const errors = [];
   if (!block.closed) errors.push('</p>로 닫히지 않음');
-  if (!block.strictOpen) errors.push('여는 줄이 <p align="center"> 또는 <p align="center" data-layout="side|stack">가 아님');
+  if (!block.strictOpen) errors.push('여는 줄이 <p align="center">가 아님');
   if (block.imgs.length === 1) return parseSingle(block, docRel, errors);
-  if (block.imgs.length !== 2) errors.push(`<img>가 ${block.imgs.length}개(다크 1개 또는 라이트·다크 2개여야 함)`);
+  if (block.imgs.length !== 2) errors.push(`<img>가 ${block.imgs.length}개(다크 그림 1개여야 함)`);
+  else errors.push(PAIR_GONE);
   const parsed = block.imgs.map(a => {
     const r = resolveLink(docRel, a.src || '');
     return { a, img: r && parseImagePath(r.path) };
   });
   const names = [...new Set(parsed.map(p => p.img && p.img.name).filter(Boolean))];
-  if (parsed.some(p => !p.img || !p.img.lang)) errors.push('그림 경로가 images/<ko|en>/<light|dark>/<이름>.png 꼴이 아님');
+  if (parsed.some(p => !p.img || !p.img.lang)) errors.push('그림 경로가 images/<ko|en>/dark/<이름>.png 꼴이 아님');
   if (names.length > 1) errors.push(`한 블록에 그림 이름이 여럿: ${names.join(', ')}`);
-  const themes = parsed.map(p => p.img && p.img.theme);
-  if (block.imgs.length === 2 && (themes[0] !== 'light' || themes[1] !== 'dark')) errors.push(`테마 순서가 light, dark가 아님(${themes.join(', ')})`);
   const langs = [...new Set(parsed.map(p => p.img && p.img.lang).filter(Boolean))];
   if (langs.length > 1) errors.push('한 블록에 두 언어의 그림이 섞임');
   const lang = langs[0] || docLang(docRel);
-  let alt = null;
-  parsed.forEach((p, i) => {
-    const theme = (p.img && p.img.theme) || THEMES[i] || 'light';
-    const label = THEME_LABEL[lang] && THEME_LABEL[lang][theme];
-    const raw = unescAttr(p.a.alt || '');
-    const suffix = ` (${label})`;
-    let base = null;
-    if (raw === `(${label})`) base = '';
-    else if (raw.endsWith(suffix)) base = raw.slice(0, -suffix.length);
-    if (base === null) errors.push(`대체 글이 「(${label})」로 끝나지 않음: ${raw}`);
-    else if (alt === null) alt = base;
-    else if (alt !== base) errors.push('라이트·다크의 대체 글이 서로 다름');
-  });
-  const width = block.imgs[0] && block.imgs[0].width;
-  const layout = block.forcedLayout || (width ? 'side' : 'stack');
-  const pctMatch = /^(\d+)%$/.exec(width || '');
-  const info = { indent: block.indent, lang, name: names[0] || null, alt: alt || '', kind: 'pair', layout, forced: !!block.forcedLayout, pct: pctMatch ? Number(pctMatch[1]) : SIDE_MAX_PCT };
+  // the alt text of the dark picture (else the first), without its theme label
+  const pick = parsed.find(p => p.img && p.img.theme === SINGLE_THEME) || parsed[0];
+  const alt = pick ? stripThemeLabel(unescAttr(pick.a.alt || '')) : '';
+  const info = { indent: block.indent, lang, name: names[0] || null, alt, kind: 'pair', width: null };
   return { info, errors };
 }
 // One <img>: the dark picture, an alt text without a theme label, width '<px>' or '100%'.
@@ -337,23 +284,22 @@ function parseSingle(block, docRel, errors) {
   const a = block.imgs[0];
   const r = resolveLink(docRel, a.src || '');
   const img = r && parseImagePath(r.path);
-  if (!img || !img.lang) errors.push('그림 경로가 images/<ko|en>/<light|dark>/<이름>.png 꼴이 아님');
-  else if (img.theme !== SINGLE_THEME) errors.push(`한 장짜리 블록의 그림이 다크가 아님(${img.theme})`);
-  if (block.forcedLayout) errors.push('data-layout은 라이트·다크 한 쌍 블록에만 씀');
+  if (!img || !img.lang) errors.push('그림 경로가 images/<ko|en>/dark/<이름>.png 꼴이 아님');
+  else if (img.theme !== SINGLE_THEME) errors.push(`그림이 dark 폴더에 있지 않음(${img.theme}). 라이트 그림은 없어졌음: images/${img.lang}/dark/${img.name}.png를 가리키기`);
+  if (block.forcedLayout) errors.push('data-layout은 더 쓰지 않음(라이트·다크 한 쌍 블록에만 쓰던 것)');
   const lang = (img && img.lang) || docLang(docRel);
   const alt = unescAttr(a.alt || '');
-  const labels = LANGS.flatMap(l => THEMES.map(t => ` (${THEME_LABEL[l][t]})`));
-  if (labels.some(s => alt.endsWith(s) || alt === s.trim())) errors.push(`한 장짜리 그림의 대체 글에 테마 표시가 붙음: ${alt}`);
+  if (stripThemeLabel(alt) !== alt) errors.push(`그림의 대체 글에 테마 표시가 붙음: ${alt}`);
   const width = a.width || '';
-  if (!/^(\d+|100%)$/.test(width)) errors.push(`한 장짜리 그림의 width가 픽셀 수나 100%가 아님: ${width || '(없음)'}`);
-  const info = { indent: block.indent, lang, name: (img && img.name) || null, alt, kind: 'single', layout: null, forced: false, pct: null, width };
+  if (!/^(\d+|100%)$/.test(width)) errors.push(`그림의 width가 픽셀 수나 100%가 아님: ${width || '(없음)'}`);
+  const info = { indent: block.indent, lang, name: (img && img.name) || null, alt, kind: 'single', width };
   return { info, errors };
 }
 
 module.exports = {
-  DEFAULT_ROOT, CONTENT_WIDTH, SIDE_MAX_WIDTH, SIDE_MAX_PCT, LANGS, THEMES, SINGLE_THEME, SHOTS_FILE, THEME_LABEL, SYNC_FILE, TOP_PAIRS,
+  DEFAULT_ROOT, CONTENT_WIDTH, LANGS, SINGLE_THEME, OLD_THEME, SYNC_FILE, TOP_PAIRS,
   abs, exists, sha256, readDoc, writeDoc, hashDoc, docLang, counterpart, walkMd, listPairs, listDocs,
   relFrom, resolveLink, decodeAnchor, headingText, slugify, headingSlugs, maskCode, scanMarkdown,
-  pngSize, imageRel, imageWidth, parseImagePath, autoLayout, sidePct, singleWidth, shotThemes, themeShots, escAttr, unescAttr, renderBlock,
-  findBlocks, parseBlock
+  pngSize, imageRel, imageWidth, parseImagePath, singleWidth, escAttr, unescAttr, stripThemeLabel, renderBlock,
+  findBlocks, parseBlock, PAIR_GONE
 };

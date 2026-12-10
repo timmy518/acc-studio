@@ -1,35 +1,25 @@
 #!/usr/bin/env node
 'use strict';
-// Screenshots in the docs, in the language of each document: the dark picture alone, or a light/dark pair for the shots
-// marked themes: ['light', 'dark'] in scripts/docs-shots/shots.js (the ones used where the docs explain the theme).
+// Screenshots in the docs, in the language of each document: one picture per block, docs/images/<lang>/dark/<name>.png. The window
+// has one theme since 1.4.0; the folder keeps the name "dark" from the time there were two, because the docs' links use it.
 //
-//   node scripts/docs/embed.js [files…]             convert old `![alt](…/images/<name>.png)` lines into blocks, turn blocks
-//                                                  whose kind no longer fits the marking into the right kind (single ↔ pair),
-//                                                  point catalog links at images/<lang>/catalog.md, add the language switch line
-//   node scripts/docs/embed.js --relayout [files…]  also recompute widths and layouts of existing blocks (after image widths changed)
-//   node scripts/docs/embed.js --check [files…]     report blocks of the wrong kind, a missing theme or not in the canonical form (exit 1)
+//   node scripts/docs/embed.js [files…]             convert old `![alt](…/images/<name>.png)` lines into blocks, turn old light/dark
+//                                                  pair blocks into the single picture, point catalog links at images/<lang>/catalog.md,
+//                                                  add the language switch line
+//   node scripts/docs/embed.js --relayout [files…]  also recompute the widths of existing blocks (after the pictures' widths changed)
+//   node scripts/docs/embed.js --check [files…]     report pair blocks, light pictures and blocks not in the canonical form (exit 1)
 //   options: --dry-run (show, do not write), --root <dir>
 // Without files: every document of the bilingual pairs that exists (lib.js listPairs: docs/en/** ↔ docs/ko/**, and README,
 // CHANGELOG, CONTRIBUTING, deploy/NAS-install-guide, scripts/docs-shots/README as X.md ↔ X.ko.md).
 //
-// Single picture (an unmarked shot; Korean document): the dark picture, alt text without a theme label. The shots are taken
-// at device pixel ratio 1, so the natural width is the size on the screen: narrower than the body (CONTENT_WIDTH px) → that
-// many px, otherwise 100%.
+// A block (Korean document): the picture, its alt text, and its width. The shots are taken at device pixel ratio 1, so the natural
+// width is the size on the screen: narrower than the body (CONTENT_WIDTH px) → that many px, otherwise 100%.
 //   <p align="center">
 //     <img src="../images/ko/dark/chat-panel-usage.png" alt="📊 사용량 패널" width="464">
 //   </p>
-// Pair (a marked shot), narrow image → side by side:
-//   <p align="center">
-//     <img src="../images/ko/light/chat-mobile.png" alt="휴대폰 폭 대화창 (라이트)" width="45%">
-//     <img src="../images/ko/dark/chat-mobile.png" alt="휴대폰 폭 대화창 (다크)" width="45%">
-//   </p>
-// Wide pair (light width > SIDE_MAX_WIDTH px) → stacked: no width, "<br>" after the light image.
-// Forcing the layout of a pair: write <p align="center" data-layout="side"> (or "stack"); --relayout keeps it.
 const path = require('node:path');
 const L = require('./lib');
 
-// Pair blocks whose layout is forced when they are first converted (the marker then stays in the block).
-const FORCED_LAYOUT = [];
 const OLD_IMG = /^(\s*)!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\s*$/;
 const SWITCH_RE = /^\s*(?:\[English\]\([^)]*\) \| \*\*한국어\*\*|\*\*English\*\* \| \[한국어\]\([^)]*\))\s*$/;
 
@@ -43,18 +33,9 @@ function switchLine(docRel, root) {
 }
 const findSwitch = lines => lines.findIndex(l => SWITCH_RE.test(l));
 
-// The kind a shot is shown as: 'pair' for a marked shot, otherwise 'single'.
-const kindOf = (root, name) => (L.themeShots(root).has(name) ? 'pair' : 'single');
-const KIND_LABEL = { single: '다크 한 장', pair: '라이트·다크 한 쌍' };
-
-function blockFor(root, docRel, { indent, name, alt, forced, layout }) {
+function blockFor(root, docRel, { indent, name, alt }) {
   const lang = L.docLang(docRel);
-  if (kindOf(root, name) === 'single') {
-    return L.renderBlock({ docRel, indent, lang, name, alt, kind: 'single', width: L.singleWidth(L.imageWidth(root, lang, name, L.SINGLE_THEME)) });
-  }
-  const width = L.imageWidth(root, lang, name, 'light');
-  const lay = forced ? layout : L.autoLayout(width);
-  return L.renderBlock({ docRel, indent, lang, name, alt, kind: 'pair', layout: lay, forced: !!forced, pct: L.sidePct(width) });
+  return L.renderBlock({ docRel, indent, lang, name, alt, width: L.singleWidth(L.imageWidth(root, lang, name)) });
 }
 
 // → { text, changes: [string], notes: [string] }
@@ -72,17 +53,17 @@ function transform(root, docRel, text, { relayout = false } = {}) {
     if (blk) {
       const raw = lines.slice(blk.start, blk.end + 1);
       const { info, errors } = L.parseBlock(blk, docRel);
-      const want = info.name ? kindOf(root, info.name) : null;
-      // a block of the wrong kind is rewritten when its picture and alt text can be read (even if its form is off)
+      // an old pair block becomes its dark picture when its picture can be read (even if its form is off); a light picture of a
+      // single block is pointed at the dark one
       const readable = info.name && !errors.some(e => /그림 경로|그림 이름이 여럿|두 언어/.test(e));
-      const rekind = readable && info.kind !== want;
-      if (rekind || (relayout && !errors.length && info.name)) {
-        const forced = want === 'pair' && info.kind === 'pair' && info.forced;
-        const next = blockFor(root, docRel, { indent: info.indent, name: info.name, alt: info.alt, forced, layout: info.layout });
-        if (next.join('\n') !== raw.join('\n')) changes.push(`${i + 1}: ${rekind ? `${KIND_LABEL[want]}(으)로 바꿈` : '배치 다시 계산'} ${info.name}`);
+      const unpair = readable && info.kind === 'pair';
+      const undark = readable && info.kind === 'single' && errors.some(e => /dark 폴더에 있지 않음|테마 표시|data-layout/.test(e));
+      if (unpair || undark || (relayout && !errors.length && info.name)) {
+        const next = blockFor(root, docRel, { indent: info.indent, name: info.name, alt: L.stripThemeLabel(info.alt) });
+        if (next.join('\n') !== raw.join('\n')) changes.push(`${i + 1}: ${unpair ? '라이트·다크 한 쌍 → 다크 한 장' : undark ? '다크 그림 한 장으로 고침' : '폭 다시 계산'} ${info.name}`);
         out.push(...next);
       } else {
-        if ((relayout || (info.name && info.kind !== want)) && errors.length) notes.push(`${i + 1}: 형식이 맞지 않아 그대로 둠(${errors.join('; ')})`);
+        if ((relayout || info.kind === 'pair') && errors.length) notes.push(`${i + 1}: 형식이 맞지 않아 그대로 둠(${errors.join('; ')})`);
         out.push(...raw);
       }
       i = blk.end;
@@ -92,9 +73,8 @@ function transform(root, docRel, text, { relayout = false } = {}) {
     const r = m && L.resolveLink(docRel, m[3]);
     const img = r && L.parseImagePath(r.path);
     if (img) {
-      const f = kindOf(root, img.name) === 'pair' && FORCED_LAYOUT.find(x => x.doc === docRel && x.name === img.name);
-      out.push(...blockFor(root, docRel, { indent: m[1], name: img.name, alt: m[2], forced: !!f, layout: f && f.layout }));
-      changes.push(`${i + 1}: 그림 → ${KIND_LABEL[kindOf(root, img.name)]} 블록 ${img.name}${f ? ` (배치 강제: ${f.layout})` : ''}`);
+      out.push(...blockFor(root, docRel, { indent: m[1], name: img.name, alt: L.stripThemeLabel(m[2]) }));
+      changes.push(`${i + 1}: 그림 → 블록 ${img.name}`);
       continue;
     }
     // catalog links → images/<lang>/catalog.md
@@ -141,14 +121,9 @@ function checkDoc(root, docRel, text) {
     const at = blk.start + 1;
     if (errors.length) { problems.push({ line: at, level: 'error', msg: `그림 블록 형식: ${errors.join('; ')}` }); continue; }
     if (info.lang !== lang) problems.push({ line: at, level: 'error', msg: `문서 언어(${lang})와 다른 언어(${info.lang})의 그림: ${info.name}` });
-    const want = kindOf(root, info.name);
-    if (info.kind !== want) {
-      problems.push({ line: at, level: 'error', msg: `${info.name}은 ${want === 'pair' ? 'shots.js에서 themes 표시가 있어 라이트·다크 한 쌍' : 'shots.js에서 themes 표시가 없어 다크 한 장'}으로 넣어야 함(node scripts/docs/embed.js)` });
-      continue;
-    }
     const raw = scan.lines.slice(blk.start, blk.end + 1).join('\n');
     if (L.renderBlock({ docRel, ...info }).join('\n') !== raw) problems.push({ line: at, level: 'error', msg: `그림 블록이 정해진 형식과 다름(node scripts/docs/embed.js --relayout): ${info.name}` });
-    else if (blockFor(root, docRel, info).join('\n') !== raw) problems.push({ line: at, level: 'warn', msg: `그림 폭이 바뀌어 배치를 다시 계산할 수 있음(--relayout): ${info.name}` });
+    else if (blockFor(root, docRel, info).join('\n') !== raw) problems.push({ line: at, level: 'warn', msg: `그림 폭이 바뀌어 다시 계산할 수 있음(--relayout): ${info.name}` });
   }
   scan.lines.forEach((line, i) => {
     if (scan.inCode[i]) return;
@@ -216,7 +191,7 @@ function main(argv = process.argv.slice(2)) {
   return 0;
 }
 
-module.exports = { transform, checkDoc, switchLine, kindOf, SWITCH_RE, FORCED_LAYOUT, main };
+module.exports = { transform, checkDoc, switchLine, SWITCH_RE, main };
 if (require.main === module) {
   try { process.exitCode = main(); } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

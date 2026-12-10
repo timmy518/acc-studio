@@ -20,9 +20,9 @@
 // Pairs: docs/en/<path> ↔ docs/ko/<path>, and X.md ↔ X.ko.md for README, CHANGELOG, CONTRIBUTING, deploy/NAS-install-guide
 // and scripts/docs-shots/README (lib.js TOP_PAIRS; a pair with neither file is skipped).
 // Errors: a one-sided file · b different structure · c broken link/anchor · d image problems · e sync record.
-// Images (d): a shot is shown as its dark picture alone, unless scripts/docs-shots/shots.js marks it themes: ['light', 'dark']
-// (the shots used where the docs explain the theme): then as the light/dark pair. Every picture a doc or a catalog points
-// at must exist, and every PNG under docs/images must be used by a doc or a catalog.
+// Images (d): a shot is shown as one picture, docs/images/<lang>/dark/<name>.png (the window has one theme since 1.4.0; the
+// folder keeps its old name). Every picture a doc or a catalog points at must exist, every PNG under docs/images must be used
+// by a doc or a catalog, and nothing may be left of the old light theme: no light/dark pair block, no light picture.
 // Warnings: screen words missing from the English doc, English docs pointing at Korean ones.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -37,7 +37,7 @@ const CATS = {
   e: '동기화 기록과 다름',
   wq: '화면 글자가 영어판에 없음',
   wk: '영어 문서가 한국어 문서를 가리킴',
-  wl: '그림 배치 다시 계산 가능',
+  wl: '그림 폭 다시 계산 가능',
   ws: '동기화 기록 정리 필요'
 };
 
@@ -277,13 +277,11 @@ function runCheck(root, opts = {}) {
       }
     }
   }
-  // d — every shot a doc uses needs, in each language, its dark picture, and its light one too when it is marked
-  const marked = L.themeShots(root);
+  // d — every shot a doc uses needs its picture in each language
   for (const [name, at] of [...variantChecked.entries()].sort()) {
     const missing = [];
-    const themes = marked.has(name) ? L.THEMES : [L.SINGLE_THEME];
-    for (const lang of langs) for (const theme of themes) if (!L.exists(root, L.imageRel(lang, theme, name))) missing.push(`${lang}/${theme}`);
-    if (missing.length) err('d', at.file, at.line, `그림 파일 없음: ${name}.png의 ${missing.join(', ')} (docs/images/<언어>/<테마>/)`);
+    for (const lang of langs) if (!L.exists(root, L.imageRel(lang, L.SINGLE_THEME, name))) missing.push(`${lang}/${L.SINGLE_THEME}`);
+    if (missing.length) err('d', at.file, at.line, `그림 파일 없음: ${name}.png의 ${missing.join(', ')} (docs/images/<언어>/dark/)`);
   }
   // d — the catalogs' links must point at existing pictures
   const catalogs = (only ? [only] : L.LANGS).map(l => `docs/images/${l}/catalog.md`).concat(only ? [] : ['docs/images/catalog.md']);
@@ -297,8 +295,12 @@ function runCheck(root, opts = {}) {
       if (!L.exists(root, r.path)) err('d', cat, l.line + 1, `그림 목록이 가리키는 그림 없음: ${l.target}`);
     }
   }
-  // d — a PNG no doc and no catalog uses (e.g. a light picture of a shot that is no longer marked)
-  for (const rel of listImageFiles(root, only)) if (!usedFiles.has(rel)) err('d', rel, 0, `문서와 그림 목록 어디에서도 쓰지 않는 그림 파일(지우거나 문서·그림 목록에 넣기): ${rel}`);
+  // d — the old light theme's pictures go (used or not), and a PNG no doc and no catalog uses
+  for (const rel of listImageFiles(root, only)) {
+    const img = L.parseImagePath(rel);
+    if (img && img.theme === L.OLD_THEME) err('d', rel, 0, `라이트 테마 그림이 남아 있음(화면 테마가 하나라 라이트 그림은 없어졌음. 지우고, 문서는 dark 그림을 가리키기): ${rel}`);
+    else if (!usedFiles.has(rel)) err('d', rel, 0, `문서와 그림 목록 어디에서도 쓰지 않는 그림 파일(지우거나 문서·그림 목록에 넣기): ${rel}`);
+  }
   return { errors, warnings, docs: docs.size, pairs: pairs.length };
 }
 

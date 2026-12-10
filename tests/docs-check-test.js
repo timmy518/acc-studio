@@ -29,16 +29,15 @@ function tree(files) {
 }
 const read = (root, rel) => fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8');
 const write = (root, rel, body) => fs.writeFileSync(path.join(root, ...rel.split('/')), body);
-// dark pictures of the names in both languages; light ones too for the names in `both`
-const images = (names, widths = {}, both = []) => {
+// the pictures of the names in both languages (docs/images/<lang>/dark/)
+const images = (names, widths = {}) => {
   const out = {};
-  for (const n of names) for (const lang of ['ko', 'en']) for (const theme of both.includes(n) ? ['light', 'dark'] : ['dark']) out[`docs/images/${lang}/${theme}/${n}.png`] = png(widths[n] || 400);
+  for (const n of names) for (const lang of ['ko', 'en']) out[`docs/images/${lang}/dark/${n}.png`] = png(widths[n] || 400);
   return out;
 };
-// a shots.js that marks these shots themes: ['light', 'dark'] (a function of the run's language, like the real one)
-const shotsJs = marked => ({ 'scripts/docs-shots/shots.js': `module.exports = () => ${JSON.stringify(marked.map(name => ({ name, themes: ['light', 'dark'] })))};\n` });
-const block = (doc, lang, name, alt, width = '400') => L.renderBlock({ docRel: doc, indent: '', lang, name, alt, kind: 'single', width }).join('\n');
-const pairBlock = (doc, lang, name, alt, layout = 'side', pct = 48) => L.renderBlock({ docRel: doc, indent: '', lang, name, alt, kind: 'pair', layout, forced: false, pct }).join('\n');
+const block = (doc, lang, name, alt, width = '400') => L.renderBlock({ docRel: doc, indent: '', lang, name, alt, width }).join('\n');
+// a light/dark pair block as the docs had them up to 1.3.0 (two themes)
+const oldPair = (src, alt, extra = '') => `<p align="center"${extra}>\n  <img src="${src.replace('@', 'light')}" alt="${alt} (라이트)" width="45%">\n  <img src="${src.replace('@', 'dark')}" alt="${alt} (다크)" width="45%">\n</p>`;
 
 // A consistent pair: same headings, one image, one code block, one table.
 function goodPair() {
@@ -68,81 +67,83 @@ test('slugs follow GitHub: punctuation and emoji dropped, Hangul kept, duplicate
   assert.deepEqual(L.headingSlugs([{ text: 'A' }, { text: 'A' }, { text: 'A' }]), ['a', 'a-1', 'a-2']);
 });
 
-test('embed: old image lines become a dark single block (marked shots a light/dark pair), the switch line goes in, idempotent', () => {
+test('embed: old image lines become a block of the dark picture, the switch line goes in, idempotent, relayout follows widths', () => {
   const root = tree({
-    'docs/ko/a.md': '# 제목\n\n본문 [그림 목록](../images/catalog.md)\n\n![좁은 패널](../images/narrow.png)\n\n- 항목\n  ![넓은 화면](../images/wide.png)\n- 다음\n\n![테마 \"둘\"](../images/theme.png)\n\n![넓은 테마](../images/theme-wide.png)\n',
+    'docs/ko/a.md': '# 제목\n\n본문 [그림 목록](../images/catalog.md)\n\n![좁은 패널](../images/narrow.png)\n\n- 항목\n  ![넓은 화면](../images/wide.png)\n- 다음\n',
     'docs/images/narrow.png': png(464),
     'docs/images/wide.png': png(1366),
-    'docs/images/theme.png': png(375),
-    'docs/images/theme-wide.png': png(1366),
     'README.md': '# T\n\n**English** | [한국어](README.ko.md)\n\n![Overview "all"](docs/images/chat-overview.png)\n\nList: [docs/images/catalog.md](docs/images/catalog.md)\n',
     'README.ko.md': '# T\n\n[English](README.md) | **한국어**\n',
-    'docs/images/chat-overview.png': png(1366),
-    ...shotsJs(['theme', 'theme-wide'])
+    'docs/images/chat-overview.png': png(1366)
   });
-  assert.deepEqual([...L.themeShots(root)].sort(), ['theme', 'theme-wide']);
   const r = embed.main(['--root', root]);
   assert.equal(r, 0);
   const ko = read(root, 'docs/ko/a.md');
   assert.match(ko, /^# 제목\n\n\[English\]\(\.\.\/en\/a\.md\) \| \*\*한국어\*\*\n\n본문/);
   assert.match(ko, /\[그림 목록\]\(\.\.\/images\/ko\/catalog\.md\)/);
-  // single: the dark picture, no theme in the alt text, natural px below the body width, 100% above
+  // the picture in dark/, the alt text as written, natural px below the body width, 100% above
   assert.match(ko, /<p align="center">\n  <img src="\.\.\/images\/ko\/dark\/narrow\.png" alt="좁은 패널" width="464">\n<\/p>/);
   assert.match(ko, /- 항목\n  <p align="center">\n    <img src="\.\.\/images\/ko\/dark\/wide\.png" alt="넓은 화면" width="100%">\n  <\/p>\n- 다음/);
-  // pair: light then dark with the theme in the alt text; narrow side by side, wide stacked
-  assert.match(ko, /<p align="center">\n  <img src="\.\.\/images\/ko\/light\/theme\.png" alt="테마 &quot;둘&quot; \(라이트\)" width="45%">\n  <img src="\.\.\/images\/ko\/dark\/theme\.png" alt="테마 &quot;둘&quot; \(다크\)" width="45%">\n<\/p>/);
-  assert.match(ko, /<img src="\.\.\/images\/ko\/light\/theme-wide\.png" alt="넓은 테마 \(라이트\)"><br>\n  <img src="\.\.\/images\/ko\/dark\/theme-wide\.png" alt="넓은 테마 \(다크\)">/);
   const en = read(root, 'README.md');
   assert.match(en, /<p align="center">\n  <img src="docs\/images\/en\/dark\/chat-overview\.png" alt="Overview &quot;all&quot;" width="100%">\n<\/p>/);
   assert.match(en, /\[docs\/images\/en\/catalog\.md\]\(docs\/images\/en\/catalog\.md\)/);
+  assert.ok(!/light/.test(ko + en));
   // second run and relayout change nothing; check is clean
   const before = [read(root, 'docs/ko/a.md'), read(root, 'README.md')];
   embed.main(['--root', root]);
   embed.main(['--root', root, '--relayout']);
   assert.deepEqual([read(root, 'docs/ko/a.md'), read(root, 'README.md')], before);
   assert.equal(embed.main(['--root', root, '--check']), 0);
-  // new widths → a warning, and relayout follows them: a narrower dark picture, a narrower light picture of a pair
+  // a new width → a warning, and relayout follows it
   fs.mkdirSync(path.join(root, 'docs/images/ko/dark'), { recursive: true });
-  fs.mkdirSync(path.join(root, 'docs/images/ko/light'), { recursive: true });
   write(root, 'docs/images/ko/dark/wide.png', png(300));
-  write(root, 'docs/images/ko/light/theme-wide.png', png(300));
   assert.ok(embed.checkDoc(root, 'docs/ko/a.md', read(root, 'docs/ko/a.md')).some(p => p.level === 'warn'));
   embed.main(['--root', root, '--relayout']);
   assert.match(read(root, 'docs/ko/a.md'), /dark\/wide\.png" alt="넓은 화면" width="300">/);
-  assert.match(read(root, 'docs/ko/a.md'), /light\/theme-wide\.png" alt="넓은 테마 \(라이트\)" width="36%">/);
 });
 
-test('embed: a block of the wrong kind for its shot is an error, and a plain run turns it into the right kind', () => {
-  const doc = 'docs/ko/a.md';
-  const forcedPair = '<p align="center" data-layout="stack">\n  <img src="../images/ko/light/p.png" alt="피 (라이트)" width="49%">\n  <img src="../images/ko/dark/p.png" alt="피 (다크)" width="49%">\n</p>';
+test('embed: an old light/dark pair block is an error, and a plain run turns it into the dark picture alone', () => {
+  const doc = 'docs/ko/a.md', edoc = 'docs/en/a.md';
   const root = tree({
-    [doc]: ['# 가', '', '[English](../en/a.md) | **한국어**', '', forcedPair, '', block(doc, 'ko', 'm', '엠', '375'), ''].join('\n'),
-    ...images(['p', 'm'], { p: 400, m: 375 }, ['p', 'm']),
-    ...shotsJs(['m'])
+    [doc]: ['# 가', '', '[English](../en/a.md) | **한국어**', '', oldPair('../images/ko/@/p.png', '피 &quot;둘&quot;'), '', oldPair('../images/ko/@/m.png', '엠', ' data-layout="stack"'), ''].join('\n'),
+    [edoc]: ['# A', '', '**English** | [한국어](../ko/a.md)', '', '- item', '  ' + oldPair('../images/en/@/p.png', 'Pea').replace(/\n/g, '\n  ').replace(/\(라이트\)/, '(light)').replace(/\(다크\)/, '(dark)'), ''].join('\n'),
+    ...images(['p', 'm'], { p: 1366, m: 375 })
   });
   const probs = embed.checkDoc(root, doc, read(root, doc)).filter(p => p.level === 'error');
   assert.equal(probs.length, 2);
-  assert.match(probs[0].msg, /p은 .*다크 한 장/);
-  assert.match(probs[1].msg, /m은 .*라이트·다크 한 쌍/);
-  embed.main(['--root', root, path.join(root, doc)]);
-  const t = read(root, doc);
-  // the unmarked pair → its dark picture alone (the forced layout of a pair goes); the marked single → a pair
-  assert.match(t, /<p align="center">\n  <img src="\.\.\/images\/ko\/dark\/p\.png" alt="피" width="400">\n<\/p>/);
-  assert.match(t, /<img src="\.\.\/images\/ko\/light\/m\.png" alt="엠 \(라이트\)" width="45%">\n  <img src="\.\.\/images\/ko\/dark\/m\.png" alt="엠 \(다크\)" width="45%">/);
+  for (const p of probs) assert.match(p.msg, /한 쌍 블록은 없어졌음/);
+  assert.equal(embed.main(['--root', root, '--dry-run']), 0);
+  assert.match(read(root, doc), /light/); // --dry-run writes nothing
+  embed.main(['--root', root]);
+  const t = read(root, doc), e = read(root, edoc);
+  // the dark picture with the alt text of the pair without its theme label; the forced layout goes; widths from the pictures
+  assert.match(t, /<p align="center">\n  <img src="\.\.\/images\/ko\/dark\/p\.png" alt="피 &quot;둘&quot;" width="100%">\n<\/p>/);
+  assert.match(t, /<p align="center">\n  <img src="\.\.\/images\/ko\/dark\/m\.png" alt="엠" width="375">\n<\/p>/);
+  assert.match(e, /- item\n  <p align="center">\n    <img src="\.\.\/images\/en\/dark\/p\.png" alt="Pea" width="100%">\n  <\/p>/);
+  assert.ok(!/light|data-layout|라이트|다크/.test(t + e));
   assert.deepEqual(embed.checkDoc(root, doc, t).filter(p => p.level === 'error'), []);
+  assert.deepEqual(embed.checkDoc(root, edoc, e).filter(p => p.level === 'error'), []);
 });
 
-test('embed --check reports a lone light picture, a theme label on a single picture, a wrong suffix, a bad width and old lines', () => {
+test('embed --check reports a light picture, a theme label, a forced layout, a bad width, a pair block and old lines; embed fixes what it can read', () => {
+  const doc = 'docs/ko/a.md';
   const root = tree({
-    'docs/ko/a.md': '# 가\n\n[English](../en/a.md) | **한국어**\n\n<p align="center">\n  <img src="../images/ko/light/x.png" alt="엑스" width="400">\n</p>\n\n<p align="center">\n  <img src="../images/ko/dark/w.png" alt="더블유 (다크)" width="400">\n</p>\n\n<p align="center">\n  <img src="../images/ko/light/y.png" alt="와이 (light)" width="49%">\n  <img src="../images/ko/dark/y.png" alt="와이 (다크)" width="49%">\n</p>\n\n<p align="center">\n  <img src="../images/ko/dark/v.png" alt="브이" width="49%">\n</p>\n\n![옛](../images/z.png)\n'
+    [doc]: '# 가\n\n[English](../en/a.md) | **한국어**\n\n<p align="center">\n  <img src="../images/ko/light/x.png" alt="엑스" width="400">\n</p>\n\n<p align="center">\n  <img src="../images/ko/dark/w.png" alt="더블유 (다크)" width="400">\n</p>\n\n<p align="center" data-layout="side">\n  <img src="../images/ko/dark/u.png" alt="유" width="400">\n</p>\n\n' + oldPair('../images/ko/@/y.png', '와이') + '\n\n<p align="center">\n  <img src="../images/ko/dark/v.png" alt="브이" width="49%">\n</p>\n\n![옛](../images/z.png)\n',
+    ...images(['x', 'w', 'u', 'y', 'v'])
   });
-  const probs = embed.checkDoc(root, 'docs/ko/a.md', read(root, 'docs/ko/a.md')).filter(p => p.level === 'error');
-  assert.equal(probs.length, 5);
-  assert.match(probs[0].msg, /다크가 아님/);
+  const probs = embed.checkDoc(root, doc, read(root, doc)).filter(p => p.level === 'error');
+  assert.equal(probs.length, 6);
+  assert.match(probs[0].msg, /dark 폴더에 있지 않음\(light\)/);
   assert.match(probs[1].msg, /테마 표시가 붙음/);
-  assert.match(probs[2].msg, /\(라이트\)/);
-  assert.match(probs[3].msg, /width가 픽셀 수나 100%가 아님/);
-  assert.match(probs[4].msg, /옛 형식/);
+  assert.match(probs[2].msg, /data-layout은 더 쓰지 않음/);
+  assert.match(probs[3].msg, /한 쌍 블록은 없어졌음/);
+  assert.match(probs[4].msg, /width가 픽셀 수나 100%가 아님/);
+  assert.match(probs[5].msg, /옛 형식/);
+  embed.main(['--root', root]);
+  const left = embed.checkDoc(root, doc, read(root, doc)).filter(p => p.level === 'error');
+  assert.equal(left.length, 1); // only the bad width is left for a person (--relayout does not touch a block with errors)
+  assert.match(left[0].msg, /width/);
+  assert.ok(!/light|라이트|다크|data-layout/.test(read(root, doc)));
 });
 
 test('a consistent, stamped pair passes; CRLF line ends do not change the hash', () => {
@@ -192,8 +193,7 @@ test('missing link targets and anchors are errors; links inside code are skipped
 test('images: missing picture and wrong language are errors; a PNG no doc or catalog uses is an error', () => {
   const files = goodPair();
   delete files['docs/images/en/dark/panel.png'];
-  files['docs/images/ko/light/stray.png'] = png(100);
-  files['docs/images/ko/light/panel.png'] = png(400); // a light picture of an unmarked shot: unused
+  files['docs/images/ko/dark/stray.png'] = png(100);
   files['docs/ko/guide.md'] = files['docs/ko/guide.md'].replace(/images\/ko\//g, 'images/en/');
   const root = tree(files);
   check.stamp(root);
@@ -201,33 +201,35 @@ test('images: missing picture and wrong language are errors; a PNG no doc or cat
   const d = r.errors.filter(e => e.cat === 'd').map(e => e.msg).join('\n');
   assert.match(d, /다른 언어\(en\)의 그림: panel/);
   assert.match(d, /panel\.png의 en\/dark/);
-  assert.match(d, /쓰지 않는 그림 파일.*docs\/images\/ko\/light\/stray\.png/);
-  assert.match(d, /쓰지 않는 그림 파일.*docs\/images\/ko\/light\/panel\.png/);
+  assert.match(d, /쓰지 않는 그림 파일.*docs\/images\/ko\/dark\/stray\.png/);
   assert.match(d, /쓰지 않는 그림 파일.*docs\/images\/ko\/dark\/panel\.png/); // the Korean block points at the English picture
 });
 
-test('images: a marked shot needs both themes as a pair; catalog links count as uses and must exist', () => {
+test('images: whatever is left of the light theme is an error (light pictures, used or not; pair blocks); catalog links count as uses and must exist', () => {
   const files = goodPair();
-  Object.assign(files, shotsJs(['panel']), images(['panel'], {}, ['panel']));
-  // still single blocks: an error of the wrong kind in both editions
-  let root = tree(files);
-  check.stamp(root);
-  let d = check.runCheck(root).errors.filter(e => e.cat === 'd');
-  assert.equal(d.filter(e => /라이트·다크 한 쌍/.test(e.msg)).length, 2);
-  // pairs, a light picture missing in English, a catalog pointing at a missing picture and at one no doc uses
-  files['docs/en/guide.md'] = files['docs/en/guide.md'].replace(block('docs/en/guide.md', 'en', 'panel', 'Panel'), pairBlock('docs/en/guide.md', 'en', 'panel', 'Panel'));
-  files['docs/ko/guide.md'] = files['docs/ko/guide.md'].replace(block('docs/ko/guide.md', 'ko', 'panel', '패널'), pairBlock('docs/ko/guide.md', 'ko', 'panel', '패널'));
-  delete files['docs/images/en/light/panel.png'];
+  // a light picture next to the dark one, a stray light picture, and a pair block in the English edition that uses the light one
+  files['docs/images/ko/light/panel.png'] = png(400);
+  files['docs/images/en/light/panel.png'] = png(400);
+  files['docs/images/ko/light/stray.png'] = png(100);
+  files['docs/en/guide.md'] = files['docs/en/guide.md'].replace(block('docs/en/guide.md', 'en', 'panel', 'Panel'), oldPair('../images/en/@/panel.png', 'Panel').replace('(라이트)', '(light)').replace('(다크)', '(dark)'));
   files['docs/images/ko/dark/extra.png'] = png(200);
-  files['docs/images/ko/catalog.md'] = '# 그림 목록\n\n| 파일 |\n|---|\n| [어둡게](dark/extra.png) · [어둡게](dark/gone.png) |\n';
-  root = tree(files);
+  files['docs/images/ko/catalog.md'] = '# 그림 목록\n\n| 파일 |\n|---|\n| [그림](dark/extra.png) · [그림](dark/gone.png) |\n';
+  const root = tree(files);
   check.stamp(root);
-  const r = check.runCheck(root);
-  d = r.errors.filter(e => e.cat === 'd').map(e => e.msg).join('\n');
-  assert.match(d, /panel\.png의 en\/light/);
-  assert.match(d, /그림 목록이 가리키는 그림 없음: dark\/gone\.png/);
-  assert.ok(!/extra/.test(d)); // used by the catalog
-  assert.ok(!/라이트·다크 한 쌍/.test(d));
+  const d = check.runCheck(root).errors.filter(e => e.cat === 'd');
+  const msgs = d.map(e => `${e.file} ${e.msg}`).join('\n');
+  for (const f of ['docs/images/ko/light/panel.png', 'docs/images/en/light/panel.png', 'docs/images/ko/light/stray.png']) {
+    assert.ok(d.some(e => e.file === f && /라이트 테마 그림이 남아 있음/.test(e.msg)), f);
+  }
+  assert.match(msgs, /docs\/en\/guide\.md 그림 블록 형식: .*한 쌍 블록은 없어졌음/);
+  assert.match(msgs, /그림 목록이 가리키는 그림 없음: dark\/gone\.png/);
+  assert.ok(!/extra/.test(msgs)); // used by the catalog
+  // embed turns the pair into the dark picture; with the light files gone the check is clean again
+  embed.main(['--root', root]);
+  for (const f of ['ko/light/panel.png', 'en/light/panel.png', 'ko/light/stray.png']) fs.unlinkSync(path.join(root, 'docs', 'images', ...f.split('/')));
+  write(root, 'docs/images/ko/catalog.md', '# 그림 목록\n\n| 파일 |\n|---|\n| [그림](dark/extra.png) |\n');
+  check.stamp(root, { force: true });
+  assert.deepEqual(check.runCheck(root).errors, []);
 });
 
 test('sync record: one-sided edit is an error, stamp refuses it unless forced', () => {
