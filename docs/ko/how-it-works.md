@@ -224,8 +224,9 @@ CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLi
 | `job.tool` / `job.step` | 도구 호출과 그 결과, 생각 요약. 답 위의 「작업 과정」 목록이 됩니다 |
 | `job.note` | 서버 알림(모델 이름, 새 세션으로 넘어감, 스냅샷 등) |
 | `approval.ask` / `approval.done` | 승인 카드 띄우기와 닫기 |
-| `job.done` | 턴 끝: 성공 여부, 최종 답, 사용량, 바뀐 파일, 작업 기록 번호 |
+| `job.done` | 턴 끝: 성공 여부, 끝난 종류(`end`, 아래 5절), 최종 답, 사용량, 바뀐 파일, 작업 기록 번호 |
 | `usage.turn` | 사용량 한 건 |
+| `ctx.usage` | 실행 중인 턴의 컨텍스트 크기가 바뀌었거나(턴마다 1.5초에 한 번까지) Claude 모델의 창 크기를 새로 읽음. 화면은 `/api/context-usage`를 다시 부릅니다 |
 
 새로 연 브라우저가 SSE에 붙으면 서버는 실행 중인 턴, 대기 중인 턴, 열린 승인 카드를 먼저 다시 보내 줍니다. 그래서 휴대폰에서 나중에 열어도 진행 중인 턴과 카드가 보입니다. 15초마다 빈 줄(`: ping`)을 보내 연결을 유지합니다.
 
@@ -235,13 +236,24 @@ CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLi
 
 ### 5. 끝난 뒤 따라오는 일
 
-CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob`을 부릅니다. 이 함수는 아래 순서로 일합니다.
+CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob`을 부릅니다. 먼저 턴이 어떻게 끝났는지를 한 번 정해 `end`에 둡니다(`src/server/turn-end.js`). 같은 값이 `job.done` 이벤트, 턴의 작업 과정 기록, 화면의 카드에 쓰입니다.
+
+| `end` | 뜻 | 화면 |
+|---|---|---|
+| `ok` | 끝까지 마침 | 답 카드 |
+| `stopped` | 실행 중에 멈춤(사용자, 토론·팀, 다른 대화의 요청) | 회색 「■ 중지됨」 |
+| `preempted` | 새 요청이 자리를 넘겨받음(「⚡ 바로 실행」, 끊고 보내기) | 회색 「■ 중지됨」 |
+| `cancelled` | 대기열에서 기다리다 멈춤 | 회색 「■ 중지됨」 |
+| `timeout` | 턴 시간 제한을 넘김 | 빨간 「✕ 실패」와 이유 줄 |
+| `error` | 그 밖의 실패 | 빨간 「✕ 실패」와 이유 줄 |
+
+이어서 아래 순서로 일합니다.
 
 1. 세션 정리: 이 폴더에서 이 모델이 마지막으로 쓴 세션(`byFolder`), 창이 만든 세션 목록(`created`), 대화 연결(`links`)을 `webchat-sessions.json`에 저장합니다.
 2. 그 턴에 열려 있던 승인 카드를 "작업이 끝났습니다"로 닫습니다.
 3. 작업 기록 마무리: 추적 폴더 턴은 작업 버전을 닫고(`versions.finish`), 등록 프로젝트의 기준점 비교 결과와 모델이 고친 파일을 기록합니다(`commitWatchedChanges`, `commitTouchedEdits`). 기록이 생기면 `📌 턴별 변경 기록` 알림을 보냅니다.
 4. 자동 푸시 예약: 3번에서 자동 푸시가 켜진 등록 프로젝트의 성공한 턴이면 같은 이벤트 루프가 비는 대로 푸시를 시작합니다(`runAutoPush`). 자세한 조건은 [projects.md](projects.md)에 있습니다.
-5. 바뀐 파일 목록을 `turn-files.jsonl`에, 작업 과정을 `state/steps/<세션>.jsonl`에, 사용량을 `state/usage.jsonl`에 한 줄씩 추가합니다.
+5. 바뀐 파일 목록을 `turn-files.jsonl`에, 작업 과정을 `state/steps/<세션>.jsonl`에, 사용량을 `state/usage.jsonl`에 한 줄씩 추가합니다. 중지·실패한 턴의 작업 과정 줄에는 `ok: false`와 `end`, 요청(8,000자까지), 오류(2,000자까지), 그때까지의 답(20,000자까지)도 들어가, 새로고침하거나 서버를 다시 시작한 뒤에도 그 카드를 자기 요청 바로 아래에 같은 모양으로 다시 그립니다.
 6. 턴 컨텍스트 기록(`turn-context`)을 닫습니다. 다음 턴의 「이어받은 맥락 묶음」과 `turn_context` 도구가 이 기록을 씁니다.
 7. `job.done`을 보냅니다.
 8. 실행 목록에서 빼고, 이 턴에 오가던 모델 간 메시지를 정리한 뒤(`messenger.jobEnded`), 대기열을 다시 훑습니다.
@@ -357,7 +369,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | 훅이 거른 항목 진단 | `<기록 폴더>/skipped.log` (100KB까지) | 훅 |
 | 아직 기록 전인 요청 | `%TEMP%\agents-handoff\` (`AGENTS_HANDOFF_PENDING`) | 훅 |
 | 대화 묶음·폴더별 마지막 세션·이름·고정·역할·검토·설정, 지운 대화의 삭제 표시(`deleted`)와 남은 정리(`deletePending`) | `<상태 폴더>/webchat-sessions.json` | 서버 |
-| 작업 과정(답 위의 단계 목록) | `<상태 폴더>/steps/<세션>.jsonl` | 서버 |
+| 작업 과정(답 위의 단계 목록). 중지·실패한 턴은 끝난 종류·요청·오류·답 앞부분도 | `<상태 폴더>/steps/<세션>.jsonl` | 서버 |
 | 턴별 바뀐 파일 | `<기록 폴더>/turn-files.jsonl` | 서버 |
 | 사용량 | `<상태 폴더>/usage.jsonl`, 구독 한도 `usage-limits.json` | 서버 |
 | 훅의 "마지막으로 본 시각" | `<상태 폴더>/<에이전트>-<세션>.json` (30일 지나면 지움) | 훅 |
@@ -366,6 +378,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | 단방향 해시 비밀번호 | `<상태 폴더>/login-auth.json` | 서버, `deploy/vault-cli.js` |
 | 암호 금고 | `<상태 폴더>/secrets.enc.json`, 마스터 키 `<상태 폴더의 부모>/agentchat-secrets/master.key` | 서버 |
 | 백업 설정 | `<상태 폴더>/backup-settings.json` | 서버 |
+| 모델별 컨텍스트 창 크기(컨텍스트 사용률의 분모) | `<상태 폴더>/context-windows.json` | 서버 |
 | 그 밖의 상태 | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | 서버 |
 | 작업 기록 DB | `<작업 상태 폴더>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, 기본은 상태 폴더). 턴 컨텍스트와 프로젝트 등록부도 같은 DB를 씁니다. DB가 꺼져 있으면 `turn-context.sqlite`, `projects.sqlite`를 상태 폴더에 따로 만듭니다 | 서버 |
 | 작업공간 폴더 | `<작업 상태 폴더>/projects` (`WORK_VERSION_AREA`) | 서버 |
@@ -374,7 +387,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | 하루 요약 | `<기록 폴더>/digests/<날짜>.md` | 서버 |
 | 도움 실행 작업 폴더 | `<기록 폴더>/helper/` | 서버 |
 | 접속 비밀번호(토큰 모드) | `<프로그램 폴더>/access/password.txt` (`LIVE_VIEW_TOKEN_DIR`) | 서버, 사용자 |
-| 브라우저 저장값 | localStorage: `agentchat.model.<모델>`, `agentchat.effort.<모델>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`. sessionStorage: `agentchat.keep`, 초안 첨부 | 화면 |
+| 브라우저 저장값 | localStorage: `agentchat.model.<모델>`, `agentchat.effort.<모델>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`, `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap`. sessionStorage: `agentchat.keep`, 초안 첨부 | 화면 |
 
 각 CLI 자신의 파일(서버는 읽기만 합니다):
 
@@ -405,7 +418,7 @@ API 묶음입니다(전부 나열하지 않았습니다).
 
 | 묶음 | 예 | 하는 일 |
 |---|---|---|
-| 실시간·조회 | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns`, `/api/child-session-log` | SSE, 공유 기록, 대화 목록, 서버 정보, 작업 과정, 바뀐 파일, 차이, 사용량, 턴 컨텍스트, 보조 세션 작업 로그 |
+| 실시간·조회 | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns`, `/api/child-session-log`, `/api/context-usage`, `/api/file`, `/api/file/raw` | SSE, 공유 기록, 대화 목록, 서버 정보, 작업 과정, 바뀐 파일, 차이, 사용량, 턴 컨텍스트, 보조 세션 작업 로그, 컨텍스트 사용률, 옆 패널의 파일 하나 |
 | 턴 실행 | `/api/send`, `/api/stop`, `/api/preempt`, `/api/relay`, `/api/fork`, `/api/team*`, `/api/debate*`, `/api/review`, `/api/schedule*`, `/api/digest*`, `/api/summarize` | 보내기, 멈추기, 전환, 전달, 포크, 팀, 토론, 자동 검토, 예약, 요약 |
 | 승인 | `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list` | 카드 열기, 답하기, 목록 |
 | 대화 관리 | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open`, `/api/delete`, `/api/deleted` | 새 대화(폴더의 마지막 세션 잊기), 이름, 고정·숨김, 역할, 대화 합치기·떼기, 프로젝트 지정, 내보내기, 세션을 터미널이나 앱에서 열기(이 PC에서만), 대화 삭제, 그 세션의 대화가 지워졌는지(작업 기록 화면이 씀) |
@@ -416,6 +429,15 @@ API 묶음입니다(전부 나열하지 않았습니다).
 | 접속 | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
 | 스냅샷 | `/api/snapshot`, `/api/snapshots`, `/api/restore`, `/api/gitinit` | 예전 방식의 턴 전 git 스냅샷과 되돌리기 |
 | 운영 | `/api/restart`, `/api/upload` | 서버 다시 시작, 첨부 올리기. [operations.md](operations.md) |
+
+몇 가지 조회 API의 모양:
+
+- `GET /api/steps?session=<세션>`: 그 대화(같은 대화의 모든 세션)의 끝난 턴 작업 과정 전체. 이 창에서 보낸 턴만 있습니다.
+  - `view=summary`: 턴마다 세션, 끝 시각, 작업 번호, 걸린 시간, 단계 수만 줍니다. 중지·실패한 턴에는 `ok: false`, `end`, `error`, `request`, `text`, `started`, `agent`가 더 붙어, 화면이 새로고침 뒤 그 카드를 다시 그립니다.
+  - `view=turn&ts=<끝 시각>&job=<작업 번호>`: 턴 하나의 단계 목록.
+  - `view=ended&sessions=a,b,…&since=<ISO 시각>`: 여러 세션(300개까지)의 중지·실패한 턴만 한 번에 줍니다. 전체 보기가 보이는 모든 대화의 끝난 카드를 요청 하나로 가져올 때 씁니다.
+- `GET /api/context-usage?root=<대화>`: `{root, resetTokens, models: [{agent, session, model, used, window, percent, estimated, windowSource, at, running}]}`. 회사마다 한 줄이고, `resetTokens`는 새 세션 기준(0이면 끔), `used`가 `null`이면 아직 값이 없습니다. 계산은 [settings.md](settings.md#2-2-컨텍스트-사용률)에 있습니다.
+- `GET /api/file?conv=<대화>&path=<파일>[&cwd=…][&reveal=1]`과 `GET /api/file/raw`: 옆 패널이 파일 하나를 읽는 길입니다. 답은 `kind`가 `text`·`image`·`binary`인 JSON이고, 거절하면 `code`가 `bad`·`missing`·`folder`·`outside`·`blocked`·`secret`·`cross-site` 중 하나입니다. 범위와 거절 규칙은 [security.md](security.md#옆-패널의-파일-보기)에 있습니다.
 
 로컬에서 직접 부를 때 지켜야 할 것:
 

@@ -381,6 +381,7 @@ Folder names are for `npm start`. For the locations in other ways of running, se
 | `steps/` | Work step records of turns | Included |
 | `project-map.json` | Project map read by the hooks | Included |
 | `claude-models.json` | The model name the Claude CLI really uses, and the update history | Included |
+| `context-windows.json` | The context window measured per Claude and Codex model (what context usage divides by), and when a `/context` check showed a model call | Included |
 | `worker-models-cache.json` | Model lists reported by remote workers | Included |
 | `merge-log.jsonl` | Record of merging or splitting conversations (for reverting by hand) | Included |
 | `records-migration-report.md` | Result of the past work record correction | Included |

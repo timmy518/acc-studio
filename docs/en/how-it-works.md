@@ -224,8 +224,9 @@ The server reads the lines the CLI emits one at a time and interprets them (`han
 | `job.tool` / `job.step` | Tool calls and their results, thinking summaries. They become the **Steps** list above the answer |
 | `job.note` | Server notices (model name, moved to a new session, snapshot and so on) |
 | `approval.ask` / `approval.done` | Show and close an approval card |
-| `job.done` | Turn ended: success, final answer, usage, changed files, work record number |
+| `job.done` | Turn ended: success, how it ended (`end`, section 5 below), final answer, usage, changed files, work record number |
 | `usage.turn` | One usage entry |
+| `ctx.usage` | A running turn's context size changed (at most once every 1.5 seconds per turn), or a Claude model's window was read. The page calls `/api/context-usage` again |
 
 When a newly opened browser connects to SSE, the server first resends the running turns, the waiting turns and the open approval cards. That is why a running turn and its cards show up even if you open the window on your phone later. An empty line (`: ping`) is sent every 15 seconds to keep the connection alive.
 
@@ -235,13 +236,24 @@ When a newly opened browser connects to SSE, the server first resends the runnin
 
 ### 5. What follows the end of a turn
 
-When the CLI emits its end event or the process exits, the server calls `finishJob`. This function works in the order below.
+When the CLI emits its end event or the process exits, the server calls `finishJob`. It first decides once how the turn ended and keeps it in `end` (`src/server/turn-end.js`). The same value goes into the `job.done` event, the turn's step record and the cards on screen.
+
+| `end` | Meaning | On screen |
+|---|---|---|
+| `ok` | Finished | The answer card |
+| `stopped` | Stopped while running (by the user, a debate or team, or a request from another conversation) | Grey **■ Stopped** |
+| `preempted` | A new request took its place (**⚡ Run now**, a send that interrupts) | Grey **■ Stopped** |
+| `cancelled` | Stopped while still waiting in the queue | Grey **■ Stopped** |
+| `timeout` | Ran past the per-turn time limit | Red **✕ Failed** with a reason line |
+| `error` | Any other failure | Red **✕ Failed** with a reason line |
+
+Then it works in the order below.
 
 1. Session bookkeeping: saves the session this model last used in this folder (`byFolder`), the list of sessions the window created (`created`) and the conversation links (`links`) to `webchat-sessions.json`.
 2. Closes the approval cards still open for that turn with "The work has ended".
 3. Closes the work record: for a tracked-folder turn it closes the work version (`versions.finish`), and records the baseline comparison of registered projects and the files the model edited (`commitWatchedChanges`, `commitTouchedEdits`). When a record is made, it sends a **📌 Per-turn change record** note.
 4. Schedules auto-push: if step 3 was a successful turn of a registered project with auto-push on, the push starts as soon as the same event loop is free (`runAutoPush`). The detailed conditions are in [projects.md](projects.md).
-5. Appends one line each: the changed files to `turn-files.jsonl`, the steps to `state/steps/<session>.jsonl` and the usage to `state/usage.jsonl`.
+5. Appends one line each: the changed files to `turn-files.jsonl`, the steps to `state/steps/<session>.jsonl` and the usage to `state/usage.jsonl`. For a stopped or failed turn the step line also holds `ok: false`, `end`, the request (up to 8,000 characters), the error (up to 2,000) and the answer so far (up to 20,000), so after a reload or a server restart its card is drawn again, looking the same, right under its own request.
 6. Closes the turn context record (`turn-context`). The next turn's carried-over context pack and the `turn_context` tool use this record.
 7. Sends `job.done`.
 8. Removes the turn from the running list, cleans up the messages between models that were in flight in this turn (`messenger.jobEnded`) and scans the queue again.
@@ -357,7 +369,7 @@ The default locations in the table below are for starting with `npm start` (`bin
 | Diagnostics for entries the hooks skipped | `<record folder>/skipped.log` (up to 100 KB) | Hooks |
 | Requests not yet recorded | `%TEMP%\agents-handoff\` (`AGENTS_HANDOFF_PENDING`) | Hooks |
 | Conversation grouping, last session per folder, names, pins, roles, reviews, settings, tombstones of deleted conversations (`deleted`) and clean-up still to do (`deletePending`) | `<state folder>/webchat-sessions.json` | Server |
-| Steps (the list of steps above the answer) | `<state folder>/steps/<session>.jsonl` | Server |
+| Steps (the list of steps above the answer). For a stopped or failed turn also how it ended, the request, the error and the start of the answer | `<state folder>/steps/<session>.jsonl` | Server |
 | Changed files per turn | `<record folder>/turn-files.jsonl` | Server |
 | Usage | `<state folder>/usage.jsonl`, subscription limits in `usage-limits.json` | Server |
 | The hooks' "last looked" time | `<state folder>/<agent>-<session>.json` (deleted after 30 days) | Hooks |
@@ -366,6 +378,7 @@ The default locations in the table below are for starting with `npm start` (`bin
 | One-way hashed password | `<state folder>/login-auth.json` | Server, `deploy/vault-cli.js` |
 | Secret vault | `<state folder>/secrets.enc.json`, master key in `<parent of the state folder>/agentchat-secrets/master.key` | Server |
 | Backup settings | `<state folder>/backup-settings.json` | Server |
+| Context window per model (what context usage divides by) | `<state folder>/context-windows.json` | Server |
 | Other state | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | Server |
 | Work record DB | `<work state folder>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, by default the state folder). The turn context and the project registry use the same DB. When the DB is off, `turn-context.sqlite` and `projects.sqlite` are made separately in the state folder | Server |
 | Workspace folders | `<work state folder>/projects` (`WORK_VERSION_AREA`) | Server |
@@ -374,7 +387,7 @@ The default locations in the table below are for starting with `npm start` (`bin
 | Daily digests | `<record folder>/digests/<date>.md` | Server |
 | Working folder for helper runs | `<record folder>/helper/` | Server |
 | Access password (token mode) | `<program folder>/access/password.txt` (`LIVE_VIEW_TOKEN_DIR`) | Server, user |
-| Browser storage | localStorage: `agentchat.model.<model>`, `agentchat.effort.<model>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`. sessionStorage: `agentchat.keep`, draft attachments | Page |
+| Browser storage | localStorage: `agentchat.model.<model>`, `agentchat.effort.<model>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`, `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap`. sessionStorage: `agentchat.keep`, draft attachments | Page |
 
 Each CLI's own files (the server only reads them):
 
@@ -405,7 +418,7 @@ API groups (not a complete list).
 
 | Group | Examples | What it does |
 |---|---|---|
-| Live and lookup | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns`, `/api/child-session-log` | SSE, shared record, conversation list, server info, steps, changed files, diffs, usage, turn context, helper session work logs |
+| Live and lookup | `/api/events`, `/api/entries`, `/api/sessions`, `/api/meta`, `/api/steps`, `/api/files`, `/api/diff`, `/api/usage`, `/api/turns`, `/api/child-session-log`, `/api/context-usage`, `/api/file`, `/api/file/raw` | SSE, shared record, conversation list, server info, steps, changed files, diffs, usage, turn context, helper session work logs, context usage, one file for the side pane |
 | Running turns | `/api/send`, `/api/stop`, `/api/preempt`, `/api/relay`, `/api/fork`, `/api/team*`, `/api/debate*`, `/api/review`, `/api/schedule*`, `/api/digest*`, `/api/summarize` | Send, stop, preempt, relay, fork, team, debate, auto review, schedule, summaries |
 | Approvals | `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list` | Open a card, answer, list |
 | Conversation management | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open`, `/api/delete`, `/api/deleted` | New conversation (forget the folder's last session), name, pin and hide, role, join and split conversations, assign a project, export, open a session in a terminal or app (this PC only), delete a conversation, whether a session's conversation was deleted (used by the work record screen) |
@@ -416,6 +429,15 @@ API groups (not a complete list).
 | Access | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
 | Snapshots | `/api/snapshot`, `/api/snapshots`, `/api/restore`, `/api/gitinit` | The old pre-turn git snapshots and reverting |
 | Operations | `/api/restart`, `/api/upload` | Restart the server, upload attachments. [operations.md](operations.md) |
+
+The shape of a few lookup APIs:
+
+- `GET /api/steps?session=<session>`: all step lists of the finished turns of that conversation (every session of it). Only turns sent from this window are there.
+  - `view=summary`: per turn only the session, end time, job number, duration and number of steps. A stopped or failed turn also gets `ok: false`, `end`, `error`, `request`, `text`, `started` and `agent`, so the page can draw its card again after a reload.
+  - `view=turn&ts=<end time>&job=<job number>`: the step list of one turn.
+  - `view=ended&sessions=a,b,…&since=<ISO time>`: only the stopped and failed turns of several sessions (up to 300) in one answer. The all-conversations view uses it to fetch the ended cards of every conversation it shows with one request.
+- `GET /api/context-usage?root=<conversation>`: `{root, resetTokens, models: [{agent, session, model, used, window, percent, estimated, windowSource, at, running}]}`. One entry per company; `resetTokens` is the new-session threshold (0 means off), and `used` is `null` when there is no value yet. How it is computed is in [settings.md](settings.md#2-2-context-usage).
+- `GET /api/file?conv=<conversation>&path=<file>[&cwd=…][&reveal=1]` and `GET /api/file/raw`: how the side pane reads one file. The answer is JSON whose `kind` is `text`, `image` or `binary`; a refusal has a `code` of `bad`, `missing`, `folder`, `outside`, `blocked`, `secret` or `cross-site`. The scope and the refusal rules are in [security.md](security.md#side-pane-file-view).
 
 What to keep in mind when calling it directly on this PC:
 

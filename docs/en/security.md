@@ -18,6 +18,7 @@ A window opened on this PC opens without signing in; other devices must sign in 
 - [Vault commands (deploy/vault-cli.js)](#vault-commands-deployvault-clijs)
 - [--lan and --proxy](#--lan-and---proxy)
 - [Request forgery protection](#request-forgery-protection)
+- [Side pane file view](#side-pane-file-view)
 - [Secret vault](#secret-vault)
 - [Model turns running on the same PC](#model-turns-running-on-the-same-pc)
 - [Files you must not commit](#files-you-must-not-commit)
@@ -205,6 +206,36 @@ Cautions:
 - Responses carry `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
 - Some actions, such as **Restart server**, making a new password, and the APIs of the automatic backup and vault screen, accept only requests from this PC.
 
+## Side pane file view
+
+The side pane on the right of the chat window opens file links in an answer and the files under **📝 Changed files** as tabs. The server hands out file contents one file at a time with `GET /api/file?conv=<conversation>&path=<file>[&cwd=<base folder>][&reveal=1]`, and pictures with `GET /api/file/raw`. Only requests that passed the sign-in check (the sections above) get this far. The server never lists a folder.
+
+**Files that can be opened.** Judged on the real path: shortcuts and links, `..`, letter case and 8.3 short names are all resolved before comparing.
+
+- files under the conversation's working folders (the folders its turns ran in);
+- files under every registered project folder;
+- files named by the conversation's turn records (`turn-files.jsonl` and the changed files of the work record), even outside the folders above.
+- A relative path is looked up from the request's `cwd`, then from the folders above. Any other file is refused with **Only files in this conversation's working folders or a registered project folder, or files its turn records name, can be opened.** (403). Asking for a folder gives **A folder cannot be opened. Pick a file.**
+
+**What is never opened.** A file inside these paths is refused with **This file cannot be opened (the server's password or state folder).**, even when it is in scope and even in a window on this PC:
+
+- the server's state folder (the `<state folder>` with the sign-in sessions, the password hash, the vault file and so on);
+- the sign-in password folder (`<program folder>\access` or `LIVE_VIEW_TOKEN_DIR`) and the `접속용 비밀번호` folder of 1.3.0 and earlier;
+- the vault file and master key set with `AGENTCHAT_VAULT_FILE` and `AGENTCHAT_MASTER_KEY_FILE`.
+
+**Secret-looking names.** Filtered with the same rules as the work record (`sensitive` in `src/versions/version-inputs.js`, `secretDir` and `privateFile` in `src/versions/file-journal.js`): a folder such as `.ssh`, `.aws`, `.codex`, `.claude`, `.gemini`, `agentchat-secrets` or `handoff` anywhere in the path, a file named like `.env`, or a file name containing words such as `password`, `비밀번호`, `credentials`, `secret`, `master.key` or `login-auth`.
+
+- In a window opened on this PC: **This file may hold secrets. It opens after you confirm.** with a **Confirm and open** button. Pressing it asks once more, showing the path, and only **Open** reads the file again with `reveal=1`.
+- In a window opened on another device: refused with **A file that may hold secrets can be viewed only in a window opened on this PC.** There is no confirm button.
+
+**Size and format.**
+
+- Text files are sent up to their first 2 MB. The screen draws without highlighting past 256 KB, draws only the first 50,000 lines of a longer file, and previews Markdown up to 512 KB.
+- UTF-8 (with or without a BOM), UTF-16 (with a BOM) and text in the old Korean Windows code page (EUC-KR) are read. Other binary files show only their size and type; the content is not sent.
+- Pictures (png, jpg, gif, webp, svg) are sent up to 10 MB through `/api/file/raw`, with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an svg opened by itself in a tab runs none of its scripts.
+- The answer of `/api/file` is always JSON. The browser has no way to run a file's content as a page.
+- Only GET is accepted. When the browser says the request comes from elsewhere (`Sec-Fetch-Site` is `cross-site` or `same-site`), it is refused with **Requests from another site are not accepted.** This keeps another web page from borrowing this browser's sign-in cookie to read files.
+
 ## Secret vault
 
 A store used so that operational secrets are not left in plain text in files.
@@ -297,6 +328,8 @@ This check looks only for set patterns. It cannot find things like people's name
 ## Source code
 
 - `src/server/live-view.js` — the access password file (`loadToken`, `currentToken`, `rotateToken`), the hash method (`HASH_AUTH`, `syncAuthHash`), `TRUST_PROXY`, `TUNNEL_PORT` and listening on the tunnel port, cookies and sign-in sessions (`LOGIN_TTL`, `loginOk`, `authed`), the failure limits (`loginLimit`, `LOGIN_GLOBAL_LIMIT`), the sign-in screen (`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, access information in `/api/meta`, `sameOrigin`, response headers
+- `src/server/token-files.js` — the password folder and file names and the move from the names up to 1.3.0 (`settle`), the explanation file `README.txt`
+- `src/server/file-view.js` — the side pane's file reader (`/api/file`, `/api/file/raw`): scope, blocked paths, secret names
 - `src/server/request-trust.js` — what counts as this PC (`isLocal`), trusted proxies, the client address (`clientIp`), `isHttps`
 - `src/server/login-limit.js` — per-address and overall failure limits, IPv6 per /64
 - `src/auth/login-auth.js` — scrypt hashing, recovery codes

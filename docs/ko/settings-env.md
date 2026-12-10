@@ -382,6 +382,7 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | `steps/` | 턴의 작업 단계 기록 | 포함 |
 | `project-map.json` | 훅이 읽는 프로젝트 지도 | 포함 |
 | `claude-models.json` | Claude CLI가 실제로 쓰는 모델 이름과 업데이트 기록 | 포함 |
+| `context-windows.json` | Claude·Codex 모델별로 잰 컨텍스트 창 크기(컨텍스트 사용률의 분모)와, `/context` 확인에서 모델 호출이 보인 시각 | 포함 |
 | `worker-models-cache.json` | 원격 워커가 알려 준 모델 목록 | 포함 |
 | `merge-log.jsonl` | 대화를 합치거나 뺀 기록(손으로 되돌리기용) | 포함 |
 | `records-migration-report.md` | 지난 작업 기록 정정 결과 | 포함 |

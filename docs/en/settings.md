@@ -106,6 +106,8 @@ When you leave the model or effort on **Default** in the composer, the values se
 - Why the title default differs by launch method: the server code's default is on, but `npm run start:pc`, `npm run lab` and the NAS launch write off when they first create the state file. If a state file already exists, its value is used.
 - In **Concurrent runs**, requests to the same conversation or the same session run in order regardless of the limit. The server API accepts 1 to 6, but the screen and the agent tool only offer 1 to 4.
 - When **New session threshold** starts a new session, only the table of contents of the past record and the relevant parts are put in; the model pulls out the rest with the record tool (`turn_context`). It does not apply to team runs, debates or branch work. How it works in detail is in [how-it-works.md](how-it-works.md).
+- **New session threshold** shows as a tick in the composer's context usage (section 2-2). When the current session is at or past it, the usage button takes the warning colour and the next turn starts a new session. With **Off** there is no tick.
+- The value compared with the threshold is the one the context usage shows: the size of the context the session's latest model call carried. For Claude it is the latest call's input + cache reads + cache writes; for Codex, the latest call's total tokens, input and output together; in both, calls made by subagents are not counted. Antigravity often does not report the size of its latest call, so it counts an estimate: the turn's input and cache tokens together divided by the number of model calls (tool calls + 1).
 - **Automatic snapshot before each turn**, which belongs with this group, is in the snapshot panel rather than the ⚙ panel (section 4-6).
 
 ### 1-4. Forwarding and delegation between models
@@ -156,7 +158,7 @@ Sets the order in which you and the model that did the work are written in a com
 The choices around the input box at the bottom of the screen apply only to that request. Most of them are not saved on the server. What this browser remembers is listed separately in section 9.
 
 <p align="center">
-  <img src="../images/en/dark/chat-composer.png" alt="Composer: receiving model buttons, model, effort, permission, Options ▾, 📁 working folder, Continue, 📌 Instructions" width="100%">
+  <img src="../images/en/dark/chat-composer.png" alt="Composer: model tabs, permission, Options ▾, model, effort, ⚡ Ultracode, context usage, 📁 working folder, Continue, 📌 Instructions" width="100%">
 </p>
 
 *On a wide screen every box is spread out. How it looks on a phone-width screen when expanded with **Permission · folder ▾** is in the [screen guide](screens.md#phone-width-and-the-dark-theme).*
@@ -164,18 +166,20 @@ The choices around the input box at the bottom of the screen apply only to that 
 | Name (on screen) | What it does | Default | Values | Remembered | Agent |
 |---|---|---|---|---|---|
 | Receiving model buttons | The model that receives the request | ⚙ **Receiving model** | Claude, GPT (Codex), Antigravity, Multiple models | Not saved | No |
-| Models in Multiple models | After turning on **Multiple models**, click model names to add or remove them | Claude and Codex | Two or more of the installed models | This browser | No |
+| Models in Multiple models | After turning on **Multiple models**, click the model tabs to add or remove models. Each model in gets a **■ model name · effort ▾** button in the model row (■ in that model's colour); clicking it opens a menu to pick that model's model and effort | Claude and Codex | Two or more of the installed models | This browser | No |
 | Model | The model for this request. **Default · name** means the ⚙ default | Default | Same as section 1-1 | This browser (per model) | No |
 | Effort | The reasoning effort for this request | Default | Same as section 1-1 | This browser (per model) | No |
 | Permission | What the model may do in this request | ⚙ **Permission** | Safe · asks first, Auto · no asking, Read-only, Plan only | Not saved | No |
-| **Options ▾** → Ultracode | Adds text to a Claude request that allows a multi-agent workflow. Uses a lot of quota | Off | On, off | This browser | No |
+| ⚡ **Ultracode** | Puts the keyword that allows Claude Code's multi-agent workflow (ultracode) before a Claude request. Several agents run, so it uses a lot of quota. Shown right beside the effort box when Claude is picked (after the Claude button under Multiple models); when on, it is filled with Claude's colour. On a narrow row only **⚡** is left | Off | On, off | This browser | No |
+| **Context usage** | The percent button in the row under the input box. Shows how full the picked model's session's context window is (section 2-2) | — | View only | Not saved | No |
 | 📁 working folder | The folder the model works in (absolute path) | The selected conversation's folder, or the server's default folder | An existing folder | Not saved | No |
 | Continue | On continues the previous session; off starts a new CLI session | On | On, off | Not saved | No |
 | 🗂 project ▾ (only for a new conversation) | Which project to assign the new conversation to | By folder | By folder, a registered project | Not saved | No |
 | 📎 Attach | Attaches files and images to the request. Pasting and drag and drop work too | None | Up to 10 at a time, up to 25 MB per file | Until the tab is closed | No |
 
 - What the four **Permission** levels allow for each model is explained in [permissions.md](permissions.md).
-- The **Permission · folder ▾** button only expands or collapses the permission, folder and options rows. It does not change any value.
+- At a width of 641 px or more, the area above the input box is always two rows, whichever model you pick. The first row has the model tabs (Claude · GPT (Codex) · Antigravity · Multiple models) and the permission and **Options ▾**; the second is the model row (model, effort and ⚡ **Ultracode**, or the buttons of Multiple models). **Options ▾** holds 📸 **Snapshots** and 🗣 **Debate mode**.
+- At phone width (640 px or less) only the tab row and the model row show; the permission and options are behind **Permission · folder ▾**. The **Permission · folder ▾** button only expands or collapses the permission, folder and options rows. It does not change any value.
 - Enter sends, Shift+Enter adds a line break. If an earlier turn is running, the new request waits and then runs. Sending with Ctrl+Enter stops the running work and starts the new request right away.
 - The **New conversation** button and **＋ New conversation** are actions, not settings. They open a new session instead of continuing the previous session in this folder.
 - 📨 (send to another conversation) and 🎤 (voice input, shown only if the browser supports it) are actions too. Voice recognition follows the 🌐 Language setting.
@@ -194,6 +198,30 @@ Press **Options ▾** → **🗣 Debate mode** and a debate row opens above the 
 
 - With **Work allowed**, the models take turns changing files with the composer's permission (Safe or Auto). If the composer's permission is Read-only or Plan only, it runs as Safe (in the code: anything other than Auto is safe).
 - Debates get no conversation role, and **Talk only** debates do not get fixed instructions either.
+
+### 2-2. Context usage
+
+The small percent button in the row under the input box (beside 📎, 📨 and **Permission · folder ▾**). It shows how full the context window of the picked model's session in the selected conversation is. There is nothing to set, and no model is called to show it.
+
+<p align="center">
+  <img src="../images/en/dark/chat-context-usage.png" alt="Context usage expanded: a row each for Claude, Codex and Antigravity with a bar, the new-session tick, the percent and the token counts" width="100%">
+</p>
+
+- **The button:** the percent of the model picked now. Under **Multiple models**, the highest of the models in; with no value (a new conversation, or no session of that model yet), **—**. When the session is at or past **New session threshold** (section 1-3) it takes the warning colour, and hovering shows **Past the new-session mark (200k tokens): the next turn goes on in a new session**.
+- **The menu:** a row per company (Claude, Codex, Antigravity; Antigravity is left out when its CLI is missing) with the name and model, a bar, a line such as **63% used (126k of 200k tokens)**, and when it was measured. **In progress** is added while a turn runs, and **estimate** when the amount used or the window is an estimate. The tick on the bar is the new-session threshold, and the menu's head says, for example, **tick = new session at 200k tokens**. There is no tick when the threshold is larger than the model's window or set to **Off**.
+- **Updates:** it reads again when you pick a conversation or a model, and while a turn runs it updates with each model call (the server's `ctx.usage` event, at most once every 1.5 seconds per turn).
+
+The figure is "the context the session's latest model call carried ÷ the model's context window". The session is the one that model last used in the conversation, which is the session the next turn continues.
+
+| Company | Amount used | Window |
+|---|---|---|
+| Claude | The latest call's input + cache reads + cache writes (subagent calls left out) | Read by running `claude -p /context --model <model>` without a session. The command calls no model (0 turns, no cost, about 2 seconds); it runs once per model and the result is kept in `<state folder>/context-windows.json`. A failure is tried again after 30 minutes |
+| Codex | As the Codex app counts it: the latest call's total tokens (`last.totalTokens` of the app-server notification `thread/tokenUsage/updated`, subagent calls left out) | `modelContextWindow` from the same notification |
+| Antigravity | When usage comes per step, the latest step's input + cache reads; otherwise the turn's input and cache tokens together divided by the number of model calls (tool calls + 1). Always an **estimate** | Antigravity does not report its window, so a table in the code is used (Gemini 1,048,576, Claude 200,000, gpt-oss 131,072 tokens) |
+
+- A model with no measured window uses the table in the code or a default, marked **estimate**.
+- If a `/context` result ever shows that a model was called (turns or tokens), it is read only once a day from then on. Each read is recorded in the usage record as kind `limits` ([operations.md](operations.md#billing-cautions)).
+- A server with the work record feature off does not use the new-session threshold, so there is no tick.
 
 ## 3. 📌 Fixed instructions
 
@@ -460,7 +488,7 @@ The values below live only in the browser's localStorage (sessionStorage for att
 | `agentchat.model.claude`, `agentchat.model.codex`, `agentchat.model.antigravity` | The model last chosen in the composer (per model) | Composer **Model** | Default |
 | `agentchat.effort.claude`, `agentchat.effort.codex` | The effort last chosen in the composer | Composer **Effort** | Default |
 | `agentchat.multi` | The models put into **Multiple models** | Model names after turning on **Multiple models** | Claude, Codex |
-| `agentchat.ultracode` | The Ultracode checkbox | **Options ▾** → Ultracode | Off |
+| `agentchat.ultracode` | Ultracode on or off | The composer's ⚡ **Ultracode** button | Off |
 | `agentchat.debate.tools` | The debate's tool choice | **Tool** in the debate row | Read allowed |
 | `agentchat.cmp` | Whether to show the answers of multiple models side by side or stacked | **☰ Stack vertically** / **⇄ Side by side** on an answer group | Side by side |
 | `agentchat.history` | The last 30 inputs (recalled with the ↑ key) | Automatically when sending | Empty |
@@ -470,6 +498,7 @@ The values below live only in the browser's localStorage (sessionStorage for att
 | `agentchat.seen` | How far you have read in each conversation (the unread mark) | When opening a conversation, **Mark all read** | Empty |
 | `agentchat.lastConv` | The conversation last chosen | When choosing a conversation | None |
 | `agentchat.diff-layout` | Code diff view | Code diff screen | Unified view |
+| `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap` | The side pane's width, wide view, and line wrapping in file tabs | Dragging the side pane's edge (double-click for the default width), **⤢**, **Wrap** | Default width, off, off |
 
 Some screen choices are not saved at all. **Search records** in the top bar, the **Filter** menu (the **Claude answers**, **Codex answers**, **Antigravity answers** and **User input** checkboxes, the folder and computer selectors), **Find a conversation** and the **Hidden conversations** checkbox in the list on the left, and the usage period go back to their initial values when you reload.
 
@@ -599,6 +628,7 @@ Of the values hard-coded as constants that cannot be changed on screen or throug
 |---|---|---|
 | Model used for titles, summaries and digests | Haiku, effort low, 1 turn | Independent of the main conversation's model choice |
 | Re-reading Claude limits | Every 10 minutes (30 minutes later after a failure) | `claude /usage`, no model call |
+| Reading a Claude context window | Once per model (30 minutes later after a failure) | `claude -p /context`, no model call. Kept in `context-windows.json` |
 | Claude CLI auto-update | Once a day, when no turn is running | Turned off with `CLAUDE_AUTO_UPDATE=0` |
 | Automatic backup queue check | Every 5 seconds | |
 | Backup failure retry | Doubling from 30 seconds, up to 1 hour | |

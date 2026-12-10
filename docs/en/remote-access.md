@@ -45,6 +45,8 @@ If this is your first time, the **Tailscale app** is recommended: the address is
   So a request that came through a tunnel running on the same PC is asked for the password even though it came from `127.0.0.1`.
 - **Tunnel port (`--tunnel-port=<port>`).** The server listens once more on `127.0.0.1:<port>`. Every request that arrives on this port counts as another device, whatever it carries. Point a tunnel running on this PC (Tailscale, cloudflared and so on) at this port; this PC's browser keeps using the server port (47862 by default). Join the value with `=`. The environment variable `AGENTCHAT_TUNNEL_PORT` does the same.
 - **Wrong-password limits.** 10 failures from one address within 15 minutes lock that address for 15 minutes. 30 failures from all addresses together within 15 minutes refuse every new sign-in from other devices for 15 minutes. Devices already signed in and this PC's window keep working.
+- **The sign-in screen.** The hint under the password field gives the password file's place only in short, as in "`access\password.txt` in the program folder". Anyone on the internet may see this screen before signing in, so the PC's full path is not shown.
+- **What other devices cannot do.** Besides the things only this PC can do, files in the side pane that may hold secrets (`.env`, key, token and password files and so on) do not open on another device; a window on this PC opens them after one confirmation. The server's state folder and password folder open on no device ([security.md](security.md#side-pane-file-view)).
 
 ## On the same network
 

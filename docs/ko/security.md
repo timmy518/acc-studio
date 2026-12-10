@@ -18,6 +18,7 @@
 - [금고 명령 (deploy/vault-cli.js)](#금고-명령-deployvault-clijs)
 - [--lan과 --proxy](#--lan과---proxy)
 - [요청 위조 방지](#요청-위조-방지)
+- [옆 패널의 파일 보기](#옆-패널의-파일-보기)
 - [암호 금고](#암호-금고)
 - [같은 PC에서 도는 모델 턴](#같은-pc에서-도는-모델-턴)
 - [커밋하면 안 되는 파일](#커밋하면-안-되는-파일)
@@ -205,6 +206,36 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 - 응답에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`를 붙입니다.
 - 「서버 다시 시작」, 비밀번호 새로 만들기, 자동 백업·금고 화면의 API처럼 일부 동작은 이 PC에서 온 요청만 받습니다.
 
+## 옆 패널의 파일 보기
+
+대화창 오른쪽의 옆 패널은 답 안의 파일 링크와 「📝 바뀐 파일」을 탭으로 엽니다. 파일 내용은 서버가 `GET /api/file?conv=<대화>&path=<파일>[&cwd=<기준 폴더>][&reveal=1]`로 하나씩 내주고, 그림은 `GET /api/file/raw`로 보냅니다. 로그인 검사(위 절들)를 통과한 요청만 여기까지 옵니다. 서버는 폴더 목록을 내주지 않습니다.
+
+**열 수 있는 파일.** 진짜 경로로 판단합니다. 바로가기·링크, `..`, 대소문자, 8.3 짧은 이름은 모두 풀어서 비교합니다.
+
+- 그 대화의 작업 폴더(그 대화의 턴들이 돈 폴더) 아래의 파일
+- 등록된 모든 프로젝트 폴더 아래의 파일
+- 그 대화의 턴 기록(`turn-files.jsonl`과 작업 기록의 바뀐 파일)에 이름이 나온 파일. 위 폴더 밖에 있어도 됩니다
+- 상대 경로는 요청의 `cwd`, 이어서 위 폴더들을 기준으로 찾습니다. 그 밖의 파일은 "이 대화의 작업 폴더, 등록된 프로젝트 폴더, 턴 기록에 나온 파일만 열 수 있습니다."로 거절합니다(403). 폴더를 열려고 하면 "폴더는 열 수 없습니다. 파일을 골라 주세요."입니다.
+
+**어떤 경우에도 열지 않는 것.** 아래 경로 안의 파일은 범위 안에 있어도, 이 PC의 창이라도 "이 파일은 열 수 없습니다(서버의 비밀번호·상태 폴더)."로 거절합니다.
+
+- 서버의 상태 폴더(로그인 세션, 해시 비밀번호, 금고 파일 등이 있는 `<상태 폴더>`)
+- 로그인 비밀번호 폴더(`<프로그램 폴더>\access` 또는 `LIVE_VIEW_TOKEN_DIR`)와 1.3.0까지의 `접속용 비밀번호` 폴더
+- `AGENTCHAT_VAULT_FILE`, `AGENTCHAT_MASTER_KEY_FILE`로 정한 금고 파일과 마스터 키
+
+**비밀로 보이는 이름.** 작업 기록과 같은 규칙(`src/versions/version-inputs.js`의 `sensitive`, `src/versions/file-journal.js`의 `secretDir`·`privateFile`)으로 거릅니다. 경로 어딘가에 `.ssh`, `.aws`, `.codex`, `.claude`, `.gemini`, `agentchat-secrets`, `handoff` 같은 폴더가 있거나, 파일 이름이 `.env` 꼴이거나 `password`, `비밀번호`, `credentials`, `secret`, `master.key`, `login-auth` 같은 말을 담은 경우입니다.
+
+- 이 PC에서 연 창: "비밀값이 들어 있을 수 있는 파일입니다. 확인한 뒤에 엽니다."와 「확인하고 열기」 단추가 보입니다. 누르면 경로를 보여 주며 한 번 더 묻고, 「열기」를 골라야 `reveal=1`로 다시 읽어 엽니다.
+- 다른 기기에서 연 창: "비밀값이 들어 있을 수 있는 파일은 이 PC에서 연 창에서만 볼 수 있습니다."로 거절합니다. 확인 단추도 없습니다.
+
+**크기와 형식.**
+
+- 글 파일은 앞 2MB까지만 보냅니다. 화면은 256KB가 넘으면 색 구분 없이, 50,000줄이 넘으면 앞 50,000줄만 그리고, Markdown 미리보기는 512KB까지입니다.
+- UTF-8(BOM 포함), UTF-16(BOM 있음), 옛 한국어 Windows 코드 페이지(EUC-KR) 글을 읽습니다. 그 밖의 이진 파일은 크기와 종류만 보여 주고 내용은 보내지 않습니다.
+- 그림(png, jpg, gif, webp, svg)은 10MB까지 `/api/file/raw`로 보냅니다. `X-Content-Type-Options: nosniff`와 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`를 붙이므로, svg를 탭에서 따로 열어도 그 안의 스크립트는 돌지 않습니다.
+- `/api/file`의 답은 늘 JSON입니다. 브라우저가 파일 내용을 페이지로 실행할 길이 없습니다.
+- GET만 받습니다. 브라우저가 알려 주는 출처(`Sec-Fetch-Site`)가 `cross-site`나 `same-site`이면 "다른 사이트에서 온 요청은 받지 않습니다."로 거절합니다. 다른 웹 페이지가 이 브라우저의 로그인 쿠키를 빌려 파일을 읽어 가지 못하게 하려는 것입니다.
+
 ## 암호 금고
 
 운영 비밀값을 파일에 평문으로 두지 않으려고 쓰는 저장소입니다.
@@ -297,6 +328,8 @@ npm run check
 ## 근거 코드
 
 - `src/server/live-view.js` — 접속 비밀번호 파일(`loadToken`, `currentToken`, `rotateToken`), 해시 방식(`HASH_AUTH`, `syncAuthHash`), `TRUST_PROXY`·`TUNNEL_PORT`와 터널 포트 듣기, 쿠키와 로그인 세션(`LOGIN_TTL`, `loginOk`, `authed`), 실패 제한(`loginLimit`, `LOGIN_GLOBAL_LIMIT`), 로그인 화면(`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, `/api/meta`의 접속 정보, `sameOrigin`, 응답 헤더
+- `src/server/token-files.js` — 비밀번호 폴더·파일 이름과 1.3.0까지의 이름에서 옮기기(`settle`), 설명 파일 `README.txt`
+- `src/server/file-view.js` — 옆 패널의 파일 읽기(`/api/file`, `/api/file/raw`), 범위·막는 경로·비밀 이름 판단
 - `src/server/request-trust.js` — 이 PC 판정(`isLocal`), 믿는 프록시, 접속 주소(`clientIp`), `isHttps`
 - `src/server/login-limit.js` — 주소별·전체 실패 제한, IPv6 /64
 - `src/auth/login-auth.js` — scrypt 해시, 복구 코드

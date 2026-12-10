@@ -197,6 +197,7 @@ The rates are in the code (`apiRates` and `claudeRates` in `src/server/live-view
   - The environment variable that lifts this block is `AGY_ALLOW_CREDITS=1`. With it on, turns run with the credit setting on, and the turn gets the note "Note: running with “Use AI Credits” on (AGY_ALLOW_CREDITS=1). Paid credits may be used once the subscription limit is exceeded."
 - **No work for models whose limit is used up:** when a model hands work to another model (`delegate`), it does not pick a model with no limit left in the 5-hour or weekly window, or at or below the share you chose to keep in reserve in ⚙ Settings ([agent-settings.md](agent-settings.md)).
 - If the limit check commands (`claude -p /usage`, `claude -p /cost`, `agy -p /usage`) ever start spending tokens, the server records that use and cuts the Claude limit check down to once a day.
+- The window size behind context usage is read by running `claude -p /context --model <model>` without a session. The command calls no model and runs once per model; each run is recorded in the usage record as kind `limits`. If a result ever shows that a model was called, it is cut down to once a day from then on ([settings.md](settings.md#2-2-context-usage)).
 
 ### What you need to check yourself
 
@@ -205,7 +206,7 @@ The rates are in the code (`apiRates` and `claudeRates` in `src/server/live-view
   - You signed in to Claude Code with a Console (API) account through `/login`. Check with `/status`. The `apiKeyHelper` or the `env` block in Claude Code's settings files can also put back a key the server removed.
   - You saved API key authentication in Antigravity. Which environment variables and saved values the Antigravity CLI (`agy`) reads has not been confirmed.
 - **Each CLI's own settings** (Claude's extra usage, Codex credits and so on) are not changed by this program. The usage panel shows the Codex credit balance and Claude's "using extra usage", but does not block anything.
-- **Ultracode:** turning on **Ultracode** in the composer's **Options ▾** makes Claude run several agents and use a lot of the limit.
+- **Ultracode:** turning on the composer's ⚡ **Ultracode** button makes Claude run several agents and use a lot of the limit. While it is on, the button is filled with Claude's colour.
 - **Automatic titles:** **Give untitled new conversations a title** in ⚙ Settings calls Haiku once per conversation.
 
 ## Logs and state files
@@ -220,6 +221,7 @@ The rates are in the code (`apiRates` and `claudeRates` in `src/server/live-view
 | Subscription limits | `usage-limits.json` in the state folder |
 | Snapshot list | `snapshots.json` in the state folder |
 | Claude model names and update history | `claude-models.json` in the state folder |
+| Context window per model (what context usage divides by) | `context-windows.json` in the state folder |
 | A turn's steps (tool call steps) | `steps\<job number>.jsonl` in the state folder |
 | Signed-in devices | `webchat-logins.json` in the state folder |
 | Project map the hooks use | `project-map.json` in the state folder |
@@ -231,7 +233,7 @@ When the server starts, it prints the actual paths to the console (the record fi
 
 ## Finding out why a turn failed
 
-1. Look at **the error message on the turn card**. The server passes on the CLI's error as it is and, in cases it knows, adds how to fix it (for example, an expired Claude sign-in).
+1. Look at **the turn card's mark and error message**. A grey **■ Stopped** is a turn someone stopped (the user, a new request that took over, a cancel while waiting); it is not a failure. A red **✕ Failed** is an error or a timeout, and the card gets a reason line. The server passes on the CLI's error as it is and, in cases it knows, adds how to fix it (for example, an expired Claude sign-in). How the turn ended is kept in `end` of `job.done` and of the step record ([how-it-works.md](how-it-works.md#5-what-follows-the-end-of-a-turn)). To send the same request again, use the card's **⋯** → **🔁 Reuse the same request**.
 2. Open **Steps**. A turn card's steps show what each tool call did and where it was denied or failed (`steps\` in the state folder).
 3. Look at **the server console**. HTTP handling errors are printed as `HTTP 요청 처리 오류:` ("HTTP request handling error:").
 4. In **the usage record** (`usage.jsonl`), check whether that turn's `ok` is `false` and whether the model and time match.

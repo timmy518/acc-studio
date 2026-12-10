@@ -370,21 +370,21 @@ The system prompt and tool definitions that the CLI adds on its own are not here
 ### 3.9 Answers and usage
 
 - You see the answer on the model card in the version details and with **View response** on the turn card.
-- Usage (tokens) and context size are recorded but not shown on the `/versions` screen. See per-model totals in the chat window under **Tools ▾** → **📊 Usage**; a model reads a single turn's values with the `turn_context` tool ([agent-tools.md](agent-tools.md)).
+- Usage (tokens) and context size are recorded but not shown on the `/versions` screen. See per-model totals in the chat window under **Tools ▾** → **📊 Usage**; a model reads a single turn's values with the `turn_context` tool ([agent-tools.md](agent-tools.md)). How full the current session's context window is shows in the composer's context usage ([settings.md](settings.md#2-2-context-usage)).
 
 ### 3.10 Viewing directly in the chat window
 
 Some things can be seen in the chat window without going to `/versions`.
 
-- **📝 Changed files: <file name>, …** under an answer card: clicking a file name expands the diff inside the card, with **Open large ↗** (to the version details) and **Close** above it.
+- **📝 Changed files: <file name>, …** under an answer card: clicking a file name opens a tab for that file in the side pane on the right of the chat window, showing what that turn changed (**Change**). Switching to **Raw** shows the whole current file with line numbers, and **Open large in the work record ↗** goes to that turn's version details. File links in an answer open in the same side pane.
 - An answer card's **⋯** → **Changed files**: shows the file changes recorded within 2 minutes before and after that turn. If there are none: **No file changes were recorded for this turn (only turns sent from this window are recorded).**
 - The list of work steps above the answer is explained in [features.md](features.md).
 
 <p align="center">
-  <img src="../images/en/dark/chat-changed-files-diff.png" alt="A file clicked under 📝 Changed files on an answer card, with its diff expanded inside the card" width="100%">
+  <img src="../images/en/dark/side-pane-diff.png" alt="A file clicked under 📝 Changed files, with the turn's change open in the side pane" width="100%">
 </p>
 
-*Above the expanded diff are **Open large ↗** and **Close**.*
+*Above the tab you switch between **Change** and **Raw**; **Open large in the work record ↗** at the end of the change opens the version details.*
 
 ## 4. Working again from a past point
 
