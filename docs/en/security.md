@@ -105,7 +105,14 @@ The method is decided **once, when the server starts**. If you create `login-aut
 
 ## Password file method
 
-- **Location:** `<access password folder>\비밀번호.txt` (the password file). The folder defaults to `<program folder>\접속용 비밀번호\` (the access password folder) and can be changed with the environment variable `LIVE_VIEW_TOKEN_DIR` (`npm run start:pc` uses `<data>\access\`, `npm run lab` uses `lab-data\access\`). An explanation file, `읽어주세요.txt` ("read me"), is created in the same folder.
+- **Location:** `<password folder>\password.txt`. The folder defaults to `<program folder>\access\` and can be changed with the environment variable `LIVE_VIEW_TOKEN_DIR` (`npm run start:pc` uses `<data>\access\`, `npm run lab` uses `lab-data\access\`). An explanation file, `README.txt` (English, then Korean), is created in the same folder.
+- **Moving from the names used up to 1.3.0:** up to 1.3.0 the default folder was `<program folder>\접속용 비밀번호\` and the files were `비밀번호.txt` and `읽어주세요.txt` (Korean for "access password", "password" and "read me"). At startup the server looks for that layout once, moves it to the new names and keeps the password other devices already know. There is nothing for you to do.
+  - If there is no `access\` folder and `접속용 비밀번호\` sits right beside where it would be, that folder is renamed to `access`.
+  - If `password.txt` holds no password, the old `비밀번호.txt` (first the one in the new folder, then the one in the old folder) is renamed to `password.txt`. If it cannot be renamed, the password is written into `password.txt` and the old file is removed.
+  - If `password.txt` already holds a password, it wins. Old password files are left as they are.
+  - The old explanation file `읽어주세요.txt` is removed, and so is the old folder once it is empty.
+  - Every step only renames inside the same parent folder (nothing is copied to another drive). If `password.txt` cannot be written either, the server keeps reading and watching the old file, so signing in never stops working. What was done is printed to the server console.
+- **The hint on the sign-in screen:** under the password field it says **Password: the first line of `access\password.txt` in the program folder**. When the password folder is outside the program folder (`npm run start:pc` and so on), it shows only the last two folders and the file name, as in **Password: the first line of `…\agentchat-vcs-local\access\password.txt` on the server PC**. The screen is seen before signing in, so it never shows the full path (which can hold a user name).
 - **At first:** when the server starts for the first time and the file does not exist, it creates and writes a random password (12 characters). A password at the old location (`webchat-token.txt` in the state folder) is moved over and the old file deleted.
 - **Changing it:**
   - Edit the first line of the file to any text you like and save. The server notices the change on the next request, uses the new password, and signs out every other device. No restart is needed.
@@ -239,10 +246,10 @@ What `.gitignore` covers:
 
 | Category | Entries |
 |---|---|
-| Passwords, sessions, keys | `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `master.key`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`, `.env`, `.env.*` |
+| Passwords, sessions, keys | `/access/`, `password.txt`, `접속용 비밀번호/`, `비밀번호.txt` (the last two are the names up to 1.3.0), `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `master.key`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`, `.env`, `.env.*` |
 | Settings | `backup-settings.json`, `option-a.local.json`, `worker-models-cache.json`, `*.local.*`, `*.private.*`, `*-local.json` |
 | Records and data | `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`, `*.agbackup`, `backups/`, `deploy/data/`, `deploy/backups/` |
-| Personal operational files | `README.local.md`, `통합대화창 열기(외부망).cmd` |
+| Personal operational files | `README.local.md`, `acc-studio-open-proxy.cmd` (the author's launcher for outside access) and its name up to 1.3.0, `통합대화창 열기(외부망).cmd` |
 | Other | `node_modules/`, `.DS_Store`, `Thumbs.db` |
 
 **Backup folders:** the default backup location of `npm start`, `<program folder>\backups\`, is ignored as a whole by `backups/` in `.gitignore`. Not only the backup point files (`*.agbackup`) but also the chunk packs (`pack-*.agpack`, `pack-*.keys` and `store.json` under `agentchat-backup\store\`) are left out. The `deploy/data/` and `deploy/backups/` folders of the NAS Docker setup are ignored too. The chunk packs contain file contents from the work record DB, so if you moved the backup location somewhere else inside the program folder, check before using `git add -A` or `git add .`.
@@ -271,8 +278,7 @@ This check looks only for set patterns. It cannot find things like people's name
 | Where | Screen text | Reality |
 |---|---|---|
 | Sign-in screen (hash method), **🔑 Access** panel (hash method) | If the recovery code is lost too: "If the recovery code is lost too, run `node /app/nas-deploy/vault-cli.js set-password` in a Synology DSM Container Manager terminal to reset it at once." | The file has moved to `deploy/vault-cli.js`. The path inside the container is `/app/deploy/vault-cli.js`; on a PC it is `node deploy/vault-cli.js set-password --state "<state folder>"`. This message also points only to the NAS container, even on a PC server |
-| Sign-in screen (password file method) | Hint under the password field **The password is the first line of the password file in the server folder.** (the Korean screen says `비밀번호: MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt 첫 줄`, where "MCP 폴더" is the name of the author's program folder) | The actual file is `<program folder>\접속용 비밀번호\비밀번호.txt` (or under `LIVE_VIEW_TOKEN_DIR`) |
-| **Restart server** refusal message | "…Start the loop first with “통합대화창 자동실행.vbs” in Startup, then press again." | This file exists only on the author's PC and is not in the repository ([operations.md](operations.md#when-there-is-no-loop)) |
+| **Restart server** refusal message | "…Start the loop first with “acc-studio-autostart.vbs” in Startup, then press again." | This file exists only on the author's PC and is not in the repository ([operations.md](operations.md#when-there-is-no-loop)) |
 | Section 6 of the old README | 15-minute lock after 5 failures | 15-minute lock after 10 failures within 15 minutes |
 | Section 6 of the old README | Vault command `node nas-deploy/vault-cli.js` | `node deploy/vault-cli.js` |
 | Section 6 of the old README | The master key is "outside the project/state folder" | It is outside the state folder, but with `npm start` it is inside the program folder (`handoff\agentchat-secrets\`) |

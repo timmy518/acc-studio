@@ -9,10 +9,10 @@ This document is the contract the worker agents follow when they split the imple
 ## User decisions (2026-12-08)
 
 - Work records are managed per chat window (conversation). Within the same project or related projects, versions and referenced code are recorded across each other.
-- The development repository (`<work folder>\통합대화창-작업버전-시험`) and the public repository (`<work folder>\agentchat-studio-public`) are the development and public editions of **the same project**.
+- The development repository (`<work folder>\통합대화창-작업버전-시험`, the author's real folder name, Korean for "unified chat window - working copy - test") and the public repository (`<work folder>\agentchat-studio-public`) are the development and public editions of **the same project**.
 - **Project B is a separate project**.
 - **Project C is a subproject of project B**.
-- Project D is a separate project (already split out as `<work folder>\프로젝트 D`).
+- Project D is a separate project (already split out as `<work folder>\프로젝트 D`, "project D").
 - Order: ① origin attribution ② per-conversation project assignment and folder choice for new conversations ③ cross-conversation references and project-scoped lookup ④ session start records and memory separation ⑤ correcting past records.
 
 ## The current problem (evidence)
@@ -26,7 +26,7 @@ This document is the contract the worker agents follow when they split the imple
   3. `runAutoPush` → `syncGitRemote` (studio-catalog.js) writes a new `updated_at` into `.agentchat-project.json` every time and commits the whole working tree with `git add -A`.
   4. A version's parent (`runs.parent = spaces.head`) is one line per folder, so the versions of conversations using the same folder chain into each other alternately.
   5. hooks/handoff.js puts records from the same folder (or the same folder name) into the session start context.
-  6. Claude Code's automatic memory is split per working folder. The folder name is encoded by turning every non-alphanumeric character into `-`, so **Korean-named folders with the same number of characters share the same memory folder.** Example: 통합대화창-작업버전-시험 · 주간 보고서 자동화 도구 · 사진 정리 스크립트 모음 all become `C--Users-USER-Desktop---------------------`.
+  6. Claude Code's automatic memory is split per working folder. The folder name is encoded by turning every non-alphanumeric character into `-`, so **Korean-named folders with the same number of characters share the same memory folder.** Example: 통합대화창-작업버전-시험 · 주간 보고서 자동화 도구 · 사진 정리 스크립트 모음 ("unified chat window - working copy - test", "weekly report automation tool", "photo sorting script collection"; 13 characters each) all become `C--Users-USER-Desktop---------------------`.
 
 ## Data model: the project registry (`src/projects/project-registry.js`)
 
@@ -54,12 +54,12 @@ This document is the contract the worker agents follow when they split the imple
     - `<NAS>\docker\project-b` (main, registered `project-b`)
     - `<NAS>\docker\project-b-publish` (variant)
     - `<NAS>\docker\project-b-standalone` (variant)
-    - `<work folder>\프로젝트 B` (main). The `하위 모델` inside it (registered `sub-model`) belongs to this group. This is an inference from the findings and can be changed on screen.
+    - `<work folder>\프로젝트 B` ("project B", main). The `하위 모델` ("sub-model") folder inside it (registered `sub-model`) belongs to this group. This is an inference from the findings and can be changed on screen.
   - `project-c` "Project C", parent `project-b`:
     - `<NAS>\docker\project-c` (main, registered `project-c`)
   - `project-d` "Project D":
     - `<work folder>\프로젝트 D` (main)
-    - `<work folder>\프로젝트 D-시안` (prototype)
+    - `<work folder>\프로젝트 D-시안` ("project D - draft", prototype)
   - `project-e` "Project E":
     - `<work folder>\project-e` (main). project-e-proofs and project-e-proofs-codex inside it belong to this group.
 - Folders with `secrets` in their name are not registered.

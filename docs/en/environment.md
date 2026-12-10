@@ -76,7 +76,7 @@ Paths are written as placeholders. `<running copy>` is the program folder inside
 | Server and screen code | `<running copy>` (NAS) | Visible on the PC as a drive letter. The server reads these files from the PC and runs them. |
 | Conversation record `handoff.jsonl` | `<running copy>\handoff\` (NAS) | The hooks of the three CLIs write turns here. |
 | State files (conversation names, ⚙ settings, schedules, usage, sign-in sessions and so on) | `<running copy>\handoff\state\` (NAS) | |
-| Access password file | `<running copy>\접속용 비밀번호\비밀번호.txt` (NAS; "access password\password.txt") | Used with the password file method. [security.md](security.md) |
+| Access password file | `<running copy>\access\password.txt` (NAS) | Used with the password file method. [security.md](security.md) |
 | Work record DB `work-versions.sqlite` | `<local data>\handoff\state\` (PC) | Work record, file changes, turn context. |
 | Project area | `<local data>\projects\` (PC) | |
 | Branch stores (jj, Dolt) | Under `<local data>\handoff\state\` (PC) | |
@@ -85,8 +85,8 @@ Paths are written as placeholders. `<running copy>` is the program folder inside
 | NAS catalog | `<NAS Docker folder>\data\nas-catalog` (NAS) | |
 | Default automatic backup location | `<local data>\backups` (PC) | [backup.md](backup.md) |
 | Extra automatic backup location | NAS folder | Set as the **Extra location**. |
-| Autostart loop, restart waiter script, server log | `%USERPROFILE%\.agents-bridge\agent-chat\` (PC) | Not in the repository. |
-| Startup item | `통합대화창 자동실행.vbs` ("unified chat window autostart.vbs") in the Windows Startup folder (PC) | Not in the repository. |
+| Autostart loop, restart waiter script, autostart stop file (`acc-studio-autostart-stop.cmd`), server log | `%USERPROFILE%\.agents-bridge\agent-chat\` (PC) | Not in the repository. |
+| Startup item | `acc-studio-autostart.vbs` in the Windows Startup folder (PC) | Not in the repository. |
 | Hook settings | `%USERPROFILE%\.claude\settings.json`, `.codex\hooks.json`, `.gemini\config\hooks.json` (PC) | [getting-started.md](getting-started.md#registering-hooks-shared-record) |
 | CLI executables | `%USERPROFILE%\.local\bin\claude.exe`, `codex.exe` in the npm global folder, `%LOCALAPPDATA%\agy\bin\agy.exe` (PC) | The server looks in these places first. |
 
@@ -125,7 +125,7 @@ jj and Dolt are not on the PATH, but the server finds and uses them in user inst
 
 The repository has no autostart tool. The author keeps the server running with three scripts kept separately on the PC. These scripts are not put in the repository and are only described in the docs. They are for keeping a PC server running, not for worker mode.
 
-1. **The vbs in Startup** — runs when you sign in to Windows. A three-line file that starts the autostart loop with PowerShell, with the window hidden.
+1. **The vbs in Startup (`acc-studio-autostart.vbs`)** — runs when you sign in to Windows. A three-line file that starts the autostart loop with PowerShell, with the window hidden.
 2. **Autostart loop (`agent-chat-autostart.ps1`)** — runs the server as `node <running copy>\live-view.js 47831 --lan --proxy` and starts it again when it ends. If the server ends with exit code 0 (**Restart server**), it restarts after about 2 seconds; any other exit, after 10–60 seconds. The loop passes its own process ID to the server as `AGENT_CHAT_LOOP_PID`. The server uses this value to see whether the loop is alive, and refuses **Restart server** if it is not.
 3. **Restart waiter script (`restart-waiter.ps1`)** — after code changes are copied in, it takes care of "restart when idle". Every 10 seconds it looks at `busy` in `GET /api/meta`, and once it has stayed empty for 60 seconds it sends `POST /api/restart`. If refused (409) it waits again, and gives up after 3 hours.
 
@@ -136,7 +136,7 @@ The loop's detailed behaviour (preventing double runs, waiting for the NAS drive
 - The **running copy** is in the NAS shared folder, mapped to a drive letter on the PC with RaiDrive. The server reads this copy and runs on the PC.
 - **Development** happens in the development repository on the PC. Changed files are copied into the same subfolder (`src\server\` and so on) of the running copy, and then the server is restarted. The chat window's screen files (`web\chat.html` and so on) are also read when the server starts, so they take effect only after a restart. After a restart, open windows show **⟳ New version · reload** ([operations.md](operations.md#the-screen-after-a-restart)).
 - At the top of the running copy there are one-line files that are not in the repository. `live-view.js` loads `src/server/live-view`, and `handoff.js` and `handoff-agy.js` load the files of the same name under `hooks/`. They exist so the hook and autostart paths registered under the old folder structure keep working. A new install does not need them; use the repository paths (`bin/server.js`, `hooks/handoff.js`).
-- The running copy also has a few `.cmd` files opened by hand on the PC. If the port is already in use they only open the browser; otherwise they start the server. These are not in the repository either.
+- The running copy also has three `.cmd` files opened by hand on the PC: `acc-studio-open.cmd` (this PC only), `acc-studio-open-lan.cmd` (same network) and `acc-studio-open-proxy.cmd` (outside access through the reverse proxy). If the port is already in use they only open the browser; otherwise they start the server. These are not in the repository either.
 
 ## Settings override file (option-a.local.json)
 

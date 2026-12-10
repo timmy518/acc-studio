@@ -12,7 +12,7 @@
 - `npm run start:pc`: 훅은 `AGENTS_HANDOFF_DIR`가 없으면 프로그램 폴더에 쓰는데, 서버는 `%LOCALAPPDATA%` 쪽 기록만 읽는다.
 - `npm run start:pc`와 `npm run lab`이 둘 다 47862를 써서 함께 띄우면 부딪힌다(`start:pc`에 `PORT`를 따로 줘야 한다).
 - 「서버 다시 시작」 단추는 비밀번호 파일 방식 + 이 PC 창 + `--lan`/`--proxy`/`--tunnel-port`일 때만 보인다. 거절 문구는 저장소에 없는 vbs를 가리킨다(영어 화면도 같은 vbs 이름).
-- 로그인 화면과 🔑 접속 패널이 `/app/nas-deploy/vault-cli.js`를 안내한다(실제는 `deploy/vault-cli.js`, 컨테이너 안에서는 `/app/deploy/vault-cli.js`). 한국어 로그인 화면의 비밀번호 칸 아래 안내 줄에 작성자 폴더 이름 "MCP 폴더"가 남아 있다(영어 화면은 "The password is the first line of the password file in the server folder.").
+- 로그인 화면과 🔑 접속 패널이 `/app/nas-deploy/vault-cli.js`를 안내한다(실제는 `deploy/vault-cli.js`, 컨테이너 안에서는 `/app/deploy/vault-cli.js`).
 - 다른 사람의 등록 프로젝트에서는 자동 푸시가 여전히 폴더 맨 위에 `.agentchat-project.json`(GitHub 저장소 이름 포함)을 쓰고, 그 저장소의 `.gitignore`에 없으면 함께 커밋한다. 모든 프로젝트에서 이 파일을 그만 쓸지는 정하지 않았다.
 - NAS 첫 시작(`ensure-nas-tokens`)이 무작위 로그인 비밀번호를 정하고 어디에도 보여 주지 않는다.
 - `/cluster`의 연결 명령은 토큰 자리가 항상 `<CLUSTER_TOKEN>`이다(서버가 `clusterTokenHint`를 보내지 않음). PC 서버는 `CLUSTER_TOKEN`이 없으면 시작할 때마다 임의 값을 만들어 다른 기기 워커가 붙을 수 없는데, `clusterTokenConfigured`는 항상 true다.

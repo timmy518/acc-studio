@@ -112,7 +112,7 @@ antigravity: … (ACP)
 | 대화 기록 | `<프로그램 폴더>\handoff\handoff.jsonl` |
 | 상태 파일, 작업 기록 DB | `<프로그램 폴더>\handoff\state\` |
 | 금고 마스터 키 | `<프로그램 폴더>\handoff\agentchat-secrets\master.key` (처음 비밀값을 저장할 때 생김) |
-| 접속 비밀번호 파일 | `<프로그램 폴더>\접속용 비밀번호\비밀번호.txt` |
+| 접속 비밀번호 파일 | `<프로그램 폴더>\access\password.txt` (옆에 설명 파일 `README.txt`) |
 | 자동 백업 | `<프로그램 폴더>\backups\agentchat-backup\` |
 
 ## 처음 쓰는 사람이 직접 손봐야 하는 것
@@ -298,7 +298,7 @@ antigravity: … (ACP)
 - **밖에서:** Tailscale 앱, Tailscale Funnel, NAS 역방향 프록시 중에서 고릅니다. 연결 프로그램은 각 서비스의 공식 앱을 직접 받아 씁니다. 길마다 서버 시작 인수와 설정 순서는 [remote-access.md](remote-access.md)에 있습니다.
   - 이 PC에서 도는 터널(Tailscale Serve·Funnel, cloudflared 등)은 `--tunnel-port=47864`처럼 터널 포트를 열고 그 포트로 보냅니다. 터널 포트로 들어온 요청은 늘 비밀번호를 묻습니다.
   - 다른 기기에서 도는 역방향 프록시(NAS 등)는 `--lan --proxy`로 띄웁니다. `--proxy`는 앞에 프록시가 있을 때만 켭니다.
-- **비밀번호:** 서버를 처음 띄우면(접속 옵션과 상관없이) `<프로그램 폴더>\접속용 비밀번호\비밀번호.txt`에 무작위 비밀번호가 생깁니다. `--lan`, `--proxy`, `--tunnel-port` 중 하나로 띄운 서버라면 이 PC의 창에서 「도구 ▾」 → 「🔑 접속」을 열어 보고 복사하고 새로 만들 수 있습니다. 파일 첫 줄을 고쳐 원하는 비밀번호로 바꿔도 됩니다.
+- **비밀번호:** 서버를 처음 띄우면(접속 옵션과 상관없이) `<프로그램 폴더>\access\password.txt`에 무작위 비밀번호가 생깁니다. `--lan`, `--proxy`, `--tunnel-port` 중 하나로 띄운 서버라면 이 PC의 창에서 「도구 ▾」 → 「🔑 접속」을 열어 보고 복사하고 새로 만들 수 있습니다. 파일 첫 줄을 고쳐 원하는 비밀번호로 바꿔도 됩니다.
 
 해시 방식 비밀번호, 실패 잠금, `--proxy`의 주의점은 [security.md](security.md)에 있습니다.
 
@@ -326,7 +326,7 @@ NAS 공유 폴더를 PC에 드라이브나 경로로 연결한 뒤, 다음을 NA
 2. 프로그램 폴더에서 `git pull` 후 `npm ci`.
 3. 서버를 다시 띄웁니다. 열려 있던 창에는 「⟳ 새 버전 · 새로고침」이 뜹니다. 누르면 쓰던 글과 고른 대화를 그대로 두고 새로고침합니다.
 
-데이터 폴더(`handoff\`, `backups\`, `lab-data\`, `접속용 비밀번호\`)는 `.gitignore`에 들어 있어 `git pull`이 건드리지 않습니다([security.md](security.md#커밋하면-안-되는-파일)).
+데이터 폴더(`handoff\`, `backups\`, `lab-data\`, `access\`)는 `.gitignore`에 들어 있어 `git pull`이 건드리지 않습니다([security.md](security.md#커밋하면-안-되는-파일)). 1.3.0 이하에서 올리면 비밀번호 폴더 `접속용 비밀번호\`는 서버가 처음 시작할 때 `access\`로 옮기고 비밀번호는 그대로 씁니다([security.md](security.md#비밀번호-파일-방식)).
 
 ## 지우기
 

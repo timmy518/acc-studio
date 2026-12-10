@@ -105,7 +105,14 @@
 
 ## 비밀번호 파일 방식
 
-- **위치:** `<접속 비밀번호 폴더>\비밀번호.txt`. 폴더는 기본으로 `<프로그램 폴더>\접속용 비밀번호\`이고, 환경변수 `LIVE_VIEW_TOKEN_DIR`로 바꿉니다(`npm run start:pc`는 `<데이터>\access\`, `npm run lab`은 `lab-data\access\`). 같은 폴더에 설명 파일 `읽어주세요.txt`가 생깁니다.
+- **위치:** `<비밀번호 폴더>\password.txt`. 폴더는 기본으로 `<프로그램 폴더>\access\`이고, 환경변수 `LIVE_VIEW_TOKEN_DIR`로 바꿉니다(`npm run start:pc`는 `<데이터>\access\`, `npm run lab`은 `lab-data\access\`). 같은 폴더에 설명 파일 `README.txt`(영어 다음 한국어)가 생깁니다.
+- **1.3.0까지의 이름에서 옮기기:** 1.3.0까지는 기본 폴더가 `<프로그램 폴더>\접속용 비밀번호\`, 파일이 `비밀번호.txt`와 `읽어주세요.txt`였습니다. 서버는 시작할 때 한 번 옛 배치를 찾아 새 이름으로 옮기고, 다른 기기가 알던 비밀번호를 그대로 씁니다. 사용자가 할 일은 없습니다.
+  - `access\` 폴더가 없고 바로 옆에 `접속용 비밀번호\`가 있으면 그 폴더의 이름을 `access`로 바꿉니다.
+  - `password.txt`에 비밀번호가 없으면 옛 `비밀번호.txt`(새 폴더 안, 그다음 옛 폴더 안 순서)의 이름을 `password.txt`로 바꿉니다. 이름을 바꾸지 못하면 비밀번호를 `password.txt`에 옮겨 적고 옛 파일을 지웁니다.
+  - `password.txt`에 이미 비밀번호가 있으면 그것이 이깁니다. 옛 비밀번호 파일은 건드리지 않고 남깁니다.
+  - 옛 설명 파일 `읽어주세요.txt`는 지우고, 비게 된 옛 폴더도 지웁니다.
+  - 모든 단계는 같은 부모 폴더 안에서 이름만 바꿉니다(다른 드라이브로 복사하지 않습니다). `password.txt`를 쓸 수도 없으면 서버는 옛 파일을 계속 읽고 지켜보므로 로그인이 막히지 않습니다. 무엇을 했는지는 서버 콘솔에 찍힙니다.
+- **로그인 화면의 안내:** 비밀번호 칸 아래에 "비밀번호: 프로그램 폴더의 `access\password.txt` 첫 줄"이 보입니다. 비밀번호 폴더가 프로그램 폴더 밖에 있으면(`npm run start:pc` 등) "비밀번호: 서버 PC의 `…\agentchat-vcs-local\access\password.txt` 첫 줄"처럼 마지막 폴더 둘과 파일 이름만 보입니다. 로그인하기 전에 보이는 화면이라 전체 경로(사용자 이름이 든 폴더 등)는 보여 주지 않습니다.
 - **처음:** 서버를 처음 띄울 때 파일이 없으면 무작위 비밀번호(12자)를 만들어 씁니다. 예전 위치(상태 폴더의 `webchat-token.txt`)에 있던 비밀번호는 옮겨 오고 옛 파일을 지웁니다.
 - **바꾸기:**
   - 파일 첫 줄을 원하는 문자열로 고쳐 저장합니다. 서버가 다음 요청 때 바뀐 것을 알아채 새 비밀번호를 쓰고, 다른 기기를 모두 로그아웃시킵니다. 다시 시작할 필요가 없습니다.
@@ -239,10 +246,10 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 
 | 분류 | 항목 |
 |---|---|
-| 비밀번호·세션·키 | `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `master.key`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`, `.env`, `.env.*` |
+| 비밀번호·세션·키 | `/access/`, `password.txt`, `접속용 비밀번호/`, `비밀번호.txt`(앞의 둘은 1.3.0까지의 이름), `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `master.key`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`, `.env`, `.env.*` |
 | 설정 | `backup-settings.json`, `option-a.local.json`, `worker-models-cache.json`, `*.local.*`, `*.private.*`, `*-local.json` |
 | 기록·데이터 | `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`, `*.agbackup`, `backups/`, `deploy/data/`, `deploy/backups/` |
-| 개인 운영 파일 | `README.local.md`, `통합대화창 열기(외부망).cmd` |
+| 개인 운영 파일 | `README.local.md`, `acc-studio-open-proxy.cmd`(작성자의 외부망 열기 파일)와 그 1.3.0까지의 이름 `통합대화창 열기(외부망).cmd` |
 | 그 밖 | `node_modules/`, `.DS_Store`, `Thumbs.db` |
 
 **백업 폴더:** `npm start`의 기본 백업 위치 `<프로그램 폴더>\backups\`는 `.gitignore`의 `backups/`로 통째로 걸러집니다. 백업 시점 파일(`*.agbackup`)뿐 아니라 조각 묶음(`agentchat-backup\store\` 아래 `pack-*.agpack`, `pack-*.keys`, `store.json`)도 함께 빠집니다. NAS Docker 구성의 `deploy/data/`, `deploy/backups/`도 걸러집니다. 조각 묶음에는 작업 기록 DB의 파일 내용이 들어 있으므로, 백업 위치를 프로그램 폴더 안의 다른 곳으로 바꿨다면 `git add -A`나 `git add .`을 쓰기 전에 확인합니다.
@@ -271,8 +278,7 @@ npm run check
 | 곳 | 화면 문구 | 실제 |
 |---|---|---|
 | 로그인 화면(해시 방식), 「🔑 접속」 패널(해시 방식) | 복구 코드도 잃으면 "Synology DSM Container Manager 터미널에서 `node /app/nas-deploy/vault-cli.js set-password`" | 파일은 `deploy/vault-cli.js`로 옮겨졌습니다. 컨테이너 안 경로는 `/app/deploy/vault-cli.js`, PC에서는 `node deploy/vault-cli.js set-password --state "<상태 폴더>"`입니다. 또 이 안내는 PC 서버에서도 NAS 컨테이너만 가리킵니다 |
-| 로그인 화면(비밀번호 파일 방식) | 비밀번호 칸 아래 안내 "비밀번호: MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt 첫 줄" | "MCP 폴더"는 작성자의 프로그램 폴더 이름입니다. 실제로는 `<프로그램 폴더>\접속용 비밀번호\비밀번호.txt`(또는 `LIVE_VIEW_TOKEN_DIR`) |
-| 「서버 다시 시작」 거절 문구 | "시작 프로그램의 「통합대화창 자동실행.vbs」로 루프를 먼저 띄운 뒤…" | 이 파일은 작성자 PC에만 있고 저장소에 없습니다([operations.md](operations.md#루프가-없을-때)) |
+| 「서버 다시 시작」 거절 문구 | "시작 프로그램의 「acc-studio-autostart.vbs」로 루프를 먼저 띄운 뒤…" | 이 파일은 작성자 PC에만 있고 저장소에 없습니다([operations.md](operations.md#루프가-없을-때)) |
 | 옛 README 6장 | 5회 실패 시 15분 잠금 | 15분 안에 10회 실패 시 15분 잠금 |
 | 옛 README 6장 | 금고 명령 `node nas-deploy/vault-cli.js` | `node deploy/vault-cli.js` |
 | 옛 README 6장 | 마스터 키는 "프로젝트/상태 폴더 바깥" | 상태 폴더 밖이지만, `npm start`에서는 프로그램 폴더 안(`handoff\agentchat-secrets\`)입니다 |

@@ -19,7 +19,7 @@
 
 - 자동 커밋 ①(`auto-push turn <run8>`): 프로젝트 D 대화의 턴(메모리 파일만 고침) 이름으로, 같은 시간 다른 대화의 턴이 고치던 `src/server/live-view.js`가 커밋됨.
 - 자동 커밋 ②: 읽기만 한 Codex 턴 이름으로, ①의 그 다른 대화 턴이 고친 시험 파일 3개와 live-view.js가 커밋됨.
-- 자동 커밋 ③: 프로젝트 D 대화의 턴이 통합대화창 저장소에 커밋을 남김(`.agentchat-project.json`의 `updated_at`만 바뀜).
+- 자동 커밋 ③: 프로젝트 D 대화의 턴이 ACC Studio 개발 저장소에 커밋을 남김(`.agentchat-project.json`의 `updated_at`만 바뀜).
 - 원인:
   1. `live-view.js` startJob이 스튜디오가 아닌 모든 턴에서 `versions.captureRegisteredBaselines()`로 **등록된 프로젝트 전부**를 기준점으로 잡는다.
   2. 끝날 때 `commitWatchedChanges()`(work-versions.js)와 `finish()`가 `diff(base, after)` 폴더 전체 차이를 그 턴의 변경으로 기록한다.

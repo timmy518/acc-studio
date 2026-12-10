@@ -78,7 +78,7 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 폴더 이름: `.git`, `.jj`, `.dolt`, `node_modules`, `.venv`, `venv`, `__pycache__`, `.ssh`, `.aws`, `.gnupg`, `.gradle`, `.next`, `dist`, `build`, `target`. 이 폴더는 목록에도 넣지 않습니다.
 - 민감한 파일 이름: `.env`와 `.env.`로 시작하는 파일, 확장자 `.pem` `.key` `.pfx` `.p12`, `.npmrc` `.pypirc` `.netrc` `_netrc` `.credentials.json` `credentials.json` `auth.json` `id_rsa` `id_ed25519`. 이 파일은 내용을 저장하지 않고 「저장 제외」 목록에 이름만 남깁니다.
 - 심볼릭 링크, 일반 파일이 아닌 것, 크기 한계를 넘는 파일, 읽는 도중 바뀐 파일도 「저장 제외」 목록에 들어갑니다.
-- 고친 파일만 찍는 방식에서는 위에 더해 `.codex` `.claude` `.gemini` `agentchat-secrets` `agentchat-backup` `handoff` `접속용 비밀번호` 폴더 안의 파일, `비밀번호.txt` `login-auth.json` `webchat-logins.json` `secrets.enc.json` `backup-settings.json` `option-a.local.json` `master.key`, 확장자 `.sqlite` `.sqlite3` `.sqlite-wal` `.sqlite-shm` `.agbackup` `.agpack`, 그리고 이 프로그램의 기록·상태 폴더를 건너뜁니다.
+- 고친 파일만 찍는 방식에서는 위에 더해 `.codex` `.claude` `.gemini` `agentchat-secrets` `agentchat-backup` `handoff` `접속용 비밀번호`(1.3.0까지의 비밀번호 폴더 이름) 폴더 안의 파일, 로그인 비밀번호 폴더(`<프로그램 폴더>\access` 또는 `LIVE_VIEW_TOKEN_DIR`. 이름이 아니라 전체 경로로 거릅니다) 안의 파일, 이름에 `password`·`비밀번호`가 든 파일, `login-auth.json` `webchat-logins.json` `secrets.enc.json` `backup-settings.json` `option-a.local.json` `master.key`, 확장자 `.sqlite` `.sqlite3` `.sqlite-wal` `.sqlite-shm` `.agbackup` `.agpack`, 그리고 이 프로그램의 기록·상태 폴더를 건너뜁니다.
 
 **주의:** 「저장 제외」 항목이 하나라도 있는 시점에서는 분기를 만들 수 없습니다(4.1절). 예를 들어 폴더 맨 위에 `.env`가 있으면 그 폴더의 버전은 분기 버튼 대신 「시작 전 저장 제외 (n)」 상자가 보입니다.
 

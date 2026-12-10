@@ -74,7 +74,7 @@ Pass them as `npm start -- <arguments>` or `node bin/server.js <arguments>`. The
 | Materials folder | None | `<NAS root>/data/materials` if a NAS is present, otherwise `<data root>/materials` | `<data root>/materials` | `<data root>/materials` |
 | NAS catalog | `<state folder>/nas-catalog` | `<NAS root>/data/nas-catalog` if a NAS is present, otherwise `<data root>/nas-catalog` | Default | `<data root>/nas-catalog` |
 | Default working folder | Your home folder | `<data root>/projects/default` | `<data root>/projects/demo` (with example files) | The first folder inside `<data root>/projects` |
-| Access password folder | `<program folder>/접속용 비밀번호` ("access password") | `<data root>/access` | `<data root>/access` | `<data root>/access` |
+| Access password folder | `<program folder>/access` | `<data root>/access` | `<data root>/access` | `<data root>/access` |
 | Port | Argument > `PORT` > 47862 | `PORT` > 47862 | 47862 (fixed) | `PORT` > 47862 |
 | Listening address | 127.0.0.1 | `--lan` (forced) | 127.0.0.1 (forced) | `--lan` (forced) |
 | Proxy mode | Off | On (forced) | Off (forced) | Follows `LIVE_VIEW_PROXY` (1 in the Compose file) |
@@ -157,7 +157,7 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 | `AGENTCHAT_LOGIN_GLOBAL_LIMIT` | 30 | When this many wrong passwords from all addresses together fall within 15 minutes, every sign-in from other devices is refused for 15 minutes. `0` turns it off | Server | None |
 | `LIVE_VIEW_AUTH_MODE` | None (password file method) | `hash` means hash sign-in. The hash method is also used when `<state folder>/login-auth.json` exists | Server, launchers | None |
 | `LIVE_VIEW_TOKEN` | None | The password to use at startup with the password file method. The first password for the NAS launch | Server, NAS | If the password file exists, the server switches to the file's value the first time it checks (code behaviour). In practice it is used only when there is no file |
-| `LIVE_VIEW_TOKEN_DIR` | `<program folder>/접속용 비밀번호` | Folder of the password file (`비밀번호.txt`, "password.txt") | Server, launchers, NAS | **Make a new password (signs out every device)** in **🔑 Access** edits the file in this folder |
+| `LIVE_VIEW_TOKEN_DIR` | `<program folder>/access` | Folder of the password file (`password.txt`) | Server, launchers, NAS | **Make a new password (signs out every device)** in **🔑 Access** edits the file in this folder |
 | `AGENTCHAT_LANG` | None (the server computer's language) | The language to use when ⚙ **🌐 Language** is **Auto**. Korean if it starts with `ko`, otherwise English | Server (also passed to the backup worker process) | Choosing 한국어 or English on screen wins over it |
 
 ### 5-2. Record and state folder locations
@@ -349,8 +349,8 @@ Folder names are for `npm start`. For the locations in other ways of running, se
 |---|---|---|
 | `option-a.local.json` | Environment variable defaults (chapter 7) | You |
 | `projects.local.json` | Seed of your project groups and conversation assignments (optional, ignored by git). Read only if it is in place before the server's first start. The format is in the header comment of `src/projects/local-seed.js` | You |
-| `접속용 비밀번호/비밀번호.txt` ("access password/password.txt") | The access password for the password file method (first line). When you edit and save it, the server reads it again at once and signs out other devices | Server (randomly, on the first run with the password file method) |
-| `접속용 비밀번호/읽어주세요.txt` ("readme.txt") | Explains the file above | Server |
+| `access/password.txt` | The access password for the password file method (first line). The `접속용 비밀번호/비밀번호.txt` of 1.3.0 and earlier is moved here on the first start ([security.md](security.md#password-file-method)). When you edit and save it, the server reads it again at once and signs out other devices | Server (randomly, on the first run with the password file method) |
+| `access/README.txt` | Explains the file above (English, then Korean) | Server |
 | `handoff/` | Record folder (8-2) | Server, hooks |
 | `lab-data/` | All the data of `npm run lab` | Launchers |
 | `nas-data/` | Data when the NAS launch is run outside Docker | NAS |
@@ -387,7 +387,7 @@ Folder names are for `npm start`. For the locations in other ways of running, se
 | `turn-context.sqlite`, `projects.sqlite` | Turn context and project stores created only when the work record feature is off | Excluded (automatic backup is off then too) |
 | `isolated-imports/` | Empty session folders used instead when `WORK_ISOLATE_IMPORTS=1` | Excluded |
 
-The "Backup" column says whether automatic backup includes the file as a conversation record. The rule in the code: it takes the `.json`, `.jsonl`, `.md` and `.txt` files directly under the state folder plus `steps/`, and leaves out files named `webchat-logins.json`, `login-auth.json`, `secrets.enc.json`, `master.key`, `webchat-token.txt` and `비밀번호.txt`. From the record folder it takes `handoff.jsonl`, `uploads/`, `digests/` and `imported/` (not `turn-files.jsonl`, `skipped.log` or `helper/`). The work record DB is included separately. For details, see [backup.md](backup.md).
+The "Backup" column says whether automatic backup includes the file as a conversation record. The rule in the code: it takes the `.json`, `.jsonl`, `.md` and `.txt` files directly under the state folder plus `steps/`, and leaves out files named `webchat-logins.json`, `login-auth.json`, `secrets.enc.json`, `master.key`, `webchat-token.txt`, `password.txt` and `비밀번호.txt` (its name up to 1.3.0). From the record folder it takes `handoff.jsonl`, `uploads/`, `digests/` and `imported/` (not `turn-files.jsonl`, `skipped.log` or `helper/`). The work record DB is included separately. For details, see [backup.md](backup.md).
 
 ### 8-4. Work record state folder
 
@@ -449,9 +449,9 @@ The hooks in the `hooks/` folder run when each CLI starts and ends a turn: they 
 
 `.gitignore` blocks the following. These files hold passwords, tokens, keys and paths on the user's PC.
 
-- Secrets: `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `worker-models-cache.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `backup-settings.json`, `option-a.local.json`, `master.key`, `*.agbackup`, `.env`, `.env.*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`
+- Secrets: `/access/`, `password.txt`, `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `worker-models-cache.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `backup-settings.json`, `option-a.local.json`, `master.key`, `*.agbackup`, `.env`, `.env.*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`
 - Records and data created while running: `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`, `backups/`, `deploy/data/`, `deploy/backups/`
-- Personal operation notes and environment-specific launchers: `README.local.md`, `통합대화창 열기(외부망).cmd` (the author's launcher for outside access), `*.local.*` (including `projects.local.json`), `*.private.*`, `*-local.json`
+- Personal operation notes and environment-specific launchers: `README.local.md`, `acc-studio-open-proxy.cmd` (the author's launcher for outside access; its name up to 1.3.0, `통합대화창 열기(외부망).cmd`, too), `*.local.*` (including `projects.local.json`), `*.private.*`, `*-local.json`
 - The project link file auto-push writes: `.agentchat-project.json`
 - Dependencies and OS files: `node_modules/`, `.DS_Store`, `Thumbs.db`
 

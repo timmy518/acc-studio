@@ -142,7 +142,7 @@ ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 
 | 담김: 분기 저장소 | Studio의 jj 저장소와 작업공간, Dolt 데이터베이스, 로컬 git 내보내기 저장소(있을 때) |
 | 담김: 자료 | 등록 폴더의 `work-context.json`에 선언된 자료 파일, 공용 자료 폴더, NAS 자료 목록(카탈로그)과 거기 발행한 자료 |
 | 담김: 대화 기록 | 공유 기록 `handoff.jsonl`, 상태 폴더의 상태 파일(대화 이름, ⚙ 설정, 예약, 사용량, 세션 연결 등 `.json` `.jsonl` `.md` `.txt`), 작업 과정 기록(`state/steps`), 첨부(`uploads`), `digests`·`imported` 폴더 |
-| 빠짐: 로그인·비밀값 | `webchat-logins.json`, `login-auth.json`, `secrets.enc.json`(암호 금고), `master.key`, `webchat-token.txt`, `비밀번호.txt`, 「접속용 비밀번호」 폴더 |
+| 빠짐: 로그인·비밀값 | `webchat-logins.json`, `login-auth.json`, `secrets.enc.json`(암호 금고), `master.key`, `webchat-token.txt`, `password.txt`(1.3.0까지의 이름 `비밀번호.txt`도), 로그인 비밀번호 폴더 `access` |
 | 빠짐: 프로젝트 코드 폴더 자체 | 작업 폴더나 등록 폴더를 통째로 복사하지는 않습니다. 다만 작업 기록이 찍어 둔 파일 내용(턴 전후)은 데이터베이스 안에 있으므로 함께 담깁니다 |
 | 빠짐: 그 밖 | 각 회사 CLI의 세션 파일과 개인 설정, 외부 SQL 서버 원본, 대화창의 「바뀐 파일」 보조 기록(`turn-files.jsonl`), 브라우저에 저장된 값(테마 등) |
 

@@ -391,7 +391,7 @@ If **⚠ Claude memory folders overlap** shows at the top of the panel, two fold
 
 | Name (on screen) | What it does | Saved in | Agent |
 |---|---|---|---|
-| Make a new password (signs out every device) | Makes a new password with the password file method. Works only in a window opened on this PC | `<program folder>/접속용 비밀번호/비밀번호.txt` ("access password/password.txt") | No |
+| Make a new password (signs out every device) | Makes a new password with the password file method. Works only in a window opened on this PC | `<program folder>/access/password.txt` | No |
 | Change password · Issue recovery code · Sign out all other devices | Shown with the hash method | `<state folder>/login-auth.json` | No |
 | Restart server | Starts the server again. Refused if work is running | None | No |
 

@@ -115,7 +115,7 @@ The same "is there anything that must not be cut off now" also shows in `busy` o
 
 ### When there is no loop
 
-- The button is refused with the last message in the table above. The message goes on: "Start the loop first with “`통합대화창 자동실행.vbs`” in Startup, then press again" (the file name is Korean, "unified chat window autostart.vbs"). That file exists only on the author's PC and is not in the repository.
+- The button is refused with the last message in the table above. The message goes on: "Start the loop first with “`acc-studio-autostart.vbs`” in Startup, then press again". That file exists only on the author's PC and is not in the repository.
 - Through the server API, sending `POST /api/restart` with `{"force":true}` from this PC stops the server even without a loop. The answer then is "Stopping the server. There is no auto-start loop, so start it again yourself." The button on screen does not send this value. A syntax error and running work cannot be overridden even with `force`.
 
 ### The screen after a restart

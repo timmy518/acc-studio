@@ -112,7 +112,7 @@ When you start with `npm start`, every record is created inside the program fold
 | Conversation records | `<program folder>\handoff\handoff.jsonl` |
 | State files, work record DB | `<program folder>\handoff\state\` |
 | Vault master key | `<program folder>\handoff\agentchat-secrets\master.key` (created when a secret is first saved) |
-| Access password file | `<program folder>\접속용 비밀번호\비밀번호.txt` (`접속용 비밀번호` = "access password", `비밀번호.txt` = "password.txt") |
+| Access password file | `<program folder>\access\password.txt` (with the explanation file `README.txt` beside it) |
 | Automatic backup | `<program folder>\backups\agentchat-backup\` |
 
 ## What a first-time user must adjust
@@ -298,7 +298,7 @@ The example files are created only when the `lab-data\projects\demo` folder does
 - **From outside:** pick the Tailscale app, Tailscale Funnel or a NAS reverse proxy. You download the connection program yourself from each service's official site. The launch arguments and setup steps for each route are in [remote-access.md](remote-access.md).
   - For a tunnel running on this PC (Tailscale Serve or Funnel, cloudflared and so on), open a tunnel port, as in `--tunnel-port=47864`, and point the tunnel at it. Requests on the tunnel port are always asked for the password.
   - For a reverse proxy running on another device (a NAS and so on), start with `--lan --proxy`. Turn on `--proxy` only when there is a proxy in front.
-- **Password:** the first time the server starts (whatever the access options), a random password is created in `<program folder>\접속용 비밀번호\비밀번호.txt`. On a server started with `--lan`, `--proxy` or `--tunnel-port`, open **Tools ▾** → **🔑 Access** in a window on this PC to view, copy and regenerate it. You can also edit the first line of the file to a password of your choice.
+- **Password:** the first time the server starts (whatever the access options), a random password is created in `<program folder>\access\password.txt`. On a server started with `--lan`, `--proxy` or `--tunnel-port`, open **Tools ▾** → **🔑 Access** in a window on this PC to view, copy and regenerate it. You can also edit the first line of the file to a password of your choice.
 
 The hash-method password, the failure lock and the caveats of `--proxy` are in [security.md](security.md).
 
@@ -326,7 +326,7 @@ Keeping the work record DB (SQLite) on a local disk of the PC is recommended. Th
 2. In the program folder, run `git pull` and then `npm ci`.
 3. Start the server again. Open windows show **⟳ New version · reload**. Pressing it reloads while keeping your draft and the selected conversation.
 
-The data folders (`handoff\`, `backups\`, `lab-data\`, `접속용 비밀번호\`) are in `.gitignore`, so `git pull` does not touch them ([security.md](security.md#files-you-must-not-commit)).
+The data folders (`handoff\`, `backups\`, `lab-data\`, `access\`) are in `.gitignore`, so `git pull` does not touch them ([security.md](security.md#files-you-must-not-commit)). When you update from 1.3.0 or earlier, the server moves the password folder `접속용 비밀번호\` to `access\` on its first start and keeps the password ([security.md](security.md#password-file-method)).
 
 ## Removing
 

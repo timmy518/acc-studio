@@ -76,7 +76,7 @@ flowchart LR
 | 서버와 화면 코드 | `<실행 사본>` (NAS) | PC에는 드라이브 문자로 보입니다. 서버는 PC에서 이 파일을 읽어 실행합니다. |
 | 대화 기록 `handoff.jsonl` | `<실행 사본>\handoff\` (NAS) | 세 CLI의 훅이 턴을 여기에 적습니다. |
 | 상태 파일(대화 이름·⚙ 설정·예약·사용량·로그인 세션 등) | `<실행 사본>\handoff\state\` (NAS) | |
-| 접속 비밀번호 파일 | `<실행 사본>\접속용 비밀번호\비밀번호.txt` (NAS) | 비밀번호 파일 방식으로 씁니다. [security.md](security.md) |
+| 접속 비밀번호 파일 | `<실행 사본>\access\password.txt` (NAS) | 비밀번호 파일 방식으로 씁니다. [security.md](security.md) |
 | 작업 기록 DB `work-versions.sqlite` | `<로컬 데이터>\handoff\state\` (PC) | 작업 기록·파일 변경·턴 맥락. |
 | 프로젝트 영역 | `<로컬 데이터>\projects\` (PC) | |
 | 분기 저장소(jj·Dolt) | `<로컬 데이터>\handoff\state\` 아래 (PC) | |
@@ -85,8 +85,8 @@ flowchart LR
 | NAS 카탈로그 | `<NAS Docker 폴더>\data\nas-catalog` (NAS) | |
 | 자동 백업 기본 위치 | `<로컬 데이터>\backups` (PC) | [backup.md](backup.md) |
 | 자동 백업 추가 위치 | NAS 폴더 | 「추가 위치」로 설정. |
-| 자동 실행 루프·재시작 대기 스크립트·서버 로그 | `%USERPROFILE%\.agents-bridge\agent-chat\` (PC) | 저장소에 없습니다. |
-| 시작 프로그램 항목 | Windows 시작 프로그램 폴더의 `통합대화창 자동실행.vbs` (PC) | 저장소에 없습니다. |
+| 자동 실행 루프·재시작 대기 스크립트·자동 실행 중지 파일(`acc-studio-autostart-stop.cmd`)·서버 로그 | `%USERPROFILE%\.agents-bridge\agent-chat\` (PC) | 저장소에 없습니다. |
+| 시작 프로그램 항목 | Windows 시작 프로그램 폴더의 `acc-studio-autostart.vbs` (PC) | 저장소에 없습니다. |
 | 훅 설정 | `%USERPROFILE%\.claude\settings.json`, `.codex\hooks.json`, `.gemini\config\hooks.json` (PC) | [getting-started.md](getting-started.md#훅-등록하기-공유-기록) |
 | CLI 실행 파일 | `%USERPROFILE%\.local\bin\claude.exe`, npm 전역 폴더 안의 `codex.exe`, `%LOCALAPPDATA%\agy\bin\agy.exe` (PC) | 서버가 이 위치를 먼저 찾습니다. |
 
@@ -125,7 +125,7 @@ jj와 Dolt는 PATH에 없지만 서버가 사용자 설치 폴더(WinGet 패키�
 
 저장소에는 자동 실행 도구가 없습니다. 작성자는 PC에 따로 둔 스크립트 세 개로 서버를 늘 켜 둡니다. 이 스크립트들은 저장소에 넣지 않고 문서로만 안내합니다. 워커 모드용이 아니라 PC 서버를 늘 켜 두는 용도입니다.
 
-1. **시작 프로그램의 vbs** — Windows 로그인 때 실행됩니다. 창을 숨긴 채 PowerShell로 자동 실행 루프를 띄우는 세 줄짜리 파일입니다.
+1. **시작 프로그램의 vbs(`acc-studio-autostart.vbs`)** — Windows 로그인 때 실행됩니다. 창을 숨긴 채 PowerShell로 자동 실행 루프를 띄우는 세 줄짜리 파일입니다.
 2. **자동 실행 루프(`agent-chat-autostart.ps1`)** — 서버를 `node <실행 사본>\live-view.js 47831 --lan --proxy`로 실행하고, 끝나면 다시 띄웁니다. 서버가 종료 코드 0으로 끝나면(「서버 다시 시작」) 약 2초 뒤, 그 밖의 종료면 10~60초 뒤 다시 띄웁니다. 루프는 서버에 자기 프로세스 번호를 `AGENT_CHAT_LOOP_PID`로 넘깁니다. 서버는 이 값으로 루프가 살아 있는지 보고, 없으면 「서버 다시 시작」을 거절합니다.
 3. **재시작 대기 스크립트(`restart-waiter.ps1`)** — 코드를 반영한 뒤 "한가해지면 다시 시작"을 맡깁니다. 10초마다 `GET /api/meta`의 `busy`를 보고, 60초 동안 계속 비어 있으면 `POST /api/restart`를 보냅니다. 거절(409)되면 다시 기다리고, 3시간이 지나면 포기합니다.
 
@@ -136,7 +136,7 @@ jj와 Dolt는 PATH에 없지만 서버가 사용자 설치 폴더(WinGet 패키�
 - **실행 사본**은 NAS 공유 폴더에 있고, PC에는 RaiDrive로 드라이브 문자가 붙어 있습니다. 서버는 이 사본을 읽어 PC에서 실행합니다.
 - **개발**은 PC의 개발 저장소에서 합니다. 고친 파일을 실행 사본의 같은 하위 폴더(`src\server\` 등)에 복사한 뒤 서버를 다시 시작합니다. 대화창 화면 파일(`web\chat.html` 등)도 서버가 시작할 때 읽어 두므로 다시 시작해야 반영됩니다. 다시 시작하면 열려 있던 창에 「⟳ 새 버전 · 새로고침」이 뜹니다([operations.md](operations.md#다시-시작한-뒤의-화면)).
 - 실행 사본 맨 위에는 저장소에 없는 한 줄짜리 파일이 있습니다. `live-view.js`는 `src/server/live-view`를, `handoff.js`·`handoff-agy.js`는 `hooks/` 아래 같은 이름의 파일을 불러옵니다. 예전 폴더 구조일 때 등록해 둔 훅·자동 실행 경로를 그대로 쓰기 위한 것입니다. 새로 설치하는 사람은 필요 없습니다. 저장소 기준 경로(`bin/server.js`, `hooks/handoff.js`)를 쓰면 됩니다.
-- 실행 사본에는 PC에서 손으로 여는 `.cmd` 파일도 몇 개 있습니다. 포트가 이미 쓰이면 브라우저만 열고, 아니면 서버를 띄웁니다. 이것도 저장소에 없습니다.
+- 실행 사본에는 PC에서 손으로 여는 `.cmd` 파일도 세 개 있습니다: `acc-studio-open.cmd`(이 PC에서만), `acc-studio-open-lan.cmd`(같은 네트워크), `acc-studio-open-proxy.cmd`(역방향 프록시를 거친 외부망). 포트가 이미 쓰이면 브라우저만 열고, 아니면 서버를 띄웁니다. 이것도 저장소에 없습니다.
 
 ## 설정 덮어쓰기 파일(option-a.local.json)
 

@@ -74,7 +74,7 @@
 | 자료 보관 폴더 | 없음 | NAS가 있으면 `<NAS 루트>/data/materials`, 없으면 `<데이터 루트>/materials` | `<데이터 루트>/materials` | `<데이터 루트>/materials` |
 | NAS 카탈로그 | `<상태 폴더>/nas-catalog` | NAS가 있으면 `<NAS 루트>/data/nas-catalog`, 없으면 `<데이터 루트>/nas-catalog` | 기본 | `<데이터 루트>/nas-catalog` |
 | 기본 작업 폴더 | 사용자 홈 폴더 | `<데이터 루트>/projects/default` | `<데이터 루트>/projects/demo` (예제 파일 포함) | `<데이터 루트>/projects` 안의 첫 폴더 |
-| 접속 비밀번호 폴더 | `<프로그램 폴더>/접속용 비밀번호` | `<데이터 루트>/access` | `<데이터 루트>/access` | `<데이터 루트>/access` |
+| 접속 비밀번호 폴더 | `<프로그램 폴더>/access` | `<데이터 루트>/access` | `<데이터 루트>/access` | `<데이터 루트>/access` |
 | 포트 | 인수 > `PORT` > 47862 | `PORT` > 47862 | 47862 (고정) | `PORT` > 47862 |
 | 받는 주소 | 127.0.0.1 | `--lan` (강제) | 127.0.0.1 (강제) | `--lan` (강제) |
 | 프록시 모드 | 끔 | 켬 (강제) | 끔 (강제) | `LIVE_VIEW_PROXY`를 따름(Compose 파일은 1) |
@@ -157,7 +157,7 @@
 | `AGENTCHAT_LOGIN_GLOBAL_LIMIT` | 30 | 모든 주소를 합쳐 15분 안에 이만큼 틀리면 15분 동안 다른 기기의 로그인을 모두 거절합니다. `0`이면 끕니다 | 서버 | 없음 |
 | `LIVE_VIEW_AUTH_MODE` | 없음(비밀번호 파일 방식) | `hash`이면 해시 로그인. `<상태 폴더>/login-auth.json`이 있어도 해시 방식이 됩니다 | 서버, 실행기 | 없음 |
 | `LIVE_VIEW_TOKEN` | 없음 | 비밀번호 파일 방식에서 시작할 때 쓸 비밀번호. NAS 실행에서는 처음 비밀번호 | 서버, NAS | 비밀번호 파일이 있으면 서버가 처음 확인할 때 파일 값으로 바뀝니다(코드 동작). 사실상 파일이 없을 때만 쓰입니다 |
-| `LIVE_VIEW_TOKEN_DIR` | `<프로그램 폴더>/접속용 비밀번호` | 비밀번호 파일(`비밀번호.txt`) 폴더 | 서버, 실행기, NAS | 「🔑 접속」의 「비밀번호 새로 만들기」는 이 폴더의 파일을 고칩니다 |
+| `LIVE_VIEW_TOKEN_DIR` | `<프로그램 폴더>/access` | 비밀번호 파일(`password.txt`) 폴더 | 서버, 실행기, NAS | 「🔑 접속」의 「비밀번호 새로 만들기」는 이 폴더의 파일을 고칩니다 |
 | `AGENTCHAT_LANG` | 없음(서버 컴퓨터의 언어) | 「⚙ 🌐 화면 언어」가 「자동」일 때 쓸 언어. `ko`로 시작하면 한국어, 그 밖에는 영어 | 서버(백업 작업 프로세스에도 넘김) | 화면에서 한국어나 English를 고르면 화면 값이 이깁니다 |
 
 ### 5-2. 기록·상태 폴더 위치
@@ -350,8 +350,8 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 |---|---|---|
 | `option-a.local.json` | 환경변수 기본값(7장) | 사용자 |
 | `projects.local.json` | 내 프로젝트 묶음 시드와 대화 지정(선택, git이 무시). 서버를 처음 띄우기 전에 두어야 읽힙니다. 형식은 `src/projects/local-seed.js` 머리 주석 | 사용자 |
-| `접속용 비밀번호/비밀번호.txt` | 비밀번호 파일 방식의 접속 비밀번호(첫 줄). 고쳐 저장하면 서버가 바로 다시 읽고 다른 기기를 로그아웃시킵니다 | 서버(비밀번호 파일 방식에서 처음 실행할 때 무작위로) |
-| `접속용 비밀번호/읽어주세요.txt` | 위 파일 설명 | 서버 |
+| `access/password.txt` | 비밀번호 파일 방식의 접속 비밀번호(첫 줄). 1.3.0까지의 `접속용 비밀번호/비밀번호.txt`는 처음 시작할 때 이리로 옮깁니다([security.md](security.md#비밀번호-파일-방식)). 고쳐 저장하면 서버가 바로 다시 읽고 다른 기기를 로그아웃시킵니다 | 서버(비밀번호 파일 방식에서 처음 실행할 때 무작위로) |
+| `access/README.txt` | 위 파일 설명(영어 다음 한국어) | 서버 |
 | `handoff/` | 기록 폴더(8-2) | 서버, 훅 |
 | `lab-data/` | `npm run lab`의 모든 데이터 | 실행기 |
 | `nas-data/` | Docker 밖에서 NAS 실행을 돌렸을 때의 데이터 | NAS |
@@ -388,7 +388,7 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | `turn-context.sqlite`, `projects.sqlite` | 작업 기록 기능이 꺼져 있을 때만 생기는 턴 문맥·프로젝트 저장소 | 제외(그때는 자동 백업도 꺼짐) |
 | `isolated-imports/` | `WORK_ISOLATE_IMPORTS=1`일 때 대신 쓰는 빈 세션 폴더 | 제외 |
 
-"백업" 칸은 자동 백업이 대화 기록으로 담는지입니다. 코드 규칙: 상태 폴더 바로 아래의 `.json`·`.jsonl`·`.md`·`.txt` 파일과 `steps/`를 담고, 이름이 `webchat-logins.json`, `login-auth.json`, `secrets.enc.json`, `master.key`, `webchat-token.txt`, `비밀번호.txt`인 파일은 뺍니다. 기록 폴더에서는 `handoff.jsonl`, `uploads/`, `digests/`, `imported/`를 담습니다(`turn-files.jsonl`, `skipped.log`, `helper/`는 담지 않습니다). 작업 기록 DB는 따로 담깁니다. 자세한 내용은 [backup.md](backup.md)를 보세요.
+"백업" 칸은 자동 백업이 대화 기록으로 담는지입니다. 코드 규칙: 상태 폴더 바로 아래의 `.json`·`.jsonl`·`.md`·`.txt` 파일과 `steps/`를 담고, 이름이 `webchat-logins.json`, `login-auth.json`, `secrets.enc.json`, `master.key`, `webchat-token.txt`, `password.txt`, `비밀번호.txt`(1.3.0까지의 이름)인 파일은 뺍니다. 기록 폴더에서는 `handoff.jsonl`, `uploads/`, `digests/`, `imported/`를 담습니다(`turn-files.jsonl`, `skipped.log`, `helper/`는 담지 않습니다). 작업 기록 DB는 따로 담깁니다. 자세한 내용은 [backup.md](backup.md)를 보세요.
 
 ### 8-4. 작업 기록 상태 폴더
 
@@ -450,9 +450,9 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 
 `.gitignore`가 막는 것은 다음과 같습니다. 이 파일들은 비밀번호, 토큰, 키, 사용자 PC의 경로를 담습니다.
 
-- 비밀값: `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `worker-models-cache.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `backup-settings.json`, `option-a.local.json`, `master.key`, `*.agbackup`, `.env`, `.env.*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`
+- 비밀값: `/access/`, `password.txt`, `접속용 비밀번호/`, `비밀번호.txt`, `webchat-logins.json`, `webchat-token.txt`, `login-auth.json`, `worker-models-cache.json`, `cluster-token.txt`, `native-connections.json`, `credentials.json`, `auth.json`, `secrets.enc.json`, `agentchat-secrets/`, `backup-settings.json`, `option-a.local.json`, `master.key`, `*.agbackup`, `.env`, `.env.*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.crt`
 - 실행 중 생기는 기록과 데이터: `handoff/`, `lab-data/`, `nas-data/`, `nas-deploy/data/`, `nas-deploy/.env`, `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `*.db`, `*.log`, `*.bak*`, `backups/`, `deploy/data/`, `deploy/backups/`
-- 개인 운영 메모와 환경별 실행 파일: `README.local.md`, `통합대화창 열기(외부망).cmd`, `*.local.*`(`projects.local.json` 포함), `*.private.*`, `*-local.json`
+- 개인 운영 메모와 환경별 실행 파일: `README.local.md`, `acc-studio-open-proxy.cmd`(작성자의 외부망 열기 파일, 1.3.0까지의 이름 `통합대화창 열기(외부망).cmd`도), `*.local.*`(`projects.local.json` 포함), `*.private.*`, `*-local.json`
 - 자동 푸시가 쓰는 프로젝트 연결 파일: `.agentchat-project.json`
 - 의존성과 OS 파일: `node_modules/`, `.DS_Store`, `Thumbs.db`
 

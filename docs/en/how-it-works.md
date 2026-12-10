@@ -373,7 +373,7 @@ The default locations in the table below are for starting with `npm start` (`bin
 | Attachments | `<record folder>/uploads/<YYYYMMDD>/` | Server |
 | Daily digests | `<record folder>/digests/<date>.md` | Server |
 | Working folder for helper runs | `<record folder>/helper/` | Server |
-| Access password (token mode) | `<program folder>/접속용 비밀번호/비밀번호.txt` (`LIVE_VIEW_TOKEN_DIR`; the folder and file names are Korean: "access password" / "password.txt") | Server, user |
+| Access password (token mode) | `<program folder>/access/password.txt` (`LIVE_VIEW_TOKEN_DIR`) | Server, user |
 | Browser storage | localStorage: `agentchat.theme`, `agentchat.model.<model>`, `agentchat.effort.<model>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`. sessionStorage: `agentchat.keep`, draft attachments | Page |
 
 Each CLI's own files (the server only reads them):
