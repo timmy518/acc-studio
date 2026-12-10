@@ -191,7 +191,9 @@ const out=document.createElement('pre');out.id='routing-result';out.textContent=
 })();
 </script>`;
 async function main(){
- const server=http.createServer((req,res)=>{if(req.url==='/i18n.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(fs.readFileSync(path.join(path.dirname(shared),'i18n.js'),'utf8'));return}if(req.url==='/chat-ui.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(fs.readFileSync(shared,'utf8'));return}res.setHeader('Content-Type','text/html; charset=utf-8');res.end(page.replace('<script>',pre+'<script>').replace('</body>',driver+'</body>'))});
+ const server=http.createServer((req,res)=>{if(req.url==='/i18n.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(fs.readFileSync(path.join(path.dirname(shared),'i18n.js'),'utf8'));return}if(req.url==='/chat-ui.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');res.end(fs.readFileSync(shared,'utf8'));return}
+  const asset=req.url.split('?')[0];if(/^\/[\w.-]+\.(js|css)$/.test(asset)&&fs.existsSync(path.join(path.dirname(shared),asset.slice(1)))){res.setHeader('Content-Type',(asset.endsWith('.css')?'text/css':'application/javascript')+'; charset=utf-8');res.end(fs.readFileSync(path.join(path.dirname(shared),asset.slice(1)),'utf8'));return} /* the page's other scripts and styles (side-pane.js served as HTML was a syntax error) */
+  res.setHeader('Content-Type','text/html; charset=utf-8');res.end(page.replace('<script>',pre+'<script>').replace('</body>',driver+'</body>'))});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'routing-test-'));
  try{
