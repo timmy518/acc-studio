@@ -31,8 +31,11 @@ function req(method, p, body, port) {
 }
 
 const byNameOf = tools => Object.fromEntries(tools.map(t => [t.name, t]));
-async function testMcpSchema() {
-  const child = cp.spawn(process.execPath, [path.join(ROOT, 'hooks', 'agentchat-mcp.js')], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+// the optional tools the server turns on for turns the user sent (settings) and on PCs that have them (terminal, browser), and others
+const OPTIONAL_ENV = ['AGENT_CHAT_SETTINGS', 'AGENT_CHAT_TERMINAL', 'AGENT_CHAT_BROWSER', 'WORK_BRANCH_KEY', 'AGENT_CHAT_TURN_CONTEXT', 'WORK_CAP', 'WORK_CONTEXT_INDEX'];
+async function mcpTools(extra) {
+  const env = { ...process.env }; for (const k of OPTIONAL_ENV) delete env[k]; Object.assign(env, extra || {});
+  const child = cp.spawn(process.execPath, [path.join(ROOT, 'hooks', 'agentchat-mcp.js')], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env });
   const lines = [];
   let buf = '';
   const got = new Promise((resolve, reject) => {
@@ -51,7 +54,10 @@ async function testMcpSchema() {
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n');
   const res = await got;
   child.kill();
-  const tools = res[1].result.tools;
+  return res[1].result.tools;
+}
+async function testMcpSchema() {
+  const tools = await mcpTools();
   const names = tools.map(t => t.name);
   // reply (2026-12-09): answering a [질문 #n] that another model put into this running turn (agent-messages.js)
   const expectedNames = ['list_conversations', 'conversation_status', 'read_conversation', 'send_to_conversation', 'leave_note', 'stop_conversation', 'delegate', 'delegate_status', 'reply'];
@@ -69,6 +75,11 @@ async function testMcpSchema() {
   const raw = JSON.stringify(tools);
   ok(raw.length < 3600, `agentchat-mcp schema trimmed (${raw.length} chars < 3600)`);
   ok(/cua/.test(byName.delegate.description) && /web__run/.test(byName.delegate.description) && /safe/.test(byName.delegate.description) && /1500/.test(byName.delegate.description), 'delegate description retains CUA, browser, safe permission and 1500s cap');
+  // with the settings, terminal and browser tools on, they come after the 9 and leave the 9 (and their cap) as they were
+  const on = await mcpTools({ AGENT_CHAT_SETTINGS: '1', AGENT_CHAT_TERMINAL: '1', AGENT_CHAT_BROWSER: '1' });
+  const extra = on.slice(tools.length);
+  ok(JSON.stringify(on.slice(0, tools.length)) === raw && JSON.stringify(extra.map(t => t.name)) === JSON.stringify(['settings', 'terminal', 'browser']), 'settings, terminal and browser come after the 9 tools, which stay the same (' + on.map(t => t.name).join(',') + ')');
+  ok(extra.every(t => JSON.stringify(t).length < 700), `each of them stays small (${extra.map(t => t.name + ' ' + JSON.stringify(t).length).join(', ')} chars < 700)`);
 }
 
 async function runLiveViewTests(port) {
