@@ -137,7 +137,7 @@ async function part2() {
     const v4 = await view(root), c4 = of(v4, 'claude');
     check('Claude now shows 150,000 (15%), past the new-session threshold of 100,000', c4.used === 150000 && c4.percent === 15 && v4.resetTokens === 100000, JSON.stringify(c4));
     const t5 = await send({ agent: 'claude', model: 'opus', text: '셋째 요청', resume: true, sessionId: root });
-    const fresh = t5.evs.filter(e => e.ev === 'job.note').map(e => String(e.d.note)).find(n => /🧳/.test(n));
+    const fresh = t5.evs.filter(e => e.ev === 'job.note').map(e => String(e.d.note)).find(n => /이어가던 세션의 컨텍스트가|The resumed session's context/.test(n));
     check('so the next Claude turn starts a new session, naming that same value (150K)', !!fresh && /150K/.test(fresh) && t5.done && t5.done.sessionId !== c4.session, String(fresh) + ' ' + JSON.stringify(t5.done && t5.done.sessionId));
     void t4;
     await call('POST', '/api/setting', { contextResetTokens: 0 });

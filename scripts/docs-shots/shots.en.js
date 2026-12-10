@@ -10,7 +10,7 @@ module.exports = {
   // ---------------- chat window ----------------
   'chat-overview': {
     title: 'The whole chat window',
-    desc: 'The conversation "Fix the cart total bug" chosen and the 📊 Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right.'
+    desc: 'The conversation "Fix the cart total bug" chosen and the Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right.'
   },
   'chat-limits': {
     title: 'Top bar · plan limits',
@@ -27,7 +27,7 @@ module.exports = {
   },
   'chat-conv-list': {
     title: 'Conversation list',
-    desc: 'The conversation list on the left: the "Pinned" group (📌), the "Today" group, model tags, folder, time and record count, the "Cross-conversation" and "Made in this window" marks, 🎭 roles. A conversation whose answer is being written has moving dots.'
+    desc: 'The conversation list on the left: the "Pinned" group (⤒), the "Today" group, model tags, folder, time and record count, the "Cross-conversation" and "Made in this window" marks, roles. A conversation whose answer is being written has moving dots.'
   },
   'chat-conv-list-search': {
     title: 'Conversation list · finding and hidden conversations',
@@ -35,7 +35,7 @@ module.exports = {
   },
   'chat-conv-menu': {
     title: 'Conversation list · the ⋮ menu of a row',
-    desc: 'The ✏️, 📌, 🗄 and ⋮ buttons that appear when the mouse is over a conversation row, and the menu ⋮ opens: "Work history of this conversation", "Changes per turn (diff)", "Rename", "Unpin" (this row is pinned; others show "Pin"), "Hide from list", and below a line at the bottom "🗑 Delete conversation".'
+    desc: 'The ✎, ⤒, ⊖ and ⋮ buttons that appear when the mouse is over a conversation row, and the menu ⋮ opens: "Work history of this conversation", "Changes per turn (diff)", "Rename", "Unpin" (this row is pinned; others show "Pin"), "Hide from list", and below a line at the bottom "Delete conversation".'
   },
   'chat-child-sessions': {
     title: 'Conversation list · helper sessions',
@@ -49,24 +49,24 @@ module.exports = {
   },
   'chat-banner': {
     title: 'The chosen conversation\'s bar',
-    desc: 'The bar above the conversation area when a conversation is chosen: model tags and name, folder, session count and first request, the 🔍 Auto review choice, "Conversation ▾", "Show all".'
+    desc: 'The bar above the conversation area when a conversation is chosen: model tags and name, folder, session count and first request, the Auto review choice, "Conversation ▾", "Show all".'
   },
   'chat-banner-menu': {
     title: '"Conversation ▾"',
-    desc: 'The chosen conversation\'s "Conversation ▾" opened: Rename, Work history, Pin, Hide, Export (.md), Summarize, Snapshots, Review settings, Fork, Forward, Role, Project, "Open elsewhere" (terminal, app), and below a line at the bottom "🗑 Delete conversation".',
+    desc: 'The chosen conversation\'s "Conversation ▾" opened: Rename, Work history, Pin, Hide, Export (.md), Summarize, Snapshots, Review settings, Fork, Forward, Role, Project, "Open elsewhere" (terminal, app), and below a line at the bottom "Delete conversation".',
     how: 'Staged: for this conversation the menu is longer than its height limit (560 px) and scrolls inside, so the limit was lifted for the shot to show every item at once'
   },
   'chat-composer': {
     title: 'Composer',
-    desc: 'The composer. Two rows on top: the first holds the receiving model tabs (Claude, GPT (Codex), Antigravity, Multiple models) with the permission choice and "Options ▾", the second the model and effort choices with the "⚡ Ultracode" button (for Claude). Below them the conversation it sends to, the text box with 📎 attach, 📨 to another conversation, 🎤 voice input, the context usage (%) and Send, and at the bottom the folder row (📁 working folder, Continue, session, New conversation, 📌 Instructions). ("Permission · folder ▾" appears only at phone width.)'
+    desc: 'The composer. Two rows on top: the first holds the receiving model tabs (Claude, GPT (Codex), Antigravity, Multiple models) with the permission choice and "Options ▾", the second the model and effort choices with the "↯ Ultracode" button (for Claude). Below them the conversation it sends to, the text box with ＋ attach, ⇢ to another conversation, ◉ voice input, the context usage (%) and Send, and at the bottom the folder row (⌂ working folder, Continue, session, New conversation, Instructions). ("Permission · folder ▾" appears only at phone width.)'
   },
   'chat-composer-options': {
     title: 'Composer · "Options ▾"',
-    desc: '"Options ▾" opened: 📸 Snapshots and 🗣 Debate mode. (Ultracode is not in this menu: it is the "⚡ Ultracode" button on the second row.)'
+    desc: '"Options ▾" opened: Snapshots and Debate mode. (Ultracode is not in this menu: it is the "↯ Ultracode" button on the second row.)'
   },
   'chat-composer-multi': {
     title: 'Composer · multiple models',
-    desc: '"Multiple models" pressed. The model tabs on the first row add or remove a receiving model (a chosen tab has a √); the second row has a "■ model · effort ▾" button per chosen model (■ in that model\'s colour), with "⚡ Ultracode" after Claude\'s. The line about the conversation it sends to names the models too.'
+    desc: '"Multiple models" pressed. The model tabs on the first row add or remove a receiving model (a chosen tab has a √); the second row has a "■ model · effort ▾" button per chosen model (■ in that model\'s colour), with "↯ Ultracode" after Claude\'s. The line about the conversation it sends to names the models too.'
   },
   'chat-composer-multi-menu': {
     title: 'Composer · the menu of a model button (multiple models)',
@@ -79,15 +79,15 @@ module.exports = {
   },
   'chat-composer-attach': {
     title: 'Composer · attached files',
-    desc: 'The composer with two files attached with 📎 (a picture and a CSV) and some text typed. Attachment chips (picture preview, name, size, ×) sit at the top of the composer.'
+    desc: 'The composer with two files attached with ＋ (a picture and a CSV) and some text typed. Attachment chips (picture preview, name, size, ×) sit at the top of the composer.'
   },
   'chat-new': {
     title: 'New conversation',
-    desc: '"＋ New conversation" pressed: the conversation area shows the new-conversation help, and the folder row has the new conversation\'s project (🗂) choice ("Shop service · by folder").'
+    desc: '"＋ New conversation" pressed: the conversation area shows the new-conversation help, and the folder row has the new conversation\'s project choice ("Project: Shop service · by folder ▾").'
   },
   'chat-new-project': {
     title: 'New conversation · choosing a project and the folder warning',
-    desc: 'In a new conversation, another project (Admin tools) chosen with "🗂 … ▾" on the folder row. The folder is already used by conversations of another project (Shop service), so a warning "⚠ n conversations of other projects (…) also use this folder…" and "Create a new folder" appear below. (The open menu is not in the picture: the screen redraws right away.)',
+    desc: 'In a new conversation, another project (Admin tools) chosen with "… ▾" on the folder row. The folder is already used by conversations of another project (Shop service), so a warning "⚠ n conversations of other projects (…) also use this folder…" and "Create a new folder" appear below. (The open menu is not in the picture: the screen redraws right away.)',
     how: 'Staged: the project "Admin tools" to compare with was made just before the shot and removed after it'
   },
   'chat-mode-list': {
@@ -103,11 +103,11 @@ module.exports = {
   },
   'chat-card-answer-menu': {
     title: 'Answer card and the ⋯ menu',
-    desc: 'The Antigravity answer card (an answer with a table) of the conversation "Dependency check" and its ⋯ menu: Ask Claude to review, Ask Codex to review, Copy session ID, In terminal, Changed files, ⏪ Revert, 🔀 Fork here, 📨 To another conversation, 🔁 Reuse the same request, 📋 Work history. ("Select this conversation" appears only in Show all.)'
+    desc: 'The Antigravity answer card (an answer with a table) of the conversation "Dependency check" and its ⋯ menu: Ask Claude to review, Ask Codex to review, Copy session ID, In terminal, Changed files, Revert, Fork here, To another conversation, Reuse the same request, Work history. ("Select this conversation" appears only in Show all.)'
   },
   'chat-steps-closed': {
     title: '"Steps" folded',
-    desc: 'The "▶ Steps · n · time taken" line at the top of an answer card (folded) and the "📝 Changed files" line below.'
+    desc: 'The "▶ Steps · n · time taken" line at the top of an answer card (folded) and the "Changed files" line below.'
   },
   'chat-steps-open': {
     title: '"Steps" unfolded',
@@ -115,11 +115,11 @@ module.exports = {
   },
   'chat-changed-files-diff': {
     title: 'A changed file opened in the side pane',
-    desc: 'cart.js clicked under the answer card\'s "📝 Changed files". A cart.js tab opens in the side pane on the right with the turn\'s change (removed and added lines). The tab\'s "Current file" shows the file as it is now, and "Open large in the work record ↗" opens the work history page.'
+    desc: 'cart.js clicked under the answer card\'s "Changed files". A cart.js tab opens in the side pane on the right with the turn\'s change (removed and added lines). The tab\'s "Current file" shows the file as it is now, and "Open large in the work record ↗" opens the work history page.'
   },
   'chat-card-files-menu': {
     title: 'Answer card · the "Changed files" line and the ⋯ menu',
-    desc: 'A Claude answer card that changed a file (the cart total fix): the "📝 Changed files: cart.js" line under the card with "Work history ↗" at its end, and the ⋯ menu at the top right opened ("📋 Work history" at the bottom).'
+    desc: 'A Claude answer card that changed a file (the cart total fix): the "Changed files: cart.js" line under the card with "Work history ↗" at its end, and the ⋯ menu at the top right opened ("Work history" at the bottom).'
   },
   'chat-live-approval': {
     title: 'A running turn\'s steps and its approval card',
@@ -128,11 +128,11 @@ module.exports = {
   },
   'chat-note-received': {
     title: 'A note from another conversation',
-    desc: 'A note card in the conversation "README install guide", left by the Claude of another conversation ("Write the changelog"): the "💬 Note" head and the memo `[알림 · \'Write the changelog\'의 Claude] …`. The head of the memo is written for the models and stays Korean in the English window. The next turn of this conversation reads the note.'
+    desc: 'A note card in the conversation "README install guide", left by the Claude of another conversation ("Write the changelog"): the "Note" head and the memo `[알림 · \'Write the changelog\'의 Claude] …`. The head of the memo is written for the models and stays Korean in the English window. The next turn of this conversation reads the note.'
   },
   'chat-card-running': {
     title: 'Running card',
-    desc: 'A Claude card whose answer is being written: "Claude · n s in progress", folder, 📌 Instructions, the "Stop" button, the unfolded "Working" step list and a remark along the way.'
+    desc: 'A Claude card whose answer is being written: "Claude · n s in progress", folder, Instructions, the "Stop" button, the unfolded "Working" step list and a remark along the way.'
   },
   'chat-card-failed': {
     title: 'Failed card',
@@ -157,8 +157,8 @@ module.exports = {
     how: 'Staged: no real branch; a card with the same text was raised through the same approval path (/api/approval/ask)'
   },
   'chat-notes': {
-    title: 'The "💬 n notes" group',
-    desc: 'Notes that another model of the same conversation (here Codex) left while working fold into one line, "💬 2 notes". Shown unfolded, with the request card above it. The memo heads (`[알림 · \'…\'의 Codex(GPT)]`) are written for the models and stay Korean.'
+    title: 'The "n notes" group',
+    desc: 'Notes that another model of the same conversation (here Codex) left while working fold into one line, "2 notes". Shown unfolded, with the request card above it. The memo heads (`[알림 · \'…\'의 Codex(GPT)]`) are written for the models and stay Korean.'
   },
   'chat-multi-answers': {
     title: 'Answers of several models side by side',
@@ -166,21 +166,21 @@ module.exports = {
   },
   'chat-delegation': {
     title: 'Delegation request and result',
-    desc: 'A turn in which Claude handed a review to Codex: the "🔁 Handed over by another model → Codex" request card (the full instruction handed over), Codex\'s result card, and Claude\'s answer summing up that result. In the request card only Claude\'s own instruction is English; the "[위임]" label and the paragraph after it are the window\'s text for the models and stay Korean.'
+    desc: 'A turn in which Claude handed a review to Codex: the "Handed over by another model → Codex" request card (the full instruction handed over), Codex\'s result card, and Claude\'s answer summing up that result. In the request card only Claude\'s own instruction is English; the "[위임]" label and the paragraph after it are the window\'s text for the models and stay Korean.'
   },
   'chat-review': {
     title: 'Automatic review turn',
-    desc: 'The "🔍 Auto review → Claude" request card and Claude\'s review answer. This conversation has the chosen conversation\'s bar set to have Claude review, so a review turn follows every Codex answer. The request text is the default review prompt for the models, which stays Korean in the English window.'
+    desc: 'The "Auto review → Claude" request card and Claude\'s review answer. This conversation has the chosen conversation\'s bar set to have Claude review, so a review turn follows every Codex answer. The request text is the default review prompt for the models, which stays Korean in the English window.'
   },
 
   // ---------------- drawer panels ----------------
   'chat-panel-settings': {
     title: '⚙ Settings panel',
-    desc: '⚙ Settings: 🌐 Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), side pane (allow terminal input and driving the browser from other devices), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
+    desc: '⚙ Settings: Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), side pane (allow terminal input and driving the browser from other devices), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
   },
   'chat-panel-settings-lang': {
     title: '⚙ Settings · Language',
-    desc: 'The "🌐 Language" row at the top of ⚙ Settings: Auto (the language of the computer the server runs on), 한국어, English. It is kept on the server and applies to every device; only the screens and the server\'s messages change, not what is sent to the models or the conversations.'
+    desc: 'The "Language" row at the top of ⚙ Settings: Auto (the language of the computer the server runs on), 한국어, English. It is kept on the server and applies to every device; only the screens and the server\'s messages change, not what is sent to the models or the conversations.'
   },
   'chat-panel-settings-side-pane': {
     title: '⚙ Settings · Side pane',
@@ -191,63 +191,63 @@ module.exports = {
     desc: 'The "Commit credit" group of ⚙ Settings: Author ("You (the model as co-author)" / the model, with you as committer and co-author), "Credit the model as co-author", Commit owner (empty = the repository\'s git settings), each with its explanation.'
   },
   'chat-panel-usage': {
-    title: '📊 Usage panel',
-    desc: '📊 Usage: the period (14 days), subscription limits per model (5-hour and weekly usage with reset times and where the values come from), the "Turns · tokens" table (today, 7 days, all), "API-equivalent cost, last 7 days · USD estimate", turns per day as bars, and totals by model (turns, input, output, time, cost).'
+    title: 'Usage panel',
+    desc: 'Usage: the period (14 days), subscription limits per model (5-hour and weekly usage with reset times and where the values come from), the "Turns · tokens" table (today, 7 days, all), "API-equivalent cost, last 7 days · USD estimate", turns per day as bars, and totals by model (turns, input, output, time, cost).'
   },
   'chat-panel-schedule': {
-    title: '⏰ Schedules panel',
-    desc: '⏰ Schedules · daily digest: schedules that run an instruction at a set time (demo: weekdays 09:00, "Morning test check") and the once-a-day digest.'
+    title: 'Schedules panel',
+    desc: 'Schedules · daily digest: schedules that run an instruction at a set time (demo: weekdays 09:00, "Morning test check") and the once-a-day digest.'
   },
   'chat-panel-team': {
-    title: '🤝 Teams panel',
-    desc: '🤝 Teams: a team splits one task among several conversations that have roles (demo: "Build and review", sequential).'
+    title: 'Teams panel',
+    desc: 'Teams: a team splits one task among several conversations that have roles (demo: "Build and review", sequential).'
   },
   'chat-panel-projects': {
-    title: '🗂 Projects panel',
-    desc: '🗂 Projects opened with the conversation "Fix the cart total bug" chosen: the project of the "Selected conversation" (Not set · by folder: Shop service, "Set"), the project list (demo: "Shop service" with the main folder W:\\shop-cart and the docs folder W:\\shop-docs, "Rename", "Parent", "Add folder", "Delete", "Remove"), and "New project".'
+    title: 'Projects panel',
+    desc: 'Projects opened with the conversation "Fix the cart total bug" chosen: the project of the "Selected conversation" (Not set · by folder: Shop service, "Set"), the project list (demo: "Shop service" with the main folder W:\\shop-cart and the docs folder W:\\shop-docs, "Rename", "Parent", "Add folder", "Delete", "Remove"), and "New project".'
   },
   'chat-panel-projects-all': {
-    title: '🗂 Projects panel · no conversation chosen',
-    desc: '🗂 Projects opened with no conversation chosen: the help text, the list "Projects (n)" (demo: "Shop service" with its id and conversation count, "Rename", "Parent", "Add folder", "Delete", and the folder rows "📁 path · role" (a version-tracked folder adds "· version tracked") with "Remove"), and "New project" at the bottom.'
+    title: 'Projects panel · no conversation chosen',
+    desc: 'Projects opened with no conversation chosen: the help text, the list "Projects (n)" (demo: "Shop service" with its id and conversation count, "Rename", "Parent", "Add folder", "Delete", and the folder rows "⌂ path · role" (a version-tracked folder adds "· version tracked") with "Remove"), and "New project" at the bottom.'
   },
   'chat-panel-projects-clash': {
-    title: '🗂 Projects panel · memory folder warning',
+    title: 'Projects panel · memory folder warning',
     desc: 'The "⚠ Claude memory folders overlap: …" warning at the top of the panel when the folders W:\\주문서 and W:\\결제창 of two different projects (Order management, Payment management) end up with the same Claude memory folder name. (The folder names are Korean on purpose: Korean-only names of the same length are what the warning is about.)',
     how: 'Staged: two projects with Korean-named folders were made just before the shot and removed after it'
   },
   'chat-panel-codex': {
-    title: '🛡 Codex approvals panel',
-    desc: '🛡 Codex approvals: "When Codex asks for approval" (Show a card in this window) with its explanation, and the "Always allowed" list (demo: one item, "Computer Use · Microsoft Edge") with "Revoke".',
+    title: 'Codex approvals panel',
+    desc: 'Codex approvals: "When Codex asks for approval" (Show a card in this window) with its explanation, and the "Always allowed" list (demo: one item, "Computer Use · Microsoft Edge") with "Revoke".',
     how: 'Staged: the one "always allow" item was put into the demo\'s settings file (webchat-sessions.json) beforehand'
   },
   'chat-panel-access': {
-    title: '🔑 Access panel',
-    desc: '🔑 Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
+    title: 'Access panel',
+    desc: 'Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
     how: 'Real (the password is a demo value; the password folder is W:\\acc-studio\\access on the demo drive)'
   },
   'chat-panel-instructions': {
-    title: '📌 Fixed instructions panel',
-    desc: '📌 Fixed instructions: the global instructions put before every request ("Apply to every folder"), this folder\'s instructions ("This folder only"), and the models they apply to.'
+    title: 'Fixed instructions panel',
+    desc: 'Fixed instructions: the global instructions put before every request ("Apply to every folder"), this folder\'s instructions ("This folder only"), and the models they apply to.'
   },
   'chat-panel-snapshots': {
-    title: '📸 Snapshots panel',
-    desc: '📸 Snapshots: the states saved in this folder before turns started ("Before turn · id"), and "Revert" for each.'
+    title: 'Snapshots panel',
+    desc: 'Snapshots: the states saved in this folder before turns started ("Before turn · id"), and "Revert" for each.'
   },
   'chat-panel-review': {
     title: 'Auto review settings panel',
     desc: '"Auto review settings": this conversation\'s review permission, the reviewer model for each model that is reviewed, and the review prompt. The prompt box shows the default prompt as its placeholder, which is Korean in both languages.'
   },
   'chat-panel-relay': {
-    title: '📨 Forward to another conversation panel',
-    desc: '📨 Forward to another conversation: the panel that sends the typed instruction (and the chosen answers) to another conversation as a new turn.'
+    title: 'Forward to another conversation panel',
+    desc: 'Forward to another conversation: the panel that sends the typed instruction (and the chosen answers) to another conversation as a new turn.'
   },
   'chat-panel-role': {
-    title: '🎭 Role',
-    desc: '"🎭 Role": this conversation\'s role name and role instructions (used by teams).'
+    title: 'Role',
+    desc: '"Role": this conversation\'s role name and role instructions (used by teams).'
   },
   'chat-debate': {
-    title: 'The 🗣 debate mode bar',
-    desc: 'The composer with "Options ▾ → 🗣 Debate mode" on: who speaks first, the opponent, back-and-forth count, the mode (rebut and verify / cooperate and fill in), the tool (talk only / read allowed / work allowed), and "Start debate".'
+    title: 'The debate mode bar',
+    desc: 'The composer with "Options ▾ → Debate mode" on: who speaks first, the opponent, back-and-forth count, the mode (rebut and verify / cooperate and fill in), the tool (talk only / read allowed / work allowed), and "Start debate".'
   },
   'chat-dialog-confirm': {
     title: 'Confirmation dialog',
@@ -259,13 +259,13 @@ module.exports = {
   },
   'chat-dialog-delete': {
     title: 'Delete conversation dialog',
-    desc: 'The dialog "🗑 Delete conversation" in "Conversation ▾" (or a row\'s ⋮) opens: "Delete the conversation “Fix the cart total bug”?", what goes (what this window keeps of the conversation: requests, answers, work steps, turn records, attached files; it cannot be undone) and what stays (the session files each CLI keeps, the projects\' file version history), "Cancel" and a red "Delete".'
+    desc: 'The dialog "Delete conversation" in "Conversation ▾" (or a row\'s ⋮) opens: "Delete the conversation “Fix the cart total bug”?", what goes (what this window keeps of the conversation: requests, answers, work steps, turn records, attached files; it cannot be undone) and what stays (the session files each CLI keeps, the projects\' file version history), "Cancel" and a red "Delete".'
   },
 
   // ---------------- side pane ----------------
   'side-pane-file': {
     title: 'Side pane · a file',
-    desc: 'src/cart.js opened in the side pane from the conversation "Fix the cart total bug". At the head "Side pane", "Files ▾", ⤢ wide view and "Close"; the tab row (📄 cart.js), the file path, "Wrap", "Copy", "Copy path" and ⟳ reload; the text with line numbers (comments, strings, numbers and keywords in colour). It holds the two lines these turns fixed (the total that multiplies by quantity, the 0-won floor).'
+    desc: 'src/cart.js opened in the side pane from the conversation "Fix the cart total bug". At the head "Side pane", "Files ▾", ⤢ wide view and "Close"; the tab row (❐ cart.js), the file path, "Wrap", "Copy", "Copy path" and ⟳ reload; the text with line numbers (comments, strings, numbers and keywords in colour). It holds the two lines these turns fixed (the total that multiplies by quantity, the 0-won floor).'
   },
   'side-pane-preview': {
     title: 'Side pane · Markdown preview',
@@ -273,7 +273,7 @@ module.exports = {
   },
   'side-pane-diff': {
     title: 'Side pane · the turn\'s change',
-    desc: 'The tab opened by clicking cart.js under "📝 Changed files" of the answer card of the turn that added the coupon tests: "Change" (the lines the turn changed: removed and added lines, line numbers) and "Current file" to switch between, and "Open large in the work record ↗" at the bottom.'
+    desc: 'The tab opened by clicking cart.js under "Changed files" of the answer card of the turn that added the coupon tests: "Change" (the lines the turn changed: removed and added lines, line numbers) and "Current file" to switch between, and "Open large in the work record ↗" at the bottom.'
   },
   'side-pane-terminal': {
     title: 'Side pane · terminal',
@@ -282,12 +282,12 @@ module.exports = {
   },
   'side-pane-terminal-ask': {
     title: 'Side pane · a terminal waiting for input',
-    desc: 'git push, run by Claude with the window\'s terminal tool, asks for a user name. When the model handed the typing to the user (ask_user), the side pane opened by itself and brought that tab to the front. At its head "● Running · Command run by a model"; below, "⌨ Input needed" with the model\'s message, "Click the terminal below and type. When you are done, press Input done." and the "Input done" button. The screen shows git\'s Username prompt.',
+    desc: 'git push, run by Claude with the window\'s terminal tool, asks for a user name. When the model handed the typing to the user (ask_user), the side pane opened by itself and brought that tab to the front. At its head "● Running · Command run by a model"; below, "Input needed" with the model\'s message, "Click the terminal below and type. When you are done, press Input done." and the "Input done" button. The screen shows git\'s Username prompt.',
     how: 'Staged: a Bypass turn of the fake Claude calls the terminal tool (run and ask_user of /api/agent/terminal) through the real path; the terminal is a scripted one (demo-pty.js) that prints set output'
   },
   'side-pane-waiting': {
     title: 'Side pane · another conversation waiting for input',
-    desc: 'While the conversation "README install guide" is on screen, git push, run by Claude with the window\'s terminal tool in another conversation, "Fix the cart total bug", waits for the user to type. The side pane belongs to the conversation on screen, so it stays as it is; instead the row of that conversation in the list on the left got "⌨ Input needed" (with the moving dot too, since the turn is still running). Clicking the row switches to that conversation, opens the side pane and brings the waiting terminal tab to the front.',
+    desc: 'While the conversation "README install guide" is on screen, git push, run by Claude with the window\'s terminal tool in another conversation, "Fix the cart total bug", waits for the user to type. The side pane belongs to the conversation on screen, so it stays as it is; instead the row of that conversation in the list on the left got "❯ Input needed" (with the moving dot too, since the turn is still running). Clicking the row switches to that conversation, opens the side pane and brings the waiting terminal tab to the front.',
     how: 'Staged: a Bypass turn of the fake Claude calls the terminal tool (run and ask_user of /api/agent/terminal) through the real path; the terminal is a scripted one (demo-pty.js) that prints set output'
   },
   'side-pane-terminal-output': {
@@ -308,7 +308,7 @@ module.exports = {
   // ---------------- phone · login ----------------
   'chat-mobile': {
     title: 'Chat window at phone width',
-    desc: '375 px wide. The conversation list opens and closes with ☰. The composer shows the model tab row and the model row (model, effort and ⚡ Ultracode, narrowed to "⚡"); permission, options and the folder row are folded behind "Permission · folder ▾".'
+    desc: '375 px wide. The conversation list opens and closes with ☰. The composer shows the model tab row and the model row (model, effort and ↯ Ultracode, narrowed to "↯"); permission, options and the folder row are folded behind "Permission · folder ▾".'
   },
   'chat-mobile-config': {
     title: 'Phone width · "Permission · folder ▾"',
@@ -333,8 +333,8 @@ module.exports = {
     how: 'Real (the demo password was stored as a hash and the server restarted, then opened with an X-Forwarded-For header)'
   },
   'chat-panel-access-hash': {
-    title: '🔑 Access panel · hashed method',
-    desc: 'The "🔑 Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", the "Change password" boxes and the boxes to issue a new recovery code.',
+    title: 'Access panel · hashed method',
+    desc: 'The "Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", the "Change password" boxes and the boxes to issue a new recovery code.',
     how: 'Real (the demo password was stored as a hash and the server restarted)'
   },
 
@@ -345,7 +345,7 @@ module.exports = {
   },
   'versions-turn-card': {
     title: 'Work history · turn card',
-    desc: 'One turn card: model, result (Succeeded), the project changed and its file count (shop-cart · 1), time, the request, "View response" unfolded, "📄 Changes diff", and "n steps".'
+    desc: 'One turn card: model, result (Succeeded), the project changed and its file count (shop-cart · 1), time, the request, "View response" unfolded, "Changes diff", and "n steps".'
   },
   'versions-steps': {
     title: 'Work history · the steps',
@@ -353,15 +353,15 @@ module.exports = {
   },
   'versions-diff': {
     title: 'Work history · code before and after',
-    desc: 'A turn card\'s "📄 Changes diff" unfolded: "Open version details", "Branch before start" and "Branch after finish" at the top, the changed files and the before/after comparison of each file below (added lines green, removed lines red).'
+    desc: 'A turn card\'s "Changes diff" unfolded: "Open version details", "Branch before start" and "Branch after finish" at the top, the changed files and the before/after comparison of each file below (added lines green, removed lines red).'
   },
   'versions-fork-done': {
     title: 'Work history · the result of a branch',
-    desc: 'After pressing "Branch before start" in "📄 Changes diff": the files as they were before that turn started are restored into a new folder, and "Restore complete · (folder)" with the "Open conversation in the restored folder" link appears.'
+    desc: 'After pressing "Branch before start" in "Changes diff": the files as they were before that turn started are restored into a new folder, and "Restore complete · (folder)" with the "Open conversation in the restored folder" link appears.'
   },
   'versions-feed': {
     title: 'Work history · the turn filter row and turn cards',
-    desc: 'The top of the right-hand body with the conversation "Fix the cart total bug" open: the conversation name and "Open window", the turn filter row ("All turns", "Only turns with code changes", project buttons), and three turn cards below (newest on top). The bottom card has "📄 Changes diff" and "n steps" folded.'
+    desc: 'The top of the right-hand body with the conversation "Fix the cart total bug" open: the conversation name and "Open window", the turn filter row ("All turns", "Only turns with code changes", project buttons), and three turn cards below (newest on top). The bottom card has "Changes diff" and "n steps" folded.'
   },
   'versions-conv-rows': {
     title: 'Work history · conversation rows up close',
@@ -393,7 +393,7 @@ module.exports = {
   },
   'versions-register': {
     title: 'Work history · a version of an unregistered folder',
-    desc: 'The strip at the top of the version detail of a turn that changed files in a folder that is not registered (W:\\shop-docs): folder name and path, "💬 Combined record of this conversation", "＋ Register this folder as a project (local only)". (The confirmation it asks is the browser\'s own dialog and is not in the picture.)'
+    desc: 'The strip at the top of the version detail of a turn that changed files in a folder that is not registered (W:\\shop-docs): folder name and path, "Combined record of this conversation", "＋ Register this folder as a project (local only)". (The confirmation it asks is the browser\'s own dialog and is not in the picture.)'
   },
   'versions-version-fork': {
     title: 'Work history · after branching from "Work version"',

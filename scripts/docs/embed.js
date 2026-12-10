@@ -15,7 +15,7 @@
 // A block (Korean document): the picture, its alt text, and its width. The shots are taken at device pixel ratio 1, so the natural
 // width is the size on the screen: narrower than the body (CONTENT_WIDTH px) → that many px, otherwise 100%.
 //   <p align="center">
-//     <img src="../images/ko/dark/chat-panel-usage.png" alt="📊 사용량 패널" width="464">
+//     <img src="../images/ko/dark/chat-panel-usage.png" alt="사용량 패널" width="464">
 //   </p>
 const path = require('node:path');
 const L = require('./lib');

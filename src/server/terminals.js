@@ -337,7 +337,7 @@ function createTerminals(o) {
       if (no) return no;
       const r = start({ kind: 'run', by: 'model', conv: root, cwd, cols: 120, rows: 30, command, agent: me.agent, jobId: me.id });
       if (r.error) return { error: r.error };
-      o.note(me, T('⌨ 터미널에서 실행: {0}', command.length > 160 ? command.slice(0, 160) + '…' : command));
+      o.note(me, T('터미널에서 실행: {0}', command.length > 160 ? command.slice(0, 160) + '…' : command));
       await waitFor(r.term, secs(b.timeout_sec, 10, 120));
       return report(r.term, r.term.status === 'running' ? { note: '아직 실행 중. 사용자가 옆 패널에서 보고 있다. wait로 기다리고, 사용자가 직접 입력해야 하면 ask_user.' } : {});
     }

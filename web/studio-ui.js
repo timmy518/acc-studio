@@ -139,14 +139,14 @@ async function renderCtxResults(items){
     const lbls=(it.labels||[]).map(x=>typeof x==='string'?x:x.label).join(', ');
     const supTag=it.superseded_by?` [대체됨→${short(it.superseded_by)}]`:'';
     art.append(
-      el('strong',`${it.pinned?'📌 ':''}#${it.seq} · ${short(it.entry_uid)} · ${it.agent} [${lbls||'일반'}]${supTag}`),
+      el('strong',`${it.pinned?'⤒ ':''}#${it.seq} · ${short(it.entry_uid)} · ${it.agent} [${lbls||'일반'}]${supTag}`),
       el('div',`${it.created_at}${it.rev_id?' · rev '+short(it.rev_id):''}${it.files?.length?' · 파일: '+it.files.slice(0,5).join(', '):''}`),
       el('div',it.snippet||it.summary)
     );
     const act=el('div');act.className='actions';
     act.append(
       button('원문+앞뒤턴 보기',async()=>out('ctxDetail',await call('context-get',{entryUid:it.entry_uid,window:2}))),
-      button(it.pinned?'고정 해제':'📌 핵심 고정',async()=>{await call('context-pin',{entryUid:it.entry_uid,pinned:!it.pinned});await searchContext();})
+      button(it.pinned?'고정 해제':'핵심 고정',async()=>{await call('context-pin',{entryUid:it.entry_uid,pinned:!it.pinned});await searchContext();})
     );
     if(!it.superseded_by){
       act.append(button('폐기(대체)',async()=>{

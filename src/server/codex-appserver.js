@@ -269,7 +269,7 @@ function createCodexAppServer(deps) {
       }
       if (method === 'thread/compacted' || method === 'context_compacted' || /compacted/i.test(method)) {
         if (deps.onCompaction) deps.onCompaction(job, method);
-        deps.onNote(job, T('🗜 Codex 대화 컨텍스트가 압축되었습니다(다음 턴에서 복구 인덱스를 자동 주입합니다)'));
+        deps.onNote(job, T('Codex 대화 컨텍스트가 압축되었습니다(다음 턴에서 복구 인덱스를 자동 주입합니다)'));
         return;
       }
       if (method === 'model/rerouted' && p.toModel) { st.model = p.toModel; deps.onNote(job, T`모델이 ${p.toModel}(으)로 바뀌었습니다`); return; }

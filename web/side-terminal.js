@@ -132,7 +132,7 @@
     const kill = button('sm', T('■ 끝내기'), T('이 터미널의 프로그램을 끝냅니다'));
     const copy = button('sm', T('복사'), T('고른 글, 없으면 화면의 글을 복사합니다'));
     head.append(stat, where, grow, copy, kill);
-    const ask = el('div', 'st-ask'), askHead = el('b', null, T('⌨ 입력이 필요합니다')), askText = el('span', 'st-ask-msg'), askNote = el('span', 'st-ask-note');
+    const ask = el('div', 'st-ask'), askHead = el('b', null, T('입력이 필요합니다')), askText = el('span', 'st-ask-msg'), askNote = el('span', 'st-ask-note');
     const done = button('sm go', T('입력 끝'), T('입력을 마쳤다고 모델에게 알립니다'));
     ask.append(askHead, askText, askNote, done); ask.hidden = true;
     const screen = el('div', 'st-screen');
@@ -195,7 +195,7 @@
   const kindBase = { mount: mountTerminal, unmount: unmountTerminal, oneTab: true, key: a => a.id || 'new-' + Date.now() + Math.random().toString(36).slice(2, 6),
     show(host, tab) { requestAnimationFrame(() => { fitNow(tab); if (canType(tab.data) && tab.data.term) tab.data.term.focus(); }); } };
   function register() {
-    SP.register(Object.assign({ type: 'terminal', icon: '⌨', title: a => (a.id && ST.terms.get(a.id) && ST.terms.get(a.id).title) || T('터미널'), localOnly: true,
+    SP.register(Object.assign({ type: 'terminal', icon: '❯', title: a => (a.id && ST.terms.get(a.id) && ST.terms.get(a.id).title) || T('터미널'), localOnly: true,
       newTab: ST.info && ST.info.canInput ? { label: T('새 터미널'), hint: T('이 대화의 작업 폴더에서 셸을 엽니다'), args: () => ({}) } : undefined }, kindBase));
     SP.register(Object.assign({ type: 'termout', icon: '▤', title: () => T('실행 출력') }, kindBase));
     ST.kinds = true;

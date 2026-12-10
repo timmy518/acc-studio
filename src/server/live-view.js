@@ -281,7 +281,7 @@ const loginPage = () => `<!doctype html><html lang="${i18n.current()}"><head><me
 <style>${themeVars()}*{box-sizing:border-box}::selection{background:var(--accent);color:var(--on-accent)}:focus-visible{outline:1px solid var(--accent);outline-offset:1px}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:13px/1.5 var(--font)}.box{background:var(--panel);border:1px solid var(--line);width:min(92vw,380px)}.box>form,.box>div{padding:12px 14px 14px}h1{font-size:13px;font-weight:700;margin:0;padding:5px 12px;background:var(--accent);color:var(--on-accent)}input{width:100%;font:inherit;padding:5px 8px;min-height:34px;border:1px solid var(--line2);border-radius:0;background:var(--panel2);color:var(--text);margin-top:8px}button{margin-top:10px;width:100%;font:inherit;font-weight:700;min-height:34px;padding:6px;border:1px solid var(--accent);border-radius:0;background:var(--accent);color:var(--on-accent);cursor:pointer}button.sec{background:transparent;border-color:var(--line2);color:var(--text);font-weight:400}.lnk{display:inline-block;margin-top:12px;color:var(--accent);font-size:12px;font-weight:400;cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;min-height:0;width:auto}p{color:var(--muted);font-size:12px;margin:10px 0 0;line-height:1.5}.err{color:var(--danger)}.ok{color:var(--live);font-weight:700;margin-top:0}.codebox{background:var(--bg);border:1px solid var(--accent);padding:12px;margin-top:12px;text-align:center}.codebox .cap{font-size:12px;color:var(--muted)}.codebox code{display:block;font-size:16px;letter-spacing:1.2px;color:var(--warn);margin:8px 0;user-select:all}@media (max-width:640px){input{font-size:16px}}</style></head>
 <body><div class="box"><h1>ACC Studio — Agent Chat & Code</h1>
 <form id="f"><input id="t" type="password" placeholder="${HASH_AUTH ? lpH('접속 비밀번호') : lpH('비밀번호')}" autocomplete="current-password" autofocus>${HASH_AUTH ? '' : `<p id="hint">${tokenHint()}</p>`}<button>${lpH('들어가기')}</button><p id="m" class="err"></p>${HASH_AUTH ? `<button type="button" class="lnk" id="showRec">${lpH('비밀번호를 잊으셨나요? 복구 코드로 재설정')}</button>` : ''}</form>
-${HASH_AUTH ? `<form id="rf" style="display:none"><p style="margin-top:0">${lpH('발급받아 둔 1회용 복구 코드로 새 비밀번호를 바로 설정할 수 있습니다.')}</p><input id="rc" type="text" placeholder="${lpH('복구 코드 (XXXX-XXXX-XXXX-XXXX)')}" autocomplete="off"><input id="np1" type="password" placeholder="${lpH('새 비밀번호 (6자 이상)')}" autocomplete="new-password"><input id="np2" type="password" placeholder="${lpH('새 비밀번호 확인')}" autocomplete="new-password"><button>${lpH('비밀번호 재설정')}</button><button type="button" class="sec" id="backLogin">${lpH('로그인으로 돌아가기')}</button><p id="rm" class="err"></p><p>${lpH('복구 코드도 분실했다면 Synology DSM Container Manager 터미널에서 {0}로 즉시 재설정할 수 있습니다.', '<code>node /app/deploy/vault-cli.js set-password</code>')}</p></form><div id="recDone" style="display:none"><p class="ok">${lpH('✅ 비밀번호가 재설정되었고 로그인되었습니다.')}</p><div class="codebox"><div class="cap">${lpH('새 1회용 비상 복구 코드 (지금 한 번만 표시됩니다)')}</div><code id="newCode"></code><button type="button" class="sec" id="copyCode">${lpH('복구 코드 복사')}</button></div><button type="button" id="goHome">${lpH('대화창으로 들어가기')}</button></div>` : ''}
+${HASH_AUTH ? `<form id="rf" style="display:none"><p style="margin-top:0">${lpH('발급받아 둔 1회용 복구 코드로 새 비밀번호를 바로 설정할 수 있습니다.')}</p><input id="rc" type="text" placeholder="${lpH('복구 코드 (XXXX-XXXX-XXXX-XXXX)')}" autocomplete="off"><input id="np1" type="password" placeholder="${lpH('새 비밀번호 (6자 이상)')}" autocomplete="new-password"><input id="np2" type="password" placeholder="${lpH('새 비밀번호 확인')}" autocomplete="new-password"><button>${lpH('비밀번호 재설정')}</button><button type="button" class="sec" id="backLogin">${lpH('로그인으로 돌아가기')}</button><p id="rm" class="err"></p><p>${lpH('복구 코드도 분실했다면 Synology DSM Container Manager 터미널에서 {0}로 즉시 재설정할 수 있습니다.', '<code>node /app/deploy/vault-cli.js set-password</code>')}</p></form><div id="recDone" style="display:none"><p class="ok">${lpH('✓ 비밀번호가 재설정되었고 로그인되었습니다.')}</p><div class="codebox"><div class="cap">${lpH('새 1회용 비상 복구 코드 (지금 한 번만 표시됩니다)')}</div><code id="newCode"></code><button type="button" class="sec" id="copyCode">${lpH('복구 코드 복사')}</button></div><button type="button" id="goHome">${lpH('대화창으로 들어가기')}</button></div>` : ''}
 </div>
 <script>const f=document.getElementById('f'),rf=document.getElementById('rf'),rd=document.getElementById('recDone');
 f.onsubmit=async e=>{e.preventDefault();const m=document.getElementById('m');m.textContent='';const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({token:document.getElementById('t').value})});if(r.ok)location.href='/';else if(r.status===429)m.textContent=${lpJs('시도가 너무 많습니다. 15분 뒤 다시 시도하거나 복구/재설정하세요.')};else m.textContent=${lpJs('비밀번호가 맞지 않습니다.')}};
@@ -1534,7 +1534,7 @@ function setConvFlags(root, b) {
   saveSessions();
   return { ok: true, root, pinned: !!sessions.pins[root], hidden: !!sessions.hidden[root] };
 }
-// ---------- deleting a conversation (POST /api/delete: the page's 「🗑 대화 삭제」; not offered to the models) ----------
+// ---------- deleting a conversation (POST /api/delete: the page's 「대화 삭제」; not offered to the models) ----------
 // The conversation = its root and every session filed under it (all models of a shared conversation, fresh-session continuations,
 // delegated and branch sessions). Forks are conversations of their own and stay. A tombstone comes first: sessions.deleted[id] = the
 // time of the delete, and every log entry of that session at or before it is left out from then on (rebuild, allSessions); a turn on
@@ -1725,7 +1725,7 @@ async function startJob(job) {
           });
           if (pendingRecovery && pendingRecovery.text) {
             prompt = pendingRecovery.text + '\n\n' + prompt;
-            preStartNote(job, T`🧩 압축 손실 복구 인덱스 주입 · 활성 결정/제약 ${pendingRecovery.decisionsCount}건 · 색인 ${pendingRecovery.indexedCount}건 (${pendingRecovery.reason})`);
+            preStartNote(job, T`압축 손실 복구 인덱스 주입 · 활성 결정/제약 ${pendingRecovery.decisionsCount}건 · 색인 ${pendingRecovery.indexedCount}건 (${pendingRecovery.reason})`);
           }
         }
       } catch {}
@@ -1786,7 +1786,7 @@ async function startJob(job) {
     try {
       const s = await takeSnapshot(job.cwd, { kind: 'turn', jobId: job.id, agent: job.agent, text: String(job.text).slice(0, 120), root: job.root || null, sessionId: job.resumeId || null });
       job.snapshot = s;
-      broadcast('job.note', { jobId: job.id, note: s.skipped ? T('스냅샷 없음: {0}', s.skipped) : T`📸 턴 전 스냅샷 저장 ${s.commit.slice(0, 7)}${s.same ? T(' (직전 스냅샷과 같은 내용)') : ''}` });
+      broadcast('job.note', { jobId: job.id, note: s.skipped ? T('스냅샷 없음: {0}', s.skipped) : T`턴 전 스냅샷 저장 ${s.commit.slice(0, 7)}${s.same ? T(' (직전 스냅샷과 같은 내용)') : ''}` });
     } catch (e) { /* snapshots are best effort */ }
     if (job.stopped) return finishJob(job, { ok: false, error: job.preempted ? T('새 요청으로 전환되어 중단') : T('사용자가 중단') });
   }
@@ -1828,7 +1828,7 @@ async function startJob(job) {
         branch = 'tasks/' + job.studio.task;
         pushBranch = 'turn-' + String(job.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
       }
-      broadcast('job.note', { jobId: job.id, note: T`🌐 NAS 코디네이터 → 원격 PC 워커로 ${NAME[job.agent] || job.agent} 실행 위임 중…` });
+      broadcast('job.note', { jobId: job.id, note: T`NAS 코디네이터 → 원격 PC 워커로 ${NAME[job.agent] || job.agent} 실행 위임 중…` });
       const ct = cluster.enqueueTask({
         kind: 'agent',
         label: 'chat:' + job.agent,
@@ -2015,7 +2015,7 @@ function handleLine(job, line, opts = {}) {
           versions.contextIndex.markCompaction({ projectId: proj, convRoot: convKey, sessionId: job.sessionId || job.resumeId, agent: 'claude', reason: 'claude_' + (o.subtype || 'compact') });
         } catch {}
       }
-      broadcast('job.note', { jobId: job.id, note: T('🗜 Claude 대화 컨텍스트가 압축되었습니다(다음 턴에서 복구 인덱스를 자동 주입합니다)') });
+      broadcast('job.note', { jobId: job.id, note: T('Claude 대화 컨텍스트가 압축되었습니다(다음 턴에서 복구 인덱스를 자동 주입합니다)') });
     }
     else if (o.type === 'assistant' && o.message && Array.isArray(o.message.content)) {
       if (o.message.model && !job.modelSeen) { job.modelSeen = o.message.model; broadcast('job.note', { jobId: job.id, note: T`모델: ${o.message.model}` }); }
@@ -2310,7 +2310,7 @@ function finishJob(job, { ok, error, finalText, usage }) {
     if (recorded.length) {
       job.watchedVersions = recorded;
       if (!job.version) job.version = recorded[0].version;
-      broadcast('job.note', { jobId: job.id, note: T`📌 턴별 변경 기록 · ${recorded.map(r => T`${r.projectName} (${r.changedFiles.length}개 파일)`).join(', ')}` });
+      broadcast('job.note', { jobId: job.id, note: T`턴별 변경 기록 · ${recorded.map(r => T`${r.projectName} (${r.changedFiles.length}개 파일)`).join(', ')}` });
     }
   }
   try { versions?.watchEnd(job); } catch {} // the turn leaves the watch registry (every finish: studio turns and early errors too)
@@ -3257,12 +3257,12 @@ async function workBranch(me, b) {
   if (op === 'fork') {
     if (!me.version) throw Error('이 턴에는 작업 기록이 없어 분기를 만들 수 없다.');
     const r = B.fork(versions, { ...where, record: versions.record(me.version), owner: String(b.agent || ''), title: b.title });
-    broadcast('job.note', { jobId: me.id, note: T`🌿 ${NAME[r.owner]} 분기를 만들었다: ${r.title}` });
+    broadcast('job.note', { jobId: me.id, note: T`${NAME[r.owner]} 분기를 만들었다: ${r.title}` });
     return { ...r, next: 'run으로 담당 모델에게 이 분기 작업을 맡기고, 끝나면 diff로 보고 merge로 이 폴더에 합쳐라.' };
   }
   const t = B.branchOf(versions, where.p, b.branch);
   if (op === 'diff') return B.diff(versions, where.p, t, b.path ? String(b.path) : '');
-  if (op === 'close') { const r = B.close(versions, where.p, t); broadcast('job.note', { jobId: me.id, note: T`🗑 분기를 닫았다: ${t.title}` }); return r; }
+  if (op === 'close') { const r = B.close(versions, where.p, t); broadcast('job.note', { jobId: me.id, note: T`분기를 닫았다: ${t.title}` }); return r; }
   if (op === 'run') return branchRun(me, where, t, b);
   if (op === 'merge') return branchMerge(me, where, t, b);
   throw Error('op는 status·fork·run·diff·merge·close 중 하나다.');
@@ -3289,8 +3289,8 @@ async function branchRun(me, where, t, b) {
   const text = `[분기 작업 · ${by}가 맡김] 아래는 사용자가 아니라 같은 대화의 다른 모델이 맡긴 작업이다. 지금 작업 폴더는 이 프로젝트의 분기 사본('${t.title}')이고 담당은 너다. 이 폴더 안에서만 고치고 원래 프로젝트 폴더는 건드리지 마라. 합치기는 맡긴 모델이 한다. 네가 할 일은 아래 [분기 작업] 한 가지뿐이다.\n${CONTEXT_END}\n[분기 작업] ${instruction}\n\n답은 맡긴 쪽이 바로 쓸 수 있게 결과부터 적어라. 바꾼 파일과, 하지 못했거나 확인하지 못한 것이 있으면 덧붙여라.`;
   const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: target, text, cwd: folder, mode, model: model || lc.model, effort: effort || lc.effort, attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), relayFrom: myRoot || 'agent', relayBy: 'agent', relayKind: 'delegate', relayDepth: depth + 1, kind: 'delegate', delegateFrom: me.id, delegateFromAgent: me.agent, branchOf: t.id };
   if (myRoot) attachToConversation(job, myRoot, false);
-  const done = new Promise(resolve => { job.onDone = j => { broadcast('job.note', { jobId: me.id, note: T`${j.ok ? '✅' : '⚠️'} ${NAME[target]} 분기 작업 ${j.ok ? T('끝남') : T('실패')}: ${String(j.text_out || j.error || '').replace(/\s+/g, ' ').slice(0, 100)}` }); resolve(j); }; });
-  broadcast('job.note', { jobId: me.id, note: T`🌿 ${NAME[target]}에 분기 작업을 맡김(${t.title}): ${instruction.slice(0, 100)}` });
+  const done = new Promise(resolve => { job.onDone = j => { broadcast('job.note', { jobId: me.id, note: T`${j.ok ? '✓' : '⚠'} ${NAME[target]} 분기 작업 ${j.ok ? T('끝남') : T('실패')}: ${String(j.text_out || j.error || '').replace(/\s+/g, ' ').slice(0, 100)}` }); resolve(j); }; });
+  broadcast('job.note', { jobId: me.id, note: T`${NAME[target]}에 분기 작업을 맡김(${t.title}): ${instruction.slice(0, 100)}` });
   enqueue(job);
   if (b.wait === false) return { ok: true, branch: t.id, childJobId: job.id, agent: target, note: '기다리지 않고 돌아왔다. 결과는 delegate_status(child_job_id)로, 분기는 status·diff로 확인하라.' };
   const limit = Math.min(Math.max(Number(b.timeout_sec) || 600, 30), 1500) * 1000;
@@ -3321,7 +3321,7 @@ async function branchMerge(me, where, t, b) {
   const evidence = await gate.check(versions, prep.ours, prep.merged, B.gateSpec(spec));
   if (!evidence.ok) return { ok: false, branch: t.id, error: '검사를 통과하지 못해 합치지 않았다: ' + evidence.error, checks: evidence.steps };
   const r = B.applyMerge(versions, { ...where, prep, evidence, approvedBy, by: me.version || null });
-  broadcast('job.note', { jobId: me.id, note: T`🔀 ${NAME[t.owner]} 분기를 합쳤다(${t.title}) · 파일 ${r.written.length + r.removed.length}개` });
+  broadcast('job.note', { jobId: me.id, note: T`${NAME[t.owner]} 분기를 합쳤다(${t.title}) · 파일 ${r.written.length + r.removed.length}개` });
   return { ok: true, ...r, ...(hits.length ? { protectedFiles: hits.slice(0, 20) } : {}) };
 }
 // Make a job continue the given conversation: resume this model's own session in it (forking one the desktop app owns),
@@ -3364,7 +3364,7 @@ function maybeStartFresh(job) {
   job.freshFrom = job.resumeId; job.root = root;
   if (!job.members) { const m = membersOf(root); const conv = findConversation(root); if (conv) for (const x of conv.members) m.add(x); job.members = m; }
   job.resumeId = null; job.fork = false; job.interim = null; job.crossFrom = null; job.contextPack = pack.text;
-  preStartNote(job, T`🧳 이어가던 세션의 컨텍스트가 약 ${Math.round(last / 1000)}K 토큰이라(기준 ${Math.round(limit / 1000)}K) 새 세션으로 이어갑니다 · 맞춤 묶음 약 ${(pack.tokens / 1000).toFixed(1)}K 토큰`);
+  preStartNote(job, T`이어가던 세션의 컨텍스트가 약 ${Math.round(last / 1000)}K 토큰이라(기준 ${Math.round(limit / 1000)}K) 새 세션으로 이어갑니다 · 맞춤 묶음 약 ${(pack.tokens / 1000).toFixed(1)}K 토큰`);
 }
 // A note about a turn still being set up waits for job.start: a page that meets a job first through a note draws its request card
 // without the model or the request ("사용자 → undefined" with an empty body, seen 2026-12-08).
@@ -3430,7 +3430,7 @@ function maybeAutoReview(job) {
   const text = `--- ${NAME[job.agent]}의 답변 ---\n${answer.slice(0, 8000)}\n--- 끝 ---\n${CONTEXT_END}\n[자동 검토] ${tpl}`;
   const lc = lastChoiceFor(root, reviewer);
   const rj = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: reviewer, text, cwd: job.cwd, mode: cfg.perm === 'safe' ? 'safe' : 'readonly', model: (cfg.models && cfg.models[reviewer]) || lc.model, effort: (cfg.efforts && cfg.efforts[reviewer]) || lc.effort, attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), review: true, kind: 'review', reviewOf: job.id };
-  broadcast('job.note', { jobId: job.id, note: T`🔍 ${NAME[reviewer]}의 자동 검토가 잠시 뒤 시작됩니다` });
+  broadcast('job.note', { jobId: job.id, note: T`${NAME[reviewer]}의 자동 검토가 잠시 뒤 시작됩니다` });
   later(5000, T('자동 검토가 곧 시작됩니다. 끝난 뒤 다시 시작하세요'), () => { try { refresh(); attachToConversation(rj, root, false); enqueue(rj); } catch (e) { /* ignore */ } }, root); // after the hooks have written this answer
 }
 // ---------- teams: several conversations (each with a role) work one task, all at once or as a pipeline; optionally one of them merges the answers ----------
@@ -3554,10 +3554,10 @@ function preemptJob(job) {
     requested = true;
     r.stopped = true; r.preempted = true;
     for (const a of approvalsOf(r.id)) approvalDecide(a.id, false, false, T('새 요청으로 전환되어 중단되었습니다'));
-    broadcast('job.note', { jobId: r.id, note: T('⚡ 새 요청으로 전환하기 위해 이전 작업을 중단합니다') });
+    broadcast('job.note', { jobId: r.id, note: T('새 요청으로 전환하기 위해 이전 작업을 중단합니다') });
     try { if (r.child) r.child.kill(); } catch (e) { /* ignore */ }
   }
-  if (requested) broadcast('job.note', { jobId: job.id, note: T('⚡ 이전 작업을 중단하는 중입니다. 종료되는 대로 바로 시작합니다') });
+  if (requested) broadcast('job.note', { jobId: job.id, note: T('이전 작업을 중단하는 중입니다. 종료되는 대로 바로 시작합니다') });
   return { ok: true, stopped };
 }
 
@@ -3631,11 +3631,11 @@ const messenger = require('./agent-messages.js').createMessenger({
       const ins = m.kind === 'instruction';
       const asker = jobs.get(m.from.jobId) || null, maxDepth = agentLimitsOf().depth;
       if (!conv || (maxDepth && asker && (asker.relayDepth || 0) >= maxDepth)) { // nowhere to start a turn, or the user's chain limit forbids one
-        broadcast('job.note', { jobId: m.from.jobId, note: ins ? T`💬 사용자 지시 #${m.id}을 전달하지 못했다(${reason})` : T`💬 질문 #${m.id}을 전달하지 못했다(${reason})` });
+        broadcast('job.note', { jobId: m.from.jobId, note: ins ? T`사용자 지시 #${m.id}을 전달하지 못했다(${reason})` : T`질문 #${m.id}을 전달하지 못했다(${reason})` });
         return { relayed: false, error: maxDepth && asker && (asker.relayDepth || 0) >= maxDepth ? `${reason}. 사용자가 정한 전달 사슬 ${maxDepth}단계에 닿아 새 턴으로도 보내지 않았다` : reason };
       }
       const j = relayTurn(asker, conv, m.to.agent, m.text, ins, 0);
-      broadcast('job.note', { jobId: m.from.jobId, note: ins ? T`💬 사용자 지시 #${m.id}을 실행 중인 턴에 넣지 못해(${reason}) ${NAME[m.to.agent]}의 새 턴으로 보냈다` : T`💬 질문 #${m.id}을 실행 중인 턴에 넣지 못해(${reason}) ${NAME[m.to.agent]}의 새 턴으로 보냈다` });
+      broadcast('job.note', { jobId: m.from.jobId, note: ins ? T`사용자 지시 #${m.id}을 실행 중인 턴에 넣지 못해(${reason}) ${NAME[m.to.agent]}의 새 턴으로 보냈다` : T`질문 #${m.id}을 실행 중인 턴에 넣지 못해(${reason}) ${NAME[m.to.agent]}의 새 턴으로 보냈다` });
       return { relayed: true, jobId: j.id, queued: j.status === 'queued' };
     }
     if (conv && !(m.meta && m.meta.noted)) noteEntry(conv, m.from.label, messenger.format(m).split('\n')[0]); // a leave_note notice is in the log already
@@ -3645,10 +3645,10 @@ const messenger = require('./agent-messages.js').createMessenger({
     const short = s => String(s || '').replace(/\s+/g, ' ').slice(0, 90);
     const kindName = m.kind === 'question' ? T`질문 #${m.id}` : m.kind === 'instruction' ? T`사용자 지시 #${m.id}` : m.kind === 'answer' ? T`답 #${m.replyTo}` : m.kind === 'result' ? T('위임 결과') : T('알림');
     if (ev === 'delivered') {
-      broadcast('job.note', { jobId: m.to.jobId, note: T`📨 ${kindName} 받음 · ${m.from.label}: ${short(m.text)}` });
-      if (m.kind === 'question' || m.kind === 'instruction') broadcast('job.note', { jobId: m.from.jobId, note: T`📨 ${kindName}을 ${m.to.label}의 실행 중인 턴에 전달했다` });
+      broadcast('job.note', { jobId: m.to.jobId, note: T`${kindName} 받음 · ${m.from.label}: ${short(m.text)}` });
+      if (m.kind === 'question' || m.kind === 'instruction') broadcast('job.note', { jobId: m.from.jobId, note: T`${kindName}을 ${m.to.label}의 실행 중인 턴에 전달했다` });
     } else if (ev === 'answered') broadcast('job.note', { jobId: m.to.jobId, note: T`↩ ${kindName}에 답함: ${short(m.answer)}` });
-    else if (ev === 'expired') broadcast('job.note', { jobId: m.from.jobId, note: `⌛ ${kindName}: ${m.error}` });
+    else if (ev === 'expired') broadcast('job.note', { jobId: m.from.jobId, note: `${kindName}: ${m.error}` });
   },
 });
 const TOOLS_HEAD ='[창 도구] 이 창에는 다른 대화(창)와 상호작용하고 같은 대화의 다른 모델에 하위 작업을 맡기는 agentchat MCP 도구가 연결되어 있다(각 도구 설명 참고). '
@@ -3708,7 +3708,7 @@ function resolveConversation(ref, exclude, mine) {
   const part = list.filter(x => ((x.name || '') + ' ' + (x.title || '') + ' ' + ((x.role && x.role.name) || '') + ' ' + (x.project || '')).toLowerCase().includes(q));
   if (!exact.length && part.length === 1) return { conv: part[0] };
   if (!exact.length && !part.length) return { error: `'${s}'에 맞는 대화가 없다. list_conversations로 이름을 확인하라.` };
-  return { error: `'${s}'에 맞는 대화가 여러 개다: ` + (exact.length ? exact : part).slice(0, 6).map(x => `${x.name} (id ${x.root.slice(0, 8)}${x.role && x.role.name ? ', 역할 ' + x.role.name : ''}, 📁 ${x.project || ''})`).join(' / ') + '. id로 지정하라.' };
+  return { error: `'${s}'에 맞는 대화가 여러 개다: ` + (exact.length ? exact : part).slice(0, 6).map(x => `${x.name} (id ${x.root.slice(0, 8)}${x.role && x.role.name ? ', 역할 ' + x.role.name : ''}, ${x.project || ''})`).join(' / ') + '. id로 지정하라.' };
 }
 function turnsOf(conv, n, before) { const m = new Set(conv.members); return cache.entries.filter(e => m.has(e.session_id) && (!before || String(e.ts) < String(before))).slice(-Math.min(Math.max(Number(n) || 6, 1), 30)).map(e => ({ ts: e.ts, agent: e.agent, role: e.role, text: String(e.summary || '').slice(0, 1500) })); }
 // A note is written straight into the shared log for the target conversation: no model turn, but it shows in the page and rides along as context next time.
@@ -3758,7 +3758,7 @@ function runSchedule(sch, why) {
   job.onDone = j => {
     sch.lastRun = j.finishedAt; sch.lastResult = { ok: j.ok, error: j.error || null, sessionId: j.sessionId || null, at: j.finishedAt, why };
     const root = j.root || j.sessionId;
-    if (root) { if (sch.conv === 'same' && !sch.root) sch.root = root; if (!sessions.names[root]) sessions.names[root] = `⏰ ${sch.name || '예약'}${sch.conv === 'same' ? '' : ' ' + kstDay(j.finishedAt).slice(5)}`; }
+    if (root) { if (sch.conv === 'same' && !sch.root) sch.root = root; if (!sessions.names[root]) sessions.names[root] = `◷ ${sch.name || '예약'}${sch.conv === 'same' ? '' : ' ' + kstDay(j.finishedAt).slice(5)}`; }
     saveSessions(); broadcast('schedule.ran', { id: sch.id, name: sch.name, ok: j.ok, error: j.error || null, root: root || null });
   };
   sch.lastRun = new Date().toISOString(); saveSessions(); // marked now so a long run is not started twice
@@ -3776,7 +3776,7 @@ async function runDigest(sch, why) {
   const groups = new Map(); for (const e of list) { const k = nameOf(e.session_id); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
   let text = '', used = 0, shown = 0;
   for (const [name, es] of groups) {
-    let block = `## ${name} (📁 ${es[0].project || ''})\n`;
+    let block = `## ${name} (${es[0].project || ''})\n`;
     for (const e of es) block += `- ${e.role === 'user' ? '사용자' : NAME[e.agent] || e.agent} ${String(e.ts).slice(11, 16)}Z: ${String(e.summary || '').replace(/\s+/g, ' ').slice(0, 500)}\n`;
     if (used + block.length > 40000) { text += `\n(기록이 많아 ${groups.size - shown}개 대화는 생략)\n`; break; }
     text += block + '\n'; used += block.length; shown++;
@@ -4731,7 +4731,7 @@ const server = http.createServer(async (req, res) => {
     if (registry && !b.sessionId && b.project && typeof b.project === 'string') { try { if (registry.group(b.project)) job.chosenProject = b.project; } catch (e) { /* unknown project: the folder decides */ } } // the project picked for a new conversation (resolveProject)
     enqueue(job);
     const preempt = b.interrupt === true && job.status === 'queued' ? preemptJob(job) : null;
-    if (movedFrom) broadcast('job.note', { jobId: job.id, note: T`📁 이 대화가 처음 쓰던 폴더가 없어져, 마지막으로 쓴 폴더(${cwd})에서 실행합니다` });
+    if (movedFrom) broadcast('job.note', { jobId: job.id, note: T`이 대화가 처음 쓰던 폴더가 없어져, 마지막으로 쓴 폴더(${cwd})에서 실행합니다` });
     return json(res, 200, { jobId: job.id, agent, cwd, model, effort, resumeId: job.resumeId, fork: job.fork, root: job.root || null, cross: !!job.crossFrom, status: job.status, ...(preempt ? { preempt } : {}) });
   }
   if (req.method === 'POST' && url.pathname === '/api/preempt') {
@@ -5021,8 +5021,8 @@ const server = http.createServer(async (req, res) => {
         const text = `${NAME[j.agent]} ${r.ok ? '끝남' : '실패'}${r.error ? ` (${r.error})` : ''}: ${r.answer.slice(0, 6000)}${r.files.length ? `\n파일: ${r.files.join(', ')}` : ''}`;
         messenger.post({ kind: 'result', from: msgParty(j), to: msgParty(me), text, meta: { childJobId: j.id } });
       };
-      const done = new Promise(resolve => { job.onDone = j => { broadcast('job.note', { jobId: me.id, note: T`✅ ${NAME[target]} 위임 ${j.ok ? T('끝남') : T('실패')}: ${String(j.text_out || j.error || '').replace(/\s+/g, ' ').slice(0, 100)}` }); if (!waiting) { try { pushResult(j); } catch (e) { /* delegate_status still has it */ } } resolve(j); }; });
-      broadcast('job.note', { jobId: me.id, note: T`🔁 ${NAME[target]}에 위임: ${instruction.slice(0, 100)}` });
+      const done = new Promise(resolve => { job.onDone = j => { broadcast('job.note', { jobId: me.id, note: T`${j.ok ? '✓' : '⚠'} ${NAME[target]} 위임 ${j.ok ? T('끝남') : T('실패')}: ${String(j.text_out || j.error || '').replace(/\s+/g, ' ').slice(0, 100)}` }); if (!waiting) { try { pushResult(j); } catch (e) { /* delegate_status still has it */ } } resolve(j); }; });
+      broadcast('job.note', { jobId: me.id, note: T`${NAME[target]}에 위임: ${instruction.slice(0, 100)}` });
       enqueue(job);
       if (!waiting) return json(res, 200, { ok: true, childJobId: job.id, agent: target, queued: job.status === 'queued', note: '기다리지 않고 돌아왔다. 결과는 끝나는 대로 이 턴에 [위임 결과]로 들어온다(이 턴이 먼저 끝나면 대화에 알림으로 남는다). delegate_status(child_job_id)로도 볼 수 있다.' });
       const limit = Math.min(Math.max(Number(b.timeout_sec) || 600, 30), 1500) * 1000;

@@ -59,7 +59,6 @@ button.link:hover{color:var(--bright)}
 .menu .mi,.menu button.sm,.menu a.sm{display:flex;align-items:center;gap:9px;width:100%;min-height:30px;padding:4px 8px;border:0;background:transparent;color:var(--text);font-size:13px;line-height:1.35;text-align:left;white-space:normal;text-decoration:none;cursor:pointer}
 .menu .mi:hover,.menu button.sm:hover,.menu a.sm:hover{background:var(--hover);color:var(--bright)}
 .menu .mi.danger,.menu button.sm.danger,.menu .mi.danger:hover,.menu button.sm.danger:hover{color:var(--danger)}
-.menu .mi .ic{flex:none;width:18px;text-align:center}
 .menu .mi .tx{display:flex;flex-direction:column;min-width:0}
 .menu .mi small{color:var(--muted);font-size:11px}
 .menu label.mi.col{flex-direction:column;align-items:stretch;gap:4px;color:var(--muted);font-size:12px;cursor:default}
@@ -261,7 +260,7 @@ button.tb.ultra{height:30px;padding:0 10px;color:var(--muted)}
 button.tb.ultra:hover{color:var(--bright)}
 button.tb.ultra.on{background:var(--claude);border-color:var(--claude);color:var(--on-accent);font-weight:700}
 button.tb.ultra.on:hover{background:var(--claude);filter:brightness(1.08)}
-button.mic{width:34px;height:34px;border:0;background:transparent;color:var(--text);font-size:16px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}
+button.mic{width:34px;height:34px;border:0;background:transparent;color:var(--text);font-size:20px;line-height:1;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}
 button.mic:hover{background:var(--hover)}
 button.mic.on{background:color-mix(in srgb,var(--danger) 18%,transparent);animation:pulse 1.2s infinite}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--danger) 45%,transparent)}50%{box-shadow:0 0 0 6px transparent}}
@@ -272,6 +271,7 @@ button.sm.preempt{border-color:var(--danger);color:var(--danger)}
 button.stop{height:34px;padding:0 12px;border:1px solid var(--danger);background:transparent;color:var(--danger);font-size:13px;white-space:nowrap;flex:none}
 .cfoot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;padding:0 4px;font-size:12px;color:var(--muted)}
 .folder{display:inline-flex;align-items:center;gap:6px;flex:1 1 240px;min-width:150px;max-width:440px}
+.folder .fic{flex:none;font-size:16px;line-height:1;color:var(--muted)}
 #folder{flex:1;min-width:0;height:26px;min-height:26px;padding:2px 8px;font-size:12px;background:transparent}
 .sess{font-size:12px;color:var(--muted);min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sess b{color:var(--text)}

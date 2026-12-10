@@ -82,7 +82,7 @@ function loadDict(root) {
     if (/\{\d+\}/.test(n) && n.replace(/\{\d+\}/g, '').trim().length >= 2) add(pat, n, e);
   }
   const patterns = [...pat.entries()].map(([n, e]) => ({ re: new RegExp('^' + n.split(/\{\d+\}/).map(escRe).join('.+?') + '$'), fixed: n.replace(/\{\d+\}/g, '').length, e }));
-  // a label with a note after it ('… 붙이기 (대화당 Haiku 호출 1번)', '🌐 화면 언어 · Language') also stands for the
+  // a label with a note after it ('… 붙이기 (대화당 Haiku 호출 1번)', '화면 언어 · Language') also stands for the
   // bare label: its English with the same kind of tail removed is one more candidate
   const tailed = [...norm.entries()].filter(([n]) => / (\(|·)/.test(n));
   const tailCands = n => {

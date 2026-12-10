@@ -10,7 +10,7 @@
 //     under the same keys as the single pickers and goes out with the request.
 //   - every picker and button of the row (울트라코드 included) is wholly in sight without scrolling sideways, for every pick, in Korean
 //     and in English: the 여러 모델 buttons share the row from their content up (「■ model · effort ▾」, the company in title and
-//     aria-label), so at 1366 and 1000 px the three model names are whole, and 울트라코드 keeps only ⚡ when the row is tight.
+//     aria-label), so at 1366 and 1000 px the three model names are whole, and 울트라코드 keeps only ↯ when the row is tight.
 // Usage: node tests/page/composer-bar-test.cjs [path to a live-view.js]
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
 const { execFile } = require('node:child_process'), { promisify } = require('node:util');
@@ -103,7 +103,7 @@ try{
    check('every button of the row in sight without scrolling for '+name+(on?' (울트라코드 on)':''),els.length>=2&&els.every(e=>inView(e)&&e.getBoundingClientRect().right<=innerWidth+1)&&!c.classList.contains('over')&&c.scrollWidth<=c.clientWidth+1,{crow:[Math.round(crowBox().left),Math.round(crowBox().right)],els:els.map(box)})}
  ultraSet(false);
  setAgent('claude');await tick();
- check('울트라코드 is named in its aria-label, and keeps only ⚡ exactly when the row is tight',ub.getAttribute('aria-label')===T('울트라코드')&&($('#crow').classList.contains('tight')?!shown(ub.querySelector('.ul'))&&ub.getBoundingClientRect().width<60:shown(ub.querySelector('.ul'))),{tight:$('#crow').classList.contains('tight'),w:ub.getBoundingClientRect().width});
+ check('울트라코드 is named in its aria-label, and keeps only ↯ exactly when the row is tight',ub.getAttribute('aria-label')===T('울트라코드')&&($('#crow').classList.contains('tight')?!shown(ub.querySelector('.ul'))&&ub.getBoundingClientRect().width<60:shown(ub.querySelector('.ul'))),{tight:$('#crow').classList.contains('tight'),w:ub.getBoundingClientRect().width});
  setAgent('claude');await tick();
  const eff=$('#effort').getBoundingClientRect(),u=ub.getBoundingClientRect();
  check('울트라코드 sits right beside the effort picker',inView(ub)&&u.left>=eff.right&&u.left-eff.right<16&&Math.abs((u.top+u.height/2)-(eff.top+eff.height/2))<3,{eff:eff.right,ultra:u.left});

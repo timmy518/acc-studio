@@ -66,7 +66,7 @@
     if (st.registered) return;
     st.registered = true;
     SidePane.register({
-      type: 'browser', icon: '🌐',
+      type: 'browser', icon: '◎',
       key: a => a.id, oneTab: true,
       title: a => a.title || T('새 탭'),
       localOnly: !remoteOk(),
@@ -186,7 +186,7 @@
     d.notes.textContent = '';
     if (s.wait) {
       const n = el('div', 'sb-note wait');
-      n.append(el('span', 'tx', T('🤖 모델이 기다립니다: {0}', s.wait.message)));
+      n.append(el('span', 'tx', T('모델이 기다립니다: {0}', s.wait.message)));
       if (control()) { const b = button('sm sb-go', T('계속'), T('다 했으면 눌러서 모델에게 알립니다')); b.onclick = async () => { b.disabled = true; const r = await post('continue', { tab: d.sid }); if (r.ok === false) { b.disabled = false; say(r.error, 'err'); } }; n.append(b); }
       d.notes.append(n);
     }

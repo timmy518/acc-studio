@@ -3,7 +3,7 @@
 //
 // "This PC" (local) means this PC's own browser window and the helpers the server starts (approval-mcp, agentchat-mcp, hooks).
 // Local requests skip the password and may use the PC-only actions (settings, 「항상 허용」, restart, backup admin, the
-// password shown in 「🔑 접속」). A request counts as local only when all of these hold:
+// password shown in 「접속」). A request counts as local only when all of these hold:
 //   1. it reached the main port. Everything that arrives on the tunnel port (--tunnel-port) is another device, whatever it
 //      carries, so a tunnel on this PC pointed at that port can never hand a visitor this PC's rights;
 //   2. the connection comes from this PC's loopback address (127.x.x.x or ::1);

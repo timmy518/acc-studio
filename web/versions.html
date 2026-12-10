@@ -145,7 +145,7 @@ function reqText(s){
   s=String(s||'');const at=s.lastIndexOf(HANDOFF_END);if(at<0)return s;
   const head=s.slice(0,at),body=s.slice(at+HANDOFF_END.length).replace(/^\s+/,'');
   const d=/^\s*\[위임 작업 · '[^\n]*'의 (\S+)가 맡김\]/.exec(head)||/^\s*\[위임 작업 · ([^\]\n]+?)가 맡김\]/.exec(head);
-  if(d){const task=((/^\[위임\] ([\s\S]*?)(?:\n\n|$)/.exec(body)||[])[1]||body.split('\n\n')[0]).trim();return T('🔁 {0}가 맡긴 일 · {1}', d[1], task)}
+  if(d){const task=((/^\[위임\] ([\s\S]*?)(?:\n\n|$)/.exec(body)||[])[1]||body.split('\n\n')[0]).trim();return T('{0}가 맡긴 일 · {1}', d[1], task)}
   return body;
 }
 function node(tag,text,parent,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;if(parent)parent.append(el);return el;}
@@ -425,8 +425,8 @@ async function show(id){
   node('span',r.folder.split(/[\\/]/).filter(Boolean).pop()||r.folder,folder,'bn');
   node('span',r.folder,folder,'bs').title=r.folder;
   const convRef=f?.session||i.root||'';
-  if(convRef){const cl=node('a',T('💬 이 대화 통합 기록'),banner,'sm');cl.href='/versions#c='+encodeURIComponent(convRef);syncBackLink(convRef);
-    api('/api/deleted?session='+encodeURIComponent(convRef)).then(d=>{if(!d||!d.deleted||!cl.isConnected)return;const s=node('span',T('💬 (삭제된 대화)'),null,'bs');s.title=T('이 작업을 한 대화는 삭제되었습니다');cl.replaceWith(s);syncBackLink('')}).catch(()=>{});}
+  if(convRef){const cl=node('a',T('이 대화 통합 기록'),banner,'sm');cl.href='/versions#c='+encodeURIComponent(convRef);syncBackLink(convRef);
+    api('/api/deleted?session='+encodeURIComponent(convRef)).then(d=>{if(!d||!d.deleted||!cl.isConnected)return;const s=node('span',T('(삭제된 대화)'),null,'bs');s.title=T('이 작업을 한 대화는 삭제되었습니다');cl.replaceWith(s);syncBackLink('')}).catch(()=>{});}
   if(i.registered===false){
     const rb=button(T('＋ 이 폴더 프로젝트 등록 (로컬 전용)'),banner,async()=>{
       if(!confirmRegister(r.folder))return;
@@ -597,7 +597,7 @@ function conversationHistory(){
     return raw.filter(v=>v.version&&(v.changedFiles===null||v.changedFiles?.length||!v.completeDiff));
   }
   function mountInlineDiff(v,card){
-    const label=T('📄 변경 Diff · {0}', (v.projectName||v.project||T('프로젝트')))+(v.changedFiles?.length?T(' ({0}개 파일)', v.changedFiles.length):'')+(v.captureMode==='touched'?T(' · 수정 파일 기준'):'');
+    const label=T('변경 Diff · {0}', (v.projectName||v.project||T('프로젝트')))+(v.changedFiles?.length?T(' ({0}개 파일)', v.changedFiles.length):'')+(v.captureMode==='touched'?T(' · 수정 파일 기준'):'');
     const box=section(label,card);
     const host=node('div',null,box,'inline-diff-host');
     box.addEventListener('toggle',async()=>{

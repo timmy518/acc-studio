@@ -123,9 +123,9 @@ function writeDemoFiles(st, project) {
   fs.writeFileSync(path.join(st, 'scenarios.json'), JSON.stringify({ lang: LANG, fallback: W.fallbacks, list: W.scenarios(project) }, null, 1));
   const now = Date.now(), iso = ms => new Date(now + ms).toISOString(), at = new Date(now).toISOString();
   // 4: the live shots keep four Claude turns waiting at once. codexAllow: one 「항상 허용」 entry for the Codex approvals panel
-  // (the demo's fake Codex runs in exec mode and cannot ask for one through a card). lang: the window's language (⚙ 🌐).
+  // (the demo's fake Codex runs in exec mode and cannot ask for one through a card). lang: the window's language (⚙ → 화면 언어).
   // schedules: a weekday 09:00 prompt and the 22:00 digest, written here with lastRun = now instead of through /api/schedule. A schedule
-  // saved through the API counts as missed when its time passed less than 6 hours ago and runs at once (a 「⏰ …」 conversation would
+  // saved through the API counts as missed when its time passed less than 6 hours ago and runs at once (a 「◷ …」 conversation would
   // appear in some runs and not in others, and the digest would call the fake Claude); with lastRun now, nothing is due during the run.
   const S = W.D.schedule;
   const schedules = [
@@ -424,7 +424,7 @@ async function runPrep(page, steps) {
     // the side pane's browser (src/server/browser-pane.js): open the demo site in a new server tab, or close every tab
     else if (s.browserOpen != null) {
       await startSite();
-      const conv = await page.evaluate('(window.state && state.sel && state.sel.root) || ""'); // a tab of the conversation on screen
+      const conv = await page.evaluate('(typeof state !== "undefined" && state.sel && state.sel.root) || ""'); // a tab of the conversation on screen (chat.html's `const state` is not a property of window)
       const r = await post('/api/browser/open', { url: `http://localhost:${SITE_PORT}${s.browserOpen || '/'}`, conv });
       BROWSER_TAB = (r.tab && r.tab.id) || '';
       if (!BROWSER_TAB || r.ok === false) log('  ! prep browserOpen:', JSON.stringify(r).slice(0, 300));
@@ -469,7 +469,7 @@ async function openPaneTab(page, s) {
   }
   const r = await page.evaluate(`(() => {
     if (!window.SidePane) return 'no SidePane on this page';
-    const st = window.state || {}, sel = st.sel || {}, sub = v => v === '@conv' ? (sel.root || '') : v === '@cwd' ? (sel.cwd || '') : v;
+    const st = (typeof state !== 'undefined' && state) || {}, sel = st.sel || {}, sub = v => v === '@conv' ? (sel.root || '') : v === '@cwd' ? (sel.cwd || '') : v;
     const a = {}; for (const [k, v] of Object.entries(${JSON.stringify(args)})) a[k] = sub(v);
     try { const t = SidePane.open(${JSON.stringify(s.pane)}, a, { focus: true, show: true }); return t ? 'ok' : 'no tab'; } catch (e) { return String(e && e.message || e); }
   })()`);

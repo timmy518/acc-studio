@@ -10,12 +10,12 @@
    a browser tab) has one tab in all, in the conversation it belongs to. A tab of a conversation not on screen that asks for attention
    with open (a terminal or the browser waiting for the user) leaves the screen alone: the tab is marked, a toast names its
    conversation, SidePane.waiting(root) turns true (event sidepane:waiting; chat.html marks that row of the conversation list with
-   「⌨ 입력 대기」) and picking that conversation opens the pane on the tab.
+   「❯ 입력 대기」) and picking that conversation opens the pane on the tab.
    Tab kinds are registered; this file brings the 「파일」 kind. Another file can add a kind without changing this one:
 
      SidePane.register({
        type: 'terminal',                 // the kind's id (one word)
-       icon: '⌨',                        // shown before the tab's title
+       icon: '❯',                        // shown before the tab's title
        title: args => 'Terminal',        // the tab's first title (tab.setTitle changes it later)
        key: args => args.id,             // tabs with the same key are one tab: open() again focuses it (default: JSON of args)
        localOnly: true,                  // the tab starts marked 「이 PC에서만 조작」 (tab.setLocalOnly changes it)
@@ -439,7 +439,7 @@
     if (!none) return;
     const conv = currentConv(), stamp = ++paintEmpty.n;
     empty.textContent = '';
-    empty.append(el('div', 'hint', T('답 안의 파일 링크나 「📝 바뀐 파일」을 누르면 여기에 탭으로 열립니다. 탭은 다른 패널을 열었다 돌아와도 남아 있습니다.')));
+    empty.append(el('div', 'hint', T('답 안의 파일 링크나 「바뀐 파일」을 누르면 여기에 탭으로 열립니다. 탭은 다른 패널을 열었다 돌아와도 남아 있습니다.')));
     empty.append(el('h3', null, T('이 대화에서 다룬 파일')));
     const list = el('div', 'sp-flist');
     empty.append(list);
@@ -746,7 +746,7 @@
   }
 
   register({
-    type: 'file', icon: '📄',
+    type: 'file', icon: '❐',
     key: a => pathKey(joinPath(a.cwd || '', a.path)),
     title: a => baseName(a.path),
     mount: fileTab,

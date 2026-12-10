@@ -2,7 +2,7 @@
 // How a turn ended, the same word in the job.done event, the turn's step record and the window's cards (field `end`):
 //   ok         it finished
 //   stopped    the user (or a debate, team or another conversation's request) stopped it while it ran
-//   preempted  a new request took its place (⚡ 바로 실행, or a send with interrupt)
+//   preempted  a new request took its place (바로 실행, or a send with interrupt)
 //   cancelled  it was stopped while it still waited in the queue
 //   timeout    it ran past the per-turn time limit
 //   error      anything else that went wrong

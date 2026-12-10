@@ -111,7 +111,7 @@ try{
  item.click();
  await until(()=>host()&&host().querySelector('.sb-url'),'browser tab');
  const h=host(),url=h.querySelector('.sb-url'),screen=h.querySelector('.sb-screen'),img=h.querySelector('.sb-img');
- check('it is a tab of the pane with an address bar and buttons',activeTab().textContent.includes('🌐')&&h.querySelectorAll('.sb-bar button').length===3&&url.placeholder===(ko?'주소를 넣고 Enter':'Type an address and press Enter'),url.placeholder);
+ check('it is a tab of the pane with an address bar and buttons',activeTab().textContent.includes('◎')&&h.querySelectorAll('.sb-bar button').length===3&&url.placeholder===(ko?'주소를 넣고 Enter':'Type an address and press Enter'),url.placeholder);
  check('the empty tab says what to do',shownEl(h.querySelector('.sb-hint'))&&h.querySelector('.sb-hint').textContent.length>10);
  if(MODE==='ro'){
    check('another device: 보기 전용 is shown and the address cannot be changed',shownEl(h.querySelector('.sp-bar'))&&/보기 전용|View only/.test(h.querySelector('.sp-bar').textContent)&&url.readOnly&&activeTab().querySelector('.sp-lo')&&!activeTab().querySelector('.sp-lo').hidden,h.querySelector('.sp-bar').textContent);
