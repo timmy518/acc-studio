@@ -146,15 +146,10 @@ Sets the order in which you and the model that did the work are written in a com
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
 |---|---|---|---|---|---|---|
 | Notify with a sound and a notification when a turn finishes | Plays a sound when a turn finishes or fails, and shows a system notification if the tab is hidden | Off | On, off | Right away | This browser | No |
-| Theme | Screen colours | Follow system setting | Follow system setting, Light, Dark | Right away | This browser | No |
 
 - The first time you turn notifications on, the browser asks for notification permission. If you deny it, only the sound plays.
-- The theme is shared by the chat window and the work history (/versions), backup (/backup) and cluster (/cluster) screens. The **Theme** selector in the top bar of the other screens changes the same value.
-
-<p align="center">
-  <img src="../images/en/light/chat-mobile.png" alt="Chat window at phone width (light)" width="45%">
-  <img src="../images/en/dark/chat-mobile.png" alt="Chat window at phone width (dark)" width="45%">
-</p>
+- The notification title is the model name followed by **Done**, **Stopped** or **Failed**, depending on how the turn ended.
+- Screen colours cannot be chosen. Every screen uses one theme (chapter 12).
 
 ## 2. Composer: what you choose for each send
 
@@ -434,7 +429,6 @@ Open it with **Tools ▾** → **Automatic backup · secret vault**. This screen
 - The NAS login account and password are saved, but no part of the backup code that connects to the shared folder directly with these values was found. Connect the shared folder in the operating system first.
 - If you start the server with the environment variable `NAS_BACKUP_DIR`, the environment variables decide the extra location and encryption. Once you save on this screen, the screen settings win from then on ([settings-env.md](settings-env.md#5-5-automatic-backup)).
 - **Turn off auto backup** turns off both locations. **Back up and verify now** is an action, not a setting.
-- **Theme** in the top bar is the same value as the theme in section 1-6.
 
 ## 8. Cluster screen (/cluster)
 
@@ -462,7 +456,6 @@ The values below live only in the browser's localStorage (sessionStorage for att
 
 | Stored name | What | Where it changes | Initial value |
 |---|---|---|---|
-| `agentchat.theme` | Theme | ⚙ **Theme**, **Theme** on each screen | System setting |
 | `agentchat.notify` | Turn-finished notification | ⚙ **Notify with a sound and a notification when a turn finishes** | Off |
 | `agentchat.model.claude`, `agentchat.model.codex`, `agentchat.model.antigravity` | The model last chosen in the composer (per model) | Composer **Model** | Default |
 | `agentchat.effort.claude`, `agentchat.effort.codex` | The effort last chosen in the composer | Composer **Effort** | Default |
@@ -547,11 +540,17 @@ These are all 37 keys in `src/server/agent-settings.js`. A model cannot change a
 | `conversation.review.codex.effort` | Review settings · Codex effort | | From the next answer |
 | `conversation.review.antigravity.model` | Review settings · Antigravity model (effort included) | | From the next answer |
 
-Areas the tool declares "out of scope": schedules and digests, teams, starting debates, project registration and assignment, automatic backup and the secret vault, the Codex **Always allow** list, and values saved in each browser (theme, turn-finished notification, the model chosen in the composer).
+Areas the tool declares "out of scope": schedules and digests, teams, starting debates, project registration and assignment, automatic backup and the secret vault, the Codex **Always allow** list, and values saved in each browser (turn-finished notification, the model chosen in the composer).
 
 ## 12. Fixed values you cannot change
 
 Of the values hard-coded as constants that cannot be changed on screen or through environment variables, these are the ones worth knowing. Limits you can change through environment variables (snapshot size, turn time limit and so on) are in [settings-env.md](settings-env.md).
+
+**Screens**
+
+| What | Value | Meaning |
+|---|---|---|
+| Screen colours and font | One theme: dark neutral background, a green accent (`--accent`), a monospace font, square corners | The chat window, work history, backup, cluster and sign-in screens all use the `:root` variables in `web/chat-ui.css`. They do not follow a light theme set in the browser or the operating system |
 
 **Conversations and switching models**
 
@@ -634,7 +633,7 @@ These are differences confirmed in the code.
 - `src/server/agent-settings.js` — agent settings key list, allowed values, approval marks
 - `src/server/live-view.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvName`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, delegation handling, sign-in constants, fixed constants
 - `web/chat.html` — ⚙ Settings panel, composer, conversation menu, each panel, localStorage keys
-- `web/chat-ui.js` — theme
+- `web/chat-ui.css` — the colour and font variables every screen shares (`:root`)
 - `web/code-diff.js` — code diff view
 - `web/backup.html` — backup screen
 - `web/cluster.html`, `web/cluster-ui.js` — cluster screen, project registration

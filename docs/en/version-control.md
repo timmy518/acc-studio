@@ -147,7 +147,7 @@ Open it from any of these. They all go to the same screen.
 
 ### 3.2 Screen layout
 
-- **Header**: on the left, **☰** (opens the list on narrow screens) and the title **Work history**; on the right, **Theme**, **Refresh** and **← Window**. **← Window** returns to the conversation you were viewing.
+- **Header**: on the left, **☰** (opens the list on narrow screens) and the title **Work history**; on the right, **Refresh** and **← Window**. **← Window** returns to the conversation you were viewing.
 - **Left list**: at the top, two view buttons, **Combined record per conversation** and **Timeline per project**; below them a search box, a model picker (**All models**), a project picker (**All projects**), and the list.
 - **Right body**: the contents of the selected conversation or version.
 - At widths of 900px or less the left list folds away and opens with **☰**. At any width, `Ctrl+K` jumps to the search box.

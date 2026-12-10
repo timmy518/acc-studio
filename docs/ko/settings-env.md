@@ -39,7 +39,7 @@
 | `npm run test:all` | `scripts/run-all-tests.js` | 모든 시험을 하나씩 차례로 돌립니다(약 7분). 인수로 일부만 고릅니다(예: `npm run test:all -- window`, 목록은 `-- --list`) |
 | `npm run docs:check` | `scripts/docs/check.js` | 한국어판·영어판 문서의 짝, 구조, 링크, 그림을 검사합니다 |
 | `npm run docs:stamp` | `scripts/docs/check.js --stamp` | 문서 짝마다 두 파일의 해시를 `docs/i18n-sync.json`에 기록합니다 |
-| `npm run docs:embed` | `scripts/docs/embed.js` | 문서의 그림 줄을 그림 블록(다크 한 장, 테마 그림은 라이트·다크 한 쌍)으로 바꿉니다 |
+| `npm run docs:embed` | `scripts/docs/embed.js` | 문서의 그림 줄을 그림 블록으로 바꿉니다 |
 | (스크립트 없음) `node bin/ops-health.js` | `src/studio/ops/studio-ops-health.js` | 작업 기록 저장소의 쓰이지 않는 객체 정리(4-2절) |
 | (스크립트 없음) `node bin/gateway.js <spec.json>` | `src/studio/ops/studio-gateway.js` | 에이전트 작업공간용 외부 작업자 게이트웨이. `lab-data`만 대상으로 하며, spec 파일의 `port`(기본 47863)와 `host`(기본 127.0.0.1)로 엽니다. 시험용입니다 |
 | (스크립트 없음) `node deploy/start-nas.js` | NAS Docker 이미지의 시작 명령 | NAS 코디네이터 실행(3장, [cluster.md](cluster.md)) |

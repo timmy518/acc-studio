@@ -374,7 +374,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | 하루 요약 | `<기록 폴더>/digests/<날짜>.md` | 서버 |
 | 도움 실행 작업 폴더 | `<기록 폴더>/helper/` | 서버 |
 | 접속 비밀번호(토큰 모드) | `<프로그램 폴더>/access/password.txt` (`LIVE_VIEW_TOKEN_DIR`) | 서버, 사용자 |
-| 브라우저 저장값 | localStorage: `agentchat.theme`, `agentchat.model.<모델>`, `agentchat.effort.<모델>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`. sessionStorage: `agentchat.keep`, 초안 첨부 | 화면 |
+| 브라우저 저장값 | localStorage: `agentchat.model.<모델>`, `agentchat.effort.<모델>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`. sessionStorage: `agentchat.keep`, 초안 첨부 | 화면 |
 
 각 CLI 자신의 파일(서버는 읽기만 합니다):
 

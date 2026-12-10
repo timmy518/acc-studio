@@ -158,7 +158,7 @@ These are not covered by the `settings` tool. The tool's `list` also reports the
 - Project registration and assignment (Tools ▾ → 🗂 Projects)
 - Automatic backup and the secret vault (Tools ▾ → Automatic backup · secret vault)
 - The Codex **Always allow** list (Tools ▾ → 🛡 Codex approvals)
-- Values saved per browser: the finish notification and theme under ⚙ **This device**, and the model, effort and permission chosen in the composer
+- Values saved per browser: the finish notification under ⚙ **This device**, and the model, effort and permission chosen in the composer
 - Anything else not in the key list: the access password and login management (Tools ▾ → 🔑 Access), reverting snapshots, deleting a conversation (**⋮** → **🗑 Delete conversation**), actions such as fork and forward, and settings made only through environment variables and launch arguments ([Environment variables, launch arguments and settings files](settings-env.md))
 
 All settings and where to change them are in the [full list of settings](settings.md).
