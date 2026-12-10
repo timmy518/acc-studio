@@ -376,7 +376,7 @@ The system prompt and tool definitions that the CLI adds on its own are not here
 
 Some things can be seen in the chat window without going to `/versions`.
 
-- **📝 Changed files: <file name>, …** under an answer card: clicking a file name opens a tab for that file in the side pane on the right of the chat window, showing what that turn changed (**Change**). Switching to **Raw** shows the whole current file with line numbers, and **Open large in the work record ↗** goes to that turn's version details. File links in an answer open in the same side pane.
+- **📝 Changed files: <file name>, …** under an answer card: clicking a file name opens a tab for that file in the side pane on the right of the chat window, showing what that turn changed (**Change**). Switching to **Raw** shows the whole current file with line numbers, and **Open large in the work record ↗** goes to that turn's version details. File links in an answer open in the same side pane. The side pane's screens and what it can open are in [Side pane](side-pane.md#a-turns-change).
 - An answer card's **⋯** → **Changed files**: shows the file changes recorded within 2 minutes before and after that turn. If there are none: **No file changes were recorded for this turn (only turns sent from this window are recorded).**
 - The list of work steps above the answer is explained in [features.md](features.md).
 
