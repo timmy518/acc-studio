@@ -85,6 +85,8 @@ try{
  check('the tools menu has one entry for it and no new button is in sight',!!document.querySelector('#toolsBtn + .menu #sidePaneBtn')&&!document.querySelector('header > #sidePaneBtn'));
  const web=[...document.querySelectorAll('#list .card .body a')].find(a=>a.textContent==='웹 문서'||a.textContent==='web');
  check('a web address stays a link that opens a new window',web&&web.target==='_blank'&&/^https:/.test(web.href));
+ const pr=x=>JSON.stringify(SidePane.parseRef(x));
+ check('a bare file name with a line is a file, not a scheme (app.js:3, notes.md:2-4); other schemes are not files',pr('app.js:3')==='{"path":"app.js","line":3,"end":0}'&&pr('notes.md:2-4')==='{"path":"notes.md","line":2,"end":4}'&&pr('vscode:extension/x')==='null'&&pr('mailto:a')==='null',[pr('app.js:3'),pr('notes.md:2-4'),pr('vscode:extension/x')]);
  // a file link with a line number
  link('app.js').click();
  await until(()=>host()&&host().querySelector('.sp-src'),'app.js text');
@@ -93,6 +95,8 @@ try{
  check('the request names the file, the card\\'s conversation and its folder',req.path==='src/app.js'&&req.conv==='pane-chat'&&req.cwd==='C:/work',req);
  check('it goes to line 3 and marks it',hl().length===1&&hl()[0].querySelector('.sp-n').textContent==='3',hl().map(x=>x.textContent));
  check('the text has line numbers',host().querySelectorAll('.sp-l').length===40&&host().querySelector('.sp-l .sp-n').textContent==='1',host().querySelectorAll('.sp-l').length);
+ const cl=n=>Math.round(host().querySelectorAll('.sp-l')[n-1].querySelector('.sp-c').getBoundingClientRect().left);
+ check('the gutter fits the longest number: lines 9 and 10 start at the same place',cl(9)===cl(10)&&cl(1)===cl(40),[cl(1),cl(9),cl(10),cl(40)]);
  const H=c=>host().querySelectorAll('.sp-src .t-'+c).length;
  check('comments, strings, numbers and keywords are told apart',H('c')>=3&&H('s')>=3&&H('n')>=3&&H('k')>=5,{c:H('c'),s:H('s'),n:H('n'),k:H('k')});
  const cs=getComputedStyle(host().querySelector('.sp-src .t-c')).color,ks=getComputedStyle(host().querySelector('.sp-src .t-k')).fontWeight;

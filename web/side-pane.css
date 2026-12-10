@@ -63,7 +63,7 @@ body.sp-drag iframe{pointer-events:none}
 .sp-src.wrap{width:auto}
 .sp-blk{content-visibility:auto}
 .sp-l{display:flex}
-.sp-n{flex:none;position:sticky;left:0;min-width:var(--sp-gw,4ch);padding:0 8px 0 6px;text-align:right;color:var(--muted);background:var(--panel);border-right:1px solid var(--line);user-select:none}
+.sp-n{flex:none;box-sizing:content-box;position:sticky;left:0;min-width:var(--sp-gw,4ch);padding:0 8px 0 6px; /* content-box: the gutter fits the longest number, so lines 9 and 10 start at the same place */text-align:right;color:var(--muted);background:var(--panel);border-right:1px solid var(--line);user-select:none}
 .sp-c{flex:1 1 auto;padding:0 12px 0 10px;white-space:pre;tab-size:4}
 .sp-src.wrap .sp-c{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
 .sp-l.hl .sp-c,.sp-l.hl .sp-n{background:var(--sel)}

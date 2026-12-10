@@ -66,7 +66,7 @@
     let s = String(raw || '').trim();
     if (!s || /^(https?|mailto|data|javascript|vbscript|ftp|vscode|about|blob):/i.test(s)) return null;
     if (/^file:/i.test(s)) { s = s.replace(/^file:\/\/(localhost)?/i, ''); if (/^\/[a-zA-Z]:/.test(s)) s = s.slice(1); }
-    else if (/^[a-zA-Z][\w+.-]+:/.test(s) && !/^[a-zA-Z]:[\\/]/.test(s)) return null;
+    else if (/^[a-zA-Z][\w+.-]+:(?!\d+(?::\d+)?(?:-\d+)?$)/.test(s) && !/^[a-zA-Z]:[\\/]/.test(s)) return null; /* app.js:3 is a file and a line, not a scheme */
     try { s = decodeURIComponent(s); } catch { /* keep it as written */ }
     let line = 0, end = 0, m;
     if ((m = /#L(\d+)(?:C\d+)?(?:-L?(\d+)(?:C\d+)?)?$/i.exec(s))) { line = +m[1]; end = +(m[2] || 0); s = s.slice(0, m.index); }
