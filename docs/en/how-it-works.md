@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-10 · v1.4.1
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -229,7 +229,7 @@ The server reads the lines the CLI emits one at a time and interprets them (`han
 | `ctx.usage` | A running turn's context size changed (at most once every 1.5 seconds per turn), or a Claude model's window was read. The page calls `/api/context-usage` again |
 | `term.open` / `term.update` / `term.close` | A side pane terminal appeared (a user's shell, a model's `terminal` command, the output of a Codex command), its state, size or input request changed, it left the list |
 | `term.out` | A piece of terminal output (`seq` is the number of characters written so far). Batched, at most once every 30 ms per terminal |
-| `term.ask` | A model asked for input with `ask_user`. The page opens the side pane with that tab in front |
+| `term.ask` | A model asked for input with `ask_user`. The page opens the side pane with that tab in front (while another conversation is on screen, that conversation's row in the list gets **⌨ Input needed**) |
 | `browser.tabs` / `browser.state` | The side pane browser's tab list changed; one tab's address, title, loading state, page question or notice changed |
 | `browser.attention` | A model opened a page (`open`) or is waiting for the user (`wait`) |
 

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-10 · v1.4.1
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -276,12 +276,12 @@ Runs commands in a terminal of the window's [side pane](side-pane.md#terminal-ta
 | `timeout_sec` | How long to wait. `run` 10 seconds by default (up to 120), `wait` 60 (up to 600), `ask_user` 300 (up to 1,500) | per op |
 
 What each op does:
-- `run`: starts a new terminal in the side pane and runs the command. The turn card keeps **⌨ Ran in a terminal: <command>**, and a window showing that conversation gets a ⌨ tab. It waits `timeout_sec`; if the command has ended it returns the output and exit code, otherwise the output so far with `status: "running"` and a note to `wait`, or to `ask_user` when the user must type.
+- `run`: starts a new terminal in the side pane and runs the command. The turn card keeps **⌨ Ran in a terminal: <command>**, and that conversation gets a ⌨ side pane tab (shown in a window showing that conversation). It waits `timeout_sec`; if the command has ended it returns the output and exit code, otherwise the output so far with `status: "running"` and a note to `wait`, or to `ask_user` when the user must type.
 - `read`: returns the output the model has not read yet.
 - `wait`: waits until the command ends or `timeout_sec` passes, then returns the new output.
 - `write`: types text into a running terminal and returns the output 1.5 seconds later (for example `y\n` to a confirmation).
 - `kill`: ends the program in that terminal.
-- `ask_user`: opens the side pane with that tab in front, showing **⌨ Input needed** and the `message`. It returns when the command ends after the user typed, when the user presses **Input done**, or when the output has been quiet for 4 seconds after an Enter (`user` says which). When time runs out it returns `waiting: true`; the note stays on screen, so call `ask_user` again or check with `read`.
+- `ask_user`: opens the side pane with that tab in front, showing **⌨ Input needed** and the `message`. A window showing another conversation leaves its pane alone and puts **⌨ Input needed** on that conversation's row in the list. It returns when the command ends after the user typed, when the user presses **Input done**, or when the output has been quiet for 4 seconds after an Enter (`user` says which). When time runs out it returns `waiting: true`; the note stays on screen, so call `ask_user` again or check with `read`.
 - `list`: this conversation's terminals (id, who opened it, title, state, exit code, folder).
 
 What comes back (`run`, `read`, `wait`, `write`, `kill`, `ask_user`): `id`, `status` (`running` or `exited`), once ended `exit_code` (and `error`), `output` (the text with colour and cursor control sequences removed, the last 12,000 characters of what was not read yet, with `output_cut` when cut), `title` and `cwd`. A model handles only its own conversation's terminals (shells the user opened in that conversation included, Codex's command outputs not).
@@ -310,10 +310,10 @@ Uses the browser of the window's [side pane](side-pane.md#browser-tabs) (this PC
 | `message` | `wait_user`: the note shown to the user (up to 300 characters) | "When you are done in this tab, press Continue." |
 
 What each op does:
-- `open`: opens the address in a new tab (or in `tab`) and shows a toast **The model opened a page in the side pane: <host>**. It waits for the page to load (up to 15 seconds) and returns `tab`, `url` and `title` (`load_error` when it did not load). With 6 tabs open already it returns an error asking for an existing tab, with the tab list.
+- `open`: opens the address in a new tab (or in `tab`) and shows a toast **The model opened a page in the side pane: <host>**. A new tab belongs to the turn's conversation. It waits for the page to load (up to 15 seconds) and returns `tab`, `url` and `title` (`load_error` when it did not load). With 6 tabs open already it returns an error asking for an existing tab, with the tab list.
 - `read`: the address, title and visible text (`document.body.innerText`, up to 20,000 characters; beyond that `truncated: true` and the full count `chars`). With several tabs, the tab list comes too.
 - `screenshot`: saves the visible page as a PNG and returns `file` (its path), `width` and `height`. The file is saved in `acc-studio-browser` in the temp folder and deleted after an hour. The model reads that file to see it.
-- `wait_user`: opens the side pane and shows **🤖 The model is waiting: <message>** with **Continue** on that tab, and returns `continued: true` when the user presses **Continue**. One call waits up to 600 seconds; if nobody presses it by then it returns `waiting: true` (the note stays on the tab). If the user closes the tab or the turn ends, it returns an error.
+- `wait_user`: opens the side pane (a window showing another conversation puts **⌨ Input needed** on that conversation's row instead) and shows **🤖 The model is waiting: <message>** with **Continue** on that tab, and returns `continued: true` when the user presses **Continue**. One call waits up to 600 seconds; if nobody presses it by then it returns `waiting: true` (the note stays on the tab). If the user closes the tab or the turn ends, it returns an error.
 
 Addresses it refuses: anything that is not `http` or `https`, and this chat window server's own address. Downloads, uploads and sound do not work either ([Side pane](side-pane.md#addresses-it-refuses-and-what-it-cannot-do)).
 

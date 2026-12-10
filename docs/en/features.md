@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-10 · v1.4.1
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -700,6 +700,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
   - Terminals exist only with `node-pty` (an optional install) or the Codex CLI. Running through the Codex CLI calls no model and uses no limit. Up to 8 at once.
   - The browser opens only `http` and `https` and never this server's own address. Downloads, uploads and sound do not work. Up to 6 tabs.
   - Other devices only watch terminals and browser tabs. ⚙ Settings → **Side pane** in a window opened on this PC can allow terminal input and browser control from other devices (off by default).
+  - Each conversation has its own tabs. Picking another conversation shows its tabs only (the previous one's are hidden, not closed), and tabs opened in the whole view form a set of their own. When a terminal or the browser of another conversation waits for input, the screen stays and that conversation's row in the list gets **⌨ Input needed** ([Tabs per conversation](side-pane.md#tabs-per-conversation)).
   - Drag its border to change the width (this browser remembers it), and use ⤢ to cover the conversation area for a wide view. Details are in [Side pane](side-pane.md).
 
 ---

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-10 · v1.4.1
 
 This document collects every setting you can change on screen, grouped by where you change it. For each item it gives what it does, the default, the values you can choose, when the change takes effect, where it is saved, and whether you can hand it to an agent. Values that are not on screen and can only be changed through environment variables or files are in [settings-env.md](settings-env.md).
 
@@ -513,7 +513,7 @@ The values below live only in the browser's localStorage (sessionStorage for att
 | `agentchat.lastConv` | The conversation last chosen | When choosing a conversation | None |
 | `agentchat.diff-layout` | Code diff view | Code diff screen | Unified view |
 | `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap` | The side pane's width, wide view, and line wrapping in file tabs | Dragging the side pane's edge (double-click for the default width), **⤢**, **Wrap** | Default width, off, off |
-| `agentchat.sidePane.tabs` | The file tabs left open in the side pane per conversation (path, line, view), the picked tab, and whether the pane was open (the last 30 conversations). After a reload, picking the conversation opens these tabs again | Automatic when tabs are opened, closed or picked | None |
+| `agentchat.sidePane.tabs` | The file tabs left open in the side pane per conversation (path, line, view), the picked tab, and whether the pane was open (the last 30 conversations; the whole view's set as `*`). After a reload, picking the conversation opens these tabs again | Automatic when tabs are opened, closed or picked | None |
 
 Some screen choices are not saved at all. **Search records** in the top bar, the **Filter** menu (the **Claude answers**, **Codex answers**, **Antigravity answers** and **User input** checkboxes, the folder and computer selectors), **Find a conversation** and the **Hidden conversations** checkbox in the list on the left, and the usage period go back to their initial values when you reload.
 

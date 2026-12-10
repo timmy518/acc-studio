@@ -285,6 +285,11 @@ module.exports = {
     desc: 'git push, run by Claude with the window\'s terminal tool, asks for a user name. When the model handed the typing to the user (ask_user), the side pane opened by itself and brought that tab to the front. At its head "● Running · Command run by a model"; below, "⌨ Input needed" with the model\'s message, "Click the terminal below and type. When you are done, press Input done." and the "Input done" button. The screen shows git\'s Username prompt.',
     how: 'Staged: an auto turn of the fake Claude calls the terminal tool (run and ask_user of /api/agent/terminal) through the real path; the terminal is a scripted one (demo-pty.js) that prints set output'
   },
+  'side-pane-waiting': {
+    title: 'Side pane · another conversation waiting for input',
+    desc: 'While the conversation "README install guide" is on screen, git push, run by Claude with the window\'s terminal tool in another conversation, "Fix the cart total bug", waits for the user to type. The side pane belongs to the conversation on screen, so it stays as it is; instead the row of that conversation in the list on the left got "⌨ Input needed" (with the moving dot too, since the turn is still running). Clicking the row switches to that conversation, opens the side pane and brings the waiting terminal tab to the front.',
+    how: 'Staged: an auto turn of the fake Claude calls the terminal tool (run and ask_user of /api/agent/terminal) through the real path; the terminal is a scripted one (demo-pty.js) that prints set output'
+  },
   'side-pane-terminal-output': {
     title: 'Side pane · Codex command output',
     desc: 'The "Output: …" tab with the output of npm test that Codex is running in the conversation "README install guide". At its head "● Running · Command run by Codex · read only"; the screen shows the output so far (one test name per line) and takes no input. It opens from the ▤ button on that command\'s row in the turn\'s steps.',

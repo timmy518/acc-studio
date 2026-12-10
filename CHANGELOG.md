@@ -4,6 +4,14 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.4.1 — 2026-12-10
+
+### Changed behaviour
+
+- **Side pane tabs are per conversation.** Picking another conversation hides the current one's tabs (they are not closed, so a terminal keeps running) and brings back that conversation's tabs, with the tab last looked at there picked. A conversation with no tab shows the empty pane (the files it worked on), and the pane stays open or closed as it was. A tab you open belongs to the conversation picked at that moment; a tab a model opens with its terminal or browser tool belongs to that turn's conversation (while you look at another conversation it appears there quietly). Tabs opened in the whole view (**All (every model)**, no conversation picked) and in a new conversation before its first request form a set of their own. The same file opened in two conversations is a tab in each, and **Reopen a closed tab** and **Close all tabs** in **Files ▾** act on the current conversation's tabs only. After a reload the tabs kept per conversation (the whole view's as `*`) open again when you pick that conversation ([Side pane](docs/en/side-pane.md#tabs-per-conversation)).
+- **A tab of another conversation that waits for you puts ⌨ Input needed on its row.** When a model asks for input in a terminal of a conversation you are not looking at (`ask_user`), or waits in the browser for something a person must do (`wait_user`), the screen and the side pane stay as they are: that conversation's row gets **⌨ Input needed** and a toast **Side pane of “<conversation name>”: …** appears. Clicking the row opens the side pane with the waiting tab in front. The mark goes when you look at that tab or when the wait is over (typing in another window and the command ending included). Before, even a tab of another conversation opened the side pane and came to the front.
+- Browser tabs remember on the server which conversation they belong to (`conv` of `POST /api/browser/open`; a tab you open belongs to the conversation picked then). For people who write other tab kinds: a kind's `oneTab`, `tab.conv`, `tab.inView()`, `tab.settle()`, `SidePane.waiting(root)` and the event `sidepane:waiting` are new (head comment of `web/side-pane.js`).
+
 ## 1.4.0 — 2026-12-10
 
 ### Fixed
