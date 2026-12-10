@@ -7,12 +7,12 @@
 [English](README.md) | **한국어**
 
 <p align="center">
-  <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 사용량 패널" width="100%">
+  <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 강조색 머리줄, 왼쪽 대화 목록, 가운데 대화, 아래 두 줄 입력줄, 오른쪽 사용량 패널" width="100%">
 </p>
 
-> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트, 컴퓨터 이름 `DEMO-PC`). 한국어 문서에는 한국어 화면, 영어 문서에는 영어 화면 그림을 실었습니다. 그림은 다크 테마이고, 테마를 설명하는 곳에만 라이트 그림을 함께 넣었습니다. 그림 목록은 [docs/images/ko/catalog.md](docs/images/ko/catalog.md)(영어 화면은 [docs/images/en/catalog.md](docs/images/en/catalog.md))에 있습니다.
+> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트, 컴퓨터 이름 `DEMO-PC`). 한국어 문서에는 한국어 화면, 영어 문서에는 영어 화면 그림을 실었습니다. 화면 테마는 터미널 양식의 한 가지(어두운 바탕, 연두색 강조색, 고정폭 글꼴)뿐이라 그림도 한 가지 모양입니다. 그림 목록은 [docs/images/ko/catalog.md](docs/images/ko/catalog.md)(영어 화면은 [docs/images/en/catalog.md](docs/images/en/catalog.md))에 있습니다.
 
-> **밖에 열기 전에 확인하세요.** 권한 「자동」에서는 모델이 명령을 묻지 않고 실행합니다. 서버를 `--lan`이나 `--proxy`로 띄워 다른 기기에 열면, 로그인한 기기는 이 PC로 요청을 보내 이 PC에서 명령을 실행시킬 수 있습니다(「안전」의 승인 카드도 그 기기에서 누를 수 있습니다). `npm run start:pc`는 항상 `--lan --proxy`로 뜹니다. 기본 방식(비밀번호 파일)에서는 서버를 처음 띄울 때 파일이 없으면 무작위 12자 비밀번호를 만들어 `<프로그램 폴더>\접속용 비밀번호\비밀번호.txt`에 적습니다(환경변수 `LIVE_VIEW_TOKEN`이 있으면 그 값을 씁니다). 그래서 비밀번호 없이 다른 기기에 열리는 상태는 없지만, 이 파일을 읽을 수 있는 사람은 비밀번호를 알고, 파일 첫 줄을 고치면 그 글이 그대로 비밀번호가 됩니다. 밖에 열기 전에 이 PC 창의 「도구 ▾」 → 「🔑 접속」에서 비밀번호를 확인하세요. `--proxy`는 역방향 프록시나 터널이 앞에 있을 때만 켭니다. 프록시 없이 켜면 접속 주소를 꾸며 실패 잠금을 피할 수 있고, 반대로 같은 PC에서 도는 프록시를 쓰면서 빼면 바깥 요청이 이 PC의 요청으로 보여 로그인 없이 통과합니다. 자세한 것은 [로그인·외부 접속·암호 금고](docs/ko/security.md)에 있습니다.
+> **밖에 열기 전에 확인하세요.** 권한 「자동」에서는 모델이 명령을 묻지 않고 실행합니다. 서버를 `--lan`이나 `--proxy`로 띄워 다른 기기에 열면, 로그인한 기기는 이 PC로 요청을 보내 이 PC에서 명령을 실행시킬 수 있습니다(「안전」의 승인 카드도 그 기기에서 누를 수 있습니다). `npm run start:pc`는 항상 `--lan --proxy`로 뜹니다. 기본 방식(비밀번호 파일)에서는 서버를 처음 띄울 때 파일이 없으면 무작위 12자 비밀번호를 만들어 `<프로그램 폴더>\access\password.txt`에 적습니다(환경변수 `LIVE_VIEW_TOKEN`이 있으면 그 값을 씁니다). 그래서 비밀번호 없이 다른 기기에 열리는 상태는 없지만, 이 파일을 읽을 수 있는 사람은 비밀번호를 알고, 파일 첫 줄을 고치면 그 글이 그대로 비밀번호가 됩니다. 밖에 열기 전에 이 PC 창의 「도구 ▾」 → 「🔑 접속」에서 비밀번호를 확인하세요. `--proxy`는 역방향 프록시나 터널이 앞에 있을 때만 켭니다. 프록시 없이 켜면 접속 주소를 꾸며 실패 잠금을 피할 수 있고, 반대로 같은 PC에서 도는 프록시를 쓰면서 빼면 바깥 요청이 이 PC의 요청으로 보여 로그인 없이 통과합니다. 자세한 것은 [로그인·외부 접속·암호 금고](docs/ko/security.md)에 있습니다.
 
 ## 목차
 
@@ -32,8 +32,10 @@
 
 Node 서버 하나가 이 PC에 설치된 CLI(`claude`, `codex`, `agy`)를 프로세스로 띄우고, 그 출력을 브라우저에 실시간으로 넘깁니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다([동작 원리](docs/ko/how-it-works.md)).
 
-- **세 CLI를 한 창에서 씁니다.** 입력줄에서 「Claude」, 「GPT (Codex)」, 「Antigravity」 중 하나를 골라 보냅니다. 「여러 모델」은 같은 글을 여러 모델에 한꺼번에 보냅니다. 한 대화 안에서 모델을 바꿔 이어 갈 수 있고, 이 창 밖에서 쓴 CLI 세션도 훅을 거치면 같은 목록에 나타납니다. 이 PC의 브라우저와 휴대폰 브라우저 모두에서 엽니다. → [기능 목록](docs/ko/features.md), [화면 안내](docs/ko/screens.md)
-- **진행 과정을 보고, 명령은 카드로 승인합니다.** 턴이 도는 동안 생각·찾기·읽기·명령·수정 단계가 카드에 한 줄씩 흐릅니다. 권한 「안전」에서 모델이 명령을 실행하려 하면 승인 카드가 뜨고, 「허용」·「이 작업에서 같은 도구 계속 허용」·「거부」 중 하나를 누릅니다. 10분 안에 답하지 않으면 거부됩니다. 권한은 안전·자동·읽기만·계획만 네 가지입니다. → [권한과 승인 카드](docs/ko/permissions.md)
+- **세 CLI를 한 창에서 씁니다.** 입력줄 첫 줄의 탭에서 「Claude」, 「GPT (Codex)」, 「Antigravity」 중 하나를 고르고, 둘째 줄에서 모델과 강도(Claude면 「⚡ 울트라코드」도)를 골라 보냅니다. 「여러 모델」은 같은 글을 여러 모델에 한꺼번에 보내고, 모델마다 「■ 모델 · 강도 ▾」 단추로 모델과 강도를 따로 정합니다. 한 대화 안에서 모델을 바꿔 이어 갈 수 있고, 이 창 밖에서 쓴 CLI 세션도 훅을 거치면 같은 목록에 나타납니다. 이 PC의 브라우저와 휴대폰 브라우저 모두에서 엽니다. → [기능 목록](docs/ko/features.md), [화면 안내](docs/ko/screens.md)
+- **진행 과정을 보고, 명령은 카드로 승인합니다.** 턴이 도는 동안 생각·찾기·읽기·명령·수정 단계가 카드에 한 줄씩 흐릅니다. 권한 「안전」에서 모델이 명령을 실행하려 하면 승인 카드가 뜨고, 「허용」·「이 작업에서 같은 도구 계속 허용」·「거부」 중 하나를 누릅니다. 10분 안에 답하지 않으면 거부됩니다. 권한은 안전·자동·읽기만·계획만 네 가지입니다. 끝난 턴은 완료, 회색 「■ 중지됨」, 빨간 「✕ 실패」로 구분되어 자기 요청 바로 아래에 남고, 새로고침 뒤에도 그대로 보입니다. → [권한과 승인 카드](docs/ko/permissions.md), [끝난 턴의 표시](docs/ko/features.md#57-끝난-턴의-표시-완료중지됨실패)
+- **컨텍스트가 얼마나 찼는지 봅니다.** 입력칸 아래의 퍼센트 단추가 고른 대화에서 그 모델 세션의 컨텍스트 사용률을 보여 주고, 누르면 Claude·Codex·Antigravity마다 「23% 사용 (46k / 200k 토큰)」과 막대가 나옵니다. 막대의 눈금은 ⚙의 「새 세션 기준」이고, 눈금을 넘으면 다음 턴은 맞춤 맥락 묶음을 들고 새 세션으로 시작합니다. Claude는 `claude -p /context`로 읽은 창 크기(모델 호출 없음), Codex는 Codex 앱과 같은 값을 쓰고, Antigravity는 추정치입니다. → [컨텍스트 사용률](docs/ko/features.md#111-컨텍스트-사용률)
+- **파일을 옆 패널에서 봅니다.** 답 안의 파일 링크나 「📝 바뀐 파일」을 누르면 대화 오른쪽 옆 패널에 탭으로 열립니다. 줄 번호와 색 구분이 붙은 원문, 마크다운 미리보기, 그림, 그 턴의 변경(지운 줄·넣은 줄)을 오가며 봅니다. 그 대화의 작업 폴더와 등록된 프로젝트 폴더의 파일만 열고, 비밀번호·상태 폴더는 열지 않으며, `.env` 같은 비밀값 파일은 이 PC에서 확인한 뒤에만 엽니다. → [옆 패널](docs/ko/side-pane.md)
 - **턴마다 작업 기록을 남깁니다.** 요청, 모델에 실제로 보낸 프롬프트, 도구 호출의 입력과 출력, 답, 파일의 전후 내용을 한 덩어리로 남깁니다. 「작업 기록」 화면(`/versions`)에서 파일 전후 차이를 보고, 지난 턴의 시작 전이나 완료 후 상태로 분기해 다시 작업합니다. git과 따로 돌아가며, git이 없어도 동작합니다. → [작업 기록](docs/ko/version-control.md)
 - **모델끼리 함께 일합니다.** 모델이 다른 대화를 읽고 메시지를 보내고, 다른 회사 모델에 일을 맡깁니다(위임). 사람이 켜는 협업으로 토론 모드, 자동 검토, 팀이 있고, 정한 시각에 지시를 돌리는 예약도 있습니다. → [기능 목록](docs/ko/features.md#4-모델끼리-함께-일하기), [모델이 쓰는 내부 도구](docs/ko/agent-tools.md)
 - **창에 관한 일을 말로 맡깁니다.** "Codex 기본 모델을 바꿔 줘"처럼 말하면 모델이 설정 도구로 창 설정을 바꿉니다. 지난 기록 찾기, 모델별 작업 분기도 맡길 수 있습니다. 권한에 따라 바로 되거나, 승인 카드가 뜨거나, 거절됩니다. → [에이전트에게 맡길 수 있는 일](docs/ko/agent-settings.md), [MCP 서버 구성](docs/ko/mcp.md)
@@ -169,6 +171,7 @@ npm start
 | | 요청 하나가 답과 기록이 되기까지의 순서, 파일이 남는 곳, 주소 목록 | [how-it-works.md](docs/ko/how-it-works.md) 동작 원리 |
 | 화면과 기능 | 화면마다 어디에 무엇이 있는지 (그림) | [screens.md](docs/ko/screens.md) 화면 안내 |
 | | 대화창에서 쓸 수 있는 기능 전부와 사용법 | [features.md](docs/ko/features.md) 기능 목록과 사용법 |
+| | 파일을 탭으로 여는 오른쪽 패널, 열 수 있는 파일의 범위 | [side-pane.md](docs/ko/side-pane.md) 옆 패널 |
 | | 권한 네 가지가 모델마다 하는 일, 승인 카드, 보안상 한계 | [permissions.md](docs/ko/permissions.md) 권한과 승인 카드 |
 | 작업 기록(버전관리) | 무엇이 언제 기록되는지, `/versions` 보는 법, 지난 시점에서 다시 작업하기 | [version-control.md](docs/ko/version-control.md) 작업 기록 |
 | | 폴더 묶음 프로젝트, 작업 기록 등록 폴더, GitHub 자동 푸시의 조건 | [projects.md](docs/ko/projects.md) 프로젝트 등록과 자동 푸시 |
@@ -219,7 +222,7 @@ npm start
   - 서버와 워커는 어느 실행 방식이든 시작할 때 API 과금 환경변수 16개(`OPENAI_API_KEY`, `CODEX_API_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `CLAUDE_CODE_USE_BEDROCK` 같은 공급자 전환 변수 등, 전체 목록은 `src/server/launch-guard.js`)를 지웁니다. `AGENTCHAT_ALLOW_API_KEYS=1`이면 그대로 둡니다. CLI에 저장된 API 키 로그인은 막지 못합니다.
   - Antigravity 설정에 「AI 크레딧 사용(Use AI Credits)」이 켜져 있으면 서버는 Antigravity 턴을 실행하지 않습니다. `AGY_ALLOW_CREDITS=1`로 이 차단을 풉니다.
   - 각 CLI 자체의 설정(Claude의 추가 사용량, Codex 크레딧 등)은 바꾸지 않습니다. 사용량 패널에 표시만 합니다.
-  - 「옵션 ▾」의 「울트라코드」는 Claude가 여러 에이전트를 돌려 한도를 많이 씁니다. ⚙의 「이름 없는 새 대화에 제목 붙이기」는 대화당 Haiku를 한 번 부릅니다.
+  - 입력줄의 「⚡ 울트라코드」 단추를 켜면 Claude가 여러 에이전트를 돌려 한도를 많이 씁니다. ⚙의 「이름 없는 새 대화에 제목 붙이기」는 대화당 Haiku를 한 번 부릅니다.
 - **검증된 환경은 Windows 11 PC 한 대입니다.** macOS·Linux, Safari·Firefox는 확인하지 못했습니다([작성자의 사용 환경](#작성자의-사용-환경)).
 - **화면 글자는 한국어와 영어 중에 고릅니다.** ⚙ 설정 맨 위의 「🌐 화면 언어 · Language」에서 바꿉니다. 「자동」은 서버가 도는 컴퓨터의 언어(또는 `AGENTCHAT_LANG`)를 따릅니다. 고른 값은 서버에 저장되어 모든 기기에 적용됩니다. 화면, 로그인 화면, 서버 안내 문구가 바뀌고 음성 입력도 고른 언어를 따릅니다. 창이 모델에게 보내는 지시문은 한국어 그대로이고, 자동 제목·대화 요약·일일 다이제스트도 한국어로 만들어지며, 대화 내용은 번역하지 않습니다. 문서의 그림은 한국어 문서에는 한국어 화면, 영어 문서에는 영어 화면을 찍은 것입니다.
 
@@ -229,7 +232,7 @@ npm start
 |---|---|
 | `bin/` | 실행 명령: `server.js`(`npm start`), `option-a.js`(`start:pc`), `lab.js`(`lab`), `worker.js`(`worker`), `backup.js`(`backup`), `ops-health.js`(저장소 정리), `gateway.js`(시험용 게이트웨이) |
 | `hooks/` | CLI 훅 `handoff.js`·`handoff-agy.js`·`handoff-project.js`와 MCP 서버 `agentchat-mcp.js`·`approval-mcp.js`·`claude-mcp.js` |
-| `src/server/` | 메인 서버 `live-view.js`, 시작 점검 `launch-guard.js`(Node 버전 확인, API 과금 환경변수 지우기), 화면 언어 `i18n.js`, Codex app-server 실행기, 모델 간 메시지, 설정 도구, 작업 과정 저장 |
+| `src/server/` | 메인 서버 `live-view.js`, 시작 점검 `launch-guard.js`(Node 버전 확인, API 과금 환경변수 지우기), 화면 언어 `i18n.js`, Codex app-server 실행기, 모델 간 메시지, 설정 도구, 작업 과정 저장, 턴이 끝난 방식 `turn-end.js`, 컨텍스트 사용률 `context-usage.js`, 옆 패널의 파일 읽기 `file-view.js` |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |
@@ -237,10 +240,10 @@ npm start
 | `src/projects/` | 프로젝트 등록부, 프로젝트 목록 미리 넣기 `local-seed.js`(`projects.local.json` 읽기), 지난 기록 정정 |
 | `src/cluster/` | 조정 서버와 워커 |
 | `src/auth/` | 해시 방식 로그인, 암호 금고 |
-| `web/` | 화면: `chat.html`(대화창), `versions.html`, `backup.html`, `cluster.html`, 코드 비교, 닫아 둔 `studio.html`, 화면 글자 바꾸기 `i18n.js`와 영어 사전 `i18n/en.json` |
+| `web/` | 화면: `chat.html`(대화창), 테마와 공용 모양 `chat-ui.css`, 옆 패널 `side-pane.js`, 컨텍스트 사용률 `context-usage.js`, `versions.html`, `backup.html`, `cluster.html`, 코드 비교, 닫아 둔 `studio.html`, 화면 글자 바꾸기 `i18n.js`와 영어 사전 `i18n/en.json` |
 | `deploy/` | NAS Docker(`Dockerfile`, `docker-compose.yml`, `start-nas.js`), 금고 명령 `vault-cli.js`, NAS 설치 안내 `NAS-install-guide.ko.md`(한국어)·`NAS-install-guide.md`(영어) |
 | `scripts/` | 개인정보 점검 `privacy-check.js`, 문서 그림 찍기 `docs-shots/`, 두 언어판 문서 검사·동기화 기록·그림 줄 정리 `docs/`, 화면 글자 번역 도구 `i18n/`, 모든 시험 차례로 돌리기 `run-all-tests.js`, commit-msg 훅 설치 `install-git-hooks.js` |
-| `docs/` | 상세 문서 한국어판 `ko/`와 영어판 `en/`, 심화 설계 문서 `ko/design/`·`en/design/`, 그림 `images/<언어>/<테마>/`와 언어별 그림 목록 `images/<언어>/catalog.md`, 두 언어판 동기화 기록 `i18n-sync.json`, README 대기 목록 |
+| `docs/` | 상세 문서 한국어판 `ko/`와 영어판 `en/`, 심화 설계 문서 `ko/design/`·`en/design/`, 그림 `images/<언어>/dark/`와 언어별 그림 목록 `images/<언어>/catalog.md`, 두 언어판 동기화 기록 `i18n-sync.json`, README 대기 목록 |
 | `tests/` | 단위·통합 시험과 가짜 CLI로 도는 서버 시험 |
 | `.github/workflows/` | CI `ci.yml`: push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test` |
 | 맨 위 파일 | `README.md`(영어)·`README.ko.md`(한국어), 변경 기록 `CHANGELOG.md`·`CHANGELOG.ko.md`, 기여 안내 `CONTRIBUTING.md`·`CONTRIBUTING.ko.md`, 에이전트가 따를 저장소 규칙 `AGENTS.md`, `LICENSE`, `NOTICE` |
@@ -248,8 +251,8 @@ npm start
 ## 문서와 그림 고치는 법
 
 - **두 언어판을 함께 고칩니다.** 기능을 고치거나 더해서 README나 상세 문서를 바꿔야 하면 한국어판과 영어판을 반드시 함께 고칩니다(2026-12-09 사용자 규칙). 어느 모델이 작업하든 같습니다. 동작·화면·설정·도구를 바꾸는 푸시에는 README, 상세 문서, 바뀐 화면의 그림 수정이 두 언어로 같은 푸시에 들어갑니다. 주인이 따로 시키지 않아도 그렇게 합니다. 한국어판은 `README.ko.md`와 `docs/ko/`, 영어판은 `README.md`와 `docs/en/`이고, 두 판은 파일 이름과 제목·표·그림·코드 블록의 구조가 같습니다. 영어판의 화면 글자는 영어 화면에 실제로 나오는 글자(영어 사전 `web/i18n/en.json`, `src/i18n/en.json`)를 씁니다. 에이전트가 따를 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
-- **그림 다시 찍기.** 화면이 바뀌면 그림도 한국어·영어 화면 각각 다크 테마로 다시 찍습니다. 문서에서 테마를 설명하는 곳에 쓰는 그림만(`scripts/docs-shots/shots.js`에 `themes: ['light', 'dark']`로 표시) 라이트로도 찍습니다. `node scripts/docs-shots/capture.js`가 가짜 CLI로 시연용 서버를 띄워 `docs/images/<ko|en>/<light|dark>/<이름>.png`와 그림 목록([한국어](docs/images/ko/catalog.md), [영어](docs/images/en/catalog.md))을 함께 다시 만듭니다. 옵션이 없으면 두 언어의 그림을 모두 찍습니다(이 PC에서 언어마다 약 9분). `--lang ko|en|all`로 언어를, `--only a,b*`로 그림을 고르고, `--keep`·`--reuse`로 시연 서버를 남겨 다시 쓰며, `--catalog-only`는 그림 목록만 다시 씁니다. 실제 모델을 부르지 않고 실제 기록도 읽지 않습니다. 전제와 옵션은 [scripts/docs-shots/README.ko.md](scripts/docs-shots/README.ko.md)에 있습니다.
-- **그림 줄 모양.** 문서의 그림은 다크 그림 한 장을 제 크기대로(쪽 폭을 넘지 않게) `<p align="center">` 블록으로 싣고, 테마 표시가 있는 그림만 라이트·다크 한 쌍을 같은 블록으로 싣습니다. `npm run docs:embed`(= `node scripts/docs/embed.js`)가 옛 형식 그림 줄을 이 블록으로 바꾸고 그림의 표시가 바뀌면 블록 종류를 바꾸며, `--relayout`이 폭을 맞춥니다.
+- **그림 다시 찍기.** 화면이 바뀌면 그림도 한국어·영어 화면에서 각각 다시 찍습니다. 화면 테마가 하나라 그림도 언어마다 한 벌입니다. `node scripts/docs-shots/capture.js`가 가짜 CLI로 시연용 서버를 띄워 `docs/images/<ko|en>/dark/<이름>.png`와 그림 목록([한국어](docs/images/ko/catalog.md), [영어](docs/images/en/catalog.md))을 함께 다시 만듭니다. 옵션이 없으면 두 언어의 그림을 모두 찍습니다(이 PC에서 언어마다 약 9분). `--lang ko|en|all`로 언어를, `--only a,b*`로 그림을 고르고, `--keep`·`--reuse`로 시연 서버를 남겨 다시 쓰며, `--catalog-only`는 그림 목록만 다시 씁니다. 실제 모델을 부르지 않고 실제 기록도 읽지 않습니다. 전제와 옵션은 [scripts/docs-shots/README.ko.md](scripts/docs-shots/README.ko.md)에 있습니다.
+- **그림 줄 모양.** 문서의 그림은 한 장을 제 크기대로(쪽 폭을 넘지 않게) `<p align="center">` 블록으로 싣습니다. 그림에는 번호나 테두리를 덧그리지 않고, 각 부분은 글로 설명합니다. `npm run docs:embed`(= `node scripts/docs/embed.js`)가 옛 형식 그림 줄을 이 블록으로 바꾸고, `--relayout`이 폭을 맞춥니다.
 - **두 언어판 검사.** `npm run docs:check`(= `node scripts/docs/check.js`)가 한쪽 언어에만 있는 파일, 제목·그림·코드 블록·표의 구조 차이, 깨진 링크와 앵커, 빠진 그림, 한 언어판만 고친 흔적을 찾습니다. 두 언어판을 함께 고친 뒤 `npm run docs:stamp`로 동기화 기록(`docs/i18n-sync.json`)을 갱신합니다. 한쪽만 바뀐 쌍은 거절합니다.
 - **심화 설계 문서.** [docs/ko/design/work-versions.md](docs/ko/design/work-versions.md)(작업 버전 시험판), [docs/ko/design/context-versions.md](docs/ko/design/context-versions.md)(턴 컨텍스트), [docs/ko/design/records-by-conversation.md](docs/ko/design/records-by-conversation.md)(대화 단위 작업 기록). 영어판은 `docs/en/design/`에 같은 이름으로 있습니다.
 - **시험과 점검.** `npm test`(핵심 시험 17개 파일, 약 30초, 모델 호출 없음), `npm run test:all`(모든 시험 묶음을 하나씩 차례로, 약 7분), `npm run check`(개인정보 점검 + 화면 구문 검사 + 문서 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다. CI(`.github/workflows/ci.yml`)가 push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
