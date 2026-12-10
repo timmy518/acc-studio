@@ -360,7 +360,7 @@ function createTerminals(o) {
     }
     if (op === 'ask_user') {
       if (t.status !== 'running') return report(t, { error: '이미 끝난 터미널이다' });
-      const message = String(b.message || '').trim().slice(0, 500) || '터미널에 입력이 필요합니다';
+      const message = String(b.message || '').trim().slice(0, 500) || T('터미널에 입력이 필요합니다');
       t.ask = { message, at: now(), jobId: me.id }; t.entered = 0;
       changed(t);
       o.broadcast('term.ask', { id: t.id, conv: t.conv, message, title: t.title, agent: me.agent });

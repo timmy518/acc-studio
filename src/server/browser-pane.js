@@ -703,7 +703,7 @@ function createBrowserPane(o) {
       return { ok: true, tab: tab.id, url: shownUrl(tab.url), title: tab.title, file, width: tab.vw, height: tab.vh, note: '이 PNG 파일을 읽어서 보라. 1시간 뒤 지워진다.' };
     }
     // wait_user: the tab shows the message and 「계속」; the call comes back when it is pressed, or in time to be called again
-    const message = String(b.message || '').trim().slice(0, 300) || '이 탭에서 할 일을 마치면 「계속」을 눌러 주세요.';
+    const message = String(b.message || '').trim().slice(0, 300) || T('이 탭에서 할 일을 마치면 「계속」을 눌러 주세요.');
     if (tab.waitDone) tab.waitDone('replaced');
     if (tab.continued && Date.now() - tab.continued < 30 * 60000) { tab.continued = 0; return { ok: true, continued: true, tab: tab.id, url: shownUrl(tab.url), title: tab.title }; }
     tab.continued = 0;

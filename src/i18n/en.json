@@ -643,5 +643,8 @@
  "모델이 옆 패널에 페이지를 열었습니다: {0}": "The model opened a page in the side pane: {0}",
  "모델이 기다립니다: {0}": "The model is waiting: {0}",
  "다른 기기에서 브라우저 조작 허용": "Allow driving the browser from other devices",
- "브라우저 열기": "Open browser"
+ "브라우저 열기": "Open browser",
+ "터미널 실행": "Run in terminal",
+ "터미널에 입력이 필요합니다": "The terminal needs your input",
+ "이 탭에서 할 일을 마치면 「계속」을 눌러 주세요.": "When you are done in this tab, press Continue."
 }

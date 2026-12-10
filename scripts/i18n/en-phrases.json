@@ -1271,6 +1271,9 @@
  "하지 못했습니다": "Could not do it",
  "페이지를 불러오지 못했습니다: {0}": "Could not load the page: {0}",
  "브라우저 열기": "Open browser",
+ "터미널 실행": "Run in terminal",
+ "터미널에 입력이 필요합니다": "The terminal needs your input",
+ "이 탭에서 할 일을 마치면 「계속」을 눌러 주세요.": "When you are done in this tab, press Continue.",
  "꺼 두면(기본) 휴대폰 같은 다른 기기에서는 옆 패널의 브라우저를 보기만 합니다. 켜면 로그인한 어느 기기에서나 이 PC의 브라우저를 누르고 입력할 수 있고, 그 브라우저의 로그인도 그대로 쓰입니다. 이 PC에서 연 창에서만 바꿀 수 있습니다.": "Off (the default): other devices such as a phone can only watch the side pane's browser. On: any signed-in device can click and type in this PC's browser, with that browser's sign-ins as they are. Only a window opened on this PC can change this.",
  "다른 기기(휴대폰 등)에서도 이 PC의 브라우저를 누르고 입력할 수 있게 할까요? 로그인한 기기라면 어디서든 그 브라우저의 로그인을 그대로 쓰게 됩니다.": "Let other devices (a phone, for example) click and type in this PC's browser too? Any signed-in device could then use that browser's sign-ins."
 }

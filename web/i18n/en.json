@@ -1082,6 +1082,7 @@
  "터미널": "Terminal",
  "터미널 화면(xterm.js)을 불러오지 못했습니다.": "Couldn't load the terminal view (xterm.js).",
  "터미널로": "In terminal",
+ "터미널 실행": "Run in terminal",
  "터미널을 열지 못했습니다.": "Couldn't open the terminal.",
  "턴 기록에 파일이 없습니다": "No files in the turn records",
  "턴 전": "Before turn",
