@@ -15,9 +15,23 @@
        show(host, tab) {},               // optional: the tab became visible (its panel shown and the tab picked)
        hide(host, tab) {},               // optional: the tab stopped being visible (another tab, another panel, panel closed)
        unmount(host, tab) {},            // optional: the tab is being closed for good
-       newTab: { label: '새 터미널', hint: '…', args: () => ({}) }   // optional: an entry under 「새 탭」 of the pane's menu
+       newTab: { label: '새 터미널', hint: '…', args: () => ({}) },  // optional: an entry under 「새 탭」 of the pane's menu
+       persist(tab) { return { args: tab.args, state: { cols: 80 } }; }  // optional: keep the tab over a reload (see below)
      });
      const tab = SidePane.open('terminal', { id: 't1' }, { focus: true, show: true });
+
+   Keeping tabs over a reload (a refresh, or the page reloading itself for a new server version): the open tabs of each conversation
+   are kept in this browser (localStorage agentchat.sidePane.tabs: { <conversation root>: { tabs: [{ type, args, state }], active, shown,
+   at } }, the last 30 conversations). A tab belongs to the conversation of args.conv, else to the one selected when it was opened.
+   When a conversation is selected and the pane has no tab open (so also right after a reload), its kept tabs are opened again
+   (without focus; the kept picked tab is picked, the pane shown if it was) and each kind builds its tab as usual: it reads its
+   content again. Only kinds with persist take part:
+     persist: true                       keep tab.args as they are
+     persist(tab) → { args, state } | null   what to keep (JSON only); args default to tab.args; null = do not keep this tab
+   A tab made again this way has tab.restored = the state kept last time (undefined for a new tab), already set when mount runs.
+   SidePane.persist() asks for a save after the kind's own kept state changed (opening, closing, picking, showing and hiding save
+   by themselves). Kept tabs of a kind not registered yet wait: they are opened when that kind registers, if their conversation
+   is the selected one. Event sidepane:restore ({ conv, tabs }) after a conversation's tabs were opened again.
 
    The tab object that mount and the other hooks get, and open() returns:
      tab.id, tab.type, tab.args, tab.host (the tab's div), tab.data ({} the kind may keep things in)
@@ -27,7 +41,7 @@
      tab.attention(message, { open })  marks the tab until it is looked at; open:true also shows the pane and picks the tab
                                        (for a terminal waiting for input); the message is shown as a toast
      tab.activate(), tab.close(), tab.isActive(), tab.visible()
-   SidePane: register(kind), open(type, args, opts), show(), hide(), toggle(), isShown(), tabs(), active(), close(tabId),
+   SidePane: register(kind), open(type, args, opts), show(), hide(), toggle(), isShown(), tabs(), active(), close(tabId), persist(),
      find(type, key), isLocal() (this window was opened on this PC: /api/meta local), parseRef(link text), openFile(path, opts),
      openChange(anchor) (an a[data-diff] of an answer card).
    Events on window (CustomEvent, detail { tab } unless noted): sidepane:open (a tab made), sidepane:close, sidepane:activate,
@@ -43,7 +57,7 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const button = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; return b; };
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } } };
-  const W_KEY = 'agentchat.sidePane.width', WIDE_KEY = 'agentchat.sidePane.wide', WRAP_KEY = 'agentchat.sidePane.wrap';
+  const W_KEY = 'agentchat.sidePane.width', WIDE_KEY = 'agentchat.sidePane.wide', WRAP_KEY = 'agentchat.sidePane.wrap', TABS_KEY = 'agentchat.sidePane.tabs', TABS_MAX = 30;
   const emit = (name, detail) => window.dispatchEvent(new CustomEvent('sidepane:' + name, { detail: detail || {} }));
   const kinds = new Map(), tabs = [], closed = [];
   let active = null, seq = 0, built = false, wasShown = false;
@@ -78,6 +92,8 @@
   const size = n => n < 1024 ? T('{0} B', n) : n < 1048576 ? T('{0} KB', (n / 1024).toFixed(1)) : T('{0} MB', (n / 1048576).toFixed(1));
   const isLocal = () => { const st = pageState(); return !!(st && st.meta && st.meta.local); };
   const currentConv = () => { const st = pageState(); return (st && st.sel && st.sel.root) || ''; };
+  // the conversation a session id belongs to (a card of the whole view names its own session, not the conversation's root)
+  const convRoot = id => { if (!id) return ''; const st = pageState(), c = st && Array.isArray(st.convs) ? st.convs.find(x => x.root === id || (x.members || []).includes(id)) : null; return c ? c.root : String(id); };
 
   // ---- the panel ----
   const panel = () => byId('sidePanel');
@@ -122,6 +138,7 @@
     if (active) { const k = kinds.get(active.type); try { if (on) { active.el.classList.remove('att'); k.show && k.show(active.host, active.api); } else if (k.hide) k.hide(active.host, active.api); } catch (e) { console.error(e); } }
     if (on && !active) paintEmpty();
     emit(on ? 'show' : 'hide');
+    persist();
   }
   function show() {
     const p = build();
@@ -159,6 +176,8 @@
   function register(kind) {
     if (!kind || !/^[\w-]+$/.test(String(kind.type || '')) || typeof kind.mount !== 'function') throw Error('SidePane.register: a kind needs type and mount');
     kinds.set(kind.type, kind);
+    const conv = currentConv(), wait = pending.get(conv);
+    if (wait && wait.some(s => s.type === kind.type)) { pending.set(conv, wait.filter(s => s.type !== kind.type)); reopenKept(conv, wait.filter(s => s.type === kind.type), null); }
     return kind;
   }
   function keyOf(kind, args) { return kind.type + ':' + (kind.key ? String(kind.key(args)) : JSON.stringify(args || {})); }
@@ -172,13 +191,14 @@
     const key = keyOf(kind, args);
     let tab = tabs.find(t => t.key === key);
     if (tab) { try { if (kind.update) kind.update(tab.host, tab.api, args); else tab.args = tab.api.args = args; } catch (e) { console.error(e); } }
-    else tab = makeTab(kind, key, args);
+    else tab = makeTab(kind, key, args, opts);
     if (opts.show !== false) show();
     if (opts.focus !== false || !active) activate(tab);
+    persist();
     return tab.api;
   }
-  function makeTab(kind, key, args) {
-    const tab = { id: 'sp' + (++seq), type: kind.type, key, args };
+  function makeTab(kind, key, args, opts) {
+    const tab = { id: 'sp' + (++seq), type: kind.type, key, args, conv: convRoot((opts && opts.conv) || args.conv || currentConv()) };
     const b = el('button', 'sp-tab'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); b.id = tab.id + '-tab';
     const ic = el('span', 'sp-ti', kind.icon || ''), tt = el('span', 'sp-tt'), lo = el('span', 'sp-lo', T('PC')), x = el('span', 'sp-x', '×');
     lo.hidden = true; lo.title = T('이 PC에서 연 창에서만 조작할 수 있습니다');
@@ -209,6 +229,7 @@
       visible() { return tab === active && isShown(); }
     };
     Object.defineProperty(api, 'args', { get: () => tab.args, set: v => { tab.args = v; } });
+    if (opts && opts.restored !== undefined && opts.restored !== null) api.restored = opts.restored;
     api.setTitle(kind.title ? kind.title(args) : kind.type);
     if (kind.localOnly) api.setLocalOnly(true);
     strip.append(b); body.append(host);
@@ -223,12 +244,13 @@
       active.el.setAttribute('aria-selected', 'false'); active.host.hidden = true;
       const k = kinds.get(active.type); if (k.hide && isShown()) try { k.hide(active.host, active.api); } catch (e) { console.error(e); }
     }
-    const was = active; active = tab;
+    const was = active; active = tab; tab.seen = ++seq;
     tab.el.setAttribute('aria-selected', 'true'); tab.host.hidden = false; empty.hidden = true;
     if (isShown()) tab.el.classList.remove('att');
     tab.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (was !== tab && isShown()) { const k = kinds.get(tab.type); if (k.show) try { k.show(tab.host, tab.api); } catch (e) { console.error(e); } }
     emit('activate', { tab: tab.api });
+    persist();
   }
   function closeTab(tab) {
     const i = tabs.indexOf(tab);
@@ -241,8 +263,69 @@
     closed.splice(10);
     if (tab === active) { active = null; const next = tabs[i] || tabs[i - 1]; if (next) activate(next); else paintEmpty(); }
     emit('close', { tab: tab.api });
+    persist();
   }
   function reopenClosed(c) { const i = closed.indexOf(c); if (i >= 0) closed.splice(i, 1); open(c.type, c.args); }
+
+  // ---- keeping the tabs of each conversation over a reload (localStorage TABS_KEY; see the head of this file) ----
+  const owners = new Set(), pending = new Map(); // conversations whose kept tabs this page writes; kept tabs of kinds not registered yet
+  let persistTimer = 0, restoring = false;
+  function readKept() { try { const j = JSON.parse(store.get(TABS_KEY) || '{}'); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; } catch { return {}; } }
+  function keptOf(tab) {
+    const k = kinds.get(tab.type);
+    if (!k || !k.persist) return null;
+    let r = null;
+    try { r = k.persist === true ? { args: tab.args } : k.persist(tab.api); } catch (e) { console.error(e); }
+    if (!r) return null;
+    try { return JSON.parse(JSON.stringify({ type: tab.type, args: r.args === undefined ? tab.args : r.args, state: r.state === undefined ? null : r.state })); } catch { return null; }
+  }
+  function persistNow() {
+    clearTimeout(persistTimer); persistTimer = 0;
+    if (restoring) return;
+    const all = readKept(), cur = currentConv(), now = Date.now();
+    for (const t of tabs) if (t.conv) owners.add(t.conv);
+    for (const conv of owners) {
+      const list = [], mine = [];
+      for (const t of tabs) if (t.conv === conv) { const s = keptOf(t); if (s) { list.push(s); mine.push(t); } }
+      for (const s of pending.get(conv) || []) list.push(s); // kept tabs of a kind that has not registered (yet) stay kept
+      if (!list.length) { delete all[conv]; continue; }
+      const pick = mine.includes(active) ? active : mine.slice().sort((a, b) => (b.seen || 0) - (a.seen || 0))[0];
+      all[conv] = { tabs: list, active: Math.max(0, mine.indexOf(pick)), shown: conv === cur ? isShown() : !!(all[conv] && all[conv].shown), at: now };
+    }
+    for (const n of Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0)).slice(TABS_MAX)) delete all[n];
+    store.set(TABS_KEY, Object.keys(all).length ? JSON.stringify(all) : null);
+  }
+  function persist() { if (!persistTimer && !restoring) persistTimer = setTimeout(persistNow, 150); }
+  addEventListener('pagehide', () => { if (persistTimer) persistNow(); });
+  // open kept tabs again: list = [{ type, args, state }]; pick = the index in list of the tab to pick, or null to leave the pick alone
+  function reopenKept(conv, list, pick, shown) {
+    if (!build()) return [];
+    const made = [];
+    restoring = true;
+    try {
+      for (const s of list) {
+        if (!s || !kinds.has(s.type)) { made.push(null); continue; }
+        try { made.push(open(s.type, s.args && typeof s.args === 'object' ? s.args : {}, { show: false, focus: false, restored: s.state, conv })); } catch (e) { console.error(e); made.push(null); }
+      }
+    } finally { restoring = false; }
+    const at = pick == null ? null : made[pick] || made.find(Boolean);
+    if (at) { const t = tabs.find(x => x.api === at); if (t) activate(t); }
+    if (shown) show();
+    persist();
+    return made.filter(Boolean);
+  }
+  function restoreConv(conv) {
+    if (!conv || tabs.length) return;
+    const kept = readKept()[conv];
+    if (!kept || !Array.isArray(kept.tabs) || !kept.tabs.length) return;
+    owners.add(conv);
+    const later = kept.tabs.filter(s => s && !kinds.has(s.type));
+    if (later.length) pending.set(conv, later);
+    const now = kept.tabs.map(s => (s && kinds.has(s.type) ? s : null));
+    const made = reopenKept(conv, now, Number(kept.active) || 0, !!kept.shown);
+    emit('restore', { conv, tabs: made });
+  }
+  addEventListener('agentchat:select', ev => { try { restoreConv((ev.detail && ev.detail.root) || ''); } catch (e) { console.error(e); } });
 
   // ---- the files this conversation worked on (the turn records, /api/files) ----
   async function discussedFiles(conv) {
@@ -402,7 +485,8 @@
     const head = el('div', 'sp-fhead'), where = el('div', 'sp-fpath'), tools = el('div', 'sp-ftools');
     const seg = el('span', 'sp-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', T('보기'));
     const views = { diff: button('', T('변경'), T('이 턴이 바꾼 내용')), source: button('', T('원문'), T('줄 번호가 붙은 원문')), preview: button('', T('미리보기'), T('마크다운을 그려서 봅니다')) };
-    for (const [k, b] of Object.entries(views)) { b.dataset.view = k; b.onclick = () => { st.view = k; render(); }; seg.append(b); }
+    for (const [k, b] of Object.entries(views)) { b.dataset.view = k; b.onclick = () => { st.view = k; render(); persist(); }; seg.append(b); }
+    if (tab.restored && typeof tab.restored.view === 'string' && views[tab.restored.view]) st.view = tab.restored.view; /* the view it had before a reload */
     const wrapB = button('sm', T('줄 바꿈'), T('긴 줄을 창 폭에서 접습니다')), copyB = button('sm', T('복사'), T('내용 복사')), pathB = button('sm', T('경로 복사'), T('파일 경로 복사')), reB = button('sm', '⟳', T('새로 읽기'));
     reB.setAttribute('aria-label', T('새로 읽기'));
     tools.append(seg, el('span', 'grow'), wrapB, copyB, pathB, reB);
@@ -580,6 +664,8 @@
     key: a => pathKey(joinPath(a.cwd || '', a.path)),
     title: a => baseName(a.path),
     mount: fileTab,
+    // kept over a reload: where the file is, how it was opened and the view it had; a secret file is asked for again
+    persist(tab) { const a = tab.args, k = { path: a.path, conv: a.conv || '', cwd: a.cwd || '', line: a.line || 0, end: a.end || 0 }; if (a.view) k.view = a.view; if (a.diff) k.diff = a.diff; return { args: k, state: { view: tab.data.view || '' } }; },
     update(host, tab, args) { // the same file again: a new line to go to, or a turn's change to show
       const st = tab.data, a = tab.args;
       if (args.conv && !a.conv) a.conv = args.conv;
@@ -594,7 +680,7 @@
   });
 
   const SidePane = window.SidePane = {
-    register, open, show, hide, find, parseRef, isLocal,
+    register, open, show, hide, find, parseRef, isLocal, persist,
     toggle() { if (isShown()) hide(); else show(); },
     isShown,
     tabs: () => tabs.map(t => t.api),

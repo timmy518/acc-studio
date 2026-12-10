@@ -732,6 +732,7 @@ async function selectConv(c,options){
   }
   document.body.classList.toggle('has-sel',!!c);state.atBottom=true;
   renderConvs();updateBanner();updateSess();render();liveFilter();settleDone();updateGoBtn();sideShow(false);
+  window.dispatchEvent(new CustomEvent('agentchat:select',{detail:{root:c?c.root:''}})); /* the side pane brings back this conversation's tabs */
   if(!c)return;
   if(!document.hidden)markSeen(c.root);
   try{const r=await fetch('/api/entries?session='+encodeURIComponent(c.root)+'&limit=3000');const j=await r.json();mergeEntries(j.entries||[])}catch(e){}

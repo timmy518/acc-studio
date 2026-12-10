@@ -11,6 +11,8 @@
 //   - the pane keeps its tabs when it is closed or another panel opens, and opens again from 「도구 ▾」;
 //   - dragging the border changes the width and keeps it (1366), the kept width is used (1000), 넓게 보기 covers the conversation;
 //   - 390 px: the pane takes the whole screen with a close button big enough to press.
+//   - the tabs are kept per conversation in localStorage (path, view, picked tab, whether the pane was shown, and a kind's own
+//     state through persist); the next frame (a reload of the same browser) opens them again, a kind registered late included.
 // Usage: node tests/page/side-pane-test.cjs [path to a live-view.js]
 // The fixture (startFixture) is also used by a screenshot script: require this file and call it.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
@@ -79,8 +81,18 @@ const hl=()=>[...host().querySelectorAll('.sp-l.hl')];
 const inView=(el,box)=>{const r=el.getBoundingClientRect(),b=box.getBoundingClientRect();return r.top>=b.top-1&&r.bottom<=b.bottom+1};
 try{
  await until(()=>typeof state!=='undefined'&&state.meta&&state.convsReady&&window.SidePane,'page ready'); /* side-pane.js is a deferred script: it runs after the page's own script */
+ SidePane.register({type:'probe',icon:'P',title:a=>'probe '+a.id,persist:t=>({args:t.args,state:{n:t.data.n}}),mount(h,t){t.data.n=t.restored?t.restored.n:7;h.append(document.createTextNode('probe '+t.data.n))}});
  await selectConv(testConvs[0]);
  await until(()=>link('app.js'),'answer card');
+ if(W===1000){ /* the 1366 frame left one file tab (its change picked, the pane shown) and a probe tab: a reload brings them back */
+   await until(()=>tabsN()===2&&host()&&host().querySelector('.sp-diff'),'tabs kept from the last frame');
+   const pr=SidePane.tabs().find(t=>t.type==='probe');
+   check('after a reload the conversation\\'s tabs come back: the file with its view (변경) picked, the pane shown',activeTab().textContent.includes('app.js')&&seg('변경')&&seg('변경').getAttribute('aria-pressed')==='true'&&P().style.display!=='none',{tabs:tabsN(),act:activeTab()&&activeTab().textContent});
+   check('a kind\\'s own kept state comes back as tab.restored (set before mount)',!!pr&&pr.restored&&pr.restored.n===9&&pr.data.n===9,pr&&{restored:pr.restored,n:pr.data.n});
+   check('the content is read again',fileReqs.some(r=>/app\\.js$/.test(r.path)),fileReqs);
+ }
+ if(tabsN()){for(const t of SidePane.tabs())t.close();SidePane.hide();await tick(250);
+   check('closing every tab forgets the conversation\\'s kept tabs',!(JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')||'{}')['pane-chat']),localStorage.getItem('agentchat.sidePane.tabs'));}
  check('the side pane script is loaded and the panel sits in the right-hand column',window.SidePane&&P()&&P().parentElement.id==='drawer'&&P().classList.contains('panel'));
  check('the tools menu has one entry for it and no new button is in sight',!!document.querySelector('#toolsBtn + .menu #sidePaneBtn')&&!document.querySelector('header > #sidePaneBtn'));
  const web=[...document.querySelectorAll('#list .card .body a')].find(a=>a.textContent==='웹 문서'||a.textContent==='web');
@@ -161,6 +173,9 @@ try{
  again.click();
  await until(()=>tabsN()===before&&activeTab().textContent.includes('.env'),'reopened');
  check('and opens it again',tabsN()===before);
+ await tick(250);
+ {const k=(JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')||'{}'))['pane-chat']||{},ts=k.tabs||[],nm=s=>(s.args.path||'').split('/').pop(),g=ts.find(s=>nm(s)==='guide.md'),a=ts.find(s=>nm(s)==='app.js');
+  check('the open tabs are kept for the conversation: paths, views and the picked tab, no reveal',ts.length===before&&ts.every(s=>s.type==='file')&&nm(ts[k.active])==='.env'&&g&&g.state.view==='preview'&&a&&a.state.view==='source'&&!JSON.stringify(ts).includes('reveal')&&k.shown===true,k);}
  // the pane keeps its tabs when it is closed or another panel opens
  document.getElementById('sidePaneClose').click();await tick();
  check('닫기 hides the pane',P().style.display==='none'&&!document.body.classList.contains('sp-on'));
@@ -203,6 +218,9 @@ try{
    check('넓게 보기 and the border are not offered there',!shownEl(document.getElementById('sidePaneWide'))&&!shownEl(document.querySelector('#sidePanel .sp-grip')));
    check('nothing in the pane is wider than the screen',document.querySelector('#sidePanel').scrollWidth<=innerWidth+1,document.querySelector('#sidePanel').scrollWidth);
  }
+ if(W===1366){const p=SidePane.open('probe',{id:'p1'},{focus:false,show:false});p.data.n=9;SidePane.persist();await tick(250);
+   const k=(JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')||'{}'))['pane-chat']||{};
+   check('a kind with persist keeps what it returns',(k.tabs||[]).length===2&&k.tabs[1].type==='probe'&&k.tabs[1].state.n===9&&k.active===0,k);}
  check('no browser errors',testErrors.length===0,testErrors);
 }catch(e){results.push({name:W+'px: test exception',ok:false,info:String(e&&e.stack||e)})}
 parent.postMessage({width:W,results},'*');
