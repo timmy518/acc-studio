@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-10 · v1.3.0
+> As of 2026-12-10 · v1.4.0
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -18,7 +18,7 @@ This document collects every feature a person can use in the chat window (addres
 8. [Schedules and the digest](#8-schedules-and-the-digest)
 9. [Snapshots and reverting](#9-snapshots-and-reverting)
 10. [Usage and limit display](#10-usage-and-limit-display)
-11. [Long conversations, new sessions and compaction recovery](#11-long-conversations-new-sessions-and-compaction-recovery)
+11. [Context usage, new sessions and compaction recovery](#11-context-usage-new-sessions-and-compaction-recovery)
 12. [Opening in other apps](#12-opening-in-other-apps)
 13. [Convenience features](#13-convenience-features)
 14. [The ⚙ settings panel](#14-the--settings-panel)
@@ -35,28 +35,37 @@ This document collects every feature a person can use in the chat window (addres
 - **Session**: one conversation history on the CLI side. Each model has its own.
 - **Conversation**: the unit in which this window groups several sessions. One conversation can hold a Claude session and a Codex session together. A conversation is identified by the ID of its very first session (called "root" on screen).
 - **Shared record**: the file where the request and answer of every turn pile up. Its default location is `<program folder>\handoff\handoff.jsonl`; change it with the environment variable `AGENTS_HANDOFF_LOG`. Server-side state such as conversation names, pins, ⚙ settings and schedules is saved in `state\webchat-sessions.json` in the same folder.
-- **Values saved in the browser**: things like the input draft, the chosen model and effort, the **Multiple models** lineup, the theme, notifications and read marks stay only in that browser. You set them separately on other devices. The "Keep in mind" part of each feature says where it is saved.
+- **Values saved in the browser**: things like the input draft, the chosen model and effort, the **Multiple models** lineup, whether Ultracode is on, notifications, read marks and the side pane's width stay only in that browser. You set them separately on other devices. The "Keep in mind" part of each feature says where it is saved.
 
 ---
 
 ## 2. Sending
 
 <p align="center">
-  <img src="../images/en/dark/chat-composer.png" alt="Composer: model buttons, model, effort and permission, Options ▾, target conversation, input box with the buttons below it, working folder row" width="100%">
+  <img src="../images/en/dark/chat-composer.png" alt="Composer: the model tabs with permission and Options ▾ on the first line, model, effort and ⚡ Ultracode on the second, target conversation, input box with the buttons below it, working folder row" width="100%">
 </p>
 
-The composer sits at the very bottom of the screen. From top to bottom: the model button row, a one-line "Sending to:" note, the input box, and the working folder row.
+The composer sits at the very bottom of the screen. From top to bottom:
+
+1. First line: the receiving model tabs (**Claude**, **GPT (Codex)**, **Antigravity**, **Multiple models**), with the permission picker and **Options ▾** on the right.
+2. Second line (the model row): the model and effort pickers and **⚡ Ultracode** (for Claude), or the per-model buttons of **Multiple models**.
+3. A one-line "Sending to:" note.
+4. The input box and the row of buttons below it (📎, 📨, 🎤, context usage, **Send**).
+5. The working folder row.
+
+At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so switching models never changes the composer's height. For phone width, see the last item of [2.5](#25-working-folder-and-continue).
 
 ### 2.1 Choosing the receiving model
 
-- **Where**: the **Claude**, **GPT (Codex)**, **Antigravity** and **Multiple models** buttons at the far left of the composer.
-- **What happens**: the model you press receives the next request. The placeholder in the input box changes too, for example "Message for Claude Code".
+- **Where**: the **Claude**, **GPT (Codex)**, **Antigravity** and **Multiple models** tabs on the left of the composer's first line.
+- **What happens**: the model you press receives the next request. The picked tab gets dark text on that model's colour (Claude orange, Codex teal, Antigravity violet). The placeholder in the input box changes too, for example "Message for Claude Code". The company is named in the tooltip you see when hovering over a tab (for Antigravity: **Sends to the Antigravity CLI (Gemini · Google plan limits)**).
 - **Keep in mind**: when you select a conversation and the currently chosen model has never answered in it, the choice switches automatically to that conversation's first model (not when **Multiple models** is on). You can still press another model and send. It then works like [4.1 Switching models within a conversation](#41-switching-models-within-a-conversation).
 
 ### 2.2 Model and effort
 
-- **Where**: the **Model** and **Effort** boxes to the right of the model buttons.
+- **Where**: the two pickers on the composer's second line (the model row): the model first, the effort second. They carry no **Model** or **Effort** label; hover to see the current choice, as in **Model · Opus …** or **Effort · high**.
 - **What happens**: they set the model name and reasoning effort for this request. Choosing **Default** uses **Per-model defaults** in ⚙ Settings, and if that is empty too, the model set in each CLI. The model that will actually be used is shown next to **Default** (for example **Default · Opus …**).
+- **Ultracode**: with Claude picked, a **⚡ Ultracode** button sits right after the effort picker (after Claude's button when Claude is among **Multiple models**). Each press turns it on or off. When on, the button has dark text on Claude's colour, and a keyword line (`ultracode`) that allows Claude Code's multi-agent workflow goes in front of the request to Claude. Several agents run, so it uses a lot of the limit. A request card sent with it on carries the **⚡ Ultracode** mark. This browser remembers it. When the model row is short of room the button keeps only ⚡; hover to see its name.
 - **Antigravity**: the list is grouped into Gemini, "Claude·GPT (separate Antigravity limit)" and others. The **Effort** box shows the levels that model has (some of minimal, low, medium, high, xhigh, max), and the request actually goes out under the combined name (for example `…-high`).
 - **Codex**: only the efforts the chosen model supports are shown.
 - **Keep in mind**: the chosen values are saved per model in this browser (`localStorage`). The server reads the model lists from each CLI.
@@ -69,9 +78,8 @@ The composer sits at the very bottom of the screen. From top to bottom: the mode
 
 ### 2.4 Options ▾
 
-- **Where**: **Options ▾** to the right of **Permission**.
+- **Where**: **Options ▾** beside the permission picker, on the right of the first line.
 - **Items**:
-  - **Ultracode** (checkbox): shown only when sending to Claude. When on, it puts a keyword line (`ultracode`) in front of the request that allows Claude Code's multi-agent workflow. Several agents run, so it uses a lot of quota. This browser remembers it. A request card sent with it on carries the **⚡ Ultracode** mark.
   - **📸 Snapshots**: opens the snapshot panel from [section 9](#9-snapshots-and-reverting).
   - **🗣 Debate mode**: opens the debate bar from [4.6 Debate](#46-debate).
 
@@ -84,7 +92,7 @@ The composer sits at the very bottom of the screen. From top to bottom: the mode
 - **Keep in mind**:
   - You cannot send in the "show all" state with no conversation selected. The note "⚠️ No conversation selected (showing all)" appears and **Send** does nothing. Select a conversation in the list on the left or press **＋ New conversation**.
   - If the folder a conversation first used has been deleted, the server runs in another folder the conversation used last and leaves the note **📁 This conversation's original folder is gone, so it runs in the last folder used (…)** on the turn card. If no folder is left, you get a "Folder not found" error.
-  - On narrow screens such as phones (640 px wide or less), the permission, options and folder rows are folded. Press **Permission · folder ▾** next to the input box to unfold them.
+  - On narrow screens such as phones (640 px wide or less), the model tabs and the model row are always shown, while permission, **Options ▾** and the folder row are folded. Press **Permission · folder ▾** below the input box to unfold them. Pickers and the input box use 16 px text, so an iPhone does not zoom in while you type.
 
 ### 2.6 Project of a new conversation
 
@@ -259,7 +267,12 @@ When you select a conversation, a banner appears above the records. The banner k
 
 ### 4.2 Sending to several models at once
 
-- **Where**: turn on the **Multiple models** button. While it is on, pressing a model name button adds or removes it as a receiving model (two or more). A model and effort box appears for each model.
+<p align="center">
+  <img src="../images/en/dark/chat-composer-multi-menu.png" alt="The menu of Claude's button under Multiple models: the Model and Effort pickers" width="100%">
+</p>
+
+- **Where**: turn on the **Multiple models** tab. While it is on, pressing a model tab (**Claude** and so on) adds or removes that model (two or more). A tab that is in gets a ✓ and its model's colour. Taking one out of two turns **Multiple models** off, and only the remaining model receives.
+- **Per-model buttons**: the second line shows one **■ model name · effort ▾** button for each model that is in, in the same order as the tabs. The ■ is the model's colour. A button opens a menu upward with the company name at the top and the **Model** and **Effort** pickers below it. The buttons share the row's width, and a long model name is cut short. Hover over a button to see company, model and effort in full, as in **Claude · Opus … · high**.
 - **What happens**: the same request goes to all chosen models at the same time. If a conversation is selected, they all continue in it. If no conversation is selected and **Continue** is on, it continues the conversation that holds the last sessions of all chosen models in this folder if they are all in the same one, and otherwise creates a new joint conversation. The answers gather in one conversation.
 - **Request card**: only one request card remains, with the names of the receiving models gathered, like "User → Claude · Codex".
 - **Keep in mind**: the **Multiple models** lineup (who is in it) and each model's model and effort are saved in this browser. The default lineup is Claude and Codex. Each model uses its own limit.
@@ -370,8 +383,9 @@ When you select a conversation, a banner appears above the records. The banner k
 
 - **What**: a sent request first appears as a request card ("User → Claude", "Sent"), then as a progress card ("Claude · in progress 12s"). The progress card's head shows the start time, the folder name, the model and effort, and whichever marks apply (**📌 Instructions**, **🔍 Auto review**, **⚡ Ultracode**, **🔀 Fork**, **📨 Forwarded**, **🤖 Sent by a model in another conversation**, **🤝 Team**, **🔁 Delegated by …**, **🎭 Role**).
 - **Steps line**: above the answer a line **Working · Command n · Read n · Search n · Edit n · Web n · Thinking n · Failed n · elapsed time** appears, and while running, the current step is shown beside it. Click it to unfold the step list (thinking, tool calls, things said along the way), and click one step to see its full content. When it ends, it folds into **Steps · n steps · time**.
-- **Tool lines**: below the card, **🔧 tool name · content** (latest 30) and **ℹ Notice** lines pile up. When it ends, **📊 elapsed time · input · (cache) · output · model** and **📝 Changed files: …** are added. Click a changed file name to open its diff inside the card (**Open large ↗**, **Close**).
-- **After it finishes**: once the answer is in the shared record, the progress card disappears and turns into a record card. You can unfold the **Steps** line on the record card too (only for turns sent from this window).
+- **Tool lines**: below the card, **🔧 tool name · content** (latest 30) and **ℹ Notice** lines pile up. When it ends, **📊 elapsed time · input · (cache) · output · model** and **📝 Changed files: …** are added. Click a changed file name and a tab for that file opens in the [side pane](side-pane.md) on the right, showing the turn's change.
+- **Scrolling**: while a turn runs, the conversation area and an unfolded step list follow new text and new steps down to the bottom. While you scroll up to read, they do not pull you down; scroll back to the bottom or press **n new ↓** or **↓ To bottom** and they follow again. Only your own scrolling changes whether they follow.
+- **After it finishes**: once the answer is in the shared record, the progress card disappears and turns into a record card. You can unfold the **Steps** line on the record card too (only for turns sent from this window). A stopped or failed turn stays as a marked card, as in [5.7](#57-finished-turns-done-stopped-failed).
 - **Keep in mind**: the server sends progress over an event stream (`/api/events`), so you see the same progress when you open the window on another device. If the connection drops it reconnects after 3 seconds and then receives the progress of running turns from the beginning again. If the answer is empty, **⚠ The answer is empty** is added.
 
 ### 5.2 Running indicators
@@ -382,7 +396,7 @@ When you select a conversation, a banner appears above the records. The banner k
 
 ### 5.3 Stopping
 
-- **Just this job**: **Stop** on the progress card. If it is running, the CLI is ended; if it is queued, it is taken out of the queue and ends as "Cancelled while queued".
+- **Just this job**: **Stop** on the progress card. If it is running, the CLI is ended; if it is queued, it is taken out of the queue and ends as "Cancelled while queued". The stopped turn's card stays under its request, marked **■ Stopped** ([5.7](#57-finished-turns-done-stopped-failed)).
 - **Everything**: **Stop all** to the right of the input box. Shown only when there is running or queued work, it stops all unfinished work on this server (including work in other conversations).
 - **Debates and teams**: **Stop debate** and **Stop** on the banner.
 
@@ -408,6 +422,23 @@ When you select a conversation, a banner appears above the records. The banner k
 
 - When a model tries to run a command or similar under Safe permission, a **⚠ Approval request · model** card appears below the records. The card's buttons, how long it waits, and answering from other devices are in [Permissions and approval cards](permissions.md). If browser notifications are on, a sound plays when a card appears too, and when the tab is hidden its title changes to "(n) Approval request · ACC Studio".
 
+### 5.7 Finished turns: done, stopped, failed
+
+- **What**: the server records how each turn ended, and the window shows it in three ways.
+
+| Mark | When | What the card looks like |
+|---|---|---|
+| (no mark) done | The turn finished its answer | The running card turns into a record card. If no shared record has come 8 seconds after the end, the running card's header gets **· record pending** (only on a turn that succeeded). |
+| **■ Stopped** (grey) | Stopped with **Stop** or **Stop all**, cut off for a new request ([5.4](#54-replacing-with-a-new-request-interrupt-and-run-now)), cancelled while queued, a debate or team stopped | Dim grey left line. The answer text and steps up to the stop, and a reason line (for example **Stopped by the user**, **Stopped: replaced by a new request**) |
+| **✕ Failed** (red) | An error, or a timeout (when `AGENT_CHAT_JOB_TIMEOUT_MS` is set) | Red left line. A **⚠ error message**, and the failed steps (✕) in the steps |
+
+- **Where it sits**: a stopped or failed card does not stay at the bottom; it sits right under its own request card, in time order. When the same request went to several models, it takes its place among that request's other answers by time.
+- **After a reload**: it is kept in the server's turn record (the step files), so after a reload, or in a window on another device, it is drawn again in the same place with the same mark. When the request is not in the shared record yet (the CLIs write a stopped request only when their next turn finishes), the card draws the request card with it.
+- **Show all**: with no conversation selected, the stopped and failed turns of every session on screen are drawn the same way, and the cards carry `📁 project`. They follow the model, folder and computer choices in **Filter**.
+- **What you can do on the card**: **🔁 Reuse the same request** in the header puts that request in the input box (change it and send, and it becomes a new turn in the same conversation). ⧉ copy and the ⋯ menu are there too.
+- **Notifications**: the browser notification's title says **Claude Done**, **Claude Stopped** or **Claude Failed** ([13.2](#132-browser-notifications)).
+- **Keep in mind**: only turns this window (the server) ran have their way of ending recorded. A turn stopped in a terminal or a desktop app shows only what the shared record holds. Automatic review does not review a failed or stopped turn. Through the API, `/api/steps?view=summary` (one conversation) and `/api/steps?view=ended&sessions=…&since=…` (several sessions) give `ok:false`, `end`, `error`, `request` and `text` for stopped and failed turns.
+
 ---
 
 ## 6. What you can do from a turn card
@@ -426,7 +457,7 @@ At the right of a record card's head are **⧉** (copy content) and **⋯** (thi
 | **Ask Claude to review**, **Ask Codex to review**, **Ask Antigravity to review** | Answer cards (except the model's own) | Quotes that answer and sends a "review this" request to that model as a new turn in the same conversation. The permission is the composer's value. |
 | **Copy session ID** | All cards | Copies only a reference to that card's session: `Claude session <ID>` (for Codex `Codex session <ID>`, for Antigravity `Antigravity session <ID>`). No command and no sentence after it. Paste it into another conversation's input box or give it to another model to point at "this session". The window's tools find a conversation from the full ID of any of its sessions ([Internal tools the models use](agent-tools.md#how-the-tools-are-attached-and-common-rules)). To continue the session in a terminal, use **In terminal**. |
 | **In terminal** | Answer cards | Opens that session again in a terminal ([section 12](#12-opening-in-other-apps)). |
-| **Changed files** | Answer cards | Shows below the card the file changes recorded within 2 minutes before and after that turn. Click a file name for its diff. Only turns sent from this window are recorded. |
+| **Changed files** | Answer cards | Shows below the card, as **📝 Changed files: …**, the file changes recorded within 2 minutes before and after that turn. Click a file name to open the turn's change in the [side pane](side-pane.md). Only turns sent from this window are recorded. |
 | **⏪ Revert** | Answer cards | Returns the folder to the snapshot from before that turn started ([section 9](#9-snapshots-and-reverting)). |
 | **🔀 Fork here** | All cards | Splits off a new conversation with the content up to this turn ([4.5](#45-fork-branching)). |
 | **📨 To another conversation** | Answer cards | Forwards this answer to another conversation ([4.4](#44-forwarding-to-another-conversation)). |
@@ -541,16 +572,42 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 
 ---
 
-## 11. Long conversations, new sessions and compaction recovery
+## 11. Context usage, new sessions and compaction recovery
 
-### 11.1 Moving to a new session (the inherited context pack)
+### 11.1 Context usage
+
+<p align="center">
+  <img src="../images/en/dark/chat-context-usage.png" alt="Context usage opened: a row each for Claude, Codex and Antigravity with the model, a bar with the new-session tick, … % used (… of … tokens) and when it was measured" width="100%">
+</p>
+
+- **What**: how full each model's context window is in the selected conversation. It works the way Claude Code's `/context` puts it: the tokens the session's latest model call carried, divided by that model's context window. For example **23% used (46k of 200k tokens)**.
+- **Where**: in the row of buttons under the input box, after 📎, 📨 and 🎤: a small button with a bar and a percent.
+- **The value on the button**: that of the receiving model. Under **Multiple models** it is the highest of the models that are in; with no session of that model yet (a new conversation, or none selected) it is **—**. When any model's usage reaches **New session threshold** in ⚙ Settings, the button turns warning yellow, and hovering shows **Past the new-session mark (200k tokens): the next turn goes on in a new session**. At phone width it shows the percent without the bar.
+- **When clicked**: a menu opens upward. The head says **Context usage** and **tick = new session at 200k tokens**; below it Claude, Codex and Antigravity each get a row (Antigravity only when the agy CLI is there) with:
+  - the name and the model the session used (for example `claude-opus-…`);
+  - **estimate** (when the value or the window is an estimate), **In progress** (a value taken while the turn runs) and the time it was measured;
+  - a bar in the model's colour with a bright upright tick where the new-session threshold is. With the threshold **Off**, or larger than the window, there is no tick;
+  - **23% used (46k of 200k tokens)**, or **—** when that model has no value.
+- **How each company is measured**:
+
+| Model | Tokens used | Context window |
+|---|---|---|
+| Claude | Input + cache reads + cache writes of the session's latest model call. While a turn runs it changes with every model call. | Read by running `claude -p /context --model <model>` without a session. No model is called (0 tokens, no cost, about 2 seconds); it is read once per model and kept in `state/context-windows.json`. Before it is read, or after a failed read (tried again 30 minutes later), the table value below is used and marked **estimate**. |
+| Codex | As the Codex app counts it: the total tokens of the latest call (`last.totalTokens` of `thread/tokenUsage/updated`). | `modelContextWindow` from the same notification. |
+| Antigravity | agy reports only a turn's total, so that total divided by the number of model calls (tool calls + 1) is taken as the size of the latest call. | agy does not report it, so a table of known models is used (Gemini 1,048,576, Antigravity's Claude models 200,000, GPT-OSS 131,072 tokens). The Antigravity row is therefore always **estimate**. |
+
+- **When it updates**: when a conversation is picked, when a turn ends, when a model call's usage arrives while a turn runs (the server event `ctx.usage`), and when you click the button.
+- **Keep in mind**: it is computed from the records of turns this window ran. Turns that continued the same session in a terminal are not counted. The values can also be read with `GET /api/context-usage?root=<conversation>`. How it relates to the new-session threshold is in 11.2 right below.
+
+### 11.2 Moving to a new session (the inherited context pack)
 
 - **What**: when the context of the session being continued grows large, the next turn starts in a new session of the same model within the same conversation. A tailored pack (recent turns, a table of contents of earlier records, notes on related files, the decisions so far) is pasted into the new session as `[이어받은 맥락 묶음]` ("inherited context pack"). For the rest, the model pulls out only what it needs with the `turn_context` tool.
 - **Threshold**: **New session threshold** in ⚙ Settings (**Off**, **100K tokens**, **200K tokens**, **400K tokens**, **600K tokens**; default 200K). It moves over when the context of the previous model call is at or above the threshold.
+- **The same value as context usage**: the "context of the previous model call" that decides the move is the same value as "tokens used" in [11.1](#111-context-usage): input plus cache for Claude, input plus output of the latest call for Codex (calls of subagents left out), the estimated size of the latest call for Antigravity. So when the context usage bar reaches the tick and the button turns yellow, the next turn to that model starts in a new session.
 - **On screen**: that turn's progress card gets the note **🧳 The resumed session's context is about nK tokens (threshold nK), so it continues in a new session · tailored pack about n.nK tokens**. The conversation stays the same; only the number of sessions grows.
 - **Keep in mind**: it needs the turn record store (the work record feature). It does not apply to debates, forks or workspace turns.
 
-### 11.2 Compaction recovery
+### 11.3 Compaction recovery
 
 - **What**: in project folders with the work record on, after Claude or Codex compacts its own conversation, the next turn gets the currently valid decisions and a record index pasted in once. This lets the model find context lost to compaction again.
 - **Keep in mind**: there is no button to turn it on or off. The detailed behaviour is covered by [Work record](version-control.md) and [How it works](how-it-works.md).
@@ -575,20 +632,37 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 ## 13. Convenience features
 
-### 13.1 Theme
-
-- **Where**: ⚙ Settings → **This device** → **Theme**: **Follow system setting**, **Light**, **Dark**.
-- **Keep in mind**: saved in this browser. Other tabs in the same browser follow at once.
+### 13.1 Look and colours
 
 <p align="center">
-  <img src="../images/en/light/chat-mobile.png" alt="Chat window at phone width (light)" width="45%">
-  <img src="../images/en/dark/chat-mobile.png" alt="Chat window at phone width (dark)" width="45%">
+  <img src="../images/en/dark/chat-mobile.png" alt="Chat window at phone width: the accent-coloured top bar, dark backgrounds, cards with their model's colour line" width="375">
 </p>
+
+- **There is one theme.** There is nothing to choose; the chat window, work record, backup, cluster and login screens all have the same look.
+- **Style**: the style of a terminal.
+  - A monospaced font (Consolas, Cascadia Mono and others, with Malgun Gothic and others for Korean). The window's frame is 13 px; the conversation text (in request and answer cards), being read at length, is 14 px with a line height of 1.6, and 15 px on a phone. The smallest text is 11 px.
+  - All corners are square. Only status dots and the spinning progress mark are round.
+  - The top bar is dark text on the accent colour. Buttons on it have no background and dark text, and things that need a status colour, such as the limit badges, sit in small dark chips (coloured text on the accent would be hard to read).
+  - Floating boxes such as menus, dialogs and toasts are set off by a 1 px accent-coloured border.
+  - Scroll bars are thin, and colour changes take at most 0.1 seconds. With reduced motion turned on in the operating system, blinking and transitions are all off.
+- **Colour is used only where it means something.** Backgrounds and text are neutral (pure white and pure black are avoided against glare), and colour carries only the five meanings below.
+
+| Colour | Meaning | Where |
+|---|---|---|
+| Lime green (the accent) | What is picked, the main action, progress and success | The top bar, picked tabs and chips (dark text on the accent), panel titles, main buttons such as **Send**, the focus outline, links, the left line of the user's request cards, the in-progress dot |
+| Orange · teal · violet | Claude · Codex · Antigravity | Model names and tags, the left line of answer cards, the background of the picked model tab, the ■ on **Multiple models** buttons, the context usage bars. **⚡ Ultracode** when on is filled with Claude's colour |
+| Yellow | Waiting, warning | Approval request cards, limits at 75% or more, context usage past the new-session threshold, the text found by record search |
+| Red | Failure, deleting | **✕ Failed** and the left line of a failed card, error messages, **🗑 Delete conversation**, limits at 90% or more |
+| Grey | Stopped, secondary | **■ Stopped** and the left line of a stopped card, secondary text |
+
+- **Picked rows**: a row with a lot in it, such as the picked conversation in the list, is not inverted; it gets a faint green background, a 2 px accent line on the left and a bright title only. That keeps the colours of the model tags in it readable.
+- **Legibility targets**: body text at least 7:1 contrast against its background, small and secondary text at least 4.5:1 on every background, dark text on the accent or a model colour at least 7:1. The computed values are: body text 13.7:1, secondary text 6.4:1 (5.2:1 on the background with the least contrast), the accent 11.0:1, dark text on the accent and model colours 7.1 to 11.1:1. State is never told by colour alone; symbols and words such as ■ ✕ ⚠ go with it.
+- **Keep in mind**: the colour values live in one place, the `:root` variables (`--accent`, `--claude`, `--danger` and so on) at the top of `web/chat-ui.css`, which every screen reads.
 
 ### 13.2 Browser notifications
 
 - **Where**: ⚙ Settings → **This device** → **Notify with a sound and a notification when a turn finishes**.
-- **What happens**: turning it on plays a short sound as a check, and the first time the browser asks to allow notifications. After that, a short sound plays when a turn ends or an approval card appears. When the tab is hidden, "Claude Done/Failed" and the start of the answer appear as a browser notification, and a number is added to the tab title.
+- **What happens**: turning it on plays a short sound as a check, and the first time the browser asks to allow notifications. After that, a short sound plays when a turn ends or an approval card appears. When the tab is hidden, a browser notification appears according to how the turn ended: **Claude Done** (with the start of the answer), **Claude Stopped** or **Claude Failed** (with the reason), and a number is added to the tab title.
 - **Keep in mind**: saved in this browser. Notification windows appear only if you allow browser notifications.
 
 ### 13.3 New version notice and automatic reload
@@ -601,17 +675,24 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 - 1,180 px wide or less: the right-side panel opens over the screen, and clicking the dark area outside closes it. The limit badges are hidden.
 - 900 px wide or less: the conversation list is hidden; open it with **☰**.
-- 640 px wide or less: the title text is hidden, the model buttons take a whole row, and the permission, options and folder rows unfold with **Permission · folder ▾**. The extra details on the banner are hidden, and **🔍 Auto review** moves into **Conversation ▾**.
+- 641 px wide or more: the upper part of the composer is two lines at every width (the model tabs with permission and **Options ▾** on the first, the model row on the second). When the model row is short of room, its pickers and buttons shrink and **⚡ Ultracode** keeps only ⚡.
+- 640 px wide or less: the top bar grows to 44 px and the title text is hidden. The composer always shows only the model tabs and the model row; permission, **Options ▾** and the folder row unfold with **Permission · folder ▾**. The buttons of **Multiple models** share the width equally, and the context usage button shows only the percent. Pickers and input boxes use 16 px text (so an iPhone does not zoom in). The extra details on the banner are hidden, and **🔍 Auto review** moves into **Conversation ▾**. Drawer panels and the [side pane](side-pane.md) cover the whole screen. The steps header wraps, and long paths and addresses in unfolded steps wrap inside the card instead of pushing it sideways.
 - On touch screens, buttons and input boxes get bigger.
 - To connect from other devices, start the server with whichever of `--lan`, `--proxy` or `--tunnel-port` fits and sign in with the password ([Access from outside](remote-access.md), [Sign-in, outside access and secret vault](security.md)).
 
 ### 13.5 Other conveniences
 
-- **New item notice**: when new records arrive while you are scrolled up, a **n new ↓** button appears. When you are far up, **↓ To bottom** appears.
+- **New item notice and following**: at the bottom, the view follows new records and text in progress. While you are scrolled up it does not pull you down; when new records arrive a **n new ↓** button appears, and when you are far up, **↓ To bottom**. Press it or scroll to the bottom yourself and it follows again. Only your own scrolling changes whether it follows (the program moving the view does not).
 - **Esc**: closes, in this order, an open menu → an open conversation list → an open panel.
 - **Toasts**: confirmation and error messages show briefly in a corner of the screen and close when clicked.
 - **Prompt boxes**: name inputs and "Continue?" questions appear as boxes inside the window. Enter confirms; Esc or clicking outside cancels.
 - **Copying code blocks**: code blocks in answers have a copy button.
+
+### 13.6 Side pane
+
+- **What**: a panel on the right of the conversation. It opens files as tabs to show their text (line numbers, highlighting), a Markdown preview, pictures and the turn's change.
+- **Where**: it opens by itself when you click a file link in an answer or a file name under **📝 Changed files**. **Tools ▾** → **📄 Side pane** opens it too.
+- **Keep in mind**: it opens only files in the conversation's working folders or a registered project folder, or files its turn records name. It never opens the server's password or state folder, and a file whose name suggests secrets opens only after a confirmation in a window opened on this PC. Drag its border to change the width (this browser remembers it), and use ⤢ to cover the conversation area for a wide view. Details are in [Side pane](side-pane.md).
 
 ---
 
@@ -619,7 +700,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 - **Where**: **⚙** at the far right of the header.
 - **What happens**: changes are saved immediately. Only the **This device** items are saved in this browser; the rest are saved on the server and used the same on PC and phone.
-- **Groups**: **🌐 Language** (Auto, 한국어, English; saved on the server and applied to every device), **Per-model defaults** (model and effort for Claude, Codex and Antigravity; **Tool default** uses each CLI's setting as it is; also used by schedules, automatic review, teams and delegation that do not set a model of their own), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (titling, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, limits to keep), **Commit credit** (author, list the model as co-author, commit owner), **This device** (notifications, theme).
+- **Groups**: **🌐 Language** (Auto, 한국어, English; saved on the server and applied to every device), **Per-model defaults** (model and effort for Claude, Codex and Antigravity; **Tool default** uses each CLI's setting as it is; also used by schedules, automatic review, teams and delegation that do not set a model of their own), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (titling, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, limits to keep), **Commit credit** (author, list the model as co-author, commit owner), **This device** (**Notify with a sound and a notification when a turn finishes**).
 - The default and range of each item are in the [full settings list](settings.md). How to have a model change settings is in [What you can hand to the agents](agent-settings.md).
 
 ---
@@ -674,6 +755,7 @@ The following features have a route on the server but no button in the chat wind
 ## Related documents
 
 - [Screen guide](screens.md)
+- [Side pane](side-pane.md)
 - [How it works](how-it-works.md)
 - [Permissions and approval cards](permissions.md)
 - [Work record (built-in version control)](version-control.md)
@@ -686,9 +768,12 @@ The following features have a route on the server but no button in the chat wind
 
 ## Code references
 
-- `web/chat.html` (composer, conversation list, banner and conversation menu, turn cards, progress cards, all panels, approval cards, shortcuts, drafts and history, new version reload, copy session ID `sessionRef`, deleting a conversation `deleteConv` and `dropConv`)
-- `web/chat-ui.js` (theme, helper session list and work log panel `childSessionList`, `showChildLog`, `childStep`, copy)
-- `web/chat-ui.css` (narrow screen layout: 1180, 900 and 640 px, touch screens)
+- `web/chat.html` (composer, the model row and the **Multiple models** buttons `fillMulti`, `mpLabel`, Ultracode `ultraPlace`, `ultraSet`, conversation list, banner and conversation menu, turn cards, progress cards, finished cards `endClass`, `endedCard`, `drawEnded`, following the scroll `scrollIntent`, `stepsKeep`, all panels, approval cards, shortcuts, drafts and history, new version reload, copy session ID `sessionRef`, deleting a conversation `deleteConv` and `dropConv`)
+- `web/chat-ui.js` (helper session list and work log panel `childSessionList`, `showChildLog`, `childStep`, copy, Markdown `md`)
+- `web/chat-ui.css` (theme variables `:root`, the composer's two-line layout, narrow screen layout: 1180, 900 and 640 px, touch screens)
+- `web/context-usage.js` (the context usage button and menu), `src/server/context-usage.js` (the measurement per company, the table of windows, reading `claude -p /context`)
+- `web/side-pane.js`, `src/server/file-view.js` (the side pane; see [Side pane](side-pane.md#source-code))
+- `src/server/turn-end.js` (how a turn ended, `end`)
 - `src/server/live-view.js` (all routes: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `prepareCross`, `maybeStartFresh`, `maybeAutoReview`, `maybeAutoName`, `summarize`, `runSchedule`, `runDigest`, `tickSchedules`, `blockedBy`, `preemptJob`, `openElsewhere`, `handOffToClaudeApp`, `restartBlocker`, `busyReason`, `deleteConversation` and `purgeDeleted`, and `send`, `delegate` and `note` under `/api/agent/*`)
 - `src/server/conversation-delete.js` (rewriting record files safely when deleting, finding attachment paths)
 - `src/server/codex-child-sessions.js` (reading the helper session list and work logs)
