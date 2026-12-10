@@ -1023,6 +1023,8 @@ const browserPane = require('./browser-pane').createBrowserPane({
   allowRemote: () => !!(sessions.settings.sidePane && sessions.settings.sidePane.remoteBrowser), broadcast: (ev, data) => broadcast(ev, data)
 });
 process.on('exit', () => browserPane.close());
+// the models' browser tool goes where the settings tool goes (turns the user sent), when this PC has a browser
+const browserToolOn = job => browserPane.available && settingsToolOn(job);
 // ---------- the steps of a turn, for the "작업 과정" list above each answer ----------
 // What the model did on the way to its answer, in order: thoughts (or their summaries, when the tool sends them), tool calls with
 // how they ended, and what it said before going on. Sent live as job.step events and kept per session for finished turns.
@@ -1272,7 +1274,7 @@ function buildCommand(job) {
     if (resumeId) { args.push('--resume', resumeId); if (fork) args.push('--fork-session'); }
     const servers = {};
     if (fs.existsSync(APPROVAL_MCP)) { servers.approvals = { command: process.execPath, args: [APPROVAL_MCP] }; args.push('--permission-prompt-tool', 'mcp__approvals__ask'); }
-    if (fs.existsSync(AGENTCHAT_MCP)) { servers.agentchat = { command: process.execPath, args: [AGENTCHAT_MCP], env: { AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, ...projEnv(job), ...(job.studio?{WORK_CAP:job.studio.cap}:shouldVersion(job.cwd)?{WORK_CONTEXT_INDEX:'1'}:{}), ...(job.branchKey?{WORK_BRANCH_KEY:job.branchKey}:{}), ...(tcToolOn(job)?{AGENT_CHAT_TURN_CONTEXT:'1'}:{}), ...(settingsToolOn(job)?{AGENT_CHAT_SETTINGS:'1'}:{}), ...(termToolOn(job)?{AGENT_CHAT_TERMINAL:'1'}:{}) } }; job.agentTools = true; }
+    if (fs.existsSync(AGENTCHAT_MCP)) { servers.agentchat = { command: process.execPath, args: [AGENTCHAT_MCP], env: { AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, ...projEnv(job), ...(job.studio?{WORK_CAP:job.studio.cap}:shouldVersion(job.cwd)?{WORK_CONTEXT_INDEX:'1'}:{}), ...(job.branchKey?{WORK_BRANCH_KEY:job.branchKey}:{}), ...(tcToolOn(job)?{AGENT_CHAT_TURN_CONTEXT:'1'}:{}), ...(settingsToolOn(job)?{AGENT_CHAT_SETTINGS:'1'}:{}), ...(termToolOn(job)?{AGENT_CHAT_TERMINAL:'1'}:{}), ...(browserToolOn(job)?{AGENT_CHAT_BROWSER:'1'}:{}) } }; job.agentTools = true; }
     if (Object.keys(servers).length) args.push('--mcp-config', JSON.stringify({ mcpServers: servers }));
     // Messages from the other models' turns reach this one through its session inbox (agent-messages.js); a -p session takes them
     // without a person to approve them only with this setting.
@@ -1314,7 +1316,7 @@ function codexToolArgs(job) {
   if (!fs.existsSync(AGENTCHAT_MCP)) return [];
   const q = s => JSON.stringify(String(s).replace(/\\/g, '/'));
   job.agentTools = true;
-  return ['-c', `mcp_servers.agentchat.command=${q(process.execPath)}`, '-c', `mcp_servers.agentchat.args=[${q(AGENTCHAT_MCP)}]`, '-c', `mcp_servers.agentchat.env={AGENT_CHAT_PORT=${q(String(PORT))},AGENT_CHAT_JOB=${q(job.id)}${job.studio?',WORK_CAP='+q(job.studio.cap):shouldVersion(job.cwd)?',WORK_CONTEXT_INDEX="1"':''}${job.branchKey?',WORK_BRANCH_KEY='+q(job.branchKey):''}${tcToolOn(job)?',AGENT_CHAT_TURN_CONTEXT="1"':''}${settingsToolOn(job)?',AGENT_CHAT_SETTINGS="1"':''}${termToolOn(job)?',AGENT_CHAT_TERMINAL="1"':''}}`, '-c', 'mcp_servers.agentchat.tool_timeout_sec=1560', '-c', 'mcp_servers.agentchat.default_tools_approval_mode="approve"'];
+  return ['-c', `mcp_servers.agentchat.command=${q(process.execPath)}`, '-c', `mcp_servers.agentchat.args=[${q(AGENTCHAT_MCP)}]`, '-c', `mcp_servers.agentchat.env={AGENT_CHAT_PORT=${q(String(PORT))},AGENT_CHAT_JOB=${q(job.id)}${job.studio?',WORK_CAP='+q(job.studio.cap):shouldVersion(job.cwd)?',WORK_CONTEXT_INDEX="1"':''}${job.branchKey?',WORK_BRANCH_KEY='+q(job.branchKey):''}${tcToolOn(job)?',AGENT_CHAT_TURN_CONTEXT="1"':''}${settingsToolOn(job)?',AGENT_CHAT_SETTINGS="1"':''}${termToolOn(job)?',AGENT_CHAT_TERMINAL="1"':''}${browserToolOn(job)?',AGENT_CHAT_BROWSER="1"':''}}`, '-c', 'mcp_servers.agentchat.tool_timeout_sec=1560', '-c', 'mcp_servers.agentchat.default_tools_approval_mode="approve"'];
 }
 // ---------- Codex through `codex app-server` (codex-appserver.js) ----------
 // The same turn as `codex exec`, except that Codex can ask and wait for an answer: commands and patches that leave the sandbox,
@@ -2353,7 +2355,7 @@ function startAgyAcp(job, prompt) {
   child.on('close', code => { dead = true; for (const w of waiting.values()) w.reject(new Error(T`Antigravity가 끝났습니다(종료 코드 ${code}). ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 300)}`)); waiting.clear(); });
   (async () => {
     await call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'agent-chat', version: '1' } });
-    const mcpServers = job.agentTools ? [{ name: 'agentchat', command: process.execPath, args: [AGENTCHAT_MCP], env: [{ name: 'AGENT_CHAT_PORT', value: String(PORT) }, { name: 'AGENT_CHAT_JOB', value: job.id }, { name: 'AGENT_CHAT_MAX_WAIT', value: '150' }, ...(job.studio?[{name:'WORK_CAP',value:job.studio.cap}]:shouldVersion(job.cwd)?[{name:'WORK_CONTEXT_INDEX',value:'1'}]:[]), ...(job.branchKey?[{name:'WORK_BRANCH_KEY',value:job.branchKey}]:[]), ...(tcToolOn(job)?[{name:'AGENT_CHAT_TURN_CONTEXT',value:'1'}]:[]), ...(settingsToolOn(job)?[{name:'AGENT_CHAT_SETTINGS',value:'1'}]:[]), ...(termToolOn(job)?[{name:'AGENT_CHAT_TERMINAL',value:'1'}]:[])] }] : []; // agy gives up on a tool call after 3 minutes: the tools answer "still running" before that
+    const mcpServers = job.agentTools ? [{ name: 'agentchat', command: process.execPath, args: [AGENTCHAT_MCP], env: [{ name: 'AGENT_CHAT_PORT', value: String(PORT) }, { name: 'AGENT_CHAT_JOB', value: job.id }, { name: 'AGENT_CHAT_MAX_WAIT', value: '150' }, ...(job.studio?[{name:'WORK_CAP',value:job.studio.cap}]:shouldVersion(job.cwd)?[{name:'WORK_CONTEXT_INDEX',value:'1'}]:[]), ...(job.branchKey?[{name:'WORK_BRANCH_KEY',value:job.branchKey}]:[]), ...(tcToolOn(job)?[{name:'AGENT_CHAT_TURN_CONTEXT',value:'1'}]:[]), ...(settingsToolOn(job)?[{name:'AGENT_CHAT_SETTINGS',value:'1'}]:[]), ...(termToolOn(job)?[{name:'AGENT_CHAT_TERMINAL',value:'1'}]:[]), ...(browserToolOn(job)?[{name:'AGENT_CHAT_BROWSER',value:'1'}]:[])] }] : []; // agy gives up on a tool call after 3 minutes: the tools answer "still running" before that
     let s;
     if (job.resumeId) {
       // resume keeps the earlier turns out of the stream; load (older builds) replays them, which `live` keeps off the page
@@ -4827,6 +4829,15 @@ const server = http.createServer(async (req, res) => {
         broadcast(p.scope === 'conversation' ? 'conv.renamed' : 'meta.changed', {});
         broadcast('job.note', { jobId: me.id, note: T`⚙ 설정 변경: ${p.conversation ? T`대화 '${p.conversation.name || p.conversation.id.slice(0, 8)}'의 ` : ''}${p.label} ${p.shown.before} → ${p.shown.after}${by === 'user' ? T(' (사용자 허용)') : ''}` });
         return json(res, 200, { ok: true, key: p.key, label: p.label, before: p.shown.before, after: p.shown.after, applies: p.applies, approved_by: by });
+      } catch (e) { return json(res, 200, { error: e.message }); }
+    }
+    // browser (browser-pane.js): the side pane's browser for the models: open (a safe turn asks once per site), read, screenshot, wait_user
+    if (op === 'browser') {
+      if (!me || me.status !== 'running') return json(res, 200, { error: '실행 중인 턴에서만 쓸 수 있습니다' });
+      if (!browserToolOn(me)) return json(res, 200, { error: '이 턴에는 browser 도구가 없다.' });
+      try {
+        return json(res, 200, await browserPane.tool(me, b, { root: myRoot || '', mode: me.mode, readOnly: !!readOnlyTurn, allowed: !!(me.allowTools && me.allowTools.has('브라우저 열기')),
+          ask: card => approvalAsk(me, card), running: () => me.status === 'running', maxWait: Number(b.max_wait) || 0 }));
       } catch (e) { return json(res, 200, { error: e.message }); }
     }
     if ((op === 'send' || op === 'stop') && readOnlyTurn) return json(res, 200, { error: '이 턴은 읽기 전용(읽기만/계획만) 권한이라 다른 대화에 보내거나 중단시킬 수 없다. 메모(leave_note)는 가능하다. 필요하면 사용자에게 안전·자동 권한으로 다시 요청해 달라고 말하라.' });

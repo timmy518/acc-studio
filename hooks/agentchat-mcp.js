@@ -63,6 +63,10 @@ if (process.env.AGENT_CHAT_SETTINGS === '1') TOOLS.push({ name: 'settings', desc
 // type into it. Offered with the settings tool, and only when the PC can start a terminal (the server sets AGENT_CHAT_TERMINAL).
 if (process.env.AGENT_CHAT_TERMINAL === '1') TOOLS.push({ name: 'terminal', description: '창 옆 패널의 터미널에서 명령 실행(사용자가 실시간으로 봄). 오래 걸리거나 사용자 입력(로그인·비밀번호 등)이 필요할 수 있는 명령에 쓴다. op: run(command, cwd) · read(id: 새 출력) · wait(id) · write(id, text: \\n은 Enter) · kill(id) · ask_user(id, message: 사용자가 직접 입력할 때까지 기다림) · list. 읽기 전용 턴은 read·list만, 안전은 run·write·kill마다 승인.',
   inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['run', 'read', 'wait', 'write', 'kill', 'ask_user', 'list'] }, command: { type: 'string' }, cwd: { type: 'string' }, id: { type: 'string' }, text: { type: 'string' }, message: { type: 'string' }, timeout_sec: { type: 'number' } }, required: ['op'] } });
+// The side pane's browser (live-view.js /api/agent/browser, src/server/browser-pane.js): offered with the settings tool, when this PC
+// has Edge or Chrome (the server sets AGENT_CHAT_BROWSER). The model opens and reads pages; clicking and typing stay with the user.
+if (process.env.AGENT_CHAT_BROWSER === '1') TOOLS.push({ name: 'browser', description: '사용자 옆 패널의 브라우저(이 PC의 Edge, 로그인 유지). op: open(url을 새 탭에) · read(주소·제목·보이는 글) · screenshot(PNG 파일 경로) · wait_user(message: 로그인처럼 사용자가 할 일을 알리고 「계속」까지 대기). tab: 탭 id(비우면 이 대화가 연 마지막 탭). 클릭·입력은 못 한다. 읽기 전용 턴은 read·screenshot만, 안전은 사이트마다 승인.',
+  inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['open', 'read', 'screenshot', 'wait_user'] }, url: { type: 'string' }, tab: { type: 'string' }, message: { type: 'string' } }, required: ['op'] } });
 
 // Branches for several models on one project (live-view.js /api/work-branch): offered only to turns in a tracked project folder,
 // which the server gives a key of their own (WORK_BRANCH_KEY).
@@ -128,6 +132,10 @@ async function run(name, a) {
     const op = String(a.op || 'list'), long = op === 'run' || op === 'wait' || op === 'ask_user' || op === 'write' || op === 'kill';
     return call('terminal', { op, command: a.command, cwd: a.cwd, id: a.id, text: a.text, message: a.message, timeout_sec: a.timeout_sec, max_wait: MAX_WAIT || undefined },
       long ? (MAX_WAIT ? (MAX_WAIT + 30) * 1000 : 27 * 60000) : 30000); // run, write and kill may also wait for an approval card
+  }
+  if (name === 'browser') { // open may wait for the approval card and wait_user for the user's 「계속」; a host that cuts tool calls short says how long it waits
+    const long = a.op === 'open' || a.op === 'wait_user';
+    return call('browser', { op: a.op, url: a.url, tab: a.tab, message: a.message, max_wait: MAX_WAIT || undefined }, long ? (MAX_WAIT ? (MAX_WAIT + 30) * 1000 : 11 * 60000) : 60000);
   }
   if (name === 'list_conversations') return call('conversations', { query: a.query || '', limit: a.limit || 30 });
   if (name === 'conversation_status') return call('status', { conversation: a.conversation });

@@ -639,11 +639,98 @@ function createBrowserPane(o) {
     return { ok: false, status: 404, error: 'not found' };
   }
 
+  // ---- the models' tool (hooks/agentchat-mcp.js `browser`, POST /api/agent/browser) ----
+  // ctx: { root, mode, readOnly, allowed (the turn always allows 브라우저 열기), ask(card) -> { behavior }, running() -> bool, maxWait (s) }
+  // The answers keep the Korean, as the other tools do; the approval card and the notices people read go through T.
+  function pickTab(ref, root) {
+    if (ref) return tabs.get(String(ref)) || [...tabs.values()].find(t => t.id.startsWith(String(ref))) || null;
+    const all = [...tabs.values()];
+    const mine = all.filter(t => t.conv && t.conv === root && t.modelAt).sort((a, b) => b.modelAt - a.modelAt)[0];
+    return mine || all.sort((a, b) => b.usedAt - a.usedAt)[0] || null;
+  }
+  const brief = () => [...tabs.values()].map(t => ({ tab: t.id, title: t.title, url: shownUrl(t.url) }));
+  async function tool(me, b, ctx) {
+    if (!available) return { error: '이 PC에 Edge나 Chrome이 없어 browser 도구를 쓸 수 없다.' };
+    const op = String(b.op || '');
+    if (!['open', 'read', 'screenshot', 'wait_user'].includes(op)) return { error: 'op는 open·read·screenshot·wait_user 중 하나다.' };
+    if ((op === 'open' || op === 'wait_user') && ctx.readOnly) return { error: '이 턴은 읽기 전용(읽기만/계획만) 권한이라 read·screenshot만 된다. 페이지를 열거나 사용자에게 맡기려면 사용자에게 안전·자동 권한으로 다시 요청해 달라고 말하라.' };
+    touch();
+    if (op === 'open') {
+      const target = normalizeInput(b.url);
+      if (!target) return { error: 'url이 주소가 아니다(https://… 형식).' };
+      const c = checkUrl(target, ownPorts());
+      if (!c.ok) return { error: c.code === 'self' ? '이 대화창 서버 자신의 주소는 열 수 없다.' : c.code === 'scheme' ? 'http와 https 주소만 열 수 있다.' : '주소가 올바르지 않다.' };
+      const origin = new URL(c.url).origin;
+      const seen = me.browserOrigins || (me.browserOrigins = new Set());
+      if (ctx.mode !== 'auto' && !ctx.allowed && !seen.has(origin)) {
+        const wait = ctx.maxWait > 0 ? Math.max(20, ctx.maxWait - 10) * 1000 : undefined;
+        const ans = await ctx.ask({ tool: '브라우저 열기', summary: T('사이트: {0}\n주소: {1}', origin, c.url), input: { url: c.url }, timeoutMs: wait });
+        if (!ans || ans.behavior !== 'allow') return { ok: false, error: '사용자가 이 사이트를 여는 것을 허용하지 않았다' + (ans && ans.message ? ` (${ans.message})` : '') + '. 열지 않았다고 그대로 보고하라.' };
+        if (!ctx.running()) return { ok: false, error: '턴이 끝나 열지 않았다.' };
+      }
+      seen.add(origin);
+      let tab = b.tab ? pickTab(b.tab, ctx.root) : null;
+      if (b.tab && !tab) return { error: `없는 탭: ${b.tab}`, tabs: brief() };
+      if (!tab) {
+        if (tabs.size >= MAX_TABS) return { error: `브라우저 탭이 ${MAX_TABS}개로 꽉 찼다. tab에 기존 탭을 정해 그 탭에서 열어라.`, tabs: brief() };
+        tab = makeTab({ by: 'model', conv: ctx.root });
+        emitTabs();
+      }
+      tab.modelAt = Date.now(); tab.conv = tab.conv || ctx.root;
+      const landing = waitLoad(tab, 15000);
+      let r;
+      try { r = await navigate(tab, c.url); } catch (e) { return { error: e.message }; }
+      broadcast('browser.attention', { id: tab.id, kind: 'open', message: T('모델이 옆 패널에 페이지를 열었습니다: {0}', new URL(c.url).host) });
+      if (!r.error) await landing;
+      return { ok: true, tab: tab.id, url: shownUrl(tab.url), title: tab.title, ...(r.error ? { load_error: r.error } : {}), note: '사용자 옆 패널에 열었다. 글은 read, 그림은 screenshot. 로그인처럼 사용자가 할 일은 wait_user.' };
+    }
+    const tab = pickTab(b.tab, ctx.root);
+    if (!tab) return { error: b.tab ? `없는 탭: ${b.tab}` : '열린 브라우저 탭이 없다. open으로 먼저 열어라.', tabs: brief() };
+    try { await wake(tab); } catch (e) { return { error: e.message }; }
+    if (op === 'read') {
+      const r = await send('Runtime.evaluate', { returnByValue: true, expression: '({url:location.href,title:document.title,text:document.body?document.body.innerText:""})' }, tab.session, 15000);
+      const v = (r.result && r.result.result && r.result.result.value) || {};
+      const text = String(v.text || '');
+      return { ok: true, tab: tab.id, url: shownUrl(v.url || tab.url), title: v.title || tab.title, text: text.slice(0, READ_MAX), truncated: text.length > READ_MAX, chars: text.length, tabs: tabs.size > 1 ? brief() : undefined };
+    }
+    if (op === 'screenshot') {
+      const r = await send('Page.captureScreenshot', { format: 'png' }, tab.session, 20000);
+      if (!r.result || !r.result.data) return { error: '화면을 찍지 못했다.' };
+      fs.mkdirSync(SHOT_DIR, { recursive: true });
+      try { for (const f of fs.readdirSync(SHOT_DIR)) { const p = path.join(SHOT_DIR, f); if (Date.now() - fs.statSync(p).mtimeMs > SHOT_KEEP_MS) fs.unlinkSync(p); } } catch { /* in use */ }
+      const file = path.join(SHOT_DIR, `${tab.id}-${new Date().toISOString().replace(/[:.]/g, '-')}.png`);
+      fs.writeFileSync(file, Buffer.from(r.result.data, 'base64'));
+      return { ok: true, tab: tab.id, url: shownUrl(tab.url), title: tab.title, file, width: tab.vw, height: tab.vh, note: '이 PNG 파일을 읽어서 보라. 1시간 뒤 지워진다.' };
+    }
+    // wait_user: the tab shows the message and 「계속」; the call comes back when it is pressed, or in time to be called again
+    const message = String(b.message || '').trim().slice(0, 300) || '이 탭에서 할 일을 마치면 「계속」을 눌러 주세요.';
+    if (tab.waitDone) tab.waitDone('replaced');
+    if (tab.continued && Date.now() - tab.continued < 30 * 60000) { tab.continued = 0; return { ok: true, continued: true, tab: tab.id, url: shownUrl(tab.url), title: tab.title }; }
+    tab.continued = 0;
+    tab.wait = { message, conv: ctx.root };
+    const limit = Math.min(600, ctx.maxWait > 0 ? Math.max(20, ctx.maxWait - 10) : 600) * 1000;
+    emitState(tab);
+    broadcast('browser.attention', { id: tab.id, kind: 'wait', message: T('모델이 기다립니다: {0}', message) });
+    const how = await new Promise(resolve => {
+      const t0 = Date.now();
+      const iv = setInterval(() => { if (!ctx.running()) finish('ended'); else if (Date.now() - t0 > limit) finish('timeout'); }, 500);
+      function finish(why) { clearInterval(iv); if (tab.waitDone === finish) tab.waitDone = null; resolve(why); }
+      tab.waitDone = finish;
+    });
+    if (how === 'timeout') return { ok: false, waiting: true, tab: tab.id, note: `${Math.round(limit / 1000)}초 동안 사용자가 「계속」을 누르지 않았다. 안내는 탭에 남아 있다. 더 기다리려면 wait_user를 다시 불러라.` };
+    if (how !== 'replaced') { tab.wait = null; emitState(tab); }
+    if (how === 'ended') return { ok: false, error: '턴이 끝났다.' };
+    if (how === 'closed') return { ok: false, error: '사용자가 탭을 닫았다.' };
+    if (how === 'replaced') return { ok: false, error: '같은 탭에 새 wait_user가 들어와 이 기다림은 끝났다.' };
+    return { ok: true, continued: true, tab: tab.id, url: shownUrl(tab.url), title: tab.title };
+  }
+
   return {
     available,
     name: found ? found.name : '',
     profile,
     handle,
+    tool,
     meta: req => ({ available, name: found ? found.name : '', control: available && canControl(req), remote: !!o.allowRemote() }),
     settingChanged: () => broadcast('browser.tabs', { tabs: [...tabs.values()].map(t => view(t)) }),
     running: () => !!proc,

@@ -1,6 +1,6 @@
 'use strict';
 // The side pane's browser on a running server with this PC's real Edge (or Chrome), token-free (src/server/browser-pane.js,
-// /api/browser/*): a live-view.js on port 47931 with the fake CLIs of
+// /api/browser/*, the models' `browser` tool through /api/agent/browser): a live-view.js on port 47931 with the fake CLIs of
 // tests/shared-conversation and a fixed password, its own state folder (so its own browser profile), and a small test site on
 // another port. It checks:
 //   - a tab opens a page; the picture comes as JPEG frames (measured: frames and bytes per second, static and moving, at two
@@ -10,6 +10,9 @@
 //     a script's fetch, a script's jump to file:);
 //   - another device sees the tabs and the picture but may not drive them, unless ⚙ sidePane.remoteBrowser is on (which another
 //     device may not switch on itself); no sign-in, no answer; another site's request and a POST without the header are refused;
+//   - the models' tool: offered only with AGENT_CHAT_BROWSER (to turns the user sent); open asks once per site in a safe turn,
+//     not in an auto turn, and not at all in a read-only turn (read and screenshot only); read, screenshot (a PNG file),
+//     wait_user (comes back on 「계속」, or "still waiting" in time for a host that cuts tool calls short);
 //   - with no tab left the browser is closed after the idle time.
 // No model is called and the production server is not touched. Skips (exit 0) when this PC has neither Edge nor Chrome.
 // Usage: node tests/browser-pane/browser-pane-test.js [path to a live-view.js]      Exit code 0 = all checks passed.
@@ -18,6 +21,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const ROOT = path.join(__dirname, '..', '..');
 const FILE = path.resolve(process.argv[2] || path.join(ROOT, 'src', 'server', 'live-view.js'));
 const WRAP = path.join(ROOT, 'tests', 'shared-conversation', 'instance.js');
+const MCP = path.join(ROOT, 'hooks', 'agentchat-mcp.js');
 const { findBrowser } = require(path.join(ROOT, 'src', 'server', 'browser-pane.js'));
 const PORT = 47931, PASS = 'test-pass-7741';
 let failed = 0, passed = 0;
@@ -97,6 +101,18 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
   if (!up) { console.error('the test instance did not start:\n' + log.slice(-800)); try { server.kill(); } catch (e) { /* gone */ } process.exit(2); }
   const measures = [];
   try {
+    // ---- the MCP side ----
+    const mcpTools = extra => new Promise(resolve => {
+      const c = spawn(process.execPath, [MCP], { env: { ...process.env, AGENT_CHAT_TURN_CONTEXT: '', WORK_BRANCH_KEY: '', WORK_CAP: '', WORK_CONTEXT_INDEX: '', AGENT_CHAT_SETTINGS: '', AGENT_CHAT_BROWSER: '', ...extra }, windowsHide: true });
+      let buf = ''; c.stdout.on('data', dd => { buf += dd; for (const l of buf.split('\n')) { try { const o = JSON.parse(l); if (o.id === 2) { c.kill(); resolve(o.result.tools); } } catch (e) { /* partial */ } } });
+      c.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n');
+      setTimeout(() => { try { c.kill(); } catch (e) { /* gone */ } resolve([]); }, 8000);
+    });
+    const base = await mcpTools({}), withB = await mcpTools({ AGENT_CHAT_SETTINGS: '1', AGENT_CHAT_BROWSER: '1' });
+    check('without AGENT_CHAT_BROWSER the browser tool is not offered', base.length === 9 && !base.some(t => t.name === 'browser'), base.map(t => t.name).join(','));
+    const bt = withB.find(t => t.name === 'browser');
+    check('with it the browser tool is offered, small, op required', !!bt && JSON.stringify(bt).length < 900 && JSON.stringify(bt.inputSchema.required) === '["op"]' && JSON.stringify(bt.inputSchema.properties.op.enum) === '["open","read","screenshot","wait_user"]', bt ? JSON.stringify(bt).length : 'none');
+
     // ---- meta and the empty list ----
     const meta = (await call('GET', '/api/meta')).json || {};
     check('/api/meta says the browser is there and this window may drive it', meta.browser && meta.browser.available === true && meta.browser.control === true && meta.browser.remote === false, JSON.stringify(meta.browser));
@@ -212,6 +228,61 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
     check('another site\'s request is refused (list and picture)', r.status === 403 && r2.status === 403, `${r.status} ${r2.status}`);
     r = await new Promise(resolve => { const q = http.request({ host: '127.0.0.1', port: PORT, path: '/api/browser/open', method: 'POST', headers: { 'Content-Type': 'application/json' } }, x => { x.resume(); x.on('end', () => resolve({ status: x.statusCode })); }); q.end(JSON.stringify({ url: BASE + '/' })); });
     check('a POST without the X-Agent-Chat header is refused', r.status === 403, r.status);
+
+    // ---- the models' tool ----
+    const argsOf = jobId => { let lines = []; try { lines = fs.readFileSync(path.join(ST, 'fake-args.jsonl'), 'utf8').split('\n').filter(Boolean); } catch (e) { return null; } const x = lines.map(l => JSON.parse(l)).find(y => y.job === jobId); return x ? x.args.join(' ') : null; };
+    const tool = (jobId, body, timeout) => call('POST', '/api/agent/browser', { body: { jobId, ...body }, timeout: timeout || 60000 }).then(x => x.json || {});
+    fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify({ args: true, delay: { claude: 120000 } }));
+    async function turn(mode) {
+      const t = await call('POST', '/api/send', { body: { agent: 'claude', cwd: WORK, mode, text: '브라우저 시험 ' + mode, resume: false } });
+      const j = t.json && t.json.jobId;
+      await until(() => argsOf(j), 15000);
+      return j;
+    }
+    const cardFor = jobId => call('GET', '/api/approval/list').then(x => ((x.json && x.json.pending) || []).find(a => a.jobId === jobId && a.tool === '브라우저 열기'));
+    const s = await turn('safe');
+    check('a turn the user sent gets the browser tool', /"AGENT_CHAT_BROWSER":"1"/.test(argsOf(s) || ''), (argsOf(s) || '').slice(0, 300));
+    let pending = tool(s, { op: 'open', url: BASE + '/two' });
+    const card = await until(() => cardFor(s), 10000);
+    check('in a safe turn, open asks first with the site on the card', !!card && card.summary.includes(BASE) && card.summary.includes(BASE + '/two'), JSON.stringify(card));
+    if (card) await call('POST', '/api/approval/decide', { body: { id: card.id, allow: true } });
+    let tr = await pending;
+    const mt = tr.tab;
+    check('allowed, the page opens in a new tab and the answer names it', tr.ok === true && !!mt && tr.title === 'Two' && ((await tabs()).tabs || []).some(t => t.id === mt && t.by === 'model'), JSON.stringify(tr));
+    tr = await tool(s, { op: 'open', url: BASE + '/', tab: mt });
+    check('the same site again asks nothing', tr.ok === true && !(await cardFor(s)) && tr.title === 'Fixture', JSON.stringify(tr));
+    pending = tool(s, { op: 'open', url: 'http://localhost:' + site.address().port + '/two' });
+    const card2 = await until(() => cardFor(s), 10000);
+    if (card2) await call('POST', '/api/approval/decide', { body: { id: card2.id, allow: false } });
+    tr = await pending;
+    check('another site asks again; refused, nothing opens', !!card2 && tr.ok === false && /허용하지 않았다/.test(tr.error || ''), JSON.stringify(tr));
+    tr = await tool(s, { op: 'open', url: `http://127.0.0.1:${PORT}/` });
+    check('the model may not open this server\'s address either', /자신의 주소/.test(tr.error || '') && !(await cardFor(s)), JSON.stringify(tr));
+    tr = await tool(s, { op: 'read' });
+    check('read gives the address, title and text of the tab this conversation opened', tr.ok && tr.tab === mt && tr.title === 'Fixture' && /Fixture body text 본문/.test(tr.text) && tr.url === BASE + '/', JSON.stringify(tr).slice(0, 300));
+    tr = await tool(s, { op: 'screenshot' });
+    const png = tr.file && fs.existsSync(tr.file) ? fs.readFileSync(tr.file) : null;
+    check('screenshot saves a PNG file and gives its path', tr.ok && png && png[0] === 0x89 && png[1] === 0x50 && path.dirname(tr.file) === path.join(os.tmpdir(), 'acc-studio-browser'), JSON.stringify(tr));
+    pending = tool(s, { op: 'wait_user', message: '로그인해 주세요' }, 120000);
+    const waiting = await until(async () => { const t = await tabOf(mt); return t && t.wait ? t : null; }, 5000);
+    check('wait_user puts its message on the tab', !!waiting && waiting.wait.message === '로그인해 주세요', JSON.stringify(waiting));
+    await post('continue', { tab: mt });
+    tr = await pending;
+    check('「계속」 brings the model\'s call back', tr.ok === true && tr.continued === true && !(await tabOf(mt)).wait, JSON.stringify(tr));
+    const t0 = Date.now();
+    tr = await tool(s, { op: 'wait_user', message: '아직', max_wait: 25 }, 60000);
+    check('a host that cuts tool calls short gets "still waiting" in time, the note stays on the tab', tr.ok === false && tr.waiting === true && Date.now() - t0 < 24000 && !!(await tabOf(mt)).wait, `${Date.now() - t0} ms ${JSON.stringify(tr)}`);
+    await post('continue', { tab: mt });
+    tr = await tool(s, { op: 'wait_user', message: '아직' }, 10000);
+    check('pressed while nobody waited, the next wait_user comes back at once', tr.ok === true && tr.continued === true, JSON.stringify(tr));
+    const ro = await turn('readonly');
+    tr = await tool(ro, { op: 'open', url: BASE + '/' });
+    const tr2 = await tool(ro, { op: 'read', tab: mt });
+    const tr3 = await tool(ro, { op: 'wait_user', message: 'x' });
+    check('a read-only turn may not open or wait, but reads', /읽기 전용/.test(tr.error || '') && /읽기 전용/.test(tr3.error || '') && tr2.ok === true && tr2.title === 'Fixture', JSON.stringify([tr, tr3, tr2.ok]).slice(0, 300));
+    const au = await turn('auto');
+    tr = await tool(au, { op: 'open', url: 'http://localhost:' + site.address().port + '/two' });
+    check('an auto turn opens at once', tr.ok === true && !(await cardFor(au)) && tr.title === 'Two', JSON.stringify(tr));
 
     // ---- closing everything: the browser goes away after the idle time ----
     for (const t of (await tabs()).tabs || []) await post('close', { tab: t.id });
