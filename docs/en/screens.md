@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/screens.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
 This document shows, with screenshots, where everything is on each screen. Detailed usage is in the documents linked from each area.
@@ -327,7 +327,7 @@ Notes left during work by another model using the same conversation appear as **
   <img src="../images/en/dark/chat-note-received.png" alt="A note from another conversation" width="100%">
 </p>
 
-A note left by the model of another conversation also arrives in the receiving conversation as a **Note** card. The body starts with `[알림 · '보낸 대화'의 모델]` ("note · the model of 'sending conversation'").
+A note left by the model of another conversation also arrives in the receiving conversation as a **Note** card. The body starts with `[Note · <model> in '<sending conversation>']`.
 
 **Answers from several models**
 

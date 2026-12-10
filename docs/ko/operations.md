@@ -2,7 +2,7 @@
 
 [English](../en/operations.md) | **한국어**
 
-> 기준: 2026-12-11 · 1.6.0
+> 기준: 2026-12-11 · 1.6.1
 
 서버를 늘 켜 두는 방법, 「서버 다시 시작」의 조건, Claude CLI 자동 업데이트와 한도 숫자를 읽는 방식, 과금에 대한 주의, 로그를 보는 곳과 문제 해결 표, 시험을 돌리는 법을 다룹니다. 저장소에는 자동 실행 도구가 없으므로, 작성자가 쓰는 방식을 일반화해 설명합니다.
 
@@ -321,6 +321,7 @@
 | `tests/agent-settings/agent-settings-test.js` | 47865 | 모델의 설정 도구 |
 | `tests/projects/projects-window-test.js` | 47865 | 창의 프로젝트 기능 |
 | `tests/i18n/i18n-test.js` | 47873 | 영어 화면: 화면 글자가 모두 번역 함수를 거치는지, 언어를 바꾸면 사전과 로그인 화면이 바뀌는지 |
+| `tests/prompt-language/prompt-language-test.js` | 47897 | 창이 모델에게 쓰는 글이 창의 언어를 따르는지(영어 창은 안내문·위임 작업·알림·검토·메시지를 영어로), 그 표시를 다시 읽는 코드가 두 언어를 모두 알아보는지 |
 | `tests/commit-credit/commit-credit-window-test.js` | 47877 | ⚙ 「커밋 표기」 설정과 턴 환경에 넘기는 커밋 정보 |
 | `tests/work-versions-test.js` | 빈 포트를 골라 씀 | 작업 기록 화면과 기록기 |
 | `tests/codex-appserver/fake-test.js` | 없음 | 서버 없이 `codex-appserver.js`를 대본으로 움직이는 가짜 app-server에 붙여 봄 |

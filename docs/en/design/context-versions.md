@@ -45,7 +45,7 @@ Four tables are added to the built-in version control DB (`work-versions.sqlite`
 
 ## Continuing in a new session
 - If the last context size of the session to be continued is over the threshold, that turn does not continue it and starts a new session within the same conversation (`maybeStartFresh`).
-- `[이어받은 맥락 묶음]` ("handed-over context pack") is put in front of the new session's prompt. It holds the last 3 turns, 25 lines of the conversation table of contents, the records of files mentioned in the request and recently changed files, and the decisions and constraints so far, cut down to 6,000 tokens by default.
+- The pack is put in front of the new session's prompt under `[Context carried over]` (the header follows the window's language; the pack's own lines are written in Korean). It holds the last 3 turns, 25 lines of the conversation table of contents, the records of files mentioned in the request and recently changed files, and the decisions and constraints so far, cut down to 6,000 tokens by default.
 - The threshold is **New session threshold** in settings (⚙). Choose from off, 100K, 200K (default), 400K and 600K tokens; the value is stored in `settings.contextResetTokens`.
 - Not used for debate turns, forks or Studio work.
 - The `turn_context` tool is not attached to every turn, because tool descriptions also go into every turn's prompt. It is attached only to turns of sessions that started with a pack. The server passes `AGENT_CHAT_TURN_CONTEXT=1` and notes such sessions in `sessions.tcSessions`.
@@ -53,7 +53,7 @@ Four tables are added to the built-in version control DB (`work-versions.sqlite`
 
 ## When another model joins a conversation for the first time
 - If the conversation so far fits within the handover limit (12,000 characters, 2,500 per record), all of it is passed as before.
-- If it overflows, recent records are passed in full and the earlier part as `[앞부분 목차]` ("table of contents of the earlier part") (`prepareCross`). One line per record with the time, who, and the first 90 characters, up to the last 60 lines. Until 2026-12-08 this part was dropped entirely as "the first N turns omitted".
+- If it overflows, recent records are passed in full and the earlier part as `[Table of contents of the earlier part]` (`prepareCross`). One line per record with the time, who, and the first 90 characters, up to the last 60 lines. Until 2026-12-08 this part was dropped entirely as "the first N turns omitted".
 - If the conversation has version records, the version table of contents, related files, and decisions and constraints are attached too (within 2,500 tokens). In this case the `turn_context` tool is attached as well, and it stays attached for the next turns of that session.
 - `before` (a time) of `read_conversation` opens the records before that point listed in the table of contents.
 

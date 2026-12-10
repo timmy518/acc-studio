@@ -13,6 +13,7 @@ These rules apply to every coding agent working in this repository (Claude Code,
 7. **No real model calls in tests.** Use the fake CLIs (`tests/shared-conversation/fake-cli.js` and similar).
 8. **Tests that use ports run one at a time.** Several share fixed ports and fail each other when run together.
 9. **Nothing drawn on screenshots.** No numbered badges, circles or outlines on any picture, the README's first one included (the owner's rule, 2026-12-10). Name the parts in the text; a part that needs to be seen gets a close-up shot of its own. `scripts/docs-shots/capture.js` refuses a shot with `marks`.
+10. **Each picture in its edition's language.** An English picture shows no Korean: not in the window's text, the demo content or what the window writes for the models (the owner's rule, 2026-12-11). A Korean picture shows the Korean window. `scripts/docs-shots/capture.js` checks every picture before it takes it and does not write one that fails; the pictures that passed are recorded in `docs/images/<lang>/lang-check.json`, and `npm run docs:check` rejects a picture that is missing from that record or differs from it. Take pictures only with that tool. When Korean shows in an English picture, fix the screen, the server's text or the demo in `scripts/docs-shots/world.js`; do not leave it. Text the window writes for the models is written in both languages with `byLang(ko, en)` in `src/server/live-view.js`, and code that reads such a mark back knows both forms.
 
 ## 한국어
 
@@ -25,3 +26,4 @@ These rules apply to every coding agent working in this repository (Claude Code,
 7. **시험에서 실제 모델을 부르지 않는다.** 가짜 CLI(`tests/shared-conversation/fake-cli.js` 등)를 쓴다.
 8. **포트를 쓰는 시험은 하나씩 돌린다.** 여럿이 같은 고정 포트를 써서 함께 돌리면 서로 실패시킨다.
 9. **화면 그림에 아무것도 덧그리지 않는다.** README 맨 위 그림을 포함해 어떤 그림에도 번호 원·동그라미·강조 테두리를 넣지 않는다(사용자 지시, 2026-12-10). 각 부분은 글로 설명하고, 보여 줘야 하는 부분은 그 부분의 확대 그림을 따로 넣는다. `scripts/docs-shots/capture.js`는 `marks`가 있는 그림을 거부한다.
+10. **그림은 그 언어판의 언어로.** 영어판 그림에는 한국어가 보이면 안 된다. 화면 글자, 시연 내용, 창이 모델에게 쓰는 글 모두 마찬가지다(사용자 지시, 2026-12-11). 한국어판 그림은 한국어 화면이다. `scripts/docs-shots/capture.js`는 그림마다 찍기 전에 이를 검사해 떨어진 그림은 쓰지 않고, 통과한 그림을 `docs/images/<언어>/lang-check.json`에 기록한다. `npm run docs:check`는 이 기록에 없거나 기록과 다른 그림을 오류로 본다. 그림은 이 도구로만 찍는다. 영어 그림에 한국어가 보이면 화면, 서버 문구, `scripts/docs-shots/world.js`의 시연 데이터를 고친다. 그대로 두지 않는다. 창이 모델에게 쓰는 글은 `src/server/live-view.js`의 `byLang(한국어, 영어)`로 두 언어를 함께 쓰고, 그 표시를 다시 읽는 코드는 두 언어를 모두 알아본다.

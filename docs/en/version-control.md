@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/version-control.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 For every turn sent from the chat window, ACC Studio keeps the request, the prompt actually sent to the model, the steps (the input and output of each tool call), the answer, and the before/after contents of files together as one unit. This document calls that unit a "version", and the collection of versions the "work record". It runs separately from git and works even when the folder has no git repository. This document explains, in order, what is recorded and when, what you find where on the `/versions` screen, how to work again from a past point, and what you cannot see.
 
@@ -98,7 +98,7 @@ Whichever method is used, the contents of the following are not saved.
 | What | Description | Where to see it on screen |
 |---|---|---|
 | The original request | What you typed in the composer | The **User → <model>** card in the turn details, the turn card in the combined record per conversation |
-| The prompt actually sent to the model | The final version, including the `[이 창의 안내와 고정 지시문]` ("this window's guidance and fixed instructions") the window puts in front, the role, project work guidelines, input material excerpts, branch handover text and so on | **Context forwarded to the model** in the turn details |
+| The prompt actually sent to the model | The final version, including the `[Notes from this window and standing instructions]` the window puts in front, the role, project work guidelines, input material excerpts, branch handover text and so on | **Context forwarded to the model** in the turn details |
 | Fixed instructions | The instructions applied to that folder and model | `instructions` in **Agent setup**, and inside the prompt above |
 | Interim messages and thinking | What the model said while using tools, and the thinking or summaries the CLI emitted | **Interim message**, **Thinking** and **Summarize** in **Steps** |
 | Tool calls | For each call: the raw input, the raw output, success or failure, exit code, time taken | The terminal-style boxes in **Steps** |
@@ -359,11 +359,11 @@ Command runs (shell, PowerShell and so on) can be seen in two places.
 
 In the version details, expanding **Context forwarded to the model** on the **Work version** card shows `prompt` (the full prompt sent) and `attachments` (the names, sizes and SHA-256 of attached files). These are the headers you can find in the prompt.
 
-- `[이 창의 안내와 고정 지시문]` ("this window's guidance and fixed instructions"): the window tool guidance, the role and the fixed instructions. Your new request comes below it.
+- `[Notes from this window and standing instructions]`: the window tool guidance, the role and the fixed instructions. Your new request comes below it.
 - `[프로젝트 작업 지침]` ("project work guidelines"): the per-model guidelines and workflow written in the tracked folder's `work-context.json`.
 - `[입력 자료 · 아래 발췌는 참조용 데이터]` ("input materials · the excerpts below are reference data"): excerpts from the declared materials.
 - `[분기된 작업 이력 · 이전 요청은 참고용]` ("branched work history · the earlier request is for reference"): the handover text added to the first turn in a branch folder (section 4.1).
-- `[이어받은 맥락 묶음]` ("carried-over context pack"): the pack added when a long conversation continues in a new session (chapter 6).
+- `[Context carried over]`: the pack added when a long conversation continues in a new session (chapter 6).
 
 The system prompt and tool definitions that the CLI adds on its own are not here (chapter 5).
 
@@ -480,7 +480,7 @@ This lets you change the per-model guidelines and workflow written in the tracke
 Details are in [agent-tools.md](agent-tools.md) and [features.md](features.md). This is only a summary.
 
 - **The `turn_context` tool**: lets a model see a table of contents of past turns and read just the version, the single tool call, or the few output lines it needs. A version is referred to as `v<8 characters>`, and an item within it as `v<8 characters>#<number>` (`#0` is the request). The 8 characters are the first 8 of the file version ID if there is one, and match the `auto-push turn <8 characters>` in auto-push commit messages. This tool is not attached to every turn; it is attached only to sessions started with the pack below, or to the turns of a model newly joining a long conversation.
-- **`[이어받은 맥락 묶음]` ("carried-over context pack")**: when the context of the session being resumed exceeds **New session threshold** in ⚙ Settings (default 200,000 tokens), that turn starts a new session within the same conversation and puts this pack in front of the prompt. The chat window shows a **… so it continues in a new session** note.
+- **`[Context carried over]`**: when the context of the session being resumed exceeds **New session threshold** in ⚙ Settings (default 200,000 tokens), that turn starts a new session within the same conversation and puts this pack in front of the prompt. The chat window shows a **… so it continues in a new session** note.
 - There is also a read path for the screen and for tests, `GET /api/turns`.
 
 ## 7. Storage location and size

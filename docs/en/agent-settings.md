@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-settings.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 Besides coding, you can ask the models in this window, in plain words, to do things about the window itself: change its settings, read other conversations and send them messages, split work with another company's model, or find and open past records. This document explains, from the user's point of view, what you can ask for, what happens on screen when you do, and how far it goes. Details such as tool names and arguments are in [Internal tools models use](agent-tools.md).
 
@@ -179,10 +179,10 @@ The window has several conversations, and one conversation can have several mode
 | "What is the backend window doing?" | Finds it in the conversation list and reads its status and recent turns | The answer only | None |
 | "Read that window's recent content and sum it up" | Reads the recent turns (6 by default, at most 30), up to the first 1,500 characters of each turn | The answer only | None |
 | "Ask that window who is fixing this function" | Sends the other side a message and waits for the answer. If the other side is working, the message goes straight into that turn; if it is idle, a new turn of the other side runs | `Question #n received` in the other conversation, and `↩ Answered question #n` when it answers | Not in Read-only or Plan only |
-| "Tell the frontend window: 'the login API address changed, update it'" | Sends your words as they are, as a "user instruction". A new turn runs in the other conversation, and the other model follows it as your instruction | A new turn in the other conversation (the request starts with `[사용자 지시 전달 · …가 옮김]`, "user instruction forwarded · relayed by …") | Not in Read-only or Plan only |
-| "Pick up where that window left off" | Reads the other side's record and, if needed, asks how far it got, what is left and which files it touched. Then it leaves a note saying "this conversation takes over" and carries on | A `[알림 · …]` ("note · …") memo in the other conversation | Asking is not allowed in Read-only or Plan only (the note is) |
+| "Tell the frontend window: 'the login API address changed, update it'" | Sends your words as they are, as a "user instruction". A new turn runs in the other conversation, and the other model follows it as your instruction | A new turn in the other conversation (the request starts with `[User instruction passed on · carried by …]`) | Not in Read-only or Plan only |
+| "Pick up where that window left off" | Reads the other side's record and, if needed, asks how far it got, what is left and which files it touched. Then it leaves a note saying "this conversation takes over" and carries on | A `[Note · …]` memo in the other conversation | Asking is not allowed in Read-only or Plan only (the note is) |
 | "Split this with that window. You take the server side" | Agrees with the other side on who takes which files, or announces it with a note and carries on. When done, it leaves a summary of the result as a note | Notes in both conversations | Same as above |
-| "Leave that window a note not to touch this file" | Only leaves a note. The other model's turn does not run | `[알림 · …]` ("note · …") in the other conversation | None (works in Read-only too) |
+| "Leave that window a note not to touch this file" | Only leaves a note. The other model's turn does not run | `[Note · …]` in the other conversation | None (works in Read-only too) |
 | "Stop that window's work" | Stops all running and waiting work of that conversation and leaves a stop note | The other conversation's turn stops, with a note | Not in Read-only or Plan only |
 
 - The model can also use these tools on its own, without being told. The guidance gives examples: when another window is working on the same folder or files and a clash must be avoided, when information another window has is needed, and when its own work affects another window (a note after finishing).
@@ -195,7 +195,7 @@ The window has several conversations, and one conversation can have several mode
   <img src="../images/en/dark/chat-note-received.png" alt="A note left by Claude in another conversation, arriving in the receiving conversation as a Note card" width="100%">
 </p>
 
-*The body is a `[알림 · '보낸 대화'의 모델] …` ("note · the model of 'sending conversation'") memo. The `Question #n received · …` line that is added while the receiving turn is running is not in this screenshot.*
+*The body is a `[Note · <model> in '<sending conversation>'] …` memo. The `Question #n received · …` line that is added while the receiving turn is running is not in this screenshot.*
 
 ### Handing work to another company's model
 
@@ -206,7 +206,7 @@ Say something like "have Codex do it" or "do it with a Claude skill", and the mo
 | "Have Codex open this web page and capture where the button is" (to Claude) | Claude hands it to Codex. If screen control is needed, the permission must be Safe or higher, and launching apps and clicking bring up approval cards. When done, Claude gets the path of the captured image, opens it itself and reports |
 | "Handle this PDF summary with a Claude skill" (to Codex) | Codex hands it to Claude along with the name of the skill to use |
 | "Get Gemini's opinion too" | Hands it to Antigravity with the Read-only permission, gets the result and compares |
-| "Hand the tests to Codex and keep writing the docs yourself" | Hands it over without waiting and carries on with its own work. The result comes into the same turn as `[위임 결과]` ("delegation result") as soon as it is done |
+| "Hand the tests to Codex and keep writing the docs yourself" | Hands it over without waiting and carries on with its own work. The result comes into the same turn as `[Delegation result]` as soon as it is done |
 
 - The card of the turn that handed the work over shows `Delegated to <model>: …`, and when it finishes, `✓ <model> delegate task done: …`. The turn that took the work also appears as a turn in the same conversation.
 - The permission for delegated work is Read-only by default and cannot exceed the permission of the turn that delegates. Making files or controlling the screen needs Safe or higher.

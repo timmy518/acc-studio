@@ -43,7 +43,7 @@ npm run check
 ### 문서 규칙
 
 - README나 상세 문서를 고치면 한국어판과 영어판을 함께 고칩니다: `README.ko.md` ↔ `README.md`, `docs/ko/` ↔ `docs/en/`, 그 밖의 `X.ko.md` ↔ `X.md`.
-- 화면이 바뀌면 화면 그림을 한국어 화면과 영어 화면에서 각각 다시 찍습니다(테마는 하나입니다). 찍는 도구는 [scripts/docs-shots/README.ko.md](scripts/docs-shots/README.ko.md)에 있습니다.
+- 화면이 바뀌면 화면 그림을 한국어 화면과 영어 화면에서 각각 다시 찍습니다(테마는 하나입니다). 찍는 도구는 [scripts/docs-shots/README.ko.md](scripts/docs-shots/README.ko.md)에 있습니다. 이 도구는 찍기 전에 그림마다 언어를 검사하고(영어 그림에 한국어가 보이면 안 됨) 통과한 그림을 기록합니다. `npm run docs:check`는 그 밖의 그림을 거부하므로 그림은 이 도구로만 찍습니다.
 - 마친 뒤 `npm run docs:check`로 두 언어판이 맞는지 보고, `npm run docs:stamp`로 동기화 기록(`docs/i18n-sync.json`)을 갱신합니다.
 
 ### 화면 글자와 영어 사전

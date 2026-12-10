@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/remote-access.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 By default the server opens only on this PC. To use it from a phone or another PC, pick one of the four routes below. ACC Studio does not include a connection program such as Tailscale. You download any program you need from the service's official site, install it yourself and use it with your own account. On every route, other devices sign in with the password.
 

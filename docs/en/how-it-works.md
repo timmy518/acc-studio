@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -121,7 +121,7 @@ sequenceDiagram
 
 1. When you send from the composer, the page calls `POST /api/send`. The body carries the model (`agent`), the text, the working folder (`cwd`), the permission (`safe`, `auto`, `readonly`, `plan`), the model and effort, attachments, the conversation to continue (`sessionId`) and a multi-model group marker (`group`).
 2. The server checks that the folder actually exists. If the folder the conversation was using is gone, it moves the run to the most recent folder that conversation used that still exists, and says so.
-3. If there are attachments, it appends an `[첨부 파일]` ("attached files") list and how to open them to the end of the request.
+3. If there are attachments, it appends an `[Attached files]` list and how to open them to the end of the request.
 4. It decides which conversation the turn attaches to. The rules are in [Conversations and sessions](#conversations-and-sessions).
 5. It runs the queue check (`blockedBy`). In any of the three cases below, the turn waits with a `job.queued` event.
    - The **same conversation** of the same model is already running (`lane`). Turns of one conversation run in order. Turns running in a branch copy are the exception.
@@ -139,7 +139,7 @@ When a turn starts (`startJob`), the server builds the prompt it hands to the CL
 | 2 | Handover from earlier work (`versions.handoff`) | In a tracked folder |
 | 3 | `[프로젝트 작업 지침]` ("project work guidelines") | When the tracked folder's `work-context.json` has per-model guidelines or a workflow |
 | 4 | List of reference materials | When the tracked folder's configuration has materials |
-| 5 | `[이 창의 안내와 고정 지시문]` ("this window's guidance and fixed instructions") | When at least one of the items below applies |
+| 5 | `[Notes from this window and standing instructions]` | When at least one of the items below applies |
 | 6 | Handed-over context | When you switch to another model, a carried-over context pack, a fork, what was exchanged in between |
 | 7 | Your request | Always |
 
@@ -147,11 +147,13 @@ Block 5 contains the following.
 
 - The window tools guide (`TOOLS_HEAD`): added for a new session, a session that moved over from another model, when the guide's content has changed, and every 20 turns in the same session.
 - A marker that the request was relayed from another model or another conversation.
-- The role set for the conversation (`[역할] 너는 이 대화에서 '…' 역할을 맡는다`, "[role] in this conversation you play the role of '…'").
+- The role set for the conversation (`[Role] In this conversation you take the role '…'.`).
 - Fixed instructions: one common to everything and one per folder. You can choose which models each applies to.
 - For Antigravity read-only and plan turns, what not to do is written up front, because Antigravity ends the turn when a request is denied.
 
 After blocks 5 and 6 the server puts a `<<<HANDOFF_CONTEXT_END>>>` marker. Hooks and the screen treat only what follows this marker as your words. That is why the added guidance does not get into the shared record or the conversation title.
+
+The window writes block 5, the headers of block 6, the marks of the turns it or a model starts (delegated and branch tasks, automatic reviews, team and debate requests, notes, messages between running turns) and the attached files list in its own language (⚙ **Language**): the English forms quoted in this guide in an English window, Korean ones in a Korean window. What it asks of the helper that writes titles, summaries and the digest follows the language too. Code that reads such a mark back (request cards, the work record, attachment clean-up) knows both forms, and a record keeps the language it was written in. Blocks 1 to 4 come from the work record and stay Korean in both.
 
 A tracked folder is a folder the work record covers. With the default (`WORK_TRACK_ONLY=1`), that is only a registered project folder or a folder with `work-context.json`. Blocks 1 to 4 are added only in tracked folders.
 
@@ -276,9 +278,9 @@ One **conversation** on screen groups several CLI **sessions**. Each vendor's CL
 - The grouping is in `links` in `webchat-sessions.json`, in the form "session → the conversation's first session (root)". The root session's ID is the conversation ID.
 - The conversation list is built by combining the sessions that appear in the shared record (`handoff.jsonl`) with each CLI's session files, then grouping those with the same root. That is why sessions created outside the window also appear in the list. Claude session files with no conversation in them (a run of a slash command alone) and `claude -p` runs this window did not start (records whose `entrypoint` is `sdk-cli`: scripts and tests) are left out since 1.6.0. Sessions a model starts by itself (helper sessions) do not become conversations of their own; they fold under the parent conversation's row. The server recognizes a Codex helper thread by `source.subagent.thread_spawn` (the parent session id and a name) in the first line of the Codex session file, and finds Claude subagents in the records Claude Code leaves in the session folder's `subagents\agent-*.jsonl` and `agent-*.meta.json`. The screen reads a work log 80 records at a time from `/api/child-session-log`.
 
-**Sending to the same model again.** When you pick a conversation and send, the server continues the session this model last used in that conversation (Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). The CLI holds the whole earlier conversation in its own session, so the server does not resend the conversation history. However, if another model answered after this model's last answer, only that part is added as `[그 사이 이 대화에서 오간 내용]` ("what was exchanged in this conversation in the meantime").
+**Sending to the same model again.** When you pick a conversation and send, the server continues the session this model last used in that conversation (Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). The CLI holds the whole earlier conversation in its own session, so the server does not resend the conversation history. However, if another model answered after this model's last answer, only that part is added as `[What was said in this conversation meanwhile]`.
 
-**Switching to another model.** If that model is speaking in this conversation for the first time, a new session is created and the conversation so far is handed over as `[교차 대화 맥락]` ("cross-conversation context"). The amount handed over is as follows.
+**Switching to another model.** If that model is speaking in this conversation for the first time, a new session is created and the conversation so far is handed over as `[Context of this conversation so far]`. The amount handed over is as follows.
 
 - Shared record entries are collected from the newest backwards; each entry is cut at 2,500 characters and the total goes up to 12,000 characters.
 - A long conversation that exceeds this limit does not drop the overflowing early part but shrinks it into a table of contents: one line per entry (time, who, first 90 characters), up to 60 lines. If there is a turn context record, a small context pack goes in too, with a hint to open the early part with the `read_conversation` or `turn_context` tool when needed.
@@ -291,7 +293,7 @@ One **conversation** on screen groups several CLI **sessions**. Each vendor's CL
 
 **Claude sessions that may be open in an app.** When continuing a Claude session the window did not create (one started in the desktop app or a terminal), the server always adds `--fork-session` and takes it over as a new forked session. This keeps two programs from writing to the original session file at the same time. The new forked session is recorded as a session created by the window, so from the next turn on it is continued as is. Codex and Antigravity sessions get no such treatment.
 
-**When a long session is replaced by a new one.** If the last model call of the session about to be continued actually had a context over the threshold (200,000 tokens by default, setting `contextResetTokens`, 0 turns it off), that session is not continued (`maybeStartFresh`). A new session of the same model is created within the same conversation, with a `[이어받은 맥락 묶음]` ("carried-over context pack") at the very front. The pack holds the recent turns, a table of contents, notes on related files and the decisions so far; anything else the model opens with the `turn_context` tool. The screen shows a `The resumed session's context is about …K tokens … so it continues in a new session` note. This does not apply to fork, debate or branch turns. How the pack is made is in [design/context-versions.md](design/context-versions.md).
+**When a long session is replaced by a new one.** If the last model call of the session about to be continued actually had a context over the threshold (200,000 tokens by default, setting `contextResetTokens`, 0 turns it off), that session is not continued (`maybeStartFresh`). A new session of the same model is created within the same conversation, with a `[Context carried over]` pack at the very front. The pack holds the recent turns, a table of contents, notes on related files and the decisions so far; anything else the model opens with the `turn_context` tool. The screen shows a `The resumed session's context is about …K tokens … so it continues in a new session` note. This does not apply to fork, debate or branch turns. How the pack is made is in [design/context-versions.md](design/context-versions.md).
 
 **When a conversation is deleted.** **Delete conversation** on the screen calls `POST /api/delete` (body `{root}`). The server first checks whether the conversation is busy (a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary) and whether a schedule or a team uses it; if anything applies, it refuses with 409. Otherwise it deletes in this order.
 
@@ -353,7 +355,7 @@ The receiving model does not break off the step it is on; it answers with the `r
 - Questions coming into one turn are passed on one at a time. The next question is passed only after the previous one is answered, 20 minutes pass, or the turn ends. Answers, delegation results and notes ask nothing, so they are passed on right away in order of arrival.
 - Even when two sides ask each other at the same time, the waiting side stops waiting the moment the other's question arrives, so they do not stall each other.
 - When the receiving turn is **idle** or cannot take messages, a question becomes a new turn of that model in that conversation, as before, and the other kinds are left as a note line (`role: note`) in that conversation's shared record. The next turn sees the note.
-- Handing work to another model with `delegate` creates a new turn (kind `delegate`). Handed over with `wait=false`, the result comes into the handing turn as `[위임 결과]` ("delegation result") as soon as it is done.
+- Handing work to another model with `delegate` creates a new turn (kind `delegate`). Handed over with `wait=false`, the result comes into the handing turn as `[Delegation result]` as soon as it is done.
 - You can set the number of hops, the number per turn and the subscription limits to keep in reserve in the settings; left empty, there is no limit. The settings screen is in [settings.md](settings.md).
 
 These paths are meant to be confirmed by tests that use fake CLIs (`tests/agent-messages/`). They were not run again with real models while this document was written.

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/backup.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 ACC Studio automatically backs up the work history database and the conversation records. With no settings at all it backs up to a folder on this PC, and you can add a NAS shared folder or an external disk as an **Extra location**. A backup is made of "points", which hold only what changed, and occasional "full backups". Restoring is done with a command, not on screen.
 

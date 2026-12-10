@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/permissions.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 **Permission** in the composer decides whether a model edits files or runs commands without asking, asks with an approval card, or is blocked. Since 1.5.0 the permissions follow each program's own modes (Claude Code, Codex, Antigravity) as they come, and one more, **Bypass**, asks nothing at all. Even under the same permission name the CLIs differ, so the way the permission is passed on and the details of its behaviour differ. This document describes, based on the code, what each of the five permissions does for each model, how approval cards appear and what happens when you do not answer, and the security limits you must know about.
 
@@ -154,7 +154,7 @@ The default is `agy acp` (Agent Client Protocol). After opening a session the se
 
 Good to know:
 
-- The Antigravity CLI ends a turn silently when one request is declined. So the server adds a note saying what was declined (`[자동 안내]`) and carries the turn on up to twice. The progress card shows **Continuing without the denied request: …**. A turn that only gets declines and never answers ends as failed.
+- The Antigravity CLI ends a turn silently when one request is declined. So the server adds a note saying what was declined (`[Automatic notice]`) and carries the turn on up to twice. The progress card shows **Continuing without the denied request: …**. A turn that only gets declines and never answers ends as failed.
 - Read-only and Plan only turns get a note in front of the request saying that files cannot be changed and shell commands cannot be run.
 - Reading a file attached through this window is not asked about. Nor are reading, searching and looking things up in a **Read allowed** debate turn.
 - **When it falls back to print mode**: if the environment variable `AGY_PRINT=1` is set, or a Read-only or Plan only turn finds rules allowed in advance in agy's own settings (`~/.gemini/antigravity-cli/settings.json`: `permissions.allow`) or a never-ask tool policy (`toolPermission` of `always-proceed` / `proceed-in-sandbox`), that turn runs in print mode. An ACP session takes no per-turn decline rules, so it could not block what was allowed in advance. Print mode runs with `--mode accept-edits`, and for Read-only and Plan only passes `{"permissions":{"deny":["write_file(*)","command(*)"]}}` with `--settings`. Print mode has no approval cards and no window tools; a command or a file access outside the folder is declined and the turn ends there.

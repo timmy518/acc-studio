@@ -4,6 +4,18 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.1 — 2026-12-11
+
+### Fixed
+
+- **What the window writes for the models follows the window's language.** In an English window the server now writes in English what it used to write in Korean whatever the language: the window's notes and the window tools notice at the start of a prompt, the head and closing note of a delegated or branch task, a note's head (`[Note · Claude in '…']`), the automatic review and its default prompt (which asked for an answer in Korean), team and debate instructions, the messages between running turns and their errors, the attached files list, the context headers handed to another model, the name of a debate conversation, a branch's default title and the recorded defaults in **Agent setup** (`CLI default`). Automatic titles, conversation summaries and the daily digest are asked for in the window's language too. A Korean window is unchanged. Records keep the language they were written in, and what reads these marks back (request cards, the work record, attachment clean-up, the repair of split sends, the Antigravity hook) knows both forms. A session that got the window tools notice in one language gets it again after the language changes.
+- **The English screenshots no longer show Korean.** A survey of all 105 English pictures found Korean in 16 of them, from seven sources: the six kinds of text above that the window wrote for the models, and the Korean folder names of the English demo's memory-folder collision example (now `W:\shop admin` and `W:\shop-admin`). Every picture was retaken in both languages.
+
+### Added
+
+- **The screenshot tool checks each picture's language.** Before it takes a picture, `scripts/docs-shots/capture.js` looks at what is drawn in its area: an English picture may show no Hangul (the name of a language written in that language excepted), and the window must be in the run's language. A picture that fails is not written, and the run says which text and where. `--lang-report` takes the pictures anyway and lists every finding (for a survey). The pictures that passed are recorded in `docs/images/<lang>/lang-check.json`, and `npm run docs:check` rejects a picture missing from that record or different from it. The rule is item 10 of `AGENTS.md`.
+- New token-free test `tests/prompt-language` (the prompts of an English window, the switch back to Korean, the code that reads both forms).
+
 ## 1.6.0 — 2026-12-11
 
 ### Added

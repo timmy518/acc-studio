@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -323,6 +323,7 @@ The tests below start the server as a second instance and use fake CLIs (the one
 | `tests/agent-settings/agent-settings-test.js` | 47865 | The models' settings tool |
 | `tests/projects/projects-window-test.js` | 47865 | The window's project features |
 | `tests/i18n/i18n-test.js` | 47873 | The English UI: that every screen word goes through the translation function, and that switching the language changes the dictionary and the sign-in screen |
+| `tests/prompt-language/prompt-language-test.js` | 47897 | What the window writes for the models follows its language (an English window writes its notices, delegated tasks, notes, reviews and messages in English), and the code that reads those marks back knows both languages |
 | `tests/commit-credit/commit-credit-window-test.js` | 47877 | The ⚙ **Commit credit** settings and the commit details passed into the turn environment |
 | `tests/work-versions-test.js` | Picks a free port | The work record screen and the recorder |
 | `tests/codex-appserver/fake-test.js` | None | Drives `codex-appserver.js` against a scripted fake app-server, without a server |

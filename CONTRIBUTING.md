@@ -43,7 +43,7 @@ npm run check
 ### Documentation rules
 
 - When you change the README or a detailed doc, change the Korean and the English edition together: `README.ko.md` ↔ `README.md`, `docs/ko/` ↔ `docs/en/`, and any other `X.ko.md` ↔ `X.md`.
-- When the window changes, retake its screenshots in the Korean and in the English window (there is one theme). The capture tool is described in [scripts/docs-shots/README.md](scripts/docs-shots/README.md).
+- When the window changes, retake its screenshots in the Korean and in the English window (there is one theme). The capture tool is described in [scripts/docs-shots/README.md](scripts/docs-shots/README.md). It checks every picture's language before taking it (no Korean in an English picture) and records the pictures that passed; `npm run docs:check` refuses any other picture, so take pictures only with that tool.
 - When you are done, check that both editions match with `npm run docs:check`, then update the sync record (`docs/i18n-sync.json`) with `npm run docs:stamp`.
 
 ### Window text and the English dictionary

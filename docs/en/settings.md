@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 This document collects every setting you can change on screen, grouped by where you change it. For each item it gives what it does, the default, the values you can choose, when the change takes effect, where it is saved, and whether you can hand it to an agent. Values that are not on screen and can only be changed through environment variables or files are in [settings-env.md](settings-env.md).
 
@@ -61,8 +61,8 @@ Press the **⚙** button at the right end of the top bar and the **⚙ Settings*
 | Language | The language of every screen (chat window, work history, backup, cluster, sign-in) and of the notices and error messages the server sends | Auto | Auto (the language of the computer the server runs on), 한국어, English | Right away. The window where you chose it reloads and keeps your draft; other open windows show **⟳ New version · reload** | Server (`settings.lang`) | Yes (`lang`) |
 
 - **Auto** uses the environment variable `AGENTCHAT_LANG` (`ko` or `en`) if it is set, and otherwise the language setting of the server computer. Anything other than Korean means English.
-- What changes: buttons, menus, notes and confirmation dialogs, how dates and times are written, the errors, notices, approval cards and step names the server sends, and the recognition language of voice input.
-- What does not change: conversation content and conversation and project names, notes and step names already recorded (they stay in the language they were recorded in), the instructions the window sends to models (Korean), and the server console log.
+- What changes: buttons, menus, notes and confirmation dialogs, how dates and times are written, the errors, notices, approval cards and step names the server sends, the recognition language of voice input, and what the window writes for the models (the window tools notice, delegated and branch tasks, notes, the automatic review and its default prompt, team and debate instructions, messages between running turns, the attached files list, and what it asks of the helper that writes automatic titles, summaries and the digest, which come out in that language).
+- What does not change: conversation content and conversation and project names, notes, requests and step names already recorded (they stay in the language they were recorded in), the descriptions of the models' tools and most of the text their results carry, the headers the work record adds (such as `[프로젝트 작업 지침]`) and the lines of a new session's context pack (Korean), and the server console log.
 - Text without a translation shows in Korean. How to add new text is in the header comments of `scripts/i18n/scan.js` and `phrases.js`; to check for missing translations, run `node tests/i18n/i18n-test.js`.
 
 ### 1-1. Per-model defaults

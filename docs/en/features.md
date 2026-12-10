@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -103,7 +103,7 @@ At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so s
 ### 2.7 Attachments
 
 - **Where**: **＋** at the lower right of the input box. You can also paste into the input box (Ctrl+V) or drag files onto the composer.
-- **What happens**: the file is uploaded to the server and saved in `<program folder>\handoff\uploads` (`uploads` next to the shared record folder), and a chip appears above the input box (a preview for images, ❐ for anything else). Remove it with the chip's **✕**. When you send, `[첨부 파일]` ("attached files") and the list of file paths are added to the end of the request, and the model reads those paths.
+- **What happens**: the file is uploaded to the server and saved in `<program folder>\handoff\uploads` (`uploads` next to the shared record folder), and a chip appears above the input box (a preview for images, ❐ for anything else). Remove it with the chip's **✕**. When you send, `[Attached files]` and the list of file paths are added to the end of the request, and the model reads those paths.
 - **Keep in mind**:
   - One file can be up to 25 MB. Up to 10 files per request.
   - Images go along as images with the first request of a new Codex thread, and into the request as images for Antigravity when they are 8 MB or less. Claude opens the path with its Read tool.
@@ -261,8 +261,8 @@ When you select a conversation, a banner appears above the records. The banner k
 
 - **Where**: after selecting a conversation, choose another model with the model buttons and send.
 - **What happens**:
-  - If that model is answering in this conversation for the first time: it opens a new session and hands over the conversation so far in front of the request (`[교차 대화 맥락]`, "cross-conversation context"). The banner shows "Codex reads this conversation and answers in it (cross-conversation)", and the progress card shows "Reading the other conversation and answering from there".
-  - If that model has answered in this conversation before: it continues its own session and puts in front only what passed with other models since its last answer (`[그 사이 이 대화에서 오간 내용]`, "what passed in this conversation in the meantime").
+  - If that model is answering in this conversation for the first time: it opens a new session and hands over the conversation so far in front of the request (`[Context of this conversation so far]`). The banner shows "Codex reads this conversation and answers in it (cross-conversation)", and the progress card shows "Reading the other conversation and answering from there".
+  - If that model has answered in this conversation before: it continues its own session and puts in front only what passed with other models since its last answer (`[What was said in this conversation meanwhile]`).
 - **How much context is handed over**: about 12,000 characters go over in full. If it is longer, only the recent records go in full, and the part before them is shortened to a one-line-per-record table of contents (up to 60 lines, 90 characters each). A model with the conversation tools on is told to call `read_conversation` with the times in the table of contents to open the earlier part. If the folder has a work record, a table of contents, files and decisions summary from the work record (about 2,500 tokens) is added and the `turn_context` tool is provided.
 - **Claude desktop app sessions**: when continuing a Claude session this window did not make (a session opened in the desktop app or a terminal), it continues as a branch with `--fork-session` so the original is left untouched. The banner shows "a session opened in an app, so it continues as a fork".
 
@@ -295,7 +295,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - **Forward** in **Conversation ▾**: hands over this conversation's last 3 turns too.
   - **To another conversation** in an answer card's **⋯** menu: hands over that one answer as a quote.
 - **Panel**: **Content to forward** (if there is a quote), **Choose the receiving conversation** (search by name, folder and role, up to 40), **Instruction**, **Receiving model** (**That conversation's latest model** or a specific one), **Permission** (Safe, Auto, Read-only, Plan only; the composer's value is the default), **Send**.
-- **What happens**: the receiving conversation's model gets it as a new turn within that conversation's context. The record shows it as `[다른 대화에서 전달됨: <sending conversation name>]` ("forwarded from another conversation"). After sending, **View that conversation** takes you there.
+- **What happens**: the receiving conversation's model gets it as a new turn within that conversation's context. The record shows it as `[Forwarded from another conversation: <sending conversation name>]`. After sending, **View that conversation** takes you there.
 - **Keep in mind**: you cannot send to the same conversation. Quotes go over up to 8,000 characters. The receiving side's model and effort follow the values that model last used in that conversation.
 
 ### 4.5 Fork (branching)
@@ -303,7 +303,7 @@ When you select a conversation, a banner appears above the records. The banner k
 - **Where**: **Fork** in **Conversation ▾** (the whole conversation), or **Fork here** in a record card's **⋯** menu (up to that turn).
 - **What happens**: it asks for the first message and then the new conversation's name (the default name is "original name (fork)"), and makes a new conversation that goes its own way from the original. The new conversation opens automatically once it exists.
   - Forking the whole conversation with Claude copies the Claude session as it is (`--resume … --fork-session`).
-  - Forking with Codex or Antigravity, or forking up to a particular turn, hands over the records up to that point in front of the new session (`[포크한 대화 맥락]`, "forked conversation context").
+  - Forking with Codex or Antigravity, or forking up to a particular turn, hands over the records up to that point in front of the new session (`[Context of the conversation this one was forked from]`).
 - **Keep in mind**: the model used for the fork is the one chosen in the composer (the original's first model with **Multiple models**). The permission is also the composer's value. The list shows **Fork ← original**, and the banner shows **Forked from: …**.
 
 ### 4.6 Debate
@@ -319,7 +319,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - **Mode**: **Rebut and verify** or **Cooperate and complement**.
   - **Tool**: **Talk only** (statements only, no tools), **Read allowed** (debate while reading files and the web and citing evidence; files are not changed), **Work allowed** (they take turns making changes directly, with the composer's permission when it is Auto or Bypass and Safe otherwise, with a snapshot before each statement). This browser remembers the choice, and the default is **Read allowed**.
 - **What happens**: press **Start debate** and the two models speak in turn. The banner shows **Debate in progress · topic · k/n** and **Stop debate**. When it ends, **Debate finished** appears with **View conversation** and **Close**.
-- **Keep in mind**: if a conversation is selected and **Continue** is on, the debate happens inside that conversation; otherwise a new conversation named `토론: <topic>` ("debate: topic") is created. Fixed instructions are not added to a **Talk only** debate. In a **Read allowed** debate, Claude's web search and web reading and Antigravity's reading, searching and lookups are allowed without approval cards. If one statement fails, the debate stops.
+- **Keep in mind**: if a conversation is selected and **Continue** is on, the debate happens inside that conversation; otherwise a new conversation named `Debate: <topic>` is created. Fixed instructions are not added to a **Talk only** debate. In a **Read allowed** debate, Claude's web search and web reading and Antigravity's reading, searching and lookups are allowed without approval cards. If one statement fails, the debate stops.
 
 ### 4.7 Teams
 
@@ -354,7 +354,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - It never delegates to the same model. It does not delegate to a model that is not on this PC.
   - The delegated turn's permission is read-only by default, and even if the model asks for more, it cannot exceed the delegating turn's permission ([Permissions](permissions.md#7-permissions-of-turns-started-by-delegation-forwarding-and-the-like)).
   - It does not delegate to models with no 5-hour or weekly limit left. `models` in `list_conversations` tells the model how much limit is left (only the windows in the plan; for Claude the weekly window per model, for Antigravity the window of the model family in use).
-  - When the model delegates without waiting for the result (`wait=false`), the result comes into the delegating turn as `[위임 결과]` ("delegation result") as soon as it is done. If the delegating turn has already finished, it is left in the conversation as a note. When waiting, it waits 600 seconds by default and up to 1,500 seconds.
+  - When the model delegates without waiting for the result (`wait=false`), the result comes into the delegating turn as `[Delegation result]` as soon as it is done. If the delegating turn has already finished, it is left in the conversation as a note. When waiting, it waits 600 seconds by default and up to 1,500 seconds.
 - **Limits you set**: in **Forwarding and delegation between models** in ⚙ Settings, you set **Depth limit** (how deep a turn started by a model can start further turns; A→B→C is 2 levels), **Times per turn** (how many times one turn may ask, send or delegate), **5-hour limit % to keep** and **Weekly limit % to keep**. Leave a box empty for no limit (the default). Saved on the server.
 
 ### 4.10 Working models asking each other questions
@@ -496,7 +496,7 @@ The sender shown on a request card is one of **User**, **Handed over by another 
 
 - **Where**: after selecting a conversation, **Conversation ▾** → **Role**. When a role is set, the menu item reads **Role: name**.
 - **Panel**: **Role name** (40 characters), role instructions (2,000 characters), **Save**, **Clear role**.
-- **What happens**: every request sent to this conversation starts with `너는 이 대화에서 ○○ 역할을 맡는다` ("in this conversation you take the role ○○") plus the role instructions. In team runs it is shown under this role name. The conversation list shows **name**.
+- **What happens**: every request sent to this conversation starts with `[Role] In this conversation you take the role '○○'.` plus the role instructions. In team runs it is shown under this role name. The conversation list shows **name**.
 - **Keep in mind**: it is not added to debate statements. Saved on the server.
 
 ---
@@ -523,7 +523,7 @@ The sender shown on a request card is one of **User**, **Handed over by another 
 ### 8.2 Daily digest
 
 - **Where**: the **Daily digest** row in the same panel. The **Every day** checkbox, a time (default 08:30), **Save**, **Make now**.
-- **What happens**: Haiku groups the last 24 hours of the shared record by conversation and writes `오늘의 작업 다이제스트` ("today's work digest": a one-line overview, 1 to 3 lines per conversation, what is left). One call a day. The result is saved in `<program folder>\handoff\digests\YYYY-MM-DD.md`, and when it is made it opens as a **Digest date** card below the banner (**Close**).
+- **What happens**: Haiku groups the last 24 hours of the shared record by conversation and writes `Today's work digest` (a one-line overview, 1 to 3 lines per conversation, what is left), in the window's language. One call a day. The result is saved in `<program folder>\handoff\digests\YYYY-MM-DD.md`, and when it is made it opens as a **Digest date** card below the banner (**Close**).
 - **Earlier digests**: press a date button in the panel (latest 14) to open that day's digest.
 - **Keep in mind**: nothing is made if there are no records in the last 24 hours. With many records it is cut at 40,000 characters and the remaining conversations are left out.
 
@@ -608,7 +608,7 @@ The sender shown on a request card is one of **User**, **Handed over by another 
 
 ### 11.2 Moving to a new session (the inherited context pack)
 
-- **What**: when the context of the session being continued grows large, the next turn starts in a new session of the same model within the same conversation. A tailored pack (recent turns, a table of contents of earlier records, notes on related files, the decisions so far) is pasted into the new session as `[이어받은 맥락 묶음]` ("inherited context pack"). For the rest, the model pulls out only what it needs with the `turn_context` tool.
+- **What**: when the context of the session being continued grows large, the next turn starts in a new session of the same model within the same conversation. A tailored pack (recent turns, a table of contents of earlier records, notes on related files, the decisions so far) is pasted into the new session as `[Context carried over]`. For the rest, the model pulls out only what it needs with the `turn_context` tool.
 - **Threshold**: **New session threshold** in ⚙ Settings (**Off**, **100K tokens**, **200K tokens**, **400K tokens**, **600K tokens**; default 200K). It moves over when the context of the previous model call is at or above the threshold.
 - **The same value as context usage**: the "context of the previous model call" that decides the move is the same value as "tokens used" in [11.1](#111-context-usage): input plus cache for Claude, input plus output of the latest call for Codex (calls of subagents left out), the estimated size of the latest call for Antigravity. So when the context usage bar reaches the tick and the button turns yellow, the next turn to that model starts in a new session.
 - **On screen**: that turn's progress card gets the note **The resumed session's context is about nK tokens (threshold nK), so it continues in a new session · tailored pack about n.nK tokens**. The conversation stays the same; only the number of sessions grows.

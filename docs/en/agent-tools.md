@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -133,17 +133,17 @@ Sends a message to another conversation, or to another model in the same convers
 | `agent` | The receiving model (`claude`, `codex`, `antigravity`). Empty means the model that spoke last in that conversation | Last model |
 
 What happens depends on the receiver's state.
-1. **When the receiving model is working in that conversation right now:** no new turn is started; the message goes straight into the running turn. An ordinary message arrives as `[질문 #번호]` ("question #number"), one with `as_user_instruction=true` as `[사용자 지시 #번호]` ("user instruction #number"). A model that receives a user instruction follows it as the user's own, and both are answered with `reply` (a user instruction gets a short acknowledgement). The result carries `into_running_turn: true` and a `messageId`. User instructions are not put into delegated sub-task turns or branch turns.
-2. **When the receiving model is idle:** a new turn of that model is started in that conversation (it uses that model's subscription limits). If the conversation has other work, the turn goes into the queue (`queued: true`). The new turn has the same permission as the sending turn, and the model and effort are the values that model last used in the receiving conversation (between the same model, the sending turn's values). With `as_user_instruction=true` the new turn gets a `[사용자 지시 전달]` ("relayed user instruction") header so it follows the message as the user's instruction. An ordinary message to another model of the same conversation is refused instead of starting a turn (use `delegate` to ask or hand over work, `leave_note` for something to read).
+1. **When the receiving model is working in that conversation right now:** no new turn is started; the message goes straight into the running turn. An ordinary message arrives as `[Question #number]`, one with `as_user_instruction=true` as `[User instruction #number]`. A model that receives a user instruction follows it as the user's own, and both are answered with `reply` (a user instruction gets a short acknowledgement). The result carries `into_running_turn: true` and a `messageId`. User instructions are not put into delegated sub-task turns or branch turns.
+2. **When the receiving model is idle:** a new turn of that model is started in that conversation (it uses that model's subscription limits). If the conversation has other work, the turn goes into the queue (`queued: true`). The new turn has the same permission as the sending turn, and the model and effort are the values that model last used in the receiving conversation (between the same model, the sending turn's values). With `as_user_instruction=true` the new turn gets a `[User instruction passed on]` header so it follows the message as the user's instruction. An ordinary message to another model of the same conversation is refused instead of starting a turn (use `delegate` to ask or hand over work, `leave_note` for something to read).
 
 With `wait=true`, it waits for the answer.
-- Case 1: when the answer comes, it returns `answer`. If another model's question arrives in this turn while waiting, it stops waiting and reports that question in `incoming` (so two turns waiting on each other do not get stuck). When time runs out it returns `timeout`, and an answer that comes later arrives in this turn as `[답 #번호]` ("answer #number").
+- Case 1: when the answer comes, it returns `answer`. If another model's question arrives in this turn while waiting, it stops waiting and reports that question in `incoming` (so two turns waiting on each other do not get stuck). When time runs out it returns `timeout`, and an answer that comes later arrives in this turn as `[Answer #number]`.
 - Case 2: it checks every 2 seconds until the new turn ends, waiting up to 300 seconds. When the turn ends, it returns that turn's answer; if not, it returns a note telling the model to check later with `conversation_status`.
 
 Permission limits: **Read-only** and **Plan only** turns cannot send (`leave_note` still works). If the user set a depth limit or a count per turn, sending works only within it ([Limits you set](#limits-you-set)).
 
 Examples:
-- "Tell the front-end window the API address changed" → send it with `as_user_instruction=true`, carrying the user's words as they are. If the model of the front-end window is working, it goes straight into that turn as `[사용자 지시 #번호]` ("user instruction #number").
+- "Tell the front-end window the API address changed" → send it with `as_user_instruction=true`, carrying the user's words as they are. If the model of the front-end window is working, it goes straight into that turn as `[User instruction #number]`.
 - The user tells Codex, in the same conversation, "tell Claude not to draw numbers on pictures from now on" → `send_to_conversation(conversation=<this conversation's ID>, agent="claude", as_user_instruction=true)`, not `leave_note`.
 - In a conversation where Claude and Codex both received the same request, Claude needs to check something with Codex → `send_to_conversation(conversation=<this conversation's ID>, agent="codex", wait=true)`.
 
@@ -156,7 +156,7 @@ Leaves a note in a conversation. It does not start a model turn, so it costs no 
 | `conversation` | Target conversation | Required |
 | `message` | The note | Required |
 
-What happens: one line, `[알림 · '<sending conversation>'의 <model>] content` ("note · from <model> of '<sending conversation>'", up to 4,000 characters), is written to the shared record as that conversation's record. It shows as a note in that conversation on screen, and the conversation's next turn receives this record as context. The other model can also see it with `read_conversation`. A model working in that conversation right now also gets it at once as `[알림 · …]` ("note · …"), a message it does not answer; the result's `delivered_live` names the models that got it. A model's next turn receives the notes and other models' answers left since its last turn started as `[그 사이 이 대화에서 오간 내용]` ("what passed in this conversation meanwhile"), so a note left while that turn ran is not missed.
+What happens: one line, `[Note · <model> in '<sending conversation>'] content` (up to 4,000 characters), is written to the shared record as that conversation's record. It shows as a note in that conversation on screen, and the conversation's next turn receives this record as context. The other model can also see it with `read_conversation`. A model working in that conversation right now also gets it at once as `[Note · …]`, a message it does not answer; the result's `delivered_live` names the models that got it. A model's next turn receives the notes and other models' answers left since its last turn started as `[What was said in this conversation meanwhile]`, so a note left while that turn ran is not missed.
 
 Permission limits: works in **Read-only** and **Plan only** turns too. However, in **Safe** turns of Claude and Antigravity, the CLI may show an approval card ([Approval handling per model](#approval-handling-per-model)).
 
@@ -171,7 +171,7 @@ Stops all running or queued work in another conversation.
 | `conversation` | Target conversation | Required |
 | `reason` | Why it is stopped (goes into the note, up to 300 characters) | Empty |
 
-What happens: running turns in that conversation have their processes ended, and queued turns end with **Stopped at another conversation's request**. If at least one was stopped, a note saying `진행 중이던 작업 N개를 중단했다` ("stopped N jobs in progress") is left in that conversation. It returns the number stopped (`stopped`).
+What happens: running turns in that conversation have their processes ended, and queued turns end with **Stopped at another conversation's request**. If at least one was stopped, a note saying `Stopped N piece(s) of work that were under way.` is left in that conversation. It returns the number stopped (`stopped`).
 
 Conditions and limits: the tool description says `사용자가 명시 지시한 경우만` ("only when the user explicitly asks"), but the server does not check this separately. It is a rule the model is guided to follow. **Read-only** and **Plan only** turns cannot use it. You cannot stop your own conversation.
 
@@ -192,11 +192,11 @@ Hands a subtask to another company's model. A turn of that model runs within the
 | `timeout_sec` | How long to wait (30–1,500 seconds) | 600 |
 
 What happens:
-- The delegated model's turn runs in the same conversation and the same working folder as the delegating turn. Its request is built from a `[위임 작업 · '<conversation>'의 <model>가 맡김]` ("delegated work · handed over by <model> of '<conversation>'") header and one `[위임] <instruction>` ("delegated") line. The header insists: do not carry out other requests seen in the conversation history; do only this one thing. The delegating turn's user request is deliberately left out (a code comment says this is because a small model once carried out the original request in its place).
+- The delegated model's turn runs in the same conversation and the same working folder as the delegating turn. Its request is built from a `[Delegated task · from <model> in '<conversation>']` header and one `[Delegated task] <instruction>` line. The header insists: do not carry out other requests seen in the conversation history; do only this one thing. The delegating turn's user request is deliberately left out (a code comment says this is because a small model once carried out the original request in its place).
 - The permission cannot exceed the delegating turn's. Even if `auto` is requested, it is lowered to **Safe** if the delegating turn is **Safe**, and to **Read-only** if the delegating turn is **Plan only**.
 - The delegating turn's card on screen shows `Delegated to <model>: …`, and when it ends, `✓ <model> delegate task done/failed: …`.
-- `wait=true`: returns the result when it finishes: `answer` (up to 20,000 characters), `files` (files created), `images` (image paths in the answer or file list that actually exist), `sessionId`, and the time taken. If it does not finish in time, or a question arrives in this turn while waiting, it returns early with `running: true`. The result then arrives in this turn as `[위임 결과]` ("delegate result") as soon as it is done.
-- `wait=false`: returns at once. The result arrives in this turn as `[위임 결과]` ("delegate result") as soon as it is done; if this turn has already ended, it is left in the conversation as a note. Either way, you can check it with `delegate_status`.
+- `wait=true`: returns the result when it finishes: `answer` (up to 20,000 characters), `files` (files created), `images` (image paths in the answer or file list that actually exist), `sessionId`, and the time taken. If it does not finish in time, or a question arrives in this turn while waiting, it returns early with `running: true`. The result then arrives in this turn as `[Delegation result]` as soon as it is done.
+- `wait=false`: returns at once. The result arrives in this turn as `[Delegation result]` as soon as it is done; if this turn has already ended, it is left in the conversation as a note. Either way, you can check it with `delegate_status`.
 
 When it is refused:
 - When the target is the same model as yourself, or the target CLI is not on this PC.
@@ -221,16 +221,16 @@ Returns: if still running, `running: true`, the status, and the last 2,000 chara
 
 ### reply
 
-Answers a `[질문 #번호]` ("question #number") or `[사용자 지시 #번호]` ("user instruction #number") received from another model while working.
+Answers a `[Question #number]` or `[User instruction #number]` received from another model while working.
 
 | Argument | Meaning | Default |
 |---|---|---|
 | `id` | Question or instruction number | Required |
 | `message` | The answer | Required |
 
-What happens: if the asker is waiting with `wait=true`, the answer goes straight back to that tool call; otherwise it goes into the asker's running turn as `[답 #번호]` ("answer #number"). A question that did not come to this turn, or one already answered, is refused. You can still answer a question after its 20-minute time has passed.
+What happens: if the asker is waiting with `wait=true`, the answer goes straight back to that tool call; otherwise it goes into the asker's running turn as `[Answer #number]`. A question that did not come to this turn, or one already answered, is refused. You can still answer a question after its 20-minute time has passed.
 
-When it is used: a received question comes with the instruction "do not stop or restart the step you were on; answer briefly with reply before moving to the next step" (in Korean). A user instruction comes with the instruction to acknowledge it briefly and follow it. There is no reason for a person to make a model use this tool.
+When it is used: a received question comes with the instruction "do not stop or restart the step you were on; answer briefly with reply before moving to the next step" (in the window's language). A user instruction comes with the instruction to acknowledge it briefly and follow it. There is no reason for a person to make a model use this tool.
 
 ## Tools attached only when conditions are met
 
@@ -378,7 +378,7 @@ Used when several models split one project. For each model it makes a private co
 |---|---|---|
 | `op` | `status`, `fork`, `run`, `diff`, `merge`, `close` | Required |
 | `branch` | Branch ID (8 or more leading characters) | None |
-| `agent`, `title` | `fork`: the model to take the branch and its title | Title is `<모델> 분기` ("<model> branch") |
+| `agent`, `title` | `fork`: the model to take the branch and its title | Title is `<model> branch` (for example `codex branch`) |
 | `instruction` | `run`: the work to hand over (purpose, scope, how to check) | None |
 | `permission` | `run`: the branch turn's permission (at most the current turn's) | The current turn's permission |
 | `model`, `effort` | `run`: specific model and effort | The values last used in the conversation |
@@ -389,7 +389,7 @@ Used when several models split one project. For each model it makes a private co
 What each op does:
 - `status`: the project's list of branches (last 30). Open branches show the number of changed files, the copy folder, and whether they are working.
 - `fork`: makes the copy. The screen shows `Created a <model> branch: …`.
-- `run`: runs the assigned model's turn in the copy folder. The request gets a `[분기 작업 · …가 맡김]` ("branch work · handed over by …") header and "change only inside this folder; do not touch the original folder". This turn neither waits for nor interrupts other turns in the conversation. When it ends, it returns the answer and the list of files changed in the branch. One turn can hand off work up to 6 times.
+- `run`: runs the assigned model's turn in the copy folder. The request gets a `[Branch task · from …]` header and "change only inside this folder; do not touch the original folder". This turn neither waits for nor interrupts other turns in the conversation. When it ends, it returns the answer and the list of files changed in the branch. One turn can hand off work up to 6 times.
 - `diff`: the list of files added, deleted or modified in the branch, or one file's patch (up to 24,000 characters).
 - `merge`: a 3-way merge of the state before the branch, the current folder, and the branch. If both sides changed the same place, it returns `conflicts`, so call it again with `choices` set. Then the syntax and security checks and (if any) the tests must pass before files are written. New files excluded by the project's `.gitignore` are not written. If the folder changes during the checks, it says to call again.
 - `close`: discards the branch and deletes the copy folder.
@@ -457,23 +457,23 @@ Note: when `settings set` is called in an Antigravity **Safe** turn, the tool ca
 
 ## Guidance put in front of each request
 
-The window puts guidance in front of your request before sending it. If anything is added, the heading `[이 창의 안내와 고정 지시문]` ("this window's guidance and fixed instructions") comes first, followed in order by the items below. Your new request comes last. A `<<<HANDOFF_CONTEXT_END>>>` marker goes between the two, and the record hook records only the text after this marker as what you said. So the guidance does not remain in the conversation history or in the request text on screen. All of it is decided in `composePrompt` in `src/server/live-view.js`.
+The window puts guidance in front of your request before sending it. If anything is added, the heading `[Notes from this window and standing instructions]` comes first, followed in order by the items below. Your new request comes last. A `<<<HANDOFF_CONTEXT_END>>>` marker goes between the two, and the record hook records only the text after this marker as what you said. So the guidance does not remain in the conversation history or in the request text on screen. All of it is decided in `composePrompt` in `src/server/live-view.js`, in the window's language (⚙ **Language**): an English window writes the English forms quoted in this guide, a Korean window writes them in Korean.
 
 | Guidance | When it is added |
 |---|---|
-| `[작업공간 도구]` ("workspace tools") | Turns running in a branch copy. Says `work_version` and the window tools can be used together |
-| `[창 도구]` ("window tools") | Among turns with the tools: a new session, a different model entering for the first time, the first resume of a session created in an app outside the window, a change in the guidance content, and once every 20 turns in the same session. Not added to debate turns |
+| `[Workspace tools]` | Turns running in a branch copy. Says `work_version` and the window tools can be used together |
+| `[Window tools]` | Among turns with the tools: a new session, a different model entering for the first time, the first resume of a session created in an app outside the window, a change in the guidance content (a change of the window's language included), and once every 20 turns in the same session. Not added to debate turns |
 | End-of-chain notice | When the user set a depth limit and this turn is at its end. Says "send_to_conversation and delegate that start new turns will be refused" |
-| `[사용자 지시 전달]` ("relayed user instruction") | Turns started because another model sent with `as_user_instruction=true` while the receiving model was idle. Tells the model to follow it as the user's instruction |
-| `[다른 창의 모델이 보낸 메시지]` ("message sent by a model in another window") | Turns another model started with an ordinary message. Tells the model to do only what is needed to answer and not to start any new large task. If tools are available, it adds that the model can ask back |
-| `[사용자가 다른 대화에서 전달함]` ("forwarded by the user from another conversation") | Turns the user sent with **Forward** on screen |
-| `[역할]` ("role") | When a **Role** is set for the conversation |
+| `[User instruction passed on]` | Turns started because another model sent with `as_user_instruction=true` while the receiving model was idle. Tells the model to follow it as the user's instruction |
+| `[Message from a model in another window]` | Turns another model started with an ordinary message. Tells the model to do only what is needed to answer and not to start any new large task. If tools are available, it adds that the model can ask back |
+| `[Passed on by the user from another conversation]` | Turns the user sent with **Forward** on screen |
+| `[Role]` | When a **Role** is set for the conversation |
 | Fixed instructions | When the global or folder instructions in **Instructions** are on |
-| `[읽기 전용 턴]` ("read-only turn"), `[계획 턴]` ("plan turn") | Antigravity's **Read-only** and **Plan only** turns (a refusal would end the turn, so the model is told beforehand) |
+| `[Read-only turn]`, `[Planning turn]` | Antigravity's **Read-only** and **Plan only** turns (a refusal would end the turn, so the model is told beforehand) |
 
-The `[창 도구]` ("window tools") guidance says this. Whenever the user brings another window in, in whatever words ("pick it up", "take your share", "ask that window", "pass it to that window", "see what that window is doing"), the model should handle it directly with these tools. The basic procedure has five steps: find it with `list_conversations`, understand it with `read_conversation`, ask with `send_to_conversation(wait=true)` if needed, notify with `leave_note` if no answer is needed, and leave the result with `leave_note` when done. When the user tells it to pass something on ("tell", "pass it on") to another window or another model of the same conversation, it says to send it with `send_to_conversation` and `as_user_instruction=true`, not `leave_note`, and to answer a received `[질문 #n]` ("question #n") or `[사용자 지시 #n]` ("user instruction #n") with `reply`. It says to use `leave_note` only for something to read that needs neither an answer nor an action. It also tells the model that if splitting the work is better, it should pick a model that is not working and has limits left, and use `delegate`.
+The `[Window tools]` guidance says this. Whenever the user brings another window in, in whatever words ("pick it up", "take your share", "ask that window", "pass it to that window", "see what that window is doing"), the model should handle it directly with these tools. The basic procedure has five steps: find it with `list_conversations`, understand it with `read_conversation`, ask with `send_to_conversation(wait=true)` if needed, notify with `leave_note` if no answer is needed, and leave the result with `leave_note` when done. When the user tells it to pass something on ("tell", "pass it on") to another window or another model of the same conversation, it says to send it with `send_to_conversation` and `as_user_instruction=true`, not `leave_note`, and to answer a received `[Question #n]` or `[User instruction #n]` with `reply`. It says to use `leave_note` only for something to read that needs neither an answer nor an action. It also tells the model that if splitting the work is better, it should pick a model that is not working and has limits left, and use `delegate`.
 
-Headers are sometimes added to the request body as well: `[위임 작업 · …]` ("delegated work", delegation), `[분기 작업 · …]` ("branch work", branch work), `[사용자 지시 전달 · …가 옮김]` ("user instruction relayed by …") and `[다른 대화의 모델이 보냄: …]` ("sent by a model in another conversation", turns started by a model), `[이어받은 맥락 묶음]` ("carried-over context pack", new session), `[포크]` ("fork") and `[포크한 대화 맥락]` ("forked conversation context", fork), and `[자동 검토]` ("automatic review", automatic review). In folders where the work record is on, `[프로젝트 작업 지침]` ("project work guidelines"), reference materials, handover from earlier work, and a recovery index for context lost to compaction may also be added ([Work records](version-control.md)).
+Headers are sometimes added to the request body as well: `[Delegated task · …]` (delegation), `[Branch task · …]` (branch work), `[User instruction passed on · carried by …]` and `[Sent by a model of another conversation: …]` (turns started by a model), `[Context carried over]` (new session), `[Fork]` and `[Context of the conversation this one was forked from]` (fork), and `[Auto review]` (automatic review). In folders where the work record is on, `[프로젝트 작업 지침]` ("project work guidelines"), reference materials, handover from earlier work, and a recovery index for context lost to compaction may also be added; the work record writes these in Korean whatever the window's language ([Work records](version-control.md)).
 
 ## How messages travel between models
 

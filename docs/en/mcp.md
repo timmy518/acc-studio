@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/mcp.md)
 
-> As of 2026-12-11 · v1.6.0
+> As of 2026-12-11 · v1.6.1
 
 This program has three MCP servers. `agentchat-mcp.js` gives the models conversation tools, and `approval-mcp.js` turns Claude's approval requests into cards on screen. `claude-mcp.js` is used when another program outside the window, such as Codex, calls Claude Code. This document explains what the three servers are and how the window attaches them to each CLI on every turn. It also covers what happens in window turns to the MCP servers you registered in each CLI yourself.
 
@@ -197,7 +197,7 @@ The descriptions and argument definitions of all tools go into the prompt on eve
 
 - Conditional tools are attached only to the turns that need them. `turn_context` is attached only to sessions newly started with a context bundle, `settings` only to turns you sent yourself, and `terminal` and `browser` only to such turns when this PC has the feature.
 - Tool descriptions are kept short. A test (`tests/token-opt/token-opt-test.js`) checks that all the default tool definitions together stay within 3,600 characters, and `tests/agent-settings` checks that the `settings` definition stays within 700 characters. Measured directly for this document: the 9 default tools are 3,589 characters, 4,085 with `settings`, and 7,229 for all 13 when every conditional tool is attached.
-- The `[창 도구]` ("window tools") notice is sent once per session rather than every turn, and again every 20 turns in the same session (in case a long session gets compacted).
+- The `[Window tools]` notice is sent once per session rather than every turn, and again every 20 turns in the same session (in case a long session gets compacted).
 
 ## Related documents
 
