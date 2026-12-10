@@ -12,6 +12,11 @@
 //   node scripts/docs-shots/capture.js --keep          leave the demo server running at the end (the last language's; Ctrl+C stops it)
 //   node scripts/docs-shots/capture.js --reuse --only a  shoot again on a server left by --keep (its language), without seeding
 //   node scripts/docs-shots/capture.js --catalog-only  rewrite the catalogs only (after editing shots.js or shots.en.js)
+//   node scripts/docs-shots/capture.js --lang-report   take every picture even when its language check fails, and list what
+//                                                      failed (a survey; such pictures stay out of lang-check.json)
+// Every picture is checked for its language before it is taken (lang-scan.js): an English picture may show no Hangul, and the
+// window must be in the run's language. A picture that fails is not written and the shot counts as failed. The pictures that
+// passed are recorded with their SHA-256 in docs/images/<lang>/lang-check.json, which npm run docs:check compares with the files.
 // See README.md beside this file.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http'), crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
@@ -19,6 +24,7 @@ const { world } = require('./world');
 const { launch } = require('./cdp');
 const forLang = require('./ui');
 const shotList = require('./shots');
+const langScan = require('./lang-scan');
 
 const PORT = 47881;
 const REPO = path.resolve(__dirname, '..', '..');
@@ -31,6 +37,7 @@ const IMAGES = opt('--out') ? path.resolve(opt('--out')) : path.join(REPO, 'docs
 const ONLY = (opt('--only') || '').split(',').map(s => s.trim()).filter(Boolean);
 const KEEP = argv.includes('--keep');
 const REUSE = argv.includes('--reuse');
+const LANG_REPORT = argv.includes('--lang-report');
 if (argv.includes('--both-themes')) throw Error('--both-themes is gone: the window has one theme since 1.4.0');
 const LANG_ARG = opt('--lang');
 const LANGS = (() => {
@@ -58,6 +65,31 @@ function useLang(lang) {
   if (twice.length) throw Error(`shots.js: the name ${[...new Set(twice)].join(', ')} is used twice`);
 }
 const outDir = lang => path.join(IMAGES, lang, THEME_DIR);
+
+// ---------- the language record (docs/images/<lang>/lang-check.json) ----------
+// Which pictures passed the language check, by the SHA-256 of the file. docs:check (scripts/docs/check.js) reports a picture
+// whose file is not recorded or differs from the record: it was not taken by this tool, or not with the check passing.
+const LANG_FILE = 'lang-check.json';
+const sha256 = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+function readLangRecord(lang) {
+  try { const j = JSON.parse(fs.readFileSync(path.join(IMAGES, lang, LANG_FILE), 'utf8')); if (j && j.shots) return j; } catch (e) { /* none yet */ }
+  return { shots: {} };
+}
+function writeLangRecord(lang, passed, dropped, full) {
+  const old = readLangRecord(lang).shots || {};
+  const names = new Set(SHOTS.map(s => s.name));
+  const shots = {};
+  for (const [k, v] of Object.entries(old)) if (!dropped.has(k) && !passed[k] && (!full || names.has(k))) shots[k] = v;
+  Object.assign(shots, passed);
+  const sorted = Object.fromEntries(Object.keys(shots).sort().map(k => [k, shots[k]]));
+  const rec = {
+    note: 'Written by scripts/docs-shots/capture.js; do not edit. The SHA-256 of every picture in dark/ that passed the language check (scripts/docs-shots/lang-scan.js). npm run docs:check compares it with the files.',
+    lang, check: lang === 'en' ? 'no Hangul visible; the window in English' : 'the window in Korean',
+    shots: sorted
+  };
+  fs.mkdirSync(path.join(IMAGES, lang), { recursive: true });
+  fs.writeFileSync(path.join(IMAGES, lang, LANG_FILE), JSON.stringify(rec, null, 1) + '\n');
+}
 
 // ---------- the demo drive ----------
 // The demo lives on a substituted drive letter (subst), so paths in the pictures read W:\shop-cart and never the account folder.
@@ -369,6 +401,8 @@ function removeHelpers() { for (const f of helperFiles) { try { fs.unlinkSync(f)
 let site = null, SITE_PORT = 0;
 async function startSite() {
   if (site) return;
+  // the browser tab shows this page as a picture, which the language check cannot read: its source is checked here instead
+  if (LANG === 'en' && langScan.hasHangul(W.sitePage())) throw Error('world.js sitePage() has Korean in the English demo site');
   const handler = (req, res) => {
     if (req.url !== '/' && !req.url.startsWith('/?')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(W.sitePage());
@@ -511,6 +545,17 @@ async function clipOf(page, shot) {
     return { x: l, y: t, width: r - l, height: b - t };
   })()`);
 }
+// The language check of one picture (lang-scan.js): [] when the picture may be used, else what is wrong with it.
+async function checkLanguage(page, shot, clip) {
+  const box = clip ? { x: clip.x, y: clip.y, width: clip.width, height: clip.height } : null;
+  const allow = [], allowRe = [];
+  for (const a of [].concat(shot.langAllow || [])) (a instanceof RegExp ? allowRe.push(a.source) : allow.push(String(a)));
+  let scan;
+  try { scan = await page.evaluate(langScan.scanExpr({ box, allow, allowRe })); } catch (e) { return ['the language check failed in the page: ' + e.message]; }
+  dbg('language check:', scan && scan.lang, scan && scan.scanned, 'texts,', scan && scan.hits.length, 'hits');
+  return langScan.verdict(LANG, scan);
+}
+let LANG_HITS = []; // --lang-report: { shot, problems } of the pictures that failed the language check
 // One shot: a clean page, the steps, the picture.
 async function shoot(page, st, shot) {
   if (shot.server === 'hash') await switchToHash(st);
@@ -539,9 +584,22 @@ async function shoot(page, st, shot) {
   const clip = await clipOf(page, shot);
   if (shot.clip && !clip) throw Error('clip element not found or outside the page: ' + JSON.stringify(shot.clip));
   dbg('clip', JSON.stringify(clip));
-  const size = await page.shot(path.join(outDir(LANG), shot.name + '.png'), clip);
+  // the picture must be in the run's language: English pictures show no Hangul (a failing picture is not written, unless
+  // --lang-report asks for a survey)
+  const problems = await checkLanguage(page, shot, clip);
+  if (problems.length) {
+    if (!LANG_REPORT) {
+      if (shot.after) await runPrep(page, shot.after).catch(() => {});
+      throw Error(`language check: ${problems.length} problem(s), picture not written\n      ${problems.join('\n      ')}`);
+    }
+    LANG_HITS.push({ shot: shot.name, problems });
+    log(`  ! ${LANG}/${shot.name}: language check failed (written anyway: --lang-report)\n      ${problems.join('\n      ')}`);
+  }
+  const file = path.join(outDir(LANG), shot.name + '.png');
+  const size = await page.shot(file, clip);
   log(`  ${LANG}/${shot.name}.png  ${Math.round(size / 1024)} KB${size > 400 * 1024 ? ' (over 400 KB)' : ''}`);
   if (shot.after) await runPrep(page, shot.after);
+  return problems.length ? null : sha256(file);
 }
 
 // ---------- catalog.md (one per language) ----------
@@ -612,18 +670,26 @@ async function shootAll(st) {
   };
   let current = null;
   page.listen(d => handler(current)(d));
-  const failed = [], warned = [];
+  const failed = [], warned = [], passed = {}, dropped = new Set();
   try {
     for (const shot of list) {
       current = shot;
       log('shot', `${LANG}/${shot.name}`);
       const w0 = WARNS;
-      try { await shoot(page, st, shot); } catch (e) { failed.push(shot.name); log('  ! failed:', e.message); }
+      try { const h = await shoot(page, st, shot); if (h) passed[shot.name] = h; else dropped.add(shot.name); } catch (e) { failed.push(shot.name); log('  ! failed:', e.message); }
       if (WARNS > w0 && !failed.includes(shot.name)) warned.push(shot.name);
     }
   } finally {
     await page.close();
     await stopLive(st).catch(() => {});
+  }
+  // the language record: the pictures that passed, by their hash; a picture that failed (and was written anyway with
+  // --lang-report) loses its old entry, so docs:check names it
+  writeLangRecord(LANG, passed, dropped, !ONLY.length);
+  if (LANG_REPORT) {
+    const f = path.join(IMAGES, LANG, 'lang-report.json');
+    fs.writeFileSync(f, JSON.stringify({ lang: LANG, at: new Date().toISOString(), failed: LANG_HITS }, null, 1) + '\n');
+    log(`language report: ${LANG_HITS.length} picture(s) failed the check → ${f}`);
   }
   // a full run owns its folders: a picture of a shot that is no longer in shots.js goes, and so does the old light theme's folder
   if (!ONLY.length) {
@@ -640,7 +706,7 @@ async function shootAll(st) {
 }
 function resetRun() {
   events.length = 0; for (const k of Object.keys(C)) delete C[k];
-  live = { started: false, ids: [] }; hashMode = false; PROJECT = null; STATE = null; helperFiles = [];
+  live = { started: false, ids: [] }; hashMode = false; PROJECT = null; STATE = null; helperFiles = []; LANG_HITS = [];
   for (const k of Object.keys(JOBS)) delete JOBS[k];
   BROWSER_TAB = '';
 }

@@ -8,6 +8,7 @@
 // main follows the folder, so it records every fork and merge.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), crypto = require('node:crypto'), { spawnSync } = require('node:child_process');
 const T = require('./studio-tree'), objects = require('./studio-objects');
+const i18n = require('../../server/i18n'); // a branch's default title is in the window's language
 const AGENTS = ['claude', 'codex', 'antigravity'];
 const own = T.own;
 const sameFiles = (a, b) => { const ka = Object.keys(a); return ka.length === Object.keys(b).length && ka.every(k => own(b, k) === a[k]); };
@@ -50,7 +51,7 @@ function syncMain(v, p, files, by, folder) {
 function fork(v, { p, folder, record, owner, title }) {
   if (!AGENTS.includes(owner)) throw Error('agent에 분기를 맡을 모델(claude/codex/antigravity)을 넣어라.');
   const s = v.studio, now = v.snapshot(folder, true);
-  const name = (String(title || '').trim() || owner + ' 분기').slice(0, 180);
+  const name = (String(title || '').trim() || owner + (i18n.current() === 'en' ? ' branch' : ' 분기')).slice(0, 180);
   const t = v.tx(() => { syncMain(v, p, now.files, record.id, folder); return s.makeTask({ ...record, project: p }, { owner, title: name }); });
   let out;
   try { out = v.tx(() => s.checkout(s.task(p, t.id))); }

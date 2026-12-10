@@ -154,7 +154,7 @@ if (EVENT === 'session-start' || EVENT === 'pre-invocation') {
   // asks about the other agents' work; other turns get only what is new. full_ts and full_about keep that view from being repeated
   // unchanged (the view narrowed to a named agent is a different one: the first prompt after SessionStart still gets it).
   // A note the chat server itself sends to carry a turn on ("(자동 안내) …") is not the user asking.
-  const wantsAll = !/^\(자동 안내\)/.test(asked) && KEYWORDS.test(asked) && (st.full_ts !== newest || (st.full_about || '') !== about);
+  const wantsAll = !/^\((자동 안내|Automatic notice)\)/.test(asked) && KEYWORDS.test(asked) && (st.full_ts !== newest || (st.full_about || '') !== about);
   const kind = (EVENT === 'pre-invocation' && since && !wantsAll) ? 'pre-invocation' : 'session-start';
   let head, extra = [];
   if (kind === 'pre-invocation') {

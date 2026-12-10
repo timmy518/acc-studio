@@ -64,13 +64,16 @@ async function guardedRewrite(file, drop, opts = {}) {
 }
 
 // "[첨부 파일]\n- <path> (<type>)\n- <path>\n(위 파일을 …)": the paths, in order. A clipped record yields what is left of the list.
+// An English window writes the block as "[Attached files]" (records keep the language they were written in).
 function attachmentPaths(text) {
-  const s = String(text || ''), out = [], HEAD = '[첨부 파일]';
-  for (let i = s.indexOf(HEAD); i >= 0; i = s.indexOf(HEAD, i + HEAD.length)) {
-    for (const l of s.slice(i + HEAD.length).split('\n').slice(1)) {
-      const m = /^- (.+?)(?: \([^()\s]*\/[^()\s]*\))?\s*$/.exec(l.replace(/\r$/, ''));
-      if (!m) break;
-      out.push(m[1]);
+  const s = String(text || ''), out = [];
+  for (const HEAD of ['[첨부 파일]', '[Attached files]']) {
+    for (let i = s.indexOf(HEAD); i >= 0; i = s.indexOf(HEAD, i + HEAD.length)) {
+      for (const l of s.slice(i + HEAD.length).split('\n').slice(1)) {
+        const m = /^- (.+?)(?: \([^()\s]*\/[^()\s]*\))?\s*$/.exec(l.replace(/\r$/, ''));
+        if (!m) break;
+        out.push(m[1]);
+      }
     }
   }
   return out;

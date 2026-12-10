@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const L = require('../scripts/docs/lib');
 const embed = require('../scripts/docs/embed');
 const check = require('../scripts/docs/check');
@@ -18,12 +19,26 @@ function png(width, height = 100) {
   b.writeUInt32BE(height, 20);
   return b;
 }
+// the language record the screenshot tool writes (docs/images/<lang>/lang-check.json): the SHA-256 of every picture in dark/
+function langRecord(root, lang) {
+  const dir = path.join(root, 'docs', 'images', lang, 'dark'), shots = {};
+  if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.png')).sort()) shots[f.slice(0, -4)] = crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex');
+  return JSON.stringify({ lang, shots });
+}
+// files: relative path → body. Unless the files name one (or set it to null), every language with pictures gets the record of
+// pictures that all passed the tool's language check, as a full screenshot run leaves it.
 function tree(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-check-'));
   for (const [rel, body] of Object.entries(files)) {
+    if (body === null) continue;
     const p = path.join(root, ...rel.split('/'));
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, body);
+  }
+  for (const lang of ['ko', 'en']) {
+    const rel = `docs/images/${lang}/lang-check.json`;
+    if (rel in files || !fs.existsSync(path.join(root, 'docs', 'images', lang, 'dark'))) continue;
+    fs.writeFileSync(path.join(root, ...rel.split('/')), langRecord(root, lang));
   }
   return root;
 }
@@ -230,6 +245,40 @@ test('images: whatever is left of the light theme is an error (light pictures, u
   write(root, 'docs/images/ko/catalog.md', '# 그림 목록\n\n| 파일 |\n|---|\n| [그림](dark/extra.png) |\n');
   check.stamp(root, { force: true });
   assert.deepEqual(check.runCheck(root).errors, []);
+});
+
+test('images: every picture needs the screenshot tool\'s language record, and must match it', () => {
+  const files = goodPair();
+  const root = tree(files);
+  check.stamp(root);
+  assert.deepEqual(check.runCheck(root).errors, []);
+  // an English picture changed after the check (Korean put in by hand, a picture from somewhere else)
+  write(root, 'docs/images/en/dark/panel.png', png(401));
+  let d = check.runCheck(root).errors.filter(e => e.cat === 'd');
+  assert.equal(d.length, 1);
+  assert.match(d[0].msg, /그림이 언어 검사 기록과 다름.*--lang en --only panel/);
+  // a picture the tool never checked (no entry), and an entry with no picture (a warning)
+  const rec = JSON.parse(read(root, 'docs/images/en/lang-check.json'));
+  delete rec.shots.panel; rec.shots.gone = 'x';
+  write(root, 'docs/images/en/lang-check.json', JSON.stringify(rec));
+  const r = check.runCheck(root);
+  d = r.errors.filter(e => e.cat === 'd');
+  assert.equal(d.length, 1);
+  assert.match(d[0].msg, /언어 검사를 거치지 않은 그림.*docs\/images\/en\/dark\/panel\.png/);
+  assert.ok(r.warnings.some(w => /그림 파일이 없는 기록: gone/.test(w.msg)));
+  // no record at all: one error for the language (the Korean pictures, still recorded, pass)
+  fs.unlinkSync(path.join(root, 'docs', 'images', 'en', 'lang-check.json'));
+  d = check.runCheck(root).errors.filter(e => e.cat === 'd');
+  assert.equal(d.length, 1);
+  assert.equal(d[0].file, 'docs/images/en/lang-check.json');
+  assert.match(d[0].msg, /그림 언어 검사 기록이 없음/);
+  // a record written for the pictures as they are now: clean again
+  write(root, 'docs/images/en/lang-check.json', langRecord(root, 'en'));
+  assert.deepEqual(check.runCheck(root).errors, []);
+  // the record a tree gets can be left out (null), like a repository whose pictures were never checked
+  const root2 = tree({ ...goodPair(), 'docs/images/ko/lang-check.json': null });
+  check.stamp(root2);
+  assert.match(check.runCheck(root2).errors.map(e => e.msg).join('\n'), /그림 언어 검사 기록이 없음.*--lang ko/);
 });
 
 test('the demo shots: unique names, no themes or marks, English words for every shot, the shots the docs name', () => {

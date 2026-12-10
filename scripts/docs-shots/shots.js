@@ -47,12 +47,12 @@ const PJ = `const h = { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' 
 const REMOVE_GROUPS = names => `(async () => { ${PJ} const d = await fetch('/api/projects').then(r => r.json());
   for (const g of (d.groups || []).filter(g => ${JSON.stringify(names)}.includes(g.name))) { for (const p of g.paths || []) await P({ op: 'removePath', folder: p.path }); await P({ op: 'removeGroup', id: g.id }); }
   return 'removed'; })()`;
-// two projects whose folders have Korean-only names of the same length: Claude names both memory folders alike
-// (the folder names stay Korean in both languages: they are what the warning is about)
-const CLASH = groups => `(async () => { ${PJ} const drive = (document.querySelector('#folder').value || 'W:').slice(0, 2);
+// two projects whose folders Claude gives the same memory folder name (world.js D.clashFolders: Korean-only names of the same length in
+// the Korean world, names that differ only in a space and a hyphen in the English one)
+const CLASH = (groups, folders) => `(async () => { ${PJ} const drive = (document.querySelector('#folder').value || 'W:').slice(0, 2);
   const id = x => x.id || (x.result && x.result.id) || (x.group && x.group.id);
   const a = await P({ op: 'upsertGroup', name: ${JSON.stringify(groups[0])} }), b = await P({ op: 'upsertGroup', name: ${JSON.stringify(groups[1])} });
-  await P({ op: 'addPath', group: id(a), folder: drive + '\\\\주문서', role: 'main' }); await P({ op: 'addPath', group: id(b), folder: drive + '\\\\결제창', role: 'main' });
+  await P({ op: 'addPath', group: id(a), folder: drive + '\\\\' + ${JSON.stringify(folders[0])}, role: 'main' }); await P({ op: 'addPath', group: id(b), folder: drive + '\\\\' + ${JSON.stringify(folders[1])}, role: 'main' });
   return 'added'; })()`;
 // log in as another device (the shot's X-Forwarded-For header makes this page one) and log out again
 const LOGIN_REMOTE = `fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: JSON.stringify({ token: 'demo-password-1234' }) }).then(r => r.status)`;
@@ -285,9 +285,9 @@ return [
   { name: 'chat-panel-projects-all', title: '프로젝트 패널 · 대화를 고르지 않음', url: '/', prep: [{ click: '#toolsBtn' }, { click: '#projBtn', wait: 1200 }], clip: '#drawer > .panel', pad: 0, height: 1200,
     desc: '대화를 고르지 않고 연 프로젝트. 안내 글, 「프로젝트 N개」 목록(시연: 「쇼핑몰 서비스」의 이름·id·대화 수와 「이름」·「상위」·「폴더 추가」·「삭제」, 폴더 줄 「⌂ 경로 · 역할」(버전을 추적하는 폴더면 「· 버전 추적」이 붙음)과 「빼기」), 맨 아래 「새 프로젝트」.' },
   { name: 'chat-panel-projects-clash', title: '프로젝트 패널 · 메모리 폴더 경고', url: '/',
-    prep: [{ eval: CLASH(D.clashGroups), wait: 600 }, { click: '#toolsBtn' }, { click: '#projBtn', wait: 1200 }],
+    prep: [{ eval: CLASH(D.clashGroups, D.clashFolders), wait: 600 }, { click: '#toolsBtn' }, { click: '#projBtn', wait: 1200 }],
     after: [{ eval: REMOVE_GROUPS(D.clashGroups) }],
-    clip: [{ sel: '#drawer > .panel .ph' }, { sel: '#drawer > .panel .hint', text: '주문서' }], pad: 6,
+    clip: [{ sel: '#drawer > .panel .ph' }, { sel: '#drawer > .panel .hint', text: D.clashFolders[0] }], pad: 6,
     desc: '서로 다른 프로젝트(주문 관리, 결제 관리)의 폴더 W:\\주문서와 W:\\결제창이 같은 Claude 메모리 폴더 이름이 될 때 패널 위쪽에 뜨는 「⚠ Claude 메모리 폴더가 겹칩니다: …」 경고.',
     how: '재현: 한글 이름 폴더를 가진 프로젝트 둘을 찍기 직전에 만들고 찍은 뒤 지움' },
   { name: 'chat-panel-codex', title: 'Codex 승인 패널', url: '/',

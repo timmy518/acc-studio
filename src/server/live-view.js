@@ -160,8 +160,15 @@ const MODES = ['safe', 'auto', 'bypass', 'readonly', 'plan'];
 const asMode = (m, d = 'safe') => (MODES.includes(m) ? m : d);
 const INTERNAL_DIR = /[\\/]OpenAI[\\/]Codex[\\/]/i;
 const CONTEXT_END = '<<<HANDOFF_CONTEXT_END>>>'; // the hook records only what follows this marker as the user's prompt
+// Text the window writes for the models follows the window's language (settings.lang) like the text it writes for people: the user
+// sees much of it (the request card of a turn a model or the window started, notes, the context handed to a model, the default review
+// prompt), so a Korean window writes it in Korean and an English one in English. byLang picks one of the two forms, written side by
+// side. Marks that code reads back ([위임] / [Delegated task], [첨부 파일] / [Attached files] …) are recognised in both languages
+// wherever they are read: records keep the language they were written in.
+const byLang = (ko, en) => (i18n.current() === 'en' ? en : ko);
 // The line this window puts in front of a Claude request when 울트라코드 is on (/api/send). It is not the user's own words: titles, previews and the page leave it out.
-const ULTRA_LINE = 'ultracode — 이 요청에는 다중 에이전트 워크플로(Workflow 도구) 사용을 허용한다(사용자가 켠 설정).';
+const ULTRA_LINES = ['ultracode — 이 요청에는 다중 에이전트 워크플로(Workflow 도구) 사용을 허용한다(사용자가 켠 설정).', 'ultracode — this request may use multi-agent workflows (the Workflow tool) (a setting the user turned on).'];
+const ultraLine = () => byLang(ULTRA_LINES[0], ULTRA_LINES[1]);
 const CROSS_BUDGET = 12000;   // characters of prior conversation handed to the other model
 const CROSS_PER_TURN = 2500;
 
@@ -605,7 +612,8 @@ function codexAppSessions() {
 function stripContext(t) {
   const s = String(t || ''); const i = s.lastIndexOf(CONTEXT_END); const u = i >= 0 ? s.slice(i + CONTEXT_END.length) : s;
   const v = u.replace(/^\s+/, '');
-  return v.startsWith(ULTRA_LINE) ? v.slice(ULTRA_LINE.length).replace(/^\s+/, '') : u;
+  const ul = ULTRA_LINES.find(l => v.startsWith(l));
+  return ul ? v.slice(ul.length).replace(/^\s+/, '') : u;
 }
 
 const AGY_BRAIN = path.join(importHome, '.gemini', 'antigravity-cli', 'brain'); // one folder per conversation id
@@ -709,9 +717,9 @@ function findConversation(root) { return conversationList(true).find(c => c.root
 
 // ---------- context handed to the other model ----------
 function fmtTurn(e) {
-  const who = e.role === 'user' ? `사용자 → ${NAME[e.agent] || e.agent}` : e.role === 'note' ? '알림' : (NAME[e.agent] || e.agent);
+  const who = e.role === 'user' ? `${byLang('사용자', 'User')} → ${NAME[e.agent] || e.agent}` : e.role === 'note' ? byLang('알림', 'Note') : (NAME[e.agent] || e.agent);
   let t = String(e.summary || '');
-  if (t.length > CROSS_PER_TURN) t = t.slice(0, CROSS_PER_TURN) + ' …(이하 생략)';
+  if (t.length > CROSS_PER_TURN) t = t.slice(0, CROSS_PER_TURN) + byLang(' …(이하 생략)', ' …(rest left out)');
   return `[${who} · ${String(e.ts).replace('T', ' ').slice(5, 16)} UTC]\n${t}`;
 }
 function transcriptOf(members, afterTs, beforeTs, keep) {
@@ -741,7 +749,7 @@ function needsToolsHead(job) {
   if (!job.agentTools || job.debateId) return false;
   if (!job.resumeId) return true; // new session, cross-agent handoff, or soft fork
   const seen = sessions.toolsSeen && sessions.toolsSeen[job.resumeId];
-  if (!seen || seen.v !== TOOLS_HEAD_VER) return true; // external app session or older prompt version
+  if (!seen || seen.v !== toolsHeadVer()) return true; // external app session, older prompt version or the other language
   return (seen.n || 0) >= TOOLS_HEAD_REFRESH_TURNS; // periodic refresh in case of long-session compaction
 }
 function composePrompt(job) {
@@ -750,20 +758,20 @@ function composePrompt(job) {
   const role = job.debateId ? null : roleFor(job);
   const parts = [];
   const sendHead = needsToolsHead(job);
-  if(job.studio && job.agentTools)parts.push('[작업공간 도구] work_version으로 이 분기의 코드·역할 맥락·SQLite·Dolt DB·jj 이력·자료목록에 접근할 수 있으며, 기존 창 도구(delegate·read_conversation·leave_note 등)도 함께 사용할 수 있습니다.');
+  if(job.studio && job.agentTools)parts.push(byLang('[작업공간 도구] work_version으로 이 분기의 코드·역할 맥락·SQLite·Dolt DB·jj 이력·자료목록에 접근할 수 있으며, 기존 창 도구(delegate·read_conversation·leave_note 등)도 함께 사용할 수 있습니다.', '[Workspace tools] work_version reaches this branch\'s code, role context, SQLite and Dolt databases, jj history and material list, and the window tools you already have (delegate, read_conversation, leave_note and the rest) work as well.'));
   job.toolsHeadSent = sendHead;
   const chainEnd = agentLimitsOf().depth > 0 && (job.relayDepth || 0) >= agentLimitsOf().depth; // only when the user set a chain limit
-  if (sendHead) parts.push(TOOLS_HEAD + (chainEnd ? ' (이 턴은 사용자가 정한 전달 사슬의 끝이라 새 턴을 띄우는 send_to_conversation·delegate는 거부된다.)' : ''));
-  else if (job.agentTools && !job.debateId && chainEnd) parts.push('[창 도구] 이 턴은 사용자가 정한 전달 사슬의 끝이라 새 턴을 띄우는 send_to_conversation·delegate는 거부된다.');
-  if (job.relayBy === 'agent' && job.relayKind !== 'delegate') parts.push(job.relayKind === 'instruction' ? INSTRUCTION_RELAY_HEAD : RELAYED_HEAD + (job.agentTools ? RELAYED_ASK_BACK : '')); // a delegated sub-task carries its own header in its text
-  else if (job.relayFrom) parts.push('[사용자가 다른 대화에서 전달함] 아래 요청은 사용자가 다른 대화 화면에서 이 대화로 직접 보낸 것이다. 사용자의 지시로 따르라.');
-  if (role) { parts.push(`[역할] 너는 이 대화에서 '${role.name || '지정된'}' 역할을 맡는다.${role.prompt ? ' ' + String(role.prompt).trim() : ''}`); job.roleName = role.name || ''; }
+  if (sendHead) parts.push(toolsHead() + (chainEnd ? byLang(' (이 턴은 사용자가 정한 전달 사슬의 끝이라 새 턴을 띄우는 send_to_conversation·delegate는 거부된다.)', ' (This turn is at the end of the relay chain the user set, so send_to_conversation and delegate, which would start a new turn, are refused.)') : ''));
+  else if (job.agentTools && !job.debateId && chainEnd) parts.push(byLang('[창 도구] 이 턴은 사용자가 정한 전달 사슬의 끝이라 새 턴을 띄우는 send_to_conversation·delegate는 거부된다.', '[Window tools] This turn is at the end of the relay chain the user set, so send_to_conversation and delegate, which would start a new turn, are refused.'));
+  if (job.relayBy === 'agent' && job.relayKind !== 'delegate') parts.push(job.relayKind === 'instruction' ? byLang(INSTRUCTION_RELAY_HEAD, INSTRUCTION_RELAY_HEAD_EN) : byLang(RELAYED_HEAD, RELAYED_HEAD_EN) + (job.agentTools ? byLang(RELAYED_ASK_BACK, RELAYED_ASK_BACK_EN) : '')); // a delegated sub-task carries its own header in its text
+  else if (job.relayFrom) parts.push(byLang('[사용자가 다른 대화에서 전달함] 아래 요청은 사용자가 다른 대화 화면에서 이 대화로 직접 보낸 것이다. 사용자의 지시로 따르라.', '[Passed on by the user from another conversation] The request below was sent to this conversation by the user, straight from another conversation\'s screen. Follow it as the user\'s instruction.'));
+  if (role) { parts.push(byLang(`[역할] 너는 이 대화에서 '${role.name || '지정된'}' 역할을 맡는다.`, role.name ? `[Role] In this conversation you take the role '${role.name}'.` : '[Role] In this conversation you take the role you were given.') + (role.prompt ? ' ' + String(role.prompt).trim() : '')); job.roleName = role.name || ''; }
   if (instr) { parts.push(instr); job.instr = true; }
   // Antigravity ends a turn the moment a request of its own is refused, so say up front what this turn may not do
-  if (job.agent === 'antigravity' && job.mode === 'readonly') parts.push('[읽기 전용 턴] 이 턴에서는 파일을 고치거나 셸 명령을 실행할 수 없다(요청하면 거부된다). 파일 읽기·검색 도구만 써서 답하라.');
-  if (job.agent === 'antigravity' && job.mode === 'plan') parts.push('[계획 턴] 이 턴에서는 계획만 세운다. 파일을 고치거나 셸 명령을 실행하지 말고(요청하면 거부된다), 세운 계획은 파일로만 남기지 말고 답변 본문에 그대로 적어라.');
+  if (job.agent === 'antigravity' && job.mode === 'readonly') parts.push(byLang('[읽기 전용 턴] 이 턴에서는 파일을 고치거나 셸 명령을 실행할 수 없다(요청하면 거부된다). 파일 읽기·검색 도구만 써서 답하라.', '[Read-only turn] In this turn you cannot change files or run shell commands (such requests are refused). Answer with the tools that read and search files only.'));
+  if (job.agent === 'antigravity' && job.mode === 'plan') parts.push(byLang('[계획 턴] 이 턴에서는 계획만 세운다. 파일을 고치거나 셸 명령을 실행하지 말고(요청하면 거부된다), 세운 계획은 파일로만 남기지 말고 답변 본문에 그대로 적어라.', '[Planning turn] In this turn you only make a plan. Do not change files or run shell commands (such requests are refused), and write the plan out in the body of your answer, not only in a file.'));
   if (!parts.length) return body;
-  const head = `[이 창의 안내와 고정 지시문]\n아래는 이 대화창이 모든 요청에 붙이는 안내와 사용자가 정해 둔 지시다. 사용자의 새 요청은 맨 아래에 있다.\n${parts.join('\n\n')}\n`;
+  const head = byLang('[이 창의 안내와 고정 지시문]\n아래는 이 대화창이 모든 요청에 붙이는 안내와 사용자가 정해 둔 지시다. 사용자의 새 요청은 맨 아래에 있다.\n', '[Notes from this window and standing instructions]\nBelow are the notes this chat window adds to every request and the instructions the user has set. The user\'s new request is at the very bottom.\n') + `${parts.join('\n\n')}\n`;
   return body.includes(CONTEXT_END) ? head + body : head + CONTEXT_END + '\n' + body;
 }
 function composeBody(job) {
@@ -773,22 +781,27 @@ function composeBody(job) {
   // Name only the models that spoke in the part being handed over: with three models, "the others" would name one that never took part.
   const spoke = job.members ? [...new Set(cache.entries.filter(e => job.members.has(e.session_id) && e.agent !== job.agent && e.role !== 'user' && e.role !== 'note' && AGENTS.includes(e.agent) && (!job.interim || String(e.ts) > (job.interimFrom || job.interim))).map(e => NAME[e.agent]))] : [];
   const them = spoke.length ? spoke.join('·') : othersOf(job.agent);
-  if (job.contextPack) return `[이어받은 맥락 묶음]\n${job.contextPack}\n${CONTEXT_END}\n${job.text}`; // a long conversation continued in a fresh session (maybeStartFresh)
+  if (job.contextPack) return `${byLang('[이어받은 맥락 묶음]', '[Context carried over]')}\n${job.contextPack}\n${CONTEXT_END}\n${job.text}`; // a long conversation continued in a fresh session (maybeStartFresh)
   if (job.forkFrom) {
     // native fork (Claude --fork-session): the new session already holds the whole original; soft fork: hand over the record up to the cut
-    if (job.fork) return `[포크] 이 대화는 원본 대화에서 갈라져 나온 새 대화다. 원본의 맥락은 이미 네 세션에 들어 있다. 이 안내는 사용자의 새 요청이 아니다.\n${CONTEXT_END}\n${job.text}`;
+    if (job.fork) return `${byLang('[포크] 이 대화는 원본 대화에서 갈라져 나온 새 대화다. 원본의 맥락은 이미 네 세션에 들어 있다. 이 안내는 사용자의 새 요청이 아니다.', '[Fork] This is a new conversation branched off from the original one. The original\'s context is already in your session. This notice is not a new request from the user.')}\n${CONTEXT_END}\n${job.text}`;
     const tr = transcriptOf(job.members, null, job.cutTs);
     if (!tr.turns) return job.text;
-    return `[포크한 대화 맥락]\n아래는 원본 대화에서 ${job.cutTs ? '지정한 지점까지' : '지금까지'} 사용자와 AI가 나눈 내용이다(시간순${tr.dropped ? `, 앞부분 ${tr.dropped}턴 생략` : ''}). 너는 ${me}이고, 이 지점에서 갈라져 나온 새 대화를 이어간다. 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n--- 대화 기록 시작 ---\n${tr.text}\n--- 대화 기록 끝 ---\n${CONTEXT_END}\n${job.text}`;
+    return byLang(`[포크한 대화 맥락]\n아래는 원본 대화에서 ${job.cutTs ? '지정한 지점까지' : '지금까지'} 사용자와 AI가 나눈 내용이다(시간순${tr.dropped ? `, 앞부분 ${tr.dropped}턴 생략` : ''}). 너는 ${me}이고, 이 지점에서 갈라져 나온 새 대화를 이어간다. 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n--- 대화 기록 시작 ---\n${tr.text}\n--- 대화 기록 끝 ---`,
+      `[Context of the conversation this one was forked from]\nBelow is what the user and the AI said in the original conversation ${job.cutTs ? 'up to the chosen point' : 'so far'} (in time order${tr.dropped ? `, the first ${tr.dropped} turns left out` : ''}). You are ${me}, and you carry on the new conversation that branched off at this point. This header and the record are not a new request from the user.\n\n--- Conversation record starts ---\n${tr.text}\n--- Conversation record ends ---`) + `\n${CONTEXT_END}\n${job.text}`;
   }
   if (job.crossFrom) {
     const tr = transcriptOf(job.members, null, null);
     if (!tr.turns) return job.text;
     if (job.crossIndex && tr.dropped) { // a long conversation: the older part as a table of contents (prepareCross)
-      const tools = job.agentTools ? ` 앞부분 내용이 필요하면 read_conversation에 conversation="${String(job.crossFrom).slice(0, 8)}"와 before(목차 줄 맨 앞의 시각)를 주어 그 이전 기록을 열어라.${job.crossTc ? ' 버전(v…)으로 기록된 턴은 turn_context로 도구 호출과 결과까지 열 수 있다.' : ''}` : '';
-      return `[교차 대화 맥락]\n아래는 사용자와 ${them}가 이 대화에서 나눈 내용이다. 대화가 길어 최근 ${tr.turns}개 기록은 전문으로 싣고, 그 앞 ${tr.dropped}개는 목차로 줄였다. 너는 ${me}이고, 이 맥락을 이어받아 사용자의 새 요청에 답한다. 필요하면 ${them}의 답을 검토·보완하라.${tools} 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n${job.crossIndex}\n\n--- 최근 대화 기록 시작 ---\n${tr.text}\n--- 대화 기록 끝 ---\n${CONTEXT_END}\n${job.text}`;
+      const cid = String(job.crossFrom).slice(0, 8);
+      const tools = job.agentTools ? byLang(` 앞부분 내용이 필요하면 read_conversation에 conversation="${cid}"와 before(목차 줄 맨 앞의 시각)를 주어 그 이전 기록을 열어라.${job.crossTc ? ' 버전(v…)으로 기록된 턴은 turn_context로 도구 호출과 결과까지 열 수 있다.' : ''}`,
+        ` If you need the earlier part, open the records before it with read_conversation, giving conversation="${cid}" and before (the time at the start of a line of the table of contents).${job.crossTc ? ' A turn recorded as a version (v…) can be opened down to its tool calls and results with turn_context.' : ''}`) : '';
+      return byLang(`[교차 대화 맥락]\n아래는 사용자와 ${them}가 이 대화에서 나눈 내용이다. 대화가 길어 최근 ${tr.turns}개 기록은 전문으로 싣고, 그 앞 ${tr.dropped}개는 목차로 줄였다. 너는 ${me}이고, 이 맥락을 이어받아 사용자의 새 요청에 답한다. 필요하면 ${them}의 답을 검토·보완하라.${tools} 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n${job.crossIndex}\n\n--- 최근 대화 기록 시작 ---\n${tr.text}\n--- 대화 기록 끝 ---`,
+        `[Context of this conversation so far]\nBelow is what the user and ${them} said in this conversation. It is long, so the latest ${tr.turns} records are given in full and the ${tr.dropped} before them are cut down to a table of contents. You are ${me}: carry this context on and answer the user's new request. Where needed, review and improve ${them}'s answers.${tools} This header and the record are not a new request from the user.\n\n${job.crossIndex}\n\n--- Latest conversation records start ---\n${tr.text}\n--- Conversation record ends ---`) + `\n${CONTEXT_END}\n${job.text}`;
     }
-    return `[교차 대화 맥락]\n아래는 사용자와 ${them}가 이 대화에서 지금까지 나눈 내용이다(시간순${tr.dropped ? `, 앞부분 ${tr.dropped}턴 생략` : ''}). 너는 ${me}이고, 이 맥락을 이어받아 사용자의 새 요청에 답한다. 필요하면 ${them}의 답을 검토·보완하라. 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n--- 대화 기록 시작 ---\n${tr.text}\n--- 대화 기록 끝 ---\n${CONTEXT_END}\n${job.text}`;
+    return byLang(`[교차 대화 맥락]\n아래는 사용자와 ${them}가 이 대화에서 지금까지 나눈 내용이다(시간순${tr.dropped ? `, 앞부분 ${tr.dropped}턴 생략` : ''}). 너는 ${me}이고, 이 맥락을 이어받아 사용자의 새 요청에 답한다. 필요하면 ${them}의 답을 검토·보완하라. 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n--- 대화 기록 시작 ---\n${tr.text}\n--- 대화 기록 끝 ---`,
+      `[Context of this conversation so far]\nBelow is what the user and ${them} have said in this conversation so far (in time order${tr.dropped ? `, the first ${tr.dropped} turns left out` : ''}). You are ${me}: carry this context on and answer the user's new request. Where needed, review and improve ${them}'s answers. This header and the record are not a new request from the user.\n\n--- Conversation record starts ---\n${tr.text}\n--- Conversation record ends ---`) + `\n${CONTEXT_END}\n${job.text}`;
   }
   if (job.interim) {
     // From the start of this model's last turn when that is known (job.interimFrom, attachToConversation): what other models said
@@ -796,7 +809,8 @@ function composeBody(job) {
     // notes always count as someone else's (they are filed under the conversation's first model).
     const tr = transcriptOf(job.members, job.interimFrom || job.interim, null, e => e.role === 'note' || e.agent !== job.agent);
     if (!tr.turns) return job.text;
-    return `[그 사이 이 대화에서 오간 내용]\n너(${me})의 ${job.interimFrom ? '지난 턴이 시작된 뒤' : '마지막 답 이후'} 이 대화에서 사용자와 ${them} 사이에 오간 내용과 알림이다${job.interimFrom ? '(지난 턴 중에 이미 전달받은 것이 섞여 있을 수 있다)' : ''}. 참고해서 사용자의 새 요청에 답하라. 이 머리말과 기록은 사용자의 새 요청이 아니다.\n\n${tr.text}\n${CONTEXT_END}\n${job.text}`;
+    return byLang(`[그 사이 이 대화에서 오간 내용]\n너(${me})의 ${job.interimFrom ? '지난 턴이 시작된 뒤' : '마지막 답 이후'} 이 대화에서 사용자와 ${them} 사이에 오간 내용과 알림이다${job.interimFrom ? '(지난 턴 중에 이미 전달받은 것이 섞여 있을 수 있다)' : ''}. 참고해서 사용자의 새 요청에 답하라. 이 머리말과 기록은 사용자의 새 요청이 아니다.`,
+      `[What was said in this conversation meanwhile]\nWhat passed between the user and ${them} in this conversation, with the notes, ${job.interimFrom ? `since your (${me}) last turn started (some of it may have reached you during that turn already)` : `since your (${me}) last answer`}. Use it in answering the user's new request. This header and the record are not a new request from the user.`) + `\n\n${tr.text}\n${CONTEXT_END}\n${job.text}`;
   }
   return job.text;
 }
@@ -1782,10 +1796,10 @@ async function startJob(job) {
       const workflow = {definition:manifest.workflow||null,type: job.kind || (job.debateId ? 'debate' : 'chat'), review: sessions.review?.[job.root || job.resumeId] || null,
         team: team ? {name:team.name, flow:team.flow, merge:team.merge, members:team.members} : null,
         debate: debate ? {rounds:debate.rounds,first:debate.first,second:debate.second,style:debate.style,tools:debate.tools} : null};
-      const config = {agent:job.agent,projectInstructions:guidance,binary:bin,cliVersion:labCliVersion(bin), model:job.model || 'CLI 기본', effort:job.effort || '기본', mode:job.mode,
+      const config = {agent:job.agent,projectInstructions:guidance,binary:bin,cliVersion:labCliVersion(bin), model:job.model || byLang('CLI 기본', 'CLI default'), effort:job.effort || byLang('기본', 'default'), mode:job.mode,
         runner:job.agent==='codex'?(codexRunner && sessions.settings.codexRunner!=='exec'?'app-server':'exec'):job.agent==='claude'?'print':job.agyPrint?'print':'acp',
         role:roleFor(job)||null,instructions:instructionsFor(job.cwd,job.agent),windowTools:!!job.agentTools,
-        toolInstructions:TOOLS_HEAD_VER,ultracode:!!job.ultracode};
+        toolInstructions:toolsHeadVer(),ultracode:!!job.ultracode};
       const bridgeFiles=[...(job.agentTools?['hooks/agentchat-mcp.js']:[]),...(job.agent==='codex' && config.runner==='app-server'?['src/server/codex-appserver.js']:[]),...(job.agent==='claude' && job.mode==='safe'?['hooks/approval-mcp.js']:[])];
       if(job.studio)config.studio={task:job.studio.task,revision:job.studio.tip,draft:job.studio.assignment.id,channel:job.studio.assignment.channel,tools:job.studio.allowed,route:job.studio.route?.steps||null};
       config.adapterFiles=Object.fromEntries(bridgeFiles.map(name=>[path.basename(name),crypto.createHash('sha256').update(fs.readFileSync(path.join(APP_ROOT,name))).digest('hex')]));
@@ -1815,9 +1829,9 @@ async function startJob(job) {
       const workflow = { definition: null, type: job.kind || (job.debateId ? 'debate' : 'chat'), review: sessions.review?.[job.root || job.resumeId] || null,
         team: team ? { name: team.name, flow: team.flow, merge: team.merge, members: team.members } : null,
         debate: debate ? { rounds: debate.rounds, first: debate.first, second: debate.second, style: debate.style, tools: debate.tools } : null };
-      const config = { agent: job.agent, projectInstructions: '', binary: bin, cliVersion: labCliVersion(bin), model: job.model || 'CLI 기본', effort: job.effort || '기본', mode: job.mode,
+      const config = { agent: job.agent, projectInstructions: '', binary: bin, cliVersion: labCliVersion(bin), model: job.model || byLang('CLI 기본', 'CLI default'), effort: job.effort || byLang('기본', 'default'), mode: job.mode,
         runner: job.agent === 'codex' ? (codexRunner && sessions.settings.codexRunner !== 'exec' ? 'app-server' : 'exec') : job.agent === 'claude' ? 'print' : job.agyPrint ? 'print' : 'acp',
-        role: roleFor(job) || null, instructions: instructionsFor(job.cwd, job.agent), windowTools: !!job.agentTools, toolInstructions: TOOLS_HEAD_VER, ultracode: !!job.ultracode };
+        role: roleFor(job) || null, instructions: instructionsFor(job.cwd, job.agent), windowTools: !!job.agentTools, toolInstructions: toolsHeadVer(), ultracode: !!job.ultracode };
       job.watchedBaselines = baselines;
       job.watchedMeta = { config, workflow, prompt };
     } catch {}
@@ -1861,7 +1875,7 @@ async function startJob(job) {
           const histRoot = job.root || rootOf(job.resumeId);
           const tr = transcriptOf(membersOf(histRoot));
           if (tr.text) {
-            workerPrompt = `[이전 대화 기록 — 이 대화(${histRoot})의 최근 흐름]\n${tr.text}\n${CONTEXT_END}\n${prompt}`;
+            workerPrompt = `${byLang(`[이전 대화 기록 — 이 대화(${histRoot})의 최근 흐름]`, `[Earlier record — the latest exchanges of this conversation (${histRoot})]`)}\n${tr.text}\n${CONTEXT_END}\n${prompt}`;
           }
         } catch {}
       }
@@ -2206,8 +2220,9 @@ function linkConversations(from, into, by) {
 // Batches that were left as separate conversations before batches shared one: sessions of different models that this window
 // started with the same request, in the same folder, within two minutes. Hidden conversations and forks are left alone.
 const BATCH_WINDOW_MS = 120000;
-const AUTOMATED_HEAD = /^\[(위임|자동 검토|토론 모드|다른 대화의 모델이 보냄|사용자가 다른 대화에서 전달함|사용자 지시 전달|포크|알림)/;
-const sendKey = t => stripContext(String(t || '')).replace(/\n\(위 파일을 읽어 참고하라\.[^\n]*\)\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 500);
+// the heads of requests the window or a model wrote (both languages: records keep the language they were written in)
+const AUTOMATED_HEAD = /^\[(위임|자동 검토|토론 모드|다른 대화의 모델이 보냄|사용자가 다른 대화에서 전달함|사용자 지시 전달|포크|알림|Delegated task|Auto review|Debate \d|Sent by a model of another conversation|Passed on by the user from another conversation|User instruction passed on|Fork\]|Note · )/;
+const sendKey = t => stripContext(String(t || '')).replace(/\n\((위 파일을 읽어 참고하라|Read the files above for reference)\.[^\n]*\)\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 500);
 function splitSends() {
   refresh();
   const first = new Map(); // session id -> the first entry of its own
@@ -2336,10 +2351,10 @@ function finishJob(job, { ok, error, finalText, usage }) {
     markBranchSession(job);
     if (ok && job.agentTools && !job.debateId) {
       if (!sessions.toolsSeen) sessions.toolsSeen = {};
-      if (job.toolsHeadSent) sessions.toolsSeen[job.sessionId] = { v: TOOLS_HEAD_VER, n: 1, at: job.finishedAt };
+      if (job.toolsHeadSent) sessions.toolsSeen[job.sessionId] = { v: toolsHeadVer(), n: 1, at: job.finishedAt };
       else {
         const prev = sessions.toolsSeen[job.sessionId] || (job.resumeId && sessions.toolsSeen[job.resumeId]);
-        if (prev && prev.v === TOOLS_HEAD_VER) sessions.toolsSeen[job.sessionId] = { v: TOOLS_HEAD_VER, n: (prev.n || 1) + 1, at: job.finishedAt };
+        if (prev && prev.v === toolsHeadVer()) sessions.toolsSeen[job.sessionId] = { v: toolsHeadVer(), n: (prev.n || 1) + 1, at: job.finishedAt };
       }
       const ks = Object.keys(sessions.toolsSeen);
       if (ks.length > 1000) {
@@ -2537,7 +2552,8 @@ function startAgyAcp(job, prompt) {
       const silent = (job.text_out || '').length === before;
       broadcast('job.note', { jobId: job.id, note: T`거부된 요청을 빼고 이어서 진행합니다: ${job.agyDenied.slice(0, 120)}` });
       if (!silent) { job.text_out += '\n\n'; broadcast('job.text', { jobId: job.id, text: '\n\n', delta: true }); }
-      text = `[자동 안내] ${job.agyWhy || '방금 요청은 거부되었다'}: ${job.agyDenied}\n그 작업은 다시 시도하지 말고, 허용된 범위 안에서 사용자의 요청을 이어서 처리하라. 할 수 없으면 무엇이 막혔는지 설명하라.\n${CONTEXT_END}\n${silent ? job.text : '(자동 안내) 방금 거부된 요청은 빼고 계속 진행해 주세요.'}`;
+      text = byLang(`[자동 안내] ${job.agyWhy || '방금 요청은 거부되었다'}: ${job.agyDenied}\n그 작업은 다시 시도하지 말고, 허용된 범위 안에서 사용자의 요청을 이어서 처리하라. 할 수 없으면 무엇이 막혔는지 설명하라.`,
+        `[Automatic notice] ${job.agyWhy || 'the request just made was refused'}: ${job.agyDenied}\nDo not try that again: carry on with the user's request within what is allowed. If you cannot, explain what was blocked.`) + `\n${CONTEXT_END}\n${silent ? job.text : byLang('(자동 안내) 방금 거부된 요청은 빼고 계속 진행해 주세요.', '(Automatic notice) Please carry on, leaving out the request that was just refused.')}`;
     }
     const blocked = !(job.text_out || '').trim() && !!job.agyDenied; // refused to the end and nothing said: not an answer, so a debate, a team or a delegating model must not take it for one
     const ok = stop !== 'cancelled' && stop !== 'refusal' && !job.stopped && !job.timedOut && !blocked;
@@ -2561,8 +2577,8 @@ async function agyPermission(job, p) {
   if (kind === 'read' && file && validAttachment({ path: file })) return yes(); // a file the user attached through this page
   const writes = /^(edit|delete|move|execute|switch_mode)$/.test(kind); // switch_mode: leaving plan or read-only on the model's own initiative
   if (/^(edit|delete|move)$/.test(kind) && file && !/[\\/]\.gemini[\\/]antigravity-cli[\\/]/i.test(file)) captureTouchedBefore(job, file);
-  if (job.mode === 'readonly' && writes) return refuse('이 턴은 읽기 전용이라 방금 요청은 실행할 수 없다', T('읽기 전용이라 거부'));
-  if (job.mode === 'plan' && writes) return refuse('이 턴은 계획만 세우는 턴이라 방금 요청은 실행할 수 없다', T('계획 모드라 거부'));
+  if (job.mode === 'readonly' && writes) return refuse(byLang('이 턴은 읽기 전용이라 방금 요청은 실행할 수 없다', 'this turn is read-only, so the request just made cannot run'), T('읽기 전용이라 거부'));
+  if (job.mode === 'plan' && writes) return refuse(byLang('이 턴은 계획만 세우는 턴이라 방금 요청은 실행할 수 없다', 'this turn only makes a plan, so the request just made cannot run'), T('계획 모드라 거부'));
   if (job.mode === 'bypass') { broadcast('job.tool', { jobId: job.id, name, detail: T`${target.slice(0, 180)} (자동 허용)` }); return yes(); } /* 권한 무시: every request is allowed, deleting and moving included; nothing is asked (the user's choice of 2026-11-12 for 자동, moved to 권한 무시 on 2026-12-10). 자동 asks what Antigravity's own auto mode still asks about */
   if (job.allowTools && job.allowTools.has(name)) return yes();
   if (job.debateTools === 'read' && /^(read|search|fetch)$/.test(kind)) { broadcast('job.tool', { jobId: job.id, name, detail: T`${target.slice(0, 180)} (토론: 조회 자동 허용)` }); return yes(); } /* a read-level debate turn: looking things up needs no question, as for Claude */
@@ -2572,7 +2588,7 @@ async function agyPermission(job, p) {
   if (over()) return null; // the card was withdrawn (stop, time limit, turn over), not refused by the user
   if (r && r.behavior === 'allow') return yes();
   const late = /대기 시간/.test(String(r && r.message));
-  return refuse(late ? '승인 대기 시간이 지나 방금 요청은 거부되었다' : '사용자가 방금 요청을 거부했다', late ? T('대기 시간이 지나 거부') : T('사용자가 거부'));
+  return refuse(late ? byLang('승인 대기 시간이 지나 방금 요청은 거부되었다', 'the wait for approval ran out, so the request just made was refused') : byLang('사용자가 방금 요청을 거부했다', 'the user refused the request just made'), late ? T('대기 시간이 지나 거부') : T('사용자가 거부'));
 }
 // One approval card for an Antigravity permission request, in the shape the page and approvalDecide already use for Claude's:
 // resolves to { behavior: 'allow' | 'deny', … } when the user answers, the job ends, or ten minutes pass.
@@ -3201,8 +3217,11 @@ async function maybeAutoName(job) {
   if (!firstUser || !firstAnswer) return;
   naming.add(root);
   try {
-    const name = await askHaiku(`다음 대화에 붙일 제목을 한국어 명사구로 12자 이내로 지어라. 따옴표나 설명 없이 제목만 한 줄로 출력하라.\n\n사용자: ${stripContext(String(firstUser.summary)).slice(0, 600)}\n답변: ${String(firstAnswer.summary).slice(0, 600)}`, 60000);
-    const clean = (name || '').split('\n')[0].replace(/^["'「『\[]+|["'」』\]]+$/g, '').trim().slice(0, 30);
+    // the title is in the window's language: a Korean noun phrase, or a short English one
+    const u = stripContext(String(firstUser.summary)).slice(0, 600), a = String(firstAnswer.summary).slice(0, 600);
+    const name = await askHaiku(byLang(`다음 대화에 붙일 제목을 한국어 명사구로 12자 이내로 지어라. 따옴표나 설명 없이 제목만 한 줄로 출력하라.\n\n사용자: ${u}\n답변: ${a}`,
+      `Give the conversation below a title: an English noun phrase of at most 6 words. Output only the title, on one line, with no quotes or explanation.\n\nUser: ${u}\nAnswer: ${a}`), 60000);
+    const clean = (name || '').split('\n')[0].replace(/^["'「『\[]+|["'」』\]]+$/g, '').trim().slice(0, byLang(30, 60));
     if (clean && !sessions.names[root] && !sessions.deleted[root]) { sessions.names[root] = clean; sessions.autoNamed[root] = new Date().toISOString(); saveSessions(); broadcast('conv.renamed', { root, name: clean, auto: true }); }
   } finally { naming.delete(root); }
 }
@@ -3211,7 +3230,7 @@ async function summarize(root) {
   const tr = transcriptOf(members);
   if (!tr.turns) return { error: T('요약할 기록이 없습니다') };
   const release = holdWork(T('대화 요약을 만드는 중입니다. 끝난 뒤 다시 시작하세요'), root); let text;
-  try { text = await askHaiku(`다음은 사용자와 AI(${AGENTS.map(a => NAME[a]).join('·')})의 대화 기록이다. 한국어로 5줄 이내로 요약하라. 결정된 것, 만들어진 것, 남은 일을 구분해 적고, 추측은 하지 마라.\n\n${tr.text}`, 120000); } finally { release(); }
+  try { text = await askHaiku(byLang(`다음은 사용자와 AI(${AGENTS.map(a => NAME[a]).join('·')})의 대화 기록이다. 한국어로 5줄 이내로 요약하라. 결정된 것, 만들어진 것, 남은 일을 구분해 적고, 추측은 하지 마라.`, `Below is the record of a conversation between the user and AI (${AGENTS.map(a => NAME[a]).join(', ')}). Summarize it in English in at most 5 lines. Keep what was decided, what was made and what is left apart, and do not guess.`) + `\n\n${tr.text}`, 120000); } finally { release(); }
   if (!text) return { error: T('요약을 만들지 못했습니다(Claude 호출 실패)') };
   sessions.summaries[root] = { ts: new Date().toISOString(), text }; saveSessions();
   return { ok: true, root, summary: sessions.summaries[root] };
@@ -3223,38 +3242,40 @@ let debateSeq = 0;
 // "work": the two models take turns improving the project itself in the working folder, each checking the other's last change.
 function debateToolPrompt(d, k, prev, me, them, total, head) {
   const coop = d.style === 'coop';
-  const quoted = `--- ${them}의 직전 발언 ---\n${String(prev || '').slice(0, 6000)}\n--- 끝 ---\n${CONTEXT_END}\n`;
+  const quoted = byLang(`--- ${them}의 직전 발언 ---`, `--- ${them}'s last turn ---`) + `\n${String(prev || '').slice(0, 6000)}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n`;
   if (d.tools === 'read') {
-    const rule = ' 말하기 전에 필요한 만큼 이 작업 폴더의 파일을 읽고 검색·조회해서 사실을 확인하라. 확인한 근거(파일 경로와 줄, 조회한 내용)를 발언에 적어라. 파일을 만들거나 고치거나 지우지 말고, 상태를 바꾸는 명령도 실행하지 마라.';
-    if (k === 1) return head + `너는 ${me}다. 먼저 주제에 대한 네 입장과 근거를 15문장 이내로 제시하라.` + rule;
+    const rule = byLang(' 말하기 전에 필요한 만큼 이 작업 폴더의 파일을 읽고 검색·조회해서 사실을 확인하라. 확인한 근거(파일 경로와 줄, 조회한 내용)를 발언에 적어라. 파일을 만들거나 고치거나 지우지 말고, 상태를 바꾸는 명령도 실행하지 마라.',
+      ' Before you speak, read, search and look up the files of this working folder as far as needed to check the facts. Put what you checked (file paths and lines, what you looked up) into what you say. Do not create, change or delete files, and run no command that changes anything.');
+    if (k === 1) return head + byLang(`너는 ${me}다. 먼저 주제에 대한 네 입장과 근거를 15문장 이내로 제시하라.`, `You are ${me}. Open with your position on the topic and your reasons, in at most 15 sentences.`) + rule;
     const style = coop
-      ? `상대(${them})의 직전 발언을 읽고 그 근거를 직접 확인한 뒤, 빠진 점을 보완하고 더 나은 안을 제시하라.`
-      : `상대(${them})의 직전 발언에서 약한 논거, 사실관계 오류, 빠진 고려사항을 직접 확인해 구체적으로 짚고 네 입장을 근거와 함께 펼쳐라. 동의하는 부분은 짧게 인정하라.`;
-    const last = k === total ? ' 이것이 마지막 발언이니 두 입장을 요약하고 합의점과 남은 쟁점을 정리하라.' : '';
-    return quoted + head + `너는 ${me}다. ${style} 15문장 이내로 답하라.${rule}${last}`;
+      ? byLang(`상대(${them})의 직전 발언을 읽고 그 근거를 직접 확인한 뒤, 빠진 점을 보완하고 더 나은 안을 제시하라.`, `Read the other side's (${them}) last turn, check its grounds yourself, then fill in what is missing and propose something better.`)
+      : byLang(`상대(${them})의 직전 발언에서 약한 논거, 사실관계 오류, 빠진 고려사항을 직접 확인해 구체적으로 짚고 네 입장을 근거와 함께 펼쳐라. 동의하는 부분은 짧게 인정하라.`, `Check the other side's (${them}) last turn yourself and point out concretely its weak arguments, factual errors and missing considerations, then set out your position with its grounds. Acknowledge briefly where you agree.`);
+    const last = k === total ? byLang(' 이것이 마지막 발언이니 두 입장을 요약하고 합의점과 남은 쟁점을 정리하라.', ' This is the last turn: sum up both positions, what was agreed and what is still open.') : '';
+    return quoted + head + byLang(`너는 ${me}다. ${style} 15문장 이내로 답하라.`, `You are ${me}. ${style} Answer in at most 15 sentences.`) + `${rule}${last}`;
   }
-  const intro = '이 토론은 말로만 하지 않고 이 작업 폴더에서 두 모델이 번갈아 직접 개선하는 방식이다.';
-  const rule = ' 한 번에 한 가지씩 작게 고쳐라. 상대가 한 변경을 통째로 되돌리지 말고, 반대하면 이유와 대안을 적고 필요한 부분만 고쳐라. 답변에는 (1) 바꾼 파일과 요지 (2) 확인한 방법과 결과 (3) 상대에게 넘길 다음 과제를 적어라.';
-  if (k === 1) return head + `너는 ${me}다. ${intro} 먼저 주제와 관련된 현재 상태를 파일에서 확인하고, 가장 효과가 큰 개선 하나를 골라 직접 적용하라.` + rule;
+  const intro = byLang('이 토론은 말로만 하지 않고 이 작업 폴더에서 두 모델이 번갈아 직접 개선하는 방식이다.', 'This debate is not only talk: the two models take turns improving things directly in this working folder.');
+  const rule = byLang(' 한 번에 한 가지씩 작게 고쳐라. 상대가 한 변경을 통째로 되돌리지 말고, 반대하면 이유와 대안을 적고 필요한 부분만 고쳐라. 답변에는 (1) 바꾼 파일과 요지 (2) 확인한 방법과 결과 (3) 상대에게 넘길 다음 과제를 적어라.',
+    ' Make one small change at a time. Do not undo the other side\'s change wholesale: if you disagree, write why and what instead, and change only the part that needs it. In your answer write (1) the files you changed and the gist (2) how you checked and the result (3) the next task you hand to the other side.');
+  if (k === 1) return head + byLang(`너는 ${me}다. ${intro} 먼저 주제와 관련된 현재 상태를 파일에서 확인하고, 가장 효과가 큰 개선 하나를 골라 직접 적용하라.`, `You are ${me}. ${intro} First check the current state of what the topic is about in the files, then pick the one improvement that helps most and make it yourself.`) + rule;
   const style = coop
-    ? `상대(${them})가 직전에 한 작업과 제안을 파일에서 직접 확인하고, 빠진 점을 보완하거나 다음 개선을 이어서 적용하라.`
-    : `상대(${them})가 직전에 한 작업과 주장을 파일에서 직접 확인하라. 틀렸거나 약한 부분은 근거를 들어 짚고 직접 고쳐라. 동의하는 부분은 짧게 인정하고 다음 개선을 적용하라.`;
-  const last = k === total ? ' 이것이 마지막 발언이다. 새로운 큰 변경은 시작하지 말고, 지금까지의 변경을 점검해 문제가 있으면 고친 뒤 전체 변경 요약과 검증 상태, 남은 쟁점을 정리하라.' : '';
-  return quoted + head + `너는 ${me}다. ${intro} ${style}${rule}${last}`;
+    ? byLang(`상대(${them})가 직전에 한 작업과 제안을 파일에서 직접 확인하고, 빠진 점을 보완하거나 다음 개선을 이어서 적용하라.`, `Check in the files what the other side (${them}) just did and proposed, then fill in what is missing or make the next improvement.`)
+    : byLang(`상대(${them})가 직전에 한 작업과 주장을 파일에서 직접 확인하라. 틀렸거나 약한 부분은 근거를 들어 짚고 직접 고쳐라. 동의하는 부분은 짧게 인정하고 다음 개선을 적용하라.`, `Check in the files what the other side (${them}) just did and claimed. Point out what is wrong or weak with your grounds and fix it yourself. Acknowledge briefly where you agree, then make the next improvement.`);
+  const last = k === total ? byLang(' 이것이 마지막 발언이다. 새로운 큰 변경은 시작하지 말고, 지금까지의 변경을 점검해 문제가 있으면 고친 뒤 전체 변경 요약과 검증 상태, 남은 쟁점을 정리하라.', ' This is the last turn. Start no new large change: go over the changes so far, fix any problem, then sum up all the changes, how far they were checked and what is still open.') : '';
+  return quoted + head + byLang(`너는 ${me}다. ${intro} ${style}`, `You are ${me}. ${intro} ${style}`) + `${rule}${last}`;
 }
 function debatePrompt(d, agent, k, prev) {
   const me = NAME[agent], them = NAME[agent === d.first ? (d.second || other(d.first)) : d.first];
   const total = d.rounds * 2;
-  const head = `[토론 모드 ${k}/${total}] 주제: ${d.topic}\n`;
+  const head = byLang(`[토론 모드 ${k}/${total}] 주제: ${d.topic}\n`, `[Debate ${k}/${total}] Topic: ${d.topic}\n`);
   if (d.tools === 'read' || d.tools === 'work') return debateToolPrompt(d, k, prev, me, them, total, head);
-  const noTools = ' 도구·파일·명령은 쓰지 말고 답변만 하라.';
-  if (k === 1) return head + `너는 ${me}다. 먼저 주제에 대한 네 입장과 근거를 10문장 이내로 제시하라.` + noTools;
+  const noTools = byLang(' 도구·파일·명령은 쓰지 말고 답변만 하라.', ' Use no tools, files or commands: just answer.');
+  if (k === 1) return head + byLang(`너는 ${me}다. 먼저 주제에 대한 네 입장과 근거를 10문장 이내로 제시하라.`, `You are ${me}. Open with your position on the topic and your reasons, in at most 10 sentences.`) + noTools;
   const style = d.style === 'coop'
-    ? `상대(${them})의 직전 발언을 읽고 빠진 점을 보완하고 더 나은 안을 제시하라.`
-    : `상대(${them})의 직전 발언에서 약한 논거, 사실관계 오류, 빠진 고려사항을 구체적으로 짚고 네 입장을 근거와 함께 펼쳐라. 동의하는 부분은 짧게 인정하라.`;
-  const last = k === total ? ' 이것이 마지막 발언이니 두 입장을 요약하고 합의점과 남은 쟁점을 정리하라.' : '';
+    ? byLang(`상대(${them})의 직전 발언을 읽고 빠진 점을 보완하고 더 나은 안을 제시하라.`, `Read the other side's (${them}) last turn, fill in what is missing and propose something better.`)
+    : byLang(`상대(${them})의 직전 발언에서 약한 논거, 사실관계 오류, 빠진 고려사항을 구체적으로 짚고 네 입장을 근거와 함께 펼쳐라. 동의하는 부분은 짧게 인정하라.`, `Point out concretely the weak arguments, factual errors and missing considerations in the other side's (${them}) last turn, then set out your position with its grounds. Acknowledge briefly where you agree.`);
+  const last = k === total ? byLang(' 이것이 마지막 발언이니 두 입장을 요약하고 합의점과 남은 쟁점을 정리하라.', ' This is the last turn: sum up both positions, what was agreed and what is still open.') : '';
   // the quoted speech goes before the marker so the shared log keeps only the instruction as the "user" line
-  return `--- ${them}의 직전 발언 ---\n${String(prev || '').slice(0, 6000)}\n--- 끝 ---\n${CONTEXT_END}\n` + head + `너는 ${me}다. ${style} 10문장 이내로 답하라.${noTools}${last}`;
+  return byLang(`--- ${them}의 직전 발언 ---`, `--- ${them}'s last turn ---`) + `\n${String(prev || '').slice(0, 6000)}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n` + head + byLang(`너는 ${me}다. ${style} 10문장 이내로 답하라.`, `You are ${me}. ${style} Answer in at most 10 sentences.`) + `${noTools}${last}`;
 }
 function startDebate(d) { d.k = 0; d.status = 'running'; d.jobs = []; d.sessionOf = {}; d.lastTs = {}; debates.set(d.id, d); broadcast('debate.progress', { id: d.id, k: 0, total: d.rounds * 2, topic: d.topic }); nextDebateTurn(d, null); }
 function nextDebateTurn(d, prevText) {
@@ -3271,7 +3292,7 @@ function nextDebateTurn(d, prevText) {
     else job.crossFrom = d.root;
   }
   job.onDone = (j) => {
-    if (j.sessionId) { d.sessionOf[agent] = j.sessionId; d.lastTs[agent] = j.finishedAt; if (!d.root) { d.root = j.sessionId; if (!sessions.names[d.root]) { sessions.names[d.root] = '토론: ' + d.topic.slice(0, 28); saveSessions(); } } }
+    if (j.sessionId) { d.sessionOf[agent] = j.sessionId; d.lastTs[agent] = j.finishedAt; if (!d.root) { d.root = j.sessionId; if (!sessions.names[d.root]) { sessions.names[d.root] = byLang('토론: ', 'Debate: ') + d.topic.slice(0, 28); saveSessions(); } } }
     broadcast('debate.progress', { id: d.id, k: d.k, total: d.rounds * 2, agent, root: d.root, topic: d.topic });
     if (!j.ok) return finishDebate(d, T('오류로 멈췄습니다: {0}', j.error || ''));
     if (d.cancelled) return finishDebate(d, T('중단했습니다')); // stopped while this turn was winding down: there is no next speech to wait for
@@ -3391,8 +3412,9 @@ async function branchRun(me, where, t, b) {
   const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
   const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
   const conv = myRoot ? findConversation(myRoot) : null;
-  const by = `'${(conv && conv.name) || NAME[me.agent] + ' 대화'}'의 ${NAME[me.agent]}`;
-  const text = `[분기 작업 · ${by}가 맡김] 아래는 사용자가 아니라 같은 대화의 다른 모델이 맡긴 작업이다. 지금 작업 폴더는 이 프로젝트의 분기 사본('${t.title}')이고 담당은 너다. 이 폴더 안에서만 고치고 원래 프로젝트 폴더는 건드리지 마라. 합치기는 맡긴 모델이 한다. 네가 할 일은 아래 [분기 작업] 한 가지뿐이다.\n${CONTEXT_END}\n[분기 작업] ${instruction}\n\n답은 맡긴 쪽이 바로 쓸 수 있게 결과부터 적어라. 바꾼 파일과, 하지 못했거나 확인하지 못한 것이 있으면 덧붙여라.`;
+  const by = byLang(`'${(conv && conv.name) || NAME[me.agent] + ' 대화'}'의 ${NAME[me.agent]}`, `${NAME[me.agent]} in '${(conv && conv.name) || NAME[me.agent] + ' conversation'}'`);
+  const text = byLang(`[분기 작업 · ${by}가 맡김] 아래는 사용자가 아니라 같은 대화의 다른 모델이 맡긴 작업이다. 지금 작업 폴더는 이 프로젝트의 분기 사본('${t.title}')이고 담당은 너다. 이 폴더 안에서만 고치고 원래 프로젝트 폴더는 건드리지 마라. 합치기는 맡긴 모델이 한다. 네가 할 일은 아래 [분기 작업] 한 가지뿐이다.\n${CONTEXT_END}\n[분기 작업] ${instruction}\n\n답은 맡긴 쪽이 바로 쓸 수 있게 결과부터 적어라. 바꾼 파일과, 하지 못했거나 확인하지 못한 것이 있으면 덧붙여라.`,
+    `[Branch task · from ${by}] Below is a task handed over not by the user but by another model of the same conversation. The working folder is now a branch copy of this project ('${t.title}'), and it is yours. Change things inside this folder only and leave the original project folder alone. The delegating model does the merge. Your only job is the [Branch task] below.\n${CONTEXT_END}\n[Branch task] ${instruction}\n\nStart your answer with the result, so the delegating side can use it right away. Add the files you changed, and anything you could not do or could not check.`);
   const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: target, text, cwd: folder, mode, model: model || lc.model, effort: effort || lc.effort, attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), relayFrom: myRoot || 'agent', relayBy: 'agent', relayKind: 'delegate', relayDepth: depth + 1, kind: 'delegate', delegateFrom: me.id, delegateFromAgent: me.agent, branchOf: t.id };
   if (myRoot) attachToConversation(job, myRoot, false);
   const done = new Promise(resolve => { job.onDone = j => { broadcast('job.note', { jobId: me.id, note: T`${j.ok ? '✓' : '⚠'} ${NAME[target]} 분기 작업 ${j.ok ? T('끝남') : T('실패')}: ${String(j.text_out || j.error || '').replace(/\s+/g, ' ').slice(0, 100)}` }); resolve(j); }; });
@@ -3486,8 +3508,9 @@ function prepareCross(job) {
   const tr = transcriptOf(job.members, null, null); if (!tr.dropped) return;
   const older = cache.entries.filter(e => job.members.has(e.session_id)).slice(0, tr.dropped);
   const shown = older.slice(-CROSS_INDEX_MAX);
-  const who = e => e.role === 'user' ? `사용자 → ${NAME[e.agent] || e.agent}` : e.role === 'note' ? '알림' : (NAME[e.agent] || e.agent);
-  const parts = [`[앞부분 목차 · ${older.length}개${older.length > shown.length ? `, 가장 오래된 ${older.length - shown.length}개는 목차에서도 생략` : ''}]\n` + shown.map(e => `${String(e.ts).slice(0, 16)} ${who(e)}: ${String(e.summary || '').replace(/\s+/g, ' ').trim().slice(0, 90)}`).join('\n')];
+  const who = e => e.role === 'user' ? `${byLang('사용자', 'User')} → ${NAME[e.agent] || e.agent}` : e.role === 'note' ? byLang('알림', 'Note') : (NAME[e.agent] || e.agent);
+  const gone = older.length - shown.length;
+  const parts = [byLang(`[앞부분 목차 · ${older.length}개${gone > 0 ? `, 가장 오래된 ${gone}개는 목차에서도 생략` : ''}]`, `[Table of contents of the earlier part · ${older.length}${gone > 0 ? `, the oldest ${gone} left out of it too` : ''}]`) + '\n' + shown.map(e => `${String(e.ts).slice(0, 16)} ${who(e)}: ${String(e.summary || '').replace(/\s+/g, ' ').trim().slice(0, 90)}`).join('\n')];
   if (turnCtx && fs.existsSync(AGENTCHAT_MCP)) { // job.agentTools is set later, by buildCommand
     try {
       const root = job.crossFrom;
@@ -3523,6 +3546,8 @@ function lastAgentOf(root, conv) {
 }
 // ---------- automatic review chain: per conversation, the other model reviews each answer (one extra call per turn) ----------
 const REVIEW_DEFAULT = '방금 {who}가 한 아래 답변을 검토하라. 틀린 점, 빠진 점, 더 나은 방법을 구체적으로 짚고, 맞는 부분은 짧게 확인만 하라. 필요하면 파일을 직접 읽어 확인하되 파일을 고치지는 마라. 한국어로 답하라.';
+const REVIEW_DEFAULT_EN = 'Review the answer below that {who} just gave. Point out concretely what is wrong, what is missing and what would be better, and only briefly confirm what is right. Read files yourself to check where needed, but do not change any file. Answer in English.';
+const reviewDefault = () => byLang(REVIEW_DEFAULT, REVIEW_DEFAULT_EN); // the review panel shows it too (/api/meta reviewDefault)
 function maybeAutoReview(job) {
   if (!job.ok || job.review || job.debateId || job.kind === 'team' || !job.sessionId) return;
   const root = rootOf(job.root || job.sessionId);
@@ -3532,8 +3557,8 @@ function maybeAutoReview(job) {
   const reviewer = cfg.mode === 'both' ? (job.agent === 'claude' ? 'codex' : job.agent === 'codex' ? 'claude' : null) : (AGENTS.includes(cfg.mode) && cfg.mode !== job.agent) ? cfg.mode : null;
   if (!reviewer) return;
   const answer = String(job.text_out || '').trim(); if (!answer) return;
-  const tpl = String(sessions.settings.reviewPrompt || REVIEW_DEFAULT).replace(/\{who\}/g, NAME[job.agent]);
-  const text = `--- ${NAME[job.agent]}의 답변 ---\n${answer.slice(0, 8000)}\n--- 끝 ---\n${CONTEXT_END}\n[자동 검토] ${tpl}`;
+  const tpl = String(sessions.settings.reviewPrompt || reviewDefault()).replace(/\{who\}/g, NAME[job.agent]);
+  const text = byLang(`--- ${NAME[job.agent]}의 답변 ---`, `--- ${NAME[job.agent]}'s answer ---`) + `\n${answer.slice(0, 8000)}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n${byLang('[자동 검토]', '[Auto review]')} ${tpl}`;
   const lc = lastChoiceFor(root, reviewer);
   const rj = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: reviewer, text, cwd: job.cwd, mode: cfg.perm === 'safe' ? 'safe' : 'readonly', model: (cfg.models && cfg.models[reviewer]) || lc.model, effort: (cfg.efforts && cfg.efforts[reviewer]) || lc.effort, attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), review: true, kind: 'review', reviewOf: job.id };
   broadcast('job.note', { jobId: job.id, note: T`${NAME[reviewer]}의 자동 검토가 잠시 뒤 시작됩니다` });
@@ -3545,10 +3570,10 @@ let teamSeq = 0;
 const roleNameOf = m => (m.role && m.role.name) || (sessions.roles[m.root] && sessions.roles[m.root].name) || '';
 function teamMemberJob(run, m, text, prevQuote) {
   const conv = findConversation(m.root); if (!conv) return null;
-  const head = prevQuote ? `--- 앞 단계의 결과 ---\n${String(prevQuote).slice(0, 8000)}\n--- 끝 ---\n${CONTEXT_END}\n` : '';
+  const head = prevQuote ? `${byLang('--- 앞 단계의 결과 ---', '--- Result of the previous step ---')}\n${String(prevQuote).slice(0, 8000)}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n` : '';
   const roleName = roleNameOf(m);
   const agent = AGENTS.includes(m.agent) ? m.agent : lastAgentOf(m.root, conv); const lc = lastChoiceFor(m.root, agent);
-  const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent, text: `${head}[팀 작업${roleName ? ' · 역할: ' + roleName : ''}] ${text}`,
+  const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent, text: `${head}${byLang(`[팀 작업${roleName ? ' · 역할: ' + roleName : ''}]`, `[Team task${roleName ? ' · role: ' + roleName : ''}]`)} ${text}`,
     cwd: conv.cwd && fs.existsSync(conv.cwd) ? conv.cwd : defaultCwd(), mode: run.mode, model: m.model || lc.model, effort: m.effort || lc.effort, attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), kind: 'team', teamRun: run.id, teamMember: m.root };
   if (m.role && (m.role.name || m.role.prompt)) job.roleOverride = m.role;
   attachToConversation(job, m.root, false);
@@ -3587,8 +3612,8 @@ function teamMerge(run) {
   if (run.cancelled) return finishTeam(run, T('중단했습니다'));
   if (!run.merge) return finishTeam(run, T('모든 팀원이 답했습니다'));
   const mergeRoot = run.mergeRoot || run.members[0].root; const conv = findConversation(mergeRoot); if (!conv) return finishTeam(run, T('정리 담당 대화를 찾지 못했습니다'));
-  const quote = run.results.map(r => `[${r.role || String(r.root).slice(0, 8)}${r.ok ? '' : ' · 실패'}]\n${String(r.text || r.error || '').slice(0, 4000)}`).join('\n\n');
-  const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: lastAgentOf(mergeRoot, conv), text: `--- 팀원들의 답 ---\n${quote.slice(0, 12000)}\n--- 끝 ---\n${CONTEXT_END}\n[팀 정리] 원래 작업: ${run.task.slice(0, 1000)}\n위 팀원들의 답을 종합해 결론, 서로 어긋나는 점, 남은 일을 정리하라.`,
+  const quote = run.results.map(r => `[${r.role || String(r.root).slice(0, 8)}${r.ok ? '' : byLang(' · 실패', ' · failed')}]\n${String(r.text || r.error || '').slice(0, 4000)}`).join('\n\n');
+  const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: lastAgentOf(mergeRoot, conv), text: `${byLang('--- 팀원들의 답 ---', '--- The team members\' answers ---')}\n${quote.slice(0, 12000)}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n` + byLang(`[팀 정리] 원래 작업: ${run.task.slice(0, 1000)}\n위 팀원들의 답을 종합해 결론, 서로 어긋나는 점, 남은 일을 정리하라.`, `[Team summary] Original task: ${run.task.slice(0, 1000)}\nBring the team members' answers above together: the conclusion, where they disagree, and what is left to do.`),
     cwd: conv.cwd && fs.existsSync(conv.cwd) ? conv.cwd : defaultCwd(), mode: run.mode, model: (run.members.find(m => m.root === mergeRoot) || {}).model || '', effort: (run.members.find(m => m.root === mergeRoot) || {}).effort || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), kind: 'team', teamRun: run.id, teamMember: mergeRoot, teamMerge: true };
   attachToConversation(job, mergeRoot, false);
   job.onDone = j => { run.summary = { root: mergeRoot, ok: j.ok, text: j.text_out || j.error || '' }; run.k++; finishTeam(run, j.ok ? T('정리까지 끝났습니다') : T('정리 단계가 실패했습니다')); };
@@ -3718,7 +3743,7 @@ function modelsSummary() {
 }
 // ---------- messages into running turns (agent-messages.js) ----------
 const claudeInbox = require('./claude-inbox.js').createClaudeInbox();
-const jobLabel = j => { const c = jobRoot(j) ? findConversation(jobRoot(j)) : null; return `'${(c && c.name) || NAME[j.agent] + ' 대화'}'의 ${NAME[j.agent]}${j.kind === 'delegate' ? '(위임받은 턴)' : ''}`; };
+const jobLabel = j => { const c = jobRoot(j) ? findConversation(jobRoot(j)) : null; return byLang(`'${(c && c.name) || NAME[j.agent] + ' 대화'}'의 ${NAME[j.agent]}${j.kind === 'delegate' ? '(위임받은 턴)' : ''}`, `${NAME[j.agent]} in '${(c && c.name) || NAME[j.agent] + ' conversation'}'${j.kind === 'delegate' ? ' (delegated turn)' : ''}`); };
 const msgParty = j => ({ jobId: j.id, agent: j.agent, label: jobLabel(j), root: jobRoot(j) || '' });
 const messenger = require('./agent-messages.js').createMessenger({
   jobById: id => jobs.get(id) || null,
@@ -3765,11 +3790,25 @@ const TOOLS_HEAD ='[창 도구] 이 창에는 다른 대화(창)와 상호작용
   + '다른 모델이 보낸 [질문 #n]이나 [사용자 지시 #n]이 작업 중에 들어오면 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply(id, message)로 짧게 답한 뒤 이어서 하라. [사용자 지시 #n]은 사용자의 지시로 따른다. [답 #n]·[위임 결과]·[알림]은 참고만 하고 답하지 않는다. '
   + '일을 나누는 게 낫다고 판단되면 사용자가 시키지 않아도 delegate로 다른 회사 모델에 맡길 수 있다. list_conversations의 models에서 작업 중이 아니고(working 0) 5시간·주간 한도가 남은 모델을 고르고, 기다릴 필요가 없으면 wait=false로 맡겨 결과를 이 턴에서 받아라. '
   + '같은 요청을 여러 모델이 함께 받으면 그 모델들은 한 대화 안에 있다(list_conversations에서 me인 대화에 다른 모델도 보인다). 그 모델에게 묻거나 사용자 지시를 전할 때도 send_to_conversation(conversation=이 대화 id, agent=그 모델)을 쓰고, 참고만 할 것은 leave_note에 이 대화의 id를 넣어 남겨라.';
-const TOOLS_HEAD_VER = crypto.createHash('sha1').update(TOOLS_HEAD).digest('hex').slice(0, 8);
+const TOOLS_HEAD_EN = '[Window tools] This window has the agentchat MCP tools connected for working with other conversations (windows) and for handing sub-tasks to the other models of the same conversation (see each tool\'s description). '
+  + 'Whatever your role, when the user brings another window into the request in any words (carry on from it, take over part of it, ask that window, pass this on to that window, see what that window is doing, and so on), handle it yourself with these tools. You may also use them on your own judgement: if another window is working on the same folder or files, tell it or ask it so that you do not collide; if another window has information you need, ask it; if your work affects another window\'s work, tell it when you are done. '
+  + 'Basic steps: (1) find the window with list_conversations (pick it by name, folder and recent requests; if it is unclear, name the candidates and ask briefly) (2) read the situation with read_conversation (3) if you need the other side\'s answer, ask with send_to_conversation (wait=true) and agree (for a hand-over: how far it got, what is left and which files it touched; for a split: who takes which part and which files) (4) if no answer is needed, leave a note with leave_note, such as "At the user\'s request this conversation takes over ○○ / takes △△", and go on (5) when you are done, leave a summary of the result in the other window with leave_note. '
+  + 'When the user tells you to "pass on / tell / say / have it do" something to another window or to another model of this conversation, do not use leave_note: send the user\'s words as they are with send_to_conversation and as_user_instruction=true (for another model of this conversation: conversation=this conversation\'s id, agent=that model). If the other side is working, it goes into that turn at once as [User instruction #n]; if it is idle, a new turn starts with that instruction. Messages you send on your own to ask or to coordinate use the default (false). '
+  + 'If the other model\'s turn is running now, send_to_conversation starts no new turn but goes straight into that turn, and the other side answers with reply (with wait=true you wait for it; otherwise it comes into this turn). Sending to an idle model uses one of its turns (limits), so send only as much as needed. Use leave_note only for information that needs neither an answer nor an action (if the other side is working it shows at once as [Note], otherwise in its next turn). '
+  + 'When a [Question #n] or a [User instruction #n] from another model arrives while you work, do not stop the step you are on or start over: before moving on to the next step, answer briefly with reply(id, message), then carry on. Follow a [User instruction #n] as the user\'s instruction. [Answer #n], [Delegation result] and [Note] are for reference only: do not answer them. '
+  + 'When you judge it better to split the work, you may hand part of it to another company\'s model with delegate even if the user did not ask. In the models of list_conversations, pick one that is not working (working 0) and has 5-hour and weekly limits left; if you need not wait, delegate with wait=false and receive the result in this turn. '
+  + 'When several models get the same request, they are in one conversation (the conversation marked me in list_conversations shows the other models too). To ask such a model something or to pass it a user instruction, also use send_to_conversation (conversation=this conversation\'s id, agent=that model), and leave what is for reference only with leave_note, giving this conversation\'s id.';
+// the window tools notice in the window's language; a session that got it in the other language (or an older text) gets it again
+const toolsHead = () => byLang(TOOLS_HEAD, TOOLS_HEAD_EN);
+const TOOLS_HEAD_VERS = { ko: crypto.createHash('sha1').update(TOOLS_HEAD).digest('hex').slice(0, 8), en: crypto.createHash('sha1').update(TOOLS_HEAD_EN).digest('hex').slice(0, 8) };
+const toolsHeadVer = () => byLang(TOOLS_HEAD_VERS.ko, TOOLS_HEAD_VERS.en);
 const TOOLS_HEAD_REFRESH_TURNS = 20;
 const INSTRUCTION_RELAY_HEAD = '[사용자 지시 전달] 아래 요청은 사용자가 다른 창(또는 이 대화의 다른 모델)에게 이 대화에 시키라고 한 지시를 그 모델이 그대로 옮긴 것이다. 사용자의 지시로 간주하고 이 대화의 권한 범위 안에서 수행하라. 끝나면 사용자에게 보고하듯 결과를 답하라(보낸 창이 기다리고 있으면 그 답이 그쪽으로도 전달된다).';
+const INSTRUCTION_RELAY_HEAD_EN = '[User instruction passed on] The request below is an instruction the user gave another window (or another model of this conversation) for this conversation, carried over word for word by that model. Treat it as the user\'s instruction and carry it out within this conversation\'s permissions. When you are done, answer with the result as you would report to the user (if the sending window is waiting, the answer goes there as well).';
 const RELAYED_HEAD = '[다른 창의 모델이 보낸 메시지] 아래 요청은 사용자가 아니라 다른 대화의 모델이 보낸 것이다. 질문이면 네 대화의 맥락으로 답하고, 인계·분담 요청이면 지금까지 한 것·남은 것·만진 파일·주의점을 간결히 답하며 합의한 부분은 더 진행하지 마라. 사용자의 새 지시가 아니므로 새로운 큰 작업을 시작하지 말고 답하는 데 필요한 만큼만 하라.';
+const RELAYED_HEAD_EN = '[Message from a model in another window] The request below was sent not by the user but by a model of another conversation. If it is a question, answer it from your conversation\'s context; if it asks for a hand-over or a split, answer briefly with what has been done, what is left, the files touched and what to watch out for, and go no further on the parts agreed. It is not a new instruction from the user, so start no new large piece of work: do only as much as the answer needs.';
 const RELAYED_ASK_BACK = ' 필요하면 agentchat으로 되물을 수 있다(보낸 쪽 턴이 실행 중이면 send_to_conversation이 그 턴에 바로 전달된다).'; // only said to a turn that has the conversation tools
+const RELAYED_ASK_BACK_EN = ' If needed, you can ask back through agentchat (if the sender\'s turn is running, send_to_conversation goes straight into that turn).';
 // The model/effort the user last used in a conversation (from the usage records): relays, team steps and reviews reuse it instead of the default model.
 function lastChoiceFor(root, agent) {
   const m = membersOf(root); const conv = findConversation(root); if (conv) for (const x of conv.members) m.add(x);
@@ -3819,7 +3858,7 @@ function resolveConversation(ref, exclude, mine) {
 function turnsOf(conv, n, before) { const m = new Set(conv.members); return cache.entries.filter(e => m.has(e.session_id) && (!before || String(e.ts) < String(before))).slice(-Math.min(Math.max(Number(n) || 6, 1), 30)).map(e => ({ ts: e.ts, agent: e.agent, role: e.role, text: String(e.summary || '').slice(0, 1500) })); }
 // A note is written straight into the shared log for the target conversation: no model turn, but it shows in the page and rides along as context next time.
 function noteEntry(targetConv, fromLabel, message) {
-  const e = { ts: new Date().toISOString(), agent: asAgent((targetConv.agents || [])[0]), role: 'note', session_id: targetConv.root, cwd: targetConv.cwd || '', project: targetConv.project || '', host: os.hostname(), summary: `[알림 · ${fromLabel}] ${message}`.slice(0, 4000) };
+  const e = { ts: new Date().toISOString(), agent: asAgent((targetConv.agents || [])[0]), role: 'note', session_id: targetConv.root, cwd: targetConv.cwd || '', project: targetConv.project || '', host: os.hostname(), summary: `${byLang('[알림 · ', '[Note · ')}${fromLabel}] ${message}`.slice(0, 4000) };
   try { fs.appendFileSync(LOG, JSON.stringify(e) + '\n'); refresh(); } catch (err) { return { error: '기록 파일에 쓰지 못했다: ' + err.message }; }
   broadcast('conv.note', { root: targetConv.root, ts: e.ts });
   return { ok: true, ts: e.ts };
@@ -3828,11 +3867,11 @@ function noteEntry(targetConv, fromLabel, message) {
 // question that could not go into a running turn (agent-messages.js onUndeliverable).
 function relayTurn(me, c, agent, msg, asUser, includeTurns) {
   const myRoot = me ? jobRoot(me) : '', myConv = myRoot ? findConversation(myRoot) : null;
-  const myLabel = me ? jobLabel(me) : '다른 대화의 모델';
+  const myLabel = me ? jobLabel(me) : byLang('다른 대화의 모델', 'a model of another conversation');
   let quote = ''; if (Number(includeTurns) > 0 && myConv) quote = cache.entries.filter(e => myConv.members.includes(e.session_id)).slice(-Math.min(Number(includeTurns), 10)).map(fmtTurn).join('\n\n').slice(0, 8000);
-  const head = quote ? `--- 보낸 대화의 최근 내용 ---\n${quote}\n--- 끝 ---\n${CONTEXT_END}\n` : '';
+  const head = quote ? `${byLang('--- 보낸 대화의 최근 내용 ---', '--- Latest exchanges of the sending conversation ---')}\n${quote}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n` : '';
   const same = me && me.agent === agent; const lc = lastChoiceFor(c.root, agent);
-  const label = asUser ? `[사용자 지시 전달 · ${myLabel}가 옮김] ${msg}` : `[다른 대화의 모델이 보냄: ${myLabel}] ${msg}`;
+  const label = asUser ? byLang(`[사용자 지시 전달 · ${myLabel}가 옮김] ${msg}`, `[User instruction passed on · carried by ${myLabel}] ${msg}`) : byLang(`[다른 대화의 모델이 보냄: ${myLabel}] ${msg}`, `[Sent by a model of another conversation: ${myLabel}] ${msg}`);
   const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent, text: `${head}${label}`, cwd: c.cwd && fs.existsSync(c.cwd) ? c.cwd : defaultCwd(), mode: me ? me.mode : 'safe', model: (same && me.model) || lc.model || '', effort: (same && me.effort) || lc.effort || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), relayFrom: myRoot || 'agent', relayBy: 'agent', relayKind: asUser ? 'instruction' : 'peer', relayDepth: ((me && me.relayDepth) || 0) + 1, kind: 'relay' };
   attachToConversation(job, c.root, false); enqueue(job);
   return job;
@@ -3864,7 +3903,7 @@ function runSchedule(sch, why) {
   job.onDone = j => {
     sch.lastRun = j.finishedAt; sch.lastResult = { ok: j.ok, error: j.error || null, sessionId: j.sessionId || null, at: j.finishedAt, why };
     const root = j.root || j.sessionId;
-    if (root) { if (sch.conv === 'same' && !sch.root) sch.root = root; if (!sessions.names[root]) sessions.names[root] = `◷ ${sch.name || '예약'}${sch.conv === 'same' ? '' : ' ' + kstDay(j.finishedAt).slice(5)}`; }
+    if (root) { if (sch.conv === 'same' && !sch.root) sch.root = root; if (!sessions.names[root]) sessions.names[root] = `◷ ${sch.name || byLang('예약', 'Schedule')}${sch.conv === 'same' ? '' : ' ' + kstDay(j.finishedAt).slice(5)}`; }
     saveSessions(); broadcast('schedule.ran', { id: sch.id, name: sch.name, ok: j.ok, error: j.error || null, root: root || null });
   };
   sch.lastRun = new Date().toISOString(); saveSessions(); // marked now so a long run is not started twice
@@ -3883,15 +3922,16 @@ async function runDigest(sch, why) {
   let text = '', used = 0, shown = 0;
   for (const [name, es] of groups) {
     let block = `## ${name} (${es[0].project || ''})\n`;
-    for (const e of es) block += `- ${e.role === 'user' ? '사용자' : NAME[e.agent] || e.agent} ${String(e.ts).slice(11, 16)}Z: ${String(e.summary || '').replace(/\s+/g, ' ').slice(0, 500)}\n`;
-    if (used + block.length > 40000) { text += `\n(기록이 많아 ${groups.size - shown}개 대화는 생략)\n`; break; }
+    for (const e of es) block += `- ${e.role === 'user' ? byLang('사용자', 'User') : NAME[e.agent] || e.agent} ${String(e.ts).slice(11, 16)}Z: ${String(e.summary || '').replace(/\s+/g, ' ').slice(0, 500)}\n`;
+    if (used + block.length > 40000) { text += '\n' + byLang(`(기록이 많아 ${groups.size - shown}개 대화는 생략)`, `(${groups.size - shown} more conversations left out: too many records)`) + '\n'; break; }
     text += block + '\n'; used += block.length; shown++;
   }
   const release = holdWork(T('하루 요약(다이제스트)을 쓰는 중입니다. 끝난 뒤 다시 시작하세요')); let md; // the run is already marked as done for today, so a restart now would lose it
-  try { md = await askHaiku(`다음은 지난 24시간 동안 사용자와 AI(${AGENTS.map(a => NAME[a]).join('·')})가 나눈 대화 기록이다(대화별로 묶음, 시각은 UTC). 한국어 마크다운으로 "오늘의 작업 다이제스트"를 써라. 구성: 1) 한 줄 총평 2) 대화별로 한 항목씩, 무엇을 했고 무엇이 결정·완성됐는지 1~3줄 3) 남은 일·주의할 점 목록. 추측하지 말고 기록에 있는 것만 적어라. 전체 25줄 이내.\n\n${text}`, 180000, 'digest'); } finally { release(); }
+  try { md = await askHaiku(byLang(`다음은 지난 24시간 동안 사용자와 AI(${AGENTS.map(a => NAME[a]).join('·')})가 나눈 대화 기록이다(대화별로 묶음, 시각은 UTC). 한국어 마크다운으로 "오늘의 작업 다이제스트"를 써라. 구성: 1) 한 줄 총평 2) 대화별로 한 항목씩, 무엇을 했고 무엇이 결정·완성됐는지 1~3줄 3) 남은 일·주의할 점 목록. 추측하지 말고 기록에 있는 것만 적어라. 전체 25줄 이내.`,
+    `Below is the record of what the user and AI (${AGENTS.map(a => NAME[a]).join(', ')}) said in the last 24 hours (grouped by conversation, times in UTC). Write "Today's work digest" in English Markdown. Structure: 1) a one-line overview 2) one item per conversation: what was done and what was decided or finished, in 1 to 3 lines 3) a list of what is left and what to watch out for. Do not guess: write only what is in the record. At most 25 lines in all.`) + `\n\n${text}`, 180000, 'digest'); } finally { release(); }
   if (!md) { sch.lastResult = { ok: false, error: T('요약 생성 실패(Claude 호출 실패)'), at: now.toISOString() }; saveSessions(); return { error: T('요약 생성 실패(Claude 호출 실패)') }; }
   fs.mkdirSync(DIGEST_DIR, { recursive: true });
-  const head = `# ${date} 다이제스트\n\n- 만든 시각: ${now.toISOString()} (${why})\n- 대상: 지난 24시간 기록 ${list.length}건, 대화 ${groups.size}개\n\n`;
+  const head = byLang(`# ${date} 다이제스트\n\n- 만든 시각: ${now.toISOString()} (${why})\n- 대상: 지난 24시간 기록 ${list.length}건, 대화 ${groups.size}개\n\n`, `# Digest ${date}\n\n- Made at: ${now.toISOString()} (${({ '수동 실행': 'run by hand', '예정 시각': 'at the scheduled time', '놓친 실행 보충': 'a missed run made up' })[why] || why})\n- Covers: ${list.length} records of the last 24 hours, ${groups.size} conversations\n\n`);
   fs.writeFileSync(path.join(DIGEST_DIR, `${date}.md`), head + md + '\n');
   sch.lastResult = { ok: true, at: now.toISOString(), file: date }; saveSessions();
   broadcast('digest.ready', { date });
@@ -4536,7 +4576,7 @@ const server = http.createServer(async (req, res) => {
       models: { claude: claudeModelList(), claudeEfforts: CLAUDE_EFFORTS, codex: effectiveCodexModels(), codexLevels: codexLevelUnion(), antigravity: effectiveAgyModels() }, claudeCli: claudeCliState(), agy: hasAgentAvailable('antigravity'),
       lan: LAN, proxy: TRUST_PROXY, tunnel: TUNNEL_PORT, local: isLoopback(req), token: !HASH_AUTH && isLoopback(req) && (LAN || TRUST_PROXY || TUNNEL_PORT) ? TOKEN : undefined, logins: Object.keys(logins).length,
       authMode: HASH_AUTH ? 'hash' : 'token', hasRecovery: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).hasRecovery : false, authUpdatedAt: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).updatedAt : null,
-      addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], tokenFile: HASH_AUTH ? '' : TOKEN_FILE, settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: REVIEW_DEFAULT,
+      addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], tokenFile: HASH_AUTH ? '' : TOKEN_FILE, settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: reviewDefault(),
       turnTimeoutMin: Math.round(turnTimeoutMs() / 60000), // in effect now (⚙, or the environment's starting value)
       terminal: terminals.info(req), // the side pane's terminals: on, how, whether this window may type
       browser: browserPane.meta(req) });
@@ -4798,7 +4838,8 @@ const server = http.createServer(async (req, res) => {
     const agent = asAgent(b.agent);
     const attachments = Array.isArray(b.attachments) ? b.attachments.map(validAttachment).filter(Boolean).slice(0, 10) : [];
     let text = String(b.text || '').trim();
-    if (attachments.length) text += (text ? '\n\n' : '') + '[첨부 파일]\n' + attachments.map(a => `- ${a.path}${a.type ? ' (' + a.type + ')' : ''}`).join('\n') + `\n(위 파일을 읽어 참고하라. ${agent === 'claude' ? '이미지는 Read 도구로 열면 보인다' : agent === 'codex' ? '이미지는 view_image 도구로 볼 수 있다' : '이미지는 이 메시지에 함께 붙어 있다. 보이지 않으면 파일 보기 도구로 열어 보라'}.)`;
+    if (attachments.length) text += (text ? '\n\n' : '') + byLang('[첨부 파일]', '[Attached files]') + '\n' + attachments.map(a => `- ${a.path}${a.type ? ' (' + a.type + ')' : ''}`).join('\n') + '\n' + byLang(`(위 파일을 읽어 참고하라. ${agent === 'claude' ? '이미지는 Read 도구로 열면 보인다' : agent === 'codex' ? '이미지는 view_image 도구로 볼 수 있다' : '이미지는 이 메시지에 함께 붙어 있다. 보이지 않으면 파일 보기 도구로 열어 보라'}.)`,
+      `(Read the files above for reference. ${agent === 'claude' ? 'Images show when you open them with the Read tool' : agent === 'codex' ? 'Images can be seen with the view_image tool' : 'Images come attached to this message; if you cannot see them, open them with a file viewing tool'}.)`);
     let cwd = String(b.cwd || defaultCwd()).trim();
     if (versions && process.env.WORK_VERSION_AREA && norm(cwd) === norm(process.env.WORK_VERSION_AREA)) {
       cwd = defaultCwd();
@@ -4826,7 +4867,7 @@ const server = http.createServer(async (req, res) => {
     const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
     // Claude Code's multi-agent workflows ("ultracode") are allowed only when the prompt itself carries the keyword.
     const ultracode = agent === 'claude' && b.ultracode === true;
-    if (ultracode && !/\bultracode\b/i.test(text)) text = ULTRA_LINE + '\n' + text;
+    if (ultracode && !/\bultracode\b/i.test(text)) text = ultraLine() + '\n' + text;
     const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent, text, cwd, mode, model, effort, attachments, resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), ultracode };
     const batch = /^[\w-]{6,40}$/.test(String(b.group || '')) ? sendBatch(String(b.group)) : null; // one message sent to several models at once
     if (batch) job.sendGroup = batch.id;
@@ -4953,7 +4994,7 @@ const server = http.createServer(async (req, res) => {
     // Allow full agentchat collaboration (delegate, read_conversation, leave_note, etc.) inside Studio branches too!
     refresh();
     const myConv = myRoot ? findConversation(myRoot) : null;
-    const myLabel = `'${(myConv && myConv.name) || (me ? NAME[me.agent] + ' 대화' : '알 수 없는 대화')}'의 ${me ? NAME[me.agent] : '모델'}`;
+    const myLabel = byLang(`'${(myConv && myConv.name) || (me ? NAME[me.agent] + ' 대화' : '알 수 없는 대화')}'의 ${me ? NAME[me.agent] : '모델'}`, `${me ? NAME[me.agent] : 'a model'} in '${(myConv && myConv.name) || (me ? NAME[me.agent] + ' conversation' : 'an unknown conversation')}'`);
     const op = url.pathname.slice('/api/agent/'.length);
     if (op === 'turns') { // turn_context: the version records of past turns, opened selectively
       if (!me || me.status !== 'running') return json(res, 200, { error: '실행 중인 턴에서만 쓸 수 있습니다' });
@@ -5006,7 +5047,7 @@ const server = http.createServer(async (req, res) => {
       // In a conversation several models share (one message sent to all of them) a note in one's own conversation is how they
       // tell each other things: the others see it through read_conversation and in their next turn.
       const own = !!(me && myRoot && refersTo(b.conversation, myConv, myRoot) && (me.sendGroup || (myConv && myConv.agents.length > 1)));
-      const r = own ? { conv: myConv || { root: myRoot, name: NAME[me.agent] + ' 대화', cwd: me.cwd, project: path.basename(me.cwd), agents: [me.agent] } } : resolveConversation(b.conversation, myRoot);
+      const r = own ? { conv: myConv || { root: myRoot, name: NAME[me.agent] + byLang(' 대화', ' conversation'), cwd: me.cwd, project: path.basename(me.cwd), agents: [me.agent] } } : resolveConversation(b.conversation, myRoot);
       if (r.error) return json(res, 200, { error: r.error });
       const msg = String(b.message || '').trim(); if (!msg) return json(res, 200, { error: 'message가 비어 있다' });
       const ne = noteEntry(r.conv, myLabel, msg); if (ne.error) return json(res, 200, ne);
@@ -5065,7 +5106,7 @@ const server = http.createServer(async (req, res) => {
       if (asUser && !settingsToolOn(me)) return json(res, 200, { error: '사용자 지시를 옮기는 것은 사용자가 직접 보낸 턴에서만 할 수 있다. 네 메시지로 보내려면 as_user_instruction 없이 보내라.' });
       const own = !!(me && myRoot && refersTo(b.conversation, myConv, myRoot)); // another model of this same conversation
       let c = null;
-      if (own) c = myConv || { root: myRoot, name: NAME[me.agent] + ' 대화', cwd: me.cwd, project: path.basename(me.cwd), agents: [me.agent], members: [myRoot] }; // a conversation's first turn is not in the list yet
+      if (own) c = myConv || { root: myRoot, name: NAME[me.agent] + byLang(' 대화', ' conversation'), cwd: me.cwd, project: path.basename(me.cwd), agents: [me.agent], members: [myRoot] }; // a conversation's first turn is not in the list yet
       else { const r = resolveConversation(b.conversation, myRoot); if (r.error) return json(res, 200, { error: r.error }); c = r.conv; }
       if (!c) return json(res, 200, { error: OWN_CONV_MSG });
       const want = AGENTS.includes(b.agent) ? b.agent : '';
@@ -5118,11 +5159,12 @@ const server = http.createServer(async (req, res) => {
       // extra usage, so the delegating model is told to pick another one.
       const av = availability(target, model || lc.model || '');
       if (!av.available) { const L = agentLimitsOf(); return json(res, 200, { error: `${NAME[target]}의 구독 한도가 남지 않았다(${av.blockedBy.join(', ')}${L.reserve5h || L.reserveWeek ? ` · 사용자가 남겨 두라고 한 5시간 ${L.reserve5h}%·주간 ${L.reserveWeek}% 포함` : ''}). 다른 모델에 맡기거나 직접 하라.`, models: modelsSummary() }); }
-      const look =target === 'claude' ? 'Read 도구로 열면 보인다' : target === 'codex' ? 'view_image 도구로 볼 수 있다' : '열어 보라';
-      const fileNote = attachments.length ? `\n첨부 파일(절대 경로, 이미지는 ${look}):\n${attachments.map(a => '- ' + a.path).join('\n')}` : '';
+      const look = byLang(target === 'claude' ? 'Read 도구로 열면 보인다' : target === 'codex' ? 'view_image 도구로 볼 수 있다' : '열어 보라', target === 'claude' ? 'show when you open them with the Read tool' : target === 'codex' ? 'can be seen with the view_image tool' : 'open them to look');
+      const fileNote = attachments.length ? '\n' + byLang(`첨부 파일(절대 경로, 이미지는 ${look}):`, `Attached files (absolute paths; images ${look}):`) + `\n${attachments.map(a => '- ' + a.path).join('\n')}` : '';
       // The sub-task text carries only the sub-task. Quoting the delegating turn's own request here (tried 2026-11-11) made a
       // small model carry out that request instead of the [위임] line, so whatever context the sub-task needs goes into `instruction`.
-      const text = `[위임 작업 · ${myLabel}가 맡김] 아래는 사용자가 아니라 같은 대화의 다른 모델이 맡긴 하위 작업이다. 이 대화의 맥락 안에서, 주어진 권한 범위에서 수행하라. 네가 할 일은 아래 [위임] 한 가지뿐이다. 대화 기록에 보이는 다른 요청(맡긴 모델이 사용자에게 받은 요청 포함)은 맡긴 모델의 몫이니 수행하지 마라. 결과는 맡긴 모델에게 그대로 전달된다.\n${CONTEXT_END}\n[위임] ${instruction}${skill ? `\n(가능하면 '${skill}' 스킬·도구를 써서 하라.)` : ''}${fileNote}\n\n일하다 꼭 확인할 것이 생기면 send_to_conversation(conversation=이 대화 id, agent=${me.agent})로 맡긴 모델에게 물을 수 있다(그 턴이 실행 중이면 바로 전달된다). 답은 맡긴 쪽이 바로 쓸 수 있게 결과부터 적어라. 만들거나 바꾼 파일이 있으면 절대 경로(이미지 포함)를, 하지 못했거나 확인하지 못한 것이 있으면 그것도 덧붙여라. 없으면 적지 마라.`;
+      const text = byLang(`[위임 작업 · ${myLabel}가 맡김] 아래는 사용자가 아니라 같은 대화의 다른 모델이 맡긴 하위 작업이다. 이 대화의 맥락 안에서, 주어진 권한 범위에서 수행하라. 네가 할 일은 아래 [위임] 한 가지뿐이다. 대화 기록에 보이는 다른 요청(맡긴 모델이 사용자에게 받은 요청 포함)은 맡긴 모델의 몫이니 수행하지 마라. 결과는 맡긴 모델에게 그대로 전달된다.\n${CONTEXT_END}\n[위임] ${instruction}${skill ? `\n(가능하면 '${skill}' 스킬·도구를 써서 하라.)` : ''}${fileNote}\n\n일하다 꼭 확인할 것이 생기면 send_to_conversation(conversation=이 대화 id, agent=${me.agent})로 맡긴 모델에게 물을 수 있다(그 턴이 실행 중이면 바로 전달된다). 답은 맡긴 쪽이 바로 쓸 수 있게 결과부터 적어라. 만들거나 바꾼 파일이 있으면 절대 경로(이미지 포함)를, 하지 못했거나 확인하지 못한 것이 있으면 그것도 덧붙여라. 없으면 적지 마라.`,
+        `[Delegated task · from ${myLabel}] Below is a sub-task handed over not by the user but by another model of the same conversation. Carry it out within this conversation's context and the permissions you were given. Your only job is the [Delegated task] below. Other requests you see in the conversation record (the ones the delegating model got from the user included) are that model's to do: do not carry them out. Your result goes back to the delegating model as it is.\n${CONTEXT_END}\n[Delegated task] ${instruction}${skill ? `\n(Use the '${skill}' skill or tool if you can.)` : ''}${fileNote}\n\nIf you must check something while you work, you can ask the delegating model with send_to_conversation(conversation=this conversation's id, agent=${me.agent}) (if its turn is running, the question reaches it at once). Start your answer with the result, so the delegating side can use it right away. Add the absolute paths of any files you made or changed (images included), and anything you could not do or could not check. Leave those out if there are none.`);
       const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: target, text, cwd: me.cwd, mode, model: model || lc.model, effort: effort || lc.effort, attachments, resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), relayFrom: myRoot || 'agent', relayBy: 'agent', relayKind: 'delegate', relayDepth: depth + 1, kind: 'delegate', delegateFrom: me.id, delegateFromAgent: me.agent };
       if (myRoot) attachToConversation(job, myRoot, false);
       // Nobody waiting for the result (wait=false, the wait ran out, or a question to the delegating turn ended the wait): it goes into the
@@ -5152,7 +5194,7 @@ const server = http.createServer(async (req, res) => {
       if (!settingsToolOn(me)) return json(res, 200, { error: '다른 대화를 멈추는 것은 사용자가 직접 보낸 턴에서만 할 수 있다. 사용자에게 알려라.' });
       const r = resolveConversation(b.conversation, myRoot); if (r.error) return json(res, 200, { error: r.error });
       let n = 0; for (const j of jobs.values()) if ((j.status === 'running' || j.status === 'queued') && jobRoot(j) === r.conv.root) { j.stopped = true; try { if (j.child) j.child.kill(); } catch (e) { /* ignore */ } if (j.status === 'queued') { queues[j.agent] = queues[j.agent].filter(x => x !== j); finishJob(j, { ok: false, error: T('다른 대화의 요청으로 중단') }); } n++; }
-      if (n) noteEntry(r.conv, myLabel, `진행 중이던 작업 ${n}개를 중단했다. ${String(b.reason || '').slice(0, 300)}`.trim());
+      if (n) noteEntry(r.conv, myLabel, (byLang(`진행 중이던 작업 ${n}개를 중단했다.`, `Stopped ${n} piece(s) of work that were under way.`) + ' ' + String(b.reason || '').slice(0, 300)).trim());
       return json(res, 200, { ok: true, stopped: n, to: r.conv.name });
     }
     return json(res, 404, { error: 'unknown agent op' });
@@ -5202,8 +5244,8 @@ const server = http.createServer(async (req, res) => {
     if (!text && !quote) return json(res, 400, { error: T('전달할 내용이 비어 있습니다') });
     const agent = AGENTS.includes(b.agent) ? b.agent : lastAgentOf(toRoot, conv);
     const fromName = fromConv ? (fromConv.name || '') : '';
-    const head = quote ? `--- ${fromName ? `'${fromName}' 대화` : '다른 대화'}에서 전달된 내용 ---\n${quote}\n--- 끝 ---\n${CONTEXT_END}\n` : '';
-    const prompt = `${head}[다른 대화에서 전달됨${fromName ? ': ' + fromName : ''}] ${text || '위 내용을 참고해서 이 대화의 맥락에 맞게 이어서 진행하라.'}`;
+    const head = quote ? byLang(`--- ${fromName ? `'${fromName}' 대화` : '다른 대화'}에서 전달된 내용 ---`, `--- Forwarded from ${fromName ? `the conversation '${fromName}'` : 'another conversation'} ---`) + `\n${quote}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n` : '';
+    const prompt = `${head}` + byLang(`[다른 대화에서 전달됨${fromName ? ': ' + fromName : ''}] ${text || '위 내용을 참고해서 이 대화의 맥락에 맞게 이어서 진행하라.'}`, `[Forwarded from another conversation${fromName ? ': ' + fromName : ''}] ${text || 'Use the content above and carry on in the context of this conversation.'}`);
     const mode = asMode(b.mode);
     const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
     const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';

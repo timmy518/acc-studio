@@ -222,8 +222,8 @@ module.exports = {
   },
   'chat-panel-projects-clash': {
     title: 'Projects panel · memory folder warning',
-    desc: 'The "⚠ Claude memory folders overlap: …" warning at the top of the panel when the folders W:\\주문서 and W:\\결제창 of two different projects (Order management, Payment management) end up with the same Claude memory folder name. (The folder names are Korean on purpose: Korean-only names of the same length are what the warning is about.)',
-    how: 'Staged: two projects with Korean-named folders were made just before the shot and removed after it'
+    desc: 'The "⚠ Claude memory folders overlap: …" warning at the top of the panel when the folders W:\\shop admin and W:\\shop-admin of two different projects (Order management, Payment management) end up with the same Claude memory folder name, W--shop-admin (Claude Code turns every character other than a Latin letter or a digit into "-").',
+    how: 'Staged: two projects whose folder names differ only in a space and a hyphen were made just before the shot and removed after it'
   },
   'chat-panel-codex': {
     title: 'Codex approvals panel',

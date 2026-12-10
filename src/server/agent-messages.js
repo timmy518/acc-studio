@@ -10,11 +10,15 @@
 // ends); answers, delegate results and notices ask for nothing and go out at once, in arrival order. Deliveries to one receiver never
 // overlap (one promise chain per receiver).
 
+// The messages and the errors are written in the window's language (settings.lang, src/server/i18n.js), like the rest of what the
+// window writes for the models: the user sees them in the steps and in the cards' notes.
+const i18n = require('./i18n');
+const L = (ko, en) => (i18n.current() === 'en' ? en : ko);
 const OPEN = new Set(['delivering', 'pickup', 'delivered']);   // a question in these states waits for its answer
 const SETTLED = new Set(['answered', 'expired', 'failed', 'undeliverable', 'done']);
 const ASKS = new Set(['question', 'instruction']);              // the kinds that wait for the receiver's reply
 const asks = m => !!m && ASKS.has(m.kind);
-const tag = m => (m.kind === 'instruction' ? '사용자 지시 #' : '질문 #') + m.id;
+const tag = m => (m.kind === 'instruction' ? L('사용자 지시 #', 'user instruction #') : L('질문 #', 'question #')) + m.id;
 
 function createMessenger(deps) {
   const now = deps.now || (() => Date.now());
@@ -32,11 +36,15 @@ function createMessenger(deps) {
 
   function format(m) {
     const t = m.text.trim();
-    if (m.kind === 'question') return `[질문 #${m.id} · ${m.from.label}] ${t}\n(사용자가 아니라 다른 모델이 보낸 질문이다. 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply 도구(id=${m.id})로 짧게 답한 뒤 하던 일을 이어서 하라. 답에 필요한 확인만 하고 새 작업은 시작하지 마라. 시간이 드는 부탁이면 언제 할 수 있는지만 답하라.)`;
-    if (m.kind === 'instruction') return `[사용자 지시 #${m.id} · ${m.from.label}] ${t}\n(사용자가 다른 모델을 시켜 너에게 전한 지시다. 사용자의 지시로 따르라. 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply 도구(id=${m.id})로 받았다고 짧게 답하라. 지금 작업에 바로 반영할 수 있으면 반영하고, 따로 할 일이면 지금 작업을 마친 뒤 이 턴 안에서 하라. 앞으로 지킬 규칙이면 계속 지켜라.)`;
-    if (m.kind === 'answer') { const o = msgs.get(m.replyTo); return `[답 #${m.replyTo} · ${m.from.label}] ${t}\n(네가 ${o && o.kind === 'instruction' ? `전한 사용자 지시 #${m.replyTo}에 대한` : `보낸 질문 #${m.replyTo}의`} 답이다. 참고해서 하던 일을 이어서 하라. 이 메시지에는 답하지 않는다.)`; }
-    if (m.kind === 'result') return `[위임 결과 · ${m.from.label}] ${t}\n(네가 delegate로 맡긴 작업의 결과다. 확인해서 하던 일에 반영하라.${m.meta.childJobId ? ` 전체는 delegate_status(child_job_id=${m.meta.childJobId})로 볼 수 있다.` : ''} 이 메시지에는 답하지 않는다.)`;
-    return `[알림 · ${m.from.label}] ${t}\n(참고만 하고 하던 일을 이어서 하라. 이 메시지에는 답하지 않는다.)`;
+    if (m.kind === 'question') return L(`[질문 #${m.id} · ${m.from.label}] ${t}\n(사용자가 아니라 다른 모델이 보낸 질문이다. 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply 도구(id=${m.id})로 짧게 답한 뒤 하던 일을 이어서 하라. 답에 필요한 확인만 하고 새 작업은 시작하지 마라. 시간이 드는 부탁이면 언제 할 수 있는지만 답하라.)`,
+      `[Question #${m.id} · ${m.from.label}] ${t}\n(A question from another model, not from the user. Do not stop the step you are on or start over: before moving on to the next step, answer briefly with the reply tool (id=${m.id}), then carry on with what you were doing. Check only what the answer needs and start no new work. If it asks for something that takes time, answer only with when you can do it.)`);
+    if (m.kind === 'instruction') return L(`[사용자 지시 #${m.id} · ${m.from.label}] ${t}\n(사용자가 다른 모델을 시켜 너에게 전한 지시다. 사용자의 지시로 따르라. 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply 도구(id=${m.id})로 받았다고 짧게 답하라. 지금 작업에 바로 반영할 수 있으면 반영하고, 따로 할 일이면 지금 작업을 마친 뒤 이 턴 안에서 하라. 앞으로 지킬 규칙이면 계속 지켜라.)`,
+      `[User instruction #${m.id} · ${m.from.label}] ${t}\n(An instruction the user had another model pass on to you. Follow it as the user's instruction. Do not stop the step you are on or start over: before moving on to the next step, answer briefly with the reply tool (id=${m.id}) that you got it. If it can go into the current work right away, put it in; if it is a separate job, do it in this turn after the current work. If it is a rule for the future, keep to it.)`);
+    if (m.kind === 'answer') { const o = msgs.get(m.replyTo); return L(`[답 #${m.replyTo} · ${m.from.label}] ${t}\n(네가 ${o && o.kind === 'instruction' ? `전한 사용자 지시 #${m.replyTo}에 대한` : `보낸 질문 #${m.replyTo}의`} 답이다. 참고해서 하던 일을 이어서 하라. 이 메시지에는 답하지 않는다.)`,
+      `[Answer #${m.replyTo} · ${m.from.label}] ${t}\n(The answer to ${o && o.kind === 'instruction' ? `the user instruction #${m.replyTo} you passed on` : `your question #${m.replyTo}`}. Use it and carry on with what you were doing. Do not answer this message.)`); }
+    if (m.kind === 'result') return L(`[위임 결과 · ${m.from.label}] ${t}\n(네가 delegate로 맡긴 작업의 결과다. 확인해서 하던 일에 반영하라.${m.meta.childJobId ? ` 전체는 delegate_status(child_job_id=${m.meta.childJobId})로 볼 수 있다.` : ''} 이 메시지에는 답하지 않는다.)`,
+      `[Delegation result · ${m.from.label}] ${t}\n(The result of the work you handed over with delegate. Check it and use it in what you are doing.${m.meta.childJobId ? ` All of it can be seen with delegate_status(child_job_id=${m.meta.childJobId}).` : ''} Do not answer this message.)`);
+    return L(`[알림 · ${m.from.label}] ${t}\n(참고만 하고 하던 일을 이어서 하라. 이 메시지에는 답하지 않는다.)`, `[Note · ${m.from.label}] ${t}\n(For reference only: carry on with what you were doing. Do not answer this message.)`);
   }
 
   function prune() {
@@ -68,9 +76,10 @@ function createMessenger(deps) {
     clearTimeout(m.timer);
     m.timer = setTimeout(() => {
       if (!OPEN.has(m.state)) return;
-      m.state = 'expired'; m.error = `${Math.round(answerTimeoutMs / 60000)}분 안에 답이 없었다`;
+      const min = Math.round(answerTimeoutMs / 60000);
+      m.state = 'expired'; m.error = L(`${min}분 안에 답이 없었다`, `no answer within ${min} minutes`);
       note(m, 'expired');
-      if (!settleWaits(m.id, { state: 'expired', error: m.error })) post({ kind: 'notice', from: m.to, to: m.from, text: `${tag(m)}에 ${m.error}. 늦게라도 답이 오면 전달한다.`, replyTo: m.id });
+      if (!settleWaits(m.id, { state: 'expired', error: m.error })) post({ kind: 'notice', from: m.to, to: m.from, text: L(`${tag(m)}에 ${m.error}. 늦게라도 답이 오면 전달한다.`, `${tag(m)}: ${m.error}. If an answer comes later, it will be passed on.`), replyTo: m.id });
       pump(m.to.jobId);
     }, answerTimeoutMs);
     if (m.timer.unref) m.timer.unref();
@@ -87,7 +96,7 @@ function createMessenger(deps) {
   async function pumpOnce(jobId) {
     const job = deps.jobById(jobId);
     const ids = byReceiver.get(jobId) || [];
-    if (!deps.isRunning(job)) { for (const id of ids) { const m = msgs.get(id); if (m && m.state === 'queued') undeliverable(m, '받을 턴이 실행 중이 아니다'); } return; }
+    if (!deps.isRunning(job)) { for (const id of ids) { const m = msgs.get(id); if (m && m.state === 'queued') undeliverable(m, L('받을 턴이 실행 중이 아니다', 'the receiving turn is not running')); } return; }
     for (const id of ids) {
       const m = msgs.get(id); if (!m || m.state !== 'queued') continue;
       if (asks(m) && ids.some(x => { const o = msgs.get(x); return o && o !== m && asks(o) && OPEN.has(o.state); })) continue; // one question or instruction at a time
@@ -95,7 +104,7 @@ function createMessenger(deps) {
       let r;
       try { r = await deps.deliver(job, format(m), m); } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
       if (m.state !== 'delivering') continue; // settled meanwhile (the turn ended)
-      if (!r || !r.ok) { m.state = 'queued'; undeliverable(m, (r && r.error) || '전달하지 못했다'); continue; }
+      if (!r || !r.ok) { m.state = 'queued'; undeliverable(m, (r && r.error) || L('전달하지 못했다', 'could not be delivered')); continue; }
       m.via = r.via || ''; m.deliveredAt = iso();
       if (r.pickup) { m.state = 'pickup'; note(m, 'pickup'); if (asks(m)) startTimer(m); continue; }
       if (asks(m)) { m.state = 'delivered'; startTimer(m); note(m, 'delivered'); notifyInbox(jobId); }
@@ -111,25 +120,25 @@ function createMessenger(deps) {
 
   function reply(job, id, text) {
     const m = msgs.get(Number(id));
-    if (!asks(m)) return { error: `질문·사용자 지시 #${id}이(가) 없다` };
-    if (!job || m.to.jobId !== job.id) return { error: `${tag(m)}은(는) 이 턴에 온 것이 아니다` };
-    if (m.state === 'answered') return { error: `${tag(m)}에는 이미 답했다` };
-    const answer = String(text || '').trim(); if (!answer) return { error: 'message가 비어 있다' };
-    if (!OPEN.has(m.state) && m.state !== 'expired') return { error: `${tag(m)}은(는) 답할 수 있는 상태가 아니다(${m.state})` };
+    if (!asks(m)) return { error: L(`질문·사용자 지시 #${id}이(가) 없다`, `there is no question or user instruction #${id}`) };
+    if (!job || m.to.jobId !== job.id) return { error: L(`${tag(m)}은(는) 이 턴에 온 것이 아니다`, `${tag(m)} did not come to this turn`) };
+    if (m.state === 'answered') return { error: L(`${tag(m)}에는 이미 답했다`, `${tag(m)} has been answered already`) };
+    const answer = String(text || '').trim(); if (!answer) return { error: L('message가 비어 있다', 'message is empty') };
+    if (!OPEN.has(m.state) && m.state !== 'expired') return { error: L(`${tag(m)}은(는) 답할 수 있는 상태가 아니다(${m.state})`, `${tag(m)} cannot be answered in its state (${m.state})`) };
     clearTimeout(m.timer);
     m.state = 'answered'; m.answer = answer.slice(0, 20000); m.answeredAt = iso();
     note(m, 'answered');
     const waiting = settleWaits(m.id, { state: 'answered', answer: m.answer });
     if (!waiting) post({ kind: 'answer', from: m.to, to: m.from, text: m.answer, replyTo: m.id });
     pump(job.id);
-    return { ok: true, id: m.id, to: m.from.label, delivered: waiting ? '기다리던 쪽에 바로 전달했다' : '보낸 쪽 턴에 전달한다' };
+    return { ok: true, id: m.id, to: m.from.label, delivered: waiting ? L('기다리던 쪽에 바로 전달했다', 'passed straight to the side that was waiting') : L('보낸 쪽 턴에 전달한다', 'it goes to the sender\'s turn') };
   }
 
   // An asker's tool call waits for the answer. It also comes back when a question reaches the asker itself, so two models that ask
   // each other at the same moment do not wait on each other until the time runs out.
   function wait(id, ms, askerJobId) {
     const m = msgs.get(Number(id));
-    if (!m) return Promise.resolve({ state: 'unknown', error: `질문 #${id}이(가) 없다` });
+    if (!m) return Promise.resolve({ state: 'unknown', error: L(`질문 #${id}이(가) 없다`, `there is no question #${id}`) });
     if (m.state === 'answered') return Promise.resolve({ state: 'answered', answer: m.answer });
     if (SETTLED.has(m.state)) return Promise.resolve({ state: m.state, error: m.error || null });
     const incoming = askerJobId ? openQuestionsFor(askerJobId) : [];
@@ -139,7 +148,7 @@ function createMessenger(deps) {
       const ws = waits.get(m.id) || new Set(); waits.set(m.id, ws);
       const iw = askerJobId ? (inboxWaits.get(askerJobId) || new Set()) : null; if (iw) inboxWaits.set(askerJobId, iw);
       const fin = r => { if (done) return; done = true; clearTimeout(t); ws.delete(fin); if (iw) iw.delete(onIn); if (r.state !== 'answered') m.askerWaiting = false; resolve(r); };
-      const onIn = () => { const q = openQuestionsFor(askerJobId); fin(q.length ? { state: 'incoming', incoming: q } : { state: 'ended', error: '이 턴이 끝났다' }); };
+      const onIn = () => { const q = openQuestionsFor(askerJobId); fin(q.length ? { state: 'incoming', incoming: q } : { state: 'ended', error: L('이 턴이 끝났다', 'this turn has ended') }); };
       ws.add(fin); if (iw) iw.add(onIn);
       m.askerWaiting = true;
       t = setTimeout(() => fin({ state: 'timeout' }), Math.max(1000, Number(ms) || 0));
@@ -157,7 +166,7 @@ function createMessenger(deps) {
         if (asks(m)) { m.state = 'delivered'; note(m, 'delivered'); notifyInbox(job.id); }
         else { m.state = 'done'; note(m, 'delivered'); }
         parts.push(format(m));
-      } else if (asks(m) && m.state === 'delivered' && m.via === 'hook') parts.push(format(m) + `\n(아직 reply로 답하지 않은 ${m.kind === 'instruction' ? '지시' : '질문'}이다.)`);
+      } else if (asks(m) && m.state === 'delivered' && m.via === 'hook') parts.push(format(m) + L(`\n(아직 reply로 답하지 않은 ${m.kind === 'instruction' ? '지시' : '질문'}이다.)`, `\n(${m.kind === 'instruction' ? 'An instruction' : 'A question'} not answered with reply yet.)`));
     }
     return parts.join('\n\n');
   }
@@ -169,14 +178,14 @@ function createMessenger(deps) {
     for (const id of byReceiver.get(job.id) || []) {
       const m = msgs.get(id); if (!m) continue;
       if (asks(m) && m.state === 'delivered') {
-        clearTimeout(m.timer); m.state = 'expired'; m.error = 'reply 없이 상대 턴이 끝났다';
+        clearTimeout(m.timer); m.state = 'expired'; m.error = L('reply 없이 상대 턴이 끝났다', 'the other turn ended without a reply');
         const tail = String(finalText || '').trim().slice(-1500);
         note(m, 'expired');
         const r = { state: 'ended', error: m.error, ...(tail ? { last_answer: tail } : {}) };
-        if (!settleWaits(m.id, r)) post({ kind: 'notice', from: m.to, to: m.from, text: `${tag(m)}에 reply 없이 ${m.to.label}의 턴이 끝났다.${tail ? ` 그 턴의 마지막 답변 끝부분: ${tail}` : ''}`, replyTo: m.id });
+        if (!settleWaits(m.id, r)) post({ kind: 'notice', from: m.to, to: m.from, text: L(`${tag(m)}에 reply 없이 ${m.to.label}의 턴이 끝났다.${tail ? ` 그 턴의 마지막 답변 끝부분: ${tail}` : ''}`, `${tag(m)}: the turn of ${m.to.label} ended without a reply.${tail ? ` The end of that turn's last answer: ${tail}` : ''}`), replyTo: m.id });
       } else if (m.state === 'queued' || m.state === 'pickup' || m.state === 'delivering') { // never seen by the model
         clearTimeout(m.timer);
-        undeliverable(m, '받을 턴이 끝났다');
+        undeliverable(m, L('받을 턴이 끝났다', 'the receiving turn has ended'));
       }
     }
     for (const f of [...(inboxWaits.get(job.id) || [])]) f();

@@ -22,13 +22,17 @@
 // Errors: a one-sided file · b different structure · c broken link/anchor · d image problems · e sync record.
 // Images (d): a shot is shown as one picture, docs/images/<lang>/dark/<name>.png (the window has one theme since 1.4.0; the
 // folder keeps its old name). Every picture a doc or a catalog points at must exist, every PNG under docs/images must be used
-// by a doc or a catalog, and nothing may be left of the old light theme: no light/dark pair block, no light picture.
+// by a doc or a catalog, and nothing may be left of the old light theme: no light/dark pair block, no light picture. Every picture
+// must have passed the screenshot tool's language check (no Hangul in an English picture, the window in the picture's language):
+// docs/images/<lang>/lang-check.json, written by scripts/docs-shots/capture.js, holds the SHA-256 of each picture that did.
 // Warnings: screen words missing from the English doc, English docs pointing at Korean ones.
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const L = require('./lib');
 const embed = require('./embed');
 
+const LANG_RECORD = 'lang-check.json'; // docs/images/<lang>/lang-check.json (scripts/docs-shots/capture.js)
 const CATS = {
   a: '한쪽 언어에만 있는 파일',
   b: '두 언어판의 구조가 다름',
@@ -300,6 +304,30 @@ function runCheck(root, opts = {}) {
     const img = L.parseImagePath(rel);
     if (img && img.theme === L.OLD_THEME) err('d', rel, 0, `라이트 테마 그림이 남아 있음(화면 테마가 하나라 라이트 그림은 없어졌음. 지우고, 문서는 dark 그림을 가리키기): ${rel}`);
     else if (!usedFiles.has(rel)) err('d', rel, 0, `문서와 그림 목록 어디에서도 쓰지 않는 그림 파일(지우거나 문서·그림 목록에 넣기): ${rel}`);
+  }
+  // d — every picture passed the screenshot tool's language check (scripts/docs-shots/lang-scan.js): an English picture shows no
+  // Hangul and every picture shows the window in its language. The tool records the SHA-256 of each picture that passed in
+  // docs/images/<lang>/lang-check.json; a picture with no record, or one that differs from it, was not taken by the tool with the
+  // check passing (Korean in an English picture, a picture made or edited by hand).
+  for (const lang of langs) {
+    const recRel = `docs/images/${lang}/${LANG_RECORD}`;
+    const pics = listImageFiles(root, lang).filter(rel => { const img = L.parseImagePath(rel); return img && img.lang === lang && img.theme === L.SINGLE_THEME; });
+    if (!pics.length) continue;
+    let rec = null;
+    try { rec = JSON.parse(fs.readFileSync(L.abs(root, recRel), 'utf8')); } catch { rec = null; }
+    if (!rec || !rec.shots || typeof rec.shots !== 'object') {
+      err('d', recRel, 0, `그림 언어 검사 기록이 없음: 이 언어의 그림을 스크린샷 도구로 다시 찍기 (node scripts/docs-shots/capture.js --lang ${lang})`);
+      continue;
+    }
+    const names = new Set();
+    for (const rel of pics) {
+      const name = L.parseImagePath(rel).name; names.add(name);
+      const want = rec.shots[name];
+      const retake = `node scripts/docs-shots/capture.js --lang ${lang} --only ${name}`;
+      if (!want) err('d', rel, 0, `언어 검사를 거치지 않은 그림(스크린샷 도구로 찍기: ${retake}): ${rel}`);
+      else if (want !== crypto.createHash('sha256').update(fs.readFileSync(L.abs(root, rel))).digest('hex')) err('d', rel, 0, `그림이 언어 검사 기록과 다름: 손으로 바꿨거나 검사에 떨어진 그림(다시 찍기: ${retake}): ${rel}`);
+    }
+    for (const name of Object.keys(rec.shots)) if (!names.has(name)) warn('ws', recRel, 0, `그림 파일이 없는 기록: ${name} (전체 촬영이 정리)`);
   }
   return { errors, warnings, docs: docs.size, pairs: pairs.length };
 }

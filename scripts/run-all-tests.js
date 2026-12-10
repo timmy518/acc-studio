@@ -73,6 +73,7 @@ const SUITES = [
   ['conversation-delete', 'window', s('tests/conversation-delete/delete-test.js')],
   ['debate', 'window', s('tests/debate/debate-test.js')],
   ['i18n', 'window', s('tests/i18n/i18n-test.js')],
+  ['prompt-language', 'window', s('tests/prompt-language/prompt-language-test.js')],
   ['codex-appserver/fake', 'window', s('tests/codex-appserver/fake-test.js')],
   ['page/conversation-routing', 'browser', s('tests/page/conversation-routing-test.cjs'), { needs: ['chrome'] }],
   ['page/studio-layout', 'browser', t('tests/page/studio-layout-test.js'), { needs: ['chrome'] }],

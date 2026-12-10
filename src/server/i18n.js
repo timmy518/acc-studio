@@ -7,7 +7,9 @@
    As on the pages, a translation picks the word for a count with {n|one|other} ('{0} {0|file|files}') and a key may
    carry a note {#...} that is never shown ('고정{#묶음}' is shown as '고정' in Korean).
    A key with no translation is returned as written, so nothing breaks while a translation is missing.
-   Text for the models (prompts, tool descriptions, tool results) and console logs stay as they are.
+   Text for the models is not translated here: what the window writes for them (notices, delegated tasks, notes, reviews …)
+   is written in both languages side by side and picked with current() (live-view.js byLang, agent-messages.js L), while tool
+   descriptions, most tool results and the console logs stay as they are.
 
    The language is one setting for the whole server (settings.lang: '' = automatic, 'ko', 'en'). Automatic follows
    AGENTCHAT_LANG, then the language of this computer (Intl locale), and is English for anything that is not Korean. */

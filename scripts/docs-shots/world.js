@@ -211,7 +211,7 @@ test('쿠폰이 없으면 그대로', () => {
       commit: '처음 올림', docsReadme: '# shop 문서\n',
       attach: { png: '장바구니-오류화면.png', csv: '주문-샘플.csv', csvText: '주문번호,날짜,합계\nA-1001,2026-12-01,28500\n' },
       composerText: '첨부한 화면과 샘플 주문으로 합계를 다시 확인해 주세요.',
-      group: '쇼핑몰 서비스', adminGroup: '관리자 도구', clashGroups: ['주문 관리', '결제 관리'],
+      group: '쇼핑몰 서비스', adminGroup: '관리자 도구', clashGroups: ['주문 관리', '결제 관리'], clashFolders: ['주문서', '결제창'],
       global: '답은 한국어로, 바꾼 파일과 확인한 방법을 마지막에 적는다.',
       folderInstr: '금액은 원 단위 정수로 다룬다. 테스트는 npm test로 확인한다.',
       names: { fix: '장바구니 합계 버그 수정', rounding: '반올림 정책 의견 모으기', readme: 'README 설치 안내', outdated: '의존성 점검', deploy: '스테이징 배포', csv: 'CSV 내보내기 초안', old: '예전 실험 메모', docs: '변경 기록 정리' },
@@ -438,7 +438,9 @@ test('no coupon leaves the total as it is', () => {
       commit: 'Initial commit', docsReadme: '# shop docs\n',
       attach: { png: 'cart-error-screen.png', csv: 'order-sample.csv', csvText: 'order_id,date,total\nA-1001,2026-12-01,28500\n' },
       composerText: 'Please check the total again with the attached screen and the sample order.',
-      group: 'Shop service', adminGroup: 'Admin tools', clashGroups: ['Order management', 'Payment management'],
+      // Claude Code names a memory folder after the path with every character but a Latin letter or a digit turned into "-": Korean-only
+      // names of the same length collide (the Korean world), and so do names that differ only in a space and a hyphen (this one)
+      group: 'Shop service', adminGroup: 'Admin tools', clashGroups: ['Order management', 'Payment management'], clashFolders: ['shop admin', 'shop-admin'],
       global: 'Answer in English. End with the files you changed and how you checked them.',
       folderInstr: 'Handle amounts as whole won (integers). Check with npm test.',
       names: { fix: 'Fix the cart total bug', rounding: 'Views on rounding', readme: 'README install guide', outdated: 'Dependency check', deploy: 'Staging deploy', csv: 'CSV export draft', old: 'Old experiment notes', docs: 'Write the changelog' },
@@ -648,8 +650,8 @@ ul{list-style:none;margin:0;padding:0;background:#fff;border:1px solid #e3e6ec;b
         { note: S.changelog.note, conversation: D.names.readme }
       ], answer: S.changelog.answer2 },
 
-      // the server writes '[자동 검토]' into the prompt of an automatic review in every language (it is text for the model)
-      { match: '[자동 검토]', agent: 'claude', steps: [{ read: 'README.md' }], answer: S.review2.answer },
+      // the server writes the mark of an automatic review in the window's language (live-view.js maybeAutoReview)
+      { match: lang === 'en' ? '[Auto review]' : '[자동 검토]', agent: 'claude', steps: [{ read: 'README.md' }], answer: S.review2.answer },
 
       // the side pane's terminal shots (shots.js side-pane-terminal-ask, side-pane-terminal-output). The first runs git push in a
       // terminal tab through the window's terminal tool and asks the user to type (it waits there until the shot stops the turn);

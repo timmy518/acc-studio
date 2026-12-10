@@ -275,13 +275,15 @@ function inSel(e){return state.sel&&state.sel.members&&state.sel.members.include
 function passes(e){const f=state.f;if(state.sel&&!inSel(e))return false;if(e.agent==='claude'&&!f.claude)return false;if(e.agent==='codex'&&!f.codex)return false;if(e.agent==='antigravity'&&!f.antigravity)return false;if(e.role==='user'&&!f.user)return false;if(!state.sel&&f.project&&(e.project||'?')!==f.project)return false;if(!state.sel&&f.host&&(e.host||'?')!==f.host)return false;if(f.text&&!(String(e.summary||'')+' '+(e.project||'')+' '+(e.session_id||'')).toLowerCase().includes(f.text))return false;return true}
 function readFilters(){state.f={claude:$('#fClaude').checked,codex:$('#fCodex').checked,antigravity:$('#fAgy').checked,user:$('#fUser').checked,project:$('#fProject').value,host:$('#fHost').value,text:$('#fText').value.trim().toLowerCase()};const n=[!state.f.claude,!state.f.codex,!state.f.antigravity,!state.f.user,!!state.f.project,!!state.f.host].filter(Boolean).length;const fb=$('#filterBtn');fb.textContent=T('필터{0}', (n?' · '+n:''));fb.classList.toggle('on',n>0)}
 // ---- one request sent to several models at once is shown once: the first card stays and takes the other models' names ----
-function userText(s){return String(s||'').replace(/^\s*ultracode — [^\n]*\(사용자가 켠 설정\)\.\s*/,'')} // the line this window puts before a Claude request when 울트라코드 is on is not the user's words
-function sendKey(s){return userText(s).replace(/\n\(위 파일을 읽어 참고하라\.[^\n]*\)\s*$/,'').replace(/\s+/g,' ').trim().slice(0,500)}
+// The marks the server writes for the models are in the window's language when they are written (src/server/live-view.js byLang), and a
+// record keeps that language: the patterns below know both forms.
+function userText(s){return String(s||'').replace(/^\s*ultracode — [^\n]*\((사용자가 켠 설정|a setting the user turned on)\)\.\s*/,'')} // the line this window puts before a Claude request when 울트라코드 is on is not the user's words
+function sendKey(s){return userText(s).replace(/\n\((위 파일을 읽어 참고하라|Read the files above for reference)\.[^\n]*\)\s*$/,'').replace(/\s+/g,' ').trim().slice(0,500)}
 function pageRoot(id){const c=state.convs.find(x=>x.members&&x.members.includes(id));if(c)return c.root;for(const k of Object.keys(state.jobs)){const j=state.jobs[k];if(j.sessionId===id&&j.root)return j.root}return id}
 function whoLabel(u,agent){const have=(u.dataset.uagents||'').split(',').filter(Boolean);if(agent&&!have.includes(agent))have.push(agent);const list=Object.keys(NAME).filter(a=>have.includes(a)); // always in the same order, whichever answered first
   u.dataset.uagents=list.join(',');const w=u.querySelector('.who');if(w){w.textContent=(u.dataset.uwho||T('사용자'))+' → '+list.map(a=>NAME[a]).join(' · ');w.className='who '+(list.length>1?'multi':list[0]||'')}}
 // who a request came from: the user, or a model of this window (a delegated sub-task, a message from another conversation, an automatic review, a debate turn)
-function sender(s){s=String(s||'').replace(/^\s+/,'');return /^\[위임/.test(s)?T('다른 모델이 맡김'):/^\[다른 대화의 모델이 보냄/.test(s)?T('다른 대화의 모델'):/^\[자동 검토\]/.test(s)?T('자동 검토'):/^\[토론 모드/.test(s)?T('토론'):T('사용자')}
+function sender(s){s=String(s||'').replace(/^\s+/,'');return /^\[(위임|Delegated task)/.test(s)?T('다른 모델이 맡김'):/^\[(다른 대화의 모델이 보냄|Sent by a model of another conversation)/.test(s)?T('다른 대화의 모델'):/^\[(자동 검토|Auto review)\]/.test(s)?T('자동 검토'):/^\[(토론 모드|Debate \d)/.test(s)?T('토론'):T('사용자')}
 // several notes in a row fold into one line that opens
 function noteCount(g){g.querySelector('summary').textContent=T('알림 {0}개', g.querySelectorAll('.card.note').length)}
 function putCard(list,c,e){if(e.role==='note'){const last=list.lastElementChild;if(last&&last.classList.contains('notes')){last.appendChild(c);noteCount(last);return}
@@ -1289,7 +1291,7 @@ function endedCard(r,ref){const cls=endClass(r);const div=document.createElement
   if(r.error){const row=document.createElement('div');row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+endWhy(r);div.querySelector('.tools').appendChild(row)}
   if(r.stepCount)div.insertBefore(historicalStepsBox(r),div.querySelector('.body'));
   if(r.request){const rq=document.createElement('button');rq.className='sm';rq.textContent=T('같은 요청 다시 넣기');rq.title=T('이 답을 받은 요청 글을 입력칸에 넣습니다. 보내면 같은 대화에 새 턴으로 들어갑니다');div.querySelector('.meta').appendChild(rq);
-    rq.onclick=()=>{const t=$('#text');t.value=userText(r.request).replace(/\n\n\[첨부 파일\]\n[\s\S]*$/,'');fitText();draftSave();t.focus();toast(T('입력칸에 넣었습니다. 고친 뒤 보내면 됩니다'))}}
+    rq.onclick=()=>{const t=$('#text');t.value=userText(r.request).replace(/\n\n\[(첨부 파일|Attached files)\]\n[\s\S]*$/,'');fitText();draftSave();t.focus();toast(T('입력칸에 넣었습니다. 고친 뒤 보내면 됩니다'))}}
   div._raw=r.text||'';tidyCard(div);return div}
 // the place in the list for something at time ts that has no request card above it: before the first card that is later, under the right day
 function listAt(ts){const list=$('#list'),t=Date.parse(ts);const empty=list.querySelector(':scope > .empty');if(empty)empty.remove();
@@ -1852,7 +1854,7 @@ function askYes(text,o){return askBox(Object.assign({text,ok:T('계속')},o||{})
 // a request back into the box: the user's own text of that card, or for an answer the request it answered
 function reuseText(e){let src=e;if(e.role!=='user'){src=null;for(let i=state.entries.length-1;i>=0;i--){const x=state.entries[i];if(x.role==='user'&&x.session_id===e.session_id&&String(x.ts)<=String(e.ts)){src=x;break}}}
   if(!src){toast(T('이 답을 받은 요청 글을 찾지 못했습니다'),'err');return}
-  const t=$('#text');t.value=userText(src.summary).replace(/\n\n\[첨부 파일\]\n[\s\S]*$/,'');fitText();draftSave();t.focus();toast(T('입력칸에 넣었습니다. 고친 뒤 보내면 됩니다'))}
+  const t=$('#text');t.value=userText(src.summary).replace(/\n\n\[(첨부 파일|Attached files)\]\n[\s\S]*$/,'');fitText();draftSave();t.focus();toast(T('입력칸에 넣었습니다. 고친 뒤 보내면 됩니다'))}
 // answers to one request that went to several models sit in one group; on a wide enough window the group lays them side by side
 function cardAgent(c){if(!c.classList||!c.classList.contains('card')||c.classList.contains('user')||c.classList.contains('note')||c.classList.contains('approval'))return '';return Object.keys(NAME).find(a=>c.classList.contains(a))||''}
 function cmpLabel(g){const on=lsGet('agentchat.cmp')!=='0',cnt=g.querySelectorAll(':scope > .card').length;g.classList.toggle('n3',cnt>=3);g.querySelector('.cmph span').textContent=T('같은 요청에 대한 답 {0}개', cnt);g.querySelector('[data-cmp]').textContent=on?T('☰ 위아래로 보기'):T('⇄ 나란히 보기')}

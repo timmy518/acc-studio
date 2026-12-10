@@ -138,14 +138,15 @@ const base='/api/work-versions';
 const names={claude:'Claude',codex:'Codex',antigravity:'Antigravity'};
 const date=s=>s ? new Date(s).toLocaleString(I18N.locale) : '';
 const value=v=>typeof v==='string'?v:JSON.stringify(v,null,2);
-// A turn another model handed over carries the prompt that model got: a fixed head the model reads (in Korean), the hand-over marker,
-// then the task and a closing note for the model. The work record shows who handed it over and the task, in the page's language.
+// A turn another model handed over carries the prompt that model got: a fixed head the model reads (in the window's language when it
+// was written), the hand-over marker, then the task and a closing note for the model. The work record shows who handed it over and
+// the task, in the page's language, whichever language the record was written in.
 const HANDOFF_END='<<<HANDOFF_CONTEXT_END>>>';
 function reqText(s){
   s=String(s||'');const at=s.lastIndexOf(HANDOFF_END);if(at<0)return s;
   const head=s.slice(0,at),body=s.slice(at+HANDOFF_END.length).replace(/^\s+/,'');
-  const d=/^\s*\[위임 작업 · '[^\n]*'의 (\S+)가 맡김\]/.exec(head)||/^\s*\[위임 작업 · ([^\]\n]+?)가 맡김\]/.exec(head);
-  if(d){const task=((/^\[위임\] ([\s\S]*?)(?:\n\n|$)/.exec(body)||[])[1]||body.split('\n\n')[0]).trim();return T('{0}가 맡긴 일 · {1}', d[1], task)}
+  const d=/^\s*\[위임 작업 · '[^\n]*'의 (\S+)가 맡김\]/.exec(head)||/^\s*\[위임 작업 · ([^\]\n]+?)가 맡김\]/.exec(head)||/^\s*\[Delegated task · from (\S+) in '[^\n]*'\]/.exec(head)||/^\s*\[Delegated task · from ([^\]\n]+?)\]/.exec(head);
+  if(d){const task=((/^\[(?:위임|Delegated task)\] ([\s\S]*?)(?:\n\n|$)/.exec(body)||[])[1]||body.split('\n\n')[0]).trim();return T('{0}가 맡긴 일 · {1}', d[1], task)}
   return body;
 }
 function node(tag,text,parent,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;if(parent)parent.append(el);return el;}
