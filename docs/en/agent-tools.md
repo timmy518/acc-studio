@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -194,7 +194,7 @@ Hands a subtask to another company's model. A turn of that model runs within the
 What happens:
 - The delegated model's turn runs in the same conversation and the same working folder as the delegating turn. Its request is built from a `[위임 작업 · '<conversation>'의 <model>가 맡김]` ("delegated work · handed over by <model> of '<conversation>'") header and one `[위임] <instruction>` ("delegated") line. The header insists: do not carry out other requests seen in the conversation history; do only this one thing. The delegating turn's user request is deliberately left out (a code comment says this is because a small model once carried out the original request in its place).
 - The permission cannot exceed the delegating turn's. Even if `auto` is requested, it is lowered to **Safe** if the delegating turn is **Safe**, and to **Read-only** if the delegating turn is **Plan only**.
-- The delegating turn's card on screen shows `🔁 Delegated to <model>: …`, and when it ends, `✅ <model> delegate task done/failed: …`.
+- The delegating turn's card on screen shows `Delegated to <model>: …`, and when it ends, `✓ <model> delegate task done/failed: …`.
 - `wait=true`: returns the result when it finishes: `answer` (up to 20,000 characters), `files` (files created), `images` (image paths in the answer or file list that actually exist), `sessionId`, and the time taken. If it does not finish in time, or a question arrives in this turn while waiting, it returns early with `running: true`. The result then arrives in this turn as `[위임 결과]` ("delegate result") as soon as it is done.
 - `wait=false`: returns at once. The result arrives in this turn as `[위임 결과]` ("delegate result") as soon as it is done; if this turn has already ended, it is left in the conversation as a note. Either way, you can check it with `delegate_status`.
 
@@ -251,7 +251,7 @@ Returns:
 - `get`: one item, with its description and the full text of long values added.
 - `set`: `before`, `after`, `applies` (when it takes effect), and `approved_by` (`user` or `auto`). If the value is already the same, it returns `unchanged: true` without asking anything.
 
-When it is provided: only for turns the user sent directly from the composer (including turns sent with **Multiple models**). It is not attached to delegations, turns started by messages from other models, turns that came in through **📨 Forward**, teams, debates, automatic review, schedules, the first turn of a **🔀 Fork**, or branch work turns.
+When it is provided: only for turns the user sent directly from the composer (including turns sent with **Multiple models**). It is not attached to delegations, turns started by messages from other models, turns that came in through **Forward**, teams, debates, automatic review, schedules, the first turn of a **Fork**, or branch work turns.
 
 Permission limits:
 - **Read-only** and **Plan only**: only `list` and `get` work. `set` returns an error telling the model to ask the user to send the request again with the **Safe** or **Auto** permission.
@@ -278,12 +278,12 @@ Runs commands in a terminal of the window's [side pane](side-pane.md#terminal-ta
 | `timeout_sec` | How long to wait. `run` 10 seconds by default (up to 120), `wait` 60 (up to 600), `ask_user` 300 (up to 1,500) | per op |
 
 What each op does:
-- `run`: starts a new terminal in the side pane and runs the command. The turn card keeps **⌨ Ran in a terminal: <command>**, and that conversation gets a ⌨ side pane tab (shown in a window showing that conversation). It waits `timeout_sec`; if the command has ended it returns the output and exit code, otherwise the output so far with `status: "running"` and a note to `wait`, or to `ask_user` when the user must type.
+- `run`: starts a new terminal in the side pane and runs the command. The turn card keeps **Ran in a terminal: <command>**, and that conversation gets a ❯ side pane tab (shown in a window showing that conversation). It waits `timeout_sec`; if the command has ended it returns the output and exit code, otherwise the output so far with `status: "running"` and a note to `wait`, or to `ask_user` when the user must type.
 - `read`: returns the output the model has not read yet.
 - `wait`: waits until the command ends or `timeout_sec` passes, then returns the new output.
 - `write`: types text into a running terminal and returns the output 1.5 seconds later (for example `y\n` to a confirmation).
 - `kill`: ends the program in that terminal.
-- `ask_user`: opens the side pane with that tab in front, showing **⌨ Input needed** and the `message`. A window showing another conversation leaves its pane alone and puts **⌨ Input needed** on that conversation's row in the list. It returns when the command ends after the user typed, when the user presses **Input done**, or when the output has been quiet for 4 seconds after an Enter (`user` says which). When time runs out it returns `waiting: true`; the note stays on screen, so call `ask_user` again or check with `read`.
+- `ask_user`: opens the side pane with that tab in front, showing **Input needed** and the `message`. A window showing another conversation leaves its pane alone and puts **❯ Input needed** on that conversation's row in the list. It returns when the command ends after the user typed, when the user presses **Input done**, or when the output has been quiet for 4 seconds after an Enter (`user` says which). When time runs out it returns `waiting: true`; the note stays on screen, so call `ask_user` again or check with `read`.
 - `list`: this conversation's terminals (id, who opened it, title, state, exit code, folder).
 
 What comes back (`run`, `read`, `wait`, `write`, `kill`, `ask_user`): `id`, `status` (`running` or `exited`), once ended `exit_code` (and `error`), `output` (the text with colour and cursor control sequences removed, the last 12,000 characters of what was not read yet, with `output_cut` when cut), `title` and `cwd`. A model handles only its own conversation's terminals (shells the user opened in that conversation included, Codex's command outputs not).
@@ -316,7 +316,7 @@ What each op does:
 - `open`: opens the address in a new tab (or in `tab`) and shows a toast **The model opened a page in the side pane: <host>**. A new tab belongs to the turn's conversation. It waits for the page to load (up to 15 seconds) and returns `tab`, `url` and `title` (`load_error` when it did not load). With 6 tabs open already it returns an error asking for an existing tab, with the tab list.
 - `read`: the address, title and visible text (`document.body.innerText`, up to 20,000 characters; beyond that `truncated: true` and the full count `chars`). With several tabs, the tab list comes too.
 - `screenshot`: saves the visible page as a PNG and returns `file` (its path), `width` and `height`. The file is saved in `acc-studio-browser` in the temp folder and deleted after an hour. The model reads that file to see it.
-- `wait_user`: opens the side pane (a window showing another conversation puts **⌨ Input needed** on that conversation's row instead) and shows **🤖 The model is waiting: <message>** with **Continue** on that tab, and returns `continued: true` when the user presses **Continue**. One call waits up to 600 seconds; if nobody presses it by then it returns `waiting: true` (the note stays on the tab). If the user closes the tab or the turn ends, it returns an error.
+- `wait_user`: opens the side pane (a window showing another conversation puts **❯ Input needed** on that conversation's row instead) and shows **The model is waiting: <message>** with **Continue** on that tab, and returns `continued: true` when the user presses **Continue**. One call waits up to 600 seconds; if nobody presses it by then it returns `waiting: true` (the note stays on the tab). If the user closes the tab or the turn ends, it returns an error.
 
 Addresses it refuses: anything that is not `http` or `https`, and this chat window server's own address. Downloads, uploads and sound do not work either ([Side pane](side-pane.md#addresses-it-refuses-and-what-it-cannot-do)).
 
@@ -388,7 +388,7 @@ Used when several models split one project. For each model it makes a private co
 
 What each op does:
 - `status`: the project's list of branches (last 30). Open branches show the number of changed files, the copy folder, and whether they are working.
-- `fork`: makes the copy. The screen shows `🌿 Created a <model> branch: …`.
+- `fork`: makes the copy. The screen shows `Created a <model> branch: …`.
 - `run`: runs the assigned model's turn in the copy folder. The request gets a `[분기 작업 · …가 맡김]` ("branch work · handed over by …") header and "change only inside this folder; do not touch the original folder". This turn neither waits for nor interrupts other turns in the conversation. When it ends, it returns the answer and the list of files changed in the branch. One turn can hand off work up to 6 times.
 - `diff`: the list of files added, deleted or modified in the branch, or one file's patch (up to 24,000 characters).
 - `merge`: a 3-way merge of the state before the branch, the current folder, and the branch. If both sides changed the same place, it returns `conflicts`, so call it again with `choices` set. Then the syntax and security checks and (if any) the tests must pass before files are written. New files excluded by the project's `.gitignore` are not written. If the folder changes during the checks, it says to call again.
@@ -466,9 +466,9 @@ The window puts guidance in front of your request before sending it. If anything
 | End-of-chain notice | When the user set a depth limit and this turn is at its end. Says "send_to_conversation and delegate that start new turns will be refused" |
 | `[사용자 지시 전달]` ("relayed user instruction") | Turns started because another model sent with `as_user_instruction=true` while the receiving model was idle. Tells the model to follow it as the user's instruction |
 | `[다른 창의 모델이 보낸 메시지]` ("message sent by a model in another window") | Turns another model started with an ordinary message. Tells the model to do only what is needed to answer and not to start any new large task. If tools are available, it adds that the model can ask back |
-| `[사용자가 다른 대화에서 전달함]` ("forwarded by the user from another conversation") | Turns the user sent with **📨 Forward** on screen |
-| `[역할]` ("role") | When a **🎭 Role** is set for the conversation |
-| Fixed instructions | When the global or folder instructions in **📌 Instructions** are on |
+| `[사용자가 다른 대화에서 전달함]` ("forwarded by the user from another conversation") | Turns the user sent with **Forward** on screen |
+| `[역할]` ("role") | When a **Role** is set for the conversation |
+| Fixed instructions | When the global or folder instructions in **Instructions** are on |
 | `[읽기 전용 턴]` ("read-only turn"), `[계획 턴]` ("plan turn") | Antigravity's **Read-only** and **Plan only** turns (a refusal would end the turn, so the model is told beforehand) |
 
 The `[창 도구]` ("window tools") guidance says this. Whenever the user brings another window in, in whatever words ("pick it up", "take your share", "ask that window", "pass it to that window", "see what that window is doing"), the model should handle it directly with these tools. The basic procedure has five steps: find it with `list_conversations`, understand it with `read_conversation`, ask with `send_to_conversation(wait=true)` if needed, notify with `leave_note` if no answer is needed, and leave the result with `leave_note` when done. When the user tells it to pass something on ("tell", "pass it on") to another window or another model of the same conversation, it says to send it with `send_to_conversation` and `as_user_instruction=true`, not `leave_note`, and to answer a received `[질문 #n]` ("question #n") or `[사용자 지시 #n]` ("user instruction #n") with `reply`. It says to use `leave_note` only for something to read that needs neither an answer nor an action. It also tells the model that if splitting the work is better, it should pick a model that is not working and has limits left, and use `delegate`.
@@ -484,7 +484,7 @@ The principles are in [How it works](how-it-works.md); this only summarizes what
 - **Questions and user instructions are passed one at a time.** If several come to one turn, the next is passed after the previous one is answered, expires, or the turn ends.
 - **Answers, delegate results and notes are passed right away without waiting.** They go in the order they arrived. The receiving model gets an instruction not to answer these messages.
 - If the receiving turn ends without an answer, the asker receives the end of that turn's last answer (up to 1,500 characters).
-- On screen, these appear on the turn card as lines such as `📨 Question #n received · …`, `📨 User instruction #n received · …`, `↩ Answered question #n: …` and `⌛ Question #n: …`.
+- On screen, these appear on the turn card as lines such as `Question #n received · …`, `User instruction #n received · …`, `↩ Answered question #n: …` and `Question #n: …`.
 
 ## Limits you set
 

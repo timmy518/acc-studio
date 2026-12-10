@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -74,15 +74,15 @@ The console messages are in Korean only.
 
 ### Where it is
 
-- It is the **Restart server** button at the bottom of the **Tools ▾** → **🔑 Access** panel.
+- It is the **Restart server** button at the bottom of the **Tools ▾** → **Access** panel.
 - The button shows only when all of these conditions hold.
   - It is **a window opened on this PC** (other devices do not have this button, and requests from them are refused with 403).
-  - The server runs with `--lan`, `--proxy` or `--tunnel-port`. With none of them, the **🔑 Access** menu itself does not show.
-  - The sign-in method is the **password file method**. The **🔑 Access** panel of the hash method has no such button.
+  - The server runs with `--lan`, `--proxy` or `--tunnel-port`. With none of them, the **Access** menu itself does not show.
+  - The sign-in method is the **password file method**. The **Access** panel of the hash method has no such button.
 - So if you started `npm start` without arguments, or you use the hash method, you cannot restart from the screen. In that case stop the server in the terminal and start it again.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access.png" alt="The 🔑 Access panel in a window on this PC (password file method, server started in proxy mode)" width="464">
+  <img src="../images/en/dark/chat-panel-access.png" alt="The Access panel in a window on this PC (password file method, server started in proxy mode)" width="464">
 </p>
 
 *It shows the password, the number of signed-in devices, **Make a new password (signs out every device)** and **Restart server**. Started with `--lan`, it also shows a line with the local network addresses.*
@@ -151,7 +151,7 @@ After deploying code, the author does not press the button right away but starts
 
 ## How the subscription limit numbers are read
 
-The limit display at the right of the header (click it for the **📊 Usage** panel) shows the usage of the 5-hour window and the weekly window for each model. Each number is "the value that tool last reported". The server does not spend model turns to find out the limits.
+The limit display at the right of the header (click it for the **Usage** panel) shows the usage of the 5-hour window and the weekly window for each model. Each number is "the value that tool last reported". The server does not spend model turns to find out the limits.
 
 | Model | Where it is read from | When it is refreshed | How old the value can be |
 |---|---|---|---|
@@ -172,7 +172,7 @@ The limit values are saved in `usage-limits.json` in the state folder and surviv
 
 ## Cost estimates in the usage tab
 
-The amounts in the **📊 Usage** panel are not actual charges but an estimate of "what the same tokens would have cost on the API".
+The amounts in the **Usage** panel are not actual charges but an estimate of "what the same tokens would have cost on the API".
 
 - **Claude:** the `total_cost_usd` the CLI gives is the running total of the whole session, not of that turn. So the increase over the previous entry of the same session counts as that turn's amount. For a first entry that carries a total built up outside the window (a session handed over from the desktop app, a fork and so on), if the total is larger than 1.5 times the value computed from the tokens plus $0.05, the tokens multiplied by the official rates (as of 2026-12-08) are used instead. Cache writes are counted at the 1-hour rate Claude Code uses (twice the input rate). Before 2026-12-08 the totals were added as they were, and a week of use of about $85 showed as $9,088.
 - **Codex (GPT):** the recorded tokens are multiplied by the standard text rates (short context) as of 2026-12-06. Codex reports cache reads as part of the input, so cache reads are subtracted from the input when recording. Cache writes are counted at 1.25 times the input rate. Tool fees are not included.
@@ -208,7 +208,7 @@ The rates are in the code (`apiRates` and `claudeRates` in `src/server/live-view
   - You signed in to Claude Code with a Console (API) account through `/login`. Check with `/status`. The `apiKeyHelper` or the `env` block in Claude Code's settings files can also put back a key the server removed.
   - You saved API key authentication in Antigravity. Which environment variables and saved values the Antigravity CLI (`agy`) reads has not been confirmed.
 - **Each CLI's own settings** (Claude's extra usage, Codex credits and so on) are not changed by this program. The usage panel shows the Codex credit balance and Claude's "using extra usage", but does not block anything.
-- **Ultracode:** turning on the composer's ⚡ **Ultracode** button makes Claude run several agents and use a lot of the limit. While it is on, the button is filled with Claude's colour.
+- **Ultracode:** turning on the composer's ↯ **Ultracode** button makes Claude run several agents and use a lot of the limit. While it is on, the button is filled with Claude's colour.
 - **Automatic titles:** **Give untitled new conversations a title** in ⚙ Settings calls Haiku once per conversation.
 
 ## Logs and state files
@@ -235,7 +235,7 @@ When the server starts, it prints the actual paths to the console (the record fi
 
 ## Finding out why a turn failed
 
-1. Look at **the turn card's mark and error message**. A grey **■ Stopped** is a turn someone stopped (the user, a new request that took over, a cancel while waiting); it is not a failure. A red **✕ Failed** is an error or a timeout, and the card gets a reason line. The server passes on the CLI's error as it is and, in cases it knows, adds how to fix it (for example, an expired Claude sign-in). How the turn ended is kept in `end` of `job.done` and of the step record ([how-it-works.md](how-it-works.md#5-what-follows-the-end-of-a-turn)). To send the same request again, use the card's **⋯** → **🔁 Reuse the same request**.
+1. Look at **the turn card's mark and error message**. A grey **■ Stopped** is a turn someone stopped (the user, a new request that took over, a cancel while waiting); it is not a failure. A red **✕ Failed** is an error or a timeout, and the card gets a reason line. The server passes on the CLI's error as it is and, in cases it knows, adds how to fix it (for example, an expired Claude sign-in). How the turn ended is kept in `end` of `job.done` and of the step record ([how-it-works.md](how-it-works.md#5-what-follows-the-end-of-a-turn)). To send the same request again, use the card's **⋯** → **Reuse the same request**.
 2. Open **Steps**. A turn card's steps show what each tool call did and where it was denied or failed (`steps\` in the state folder).
 3. Look at **the server console**. HTTP handling errors are printed as `HTTP 요청 처리 오류:` ("HTTP request handling error:").
 4. In **the usage record** (`usage.jsonl`), check whether that turn's `ok` is `false` and whether the model and time match.
@@ -250,11 +250,11 @@ When the server starts, it prints the actual paths to the console (the record fi
 | **New browser tab** is missing | This PC has neither Edge nor Chrome, or `AGENTCHAT_BROWSER=off` | Install Edge or Chrome, or put the program's path in `AGENTCHAT_BROWSER_BIN`, and restart the server. Check `browser.available` in `/api/meta` |
 | On a phone you cannot type into a side pane terminal, and **View only · …** shows | Other devices only watch by default | ⚙ → **Side pane** → **Allow terminal input from other devices** in a window on this PC (for the browser, **Allow driving the browser from other devices**). It is the same as letting that device run commands on this PC, so keep it on only while you need it |
 | The side pane browser refuses an address with **Blocked address: …** | The address is not `http` or `https`, or it is this chat window server's own address | A fixed limit ([Side pane](side-pane.md#addresses-it-refuses-and-what-it-cannot-do)). Open the chat window in another tab of your own browser |
-| A request you sent is refused with "Folder not found: …" | The folder in the 📁 field or in ⚙ **Working folder** does not exist on disk | Put an existing folder in the 📁 field, or fix ⚙ → **When the window first opens** → **Working folder** ([getting-started.md](getting-started.md#1-working-folder-when-the-window-first-opens)) |
+| A request you sent is refused with "Folder not found: …" | The folder in the ⌂ field or in ⚙ **Working folder** does not exist on disk | Put an existing folder in the ⌂ field, or fix ⚙ → **When the window first opens** → **Working folder** ([getting-started.md](getting-started.md#1-working-folder-when-the-window-first-opens)) |
 | The server or the worker ends right away and prints `ACC Studio에는 Node.js 24 이상이 필요합니다(지금 …)` followed by "ACC Studio needs Node.js 24 or later (found …)" | The Node version is lower than 24 (it uses the built-in `node:sqlite`) | Install Node.js 24 LTS from https://nodejs.org and run it again |
 | `jj: could not install: …` (or `dolt: …`) at the end of `npm ci` | jj or Dolt could not be downloaded (firewall, proxy, offline), the download's SHA-256 differs from `scripts/tools.json`, or the server is using the file | Chat and the work record work as before. Run `npm run tools` when the network allows; if the note says the file is in use, stop the server first. Installing them yourself works too ([getting-started.md](getting-started.md#jj-and-dolt-installed-together)) |
 | The server stops as soon as it starts, with `이미 <포트> 포트로 서버가 돌고 있어` ("a server is already running on port …") or `다른 프로그램이 쓰고 있어` ("another program is using it") | The port is in use (exit code 3). A server is already running, or `start`, `start:pc` and `lab` were started together | If one is already running, open that address in the browser. To use them together, give them different ports |
-| **🗑 Delete conversation** is refused with a notice that says what to finish first | The conversation has a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary, or a schedule (**Continue the same conversation**) or a team uses it | Delete again after that ends or is stopped, or after removing that schedule or team or pointing it at another conversation ([features.md](features.md#311-deleting-a-conversation)) |
+| **Delete conversation** is refused with a notice that says what to finish first | The conversation has a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary, or a schedule (**Continue the same conversation**) or a team uses it | Delete again after that ends or is stopped, or after removing that schedule or team or pointing it at another conversation ([features.md](features.md#311-deleting-a-conversation)) |
 | The address does not open from another device | The server listens only on `127.0.0.1` (no `--lan`) | Start it again with `--lan`. Use the address on the console line `다른 기기에서 열기` ("open from another device"). Network settings such as the firewall are not handled by this program |
 | "Too many attempts. Try again in 15 minutes, or recover or reset the password." on another device | 10 wrong tries from that address within 15 minutes, or 30 from all addresses together, locked sign-in for 15 minutes | Wait 15 minutes. The lock is only in memory, so restarting the server also lifts it. If it was the limit over all addresses, someone may be guessing the password: read the console's `로그인 실패` ("sign-in failure") lines and change the password ([security.md](security.md#failure-lock)) |
 | Pressing a button on a screen reached through a proxy gives `forbidden` or does nothing | The server blocks a request with 403 when its `Origin` differs from `Host`. It happens when the proxy rewrites the original `Host` | Set the proxy to pass the original `Host` header unchanged (a condition confirmed in the code; no specific proxy product's settings were checked) |
@@ -263,7 +263,7 @@ When the server starts, it prints the actual paths to the console (the record fi
 | No approval card appears and things run right away | The permission is **Bypass**, or under **Auto** the program's own review let it through | Switch to **Safe** ([permissions.md](permissions.md)) |
 | The turn card says **⚠ The work record could not start, so this turn runs without one · …** | The work record cannot start, for example because the working folder has more than 50,000 entries. The turn runs on and only the record is missing (before 1.5.0 the turn failed) | Leave a big folder out of the work record, or fix what the reason names ([version-control.md](version-control.md)) |
 | The turn card says **Claude's auto mode is not available for this model or plan…** | Claude Code's auto mode is not offered for that plan, model or fast mode | That turn asks as Safe does. Choose **Bypass** for no questions ([permissions.md](permissions.md)) |
-| No approval card appears and Codex commands are denied | **Decline without asking (old behaviour)** was chosen in **🛡 Codex approvals** | Switch to **Show a card in this window** |
+| No approval card appears and Codex commands are denied | **Decline without asking (old behaviour)** was chosen in **Codex approvals** | Switch to **Show a card in this window** |
 | Antigravity turns have no approval cards | The server runs with `AGY_PRINT=1` (print mode has no cards and no conversation tools). The console start line shows `print 모드: 승인 카드 없음` ("print mode: no approval cards") | Remove `AGY_PRINT` and start it again |
 | An approval card is denied by itself | Not answered within 10 minutes (4 minutes 30 seconds for Codex app-use approvals) | Send it again |
 | An Antigravity turn ends with "Not run because “Use AI Credits” is on in Antigravity settings" | Credit use is on in the Antigravity settings | Turn it off in agy's `/config` or the Antigravity app settings. To use paid credits, `AGY_ALLOW_CREDITS=1` |
@@ -368,7 +368,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 ## Source code
 
 - `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason` and `holdWork`, `/api/restart`, `/api/meta`, Claude limits (`claudeLimitsRefresh`, `normalizeClaudeLimits`), Codex limits (`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity limits (`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `claudeTurnCosts`, `apiEquivalent`, `agyCreditsOn`, `authHint`, `sameOrigin`, sign-in lock, record file splitting
-- `web/chat.html` — the **🔑 Access** panel and the **Restart server** button, **⟳ New version · reload**, the disconnected notice, the limit display (`limitsBadge`, `limState`), usage panel text, waiting card text, approval cards
+- `web/chat.html` — the **Access** panel and the **Restart server** button, **⟳ New version · reload**, the disconnected notice, the limit display (`limitsBadge`, `limState`), usage panel text, waiting card text, approval cards
 - `src/server/launch-guard.js` — removing the API billing environment variables (`BILLING_ENV`, `stripApiKeys`), Node version check (`checkNode`)
 - `package.json` — `npm test`, `npm run test:all`, `npm run check`, `npm run docs:check`, `npm run docs:stamp`, `engines`
 - `scripts/run-all-tests.js` — test suites and groups, files left out on purpose

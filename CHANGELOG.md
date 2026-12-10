@@ -4,6 +4,14 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.5.1 — 2026-12-11
+
+### Screen changes
+
+- **Colour emoji that clashed with the theme are gone from the window.** The **Tools ▾** and **Options ▾** menus keep their names and descriptions without picture icons, and panel titles (Usage, Schedules, Teams, Projects, Codex approvals, Access, Snapshots, Fixed instructions and others), button names (**Revert**, **Fork here**, **Work history**, **Delete conversation** and others), card marks and notes lost their emoji too. Buttons and marks that were only a picture now use monochrome symbols like the step list: attach ＋, send to another conversation ⇢, voice input ◉, working folder ⌂, rename ✎ · pin to top ⤒ · hide ⊖ on a conversation row, side pane tabs file ❐ · terminal ❯ · browser ◎, the Ultracode button ↯, schedules ◷, approval results ✓ · ✕. The terminal tab's ⌨, which Windows drew in colour, and the list's **⌨ Input needed** are now ❯ as well.
+- A conversation's role shows as **Role: name**, and the new conversation's project picker as **Project: name ▾**.
+- Conversations that scheduled runs make from now on are named **◷ name**. Existing conversations keep their names.
+
 ## 1.5.0 — 2026-12-11
 
 ### Changed

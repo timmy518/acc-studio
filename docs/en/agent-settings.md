@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-settings.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 Besides coding, you can ask the models in this window, in plain words, to do things about the window itself: change its settings, read other conversations and send them messages, split work with another company's model, or find and open past records. This document explains, from the user's point of view, what you can ask for, what happens on screen when you do, and how far it goes. Details such as tool names and arguments are in [Internal tools models use](agent-tools.md).
 
@@ -29,7 +29,7 @@ Besides coding, you can ask the models in this window, in plain words, to do thi
 
 - What a model does follows the turn's **permission** (the **Permission** box that appears when you expand **Permission · folder ▾** in the composer: Safe, Auto, Read-only, Plan only). The same words may take effect right away, bring up an approval card, or be refused, depending on the permission. What each permission means is in [Permissions and approval cards](permissions.md).
 - Approval cards appear inside the turn's card. A normal card has **Allow**, **Keep allowing this tool for this task** and **Decline**, and if you do not press one within 10 minutes it counts as declined.
-- What the model did is left in the turn's card one line at a time. For example: `⚙ Setting changed: …`, `🔁 Delegated to Codex(GPT): …`, `🌿 Created a … branch`.
+- What the model did is left in the turn's card one line at a time. For example: `⚙ Setting changed: …`, `Delegated to Codex(GPT): …`, `Created a … branch`.
 - This works only in turns where the model received the window's tools. When Antigravity runs in print mode (`AGY_PRINT=1`), it has no tools.
 
 <p align="center">
@@ -44,9 +44,9 @@ The model reads and changes this window's settings by key name with the `setting
 
 This tool exists only in **turns the user sent directly from the composer**. Turns sent all at once with **Multiple models** are included. It does not exist in the following turns:
 - Turns delegated by another model, and turns created by a message another model sent
-- Turns that came in from another conversation through **📨 Forward** on screen
+- Turns that came in from another conversation through **Forward** on screen
 - Turns run by teams, debates, automatic review or schedules
-- The first turn of a conversation made with **🔀 Fork**, and work branch turns
+- The first turn of a conversation made with **Fork**, and work branch turns
 
 Settings are for the user to decide, so the tool is not given to turns started by other turns. The tool description also tells the model to "change only what the user asked for".
 
@@ -83,12 +83,12 @@ The list below is copied straight from the keys in `src/server/agent-settings.js
 | `defaults.mode` | ⚙ → When the window first opens → Permission | `safe`, `auto`, `readonly`, `plan` | When a window is opened again | Yes |
 | `defaults.cwd` | ⚙ → When the window first opens → Working folder | Absolute path of an existing folder, or empty (the folder set on the server) | When a window is opened again | |
 | `autoName` | ⚙ → Behaviour → Give untitled new conversations a title | on, off | From the next new conversation | |
-| `lang` | ⚙ → 🌐 Language | empty (auto), `ko`, `en` | Right away (open windows show a reload notice) | |
+| `lang` | ⚙ → Language | empty (auto), `ko`, `en` | Right away (open windows show a reload notice) | |
 | `parallel` | ⚙ → Behaviour → Concurrent runs | 1, 2, 3, 4 | Right away | |
 | `contextResetTokens` | ⚙ → Behaviour → New session threshold | 0 (off), 100000, 200000, 400000, 600000 | From the next turn | |
-| `snapshots` | **📸 Snapshots** panel → Automatic snapshot before each turn | on, off | From the next turn | |
-| `codexRunner` | Tools ▾ → 🛡 Codex approvals → When Codex asks for approval | `appserver` (Show a card in this window), `exec` (Decline without asking, the old behaviour) | From the next Codex turn | Yes |
-| `reviewPrompt` | **Review settings** next to **🔍 Auto review** → review prompt | Text of 2,000 characters or less. Empty means the default prompt | From the next automatic review | Yes |
+| `snapshots` | **Snapshots** panel → Automatic snapshot before each turn | on, off | From the next turn | |
+| `codexRunner` | Tools ▾ → Codex approvals → When Codex asks for approval | `appserver` (Show a card in this window), `exec` (Decline without asking, the old behaviour) | From the next Codex turn | Yes |
+| `reviewPrompt` | **Review settings** next to **Auto review** → review prompt | Text of 2,000 characters or less. Empty means the default prompt | From the next automatic review | Yes |
 | `commit.author` | ⚙ → Commit credit → Author | `owner` (you, with the model as co-author; the default), `model` (the model, with you as committer and co-author). Applies the same way to every model and to automatic and direct commits | From the next commit | Yes |
 | `commit.credit` | ⚙ → Commit credit → Credit the model as co-author | on, off | From the next commit | Yes |
 | `commit.owner` | ⚙ → Commit credit → Commit owner | `Name <email>` (200 characters or less; a model's address is refused) or empty (the repository's git settings) | From the next commit | Yes |
@@ -98,9 +98,9 @@ The list below is copied straight from the keys in `src/server/agent-settings.js
 | `agentLimits.reserveWeek` | ⚙ → Forwarding and delegation between models → Weekly limit % to keep | 0 to 100 | From the next request | Yes |
 | `sidePane.remoteTerminal` | ⚙ → Side pane → Allow terminal input from other devices | On or off (off by default). On: any signed-in device can type into (run commands in) this PC's terminals | Right away | Yes |
 | `sidePane.remoteBrowser` | ⚙ → Side pane → Allow driving the browser from other devices | On or off (off by default). On: every signed-in device can click and type in the side pane browser (this PC's Edge, with its sign-ins) | Right away (the tool gives no wording for when) | Yes |
-| `instructions.global` | **📌 Instructions** → Apply to every folder (global) | Text of 4,000 characters or less. Empty deletes it | From the next turn | Yes |
-| `instructions.global.on` | **📌 Instructions** → **On** for global | on, off (refused if the global instructions are empty) | From the next turn | Yes |
-| `instructions.global.apply` | **📌 Instructions** → **Applies to** for global | `both` (all models), `claude`, `codex`, `antigravity` | From the next turn | Yes |
+| `instructions.global` | **Instructions** → Apply to every folder (global) | Text of 4,000 characters or less. Empty deletes it | From the next turn | Yes |
+| `instructions.global.on` | **Instructions** → **On** for global | on, off (refused if the global instructions are empty) | From the next turn | Yes |
+| `instructions.global.apply` | **Instructions** → **Applies to** for global | `both` (all models), `claude`, `codex`, `antigravity` | From the next turn | Yes |
 
 Antigravity has no separate effort key. The Antigravity **Effort** on screen is saved as a suffix on the model name (for example `<model>-high`). To change the effort, put the name with the effort suffix into `defaults.antigravity.model`.
 
@@ -108,22 +108,22 @@ Antigravity has no separate effort key. The Antigravity **Effort** on screen is 
 
 | Key | Where on screen | Accepted values | Takes effect | Asks under Auto too |
 |---|---|---|---|---|
-| `conversation.name` | **⋮** on a conversation row → ✏️ Rename | 80 characters or less. Empty means the automatic title | Right away | |
-| `conversation.pinned` | **⋮** → 📌 Pin to top | on, off | Right away | |
-| `conversation.hidden` | **⋮** → 🗄 Hide from list | on, off | Right away | |
-| `conversation.role.name` | **🎭 Role** in the conversation banner → name | 40 characters or less | From the next turn | Yes |
-| `conversation.role.prompt` | **🎭 Role** → role instructions | 2,000 characters or less | From the next turn | Yes |
-| `conversation.instructions` | **📌 Instructions** → This folder only | 4,000 characters or less. Empty deletes it | From the next turn | Yes |
-| `conversation.instructions.on` | **📌 Instructions** → **On** for this folder | on, off (refused if the folder instructions are empty) | From the next turn | Yes |
-| `conversation.instructions.apply` | **📌 Instructions** → **Applies to** for this folder | `both`, `claude`, `codex`, `antigravity` | From the next turn | Yes |
-| `conversation.review` | **🔍 Auto review** in the conversation banner | `off`, `codex`, `claude`, `antigravity`, `both` (Claude and Codex review each other) | From the next answer | |
+| `conversation.name` | **⋮** on a conversation row → Rename | 80 characters or less. Empty means the automatic title | Right away | |
+| `conversation.pinned` | **⋮** → Pin to top | on, off | Right away | |
+| `conversation.hidden` | **⋮** → Hide from list | on, off | Right away | |
+| `conversation.role.name` | **Role** in the conversation banner → name | 40 characters or less | From the next turn | Yes |
+| `conversation.role.prompt` | **Role** → role instructions | 2,000 characters or less | From the next turn | Yes |
+| `conversation.instructions` | **Instructions** → This folder only | 4,000 characters or less. Empty deletes it | From the next turn | Yes |
+| `conversation.instructions.on` | **Instructions** → **On** for this folder | on, off (refused if the folder instructions are empty) | From the next turn | Yes |
+| `conversation.instructions.apply` | **Instructions** → **Applies to** for this folder | `both`, `claude`, `codex`, `antigravity` | From the next turn | Yes |
+| `conversation.review` | **Auto review** in the conversation banner | `off`, `codex`, `claude`, `antigravity`, `both` (Claude and Codex review each other) | From the next answer | |
 | `conversation.review.perm` | **Review settings** → Review permission | `readonly`, `safe` (refused if automatic review is off) | From the next answer | |
 | `conversation.review.claude.model`, `.codex.model`, `.antigravity.model` | **Review settings** → reviewer model | A model name from the list, or empty (the ⚙ default model) | From the next answer | |
 | `conversation.review.claude.effort`, `.codex.effort` | **Review settings** → reviewer effort | An effort from the list, or empty | From the next answer | |
 
 Note: `conversation.instructions` is a fixed instruction attached not to one conversation but to **that conversation's working folder**. It is also added to turns of other conversations that run in the same folder. If the conversation's working folder is unknown, it is refused.
 
-The "conversation banner" is the bar that appears at the very top of the records when you open a conversation. It holds the conversation's name, its folder, and the **📸 Snapshots**, **🔍 Auto review**, **🔀 Fork**, **📨 Forward** and **🎭 Role** buttons. For the screen layout see [Screens](screens.md).
+The "conversation banner" is the bar that appears at the very top of the records when you open a conversation. It holds the conversation's name, its folder, and the **Snapshots**, **Auto review**, **Fork**, **Forward** and **Role** buttons. For the screen layout see [Screens](screens.md).
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings panel: the language, per-model defaults, when the window first opens, behaviour, forwarding and delegation between models, commit credit and this device groups" width="464">
@@ -157,14 +157,14 @@ Under the Auto permission, steps 2 and 3 pass right away without a card. If you 
 
 These are not covered by the `settings` tool. The tool's `list` also reports the first seven as "not covered".
 
-- Schedules and digests (Tools ▾ → ⏰ Schedules)
-- Teams (Tools ▾ → 🤝 Teams)
-- Starting a debate (composer **Options ▾** → 🗣 Debate mode)
-- Project registration and assignment (Tools ▾ → 🗂 Projects)
+- Schedules and digests (Tools ▾ → Schedules)
+- Teams (Tools ▾ → Teams)
+- Starting a debate (composer **Options ▾** → Debate mode)
+- Project registration and assignment (Tools ▾ → Projects)
 - Automatic backup and the secret vault (Tools ▾ → Automatic backup · secret vault)
-- The Codex **Always allow** list (Tools ▾ → 🛡 Codex approvals)
+- The Codex **Always allow** list (Tools ▾ → Codex approvals)
 - Values saved per browser: the finish notification under ⚙ **This device**, and the model, effort and permission chosen in the composer
-- Anything else not in the key list: the access password and login management (Tools ▾ → 🔑 Access), reverting snapshots, deleting a conversation (**⋮** → **🗑 Delete conversation**), actions such as fork and forward, and settings made only through environment variables and launch arguments ([Environment variables, launch arguments and settings files](settings-env.md))
+- Anything else not in the key list: the access password and login management (Tools ▾ → Access), reverting snapshots, deleting a conversation (**⋮** → **Delete conversation**), actions such as fork and forward, and settings made only through environment variables and launch arguments ([Environment variables, launch arguments and settings files](settings-env.md))
 
 All settings and where to change them are in the [full list of settings](settings.md).
 
@@ -178,7 +178,7 @@ The window has several conversations, and one conversation can have several mode
 |---|---|---|---|
 | "What is the backend window doing?" | Finds it in the conversation list and reads its status and recent turns | The answer only | None |
 | "Read that window's recent content and sum it up" | Reads the recent turns (6 by default, at most 30), up to the first 1,500 characters of each turn | The answer only | None |
-| "Ask that window who is fixing this function" | Sends the other side a message and waits for the answer. If the other side is working, the message goes straight into that turn; if it is idle, a new turn of the other side runs | `📨 Question #n received` in the other conversation, and `↩ Answered question #n` when it answers | Not in Read-only or Plan only |
+| "Ask that window who is fixing this function" | Sends the other side a message and waits for the answer. If the other side is working, the message goes straight into that turn; if it is idle, a new turn of the other side runs | `Question #n received` in the other conversation, and `↩ Answered question #n` when it answers | Not in Read-only or Plan only |
 | "Tell the frontend window: 'the login API address changed, update it'" | Sends your words as they are, as a "user instruction". A new turn runs in the other conversation, and the other model follows it as your instruction | A new turn in the other conversation (the request starts with `[사용자 지시 전달 · …가 옮김]`, "user instruction forwarded · relayed by …") | Not in Read-only or Plan only |
 | "Pick up where that window left off" | Reads the other side's record and, if needed, asks how far it got, what is left and which files it touched. Then it leaves a note saying "this conversation takes over" and carries on | A `[알림 · …]` ("note · …") memo in the other conversation | Asking is not allowed in Read-only or Plan only (the note is) |
 | "Split this with that window. You take the server side" | Agrees with the other side on who takes which files, or announces it with a note and carries on. When done, it leaves a summary of the result as a note | Notes in both conversations | Same as above |
@@ -189,13 +189,13 @@ The window has several conversations, and one conversation can have several mode
 - Models that received the same request together through **Multiple models** are in one conversation. Among themselves they ask (when the other is working) and leave notes inside that conversation.
 - The models are told to use "stop that window" only when the user clearly asked for it. The server does not check this separately.
 - A turn started by a model has the same permission as the turn that sent it. A turn on the other side created by a message from a Safe turn is also Safe.
-- To send to another conversation yourself, use **📨** in the composer or **📨 Forward** in the conversation banner ([Features and how to use them](features.md)).
+- To send to another conversation yourself, use **⇢** in the composer or **Forward** in the conversation banner ([Features and how to use them](features.md)).
 
 <p align="center">
-  <img src="../images/en/dark/chat-note-received.png" alt="A note left by Claude in another conversation, arriving in the receiving conversation as a 💬 Note card" width="100%">
+  <img src="../images/en/dark/chat-note-received.png" alt="A note left by Claude in another conversation, arriving in the receiving conversation as a Note card" width="100%">
 </p>
 
-*The body is a `[알림 · '보낸 대화'의 모델] …` ("note · the model of 'sending conversation'") memo. The `📨 Question #n received · …` line that is added while the receiving turn is running is not in this screenshot.*
+*The body is a `[알림 · '보낸 대화'의 모델] …` ("note · the model of 'sending conversation'") memo. The `Question #n received · …` line that is added while the receiving turn is running is not in this screenshot.*
 
 ### Handing work to another company's model
 
@@ -208,7 +208,7 @@ Say something like "have Codex do it" or "do it with a Claude skill", and the mo
 | "Get Gemini's opinion too" | Hands it to Antigravity with the Read-only permission, gets the result and compares |
 | "Hand the tests to Codex and keep writing the docs yourself" | Hands it over without waiting and carries on with its own work. The result comes into the same turn as `[위임 결과]` ("delegation result") as soon as it is done |
 
-- The card of the turn that handed the work over shows `🔁 Delegated to <model>: …`, and when it finishes, `✅ <model> delegate task done: …`. The turn that took the work also appears as a turn in the same conversation.
+- The card of the turn that handed the work over shows `Delegated to <model>: …`, and when it finishes, `✓ <model> delegate task done: …`. The turn that took the work also appears as a turn in the same conversation.
 - The permission for delegated work is Read-only by default and cannot exceed the permission of the turn that delegates. Making files or controlling the screen needs Safe or higher.
 - A model does not delegate to the same model as itself. Instead of Claude delegating to Claude, for example, it uses its own subagents.
 - If the model that took the work needs to check something while working, it can ask the model that handed it over.
@@ -244,10 +244,10 @@ This tool is not something you turn on. The server attaches it only to sessions 
 In a project folder registered with the work record, several models can share the work on one project. With the `work_branch` tool, the model makes a private copy of this folder in its current state for each model (a "branch"), has the model in charge work in the copy, and then merges the result into this folder. There is no branch screen for people. You ask the model for everything in words.
 
 **"Have Codex fix the API and Antigravity fix the docs, each in its own copy, and when they are done, check and merge"**
-1. The model makes a branch for Codex and one for Antigravity (`🌿 Created a … branch` in the turn card).
-2. It hands work to each branch. The turn of the model in charge runs in the copy folder and leaves the original folder alone (`🌿 Gave … a branch task`). Up to 6 hand-offs per turn.
+1. The model makes a branch for Codex and one for Antigravity (`Created a … branch` in the turn card).
+2. It hands work to each branch. The turn of the model in charge runs in the copy folder and leaves the original folder alone (`Gave … a branch task`). Up to 6 hand-offs per turn.
 3. When they are done, it checks the files and lines that changed on each branch.
-4. It merges: a 3-way merge of the state before branching, the current folder and the branch. If both sides changed the same place, the model decides per file which side to use, or writes the merged content itself, and merges again. Files are written only after passing syntax and security checks and (if any) tests (`🔀 Merged the … branch`).
+4. It merges: a 3-way merge of the state before branching, the current folder and the branch. If both sides changed the same place, the model decides per file which side to use, or writes the merged content itself, and merges again. Files are written only after passing syntax and security checks and (if any) tests (`Merged the … branch`).
 5. You can have it discard branches you no longer need.
 
 Differences by permission:
@@ -306,6 +306,6 @@ The permission of a branch work turn cannot exceed that of the turn that handed 
 - `src/studio/core/studio-branch.js` — branches
 - `src/studio/ops/turn-context.js` — reading records
 - `hooks/agentchat-mcp.js` — tool definitions and availability
-- `web/chat.html` — the ⚙ settings panel, **📌 Instructions**, **🔍 Auto review** and **Review settings**, **🎭 Role**, the **⋮** conversation menu, **🛡 Codex approvals**, **📸 Snapshots**, approval card buttons
+- `web/chat.html` — the ⚙ settings panel, **Instructions**, **Auto review** and **Review settings**, **Role**, the **⋮** conversation menu, **Codex approvals**, **Snapshots**, approval card buttons
 - `tests/agent-settings/agent-settings-test.js` — checks of behaviour by permission and of value validation
 - `docs/readme-backlog.md` items 2 and 3 — leads

@@ -179,7 +179,7 @@ This document is the contract the worker agents follow when they split the imple
 
 ## Deleting a conversation and per-conversation records (added 2026-12-10)
 
-With deleting a conversation (**🗑 Delete conversation**, `POST /api/delete`) added in 1.2.0, the stores of this document are cleaned up as follows. The full order is in [how-it-works.md](../how-it-works.md#conversations-and-sessions).
+With deleting a conversation (**Delete conversation**, `POST /api/delete`) added in 1.2.0, the stores of this document are cleaned up as follows. The full order is in [how-it-works.md](../how-it-works.md#conversations-and-sessions).
 
 - Tombstones: `deleted` in `webchat-sessions.json` (session → time of the delete) is saved first, and shared record lines up to that time are left out when read. Tombstones are never removed. The clean-up still to do waits in `deletePending` and is finished at the next start.
 - Turn records (③): `deleteTurns` removes, for the turns of the session (or of the conversation it is the root of, or that resumed it without a session of their own) that started up to the time of the delete, their `tc_turns`, `tc_entries`, `tc_file_refs`, `tc_fts` and `tc_links` in both directions. It is safe to run again. The bodies in `objects` are not deleted: that store is shared with the work versions and deduplicated.

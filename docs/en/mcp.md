@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/mcp.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 This program has three MCP servers. `agentchat-mcp.js` gives the models conversation tools, and `approval-mcp.js` turns Claude's approval requests into cards on screen. `claude-mcp.js` is used when another program outside the window, such as Codex, calls Claude Code. This document explains what the three servers are and how the window attaches them to each CLI on every turn. It also covers what happens in window turns to the MCP servers you registered in each CLI yourself.
 
@@ -87,7 +87,7 @@ The agentchat server is attached with Codex config overrides (`-c`). Both ways o
 - `default_tools_approval_mode="approve"`: makes Codex not ask for approval for these tools. What may be sent or stopped is decided by the chat window server from the turn's permission.
 - `tool_timeout_sec=1560`: set generously because a delegation can wait up to 1,500 seconds.
 - **app-server mode (default):** each turn starts one `codex app-server <-c arguments above>` process. In this mode Codex can ask the window, so command, patch, extra permission and MCP server confirmation requests (such as computer use's "allow app use") become approval cards. The process environment also gets `MCP_TOOL_TIMEOUT=1800000`. For details see [Permissions and approval cards](permissions.md).
-- **exec mode (the old way):** used when you set **Tools ▾** → **🛡 Codex approvals** → **When Codex asks for approval** to **Decline without asking (old way)** (this is not in ⚙ Settings). It has the form `codex exec --json --skip-git-repo-check --sandbox <workspace-write|read-only> <-c arguments above> -C <working folder> -`, and a continuing turn is `resume <session> -`. This mode cannot ask, so Codex refuses such requests by itself, and messages from other models cannot be put into a running turn.
+- **exec mode (the old way):** used when you set **Tools ▾** → **Codex approvals** → **When Codex asks for approval** to **Decline without asking (old way)** (this is not in ⚙ Settings). It has the form `codex exec --json --skip-git-repo-check --sandbox <workspace-write|read-only> <-c arguments above> -C <working folder> -`, and a continuing turn is `resume <session> -`. This mode cannot ask, so Codex refuses such requests by itself, and messages from other models cannot be put into a running turn.
 
 ### Antigravity
 

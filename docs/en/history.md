@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/history.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-11 · v1.5.1
 
 This document sums up what problem ACC Studio started from and what it changed along the way, and why. The repository owner (`@timmy518`) defined the problems and set the direction and priorities, and three agents — Claude Code, Codex and Gemini (Antigravity) — shared the implementation and review. The owner tried the results out and tested them again, and made decisions such as the unit of a record, the operating structure, what to make public and the license.
 
@@ -50,7 +50,7 @@ This document sums up what problem ACC Studio started from and what it changed a
 
 - The cause of the weekly limit getting stuck on an old value was found, and a path was made that reads usage without calling a model.
 - To a proposal to cut token use, the owner set the condition "leave the features as they are." Four optimizations went in, and then an independent review showed that the savings were overstated and that some behaviour had changed. Only the two safe ones were kept and the rest were rolled back.
-- The 30-minute limit per turn was removed, and **⚡ Interrupt and run now** and running queued requests first were added.
+- The 30-minute limit per turn was removed, and **Interrupt and run now** and running queued requests first were added.
 
 ### 5. Work version control trial (12-06)
 

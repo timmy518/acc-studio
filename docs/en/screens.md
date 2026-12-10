@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/screens.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
 This document shows, with screenshots, where everything is on each screen. Detailed usage is in the documents linked from each area.
@@ -61,14 +61,14 @@ Address `/`. The main screen, where you send requests to Claude, Codex and Antig
 </p>
 
 - **Record search** and **Filter**: search the records on screen by text, choose which models and user input are shown, or narrow down by folder or computer.
-- **Subscription limits**: the usage of each model's 5-hour window and weekly window. Click to open the 📊 Usage panel.
+- **Subscription limits**: the usage of each model's 5-hour window and weekly window. Click to open the Usage panel.
 - **Tools ▾**: a menu with links to the other screens and items that open various panels.
 - **⚙ Settings**: opens the settings panel.
 - **Conversation list**: **＋ New conversation**, **Find a conversation**, and the conversations grouped by pinned and by date.
-- **The selected conversation's bar**: appears above the conversation area when you select a conversation. It holds the name, 🔍 Auto review, **Conversation ▾** and **Show all**.
+- **The selected conversation's bar**: appears above the conversation area when you select a conversation. It holds the name, Auto review, **Conversation ▾** and **Show all**.
 - **Conversation area**: request cards and answer cards pile up in time order.
-- **Composer**: the receiving model tabs with permission and **Options ▾** (first line), model, effort and ⚡ Ultracode (second line), the target conversation, the input box with the buttons below it (context usage among them), and the folder row.
-- **Drawer panel**: opens on the right, one at a time (the screenshot shows 📊 Usage). The [side pane](side-pane.md), which opens files, terminals and browser pages as tabs, opens in the same place.
+- **Composer**: the receiving model tabs with permission and **Options ▾** (first line), model, effort and ↯ Ultracode (second line), the target conversation, the input box with the buttons below it (context usage among them), and the folder row.
+- **Drawer panel**: opens on the right, one at a time (the screenshot shows Usage). The [side pane](side-pane.md), which opens files, terminals and browser pages as tabs, opens in the same place.
 
 When no conversation is selected, the window is in the **All (every model)** state. The records of all conversations are shown mixed together, and the folder and computer choices in **Filter** are used only in this state.
 
@@ -85,12 +85,12 @@ What is in **Tools ▾**:
 - **Work history · changes per turn** → the [work record](#work-record) screen
 - **Multi-device cluster · NAS · projects** → the [multi-device cluster](#multi-device-cluster) screen
 - **Automatic backup · secret vault** → the [automatic backup](#automatic-backup) screen
-- 📄 Side pane → the [side pane](side-pane.md) (view files · files this conversation worked on)
-- 📊 Usage, ⏰ Schedules, 🤝 Teams, 🗂 Projects, 🛡 Codex approvals, 🔑 Access → [drawer panels](#drawer-panels)
+- Side pane → the [side pane](side-pane.md) (view files · files this conversation worked on)
+- Usage, Schedules, Teams, Projects, Codex approvals, Access → [drawer panels](#drawer-panels)
 - **⎋ Sign out**: shown only in windows opened on another device (not in a window opened on this PC). It signs out only that device and goes to the login screen.
 - Bottom line: the connection status with the server (number of records, time of the last update).
 
-🔑 Access appears in the menu only in a window opened on this PC, and only when the server was started with `--lan` or in proxy mode, or uses the hashed password method.
+Access appears in the menu only in a window opened on this PC, and only when the server was started with `--lan` or in proxy mode, or uses the hashed password method.
 
 <p align="center">
   <img src="../images/en/dark/chat-menu-filter.png" alt="The Filter menu" width="554">
@@ -115,7 +115,7 @@ When a new version of the page is available, **⟳ New version · reload** appea
 - **＋ New conversation** at the top opens a new conversation instead of continuing this folder's previous session.
 - **Find a conversation** searches by title, folder and session id (Ctrl+K).
 - Conversations are grouped into **Pinned**, **Today**, **Yesterday**, **Last 7 days**, **Last 30 days** and **Older**.
-- Each row shows the model tags (Claude, Codex, Antigravity), the name, the 🎭 role, the first request, the 📁 folder, the last time, the number of records, **Cross-conversation** (two or more models) and **Made in this window**.
+- Each row shows the model tags (Claude, Codex, Antigravity), the name, the role, the first request, the ⌂ folder, the last time, the number of records, **Cross-conversation** (two or more models) and **Made in this window**.
 - A conversation that is producing an answer has a moving dot before its name. Answers you have not seen yet are counted with a number, and **Mark all read** clears them.
 
 <p align="center">
@@ -125,10 +125,10 @@ When a new version of the page is available, **⟳ New version · reload** appea
 When you turn on **Hidden conversations**, the conversations you hid from the list appear again, marked **(hidden)**.
 
 <p align="center">
-  <img src="../images/en/dark/chat-conv-menu.png" alt="The ⋮ menu of a conversation row" width="374">
+  <img src="../images/en/dark/chat-conv-menu.png" alt="The ⋮ menu of a conversation row" width="393">
 </p>
 
-When you hover over a row, ✏️ (rename), 📌 (pin), 🗄 (hide) and ⋮ appear at its bottom right. On the selected conversation's row these buttons are always visible. ⋮ holds **📋 Work history of this conversation**, **🔀 Changes per turn (diff)**, rename, pin and hide, and at the very end, below a line, a red **🗑 Delete conversation** (it opens a [confirmation dialog](#confirmation-and-text-input-dialogs); what goes and what stays is in [features.md](features.md#311-deleting-a-conversation)).
+When you hover over a row, ✎ (rename), ⤒ (pin), ⊖ (hide) and ⋮ appear at its bottom right. On the selected conversation's row these buttons are always visible. ⋮ holds **Work history of this conversation**, **Changes per turn (diff)**, rename, pin and hide, and at the very end, below a line, a red **Delete conversation** (it opens a [confirmation dialog](#confirmation-and-text-input-dialogs); what goes and what stays is in [features.md](features.md#311-deleting-a-conversation)).
 
 <p align="center">
   <img src="../images/en/dark/chat-child-sessions.png" alt="Helper sessions: &quot;3 helper sessions&quot; unfolded under a conversation row" width="299">
@@ -150,14 +150,14 @@ The work log panel: **(name) · Work log** and **Close** at the top, **Helper se
 
 When you select a conversation, this bar sits at the very top of the conversation area (right below the top bar, above the records) and stays in place while you scroll the records. Other documents call this bar the banner above the conversation, the header strip or the header row. It shows the model tags and the name, the folder, the number of sessions and the first request, and how the model now receiving requests continues this conversation (for example, for a different model: "… **reads this conversation and answers in it (cross-conversation)**").
 
-- **🔍 Auto review**: has another model review each answer when it finishes (Off · Codex reviews · Claude reviews · Antigravity reviews · Claude and Codex review each other).
+- **Auto review**: has another model review each answer when it finishes (Off · Codex reviews · Claude reviews · Antigravity reviews · Claude and Codex review each other).
 - **✕ Show all**: clears the selection and shows the records of all conversations.
 
 <p align="center">
   <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾" width="100%">
 </p>
 
-What is in **Conversation ▾**: rename, 📋 work history, pin, hide, export (.md), summarize, 📸 Snapshots, review settings, 🔀 Fork, 📨 Forward, 🎭 Role, 🗂 Projects, and under **Open elsewhere**: **Claude in terminal**, **Codex in terminal**, **Antigravity in terminal**, **Hand over to Claude app** (or **Open in Claude app**) and **Open in Codex app**, and at the bottom, below a line, a red **🗑 Delete conversation**. Only the items for the models in the conversation are shown. At phone width the 🔍 Auto review choice also moves into this menu. The menu opens to at most 72% of the screen height (560 px at most) and scrolls inside when it is longer. In the two-model conversation above you have to scroll down to see **🗑 Delete conversation** (the picture was taken with this limit lifted to show every item).
+What is in **Conversation ▾**: rename, work history, pin, hide, export (.md), summarize, Snapshots, review settings, Fork, Forward, Role, Projects, and under **Open elsewhere**: **Claude in terminal**, **Codex in terminal**, **Antigravity in terminal**, **Hand over to Claude app** (or **Open in Claude app**) and **Open in Codex app**, and at the bottom, below a line, a red **Delete conversation**. Only the items for the models in the conversation are shown. At phone width the Auto review choice also moves into this menu. The menu opens to at most 72% of the screen height (560 px at most) and scrolls inside when it is longer. In the two-model conversation above you have to scroll down to see **Delete conversation** (the picture was taken with this limit lifted to show every item).
 What each item does is described in [features.md](features.md).
 
 ### Composer
@@ -169,11 +169,11 @@ What each item does is described in [features.md](features.md).
 At 641 px and wider, the part above the input box is always two lines, whatever model is picked. Switching models therefore never changes the composer's height, and the conversation above does not jump.
 
 - **First line · receiving model tabs**: **Claude**, **GPT (Codex)**, **Antigravity**, **Multiple models**. The picked tab has dark text on that model's colour (Claude orange, Codex teal, Antigravity violet); **Multiple models** uses the accent colour. The **Antigravity** tab does not hide even when the agy CLI is not installed (in that case it is left out only of the **Multiple models** choice, of **Ask … to review** in the answer's ⋯ menu, and of the per-model defaults in ⚙ Settings).
-- **Right of the first line · permission and Options ▾**: the permissions are **Safe · asks first**, **Auto · reviews risky steps**, **Bypass · never asks**, **Read-only** and **Plan only**. With Bypass chosen the box turns red. What each changes is in [permissions.md](permissions.md). **Options ▾** holds 📸 Snapshots and 🗣 Debate mode (screenshot below).
-- **Second line · the model row**: the model and effort pickers. Left at **Default**, the per-model defaults in ⚙ Settings are used. There are no **Model** or **Effort** labels beside them (hover to see the current choice, such as **Model · Opus …**). With Claude picked, a **⚡ Ultracode** button sits right after the effort picker. Each press turns it on or off; when on it is filled with Claude's colour. A Claude request sent with it on allows the multi-agent workflow and uses a lot of the limit. When the row is short of room the button keeps only ⚡. Under **Multiple models** the row becomes one button per model (below).
+- **Right of the first line · permission and Options ▾**: the permissions are **Safe · asks first**, **Auto · reviews risky steps**, **Bypass · never asks**, **Read-only** and **Plan only**. With Bypass chosen the box turns red. What each changes is in [permissions.md](permissions.md). **Options ▾** holds Snapshots and Debate mode (screenshot below).
+- **Second line · the model row**: the model and effort pickers. Left at **Default**, the per-model defaults in ⚙ Settings are used. There are no **Model** or **Effort** labels beside them (hover to see the current choice, such as **Model · Opus …**). With Claude picked, a **↯ Ultracode** button sits right after the effort picker. Each press turns it on or off; when on it is filled with Claude's colour. A Claude request sent with it on allows the multi-agent workflow and uses a lot of the limit. When the row is short of room the button keeps only ↯. Under **Multiple models** the row becomes one button per model (below).
 - **Target conversation**: tells you which conversation this request goes into.
-- **Buttons below the input box**: 📎 attach (pasting and drag-and-drop also work), 📨 to another conversation, 🎤 voice input (only in browsers that support it), **Permission · folder ▾** (phone width only; expands the folded rows), the context usage button (below), **Send**. While work is running, **Stop all** appears.
-- **Folder row**: 📁 working folder (absolute path), **Continue** (send as a continuation of this folder's previous session), the session to continue, **New conversation**, **📌 Instructions** (**📌 Instructions on** while fixed instructions are being added).
+- **Buttons below the input box**: ＋ attach (pasting and drag-and-drop also work), ⇢ to another conversation, ◉ voice input (only in browsers that support it), **Permission · folder ▾** (phone width only; expands the folded rows), the context usage button (below), **Send**. While work is running, **Stop all** appears.
+- **Folder row**: ⌂ working folder (absolute path), **Continue** (send as a continuation of this folder's previous session), the session to continue, **New conversation**, **Instructions** (**Instructions on** while fixed instructions are being added).
 
 <p align="center">
   <img src="../images/en/dark/chat-mode-list.png" alt="The four choices of the Permission box" width="100%">
@@ -185,19 +185,19 @@ The four choices of **Permission**. An expanded select list does not show up in 
   <img src="../images/en/dark/chat-composer-attach.png" alt="Attached files" width="100%">
 </p>
 
-When you choose a file with 📎, paste it, or drag and drop it, an attachment chip (image preview, name, size, ×) appears at the top of the composer. When you send, a list of the attached files is added to the end of the request and the model reads those files. Up to 10 files at a time, up to 25 MB per file.
+When you choose a file with ＋, paste it, or drag and drop it, an attachment chip (image preview, name, size, ×) appears at the top of the composer. When you send, a list of the attached files is added to the end of the request and the model reads those files. Up to 10 files at a time, up to 25 MB per file.
 
 <p align="center">
   <img src="../images/en/dark/chat-composer-options.png" alt="Options ▾" width="100%">
 </p>
 
-**Options ▾** holds **📸 Snapshots** (this folder's pre-turn states and revert) and **🗣 Debate mode** (two models take turns on the topic you typed).
+**Options ▾** holds **Snapshots** (this folder's pre-turn states and revert) and **Debate mode** (two models take turns on the topic you typed).
 
 <p align="center">
-  <img src="../images/en/dark/chat-composer-multi.png" alt="The composer with Multiple models chosen: the model tabs on the first line, one button per model and ⚡ Ultracode on the second" width="100%">
+  <img src="../images/en/dark/chat-composer-multi.png" alt="The composer with Multiple models chosen: the model tabs on the first line, one button per model and ↯ Ultracode on the second" width="100%">
 </p>
 
-Press **Multiple models** and the model tabs on the first line become toggles. A tab that is in gets a ✓ and its model's colour, and each press puts the model in or takes it out. At least two are needed, so taking one out of two turns **Multiple models** off and only the remaining model receives. The second line shows one **■ model name · effort ▾** button for each model that is in. The ■ is the model's colour, and the buttons are in the same order as the tabs above. A long model name is cut short; hover to see the company, model and effort in full. With Claude in, **⚡ Ultracode** follows Claude's button. The same request goes into one conversation and each model answers.
+Press **Multiple models** and the model tabs on the first line become toggles. A tab that is in gets a ✓ and its model's colour, and each press puts the model in or takes it out. At least two are needed, so taking one out of two turns **Multiple models** off and only the remaining model receives. The second line shows one **■ model name · effort ▾** button for each model that is in. The ■ is the model's colour, and the buttons are in the same order as the tabs above. A long model name is cut short; hover to see the company, model and effort in full. With Claude in, **↯ Ultracode** follows Claude's button. The same request goes into one conversation and each model answers.
 
 <p align="center">
   <img src="../images/en/dark/chat-composer-multi-menu.png" alt="The menu of Claude's button under Multiple models: the Model and Effort pickers" width="100%">
@@ -219,19 +219,19 @@ Click the button to open its menu. The head says **Context usage** and **tick = 
   <img src="../images/en/dark/chat-debate.png" alt="Debate mode" width="100%">
 </p>
 
-When you turn on 🗣 Debate mode, a debate row appears above the composer. Choose **Speaks first**, **Opponent**, the number of **Back-and-forth** rounds, **Mode** (Rebut and verify / Cooperate and complement) and **Tool** (Talk only / Read allowed / Work allowed), then press **Start debate** with the text in the input box as the topic. The total number of turns and the conversation it will continue are shown in the row.
+When you turn on Debate mode, a debate row appears above the composer. Choose **Speaks first**, **Opponent**, the number of **Back-and-forth** rounds, **Mode** (Rebut and verify / Cooperate and complement) and **Tool** (Talk only / Read allowed / Work allowed), then press **Start debate** with the text in the input box as the topic. The total number of turns and the conversation it will continue are shown in the row.
 
 <p align="center">
   <img src="../images/en/dark/chat-new.png" alt="New conversation" width="100%">
 </p>
 
-When you press **＋ New conversation**, a new-conversation guide appears in the conversation area. The folder row shows the project the new conversation will belong to (🗂 …), and you can click it to change it. If a conversation of another project is using the same folder, a warning and **Create a new folder** appear below it. For projects, see [projects.md](projects.md).
+When you press **＋ New conversation**, a new-conversation guide appears in the conversation area. The folder row shows the project the new conversation will belong to (…), and you can click it to change it. If a conversation of another project is using the same folder, a warning and **Create a new folder** appear below it. For projects, see [projects.md](projects.md).
 
 <p align="center">
   <img src="../images/en/dark/chat-new-project.png" alt="The folder warning after choosing another project for a new conversation" width="100%">
 </p>
 
-Clicking **🗂 … ▾** opens the **Project of the new conversation** menu (by folder, list of projects). The screenshot shows the folder warning after another project was chosen.
+Clicking **… ▾** opens the **Project of the new conversation** menu (by folder, list of projects). The screenshot shows the folder warning after another project was chosen.
 
 ### Cards in the conversation area
 
@@ -241,7 +241,7 @@ Clicking **🗂 … ▾** opens the **Project of the new conversation** menu (by
   <img src="../images/en/dark/chat-card-user.png" alt="Request card" width="701">
 </p>
 
-The card on the right. At its top are the sender → receiving model and the time. Besides **User**, the sender can be **🔁 Handed over by another model**, **🤖 Model in another conversation**, **🔍 Auto review** or **🗣 Debate**. A request sent with Ultracode on is marked **⚡ Ultracode**. ⧉ copies the content, and ⋯ is this turn's menu.
+The card on the right. At its top are the sender → receiving model and the time. Besides **User**, the sender can be **Handed over by another model**, **Model in another conversation**, **Auto review** or **Debate**. A request sent with Ultracode on is marked **Ultracode**. ⧉ copies the content, and ⋯ is this turn's menu.
 
 **Answer card and the ⋯ menu**
 
@@ -249,7 +249,7 @@ The card on the right. At its top are the sender → receiving model and the tim
   <img src="../images/en/dark/chat-card-answer-menu.png" alt="Answer card and the ⋯ menu" width="100%">
 </p>
 
-The ⋯ menu of an answer card holds **Ask (another model) to review**, **Copy session ID** (copies only a reference to the session, in the form `Claude session <ID>`), **In terminal**, **Changed files**, **⏪ Revert**, **🔀 Fork here**, **📨 To another conversation**, **🔁 Reuse the same request** and **📋 Work history** (a request card has **✏️ Put back in the input box**). In the all view with no conversation selected, **Select this conversation** also appears. Long answers are folded, and **Show all** expands them.
+The ⋯ menu of an answer card holds **Ask (another model) to review**, **Copy session ID** (copies only a reference to the session, in the form `Claude session <ID>`), **In terminal**, **Changed files**, **Revert**, **Fork here**, **To another conversation**, **Reuse the same request** and **Work history** (a request card has **Put back in the input box**). In the all view with no conversation selected, **Select this conversation** also appears. Long answers are folded, and **Show all** expands them.
 
 **Steps**
 
@@ -257,7 +257,7 @@ The ⋯ menu of an answer card holds **Ask (another model) to review**, **Copy s
   <img src="../images/en/dark/chat-steps-closed.png" alt="Steps folded" width="100%">
 </p>
 
-The answer card of a turn sent from this window has a **▶ Steps · …** row at the top, with the number of steps and the time taken. The **📝 Changed files** row at the bottom lists the files changed in that turn and a **Work history ↗** link.
+The answer card of a turn sent from this window has a **▶ Steps · …** row at the top, with the number of steps and the time taken. The **Changed files** row at the bottom lists the files changed in that turn and a **Work history ↗** link.
 
 While a turn runs with its steps unfolded, the step list follows new steps down to the bottom. While you scroll the step list or the conversation up to read earlier parts, new steps and text do not pull you down. Scroll back to the bottom, or press **N new ↓** (when new records arrived) or **↓ To bottom** (when you are far up) at the lower right of the conversation area, and it follows again. Only your own scrolling changes whether it follows.
 
@@ -268,10 +268,10 @@ While a turn runs with its steps unfolded, the step list follows new steps down 
 Click it and the steps unfold one line each. The symbol in front is the kind: ✻ thinking, ❝ interim message, ❯ command, ▤ read, ⌕ search, ✎ edit, ◎ web, ⇄ link (subagent, window tool), ⚙ other tool, ✕ failure, ■ stopped. Click a line to see its full content. A command row of a Codex turn ends with a ▤ button (when the server has that command's output); press it and the command's live output opens in the side pane as a read-only **Output: …** tab ([side pane](side-pane.md#the-output-of-commands-codex-runs)). The header row adds counts by kind (2 commands · 1 read · …) and the number of failures. The full input passed to a tool and the full output it returned are in **Steps** in the [work record](#what-you-see-inside-a-turn-card).
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane, opened from 📝 Changed files" width="464">
+  <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane, opened from Changed files" width="464">
 </p>
 
-Click a file name in **📝 Changed files** and a tab for that file opens in the [side pane](side-pane.md) on the right, showing the turn's change (removed lines red, added lines green). The tab's **Raw** shows the file as it is now, and **Open large in the work record ↗** opens the work record screen. File links in an answer open in the side pane too.
+Click a file name in **Changed files** and a tab for that file opens in the [side pane](side-pane.md) on the right, showing the turn's change (removed lines red, added lines green). The tab's **Raw** shows the file as it is now, and **Open large in the work record ↗** opens the work record screen. File links in an answer open in the side pane too.
 
 **Running card**
 
@@ -279,14 +279,14 @@ Click a file name in **📝 Changed files** and a tab for that file opens in the
   <img src="../images/en/dark/chat-card-running.png" alt="Running card" width="100%">
 </p>
 
-While an answer is being produced, the card header shows **(model) · Ns in progress**, with marks such as the folder, the model, 📌 instructions and 🎭 role, and a **Stop** button. Expand the **Working · …** row to see the steps so far; what the model is doing now appears at the end of the row. A turn waiting for its turn shows **Waiting**, **#N in queue** and **⚡ Run now**.
+While an answer is being produced, the card header shows **(model) · Ns in progress**, with marks such as the folder, the model, instructions and role, and a **Stop** button. Expand the **Working · …** row to see the steps so far; what the model is doing now appears at the end of the row. A turn waiting for its turn shows **Waiting**, **#N in queue** and **Run now**.
 
 **Finished turns: done, stopped, failed**
 
 A turn ends in one of three ways. A finished card does not stay at the bottom; it sits right under its own request card, in time order.
 
 - **Done**: when the answer reaches the shared record, the running card turns into a record card (answer card). If no record has come 8 seconds after the end, the running card's header gets **· record pending** until the record arrives and the record card takes its place. **record pending** appears only on a turn that succeeded.
-- **■ Stopped** (grey): a turn stopped with **Stop** or **Stop all**, a turn cut off to make way for a new request (**⚡ Run now**, Ctrl+Enter), or a turn cancelled in the queue. The card's left line is dim grey, its header says **■ Stopped**, and a reason line (for example **Stopped by the user**, **Stopped: replaced by a new request**, **Cancelled while queued**) sits at the bottom. The reason line is a fixed phrase in the current window language. The answer text and steps that came before the stop stay.
+- **■ Stopped** (grey): a turn stopped with **Stop** or **Stop all**, a turn cut off to make way for a new request (**Run now**, Ctrl+Enter), or a turn cancelled in the queue. The card's left line is dim grey, its header says **■ Stopped**, and a reason line (for example **Stopped by the user**, **Stopped: replaced by a new request**, **Cancelled while queued**) sits at the bottom. The reason line is a fixed phrase in the current window language. The answer text and steps that came before the stop stay.
 - **✕ Failed** (red): a turn that ended with an error or a timeout. The left line is red, the header says **✕ Failed**, and a **⚠ error message** sits at the bottom. The error message is the text the CLI or the server left, as it is. Steps that failed are marked ✕.
 
 A turn that moved to a new session, or the first turn of a new conversation, that stopped or failed without an answer still shows its request and card in place after a reload or a server restart. Such a new conversation is listed under its request text as its title.
@@ -299,7 +299,7 @@ A turn that moved to a new session, or the first turn of a new conversation, tha
   <img src="../images/en/dark/chat-card-failed.png" alt="A failed card: ✕ Failed, the ⚠ error message, the failed command in the unfolded steps" width="100%">
 </p>
 
-The server keeps stopped and failed turns in its turn record, so after a reload, or in a window on another device, they are drawn again in the same place with the same mark. When the turn's request is not in the shared record yet (the CLIs write a stopped request only when their next turn finishes), the card draws the request card with it. This is the same with a conversation selected and in **Show all**; in **Show all** a finished card carries `📁 project` like the other cards. **🔁 Reuse the same request** in the card's header puts that request in the input box so you can change it and send it again, and ⧉ and ⋯ work as on other cards.
+The server keeps stopped and failed turns in its turn record, so after a reload, or in a window on another device, they are drawn again in the same place with the same mark. When the turn's request is not in the shared record yet (the CLIs write a stopped request only when their next turn finishes), the card draws the request card with it. This is the same with a conversation selected and in **Show all**; in **Show all** a finished card carries `⌂ project` like the other cards. **Reuse the same request** in the card's header puts that request in the input box so you can change it and send it again, and ⧉ and ⋯ work as on other cards.
 
 When a turn ends, the browser notification's title also says **Claude Done**, **Claude Stopped** or **Claude Failed** ([features.md](features.md#132-browser-notifications)).
 
@@ -309,13 +309,13 @@ When a turn ends, the browser notification's title also says **Claude Done**, **
   <img src="../images/en/dark/chat-notes.png" alt="Note group" width="100%">
 </p>
 
-Notes left during work by another model using the same conversation appear as **💬 Note** cards, and consecutive ones fold into one **💬 N notes** row. Click it to expand. Notes are left with an internal tool the models use (leave_note). See [agent-tools.md](agent-tools.md).
+Notes left during work by another model using the same conversation appear as **Note** cards, and consecutive ones fold into one **N notes** row. Click it to expand. Notes are left with an internal tool the models use (leave_note). See [agent-tools.md](agent-tools.md).
 
 <p align="center">
   <img src="../images/en/dark/chat-note-received.png" alt="A note from another conversation" width="100%">
 </p>
 
-A note left by the model of another conversation also arrives in the receiving conversation as a **💬 Note** card. The body starts with `[알림 · '보낸 대화'의 모델]` ("note · the model of 'sending conversation'").
+A note left by the model of another conversation also arrives in the receiving conversation as a **Note** card. The body starts with `[알림 · '보낸 대화'의 모델]` ("note · the model of 'sending conversation'").
 
 **Answers from several models**
 
@@ -331,7 +331,7 @@ When you send one request to several models, there is one request card (**User �
   <img src="../images/en/dark/chat-delegation.png" alt="Delegation request and result" width="100%">
 </p>
 
-When a model hands work to another model in the same conversation, a **🔁 Handed over by another model → (model)** request card is created and the answer of the model that took the work is attached below it. The model that handed it over receives that result and continues its own answer. The full delegation instruction is shown as is in the request card. Details are in [agent-tools.md](agent-tools.md).
+When a model hands work to another model in the same conversation, a **Handed over by another model → (model)** request card is created and the answer of the model that took the work is attached below it. The model that handed it over receives that result and continues its own answer. The full delegation instruction is shown as is in the request card. Details are in [agent-tools.md](agent-tools.md).
 
 **Automatic review**
 
@@ -339,7 +339,7 @@ When a model hands work to another model in the same conversation, a **🔁 Hand
   <img src="../images/en/dark/chat-review.png" alt="Automatic review turn" width="100%">
 </p>
 
-In a conversation with 🔍 Auto review on, a **🔍 Auto review → (reviewer)** request and the review answer are attached each time an answer finishes. The review prompt and the reviewer are set in the [review settings panel](#drawer-panels).
+In a conversation with Auto review on, a **Auto review → (reviewer)** request and the review answer are attached each time an answer finishes. The review prompt and the reviewer are set in the [review settings panel](#drawer-panels).
 
 ### Approval cards
 
@@ -371,7 +371,7 @@ The **Change setting** card: appears when a model tries to change a window setti
 
 The **Merge branch** card: appears when a model tries to merge what it changed on a work branch into the project folder. It shows which branch is merged into which folder, the files that change, and whether test, security or configuration files are included.
 
-When Codex asks through the app server, a card appears with its own answers for each question (file changes, running outside the sandbox, extra permissions and so on). **Always allow** appears only in windows opened on this PC. An answered card shows the result (✅/⛔) for a few seconds and then disappears.
+When Codex asks through the app server, a card appears with its own answers for each question (file changes, running outside the sandbox, extra permissions and so on). **Always allow** appears only in windows opened on this PC. An answered card shows the result (✓/✕) for a few seconds and then disappears.
 
 ### Drawer panels
 
@@ -379,32 +379,32 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 
 | Panel | Opened from | What it does | Details |
 |---|---|---|---|
-| 📄 Side pane | **Tools ▾**, a file link in an answer, a file name under **📝 Changed files**, ▤ in the steps, a model's terminal or browser tool | Shows, as tabs, a file's text, preview or picture and the turn's change, terminals, the output of Codex's commands, and browser pages | [side-pane.md](side-pane.md) |
+| Side pane | **Tools ▾**, a file link in an answer, a file name under **Changed files**, ▤ in the steps, a model's terminal or browser tool | Shows, as tabs, a file's text, preview or picture and the turn's change, terminals, the output of Codex's commands, and browser pages | [side-pane.md](side-pane.md) |
 | ⚙ Settings | ⚙ in the top bar | Language, per-model defaults, choices when the window first opens, behaviour, limits on forwarding and delegation between models, commit credit, side pane, this device | [settings.md](settings.md) |
-| 📊 Usage | **Tools ▾**, the limits display | Subscription limits, turns and tokens, API-equivalent cost, turns per day, totals per model | [features.md](features.md) |
-| ⏰ Schedules | **Tools ▾** | Running instructions at set times, daily digest | [features.md](features.md) |
-| 🤝 Teams | **Tools ▾** | Splits one task among a group of conversations that have roles | [features.md](features.md) |
-| 🗂 Projects | **Tools ▾**, **Conversation ▾** | Folder groups, project per conversation, memory folder clashes | [projects.md](projects.md) |
-| 🛡 Codex approvals | **Tools ▾** | Whether to get Codex approvals as cards, always-allowed items | [permissions.md](permissions.md) |
-| 🔑 Access | **Tools ▾** | Password for other devices, login management | [security.md](security.md) |
-| 📌 Fixed instructions | **📌 Instructions** in the folder row | Global and per-folder instructions put before every request | [features.md](features.md) |
-| 📸 Snapshots | **Options ▾**, **Conversation ▾** | List of pre-turn states and revert | [features.md](features.md) |
+| Usage | **Tools ▾**, the limits display | Subscription limits, turns and tokens, API-equivalent cost, turns per day, totals per model | [features.md](features.md) |
+| Schedules | **Tools ▾** | Running instructions at set times, daily digest | [features.md](features.md) |
+| Teams | **Tools ▾** | Splits one task among a group of conversations that have roles | [features.md](features.md) |
+| Projects | **Tools ▾**, **Conversation ▾** | Folder groups, project per conversation, memory folder clashes | [projects.md](projects.md) |
+| Codex approvals | **Tools ▾** | Whether to get Codex approvals as cards, always-allowed items | [permissions.md](permissions.md) |
+| Access | **Tools ▾** | Password for other devices, login management | [security.md](security.md) |
+| Fixed instructions | **Instructions** in the folder row | Global and per-folder instructions put before every request | [features.md](features.md) |
+| Snapshots | **Options ▾**, **Conversation ▾** | List of pre-turn states and revert | [features.md](features.md) |
 | Auto review settings | **Conversation ▾** → **Review settings** | Review permission, models and prompt | [features.md](features.md) |
-| 📨 Forward to another conversation | 📨 button, the answer's ⋯ menu, **Conversation ▾** → **📨 Forward** | Sends content and an instruction to another conversation as a new turn | [features.md](features.md) |
-| 🎭 Role | **Conversation ▾** → **🎭 Role** | The conversation's role name and role instructions | [features.md](features.md) |
+| Forward to another conversation | ⇢ button, the answer's ⋯ menu, **Conversation ▾** → **Forward** | Sends content and an instruction to another conversation as a new turn | [features.md](features.md) |
+| Role | **Conversation ▾** → **Role** | The conversation's role name and role instructions | [features.md](features.md) |
 | Helper session work log | A helper session's name below a conversation row | The work steps of a Codex helper session, read again every 5 seconds | [features.md](features.md#31-conversation-list) |
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings" width="464">
 </p>
 
-⚙ Settings: **🌐 Language** (Auto, 한국어, English), **Per-model defaults** (model and effort for Claude, Codex and Antigravity), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (**Title new untitled conversations**, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, 5-hour and weekly limit % to keep), **Commit credit** (author, credit the model as co-author, commit owner), **Side pane** (**Allow terminal input from other devices**, **Allow driving the browser from other devices**; shown only when this PC has the feature), **This device** (**Notify with a sound and a notification when a turn finishes**). Changes are saved immediately. Only **This device** is saved in this browser; everything else is saved on the server.
+⚙ Settings: **Language** (Auto, 한국어, English), **Per-model defaults** (model and effort for Claude, Codex and Antigravity), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (**Title new untitled conversations**, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, 5-hour and weekly limit % to keep), **Commit credit** (author, credit the model as co-author, commit owner), **Side pane** (**Allow terminal input from other devices**, **Allow driving the browser from other devices**; shown only when this PC has the feature), **This device** (**Notify with a sound and a notification when a turn finishes**). Changes are saved immediately. Only **This device** is saved in this browser; everything else is saved on the server.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings-lang.png" alt="⚙ Settings · language" width="460">
 </p>
 
-The **🌐 Language** row at the top of the panel. **Auto** follows the language of the computer the server runs on. The value you choose is saved on the server and applies to every device, and only the screen and the server's messages change. The text sent to the models and the conversation contents stay as they are.
+The **Language** row at the top of the panel. **Auto** follows the language of the computer the server runs on. The value you choose is saved on the server and applies to every device, and only the screen and the server's messages change. The text sent to the models and the conversation contents stay as they are.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings-commit.png" alt="⚙ Settings · commit credit" width="460">
@@ -413,62 +413,62 @@ The **🌐 Language** row at the top of the panel. **Auto** follows the language
 The **Commit credit** group. In **Author** you choose whether commits are authored by you (the model as co-author, the default) or by the model (you as committer and co-author), and you set **Credit the model as co-author** and **Commit owner** (empty means the repository's git settings). The same settings apply whichever model you use. Details are in [projects.md](projects.md).
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-usage.png" alt="📊 Usage" width="464">
+  <img src="../images/en/dark/chat-panel-usage.png" alt="Usage" width="464">
 </p>
 
-📊 Usage: for the period (chosen at the top right), the subscription limits per model, the **Turns · tokens** table (today, 7 days, all), **API-equivalent cost, last 7 days · USD estimate**, a bar chart of turns per day, and totals per model.
+Usage: for the period (chosen at the top right), the subscription limits per model, the **Turns · tokens** table (today, 7 days, all), **API-equivalent cost, last 7 days · USD estimate**, a bar chart of turns per day, and totals per model.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-schedule.png" alt="⏰ Schedules" width="464">
+  <img src="../images/en/dark/chat-panel-schedule.png" alt="Schedules" width="464">
 </p>
 
-⏰ Schedules: at the top, **Daily digest** (summarizes the records of the last 24 hours; **Save**, **Make now**); below it, the list of schedules (time, days, model, folder, conversation mode; **Turn off**, **Run now**, **Edit**, **Delete**) and **New schedule**. Times are Korea time, and schedules run only while the server is on.
+Schedules: at the top, **Daily digest** (summarizes the records of the last 24 hours; **Save**, **Make now**); below it, the list of schedules (time, days, model, folder, conversation mode; **Turn off**, **Run now**, **Edit**, **Delete**) and **New schedule**. Times are Korea time, and schedules run only while the server is on.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-team.png" alt="🤝 Teams" width="464">
+  <img src="../images/en/dark/chat-panel-team.png" alt="Teams" width="464">
 </p>
 
-🤝 Teams: the list of teams (how it runs, wrap-up step, member conversations and their roles; **Run**, **Edit**, **Delete**) and **New team**.
+Teams: the list of teams (how it runs, wrap-up step, member conversations and their roles; **Run**, **Edit**, **Delete**) and **New team**.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-projects.png" alt="🗂 Projects" width="464">
+  <img src="../images/en/dark/chat-panel-projects.png" alt="Projects" width="464">
 </p>
 
-🗂 Projects: the project setting of the **Selected conversation** (when opened with a conversation selected), the list of projects (name, id, number of conversations, folders and their roles; **Rename**, **Parent**, **Add folder**, **Delete**, **Remove**), and **New project**. If any folders share a Claude memory folder, a ⚠ warning appears.
+Projects: the project setting of the **Selected conversation** (when opened with a conversation selected), the list of projects (name, id, number of conversations, folders and their roles; **Rename**, **Parent**, **Add folder**, **Delete**, **Remove**), and **New project**. If any folders share a Claude memory folder, a ⚠ warning appears.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-projects-clash.png" alt="🗂 Projects · memory folder warning" width="470">
+  <img src="../images/en/dark/chat-panel-projects-clash.png" alt="Projects · memory folder warning" width="470">
 </p>
 
 The warning appears below the panel's guide text and shows the overlapping folders, their projects, and the name of the shared memory folder.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-codex.png" alt="🛡 Codex approvals" width="464">
+  <img src="../images/en/dark/chat-panel-codex.png" alt="Codex approvals" width="464">
 </p>
 
-🛡 Codex approvals: **When Codex asks for approval** (Show a card in this window / Decline without asking (old behaviour)) and the **Always allowed** list.
+Codex approvals: **When Codex asks for approval** (Show a card in this window / Decline without asking (old behaviour)) and the **Always allowed** list.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access.png" alt="🔑 Access" width="464">
+  <img src="../images/en/dark/chat-panel-access.png" alt="Access" width="464">
 </p>
 
-🔑 Access from other devices (plain-text password method): the password and **Copy**, the number of logged-in devices, the location of the password file, the same-network address (with `--lan`), **Make a new password (signs out every device)** and **Restart server**. With the hashed password method you get password change, issuing an emergency recovery code, and **Sign out all other devices** instead.
+Access from other devices (plain-text password method): the password and **Copy**, the number of logged-in devices, the location of the password file, the same-network address (with `--lan`), **Make a new password (signs out every device)** and **Restart server**. With the hashed password method you get password change, issuing an emergency recovery code, and **Sign out all other devices** instead.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access-hash.png" alt="🔑 Access · hashed method" width="464">
+  <img src="../images/en/dark/chat-panel-access-hash.png" alt="Access · hashed method" width="464">
 </p>
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-instructions.png" alt="📌 Fixed instructions" width="464">
+  <img src="../images/en/dark/chat-panel-instructions.png" alt="Fixed instructions" width="464">
 </p>
 
-📌 Fixed instructions: **Apply to every folder (global)**, **This folder only** (each with on/off, which models it applies to, and save), the **Folders with instructions** list, and **What is actually added in this folder now**. The shared record keeps only the request body.
+Fixed instructions: **Apply to every folder (global)**, **This folder only** (each with on/off, which models it applies to, and save), the **Folders with instructions** list, and **What is actually added in this folder now**. The shared record keeps only the request body.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-snapshots.png" alt="📸 Snapshots" width="464">
+  <img src="../images/en/dark/chat-panel-snapshots.png" alt="Snapshots" width="464">
 </p>
 
-📸 Snapshots: the folder, the **Automatic snapshot before each turn** switch, **Snapshot now**, and the state saved for each turn (time, model, request, **Revert**). **Same as the previous one** marks a snapshot in which nothing had changed.
+Snapshots: the folder, the **Automatic snapshot before each turn** switch, **Snapshot now**, and the state saved for each turn (time, model, request, **Revert**). **Same as the previous one** marks a snapshot in which nothing had changed.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-review.png" alt="Auto review settings" width="464">
@@ -477,16 +477,16 @@ The warning appears below the panel's guide text and shows the overlapping folde
 Auto review settings: **Review permission** (read-only by default), model and effort for each reviewing model, **Review prompt** (shared by all conversations; `{who}` is replaced by the name of the model that answered), and **Save**.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-relay.png" alt="📨 Forward to another conversation" width="464">
+  <img src="../images/en/dark/chat-panel-relay.png" alt="Forward to another conversation" width="464">
 </p>
 
-📨 Forward to another conversation: **Choose the receiving conversation** (search and list), **Instruction**, **Receiving model**, **Permission**, **Send**. The receiving conversation's record shows it as forwarded from another conversation.
+Forward to another conversation: **Choose the receiving conversation** (search and list), **Instruction**, **Receiving model**, **Permission**, **Send**. The receiving conversation's record shows it as forwarded from another conversation.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-role.png" alt="🎭 Role" width="464">
+  <img src="../images/en/dark/chat-panel-role.png" alt="Role" width="464">
 </p>
 
-🎭 Role: the **Role name** and role instructions, **Save** and **Clear role**. A role note is put before every request sent to this conversation, and team runs show the conversation under this name.
+Role: the **Role name** and role instructions, **Save** and **Clear role**. A role note is put before every request sent to this conversation, and team runs show the conversation under this name.
 
 ### Confirmation and text input dialogs
 
@@ -500,7 +500,7 @@ Before things that are a hassle to undo, such as setting a conversation's projec
   <img src="../images/en/dark/chat-dialog-delete.png" alt="Delete conversation dialog" width="480">
 </p>
 
-The dialog of **🗑 Delete conversation** says what goes and what stays, and its **Delete** button is red. In this dialog the focus starts on **Cancel**, so Enter and Esc cancel. Enter deletes only after you move the focus to **Delete**.
+The dialog of **Delete conversation** says what goes and what stays, and its **Delete** button is red. In this dialog the focus starts on **Cancel**, so Enter and Esc cancel. Enter deletes only after you move the focus to **Delete**.
 
 <p align="center">
   <img src="../images/en/dark/chat-dialog-text.png" alt="Text input dialog" width="480">
@@ -516,7 +516,7 @@ A dialog that takes text, such as renaming or naming a new project. **Cancel** o
 
 When the window is narrow (640px or less), the conversation list opens and closes with ☰. The top bar grows taller for fingers (44 px) and hides the title text. The selected conversation's bar keeps only the name, **Conversation ▾** and ✕.
 
-The composer always shows the model tabs and the model row (model, effort and ⚡ Ultracode, or the per-model buttons of **Multiple models**); permission, **Options ▾** and the folder row are folded. The per-model buttons share the row's width equally and show just **■ model name ▾** (the effort is in the button's menu and its tooltip, and a button left on the default model shows only the model name), so that the names still show with three models in. Ultracode shows only ⚡, and the **Permission · folder ▾** button shrinks too when the row is narrow. The context usage button shows the percent without its bar. Pickers and the input box use 16 px text, so an iPhone does not zoom in while you type.
+The composer always shows the model tabs and the model row (model, effort and ↯ Ultracode, or the per-model buttons of **Multiple models**); permission, **Options ▾** and the folder row are folded. The per-model buttons share the row's width equally and show just **■ model name ▾** (the effort is in the button's menu and its tooltip, and a button left on the default model shows only the model name), so that the names still show with three models in. Ultracode shows only ↯, and the **Permission · folder ▾** button shrinks too when the row is narrow. The context usage button shows the percent without its bar. Pickers and the input box use 16 px text, so an iPhone does not zoom in while you type.
 
 <p align="center">
   <img src="../images/en/dark/chat-mobile-config.png" alt="Phone width · permission and folder expanded" width="375">
@@ -537,9 +537,9 @@ At phone width, panels cover the whole screen. So does the [side pane](side-pane
 ### What the chat window does not show
 
 - **Steps exist only for turns sent from this window.** Turns sent directly from a terminal or a desktop app show only the record (request and answer), with no steps row. In the **Show all** view with no conversation selected, only stopped and failed cards get a steps row; the answer cards of finished turns do not.
-- **Changed files are also recorded only for turns sent from this window.** When there is no record, it says "**No file changes were recorded for this turn (only turns sent from this window are recorded).**" **⏪ Revert** also works only for turns sent from this window.
+- **Changed files are also recorded only for turns sent from this window.** When there is no record, it says "**No file changes were recorded for this turn (only turns sent from this window are recorded).**" **Revert** also works only for turns sent from this window.
 - **Stopped and failed cards also exist only for turns sent from this window.** Only the turns the server ran have their way of ending recorded, so a turn stopped or failed in a terminal or a desktop app shows only what its record holds (request and answer). The running card (**Ns in progress**) exists only while the turn runs; when it ends it becomes one of the three kinds above.
-- **📸 Snapshots** pile up only when **Automatic snapshot before each turn** is on and the turn has a permission that can change files (Safe or Auto).
+- **Snapshots** pile up only when **Automatic snapshot before each turn** is on and the turn has a permission that can change files (Safe or Auto).
 - The expanded lists of native select boxes (model, effort, permission and so on) do not appear in the screenshots above (only the **Permission** choices screenshot turned the box into a list).
 
 ## Login screen
@@ -558,7 +558,7 @@ Enter the password and press **Sign in**, and the login lasts 30 days. After 10 
 
 ## Work record
 
-Address `/versions`. Open it from **Tools ▾ → Work history · changes per turn** in the chat window, from **📋 Work history** on an answer card, or from **Work history ↗** in the **📝 Changed files** row.
+Address `/versions`. Open it from **Tools ▾ → Work history · changes per turn** in the chat window, from **Work history** on an answer card, or from **Work history ↗** in the **Changed files** row.
 For every turn that ran in this window it keeps **the request sent and its context, the tool input and output of each step, the file changes (code before and after), and the run history**, and you can start working again (branch) from the file state before or after that turn. How it works is in [version-control.md](version-control.md).
 
 There are two views: **Combined record per conversation** (the default) and **Timeline per project**. Switch with the buttons at the top left. At the top right are **Refresh** and **← Window** (back to the conversation you were viewing). When the width is 900px or less, the list on the left opens and closes with ☰.
@@ -600,7 +600,7 @@ A project tag with a solid border is a registered project; a dotted border means
 The turn card's header row shows the model, the result, the changed project and number of files (for example **shop-cart · 1**), and the time. The result text is a run result such as **Succeeded**, **Failed or stopped** or **Run completed**, or, for a turn that did not run in this window, **Conversation history** or **Request history**. Below it is the request text, and for a failed turn the error message appears in red. There are three sections you can expand.
 
 - **View response**: that turn's answer.
-- **📄 Changes diff · project (N files)**: code before and after. If no file changed, **No final file changes** appears; if there is no version and only files reported by tools, **N files reported by tools** appears.
+- **Changes diff · project (N files)**: code before and after. If no file changed, **No final file changes** appears; if there is no version and only files reported by tools, **N files reported by tools** appears.
 - **N steps**: tool input and output for each step.
 
 **Steps**
@@ -628,7 +628,7 @@ Expand **Steps** and each tool call gets its own terminal-style box.
   <img src="../images/en/dark/versions-diff.png" alt="Changes diff" width="100%">
 </p>
 
-When you expand **📄 Changes diff**, there is a row of buttons at the top.
+When you expand **Changes diff**, there is a row of buttons at the top.
 
 - **Open version details**: goes to that turn's details in the [timeline per project](#turn-details).
 - **Branch before start** · **Branch after finish**: restore the file state before the turn started, or after it finished, into a new folder. When done, **Restore complete · (folder)** and an **Open conversation in the restored folder** link appear; click the link and the chat window opens with that folder as the working folder, so you can work again from there. These buttons are not shown for a running turn, for a point that has files left out of saving, or for a turn recorded only **by modified files**.
@@ -660,7 +660,7 @@ Address `/versions?view=versions`. A view that lists **only the turns that chang
 </p>
 
 - **Turn list**: request, model, project (**· auto** marks an unregistered folder), **N files**, result, time. Above it are **Search requests, projects and changed files**, the model filter and the project filter, and past 200 entries **Show earlier records** appears.
-- **Working folder row**: folder name and path, **💬 Combined record of this conversation** (**💬 (deleted conversation)**, not a link, if that conversation was deleted), **＋ Register this folder as a project (local only)** for an unregistered folder, and **Open parent work** if there is an earlier turn.
+- **Working folder row**: folder name and path, **Combined record of this conversation** (**(deleted conversation)**, not a link, if that conversation was deleted), **＋ Register this folder as a project (local only)** for an unregistered folder, and **Open parent work** if there is an earlier turn.
 - **Request card**: this turn's request.
 - **Result card**: result, finish time, **Run history (N)**, answer, error. If several jobs overlapped in the same folder, a note says so.
 - **Code changes**: the same code comparison as in the [changes diff](#what-you-see-inside-a-turn-card) above.

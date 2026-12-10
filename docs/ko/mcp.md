@@ -2,7 +2,7 @@
 
 [English](../en/mcp.md) | **한국어**
 
-> 기준: 2026-12-11 · 1.5.0
+> 기준: 2026-12-11 · 1.5.1
 
 이 프로그램에는 MCP 서버가 세 개 있습니다. `agentchat-mcp.js`는 모델에게 대화 도구를 주고, `approval-mcp.js`는 Claude의 승인 요청을 화면 카드로 옮깁니다. `claude-mcp.js`는 창 밖에서 Codex 같은 다른 프로그램이 Claude Code를 부를 때 씁니다. 이 문서는 세 서버가 무엇이고, 창이 턴마다 각 CLI에 어떻게 붙이는지 설명합니다. 사용자가 각 CLI에 등록해 둔 자기 MCP 서버가 창의 턴에서 어떻게 되는지도 다룹니다.
 
@@ -87,7 +87,7 @@ agentchat 서버를 Codex 설정 덮어쓰기(`-c`)로 붙입니다. 두 실행 
 - `default_tools_approval_mode="approve"`: Codex가 이 도구들에 대해 승인을 묻지 않게 합니다. 무엇을 보내거나 멈출 수 있는지는 대화창 서버가 턴의 권한으로 정합니다.
 - `tool_timeout_sec=1560`: 위임이 최대 1,500초까지 기다릴 수 있어서 넉넉히 잡았습니다.
 - **app-server 방식(기본):** 턴마다 `codex app-server <위 -c 인수>` 프로세스를 하나 띄웁니다. 이 방식은 Codex가 창에 물을 수 있어서, 명령·패치·추가 권한·MCP 서버의 확인 요청(컴퓨터 조작의 "앱 사용 허용" 등)이 승인 카드가 됩니다. 프로세스 환경에는 `MCP_TOOL_TIMEOUT=1800000`도 넣습니다. 자세한 것은 [권한과 승인 카드](permissions.md)를 보세요.
-- **exec 방식(예전 방식):** ⚙ 설정이 아니라 「도구 ▾ → 🛡 Codex 승인 → Codex가 승인을 물을 때」를 「묻지 않고 거부 (예전 방식)」로 두면 씁니다. `codex exec --json --skip-git-repo-check --sandbox <workspace-write|read-only> <위 -c 인수> -C <작업 폴더> -` 꼴이고, 이어가는 턴은 `resume <세션> -`입니다. 이 방식은 물을 수 없어서 Codex가 그런 요청을 스스로 거절하고, 실행 중인 턴에 다른 모델의 메시지를 넣을 수도 없습니다.
+- **exec 방식(예전 방식):** ⚙ 설정이 아니라 「도구 ▾ → Codex 승인 → Codex가 승인을 물을 때」를 「묻지 않고 거부 (예전 방식)」로 두면 씁니다. `codex exec --json --skip-git-repo-check --sandbox <workspace-write|read-only> <위 -c 인수> -C <작업 폴더> -` 꼴이고, 이어가는 턴은 `resume <세션> -`입니다. 이 방식은 물을 수 없어서 Codex가 그런 요청을 스스로 거절하고, 실행 중인 턴에 다른 모델의 메시지를 넣을 수도 없습니다.
 
 ### Antigravity
 

@@ -179,7 +179,7 @@
 
 ## 대화 삭제와 대화 단위 기록 (2026-12-10 추가)
 
-1.2.0에서 대화 삭제(「🗑 대화 삭제」, `POST /api/delete`)를 더하면서 이 문서의 저장소들이 다음처럼 정리된다. 자세한 순서는 [how-it-works.md](../how-it-works.md#대화와-세션)에 있다.
+1.2.0에서 대화 삭제(「대화 삭제」, `POST /api/delete`)를 더하면서 이 문서의 저장소들이 다음처럼 정리된다. 자세한 순서는 [how-it-works.md](../how-it-works.md#대화와-세션)에 있다.
 
 - 삭제 표시: `webchat-sessions.json`의 `deleted`(세션 → 삭제 시각)를 먼저 저장하고, 그 시각까지의 공유 기록 줄은 읽을 때 빠진다. 표시는 지우지 않는다. 남은 정리는 `deletePending`에 두고 다음 시작 때 끝낸다.
 - 턴 기록(③): `deleteTurns`가 그 세션의(또는 그 세션을 뿌리로 하는, 자기 세션 없이 이어간) 삭제 시각 이전 턴의 `tc_turns`, `tc_entries`, `tc_file_refs`, `tc_fts`와 양쪽 방향의 `tc_links`를 지운다. 다시 돌려도 된다. `objects`의 본문은 작업 버전과 함께 쓰고 중복을 없앤 저장소라 지우지 않는다.

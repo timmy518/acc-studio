@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings-env.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 This document gathers the settings that are not on any screen: the commands and arguments that start the server, every environment variable the code reads, and where the configuration and state files the program creates and reads are kept. Settings you change on screen are in [settings.md](settings.md).
 
@@ -157,8 +157,8 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 | `AGENTCHAT_LOGIN_GLOBAL_LIMIT` | 30 | When this many wrong passwords from all addresses together fall within 15 minutes, every sign-in from other devices is refused for 15 minutes. `0` turns it off | Server | None |
 | `LIVE_VIEW_AUTH_MODE` | None (password file method) | `hash` means hash sign-in. The hash method is also used when `<state folder>/login-auth.json` exists | Server, launchers | None |
 | `LIVE_VIEW_TOKEN` | None | The password to use at startup with the password file method. The first password for the NAS launch | Server, NAS | If the password file exists, the server switches to the file's value the first time it checks (code behaviour). In practice it is used only when there is no file |
-| `LIVE_VIEW_TOKEN_DIR` | `<program folder>/access` | Folder of the password file (`password.txt`) | Server, launchers, NAS | **Make a new password (signs out every device)** in **🔑 Access** edits the file in this folder |
-| `AGENTCHAT_LANG` | None (the server computer's language) | The language to use when ⚙ **🌐 Language** is **Auto**. Korean if it starts with `ko`, otherwise English | Server (also passed to the backup worker process) | Choosing 한국어 or English on screen wins over it |
+| `LIVE_VIEW_TOKEN_DIR` | `<program folder>/access` | Folder of the password file (`password.txt`) | Server, launchers, NAS | **Make a new password (signs out every device)** in **Access** edits the file in this folder |
+| `AGENTCHAT_LANG` | None (the server computer's language) | The language to use when ⚙ **Language** is **Auto**. Korean if it starts with `ko`, otherwise English | Server (also passed to the backup worker process) | Choosing 한국어 or English on screen wins over it |
 
 ### 5-2. Record and state folder locations
 
@@ -175,7 +175,7 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 
 | Name | Default | Meaning | Read by | When it overlaps |
 |---|---|---|---|---|
-| `WORK_VERSIONS_DISABLE` | None (on) | `1` turns off the whole work record feature. Automatic backup, /versions and the cluster's project features turn off with it | Server | When it is off, automatic snapshots default to on ([settings.md](settings.md#4-6--snapshots)) |
+| `WORK_VERSIONS_DISABLE` | None (on) | `1` turns off the whole work record feature. Automatic backup, /versions and the cluster's project features turn off with it | Server | When it is off, automatic snapshots default to on ([settings.md](settings.md#4-6-snapshots)) |
 | `WORK_VERSION_STATE_DIR` | The state folder | Folder holding the work record DB (`work-versions.sqlite`), backup settings and the vault | Server | None |
 | `WORK_VERSION_AREA` | `<work record state folder>/projects` | Workspace and branch folders | Server, backup CLI | None |
 | `WORK_VERSION_LIBRARY` | None | Folder for project reference materials. The server creates it when set | Server, backup CLI | None |

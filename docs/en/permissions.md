@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/permissions.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 **Permission** in the composer decides whether a model edits files or runs commands without asking, asks with an approval card, or is blocked. Since 1.5.0 the permissions follow each program's own modes (Claude Code, Codex, Antigravity) as they come, and one more, **Bypass**, asks nothing at all. Even under the same permission name the CLIs differ, so the way the permission is passed on and the details of its behaviour differ. This document describes, based on the code, what each of the five permissions does for each model, how approval cards appear and what happens when you do not answer, and the security limits you must know about.
 
@@ -43,7 +43,7 @@ Good to know:
 - **When Auto is not available**: Claude Code falls back to its default permissions when its plan, the model or fast mode rules out auto mode. The turn card then says **Claude's auto mode is not available for this model or plan, so commands are asked about as in Safe.** and asks as Safe does. A Codex build without automatic review says **This Codex does not take automatic review, so it asks through approval cards as in Safe.**, and an Antigravity account without auto mode says **Antigravity offers no auto mode on this account, so commands are asked about as in Safe.**
 - **Bypass really asks nothing.** Deleting files, writing outside the working folder, commands outside any sandbox, settings changes and merges a project wants reviewed by a person all go ahead at once. What a model asks the user for (a question, terminal input, handing a sign-in in the browser over) and opening a link are requests, not permissions, so they still show. With Bypass chosen, the composer's Permission box turns red.
 
-Requests the server allowed on your behalf under Bypass are left on the turn card. For Claude and Antigravity it is **🔧 tool name · content (auto-allowed)**; for Codex it is **ℹ … — allowed without asking (Bypass)**. Under Safe and Auto, Claude's file edits are left as **(edit auto-allowed)**, and the verdicts of Codex's automatic review as **ℹ Codex auto-review allowed (risk …): …**.
+Requests the server allowed on your behalf under Bypass are left on the turn card. For Claude and Antigravity it is **⚙ tool name · content (auto-allowed)**; for Codex it is **ℹ … — allowed without asking (Bypass)**. Under Safe and Auto, Claude's file edits are left as **(edit auto-allowed)**, and the verdicts of Codex's automatic review as **ℹ Codex auto-review allowed (risk …): …**.
 
 The permission when the window first opens is set by ⚙ Settings → **When the window first opens** → **Permission** (Safe by default, saved on the server). The permission is set per turn, and there is no button to change the permission of a running turn.
 
@@ -86,7 +86,7 @@ Good to know:
 
 ## 3. Codex
 
-A Codex turn runs in one of two ways. The default is the app-server runner (`codex app-server`); the **🛡 Codex approvals** panel can switch to the old runner (`codex exec`) ([section 6](#6-the-codex-approval-method-and-the-always-allow-list)).
+A Codex turn runs in one of two ways. The default is the app-server runner (`codex app-server`); the **Codex approvals** panel can switch to the old runner (`codex exec`) ([section 6](#6-the-codex-approval-method-and-the-always-allow-list)).
 
 ### 3.1 App-server runner (default)
 
@@ -177,7 +177,7 @@ Good to know:
 
 ### 5.1 What it looks like
 
-The card appears at the very bottom of the history (below the progress cards). Its header holds **⚠ Approval request · model name**, the time of the request and the **tool name** or **request name**; below come a one-line explanation, a summary such as the command, file or URL, **Show full input** (unfolds the whole input, up to 30,000 characters) and the buttons. The summary shows up to 1,600 characters as they are; a longer one keeps the head and the tail and shortens the middle to **(n characters omitted in the middle)**, so that something like `&& rm -rf …` at the end of a command is never hidden. Once answered, the buttons are replaced by **✅ Allowed** / **⛔ Declined** (or the name of the button pressed), and the card disappears after 6 seconds.
+The card appears at the very bottom of the history (below the progress cards). Its header holds **⚠ Approval request · model name**, the time of the request and the **tool name** or **request name**; below come a one-line explanation, a summary such as the command, file or URL, **Show full input** (unfolds the whole input, up to 30,000 characters) and the buttons. The summary shows up to 1,600 characters as they are; a longer one keeps the head and the tail and shortens the middle to **(n characters omitted in the middle)**, so that something like `&& rm -rf …` at the end of a command is never hidden. Once answered, the buttons are replaced by **✓ Allowed** / **✕ Declined** (or the name of the button pressed), and the card disappears after 6 seconds.
 
 The card is always visible whatever conversation is selected. Even if a turn of another conversation asks, it appears on the current screen. With browser notifications on, a sound plays when a card appears, and when the tab is hidden its title becomes "(n) Approval request · ACC Studio".
 
@@ -205,7 +205,7 @@ What the buttons mean:
 - **Keep allowing this tool for this task**: requests with the same tool name are not asked again until this turn ends. The next turn asks again.
 - **… this turn** (Codex): Codex's "for the session" allowance. This window starts a new Codex process every turn, so in practice it lasts this turn.
 - **Allow for this conversation**: the same approval (for computer use the same app; otherwise a request with the same server, tool, question and arguments) is not asked again in this conversation. It lives in the server's memory only and is gone after a server restart.
-- **Always allow**: saved in the window settings under this PC's name, so it survives a server restart. It can be withdrawn in the **🛡 Codex approvals** panel ([section 6](#6-the-codex-approval-method-and-the-always-allow-list)). Nothing is written to Codex's own settings files.
+- **Always allow**: saved in the window settings under this PC's name, so it survives a server restart. It can be withdrawn in the **Codex approvals** panel ([section 6](#6-the-codex-approval-method-and-the-always-allow-list)). Nothing is written to Codex's own settings files.
 - **Decline** / **Don't answer**: declines. Claude receives "the user declined"; Antigravity carries on without the declined request (section 4).
 
 ### 5.3 If you don't answer
@@ -226,8 +226,8 @@ What the buttons mean:
 
 Instead of a card, what the server or the program decided is left in the turn card's tool lines and notices.
 
-- Bypass, Claude: the tool name and summary followed by **(auto-allowed)**, like **🔧 Bash · command (auto-allowed)**.
-- Bypass, Antigravity: **🔧 tool · target (auto-allowed)**.
+- Bypass, Claude: the tool name and summary followed by **(auto-allowed)**, like **⚙ Bash · command (auto-allowed)**.
+- Bypass, Antigravity: **⚙ tool · target (auto-allowed)**.
 - Bypass, Codex (app server): a notice like **ℹ Outside the sandbox: … — allowed without asking (Bypass)**.
 - Auto, Codex (app server): the automatic review's verdict and reason, like **ℹ Codex auto-review allowed (risk low): …** / **… declined …**.
 
@@ -238,10 +238,10 @@ In folders with the work record on, these are also stored as events of the turn.
 ## 6. The Codex approval method and the Always allow list
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-codex.png" alt="The 🛡 Codex approval panel: the When Codex asks for approval box, its explanation, the always-allowed items and Withdraw" width="464">
+  <img src="../images/en/dark/chat-panel-codex.png" alt="The Codex approval panel: the When Codex asks for approval box, its explanation, the always-allowed items and Withdraw" width="464">
 </p>
 
-- **Where**: **Tools ▾** → **🛡 Codex approvals**.
+- **Where**: **Tools ▾** → **Codex approvals**.
 - **When Codex asks for approval**:
   - **Show approval cards in this window** (default): the app-server runner. It works as in the table of 3.1.
   - **Decline without asking (old way)**: the `exec` runner. It works as in 3.2.
@@ -259,7 +259,7 @@ Turns a person did not send from the composer get their permission by these rule
 |---|---|
 | A model's delegation (`delegate`) | The value the model chose (Read-only, Safe or Auto; Read-only by default), but never higher than the delegating turn's permission. Read-only if the delegating turn is Plan only. The delegate tool cannot choose Bypass. |
 | A model sending to another conversation (`send_to_conversation`, when a new turn starts) | The same permission as the sending turn |
-| A person sending with **📨 Forward** | The forward panel's **Permission** (the composer's value by default) |
+| A person sending with **Forward** | The forward panel's **Permission** (the composer's value by default) |
 | Automatic review | **Review permission** of the review settings: Read-only (default) or Safe |
 | The **Have … review** button, fork | The composer's permission |
 | Team run | The **Permission** chosen when running |

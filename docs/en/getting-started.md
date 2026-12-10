@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/getting-started.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 Follow this document from the top and you will get the program, send your first message and look at the work record. It also states plainly what a first-time user has to set up by hand (hook registration) and what you change only if you need to (the default working folder, pre-loading a project list). It then covers the four ways to run the server, connecting from other devices, updating and removing.
 
@@ -148,7 +148,7 @@ The only thing you must do is item 3, hook registration. Items 1 and 2 do not bl
 ### 1. Working folder when the window first opens
 
 - The order it is decided in: the folder in ⚙ Settings → **When the window first opens** → **Working folder** (if set) → the environment variable `AGENTS_DEFAULT_CWD` → your home folder (`%USERPROFILE%`). If one of the earlier ones points to a folder that does not exist, it is skipped and the next one is used. When that happens, the server console says `기본 작업 폴더를 건너뜁니다(폴더가 없음): …` ("skipping the default working folder (folder not found)") once.
-- So a fresh installation does not refuse its first request because of the folder. The folder that will really be used appears on the `기본 폴더:` line of the console at startup and in the 📁 field under the composer. If you type a folder into the 📁 field that does not exist, sending is refused with **Folder not found: …** (in a conversation you continue, the turn runs instead in the last folder that conversation used, if it still exists).
+- So a fresh installation does not refuse its first request because of the folder. The folder that will really be used appears on the `기본 폴더:` line of the console at startup and in the ⌂ field under the composer. If you type a folder into the ⌂ field that does not exist, sending is refused with **Folder not found: …** (in a conversation you continue, the turn runs instead in the last folder that conversation used, if it still exists).
 - Where to change it: to work somewhere other than your home folder, open ⚙ at the top right of the screen → **When the window first opens** → **Working folder** and enter the absolute path of the folder you want. The change is saved on the server at once, and a folder that does not exist is not accepted. You can also give `AGENTS_DEFAULT_CWD` when you start the server.
 - `npm run start:pc` and `npm run lab` each create their own default folder (`projects\default`, `lab-data\projects\demo`) and set it in `AGENTS_DEFAULT_CWD`.
 
@@ -156,7 +156,7 @@ The only thing you must do is item 3, hook registration. Items 1 and 2 do not bl
 
 - The project registry starts empty. The author's project list is not in the repository. Registering projects is covered in [projects.md](projects.md).
 - To pre-load your own project list, put `projects.local.json` (a file git ignores) in the program folder. On its first start the server adds the project groups in it once (run record `projects-seed-v1`), and the conversation assignments (`userAssign`, `nameAssign`) are applied by the one-time records correction. That one time is recorded as done even when the file is missing, so the file has to be in place before you start the server for the first time. The format is in the header comment of `src/projects/local-seed.js`, and no folders are created. To use a file in another location, put its path in the environment variable `AGENTCHAT_PROJECTS_SEED`.
-- How to remove a group: in **Tools ▾** → **🗂 Projects**, press **Remove** on each folder line of the group until no folder is left, then press **Delete**. A group is not deleted while it still has folders, assigned conversations or child projects. If it has a child project (shown in the list as "parent: …"), delete the child first. A group added once is not added again, even after you delete it.
+- How to remove a group: in **Tools ▾** → **Projects**, press **Remove** on each folder line of the group until no folder is left, then press **Delete**. A group is not deleted while it still has folders, assigned conversations or child projects. If it has a child project (shown in the list as "parent: …"), delete the child first. A group added once is not added again, even after you delete it.
 
 ### 3. Hook registration
 
@@ -258,11 +258,11 @@ After registering a hook, ask that CLI any question once and see whether `<progr
   <img src="../images/en/dark/chat-new.png" alt="Chat window with no conversation selected (after pressing ＋ New conversation)" width="100%">
 </p>
 
-*The composer at the bottom has the model buttons, the model, effort and permission choices, the 📁 working folder field and **Send**.*
+*The composer at the bottom has the model buttons, the model, effort and permission choices, the ⌂ working folder field and **Send**.*
 
 1. **Choose a model.** In the row above the input box, press one of **Claude**, **GPT (Codex)** or **Antigravity**. **Multiple models** sends the same text to several models at once. Leave **Model** and **Effort** next to them at **Default** to use the per-model defaults from ⚙ Settings.
 2. **Choose a permission.** Under **Permission**, choose **Safe · asks first**. This is recommended at first. The differences from **Auto · reviews risky steps**, **Bypass · never asks**, **Read-only** and **Plan only** are in [permissions.md](permissions.md).
-3. **Check the working folder.** The 📁 field under the input box is the folder the model works in. If you do not see it, press **Permission · folder ▾** at the right of the input box to expand it. Enter an absolute path or pick one from the list.
+3. **Check the working folder.** The ⌂ field under the input box is the folder the model works in. If you do not see it, press **Permission · folder ▾** at the right of the input box to expand it. Enter an absolute path or pick one from the list.
 4. **Send.** Write your request in the input box and press **Send** or Enter. Shift+Enter makes a new line. From this point on, you are using that CLI's subscription limits.
 5. **Approval card.** With **Safe** permission, an approval card appears in the conversation when the model wants to run a command. The default buttons are **Allow**, **Keep allowing this tool for this task** and **Decline**. If you do not answer within 10 minutes, it is declined. Details are in [permissions.md](permissions.md).
 6. **Answer.** While the turn runs, the card shows progress and tool use; when it ends, the answer stays in the conversation (if you registered the hooks). A new conversation appears in the list on the left.
@@ -308,7 +308,7 @@ How to choose:
 
 `npm run lab` creates an example folder so you can experiment without touching existing sessions.
 
-1. Run `npm run lab` and open `http://127.0.0.1:47862/`. Check that the 📁 working folder is `<program folder>\lab-data\projects\demo`. On the first run, this folder gets the following files.
+1. Run `npm run lab` and open `http://127.0.0.1:47862/`. Check that the ⌂ working folder is `<program folder>\lab-data\projects\demo`. On the first run, this folder gets the following files.
    - `sum.js` — `add(a, b)` subtracts (`a - b`) (wrong on purpose).
    - `test.js` — checks that `add(2, 3)` is 5.
    - `example.txt`, `work-context.json` — the example project settings. A requirements file (`guide.txt`: `add(a,b)는 두 정수의 합을 반환`, "add(a,b) returns the sum of two integers") is created in the materials store as well.
@@ -324,7 +324,7 @@ The example files are created only when the `lab-data\projects\demo` folder does
 - **From outside:** pick the Tailscale app, Tailscale Funnel or a NAS reverse proxy. You download the connection program yourself from each service's official site. The launch arguments and setup steps for each route are in [remote-access.md](remote-access.md).
   - For a tunnel running on this PC (Tailscale Serve or Funnel, cloudflared and so on), open a tunnel port, as in `--tunnel-port=47864`, and point the tunnel at it. Requests on the tunnel port are always asked for the password.
   - For a reverse proxy running on another device (a NAS and so on), start with `--lan --proxy`. Turn on `--proxy` only when there is a proxy in front.
-- **Password:** the first time the server starts (whatever the access options), a random password is created in `<program folder>\access\password.txt`. On a server started with `--lan`, `--proxy` or `--tunnel-port`, open **Tools ▾** → **🔑 Access** in a window on this PC to view, copy and regenerate it. You can also edit the first line of the file to a password of your choice.
+- **Password:** the first time the server starts (whatever the access options), a random password is created in `<program folder>\access\password.txt`. On a server started with `--lan`, `--proxy` or `--tunnel-port`, open **Tools ▾** → **Access** in a window on this PC to view, copy and regenerate it. You can also edit the first line of the file to a password of your choice.
 
 The hash-method password, the failure lock and the caveats of `--proxy` are in [security.md](security.md).
 
@@ -394,7 +394,7 @@ Stop the server and delete the program folder; the records of `npm start` and `n
 - `src/versions/work-versions.js` — folders to record (`isTrackedFolder`)
 - `src/backup/backup-incremental.js` — default backup location
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js` — hooks
-- `web/chat.html` — composer, ⚙ Settings, **🗂 Projects**, approval card buttons
+- `web/chat.html` — composer, ⚙ Settings, **Projects**, approval card buttons
 - `web/cluster.html` — project registration fields
 - `.gitignore`
 - Command output: `claude auth --help`, `codex login --help`, `agy --help`, `agy models` (2026-12-09)

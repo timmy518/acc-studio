@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -127,7 +127,7 @@ sequenceDiagram
    - The **same conversation** of the same model is already running (`lane`). Turns of one conversation run in order. Turns running in a branch copy are the exception.
    - The number of running turns for that model has reached the concurrency limit (`limit`). The limit is the `parallel` setting: 3 by default, between 1 and 6. The limit is counted separately for each model.
    - A Claude CLI auto-update is in progress (`update`, Claude turns only).
-6. Every time a running turn ends, the server scans the queue again and starts the turns that are no longer blocked (`pump`). Pressing **⚡ Run now** on a waiting request card stops only the running turn of the same conversation and starts the waiting turn first (`/api/preempt`). Turns of other conversations are not touched.
+6. Every time a running turn ends, the server scans the queue again and starts the turns that are no longer blocked (`pump`). Pressing **Run now** on a waiting request card stops only the running turn of the same conversation and starts the waiting turn first (`/api/preempt`). Turns of other conversations are not touched.
 
 ### 2. Assembling the prompt
 
@@ -229,7 +229,7 @@ The server reads the lines the CLI emits one at a time and interprets them (`han
 | `ctx.usage` | A running turn's context size changed (at most once every 1.5 seconds per turn), or a Claude model's window was read. The page calls `/api/context-usage` again |
 | `term.open` / `term.update` / `term.close` | A side pane terminal appeared (a user's shell, a model's `terminal` command, the output of a Codex command), its state, size or input request changed, it left the list |
 | `term.out` | A piece of terminal output (`seq` is the number of characters written so far). Batched, at most once every 30 ms per terminal |
-| `term.ask` | A model asked for input with `ask_user`. The page opens the side pane with that tab in front (while another conversation is on screen, that conversation's row in the list gets **⌨ Input needed**) |
+| `term.ask` | A model asked for input with `ask_user`. The page opens the side pane with that tab in front (while another conversation is on screen, that conversation's row in the list gets **❯ Input needed**) |
 | `browser.tabs` / `browser.state` | The side pane browser's tab list changed; one tab's address, title, loading state, page question or notice changed |
 | `browser.attention` | A model opened a page (`open`) or is waiting for the user (`wait`) |
 
@@ -247,7 +247,7 @@ When the CLI emits its end event or the process exits, the server calls `finishJ
 |---|---|---|
 | `ok` | Finished | The answer card |
 | `stopped` | Stopped while running (by the user, a debate or team, or a request from another conversation) | Grey **■ Stopped** |
-| `preempted` | A new request took its place (**⚡ Run now**, a send that interrupts) | Grey **■ Stopped** |
+| `preempted` | A new request took its place (**Run now**, a send that interrupts) | Grey **■ Stopped** |
 | `cancelled` | Stopped while still waiting in the queue | Grey **■ Stopped** |
 | `timeout` | Ran past the per-turn time limit | Red **✕ Failed** with a reason line |
 | `error` | Any other failure | Red **✕ Failed** with a reason line |
@@ -256,7 +256,7 @@ Then it works in the order below.
 
 1. Session bookkeeping: saves the session this model last used in this folder (`byFolder`), the list of sessions the window created (`created`) and the conversation links (`links`) to `webchat-sessions.json`.
 2. Closes the approval cards still open for that turn with "The work has ended".
-3. Closes the work record: for a tracked-folder turn it closes the work version (`versions.finish`), and records the baseline comparison of registered projects and the files the model edited (`commitWatchedChanges`, `commitTouchedEdits`). When a record is made, it sends a **📌 Per-turn change record** note.
+3. Closes the work record: for a tracked-folder turn it closes the work version (`versions.finish`), and records the baseline comparison of registered projects and the files the model edited (`commitWatchedChanges`, `commitTouchedEdits`). When a record is made, it sends a **Per-turn change record** note.
 4. Schedules auto-push: if step 3 was a successful turn of a registered project with auto-push on, the push starts as soon as the same event loop is free (`runAutoPush`). The detailed conditions are in [projects.md](projects.md).
 5. Appends one line each: the changed files to `turn-files.jsonl`, the steps to `state/steps/<session>.jsonl` and the usage to `state/usage.jsonl`. For a stopped or failed turn the step line also holds `ok: false`, `end`, the request (up to 8,000 characters), the error (up to 2,000) and the answer so far (up to 20,000), so after a reload or a server restart its card is drawn again, looking the same, right under its own request.
 6. Closes the turn context record (`turn-context`). The next turn's carried-over context pack and the `turn_context` tool use this record.
@@ -289,9 +289,9 @@ One **conversation** on screen groups several CLI **sessions**. Each vendor's CL
 
 **Claude sessions that may be open in an app.** When continuing a Claude session the window did not create (one started in the desktop app or a terminal), the server always adds `--fork-session` and takes it over as a new forked session. This keeps two programs from writing to the original session file at the same time. The new forked session is recorded as a session created by the window, so from the next turn on it is continued as is. Codex and Antigravity sessions get no such treatment.
 
-**When a long session is replaced by a new one.** If the last model call of the session about to be continued actually had a context over the threshold (200,000 tokens by default, setting `contextResetTokens`, 0 turns it off), that session is not continued (`maybeStartFresh`). A new session of the same model is created within the same conversation, with a `[이어받은 맥락 묶음]` ("carried-over context pack") at the very front. The pack holds the recent turns, a table of contents, notes on related files and the decisions so far; anything else the model opens with the `turn_context` tool. The screen shows a `🧳 The resumed session's context is about …K tokens … so it continues in a new session` note. This does not apply to fork, debate or branch turns. How the pack is made is in [design/context-versions.md](design/context-versions.md).
+**When a long session is replaced by a new one.** If the last model call of the session about to be continued actually had a context over the threshold (200,000 tokens by default, setting `contextResetTokens`, 0 turns it off), that session is not continued (`maybeStartFresh`). A new session of the same model is created within the same conversation, with a `[이어받은 맥락 묶음]` ("carried-over context pack") at the very front. The pack holds the recent turns, a table of contents, notes on related files and the decisions so far; anything else the model opens with the `turn_context` tool. The screen shows a `The resumed session's context is about …K tokens … so it continues in a new session` note. This does not apply to fork, debate or branch turns. How the pack is made is in [design/context-versions.md](design/context-versions.md).
 
-**When a conversation is deleted.** **🗑 Delete conversation** on the screen calls `POST /api/delete` (body `{root}`). The server first checks whether the conversation is busy (a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary) and whether a schedule or a team uses it; if anything applies, it refuses with 409. Otherwise it deletes in this order.
+**When a conversation is deleted.** **Delete conversation** on the screen calls `POST /api/delete` (body `{root}`). The server first checks whether the conversation is busy (a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary) and whether a schedule or a team uses it; if anything applies, it refuses with 409. Otherwise it deletes in this order.
 
 1. For every session of the conversation it sets a tombstone (`sessions.deleted[session] = time of the delete`), removes the per-conversation state (name, pin, hide, summary, review, role, links, last session per folder and so on), and saves `webchat-sessions.json` before any other store is touched. From then on, the session's records up to the time of the delete are left out both when the shared record is read and when the conversation list is built. Even though each CLI's session files are still there, it does not come back to the list; only records made on the same session after the delete show up, as a new conversation. Tombstones are kept for good.
 2. It sends SSE `conv.deleted` (the conversation number and its sessions) to every open screen. The screens drop the conversation from the list, the records and the drafts.

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/security.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 A window opened on this PC opens without signing in; other devices must sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan`, `--proxy` and `--tunnel-port` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing. The routes for reaching the window from a phone or from outside (same network, Tailscale, Funnel, NAS reverse proxy) are in [remote-access.md](remote-access.md).
 
@@ -11,7 +11,7 @@ A window opened on this PC opens without signing in; other devices must sign in 
 - [Who opens it without signing in](#who-opens-it-without-signing-in)
 - [Sign-in cookie](#sign-in-cookie)
 - [Failure lock](#failure-lock)
-- [Managing signed-in devices (🔑 Access)](#managing-signed-in-devices--access)
+- [Managing signed-in devices (Access)](#managing-signed-in-devices-access)
 - [Two password methods](#two-password-methods)
 - [Password file method](#password-file-method)
 - [Hash method and single-use recovery codes](#hash-method-and-single-use-recovery-codes)
@@ -36,7 +36,7 @@ A window opened on this PC opens without signing in; other devices must sign in 
   - it carries no forwarding header at all (`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `Via`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP`, `Tailscale-Funnel-Request` and so on), with or without `--proxy`;
   - it did not arrive on the tunnel port (`--tunnel-port`). A request on the tunnel port is another device, whatever it carries.
 
-  Up to 1.2.1 coming from `127.0.0.1` was enough, and forwarding headers were looked at only with `--proxy`. So a tunnel on the same PC used without `--proxy` let outside visitors in without a password and even handed them the password shown in **🔑 Access**.
+  Up to 1.2.1 coming from `127.0.0.1` was enough, and forwarding headers were looked at only with `--proxy`. So a tunnel on the same PC used without `--proxy` let outside visitors in without a password and even handed them the password shown in **Access**.
 - **Other devices:** need a sign-in cookie. Without one, the screen address (`/`) redirects to the sign-in screen (`/login`), and the API returns 401.
 - If the server listens only on `127.0.0.1` without `--lan`, other devices cannot connect at all.
 
@@ -74,9 +74,9 @@ A window opened on this PC opens without signing in; other devices must sign in 
 - The "address" is usually the IP of the connecting device. When a request under `--proxy` or on the tunnel port came through a trusted proxy, the last `X-Forwarded-For` value, the one the proxy appended, is used ([Client address and trusted proxies](#client-address-and-trusted-proxies)).
 - The server console prints `로그인 실패 N회: <address>` ("sign-in failure N times") and, when it locks, `→ 15분 잠금` ("15-minute lock"). When the limit over all addresses is reached, `· 모든 주소를 합쳐 15분 안에 30회 틀려 15분 동안 다른 기기의 로그인을 모두 막습니다` ("30 failures from all addresses within 15 minutes: every sign-in from other devices is held for 15 minutes") is added.
 
-## Managing signed-in devices (🔑 Access)
+## Managing signed-in devices (Access)
 
-Open **Tools ▾** → **🔑 Access**. When this menu is shown, and what it contains, depends on the password method.
+Open **Tools ▾** → **Access**. When this menu is shown, and what it contains, depends on the password method.
 
 | | Password file method | Hash method |
 |---|---|---|
@@ -90,7 +90,7 @@ Open **Tools ▾** → **🔑 Access**. When this menu is shown, and what it con
 - On another device, **⎋ Sign out** near the bottom of **Tools ▾** signs out only that device. The window on this PC does not have this button.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access-hash.png" alt="The 🔑 Access panel for the hash method: number of signed-in devices, Sign out all other devices, change password, issue recovery code" width="464">
+  <img src="../images/en/dark/chat-panel-access-hash.png" alt="The Access panel for the hash method: number of signed-in devices, Sign out all other devices, change password, issue recovery code" width="464">
 </p>
 
 ## Two password methods
@@ -99,7 +99,7 @@ Open **Tools ▾** → **🔑 Access**. When this menu is shown, and what it con
 |---|---|---|
 | Storage | The plain password on the first line of a file | Only a scrypt one-way hash, in `login-auth.json` |
 | When it is on | When the conditions on the right do not apply | When the environment variable `LIVE_VIEW_AUTH_MODE=hash` is set at server start, or `login-auth.json` in the state folder has a password |
-| Seeing the password | **🔑 Access** in the window on this PC | Not possible |
+| Seeing the password | **Access** in the window on this PC | Not possible |
 | If you forget it | Open the file on this PC | A recovery code, or the vault command on this PC or the server |
 | The author's setup | Uses this method | Does not use it |
 
@@ -118,8 +118,8 @@ The method is decided **once, when the server starts**. If you create `login-aut
 - **At first:** when the server starts for the first time and the file does not exist, it creates and writes a random password (12 characters). A password at the old location (`webchat-token.txt` in the state folder) is moved over and the old file deleted.
 - **Changing it:**
   - Edit the first line of the file to any text you like and save. The server notices the change on the next request, uses the new password, and signs out every other device. No restart is needed.
-  - In the window on this PC, **🔑 Access** → **Make a new password (signs out every device)** changes it to a random password (16 characters) and signs out every device.
-- **If you forget it:** open the file on this PC, or look in **🔑 Access**.
+  - In the window on this PC, **Access** → **Make a new password (signs out every device)** changes it to a random password (16 characters) and signs out every device.
+- **If you forget it:** open the file on this PC, or look in **Access**.
 - You can also give the password with the environment variable `LIVE_VIEW_TOKEN` (the detailed order of precedence is in [settings-env.md](settings-env.md)).
 - Because the plain password is in a file, any person or program that can read files on this PC knows the password.
 
@@ -145,7 +145,7 @@ node deploy/vault-cli.js set-password --state "<state folder>"
 
 ### Changing it
 
-- In **🔑 Access** → **Change password**, enter the current password and the new password (6 characters or more, twice) and click **Change**. The current device stays signed in and every other device is signed out.
+- In **Access** → **Change password**, enter the current password and the new password (6 characters or more, twice) and click **Change**. The current device stays signed in and every other device is signed out.
 - Under **Emergency recovery code for outside access (single use)**, enter the current password and click **Issue recovery code** (or **Issue a new recovery code (the old one stops working)** if one exists). The new code is shown once and the previous code can no longer be used.
 
 ### If you forget it
@@ -180,7 +180,7 @@ node deploy/vault-cli.js <command> [item name] [--state <state folder>] [--maste
 
 | Argument | Equivalent environment variable | What it does |
 |---|---|---|
-| `--lan` | `LIVE_VIEW_HOST=0.0.0.0` (or `::`) | Listens on every address. Devices on the same network or VPN can connect, and signing in is required. The console and **🔑 Access** show this PC's network addresses |
+| `--lan` | `LIVE_VIEW_HOST=0.0.0.0` (or `::`) | Listens on every address. Devices on the same network or VPN can connect, and signing in is required. The console and **Access** show this PC's network addresses |
 | `--proxy` | `LIVE_VIEW_PROXY=1` | Assumes a reverse proxy in front. For requests from a trusted proxy address, the client address is read from the header the proxy appended, and the cookie gets `Secure` when forwarded over HTTPS. What counts as this PC does not depend on this argument (a request with forwarding headers is always another device) |
 | `--tunnel-port=<port>` | `AGENTCHAT_TUNNEL_PORT=<port>` | Listens once more on `127.0.0.1:<port>`. Every request on this port counts as another device. Point tunnels running on this PC (Tailscale Serve or Funnel, cloudflared and so on) at it. On this port the client address is read from the tunnel's header even without `--proxy`. Join the value with `=` (with a space the server does not start). The server port itself is not accepted |
 
@@ -209,7 +209,7 @@ Cautions:
 
 ## Side pane file view
 
-The side pane on the right of the chat window opens file links in an answer and the files under **📝 Changed files** as tabs (the screen and how to use it are in [Side pane](side-pane.md)). The server hands out file contents one file at a time with `GET /api/file?conv=<conversation>&path=<file>[&cwd=<base folder>][&reveal=1]`, and pictures with `GET /api/file/raw`. Only requests that passed the sign-in check (the sections above) get this far. The server never lists a folder.
+The side pane on the right of the chat window opens file links in an answer and the files under **Changed files** as tabs (the screen and how to use it are in [Side pane](side-pane.md)). The server hands out file contents one file at a time with `GET /api/file?conv=<conversation>&path=<file>[&cwd=<base folder>][&reveal=1]`, and pictures with `GET /api/file/raw`. Only requests that passed the sign-in check (the sections above) get this far. The server never lists a folder.
 
 **Files that can be opened.** Judged on the real path: shortcuts and links, `..`, letter case and 8.3 short names are all resolved before comparing.
 
@@ -337,7 +337,7 @@ This check looks only for set patterns. It cannot find things like people's name
 
 | Where | Screen text | Reality |
 |---|---|---|
-| Sign-in screen (hash method), **🔑 Access** panel (hash method) | If the recovery code is lost too: "If the recovery code is lost too, run `node /app/deploy/vault-cli.js set-password` in a Synology DSM Container Manager terminal to reset it at once." | The path was fixed in 1.5.0. The message still points only to the NAS container, even on a PC server; on a PC it is `node deploy/vault-cli.js set-password --state "<state folder>"` |
+| Sign-in screen (hash method), **Access** panel (hash method) | If the recovery code is lost too: "If the recovery code is lost too, run `node /app/deploy/vault-cli.js set-password` in a Synology DSM Container Manager terminal to reset it at once." | The path was fixed in 1.5.0. The message still points only to the NAS container, even on a PC server; on a PC it is `node deploy/vault-cli.js set-password --state "<state folder>"` |
 | **Restart server** refusal message | "…Start the loop first with “acc-studio-autostart.vbs” in Startup, then press again." | This file exists only on the author's PC and is not in the repository ([operations.md](operations.md#when-there-is-no-loop)) |
 | Section 6 of the old README | 15-minute lock after 5 failures | 15-minute lock after 10 failures within 15 minutes |
 | Section 6 of the old README | Vault command `node nas-deploy/vault-cli.js` | `node deploy/vault-cli.js` |
@@ -369,5 +369,5 @@ This check looks only for set patterns. It cannot find things like people's name
 - `deploy/Dockerfile`, `deploy/docker-compose.yml` — paths inside the container and the key location
 - `bin/option-a.js` — the PC launcher's choice of the hash method
 - `src/backup/backup-incremental.js` — backup folder structure
-- `web/chat.html` — the **🔑 Access** panel, **⎋ Sign out**
+- `web/chat.html` — the **Access** panel, **⎋ Sign out**
 - `.gitignore`, `scripts/privacy-check.js`, `src/studio/vcs/public-scan.js`

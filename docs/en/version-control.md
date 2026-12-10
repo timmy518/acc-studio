@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/version-control.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 For every turn sent from the chat window, ACC Studio keeps the request, the prompt actually sent to the model, the steps (the input and output of each tool call), the answer, and the before/after contents of files together as one unit. This document calls that unit a "version", and the collection of versions the "work record". It runs separately from git and works even when the folder has no git repository. This document explains, in order, what is recorded and when, what you find where on the `/versions` screen, how to work again from a past point, and what you cannot see.
 
@@ -53,7 +53,7 @@ The **Steps** box on screen reads the turn context record; the **Code changes** 
 2. **A baseline is taken.** Before running the model, the state of the files in the folders to watch is captured. Which folders are captured and how is described in section 2.2. At the same time the turn context record opens, and the prompt sent is stored as is.
 3. **The model works.** Each time the model calls a tool, its input is recorded, and when the result comes back the output, success or failure, and exit code are added. Just before an edit tool changes a file, the file's contents before the change are captured separately (used by the method that captures only modified files).
 4. **The turn ends.** The same folders are captured again and compared with the baseline. If any files changed, they are saved as that turn's version. The answer, usage and context size are added to the turn context record.
-5. **The chat window is notified.** If files changed, the answer card gets a **📌 Per-turn change record · <project name> (n files)** note and a **📝 Changed files:** line.
+5. **The chat window is notified.** If files changed, the answer card gets a **Per-turn change record · <project name> (n files)** note and a **Changed files:** line.
 
 ### 2.2 Capturing the whole folder vs. only modified files
 
@@ -99,7 +99,7 @@ Whichever method is used, the contents of the following are not saved.
 |---|---|---|
 | The original request | What you typed in the composer | The **User → <model>** card in the turn details, the turn card in the combined record per conversation |
 | The prompt actually sent to the model | The final version, including the `[이 창의 안내와 고정 지시문]` ("this window's guidance and fixed instructions") the window puts in front, the role, project work guidelines, input material excerpts, branch handover text and so on | **Context forwarded to the model** in the turn details |
-| Fixed instructions | The 📌 instructions applied to that folder and model | `instructions` in **Agent setup**, and inside the prompt above |
+| Fixed instructions | The instructions applied to that folder and model | `instructions` in **Agent setup**, and inside the prompt above |
 | Interim messages and thinking | What the model said while using tools, and the thinking or summaries the CLI emitted | **Interim message**, **Thinking** and **Summarize** in **Steps** |
 | Tool calls | For each call: the raw input, the raw output, success or failure, exit code, time taken | The terminal-style boxes in **Steps** |
 | File contents before and after, and the diff | Contents before the start and after the end, line-by-line diff | The **Code changes** card |
@@ -127,10 +127,10 @@ The turn details show the warning **Several works overlapped in this folder. The
 Open it from any of these. They all go to the same screen.
 
 1. **Tools ▾** at the top of the chat window → **Work history · changes per turn**. If a conversation is selected, that conversation's record opens.
-2. In the conversation list on the left, a conversation row's **⋮** (More) → **📋 Work history of this conversation** or **🔀 Changes per turn (diff)**.
-3. After selecting a conversation, **Conversation ▾** in the header → **📋 Work history**.
-4. **⋯** at the top right of an answer card → **📋 Work history**.
-5. **Work history ↗** at the end of the **📝 Changed files:** line under an answer card. It goes straight to that turn's version details.
+2. In the conversation list on the left, a conversation row's **⋮** (More) → **Work history of this conversation** or **Changes per turn (diff)**.
+3. After selecting a conversation, **Conversation ▾** in the header → **Work history**.
+4. **⋯** at the top right of an answer card → **Work history**.
+5. **Work history ↗** at the end of the **Changed files:** line under an answer card. It goes straight to that turn's version details.
 6. Type `http://127.0.0.1:<port>/versions` into the address bar.
 
 <p align="center">
@@ -143,7 +143,7 @@ Open it from any of these. They all go to the same screen.
   <img src="../images/en/dark/chat-card-files-menu.png" alt="An answer card that changed files, with its ⋯ menu" width="100%">
 </p>
 
-*The work record screen opens from **Work history ↗** at the end of the **📝 Changed files:** line under the card, or from **📋 Work history** at the bottom of the **⋯** menu.*
+*The work record screen opens from **Work history ↗** at the end of the **Changed files:** line under the card, or from **Work history** at the bottom of the **⋯** menu.*
 
 ### 3.2 Screen layout
 
@@ -190,7 +190,7 @@ Opening the screen with nothing added to the address shows this view. It gathers
   - What the status words mean: **Succeeded** is a successful turn that left a file version; **Failed or stopped** is a turn that failed or was stopped; **Run completed** is a turn that ended without a file version; **No end record** is a turn during which the server went down before the end was recorded; **Conversation history** and **Request history** are turns found only in the conversation history (shared record); **Running** and **Waiting** are turns still going.
 - Body: the request text, and red text if there was an error.
 - **View response**: expands to show the answer.
-- **📄 Changes diff · <project name> (n files)**: only on turns that changed files. If **· by modified files** follows, the version captured only modified files. Expanding it shows:
+- **Changes diff · <project name> (n files)**: only on turns that changed files. If **· by modified files** follows, the version captured only modified files. Expanding it shows:
   - **Open version details**: goes to that version's details in the timeline per project (section 3.6).
   - **Branch before start** and **Branch after finish**: section 4.1.
   - **＋ Register this folder as a project (local only)**: only for unregistered folders ([projects.md](projects.md)).
@@ -203,10 +203,10 @@ Opening the screen with nothing added to the address shows this view. It gathers
   <img src="../images/en/dark/versions-feed.png" alt="The right body with one conversation open: the filter button row and three turn cards" width="100%">
 </p>
 
-*The bottom card has **📄 Changes diff** and **n steps**, both collapsed.*
+*The bottom card has **Changes diff** and **n steps**, both collapsed.*
 
 <p align="center">
-  <img src="../images/en/dark/versions-diff.png" alt="A turn card with 📄 Changes diff expanded" width="100%">
+  <img src="../images/en/dark/versions-diff.png" alt="A turn card with Changes diff expanded" width="100%">
 </p>
 
 *At the top are **Open version details**, **Branch before start** and **Branch after finish**; below them is the code changes card.*
@@ -252,7 +252,7 @@ If you see **This turn's record has no separately saved tool results, so only ea
 
 ### 3.5 Code change history: the Code changes card
 
-This card appears inside **📄 Changes diff** on a turn card and in the version details.
+This card appears inside **Changes diff** on a turn card and in the version details.
 
 **Top line**
 
@@ -318,7 +318,7 @@ Clicking **Timeline per project** at the top left, or coming in through **Open v
 
 **Right version details** (top to bottom)
 
-1. Banner: the folder name and full path, **💬 Combined record of this conversation** (goes to that conversation's combined record; if that conversation was deleted, **💬 (deleted conversation)** appears instead, not a link, with the tooltip **The conversation that made this version was deleted**. Deleting a conversation keeps the versions and file contents it made in this view; it only leaves the **Combined record per conversation** list), **＋ Register this folder as a project (local only)** for unregistered folders, and **Open parent work** if there is a parent version.
+1. Banner: the folder name and full path, **Combined record of this conversation** (goes to that conversation's combined record; if that conversation was deleted, **(deleted conversation)** appears instead, not a link, with the tooltip **The conversation that made this version was deleted**. Deleting a conversation keeps the versions and file contents it made in this view; it only leaves the **Combined record per conversation** list), **＋ Register this folder as a project (local only)** for unregistered folders, and **Open parent work** if there is a parent version.
 2. The **User → <model>** card: the original request and the time it was sent.
 3. The model card: status (green **Succeeded**, red **Failed or stopped**), end time, **Run history (n)**, answer, error.
    - **Run history** is the event list of a tracked-folder turn. It shows, with times: **Work started**, **Session linked**, **Run environment** (the model and tool list the CLI reported), **Approval request**, **Approval response**, **Run note**, **Same folder used at once**, **Extra context forwarded**, tool steps, **Tool result · <state> · Exit code n** (first 4,000 characters of the body; beyond that, **(only part of the output saved)**), and **<model> edit tools finished · <file>**.
@@ -359,7 +359,7 @@ Command runs (shell, PowerShell and so on) can be seen in two places.
 
 In the version details, expanding **Context forwarded to the model** on the **Work version** card shows `prompt` (the full prompt sent) and `attachments` (the names, sizes and SHA-256 of attached files). These are the headers you can find in the prompt.
 
-- `[이 창의 안내와 고정 지시문]` ("this window's guidance and fixed instructions"): the window tool guidance, the role and the 📌 fixed instructions. Your new request comes below it.
+- `[이 창의 안내와 고정 지시문]` ("this window's guidance and fixed instructions"): the window tool guidance, the role and the fixed instructions. Your new request comes below it.
 - `[프로젝트 작업 지침]` ("project work guidelines"): the per-model guidelines and workflow written in the tracked folder's `work-context.json`.
 - `[입력 자료 · 아래 발췌는 참조용 데이터]` ("input materials · the excerpts below are reference data"): excerpts from the declared materials.
 - `[분기된 작업 이력 · 이전 요청은 참고용]` ("branched work history · the earlier request is for reference"): the handover text added to the first turn in a branch folder (section 4.1).
@@ -370,18 +370,18 @@ The system prompt and tool definitions that the CLI adds on its own are not here
 ### 3.9 Answers and usage
 
 - You see the answer on the model card in the version details and with **View response** on the turn card.
-- Usage (tokens) and context size are recorded but not shown on the `/versions` screen. See per-model totals in the chat window under **Tools ▾** → **📊 Usage**; a model reads a single turn's values with the `turn_context` tool ([agent-tools.md](agent-tools.md)). How full the current session's context window is shows in the composer's context usage ([settings.md](settings.md#2-2-context-usage)).
+- Usage (tokens) and context size are recorded but not shown on the `/versions` screen. See per-model totals in the chat window under **Tools ▾** → **Usage**; a model reads a single turn's values with the `turn_context` tool ([agent-tools.md](agent-tools.md)). How full the current session's context window is shows in the composer's context usage ([settings.md](settings.md#2-2-context-usage)).
 
 ### 3.10 Viewing directly in the chat window
 
 Some things can be seen in the chat window without going to `/versions`.
 
-- **📝 Changed files: <file name>, …** under an answer card: clicking a file name opens a tab for that file in the side pane on the right of the chat window, showing what that turn changed (**Change**). Switching to **Raw** shows the whole current file with line numbers, and **Open large in the work record ↗** goes to that turn's version details. File links in an answer open in the same side pane. The side pane's screens and what it can open are in [Side pane](side-pane.md#a-turns-change).
+- **Changed files: <file name>, …** under an answer card: clicking a file name opens a tab for that file in the side pane on the right of the chat window, showing what that turn changed (**Change**). Switching to **Raw** shows the whole current file with line numbers, and **Open large in the work record ↗** goes to that turn's version details. File links in an answer open in the same side pane. The side pane's screens and what it can open are in [Side pane](side-pane.md#a-turns-change).
 - An answer card's **⋯** → **Changed files**: shows the file changes recorded within 2 minutes before and after that turn. If there are none: **No file changes were recorded for this turn (only turns sent from this window are recorded).**
 - The list of work steps above the answer is explained in [features.md](features.md).
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-diff.png" alt="A file clicked under 📝 Changed files, with the turn's change open in the side pane" width="464">
+  <img src="../images/en/dark/side-pane-diff.png" alt="A file clicked under Changed files, with the turn's change open in the side pane" width="464">
 </p>
 
 *Above the tab you switch between **Change** and **Raw**; **Open large in the work record ↗** at the end of the change opens the version details.*
@@ -394,7 +394,7 @@ This takes the file state of a past version out into a **new folder** and starts
 
 **Steps**
 
-1. In `/versions`, open the version you want to start again from (expand **📄 Changes diff** on a turn card in section 3.3, or the version details in section 3.6).
+1. In `/versions`, open the version you want to start again from (expand **Changes diff** on a turn card in section 3.3, or the version details in section 3.6).
 2. Choose a button.
    - **Branch from files: Before start** (**Branch before start** in the combined record): the file state just before that turn started work.
    - **Branch from files: After finish** (**Branch after finish** in the combined record): the file state just after that turn ended.
@@ -449,8 +449,8 @@ This lets you change the per-model guidelines and workflow written in the tracke
 ### 4.3 Reverting the original folder
 
 - **The work record has no feature that overwrites the original folder with a past state.** If you need a past state, take it out into a new folder as in section 4.1 and copy the files you need yourself.
-- Reverting the original folder is done by the separate **📸 Snapshots** feature (for folders that are git repositories only). Use it from the composer's **Permission · folder ▾** → **Options ▾** → **📸 Snapshots**, from **📸 Snapshots** in the conversation menu, or from an answer card's **⋯** → **⏪ Revert**. Before reverting, it shows the list of files that will change and asks once more. Details are in [features.md](features.md).
-- Note: when the work record is on, the automatic snapshot before each turn is **off** by default (snapshots are taken only if the setting is explicitly on). Yet the **Automatic snapshot before each turn** checkbox in the **📸 Snapshots** window looks **checked** if the setting has never been changed. The screen and the actual behaviour differ. To use automatic snapshots, uncheck the box once and check it again so the value is saved.
+- Reverting the original folder is done by the separate **Snapshots** feature (for folders that are git repositories only). Use it from the composer's **Permission · folder ▾** → **Options ▾** → **Snapshots**, from **Snapshots** in the conversation menu, or from an answer card's **⋯** → **Revert**. Before reverting, it shows the list of files that will change and asks once more. Details are in [features.md](features.md).
+- Note: when the work record is on, the automatic snapshot before each turn is **off** by default (snapshots are taken only if the setting is explicitly on). Yet the **Automatic snapshot before each turn** checkbox in the **Snapshots** window looks **checked** if the setting has never been changed. The screen and the actual behaviour differ. To use automatic snapshots, uncheck the box once and check it again so the value is saved.
 
 ## 5. What you can and cannot see
 
@@ -480,7 +480,7 @@ This lets you change the per-model guidelines and workflow written in the tracke
 Details are in [agent-tools.md](agent-tools.md) and [features.md](features.md). This is only a summary.
 
 - **The `turn_context` tool**: lets a model see a table of contents of past turns and read just the version, the single tool call, or the few output lines it needs. A version is referred to as `v<8 characters>`, and an item within it as `v<8 characters>#<number>` (`#0` is the request). The 8 characters are the first 8 of the file version ID if there is one, and match the `auto-push turn <8 characters>` in auto-push commit messages. This tool is not attached to every turn; it is attached only to sessions started with the pack below, or to the turns of a model newly joining a long conversation.
-- **`[이어받은 맥락 묶음]` ("carried-over context pack")**: when the context of the session being resumed exceeds **New session threshold** in ⚙ Settings (default 200,000 tokens), that turn starts a new session within the same conversation and puts this pack in front of the prompt. The chat window shows a **🧳 … so it continues in a new session** note.
+- **`[이어받은 맥락 묶음]` ("carried-over context pack")**: when the context of the session being resumed exceeds **New session threshold** in ⚙ Settings (default 200,000 tokens), that turn starts a new session within the same conversation and puts this pack in front of the prompt. The chat window shows a **… so it continues in a new session** note.
 - There is also a read path for the screen and for tests, `GET /api/turns`.
 
 ## 7. Storage location and size
@@ -515,7 +515,7 @@ This is only an overview. The design and details are in [design/work-versions.md
 
 ## Related documents
 
-- [features.md](features.md): the chat window's list of work steps, 📸 snapshots and revert, fork
+- [features.md](features.md): the chat window's list of work steps, snapshots and revert, fork
 - [projects.md](projects.md): project registration, origin judgement and auto-push
 - [backup.md](backup.md): automatic backup and restore of the work record database
 - [agent-tools.md](agent-tools.md): tools for models such as `turn_context` and `work_branch`

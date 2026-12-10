@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/side-pane.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 The side pane is a panel on the right of the chat window. Without leaving the conversation it opens three things as tabs: **file tabs** for the files a model's answer mentions or a turn changed, **terminal tabs** where you open a shell on this PC and type, or watch the commands a model runs, and **browser tabs** where you open web pages in this PC's Edge and click through them. This document covers how to open the pane, the tabs each conversation has of its own, the parts and behaviour of each tab kind, how models use the terminal and the browser, what can be opened and what is limited, the limits on other devices, and the width and phone layout. The rest of the chat window is in the [screen guide](screens.md) and the [feature list](features.md).
 
@@ -46,15 +46,15 @@ The side pane is a panel on the right of the chat window. Without leaving the co
   <img src="../images/en/dark/side-pane-file.png" alt="The side pane: its title row with Files ▾, ⤢ and Close, the tab row, and cart.js with line numbers and highlighting" width="464">
 </p>
 
-- It is one panel of the drawer on the right (where panels such as ⚙ Settings and 📊 Usage open). Its title row holds **Side pane**, **Files ▾**, ⤢ (wide view) and **Close**; below it are the tab row and then the content of the picked tab.
+- It is one panel of the drawer on the right (where panels such as ⚙ Settings and Usage open). Its title row holds **Side pane**, **Files ▾**, ⤢ (wide view) and **Close**; below it are the tab row and then the content of the picked tab.
 - There are four tab kinds, told apart by the icon before the tab's name.
 
 | Icon | Tab | Content |
 |---|---|---|
-| 📄 | File | One file's text, preview or picture, or the change a turn made ([File tabs](#file-tabs)) |
-| ⌨ | Terminal | A shell you opened, or a command a model ran with its `terminal` tool ([Terminal tabs](#terminal-tabs)) |
+| ❐ | File | One file's text, preview or picture, or the change a turn made ([File tabs](#file-tabs)) |
+| ❯ | Terminal | A shell you opened, or a command a model ran with its `terminal` tool ([Terminal tabs](#terminal-tabs)) |
 | ▤ | Command output | The live output of a command Codex ran in its turn, read only ([The output of commands Codex runs](#the-output-of-commands-codex-runs)) |
-| 🌐 | Browser | A web page open in this PC's Edge (Chrome when there is no Edge) ([Browser tabs](#browser-tabs)) |
+| ◎ | Browser | A web page open in this PC's Edge (Chrome when there is no Edge) ([Browser tabs](#browser-tabs)) |
 
 - Terminal and command output tabs exist only when this PC has a way to start a terminal, browser tabs only when this PC has Edge or Chrome. Without them the kind does not appear, not even in the menu.
 - Within a conversation, one thing is one tab: opening a file or terminal that already has a tab goes to that tab instead of making a new one. Each conversation has its own tabs ([Tabs per conversation](#tabs-per-conversation)).
@@ -69,12 +69,12 @@ The side pane is a panel on the right of the chat window. Without leaving the co
 | What you do | What happens |
 |---|---|
 | Click a file link in an answer | The file opens in a new tab (or its existing tab). If the link has a line number, the pane goes to that line and marks it (the whole range, for a range). |
-| Click a file name under **📝 Changed files: …** on an answer card | The change that turn made to the file opens in the **Change** view ([A turn's change](#a-turns-change)). |
-| **Tools ▾** → **📄 Side pane** | Opens the pane. With no tab open, the [empty pane](#the-files-menu-and-the-empty-pane) shows. |
+| Click a file name under **Changed files: …** on an answer card | The change that turn made to the file opens in the **Change** view ([A turn's change](#a-turns-change)). |
+| **Tools ▾** → **Side pane** | Opens the pane. With no tab open, the [empty pane](#the-files-menu-and-the-empty-pane) shows. |
 | **Files ▾** → **New tab** → **New terminal** | Opens a shell in the selected conversation's working folder ([Opening a new terminal](#opening-a-new-terminal)). |
 | **Files ▾** → **New tab** → **New browser tab** | Opens an empty browser tab ([Opening a new browser tab](#opening-a-new-browser-tab)). |
 | Click the ▤ button on a Codex command row in a turn's steps | Opens that command's **Command output** tab (named **Output: <command>**). |
-| A model uses its terminal or browser tool | The tab appears by itself, in that turn's conversation. When the model waits for your input or your go-ahead, the pane opens with that tab in front; while you look at another conversation, the pane stays and that conversation's row in the list gets **⌨ Input needed** ([When a model uses the terminal](#when-a-model-uses-the-terminal), [When a model uses the browser](#when-a-model-uses-the-browser), [When a tab of another conversation waits for you](#when-a-tab-of-another-conversation-waits-for-you)). |
+| A model uses its terminal or browser tool | The tab appears by itself, in that turn's conversation. When the model waits for your input or your go-ahead, the pane opens with that tab in front; while you look at another conversation, the pane stays and that conversation's row in the list gets **❯ Input needed** ([When a model uses the terminal](#when-a-model-uses-the-terminal), [When a model uses the browser](#when-a-model-uses-the-browser), [When a tab of another conversation waits for you](#when-a-tab-of-another-conversation-waits-for-you)). |
 
 - **File links**: links shown with a dotted underline in an answer. A model that points at a file with a Markdown link such as `[cart.js](src/cart.js#L42)` makes one. A link with only a file name and no folder, such as `app.js:3`, opens too. `http` and `https` addresses are not file links; they open in a new browser tab. Text that is not a link, such as a path in backticks (`src/cart.js`), does not open.
 - **How a line number is written**: `cart.js:42`, `cart.js:42-50`, `cart.js#L42`, `cart.js#L42-L50`. A `file:///W:/shop-cart/cart.js` address works too.
@@ -83,13 +83,13 @@ The side pane is a panel on the right of the chat window. Without leaving the co
 ## Tabs per conversation
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-waiting.png" alt="The conversation list: the picked conversation “README install guide”, and ⌨ Input needed on the row of another conversation, “Fix the cart total bug”" width="300">
+  <img src="../images/en/dark/side-pane-waiting.png" alt="The conversation list: the picked conversation “README install guide”, and ❯ Input needed on the row of another conversation, “Fix the cart total bug”" width="300">
 </p>
 
 A side pane tab belongs to the conversation it was opened in. Pick another conversation in the list and the pane shows that conversation's tabs only.
 
 - **Switching conversations**: the current conversation's tabs are hidden and the picked conversation's come back, with the tab you last looked at there picked. Hidden tabs are not closed: a terminal keeps running, a browser page stays as it was, and the tabs are still there when you come back. When the picked conversation has no tab, the tab row disappears and the [empty pane](#the-files-menu-and-the-empty-pane) (the files that conversation worked on) shows. Whether the pane is open or closed does not change when you switch.
-- **Which conversation a tab joins**: a tab you open (a file link in an answer, **📝 Changed files**, **New terminal**, **New browser tab**) belongs to the conversation picked at that moment. A tab a model opens with its `terminal` or `browser` tool belongs to that turn's conversation: while you look at another conversation it appears there quietly and shows when you pick that conversation. A Codex command output tab appears only while that conversation is on screen with the pane open.
+- **Which conversation a tab joins**: a tab you open (a file link in an answer, **Changed files**, **New terminal**, **New browser tab**) belongs to the conversation picked at that moment. A tab a model opens with its `terminal` or `browser` tool belongs to that turn's conversation: while you look at another conversation it appears there quietly and shows when you pick that conversation. A Codex command output tab appears only while that conversation is on screen with the pane open.
 - **The whole view's own tabs**: tabs opened with no conversation picked (**All (every model)**, or a new conversation from **＋ New conversation** before its first request) go into a set of their own that belongs to no conversation. A file link clicked on an answer card in the whole view opens there too. That set shows only while no conversation is picked. Sending the first request of a new conversation picks that conversation, so tabs opened before it stay in the whole view's set.
 - **The same file in two conversations**: each conversation gets a tab of its own. Terminal and browser tabs stand for one thing on the server, so they exist only in the conversation they belong to.
 - **The Files ▾ menu**: **Reopen a closed tab** and **Close all tabs** act on the current conversation's tabs only.
@@ -99,7 +99,7 @@ A side pane tab belongs to the conversation it was opened in. Pick another conve
 
 When a model asks for input in a terminal of another conversation (`ask_user`), or waits in the browser for something a person must do (`wait_user`), the screen and the side pane stay as they are. Instead:
 
-- The row of that conversation in the list gets **⌨ Input needed**. Hover over it for **A side pane tab is waiting for you · click to open it**. For a tab of the whole view's set it goes on the **All (every model)** row.
+- The row of that conversation in the list gets **❯ Input needed**. Hover over it for **A side pane tab is waiting for you · click to open it**. For a tab of the whole view's set it goes on the **All (every model)** row.
 - A toast **Side pane of “<conversation name>”: Input needed: …** appears at the top. With notifications on under ⚙ **This device** a sound plays, plus a desktop notification when the window is hidden.
 - Click that row: the window switches to that conversation, the side pane opens and the waiting tab comes to the front.
 - The mark goes when you look at that tab, when the wait is over (the input is done, **Input done** or **Continue** is pressed, someone typed in another window, the command ended), or when the tab is closed.
@@ -109,7 +109,7 @@ When a model asks for input in a terminal of another conversation (`ask_user`), 
 
 At the top of a tab are the file's path (the folder dimmed, the file name in bold) and the [button row](#the-buttons-at-the-top-of-a-tab); below them come notes and the content. The view it opens in:
 
-- **Change** when opened from **📝 Changed files** or **Files this conversation worked on**.
+- **Change** when opened from **Changed files** or **Files this conversation worked on**.
 - **Preview** for a Markdown file (`.md`, `.markdown`, `.mdx`) opened without a line number.
 - **Raw** otherwise.
 
@@ -148,11 +148,11 @@ When a file can be shown more than one way, the left of the button row holds whi
   <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane: the lines a turn removed from and added to cart.js, and Open large in the work record ↗ below" width="464">
 </p>
 
-- It opens when you click a file name under **📝 Changed files: …** on an answer card. It shows the change that turn made to the file the same way the work record screen compares code: removed lines on a red background with `-`, added lines on a green background with `+`.
+- It opens when you click a file name under **Changed files: …** on an answer card. It shows the change that turn made to the file the same way the work record screen compares code: removed lines on a red background with `-`, added lines on a green background with `+`.
 - A file the turn created shows **A new file.** and its content. With nothing to show, it says **No change to show.**
 - When the turn has a work record version, **Open large in the work record ↗** appears at the bottom. It goes to that version on the work record screen (`/versions`), where the side-by-side view, branching and the rest are ([Work record](version-control.md)).
 - **Raw** shows the file as it is on disk now; **Change** goes back to the change.
-- Changes are recorded only for turns sent from this window. A turn sent from a terminal or a desktop app has no **📝 Changed files** row.
+- Changes are recorded only for turns sent from this window. A turn sent from a terminal or a desktop app has no **Changed files** row.
 
 ### The buttons at the top of a tab
 
@@ -175,7 +175,7 @@ When a file can be shown more than one way, the left of the button row holds whi
 
 With no tab open in this conversation, the pane shows its empty view:
 
-- A note at the top: **Click a file link in an answer or a file under 「📝 Changed files」 to open it here as a tab. Tabs stay when you open another panel and come back.**
+- A note at the top: **Click a file link in an answer or a file under 「Changed files」 to open it here as a tab. Tabs stay when you open another panel and come back.**
 - **Files this conversation worked on**: the same list as the menu, up to 200. It is built from the records of turns sent from this window, so without such turns it says **This conversation's turn records have no files (only turns sent from this window are recorded).**
 - **Open by path**: type a file path in the box and press **Open** (or Enter). An absolute path works, and so does a path relative to the working folder. A line number such as `cart.js:42` works too.
 
@@ -214,7 +214,7 @@ A shell on this PC, inside the side pane. It works like a terminal window next t
 
 1. Pick a conversation in the list. The terminal opens in that conversation's working folder (with no conversation picked, in the folder in the folder box under the composer, else in the server's default folder).
 2. Press **Files ▾** → **New tab** → **New terminal** in the side pane's title row.
-3. A new ⌨ tab opens with a shell. On Windows it is Windows PowerShell (`powershell.exe -NoLogo`, `cmd.exe` if there is none); on macOS and Linux it is `$SHELL` (`/bin/sh` if unset) as a login shell. The tab is named after the shell (for example `powershell`).
+3. A new ❯ tab opens with a shell. On Windows it is Windows PowerShell (`powershell.exe -NoLogo`, `cmd.exe` if there is none); on macOS and Linux it is `$SHELL` (`/bin/sh` if unset) as a login shell. The tab is named after the shell (for example `powershell`).
 4. Click the shell and type. Change the tab's width and the shell's line width follows.
 
 Example: if the Claude sign-in expired and a turn failed with **The Claude CLI sign-in on this PC has expired.**, type `claude auth login` in a new terminal and sign in as it says. The terminal inherits the server's `CLAUDE_CONFIG_DIR`, so the window's Claude turns use the sign-in you made here.
@@ -250,13 +250,13 @@ The shell inherits the server's environment variables except the ones only the s
 ### When a model uses the terminal
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-terminal-ask.png" alt="A terminal tab where a model asks for input: ⌨ Input needed, its message, the Input done button, and a Password: prompt below" width="464">
+  <img src="../images/en/dark/side-pane-terminal-ask.png" alt="A terminal tab where a model asks for input: Input needed, its message, the Input done button, and a Password: prompt below" width="464">
 </p>
 
 In turns you send from this window, the model can run commands in a side pane terminal with the MCP tool `terminal` (only while the terminal feature is on; arguments and permissions are in [Agent tools](agent-tools.md)). It is meant for commands that take long or may need a person to type a sign-in or a password.
 
-- **Running**: when the model calls `run`, the turn's progress card shows **⌨ Ran in a terminal: <command>**, and a ⌨ tab for the command appears quietly among that conversation's side pane tabs (the pane is not opened; while you look at another conversation it shows when you pick that one). The tab is named after the start of the command, and its state is **● Running · Command run by a model**. Open the pane to watch the output live.
-- **Asking for input**: when the model calls `ask_user`, a window showing that conversation opens the side pane with that tab in front, and below the tab's top row come **⌨ Input needed**, the model's message (for example "Please type your GitHub password"), **Click the terminal below and type. When you are done, press Input done.** and an **Input done** button. A toast **Input needed: …** appears at the top, and with notifications on under ⚙ **This device** a sound plays, plus a desktop notification when the window is hidden. While you look at another conversation, the pane stays and that conversation's row in the list gets **⌨ Input needed** ([When a tab of another conversation waits for you](#when-a-tab-of-another-conversation-waits-for-you)).
+- **Running**: when the model calls `run`, the turn's progress card shows **Ran in a terminal: <command>**, and a ❯ tab for the command appears quietly among that conversation's side pane tabs (the pane is not opened; while you look at another conversation it shows when you pick that one). The tab is named after the start of the command, and its state is **● Running · Command run by a model**. Open the pane to watch the output live.
+- **Asking for input**: when the model calls `ask_user`, a window showing that conversation opens the side pane with that tab in front, and below the tab's top row come **Input needed**, the model's message (for example "Please type your GitHub password"), **Click the terminal below and type. When you are done, press Input done.** and an **Input done** button. A toast **Input needed: …** appears at the top, and with notifications on under ⚙ **This device** a sound plays, plus a desktop notification when the window is hidden. While you look at another conversation, the pane stays and that conversation's row in the list gets **❯ Input needed** ([When a tab of another conversation waits for you](#when-a-tab-of-another-conversation-waits-for-you)).
 - **Typing and handing back**: click the shell and type (at a password prompt the characters you type are not shown, which is normal). The model gets control back when the command ends, when you press **Input done**, or when the output has been quiet for 4 seconds after you pressed Enter. It receives the output text and the exit code and goes on.
 - **Approval**: in a turn with **Safe** permission, every run (`run`), typing (`write`) and ending (`kill`) first raises an approval card named **Run in terminal**. The card shows the command and folder (or the text to type). Pressing **Keep allowing this tool for this task** on the card stops the questions for the rest of that turn. **Auto** turns are asked too (such a command passes through no program's sandbox or review). **Bypass** turns are not asked; **Read-only** and **Plan only** turns can only read output and list terminals ([Permissions](permissions.md)).
 - **Closing the tab**: a command a model ran keeps running when you close its tab. Reopen it with **Files ▾** → **Reopen a closed tab**. To stop it, press **■ End** on the tab.
@@ -296,7 +296,7 @@ Web pages inside the side pane, which you can view and click. Most sites refuse 
 ### Opening a new browser tab
 
 1. Press **Files ▾** → **New tab** → **New browser tab** in the side pane's title row.
-2. The empty 🌐 tab says **Type an address above. It opens in Edge on this PC, and sign-ins stay in this browser.**
+2. The empty ◎ tab says **Type an address above. It opens in Edge on this PC, and sign-ins stay in this browser.**
 3. Type `https://example.com`, `example.com` or `localhost:3000` in the address bar (**Type an address and press Enter**) and press Enter. Without a scheme, `https://` is added, or `http://` for `localhost` and IP addresses. Text that is not an address, such as words with spaces, is refused with **That is not an address. Type one starting with https:// or a name like example.com.** There is no search.
 4. When the page opens, the tab takes the page's title as its name.
 
@@ -307,7 +307,7 @@ Web pages inside the side pane, which you can view and click. Most sites refuse 
 | ← / → | Back / Forward. Dimmed when there is nowhere to go. |
 | ⟳ | Reload. While the page loads it turns into ✕ (Stop). |
 | Address bar | The current address. Click it, edit, and press Enter to go. Esc puts the current address back. |
-| Note rows | Shown under the address bar only when needed: the model waiting (**🤖 The model is waiting: …** with **Continue**), the page's questions (alert, confirm, prompt), and notices from the server (a blocked address, an upload and so on, closed with ×). |
+| Note rows | Shown under the address bar only when needed: the model waiting (**The model is waiting: …** with **Continue**), the page's questions (alert, confirm, prompt), and notices from the server (a blocked address, an upload and so on, closed with ×). |
 | The page | The page as Edge draws it. The tab's size is the page's size. |
 
 - **Clicks and the wheel**: click the picture and Edge clicks the same spot (double and triple clicks and dragging included). The mouse wheel scrolls the page. On a touch screen a finger drag scrolls and a short tap clicks.
@@ -329,9 +329,9 @@ Browser tabs live in the server. Other windows on this PC and the window on your
 
 In turns you send from this window, the model uses the side pane's browser with the MCP tool `browser` (only when this PC has Edge or Chrome; arguments and permissions are in [Agent tools](agent-tools.md)).
 
-- **Opening**: when the model opens an address with `open`, a new 🌐 tab appears in that turn's conversation with a toast **The model opened a page in the side pane: example.com**. With that conversation on screen and the pane open the tab comes to the front; with the pane closed the tab is only marked. While you look at another conversation the toast starts with that conversation's name.
+- **Opening**: when the model opens an address with `open`, a new ◎ tab appears in that turn's conversation with a toast **The model opened a page in the side pane: example.com**. With that conversation on screen and the pane open the tab comes to the front; with the pane closed the tab is only marked. While you look at another conversation the toast starts with that conversation's name.
 - **Reading and screenshots**: `read` gives the model the address, title and visible text (up to 20,000 characters); `screenshot` saves the page as a PNG and gives the model its path. The PNG is deleted after an hour.
-- **Handing over to you**: for something a person must do, such as signing in, the model calls `wait_user`. With that conversation on screen the side pane opens (while you look at another conversation, that conversation's row in the list gets **⌨ Input needed** instead) and the tab's note row shows **🤖 The model is waiting: <the model's message>** with a **Continue** button. Sign in on the page, press **Continue**, and the model gets control back. One wait lasts up to 10 minutes; if you have not pressed it by then, the model can wait again.
+- **Handing over to you**: for something a person must do, such as signing in, the model calls `wait_user`. With that conversation on screen the side pane opens (while you look at another conversation, that conversation's row in the list gets **❯ Input needed** instead) and the tab's note row shows **The model is waiting: <the model's message>** with a **Continue** button. Sign in on the page, press **Continue**, and the model gets control back. One wait lasts up to 10 minutes; if you have not pressed it by then, the model can wait again.
 - **Approval**: in a turn with **Safe** permission, each site (origin) the turn opens for the first time raises an approval card **Open browser** with the site and address. **Keep allowing this tool for this task** stops the questions for the rest of that turn's sites. **Auto** turns are not asked for internet addresses, only for this PC (localhost on another port) or the home network (private IPs, the Tailscale range, names such as `.local`). **Bypass** turns are not asked; **Read-only** and **Plan only** turns can only `read` and `screenshot`. A model picks and reads only its own conversation's tabs (and the shared tabs opened with no conversation picked) ([Permissions](permissions.md)).
 - **What a model cannot do**: click and type. Clicking and typing on the page are yours alone.
 
@@ -358,10 +358,10 @@ In turns you send from this window, the model uses the side pane's browser with 
 
 | Tab | After a reload | After a server restart |
 |---|---|---|
-| 📄 File | The tabs you had open come back per conversation (the whole view's too). Pick the conversation and its tabs open again (content read anew), with the picked tab. Whether the pane was open comes back only with the first conversation restored after the reload. Kept in this browser (`agentchat.sidePane.tabs`, the last 30 conversations). | Same as a reload. |
-| ⌨ Terminal | Reattaches to terminals still running and draws the output the server kept. A terminal waiting for input comes to the front (one of another conversation puts **⌨ Input needed** on that conversation's row). | Shells and commands end: **This terminal has ended: the server restarted or the terminal was closed.** |
+| ❐ File | The tabs you had open come back per conversation (the whole view's too). Pick the conversation and its tabs open again (content read anew), with the picked tab. Whether the pane was open comes back only with the first conversation restored after the reload. Kept in this browser (`agentchat.sidePane.tabs`, the last 30 conversations). | Same as a reload. |
+| ❯ Terminal | Reattaches to terminals still running and draws the output the server kept. A terminal waiting for input comes to the front (one of another conversation puts **❯ Input needed** on that conversation's row). | Shells and commands end: **This terminal has ended: the server restarted or the terminal was closed.** |
 | ▤ Command output | Not reopened. Open it again with ▤ in the steps. | The output is gone. |
-| 🌐 Browser | The server's tabs come back as they were. | The tab list is gone. Sign-ins stay in the profile. |
+| ◎ Browser | The server's tabs come back as they were. | The tab list is gone. Sign-ins stay in the profile. |
 
 ## On another device
 
@@ -369,9 +369,9 @@ Another device that signed in with the password (a phone, for example) can open 
 
 | Tab | Works on another device | Only in a window opened on this PC |
 |---|---|---|
-| 📄 File | Viewing files in the range above | Opening files whose names suggest secrets. Another device gets no confirm button: **A file that may hold secrets can be viewed only in a window opened on this PC.** |
-| ⌨ Terminal, ▤ Command output | Watching the output live, copying | Opening a new terminal, typing, resizing, ending, **Input done** |
-| 🌐 Browser | Seeing the page | Going to an address, clicking, typing, opening and closing tabs, **Continue**, answering the page's questions |
+| ❐ File | Viewing files in the range above | Opening files whose names suggest secrets. Another device gets no confirm button: **A file that may hold secrets can be viewed only in a window opened on this PC.** |
+| ❯ Terminal, ▤ Command output | Watching the output live, copying | Opening a new terminal, typing, resizing, ending, **Input done** |
+| ◎ Browser | Seeing the page | Going to an address, clicking, typing, opening and closing tabs, **Continue**, answering the page's questions |
 
 - A tab another device may not control carries a note at the top of its content. Terminal: **View only · you can type into terminals only in a window opened on this PC (allow it in ⚙ Settings → Side pane)**. Browser: **View only · the browser can be driven only from a window opened on this PC (⚙ Settings → Side pane on this PC can allow it)**. Closing a browser tab on another device removes it from that window only; the server's tab stays.
 - **Allowing it**: in a window opened on this PC, turn on **Allow terminal input from other devices** or **Allow driving the browser from other devices** under ⚙ Settings → **Side pane**. Both are off by default and ask once when turned on. Another device cannot turn them on ([Settings](settings.md)). Allowing terminal input lets any signed-in device run commands on this PC; allowing browser control lets other devices use the sign-ins kept in that browser. What that means is in [Login, remote access and secret vault](security.md).
@@ -411,4 +411,4 @@ How to connect from another device is in [Access from outside](remote-access.md)
 - `web/side-browser.js`, `.css`: browser tabs (the picture, passing clicks, wheel and keys, note rows), ⚙ **Allow driving the browser from other devices**
 - `src/server/browser-pane.js`: finding Edge or Chrome (`findBrowser`), the address check (`checkUrl`), the picture stream, `/api/browser/*`, the models' `browser` tool (`tool`), closing and sleeping
 - `src/server/file-view.js`: `GET /api/file`, `GET /api/file/raw` (pictures). What may be opened, the folders never opened, secret names, size limits (text 2 MB, pictures 10 MB)
-- `web/chat.html`: **📄 Side pane** in **Tools ▾** (`sidePaneBtn`), **⌨ Input needed** in the conversation list (`spWait`), the file names under **📝 Changed files** (`a[data-diff]`), ⚙ **Side pane** (`spTermRow`, `spBrowserRow`)
+- `web/chat.html`: **Side pane** in **Tools ▾** (`sidePaneBtn`), **❯ Input needed** in the conversation list (`spWait`), the file names under **Changed files** (`a[data-diff]`), ⚙ **Side pane** (`spTermRow`, `spBrowserRow`)

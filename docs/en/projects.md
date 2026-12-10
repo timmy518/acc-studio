@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/projects.md)
 
-> As of 2026-12-11 · v1.5.0
+> As of 2026-12-11 · v1.5.1
 
 Two different things in this program are called a "project". One is a **project** that groups several folders (set per conversation). The other is a **work-record registered folder**, a folder the work record watches on every turn (this is where the auto-push setting lives). This document explains where you create and change each of them, what changes once a folder is registered, the conditions and commit format of GitHub auto-push, and what a first-time user should know.
 
@@ -24,9 +24,9 @@ Two different things in this program are called a "project". One is a **project*
 | | Project (folder group) | Work-record registered folder |
 |---|---|---|
 | Unit | Several folders. Can have parent and child projects | One folder |
-| Where to create | **Tools ▾** → **🗂 Projects** | **＋ Register this folder as a project (local only)** in `/versions`, **Register real projects** in `/cluster` |
+| Where to create | **Tools ▾** → **Projects** | **＋ Register this folder as a project (local only)** in `/versions`, **Register real projects** in `/cluster` |
 | What it does | Groups conversations by project. Used for session start records, the scope of `turn_context` and origin checks | Snapshots the whole folder on every turn and keeps it in the work record. Model branches (`work_branch`), auto-push, materials folder link |
-| Shown as | **🗂 Project: name** in the conversation header | **📁 path · version tracked** in the projects panel, a solid label in the work record |
+| Shown as | **Project: name** in the conversation header | **⌂ path · version tracked** in the projects panel, a solid label in the work record |
 
 The two are connected.
 
@@ -37,17 +37,17 @@ The two are connected.
 
 ### 2.1 Opening the panel
 
-- At the top of the chat window, **Tools ▾** → **🗂 Projects** (description: Folder groups · per-conversation projects · memory folder collisions). Press it again to close.
+- At the top of the chat window, **Tools ▾** → **Projects** (description: Folder groups · per-conversation projects · memory folder collisions). Press it again to close.
 - If a conversation is selected when you open it, **Selected conversation** appears at the top of the panel (section 3).
 
 <p align="center">
   <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="248">
 </p>
 
-*🗂 Projects is the fourth of the panel items.*
+*Projects is the fourth of the panel items.*
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-projects-all.png" alt="The 🗂 Projects panel opened with no conversation selected: help text, project list with folder rows, New project" width="464">
+  <img src="../images/en/dark/chat-panel-projects-all.png" alt="The Projects panel opened with no conversation selected: help text, project list with folder rows, New project" width="464">
 </p>
 
 ### 2.2 Parts of the panel
@@ -58,7 +58,7 @@ The two are connected.
   - Bold: the project name
   - Small text: the project ID, **parent: name**, **registered folder** (for a virtual project), **n conversations**
   - Buttons: **Rename**, **Parent**, **Add folder**, **Delete** (a virtual project has no **Delete**)
-  - Folder rows: **📁 path · role**, **· version tracked** if it is a work-record registered folder, and **Remove** at the end
+  - Folder rows: **⌂ path · role**, **· version tracked** if it is a work-record registered folder, and **Remove** at the end
 - **New project** at the bottom.
 
 ### 2.3 What each button does
@@ -85,11 +85,11 @@ Every button that changes something asks once more in a confirmation dialog befo
 ### 3.1 Where to set it
 
 1. Select a conversation in the list on the left.
-2. Open **Conversation ▾** on the banner; it has a **🗂 Project: …** button. What the label means:
-   - **🗂 Project: name**: a project you set
-   - **🗂 Project: name (by folder)**: not set; the project its working folder belongs to is used
-   - **🗂 Project: Not set**: not set, and the folder belongs to no project either
-3. Pressing the button opens the projects panel with **Selected conversation** (conversation name, **📁 Working folder**) at the top.
+2. Open **Conversation ▾** on the banner; it has a **Project: …** button. What the label means:
+   - **Project: name**: a project you set
+   - **Project: name (by folder)**: not set; the project its working folder belongs to is used
+   - **Project: Not set**: not set, and the folder belongs to no project either
+3. Pressing the button opens the projects panel with **Selected conversation** (conversation name, **⌂ Working folder**) at the top.
 4. Choose a project in the **Project** box and press **Set**.
 5. Confirm **Assign this conversation to the project “name”?** and the note **Project set** appears.
 6. To clear the assignment, choose **Not set** and press **Set**. Confirmation: **Clear this conversation's project? It will then use the project its working folder belongs to.**
@@ -100,10 +100,10 @@ Once you set it, the project attached to that conversation's past turn records a
   <img src="../images/en/dark/chat-banner-menu.png" alt="Conversation ▾ opened" width="100%">
 </p>
 
-*The **🗂 Project: … (by folder)** item near the bottom opens the projects panel for this conversation.*
+*The **Project: … (by folder)** item near the bottom opens the projects panel for this conversation.*
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-projects.png" alt="The 🗂 Projects panel opened with a conversation selected" width="464">
+  <img src="../images/en/dark/chat-panel-projects.png" alt="The Projects panel opened with a conversation selected" width="464">
 </p>
 
 *The **Selected conversation** box at the top has the **Project** chooser and the **Set** button.*
@@ -123,7 +123,7 @@ In addition, a new conversation made by forking inherits the original conversati
 ## 4. Choosing a project for a new conversation
 
 1. In the **New conversation** state, press **Permission · folder ▾** under the input box to open the folder row.
-2. To the right of the **📁 Working folder** box you see a small **🗂 name · by folder ▾** (or **🗂 No project ▾**). It follows the folder when you change it.
+2. To the right of the **⌂ Working folder** box you see a small **name · by folder ▾** (or **No project ▾**). It follows the folder when you change it.
 3. Pressing it opens the **Project of the new conversation** menu. Choose **By folder (name)** or another project. The chosen project gets a **✓** in front.
 4. When you send, the conversation is assigned to the chosen project as its first session is created.
 
@@ -137,10 +137,10 @@ In addition, a new conversation made by forking inherits the original conversati
 - If no project is chosen, you see **Pick a project above to create a new folder for it.**
 
 <p align="center">
-  <img src="../images/en/dark/chat-new-project.png" alt="A warning under the folder row after choosing another project with 🗂 … ▾ in a new conversation" width="100%">
+  <img src="../images/en/dark/chat-new-project.png" alt="A warning under the folder row after choosing another project with … ▾ in a new conversation" width="100%">
 </p>
 
-*The **🗂 Admin tools ▾** on the folder row is the chosen project. Below it, the **⚠ n conversations of other projects (…) also use this folder…** warning and the **Create a new folder** button have appeared. The open menu is not in the picture.*
+*The **Admin tools ▾** on the folder row is the chosen project. Below it, the **⚠ n conversations of other projects (…) also use this folder…** warning and the **Create a new folder** button have appeared. The open menu is not in the picture.*
 
 ## 5. Registering a folder with the work record
 
@@ -149,7 +149,7 @@ In addition, a new conversation made by forking inherits the original conversati
 **(a) From the work record screen**
 
 1. In `/versions`, open a version of a folder that is not registered (dashed label).
-2. Press **＋ Register this folder as a project (local only)** on the version detail strip or inside **📄 Changes diff** on a turn card.
+2. Press **＋ Register this folder as a project (local only)** on the version detail strip or inside **Changes diff** on a turn card.
 3. Confirmation: **Register this folder as a project? path / Once registered, every turn run in the window records this folder's changes in Work history. It is registered with GitHub auto-push off.**
 4. Once you confirm, the button changes to **✓ Registered (local only)** and **Registered as a project. (GitHub auto-push off)** appears. The name becomes the folder name.
 

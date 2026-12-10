@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/remote-access.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-11 · v1.5.1
 
 By default the server opens only on this PC. To use it from a phone or another PC, pick one of the four routes below. ACC Studio does not include a connection program such as Tailscale. You download any program you need from the service's official site, install it yourself and use it with your own account. On every route, other devices sign in with the password.
 
@@ -35,7 +35,7 @@ If this is your first time, the **Tailscale app** is recommended: the address is
 
 ## What every route shares
 
-- **Password.** Another device enters the password once when it first opens the window and stays signed in for 30 days. On this PC's window you see and copy the password under **Tools ▾** → **🔑 Access** (password file method). The first password is 12 random characters. If you set your own, 12 characters or more are recommended. Details are in [security.md](security.md).
+- **Password.** Another device enters the password once when it first opens the window and stays signed in for 30 days. On this PC's window you see and copy the password under **Tools ▾** → **Access** (password file method). The first password is 12 random characters. If you set your own, 12 characters or more are recommended. Details are in [security.md](security.md).
 - **Requests that count as this PC.** This PC's window opens without a password and may do the things only this PC can do, such as **Always allow**, **Restart server**, seeing the password and the automatic backup settings. The server counts a request as this PC only when all of these hold:
   - it came from `127.0.0.1` or `::1`;
   - the address-bar name (`Host`) is `localhost`, `127.0.0.1` or `[::1]`;
@@ -55,7 +55,7 @@ If this is your first time, the **Tailscale app** is recommended: the address is
 npm start -- --lan
 ```
 
-- Open `http://<PC's local address>:47862` in the phone's browser. The address appears in the server console and in **🔑 Access**.
+- Open `http://<PC's local address>:47862` in the phone's browser. The address appears in the server console and in **Access**.
 - The server listens on every address, so anyone on the same network can reach the sign-in screen.
 - There is no proxy in front, so do not turn on `--proxy`. With it on, a device on the same network could make up its address with `X-Forwarded-For`.
 
