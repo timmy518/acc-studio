@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/mcp.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-11 · v1.5.0
 
 This program has three MCP servers. `agentchat-mcp.js` gives the models conversation tools, and `approval-mcp.js` turns Claude's approval requests into cards on screen. `claude-mcp.js` is used when another program outside the window, such as Codex, calls Claude Code. This document explains what the three servers are and how the window attaches them to each CLI on every turn. It also covers what happens in window turns to the MCP servers you registered in each CLI yourself.
 
@@ -28,7 +28,7 @@ All three are Node.js scripts. They talk over standard input and output (stdio),
 | File | Server name | What it does | Who starts it |
 |---|---|---|---|
 | `hooks/agentchat-mcp.js` | `agentchat` | Tools to look at other conversations, send messages, delegate, change settings, use the side pane's terminal and browser, read records and branch. Each tool is a passage to `/api/agent/*` of the chat window server on this PC. The tools are described in [Internal tools the models use](agent-tools.md). | The window, on every turn |
-| `hooks/approval-mcp.js` | `approvals` | A single `ask` tool. When Claude Code wants to use a tool that needs approval, it calls this tool, which passes the request to the server's `/api/approval/ask`, shows an approval card on screen and returns your answer. If it cannot reach the server, or there is no answer within 11 minutes, it denies. | The window, on every Claude turn |
+| `hooks/approval-mcp.js` | `approvals` | A single `ask` tool. When Claude Code wants to use a tool that needs approval, it calls this tool, which passes the request to the server's `/api/approval/ask`, shows an approval card on screen and returns your answer. If it cannot reach the server, or there is no answer within 11 minutes, it denies. An approval card ends as declined after 10 minutes, so the extra minute is there to receive that refusal. Every call carries the turn's key (`AGENT_CHAT_KEY`). | The window, on every Claude turn |
 | `hooks/claude-mcp.js` | `claude-bridge` | `claude_sessions`, `claude_ask`, `claude_resume`. Runs Claude Code on your PC (`claude -p`) with your Claude subscription. | You, by registering it in another program |
 
 Environment variables they read:
@@ -69,8 +69,8 @@ The window starts Claude Code with `claude -p --output-format stream-json --verb
 
 - `--permission-prompt-tool mcp__approvals__ask`: in print mode (`-p`) Claude Code cannot ask a person, so it calls this tool when it needs approval. An approval card then appears in the window.
 - `--settings '{"crossSessionInbound":"accept"}'`: needed to receive messages from other models into the inbox of the running session. It is added only to turns that have the agentchat server.
-- Arguments per permission: Auto is `--permission-mode acceptEdits --allowedTools Bash PowerShell WebFetch WebSearch mcp__agentchat`. Safe is `--permission-mode manual`; Read-only is `manual` with the edit and shell tools forbidden (`--disallowedTools Edit Write NotebookEdit Bash PowerShell`); Plan only is `--permission-mode plan`.
-- The approvals server is attached to every Claude turn whatever the permission. Even in an Auto turn, when the CLI asks something, the server allows it without a card.
+- Arguments per permission: Auto is `--permission-mode auto --allowedTools mcp__agentchat` (Claude Code's auto mode) and Bypass is `--permission-mode bypassPermissions`. Safe is `--permission-mode manual`; Read-only is `manual` with the edit and shell tools forbidden (`--disallowedTools Edit Write NotebookEdit Bash PowerShell`); Plan only is `--permission-mode plan`.
+- The approvals server is attached to every Claude turn whatever the permission, and asks with the turn's key (`AGENT_CHAT_KEY`). When the CLI asks something in a Bypass turn the server allows it without a card; what Claude Code's auto mode hands to the user in an Auto turn is asked with a card.
 
 ### Codex
 
@@ -124,7 +124,8 @@ Approval of those tools depends on the permission.
 | Permission | Claude | Codex (app-server) | Antigravity |
 |---|---|---|---|
 | Safe | An approval card when the CLI asks. Tools allowed in advance in the Claude Code settings are not asked about | A card when the MCP server or Codex asks for confirmation | Card |
-| Auto | The allow list has only `mcp__agentchat`, so the CLI asks, but the server allows without a card and leaves "(auto-allowed)" on the turn card | Allows each request at once and notes it on the turn card | Allowed |
+| Auto | The allow list has only `mcp__agentchat`; what Claude Code's auto mode hands to the user is asked with a card | Codex's automatic review judges and its verdicts are noted on the turn card | Allowed |
+| Bypass | Every check is skipped. Anything the CLI asks anyway, the server allows without a card and leaves "(auto-allowed)" on the turn card | Allows each request at once and notes it on the turn card | Allowed |
 | Read-only | A card when the CLI asks | Denies without asking anything | Denied if the tool kind is edit, delete, move or execute; otherwise a card |
 | Plan only | Follows Claude Code's plan mode rules (not confirmed) | Same as Read-only | Same as Read-only |
 

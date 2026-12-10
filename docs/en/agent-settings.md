@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-settings.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-11 · v1.5.0
 
 Besides coding, you can ask the models in this window, in plain words, to do things about the window itself: change its settings, read other conversations and send them messages, split work with another company's model, or find and open past records. This document explains, from the user's point of view, what you can ask for, what happens on screen when you do, and how far it goes. Details such as tool names and arguments are in [Internal tools models use](agent-tools.md).
 
@@ -57,6 +57,7 @@ Settings are for the user to decide, so the tool is not given to turns started b
 | Read-only, Plan only | Allowed | Not allowed. The model answers "please ask again with the Safe or Auto permission" |
 | Safe | Allowed | Every change brings up the **Change setting** approval card. It changes only if you allow it |
 | Auto | Allowed | Changes right away. But items marked "asks under Auto too" in the table below bring up a card under Auto as well |
+| Bypass | Allowed | Changes right away, the "asks under Auto too" items included |
 
 - The "asks under Auto too" items are the ones that change the prompts or permissions of later turns: the permission when the window first opens, the Codex approval method, the automatic review prompt, the delegation limits, fixed instructions and conversation roles. The side pane's two switches that let other devices control this PC (terminal input, browser control) are among them too.
 - If you press **Keep allowing this tool for this task** on the card, later settings changes in that turn are not asked. The next turn asks again.
@@ -256,6 +257,7 @@ Differences by permission:
 | Read-only, Plan only | Yes | No | No |
 | Safe | Yes | Yes | A **Merge branch** card for every merge (target folder, files that change, whether test, security or configuration files are included) |
 | Auto | Yes | Yes | Merges right away if the checks pass. If the project setup requires human review, a card appears even under Auto |
+| Bypass | Yes | Yes | Merges without asking once the checks pass (a review requirement included) |
 
 The permission of a branch work turn cannot exceed that of the turn that handed it over. If you ask for this in a folder that is not registered, the model answers that it is not a registered project, so branches cannot be used. For project registration see [Project registration and auto-push](projects.md).
 
@@ -275,9 +277,10 @@ The permission of a branch work turn cannot exceed that of the turn that handed 
 |---|---|
 | Read-only, Plan only | Sending messages to other conversations, stopping other conversations, changing settings, creating, handing over, merging and discarding branches, pinning and replacing context records. Reading, leaving notes and Read-only delegation still work |
 | Safe | The above work, but settings changes, branch merges and context record changes bring up a card every time. For Claude and Antigravity, the tool calls themselves — sending messages, notes, delegation — may also bring up cards ([Internal tools models use](agent-tools.md#approval-handling-per-model)) |
-| Auto | Runs without asking. Only "asks under Auto too" settings and merges in projects that require human review bring up cards |
+| Auto | Each program's auto mode judges. Of the window tools only "asks under Auto too" settings, merges in projects that require human review, terminal commands and opening addresses on this PC or the home network bring up cards |
+| Bypass | Asks nothing |
 
-**An Auto turn can call the server without going through the tools.** The server does not ask for a password on requests from the same PC (127.0.0.1). So an Auto turn, which runs commands without asking, can call the server API (for example, saving settings or deleting a conversation) directly with a shell command. That bypasses the `settings` tool's approval card and the "asks under Auto too" rule. Use Auto only for work you trust. Details are in [Permissions and approval cards](permissions.md) and [Login, remote access and secret vault](security.md).
+**A turn that runs commands without asking can call the server without going through the tools.** The server does not ask for a password on screen requests from the same PC (127.0.0.1). So a Bypass turn, or a command a program's review let through in an Auto turn, can call the server API (for example, saving settings or deleting a conversation) directly with a shell command. That bypasses the `settings` tool's approval card and the "asks under Auto too" rule. Use Bypass only for work you trust. Details are in [Permissions and approval cards](permissions.md) and [Login, remote access and secret vault](security.md).
 
 **Other cautions**
 - A setting changed by a model is the same as one changed on screen. Windows opened on other devices show the same value (except the ⚙ **This device** items).

@@ -2,7 +2,7 @@
 
 [English](../en/settings-env.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.2
+> 기준: 2026-12-11 · 1.5.0
 
 화면에 없는 설정을 모았습니다. 서버를 띄우는 명령과 인수, 코드가 읽는 환경변수 전부, 프로그램이 만들고 읽는 설정 파일과 상태 파일의 위치를 적었습니다. 화면에서 바꾸는 설정은 [settings.md](settings.md)에 있습니다.
 
@@ -35,7 +35,7 @@
 | `npm run worker` | `bin/worker.js` | 다른 PC를 NAS 코디네이터의 원격 워커로 붙입니다([cluster.md](cluster.md)) |
 | `npm run backup -- <명령>` | `bin/backup.js` → `src/backup/backup-state.js` | 수동 백업 만들기·검증·복원(4-1절) |
 | `npm run check` | `scripts/privacy-check.js`, `tests/page/page-test.js`, `scripts/docs/check.js` | 푸시 전 비밀값·개인정보 검사, 웹 페이지 구문 검사와 문서 짝 검사. 모델을 부르지 않습니다 |
-| `npm test` | `node --test tests/…` | 핵심 시험 17개 파일. 임시 폴더에서 돌고 모델을 부르지 않습니다(약 30초) |
+| `npm test` | `node --test tests/…` | 핵심 시험 21개 파일. 임시 폴더에서 돌고 모델을 부르지 않습니다(약 30초) |
 | `npm run test:all` | `scripts/run-all-tests.js` | 모든 시험을 하나씩 차례로 돌립니다(약 7분). 인수로 일부만 고릅니다(예: `npm run test:all -- window`, 목록은 `-- --list`) |
 | `npm run docs:check` | `scripts/docs/check.js` | 한국어판·영어판 문서의 짝, 구조, 링크, 그림을 검사합니다 |
 | `npm run docs:stamp` | `scripts/docs/check.js --stamp` | 문서 짝마다 두 파일의 해시를 `docs/i18n-sync.json`에 기록합니다 |
@@ -208,7 +208,7 @@
 | `CODEX_BIN` | npm 전역 설치의 `codex.exe`가 있으면 그것, 없으면 `codex` | Codex 실행 파일 | 서버, 워커 | 없음 |
 | `AGY_BIN` | `%USERPROFILE%\AppData\Local\agy\bin\agy.exe`가 있으면 그것, 없으면 `agy` | Antigravity CLI 실행 파일 | 서버, 워커 | 없음 |
 | `AGENT_CHAT_CLI_RUNNER` | 없음 | 정하면 모든 모델 CLI를 `<이 값> <실행 파일> <인수…>`로 띄웁니다(서비스로 돌릴 때) | 서버 | 없음 |
-| `AGENT_CHAT_JOB_TIMEOUT_MS` | 0 (제한 없음) | 턴 하나의 시간 제한(밀리초). 0이면 「모두 중단」을 누를 때까지 돕니다 | 서버 | 없음 |
+| `AGENT_CHAT_JOB_TIMEOUT_MS` | 0 (제한 없음) | 턴 하나의 시간 제한(밀리초)의 처음 값. 0이면 「모두 중단」을 누를 때까지 돕니다 | 서버 | ⚙ 「턴 시간 제한」을 한 번이라도 고르면 그 값이 이깁니다 |
 | `MCP_TOOL_TIMEOUT` | 1800000 (30분) | Claude 턴에 넘기는 MCP 도구 시간 제한. 위임처럼 오래 걸리는 도구 때문에 길게 잡혀 있습니다 | 서버가 Claude에 넘김 | 없음 |
 | `CLAUDE_AUTO_UPDATE` | 없음(켬) | `0`이면 하루 한 번 하는 `claude update`를 끕니다 | 서버 | 없음 |
 | `CLAUDE_UPDATE_CHECK_MS` | 600000 (10분) | 업데이트할 때가 됐는지 확인하는 간격 | 서버 | 없음 |

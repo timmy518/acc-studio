@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/version-control.md)
 
-> As of 2026-12-10 · v1.4.2
+> As of 2026-12-11 · v1.5.0
 
 For every turn sent from the chat window, ACC Studio keeps the request, the prompt actually sent to the model, the steps (the input and output of each tool call), the answer, and the before/after contents of files together as one unit. This document calls that unit a "version", and the collection of versions the "work record". It runs separately from git and works even when the folder has no git repository. This document explains, in order, what is recorded and when, what you find where on the `/versions` screen, how to work again from a past point, and what you cannot see.
 
@@ -420,7 +420,7 @@ This takes the file state of a past version out into a **new folder** and starts
 **When you cannot branch**
 
 - Versions that captured only modified files (**by modified files**): there is no whole folder, so there are no buttons.
-- A point with files excluded from saving: **Cannot branch: there is no complete checkpoint**. The excluded-files box appears instead of the button.
+- A point with files excluded from saving: branching works. Files the point could not keep because of the secret-name rule (such as `.env`), links or the size limit are not copied into the new folder, and below the restore line the page says **n files not copied (secret-name rule, size limit and the like): …** (since 1.5.0; before, **Cannot branch: there is no complete checkpoint** blocked it).
 - A running turn: you can branch after it ends.
 - A **No end record** version: there is no end point, so only Before start is possible.
 
@@ -502,7 +502,7 @@ This is only an overview. The design and details are in [design/work-versions.md
   3. `diff`: shows the files changed in the copy and the diff.
   4. `merge`: a 3-way merge of the state before the branch, the current folder, and the copy's end state. Where changes overlap, the model chooses which side to use. New files excluded by the project's `.gitignore` are not written.
   - Checks before merging: the path, security (secrets) and syntax checks must pass, and if the project has tests, the tests must pass too. A project with no tests merges without them unless its setup has `allowNoTests: false`.
-  - By permission: **Read-only** and **Plan only** turns get only `status` and `diff`; **Safe** turns ask with a **Merge branch** approval card before merging; **Auto** turns merge as soon as the checks pass ([permissions.md](permissions.md)).
+  - By permission: **Read-only** and **Plan only** turns get only `status` and `diff`; **Safe** turns ask with a **Merge branch** approval card before merging; **Auto** turns merge as soon as the checks pass. **Bypass** turns merge without asking even when the project requires human review ([permissions.md](permissions.md)).
 - **The closed Studio screen**: the old human workspace screen `/versions/studio` and its API are closed. They open only when the server is started with `WORK_STUDIO_UI=1`, and existing tests use them. Opening it while closed gives the error **The agent workspace is for models only…**.
 - **jj, Dolt and git integration**: the workspace engine connects to Jujutsu (`jj`) repositories, Dolt database branches, and local git export (`/work-git/`). On a local PC `npm ci` installs jj and Dolt along ([jj and Dolt installed together](getting-started.md#jj-and-dolt-installed-together)), and whether they are installed is shown under **Native engine** on the `/cluster` screen. For usage and limits, see [design/work-versions.md](design/work-versions.md).
 - **Other features the engine has**: the human screen is closed, and models use them through the operations of the `work_version` tool ([agent-tools.md](agent-tools.md)).
@@ -510,7 +510,7 @@ This is only an overview. The design and details are in [design/work-versions.md
   - jj operation history: queries `jj op log` and undoes with `jj undo`. Several steps are handled with `jj op restore`, up to 20 steps at a time. It can also restore to a specified operation.
   - DB table versions (`table-capture`, `table-diff`, `table-publish`): captures, compares and publishes tables of MySQL and PostgreSQL databases registered in the connection file, table by table. Only tables with a primary key work, up to 20,000 rows and 12 MB at a time. SQLite files and Dolt branches are handled separately.
   - Setup rollout (stable and canary): there is a canary that applies a new setup version to only a share first, and promotion to the stable version. It needs an evaluation result that passed by actually running with that setup; a mock (dry-run) evaluation does not promote.
-  - Context index (the `context_index` tool): a SQLite FTS5 (trigram) full-text search index. This index has a rule that masks patterns such as private keys and tokens before they go in. That differs from the turn context record in section 2.5, which keeps the original text as is.
+  - Context index (the `context_index` tool): a SQLite FTS5 (trigram) full-text search index. Like the turn context record in section 2.5, it keeps the original text as is; secrets are not masked (the user's decision of 2026-12-08: the CLIs keep the same text in their own session files).
   - Line-by-line comparison: the built-in comparison used when git is not available uses the Myers algorithm.
 
 ## Related documents

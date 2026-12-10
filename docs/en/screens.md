@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/screens.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-11 · v1.5.0
 
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
 This document shows, with screenshots, where everything is on each screen. Detailed usage is in the documents linked from each area.
@@ -169,7 +169,7 @@ What each item does is described in [features.md](features.md).
 At 641 px and wider, the part above the input box is always two lines, whatever model is picked. Switching models therefore never changes the composer's height, and the conversation above does not jump.
 
 - **First line · receiving model tabs**: **Claude**, **GPT (Codex)**, **Antigravity**, **Multiple models**. The picked tab has dark text on that model's colour (Claude orange, Codex teal, Antigravity violet); **Multiple models** uses the accent colour. The **Antigravity** tab does not hide even when the agy CLI is not installed (in that case it is left out only of the **Multiple models** choice, of **Ask … to review** in the answer's ⋯ menu, and of the per-model defaults in ⚙ Settings).
-- **Right of the first line · permission and Options ▾**: the permissions are **Safe · asks first**, **Auto · no asking**, **Read-only** and **Plan only**. What each changes is in [permissions.md](permissions.md). **Options ▾** holds 📸 Snapshots and 🗣 Debate mode (screenshot below).
+- **Right of the first line · permission and Options ▾**: the permissions are **Safe · asks first**, **Auto · reviews risky steps**, **Bypass · never asks**, **Read-only** and **Plan only**. With Bypass chosen the box turns red. What each changes is in [permissions.md](permissions.md). **Options ▾** holds 📸 Snapshots and 🗣 Debate mode (screenshot below).
 - **Second line · the model row**: the model and effort pickers. Left at **Default**, the per-model defaults in ⚙ Settings are used. There are no **Model** or **Effort** labels beside them (hover to see the current choice, such as **Model · Opus …**). With Claude picked, a **⚡ Ultracode** button sits right after the effort picker. Each press turns it on or off; when on it is filled with Claude's colour. A Claude request sent with it on allows the multi-agent workflow and uses a lot of the limit. When the row is short of room the button keeps only ⚡. Under **Multiple models** the row becomes one button per model (below).
 - **Target conversation**: tells you which conversation this request goes into.
 - **Buttons below the input box**: 📎 attach (pasting and drag-and-drop also work), 📨 to another conversation, 🎤 voice input (only in browsers that support it), **Permission · folder ▾** (phone width only; expands the folded rows), the context usage button (below), **Send**. While work is running, **Stop all** appears.

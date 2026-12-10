@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/security.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-11 · v1.5.0
 
 A window opened on this PC opens without signing in; other devices must sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan`, `--proxy` and `--tunnel-port` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing. The routes for reaching the window from a phone or from outside (same network, Tailscale, Funnel, NAS reverse proxy) are in [remote-access.md](remote-access.md).
 
@@ -246,7 +246,7 @@ The side pane's terminal tabs run a shell on this PC, and its browser tabs run t
 - Typing into a terminal is running commands on this PC. Commands run with the rights of the user who started the server and no sandbox (`dangerFullAccess` when running through the Codex CLI too).
 - Watching output (`GET /api/terms`, `GET /api/term`, the `term.*` events) is open to every signed-in device.
 - Opening a terminal, typing, resizing, ending and **Input done** (`POST /api/term/*`) are accepted only with the `X-Agent-Chat: 1` header and from this PC. Another device is refused with **Terminals can be used only from a window opened on this PC (other devices can be allowed in ⚙ Settings → Side pane).** (403).
-- With ⚙ **Side pane → Allow terminal input from other devices** (`sidePane.remoteTerminal`, off by default) on, every signed-in device can control terminals. The switch can be turned on only in a window on this PC (an `/api/setting` request from another device gets 403), and changing it with a model's `settings` tool goes through an approval card even under Auto. While it is on, anyone who knows the password can run commands on this PC, so keep it on only while you need it from outside.
+- With ⚙ **Side pane → Allow terminal input from other devices** (`sidePane.remoteTerminal`, off by default) on, every signed-in device can control terminals. The switch can be turned on only in a window on this PC (an `/api/setting` request from another device gets 403), and changing it with a model's `settings` tool goes through an approval card even under Auto (not under Bypass, which asks nothing). While it is on, anyone who knows the password can run commands on this PC, so keep it on only while you need it from outside.
 - The shell's environment drops the server-only variables (`AGENT_CHAT_*`, `AGENTCHAT_*`, `LIVE_VIEW_*`, `CLAUDE*`, `ANTHROPIC*` and so on) and the API billing variables. Only `CLAUDE_CONFIG_DIR` is kept.
 - Requests from another site (`Sec-Fetch-Site` `cross-site` or `same-site`) are refused, GET included.
 
@@ -257,9 +257,9 @@ The side pane's terminal tabs run a shell on this PC, and its browser tabs run t
 - **Address limits.** Only `http` and `https` open. Other schemes such as `file:` are refused because they could step around the side pane file view's limits. This server's own address (its server and tunnel ports on any of this PC's names) is refused too: the browser runs on this PC, so the server would let it in without a password. The check covers the address bar, redirects, frames, popups and requests from page scripts.
 - Downloads are refused, file choosers are not opened, and sound is muted.
 - The picture stream (`GET /api/browser/stream`, `/api/browser/frame`) and the tab list go only to signed-in devices. Requests from another site are refused, GET included.
-- Control (`POST /api/browser/*`: going to an address, clicks and keys, opening and closing tabs, answering the page's questions, **Continue**) is accepted only with the `X-Agent-Chat: 1` header and from this PC. With ⚙ **Side pane → Allow driving the browser from other devices** (`sidePane.remoteBrowser`, off by default) on, every signed-in device controls it. This switch too is turned on only in a window on this PC, and a model changing it is asked for approval even under Auto.
+- Control (`POST /api/browser/*`: going to an address, clicks and keys, opening and closing tabs, answering the page's questions, **Continue**) is accepted only with the `X-Agent-Chat: 1` header and from this PC. With ⚙ **Side pane → Allow driving the browser from other devices** (`sidePane.remoteBrowser`, off by default) on, every signed-in device controls it. This switch too is turned on only in a window on this PC, and a model changing it is asked for approval even under Auto (not under Bypass).
 
-**Models.** The models' `terminal` and `browser` tools are attached only to turns you sent yourself, and depending on the permission they are blocked or go through an approval card ([permissions.md](permissions.md)). Still, as in "Model turns running on the same PC" below, an Auto turn can run commands on this PC without these tools.
+**Models.** The models' `terminal` and `browser` tools are attached only to turns you sent yourself, and depending on the permission they are blocked or go through an approval card ([permissions.md](permissions.md)). Still, as in "Model turns running on the same PC" below, a turn that runs commands without asking (Bypass, or what a program's review lets through under Auto) can run commands on this PC without these tools.
 
 ## Secret vault
 
@@ -294,7 +294,11 @@ The sign-in password does not go into the vault (the hash method uses `login-aut
 
 ## Model turns running on the same PC
 
-Model turns run on this PC, so they can call the server API through `127.0.0.1`, and those requests pass without signing in. This means a turn under the **Auto** permission could call the settings API with a command, delete a conversation (`/api/delete`), or change the sign-in password with the vault command. What each permission blocks is in [permissions.md](permissions.md).
+Model turns run on this PC, so they can call the server API through `127.0.0.1`, and those requests pass without signing in. This means a turn that runs commands without asking (under **Bypass**, or a command a program's review lets through under **Auto**) could call the settings API with a command, delete a conversation (`/api/delete`), or change the sign-in password with the vault command. What each permission blocks is in [permissions.md](permissions.md).
+
+The model tool routes (`/api/agent/*`, `/api/approval/ask`) accept a request, even one from this PC, only with that turn's key (`AGENT_CHAT_KEY`, a random value made for every turn). So knowing a turn ID is not enough to send messages or raise approval requests in another turn's name. The screen routes still trust this PC's requests.
+
+Every screen carries the parts of a content security policy that change nothing the pages do (`object-src 'none'; frame-ancestors 'none'; base-uri 'none'`): no plugins, no other site can put this screen in a frame, and no `<base>` tag can move relative addresses. The pages' scripts are inline, so no `script-src` limit is set yet.
 
 ## Files you must not commit
 
@@ -327,13 +331,13 @@ What `privacy-check.js` does:
 - Exceptions: the AI co-author addresses (`noreply@anthropic.com`, `codex@openai.com`, `gemini@google.com`), `@github.com` addresses, service addresses (addresses starting with `noreply@` or `git@`, `users.noreply.github.com`, `localhost` and `local`, example domains), and `@local` addresses and the set test dummy values inside `tests/`.
 - If it finds anything, it prints `FAIL` with the kind, file and line, and exits with code 1. Otherwise `PASS`.
 
-This check looks only for set patterns. It cannot find things like people's names, folder names below the user folder (such as a project folder containing a real name), or project names. What no pattern can know (a real name, a home domain and so on) can be blocked with the project's forbidden words when auto-pushing to a public repository ([projects.md](projects.md#78-secret-check-before-pushing)). Before publishing, have a person look once more.
+This check looks only for set patterns. It cannot find things like people's names, folder names below the user folder (such as a project folder containing a real name), or project names. What no pattern can know (a real name, a home domain and so on) can be blocked with the project's forbidden words when auto-pushing to a public repository, and the hand-run `node scripts/privacy-check.js` reads a list of forbidden words kept outside the repository too (`--deny <file>`, the environment variable `AGENTCHAT_PRIVACY_DENY_FILE`, or the git-ignored `scripts/privacy-deny.local.txt`, one per line). Without a list (on CI, say) it says that part was skipped. A hit names only the file, the line and the word's number, never the word itself ([projects.md](projects.md#78-secret-check-before-pushing)). Before publishing, have a person look once more.
 
 ## Where the screen text differs from reality
 
 | Where | Screen text | Reality |
 |---|---|---|
-| Sign-in screen (hash method), **🔑 Access** panel (hash method) | If the recovery code is lost too: "If the recovery code is lost too, run `node /app/nas-deploy/vault-cli.js set-password` in a Synology DSM Container Manager terminal to reset it at once." | The file has moved to `deploy/vault-cli.js`. The path inside the container is `/app/deploy/vault-cli.js`; on a PC it is `node deploy/vault-cli.js set-password --state "<state folder>"`. This message also points only to the NAS container, even on a PC server |
+| Sign-in screen (hash method), **🔑 Access** panel (hash method) | If the recovery code is lost too: "If the recovery code is lost too, run `node /app/deploy/vault-cli.js set-password` in a Synology DSM Container Manager terminal to reset it at once." | The path was fixed in 1.5.0. The message still points only to the NAS container, even on a PC server; on a PC it is `node deploy/vault-cli.js set-password --state "<state folder>"` |
 | **Restart server** refusal message | "…Start the loop first with “acc-studio-autostart.vbs” in Startup, then press again." | This file exists only on the author's PC and is not in the repository ([operations.md](operations.md#when-there-is-no-loop)) |
 | Section 6 of the old README | 15-minute lock after 5 failures | 15-minute lock after 10 failures within 15 minutes |
 | Section 6 of the old README | Vault command `node nas-deploy/vault-cli.js` | `node deploy/vault-cli.js` |

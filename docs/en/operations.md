@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-10 · v1.4.2
+> As of 2026-12-11 · v1.5.0
 
 This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -260,7 +260,9 @@ When the server starts, it prints the actual paths to the console (the record fi
 | Pressing a button on a screen reached through a proxy gives `forbidden` or does nothing | The server blocks a request with 403 when its `Origin` differs from `Host`. It happens when the proxy rewrites the original `Host` | Set the proxy to pass the original `Host` header unchanged (a condition confirmed in the code; no specific proxy product's settings were checked) |
 | **Restart server** does not show | Not a window on this PC, no `--lan`, `--proxy` or `--tunnel-port`, or the hash method | See the conditions in [Restart server](#where-it-is). Restart it from the terminal |
 | **Restart server** is refused with "The auto-start loop is not running…" | `AGENT_CHAT_LOOP_PID` is not set or that process does not exist | Build a loop, or restart from the terminal |
-| No approval card appears and things run right away | The permission is **Auto** | Switch to **Safe** ([permissions.md](permissions.md)) |
+| No approval card appears and things run right away | The permission is **Bypass**, or under **Auto** the program's own review let it through | Switch to **Safe** ([permissions.md](permissions.md)) |
+| The turn card says **⚠ The work record could not start, so this turn runs without one · …** | The work record cannot start, for example because the working folder has more than 50,000 entries. The turn runs on and only the record is missing (before 1.5.0 the turn failed) | Leave a big folder out of the work record, or fix what the reason names ([version-control.md](version-control.md)) |
+| The turn card says **Claude's auto mode is not available for this model or plan…** | Claude Code's auto mode is not offered for that plan, model or fast mode | That turn asks as Safe does. Choose **Bypass** for no questions ([permissions.md](permissions.md)) |
 | No approval card appears and Codex commands are denied | **Decline without asking (old behaviour)** was chosen in **🛡 Codex approvals** | Switch to **Show a card in this window** |
 | Antigravity turns have no approval cards | The server runs with `AGY_PRINT=1` (print mode has no cards and no conversation tools). The console start line shows `print 모드: 승인 카드 없음` ("print mode: no approval cards") | Remove `AGY_PRINT` and start it again |
 | An approval card is denied by itself | Not answered within 10 minutes (4 minutes 30 seconds for Codex app-use approvals) | Send it again |

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/projects.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-11 · v1.5.0
 
 Two different things in this program are called a "project". One is a **project** that groups several folders (set per conversation). The other is a **work-record registered folder**, a folder the work record watches on every turn (this is where the auto-push setting lives). This document explains where you create and change each of them, what changes once a folder is registered, the conditions and commit format of GitHub auto-push, and what a first-time user should know.
 
@@ -167,7 +167,7 @@ In addition, a new conversation made by forking inherits the original conversati
    - **Project name (optional)**: if empty, the folder name
    - **Project unique code project_id (leave empty to assign automatically)**: Latin letters, digits, `_` and `-`, up to 100 characters
    - **Separate AI data folder path (optional, NAS/local)**
-   - **Private GitHub repository (e.g. owner/my-private-repo)**
+   - **GitHub repository (e.g. owner/my-repo)**
 3. Pressing **Register or update project** shows the confirmation **Register this folder as a project? (If it is already registered, its details are updated) …**.
 4. The list below shows name (id), **Folder:**, **Data folder: … · GitHub: …** and **Unregister**. **Unregister** removes only the registration after a confirmation and leaves the files alone. Each project also has a **GitHub auto-push** row, a **Push to public repositories too** row, a forbidden words box when public repositories are allowed, and a **Last auto-push** row (section 7.1).
 
@@ -266,6 +266,8 @@ Example: `auto-push turn 1a2b3c4d · conv 5e6f7a8b · claude`. The first 8 chara
 
 ### 7.5 Changes of unknown origin when several turns overlap
 
+When an auto-push fails because git was busy (`index.lock`) or the network failed, it is tried once more 20 seconds later. If it still fails, every open window shows the notice **Auto-push failed · folder: reason**. When a shared commit of unknown-origin changes fails, its entries go back to unsettled, so the end of the next turn tries again (up to 3 times per folder while the server runs).
+
 1. When a turn ends, files whose editor cannot be determined are not put in that turn's commit; they are written to the "unknown-origin changes" list in the database with the folder, file and related turns.
 2. Once no turn related to that folder is running any more, only the files still showing as changed in git are gathered and **committed at once**. The message looks like this.
 
@@ -297,7 +299,7 @@ Every commit records both the repository owner (a person) and the model that did
 | List the model as co-author | `commit.credit` (approval) | on · off | on |
 | Commit owner | `commit.owner` (approval) | `Name <e-mail>` or empty (the repository's git settings) | empty |
 
-The three values are stored on the server (`settings.commit`; defaults are not stored), and you can also change them by telling any model something like "Make the model the commit author" (an approval card appears even under the **Auto** permission).
+The three values are stored on the server (`settings.commit`; defaults are not stored), and you can also change them by telling any model something like "Make the model the commit author" (an approval card appears even under the **Auto** permission; only **Bypass** does not ask).
 
 #### Commits the model makes itself: the commit-msg hook
 
@@ -329,6 +331,7 @@ node scripts/install-git-hooks.js --repo <repository folder> --owner "Name <e-ma
 
 ### 7.8 Secret check before pushing
 
+- Before committing, the content of the files this commit would hold is checked with the same patterns first. On a hit nothing is committed, the files staged for it are unstaged again, and the record says no commit was made because a file looks like it holds a secret. So a blocked commit no longer stays behind locally and blocks every later push (since 1.5.0). Once the secret is gone from the file, the next turn pushes it.
 - Before pushing, it checks the file contents and commit messages of **all history** reachable from the commits to push. A file that is deleted now is still caught if it remains in the history.
 - What it looks for: private key headers, AWS access keys, GitHub tokens, OpenAI and Anthropic style keys, Google API keys, Slack and Stripe tokens, and secret variable assignments such as `API_KEY=…` and `PASSWORD=…` (values that look like examples are skipped).
 - If anything is caught, it stops with `푸시 차단: Git 커밋 히스토리에서 비밀값 의심 항목이 발견되었습니다 — …` ("push blocked: suspected secrets found in the Git commit history"). **The local commit has already been made and stays.** Removing the caught value from the history is up to you.

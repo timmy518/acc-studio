@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/backup.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-11 · v1.5.0
 
 ACC Studio automatically backs up the work history database and the conversation records. With no settings at all it backs up to a folder on this PC, and you can add a NAS shared folder or an external disk as an **Extra location**. A backup is made of "points", which hold only what changed, and occasional "full backups". Restoring is done with a command, not on screen.
 
@@ -41,7 +41,7 @@ ACC Studio automatically backs up the work history database and the conversation
 
 - A folder outside this PC or on another disk, such as a NAS shared folder, an external disk or a cloud sync folder. Use a drive path mapped in Windows (`Z:\…`) or a UNC path (`\\NAS\share\…`). It must be an absolute path.
 - **It does not create the folder.** The folder must already exist.
-- **When it is not connected** (the share is not attached or the disk is unplugged): only that location is recorded as failed, and the This PC location keeps being backed up. A failed location is retried from 30 seconds later, doubling the interval after each failure up to one hour, and it keeps trying. Once it reconnects, the turns that piled up are backed up as one point. The backup screen shows **Cannot open the folder. Backup resumes once it is connected.**
+- **When it is not connected** (the share is not attached or the disk is unplugged): only that location is recorded as failed, and the This PC location keeps being backed up. A failed location is retried from 30 seconds later, doubling the interval after each failure up to one hour, and it keeps trying. Once it reconnects, the turns that piled up are backed up as one point. The backup screen shows **Cannot open the folder. Backup resumes once it is connected.**, and when that location's last point or full backup failed, a line **⚠ The last backup point failed (time): reason** / **⚠ The last full backup failed (time): reason** sits under it even if another location succeeded. The status API's last result, too, counts as success only when every location succeeded, and is marked `partial` when only some did (since 1.5.0).
 
 ### 2.3 Setting it with server environment variables
 

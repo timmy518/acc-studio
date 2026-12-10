@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/getting-started.md)
 
-> As of 2026-12-10 · v1.4.2
+> As of 2026-12-11 · v1.5.0
 
 Follow this document from the top and you will get the program, send your first message and look at the work record. It also states plainly what a first-time user has to set up by hand (hook registration) and what you change only if you need to (the default working folder, pre-loading a project list). It then covers the four ways to run the server, connecting from other devices, updating and removing.
 
@@ -261,7 +261,7 @@ After registering a hook, ask that CLI any question once and see whether `<progr
 *The composer at the bottom has the model buttons, the model, effort and permission choices, the 📁 working folder field and **Send**.*
 
 1. **Choose a model.** In the row above the input box, press one of **Claude**, **GPT (Codex)** or **Antigravity**. **Multiple models** sends the same text to several models at once. Leave **Model** and **Effort** next to them at **Default** to use the per-model defaults from ⚙ Settings.
-2. **Choose a permission.** Under **Permission**, choose **Safe · asks first**. This is recommended at first. The differences from **Auto · no asking**, **Read-only** and **Plan only** are in [permissions.md](permissions.md).
+2. **Choose a permission.** Under **Permission**, choose **Safe · asks first**. This is recommended at first. The differences from **Auto · reviews risky steps**, **Bypass · never asks**, **Read-only** and **Plan only** are in [permissions.md](permissions.md).
 3. **Check the working folder.** The 📁 field under the input box is the folder the model works in. If you do not see it, press **Permission · folder ▾** at the right of the input box to expand it. Enter an absolute path or pick one from the list.
 4. **Send.** Write your request in the input box and press **Send** or Enter. Shift+Enter makes a new line. From this point on, you are using that CLI's subscription limits.
 5. **Approval card.** With **Safe** permission, an approval card appears in the conversation when the model wants to run a command. The default buttons are **Allow**, **Keep allowing this tool for this task** and **Decline**. If you do not answer within 10 minutes, it is declined. Details are in [permissions.md](permissions.md).

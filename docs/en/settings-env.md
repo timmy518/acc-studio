@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings-env.md)
 
-> As of 2026-12-10 · v1.4.2
+> As of 2026-12-11 · v1.5.0
 
 This document gathers the settings that are not on any screen: the commands and arguments that start the server, every environment variable the code reads, and where the configuration and state files the program creates and reads are kept. Settings you change on screen are in [settings.md](settings.md).
 
@@ -35,7 +35,7 @@ These are the scripts in `package.json` and the files under `bin/`. Run all of t
 | `npm run worker` | `bin/worker.js` | Attaches another PC to the NAS coordinator as a remote worker ([cluster.md](cluster.md)) |
 | `npm run backup -- <command>` | `bin/backup.js` → `src/backup/backup-state.js` | Create, verify and restore manual backups (section 4-1) |
 | `npm run check` | `scripts/privacy-check.js`, `tests/page/page-test.js`, `scripts/docs/check.js` | Pre-push check for secrets and personal information, a syntax check of the web pages and a check of the document pairs. Does not call any model |
-| `npm test` | `node --test tests/…` | 17 core test files. Runs in temp folders and does not call any model (about 30 seconds) |
+| `npm test` | `node --test tests/…` | 21 core test files. Runs in temp folders and does not call any model (about 30 seconds) |
 | `npm run test:all` | `scripts/run-all-tests.js` | Runs every test, one suite at a time (about 7 minutes). Arguments pick a subset (for example `npm run test:all -- window`; `-- --list` shows the list) |
 | `npm run docs:check` | `scripts/docs/check.js` | Checks the Korean and English documents: pairing, structure, links and images |
 | `npm run docs:stamp` | `scripts/docs/check.js --stamp` | Records the hashes of both files of each document pair in `docs/i18n-sync.json` |
@@ -208,7 +208,7 @@ For what the work record feature means, see [version-control.md](version-control
 | `CODEX_BIN` | The `codex.exe` of the global npm install if it exists, otherwise `codex` | Codex executable | Server, worker | None |
 | `AGY_BIN` | `%USERPROFILE%\AppData\Local\agy\bin\agy.exe` if it exists, otherwise `agy` | Antigravity CLI executable | Server, worker | None |
 | `AGENT_CHAT_CLI_RUNNER` | None | When set, every model CLI is started as `<this value> <executable> <arguments…>` (for running as a service) | Server | None |
-| `AGENT_CHAT_JOB_TIMEOUT_MS` | 0 (no limit) | Time limit of one turn, in milliseconds. With 0 it runs until you press **Stop all** | Server | None |
+| `AGENT_CHAT_JOB_TIMEOUT_MS` | 0 (no limit) | The starting value of one turn's time limit, in milliseconds. With 0 it runs until you press **Stop all** | Server | Once ⚙ **Turn time limit** is chosen, that value wins |
 | `MCP_TOOL_TIMEOUT` | 1800000 (30 minutes) | MCP tool time limit passed to Claude turns. Long because of slow tools such as delegation | Passed by the server to Claude | None |
 | `CLAUDE_AUTO_UPDATE` | None (on) | `0` turns off the once-a-day `claude update` | Server | None |
 | `CLAUDE_UPDATE_CHECK_MS` | 600000 (10 minutes) | How often to check whether it is time to update | Server | None |

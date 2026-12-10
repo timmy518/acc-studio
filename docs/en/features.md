@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-10 · v1.4.1
+> As of 2026-12-11 · v1.5.0
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -72,7 +72,7 @@ At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so s
 
 ### 2.3 Permission
 
-- **Where**: the **Permission** box. There are four choices: **Safe · asks first**, **Auto · no asking**, **Read-only** and **Plan only**.
+- **Where**: the **Permission** box. There are five choices: **Safe · asks first**, **Auto · reviews risky steps**, **Bypass · never asks**, **Read-only** and **Plan only**. Auto is each program's own auto mode (Claude Code's auto mode, Codex's automatic review, Antigravity's auto mode); Bypass asks nothing.
 - **What happens**: it decides whether the model asks, just goes ahead, or is blocked when it edits files or runs commands. What exactly changes for each model is tabulated in [Permissions and approval cards](permissions.md).
 - **Keep in mind**: the permission when the window first opens is set by **When the window first opens** → **Permission** in ⚙ Settings (saved on the server; Safe by default).
 
@@ -250,7 +250,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - Long bodies (such as long tool outputs) that are in the work record DB's shared content store stay. Other versions or turns can share the same content, so it is not deleted, and there is no clean-up yet for content nothing uses.
   - Records the hooks wrote to the working folder's `.agents/handoff.jsonl` while the shared record could not be written (the NAS was cut off) are not deleted. If they are moved into the shared record later, those up to the time of the delete stay hidden.
   - A draft of the conversation left in a window that was not open at the time (another browser or device) stays in that browser.
-  - Models cannot delete conversations. Neither the `settings` tool nor the conversation tools offer it. An Auto turn can still call the server API directly with a command, so that path is not closed ([What you can hand to the agents](agent-settings.md#part-4-limits-and-cautions)).
+  - Models cannot delete conversations. Neither the `settings` tool nor the conversation tools offer it. A turn that runs commands without asking (Bypass, for one) can still call the server API directly with a command, so that path is not closed ([What you can hand to the agents](agent-settings.md#part-4-limits-and-cautions)).
 
 ---
 
@@ -316,7 +316,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - **Speaks first**, **Opponent** (**Auto (Claude↔Codex · Antigravity with Claude)** or a specific one).
   - **Back-and-forth** 1 to 5 times (default 3). The total number of turns is back-and-forths × 2.
   - **Mode**: **Rebut and verify** or **Cooperate and complement**.
-  - **Tool**: **Talk only** (statements only, no tools), **Read allowed** (debate while reading files and the web and citing evidence; files are not changed), **Work allowed** (they take turns making changes directly, with Auto if the composer's permission is Auto and Safe otherwise, with a snapshot before each statement). This browser remembers the choice, and the default is **Read allowed**.
+  - **Tool**: **Talk only** (statements only, no tools), **Read allowed** (debate while reading files and the web and citing evidence; files are not changed), **Work allowed** (they take turns making changes directly, with the composer's permission when it is Auto or Bypass and Safe otherwise, with a snapshot before each statement). This browser remembers the choice, and the default is **Read allowed**.
 - **What happens**: press **Start debate** and the two models speak in turn. The banner shows **🗣 Debate in progress · topic · k/n** and **Stop debate**. When it ends, **🗣 Debate finished** appears with **View conversation** and **Close**.
 - **Keep in mind**: if a conversation is selected and **Continue** is on, the debate happens inside that conversation; otherwise a new conversation named `토론: <topic>` ("debate: topic") is created. Fixed instructions are not added to a **Talk only** debate. In a **Read allowed** debate, Claude's web search and web reading and Antigravity's reading, searching and lookups are allowed without approval cards. If one statement fails, the debate stops.
 
@@ -396,7 +396,7 @@ When you select a conversation, a banner appears above the records. The banner k
 
 ### 5.3 Stopping
 
-- **Just this job**: **Stop** on the progress card. If it is running, the CLI is ended; if it is queued, it is taken out of the queue and ends as "Cancelled while queued". The stopped turn's card stays under its request, marked **■ Stopped** ([5.7](#57-finished-turns-done-stopped-failed)).
+- **Just this job**: **Stop** on the progress card. If it is running, the CLI is ended together with the commands it started (a shell, npm, a dev server and so on; on Windows the whole process tree, with `taskkill /T`); if it is queued, it is taken out of the queue and ends as "Cancelled while queued". The stopped turn's card stays under its request, marked **■ Stopped** ([5.7](#57-finished-turns-done-stopped-failed)).
 - **Everything**: **Stop all** to the right of the input box. Shown only when there is running or queued work, it stops all unfinished work on this server (including work in other conversations).
 - **Debates and teams**: **Stop debate** and **Stop** on the banner.
 
@@ -416,7 +416,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - "concurrent job limit": the per-model concurrent run limit was reached.
   - "starts after the Claude CLI update finishes": the server is updating the Claude CLI. Once a day, when no work is running or queued, the server runs `claude update` (turn off with the environment variable `CLAUDE_AUTO_UPDATE=0`).
 - **Number of concurrent runs**: **Concurrent runs** in ⚙ Settings (1 to 4, default 3). Counted separately per model. Different conversations run at the same time within the limit, even with the same model.
-- **Keep in mind**: by default a turn has no time limit (you can set one with the environment variable `AGENT_CHAT_JOB_TIMEOUT_MS`). The stop button always works.
+- **Keep in mind**: by default a turn has no time limit. ⚙ Settings → **Behaviour** → **Turn time limit** sets one from 30 minutes to 24 hours, and a model can change it when you ask (settings key `turnTimeoutMin`). The stop button always works.
 
 ### 5.6 Approval cards
 
@@ -505,11 +505,11 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 
 ### 8.1 Scheduled runs
 
-- **Creating one**: **New schedule** → **Name**, **Time**, **If missed** (**Run when the server starts (within 6 hours)** or **Skip**), **Days** (none checked means every day), **Receiving model**, **Model**, **Effort**, **Permission**, **Conversation** (**New conversation each time** or **Continue the same conversation**), working folder, the instruction to run → **Save**.
+- **Creating one**: **New schedule** → **Name**, **Time**, **If missed** (**⚙ As in settings**, **Skip**, **Run if within 1, 3, 6, 12 or 24 hours**, **Run however late (no limit)**), **Days** (none checked means every day), **Receiving model**, **Model**, **Effort**, **Permission**, **Conversation** (**New conversation each time** or **Continue the same conversation**), working folder, the instruction to run → **Save**.
 - **Schedule row**: name, time, days, model, folder and conversation mode, the start of the instruction, the next run time, the last run result (success/failure), and the buttons **Turn off**/**Turn on**, **Run now**, **Edit**, **Delete** (asks once more).
 - **What happens**: at the set time (Korea time) it sends that instruction to that model. Results pile up in the list as a **⏰ name** conversation (**⏰ name month-day** with a new conversation each time).
 - **Keep in mind**:
-  - This server must be running for it to run. The server checks scheduled times every 30 seconds. A schedule set to **Skip** is skipped when more than 3 minutes late and recorded as "Skipped: the scheduled time was missed".
+  - This server must be running for it to run. The server checks scheduled times every 30 seconds. A run missed while the server was off follows the schedule's **If missed** value, or with **⚙ As in settings** ⚙ Settings → **Behaviour** → **Missed scheduled runs** (default **Skip**). Skipping records a schedule more than 3 minutes late as "Skipped: the scheduled time was missed"; a set time runs it once within that time. A model can change it when you ask (settings key `missedRuns`).
   - Each run uses that model's limit.
   - The instruction can be up to 4,000 characters. It is not saved if the folder does not exist.
   - Turns started by a schedule do not get the models' settings tool.
@@ -531,7 +531,7 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 
 - **Where**: **Options ▾** → **📸 Snapshots** (current working folder), **Conversation ▾** → **📸 Snapshots** (that conversation's folder), an answer card's **⋯** → **⏪ Revert** (before that turn).
 - **What**: the state of a folder's files (except files listed in `.gitignore`) stored inside git. When **Automatic snapshot before each turn** is on, one is saved automatically before a turn with a permission that can change files starts.
-- **Watch the default state**: on a server with the work record feature on (the default), this automatic saving is off by default. If you have never changed the setting, the checkbox in the panel looks checked but nothing is actually taken. To use it, uncheck the box once and check it again to save. On a server with the work record feature off it is on by default.
+- **Default state**: on a server with the work record feature on (the default) this automatic saving is off by default; on a server with the work record feature off it is on by default. The checkbox in the panel shows whether a snapshot is really taken before a turn (since 1.5.0).
 - **Panel**: the folder path, the **Automatic snapshot before each turn (when the permission allows file changes)** checkbox (saved on the server), **Snapshot now**, the snapshot list (up to 100; time, model, kind **Before turn**/**Manual**/**State right before a revert**, the first 7 characters of the commit, "same as the previous one", revert history, request text) and **⏪ Revert** on each row.
 - **Reverting**: pressing it first shows the list of files that will change (up to 15; deleted, restored, reverted) and asks once more. Press **Continue** to change only the files back to that point. Commits and branches are not touched. The state right before the revert is also kept as a snapshot, so you can revert again. When it finishes, it tells you how many files were restored and deleted.
 - **Keep in mind**:
@@ -709,7 +709,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 - **Where**: **⚙** at the far right of the header.
 - **What happens**: changes are saved immediately. Only the **This device** items are saved in this browser; the rest are saved on the server and used the same on PC and phone.
-- **Groups**: **🌐 Language** (Auto, 한국어, English; saved on the server and applied to every device), **Per-model defaults** (model and effort for Claude, Codex and Antigravity; **Tool default** uses each CLI's setting as it is; also used by schedules, automatic review, teams and delegation that do not set a model of their own), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (titling, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, limits to keep), **Commit credit** (author, list the model as co-author, commit owner), **Side pane** (**Allow terminal input from other devices**, **Allow driving the browser from other devices**; shown only when the feature exists, changed only in a window opened on this PC), **This device** (**Notify with a sound and a notification when a turn finishes**).
+- **Groups**: **🌐 Language** (Auto, 한국어, English; saved on the server and applied to every device), **Per-model defaults** (model and effort for Claude, Codex and Antigravity; **Tool default** uses each CLI's setting as it is; also used by schedules, automatic review, teams and delegation that do not set a model of their own), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (titling, concurrent runs, new session threshold, turn time limit, missed scheduled runs), **Forwarding and delegation between models** (depth limit, times per turn, limits to keep), **Commit credit** (author, list the model as co-author, commit owner), **Side pane** (**Allow terminal input from other devices**, **Allow driving the browser from other devices**; shown only when the feature exists, changed only in a window opened on this PC), **This device** (**Notify with a sound and a notification when a turn finishes**).
 - The default and range of each item are in the [full settings list](settings.md). How to have a model change settings is in [What you can hand to the agents](agent-settings.md).
 
 ---

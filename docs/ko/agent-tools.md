@@ -2,7 +2,7 @@
 
 [English](../en/agent-tools.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.1
+> 기준: 2026-12-11 · 1.5.0
 
 이 창에서 보낸 턴의 모델(Claude, Codex, Antigravity)은 사람이 누르는 버튼과 별도로, 창이 붙여 주는 도구를 직접 부를 수 있습니다. 이 문서는 그 도구를 하나씩 설명합니다. 각 도구가 하는 일, 인수, 돌려주는 것, 어떤 턴에 제공되는지, 권한에 따라 무엇이 막히는지, 얼마나 기다리는지를 적었습니다. 사용자 관점에서 "무엇을 시킬 수 있는지"는 [에이전트에게 맡길 수 있는 일](agent-settings.md)에 따로 정리했습니다.
 
@@ -38,7 +38,7 @@
 
 ## 한눈에 보기
 
-도구는 모두 `agentchat`라는 MCP 서버(`hooks/agentchat-mcp.js`) 하나에 들어 있습니다. 앞의 9개는 창에서 도는 거의 모든 턴에 붙고, 뒤의 7개는 조건이 맞을 때만 붙습니다.
+도구는 모두 `agentchat`라는 MCP 서버(`hooks/agentchat-mcp.js`) 하나에 들어 있습니다. 앞의 9개는 창에서 도는 거의 모든 턴에 붙고, 뒤의 7개는 조건이 맞을 때만 붙습니다. `context_index`와 `work_version`은 함께 붙지 않으므로 한 턴에 붙는 도구는 많아야 15개입니다.
 
 | 도구 | 하는 일 | 제공 조건 |
 |---|---|---|
@@ -63,9 +63,10 @@
 
 ## 도구가 붙는 방식과 공통 규칙
 
-- 서버는 턴을 시작할 때마다 `agentchat-mcp.js`를 그 턴 전용으로 띄우고, 환경변수로 턴 번호(`AGENT_CHAT_JOB`)와 서버 포트(`AGENT_CHAT_PORT`)를 넘깁니다. 도구는 모두 이 PC의 서버 `/api/agent/*`(분기는 `/api/work-branch`)를 부르는 얇은 통로입니다. 서버는 턴 번호로 "어느 대화의 어느 모델이 부르는지"를 압니다. CLI마다 붙이는 인수는 [MCP 서버 구성](mcp.md)에 있습니다.
+- 서버는 턴을 시작할 때마다 `agentchat-mcp.js`를 그 턴 전용으로 띄우고, 환경변수로 턴 번호(`AGENT_CHAT_JOB`), 그 턴만의 무작위 열쇠(`AGENT_CHAT_KEY`), 서버 포트(`AGENT_CHAT_PORT`)를 넘깁니다. 도구는 모두 이 PC의 서버 `/api/agent/*`(분기는 `/api/work-branch`)를 부르는 얇은 통로이고, 부를 때마다 열쇠를 `X-Agent-Key` 머리글에 붙입니다. 서버는 턴 번호와 열쇠로 "어느 대화의 어느 모델이 부르는지"를 압니다. 열쇠가 없거나 맞지 않는 호출은 403으로 거절하므로, 턴 번호만 알아서는 다른 턴인 척할 수 없습니다. CLI마다 붙이는 인수는 [MCP 서버 구성](mcp.md)에 있습니다.
 - 조건부 도구는 서버가 넘기는 환경변수로 켜집니다. `AGENT_CHAT_SETTINGS=1`이면 `settings`, `AGENT_CHAT_TERMINAL=1`이면 `terminal`, `AGENT_CHAT_BROWSER=1`이면 `browser`, `AGENT_CHAT_TURN_CONTEXT=1`이면 `turn_context`, `WORK_BRANCH_KEY`가 있으면 `work_branch`, `WORK_CONTEXT_INDEX=1`이면 `context_index`, `WORK_CAP`이 있으면 `work_version`이 목록에 들어갑니다.
-- 대화를 가리키는 `conversation` 인수에는 대화 이름, 역할 이름, 대화 id(앞 6자 이상), 또는 그 대화에 속한 아무 세션의 전체 id를 넣습니다. 카드 「⋯」 메뉴의 「세션 ID 복사」가 복사하는 `Claude 세션 <id>` 꼴의 글을 사용자가 붙이면 모델은 그 id로 대화를 찾습니다. 찾는 범위는 목록과 같은 최근 200개 대화입니다. 이름이 정확히 하나와 맞거나, 일부만 넣었을 때 한 대화와만 맞으면 그 대화로 정합니다. 여러 개가 맞으면 후보(이름·id 앞 8자·역할·폴더)를 돌려주며 id로 다시 지정하라고 답합니다. 숨긴 대화는 `list_conversations`에 나오지 않습니다(자기 대화는 예외). 사용자가 지운 대화는 어느 도구로도 찾을 수 없고, 모델이 대화를 지우는 도구는 없습니다.
+- 대화를 가리키는 `conversation` 인수에는 대화 이름, 역할 이름, 대화 id(앞 6자 이상), 또는 그 대화에 속한 아무 세션의 전체 id를 넣습니다. 카드 「⋯」 메뉴의 「세션 ID 복사」가 복사하는 `Claude 세션 <id>` 꼴의 글을 사용자가 붙이면 모델은 그 id로 대화를 찾습니다. 찾는 범위는 목록과 같은 최근 200개 대화입니다. 이름이 정확히 하나와 맞거나, 일부만 넣었을 때 한 대화와만 맞으면 그 대화로 정합니다. 여러 개가 맞으면 후보(이름·id 앞 8자·역할·폴더)를 돌려주며 id로 다시 지정하라고 답합니다. 숨긴 대화는 `list_conversations`에 나오지 않고, 다른 도구로도 이름이나 id로 찾을 수 없습니다(자기 대화는 예외). 사용자가 지운 대화는 어느 도구로도 찾을 수 없고, 모델이 대화를 지우는 도구는 없습니다.
+- 사용자가 직접 보낸 턴에서만 되는 일: 다른 대화 중단(`stop_conversation`), 사용자 지시 옮기기(`send_to_conversation`의 `as_user_instruction`), 설정·터미널·브라우저 도구. 위임·전달·팀·토론·자동 검토·예약·분기 턴이 부르면 이유를 붙여 거절합니다. `delegate_status`는 자기 대화의 작업이나 자기가 맡긴 작업만 보여 줍니다.
 - `send_to_conversation`·`leave_note`·`stop_conversation`에 자기 대화를 넣으면 거절됩니다. 예외는 두 가지입니다. 같은 대화에 다른 모델이 함께 있을 때는 `send_to_conversation`에 `agent`를 정해 그 모델에게 보낼 수 있고(`agent`를 비우거나 자기 자신을 정하면 거절), 여러 모델이 함께 쓰는 대화이면 `leave_note`로 자기 대화에 메모를 남길 수 있습니다.
 - 결과는 JSON 글로 돌아옵니다. 실패하면 `error`에 한국어 이유가 들어 있고, 모델이 사용자에게 그대로 알리도록 문장이 짜여 있습니다.
 
@@ -256,6 +257,7 @@
 - 읽기만·계획만: `list`·`get`만 됩니다. `set`은 "안전·자동 권한으로 다시 요청해 달라고 말하라"는 오류로 돌아옵니다.
 - 안전: `set`마다 「설정 변경」 승인 카드가 뜹니다. 카드에는 대상, 지금 값 → 새 값(긴 글은 바꿀 내용 전문), 적용 시점이 적힙니다.
 - 자동: 바로 바뀝니다. 단, `ask` 표시가 있는 키는 자동에서도 카드가 뜹니다.
+- 권한 무시: `ask` 표시가 있는 키도 묻지 않고 바로 바뀝니다.
 - 카드에서 「이 작업에서 같은 도구 계속 허용」을 누르면 그 턴 안의 다음 설정 변경은 묻지 않습니다.
 - 바뀌면 그 턴 카드에 `⚙ 설정 변경: <이름> <전> → <후> (사용자 허용)` 줄이 남습니다.
 
@@ -291,7 +293,8 @@ op별 동작:
 권한 제한:
 - 읽기만·계획만: `read`·`list`만 됩니다. 나머지는 "읽기 전용 권한이라 실행·입력할 수 없다"는 오류로 돌아옵니다.
 - 안전: `run`·`write`·`kill`마다 「터미널 실행」 승인 카드가 뜹니다. 카드에는 명령과 폴더(`write`면 넣을 글, `kill`이면 끝낼 터미널)가 적힙니다. 「이 작업에서 같은 도구 계속 허용」을 누르면 그 턴의 나머지는 묻지 않습니다. `wait`·`ask_user`·`read`·`list`는 묻지 않습니다.
-- 자동: 바로 실행합니다.
+- 자동: 안전과 같이 「터미널 실행」 카드로 묻습니다. 이 명령은 어느 프로그램의 샌드박스나 검토도 거치지 않기 때문입니다.
+- 권한 무시: 바로 실행합니다.
 - 거부하면 "실행하지 않았다고 그대로 보고하라"는 오류로 돌아옵니다.
 
 기다리는 시간: `run`·`wait`·`ask_user`는 위 `timeout_sec`만큼, 승인 카드는 최대 10분 기다립니다. Antigravity 턴은 모든 대기가 약 140초 안에서 끝납니다.
@@ -322,7 +325,9 @@ op별 동작:
 권한 제한:
 - 읽기만·계획만: `read`·`screenshot`만 됩니다. `open`·`wait_user`는 "안전·자동 권한으로 다시 요청해 달라고 말하라"는 오류로 돌아옵니다.
 - 안전: `open`이 그 턴에 처음 여는 사이트(출처, 예: `https://example.com`)마다 「브라우저 열기」 승인 카드가 뜹니다. 카드에는 사이트와 주소가 적힙니다. 같은 사이트의 다른 주소는 다시 묻지 않고, 「이 작업에서 같은 도구 계속 허용」을 누르면 그 턴의 나머지 사이트도 묻지 않습니다.
-- 자동: 바로 엽니다.
+- 자동: 인터넷 주소는 바로 열고, 이 PC(다른 포트의 localhost)나 집 안 네트워크 주소(사설 IP, Tailscale 대역, 점이 없는 이름이나 `.local` 같은 이름)만 「브라우저 열기」 카드로 묻습니다.
+- 권한 무시: 바로 엽니다.
+- 모델은 자기 대화의 탭(과 대화를 고르지 않고 연 공용 탭)만 고르고 읽습니다. 다른 대화의 탭 id를 대면 「없는 탭」으로 거절하고, 오류에 붙는 탭 목록에도 자기 대화의 탭만 나옵니다.
 
 기다리는 시간: `open`과 `wait_user`는 최대 11분(카드나 사용자를 기다림), `read`·`screenshot`은 1분까지 기다립니다. Antigravity 턴은 약 140초 안에서 끝납니다.
 
@@ -395,6 +400,8 @@ op별 동작:
 - 읽기만·계획만: `status`·`diff`만 됩니다.
 - 안전: `merge`가 파일을 쓰기 전에 「분기 합치기」 승인 카드가 뜹니다. 카드에는 대상 폴더, 바뀌는 파일 목록(40개까지), 시험·보안·설정 파일이 포함됐는지가 적힙니다.
 - 자동: 검사를 통과하면 바로 합칩니다. 다만 프로젝트 구성이 사람 검토를 요구(`gates.requireReview`)하면 자동에서도 카드가 뜹니다.
+- 권한 무시: 검사를 통과하면 사람 검토 요구가 있어도 묻지 않고 합칩니다.
+- 쓰는 도중 멈추면(잠긴 파일, 디스크 부족 등) 이미 쓴 파일을 합치기 전 상태로 되돌리고 그렇게 알립니다. 합치기 전에 바뀔 파일을 임시 폴더에 보관해 두기 때문입니다.
 - `run`의 분기 턴 권한은 부른 턴 권한을 넘지 못합니다. 사용자가 단계 제한을 걸었으면 그것도 따릅니다.
 
 기다리는 시간: `run`은 기본 600초(최대 1,500초)이고, 지나면 `running: true`로 돌아옵니다. 그 뒤에는 `delegate_status`로 확인합니다. `merge`는 카드를 기다리느라 최대 16분, `fork`는 5분, 나머지는 2분까지 기다립니다.
@@ -426,7 +433,7 @@ op별 동작:
 
 | 모델 | 처리 |
 |---|---|
-| Claude | 자동 권한은 `--allowedTools mcp__agentchat`으로 묻지 않습니다. 안전·읽기만 권한에서 CLI가 물으면, `list_conversations`·`conversation_status`·`read_conversation`·`settings`는 서버가 카드 없이 허용합니다. 나머지(`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`)는 일반 승인 카드(「허용」「이 작업에서 같은 도구 계속 허용」「거부」)로 갑니다. 계획만 권한에서 어떻게 되는지는 확인하지 못했습니다. |
+| Claude | 자동(`--allowedTools mcp__agentchat`)과 권한 무시(모든 확인을 건너뜀)는 묻지 않습니다. 안전·읽기만 권한에서 CLI가 물으면, `list_conversations`·`conversation_status`·`read_conversation`·`settings`는 서버가 카드 없이 허용합니다. 나머지(`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`)는 일반 승인 카드(「허용」「이 작업에서 같은 도구 계속 허용」「거부」)로 갑니다. 계획만 권한에서 어떻게 되는지는 확인하지 못했습니다. |
 | Codex | 이 MCP 서버를 `default_tools_approval_mode="approve"`로 붙이므로 Codex는 이 도구들에 대해 묻지 않습니다. 서버 규칙만 적용됩니다. |
 | Antigravity | `list_conversations`·`conversation_status`·`read_conversation`·`delegate_status`는 항상 허용합니다. `send_to_conversation`·`leave_note`·`stop_conversation`·`delegate`는 안전에서만 카드가 뜹니다. 그 밖의 도구(`reply`, `settings`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`)는 이 목록에 없어 일반 요청처럼 처리됩니다. 즉 자동은 허용, 안전은 카드입니다. |
 

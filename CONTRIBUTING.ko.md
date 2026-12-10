@@ -36,6 +36,7 @@ npm run check
 
 - `npm test`는 핵심 시험이고 모델을 부르지 않습니다.
 - `npm run check`는 개인정보 점검(`scripts/privacy-check.js`), 화면 문법 점검(`tests/page/page-test.js`), 두 언어 문서 검사(`scripts/docs/check.js`)를 차례로 돌립니다.
+- 개인정보 점검은 무늬로 알 수 없는 금지어(도메인, PC 이름 등)를 저장소 밖 목록에서 읽습니다: `--deny <파일>`, 환경변수 `AGENTCHAT_PRIVACY_DENY_FILE`, 또는 git이 무시하는 `scripts/privacy-deny.local.txt`(한 줄에 하나, `#`은 주석). 목록이 없으면 그 부분을 건너뜁니다. 금지어를 저장소에 넣지 마세요.
 - 서버나 화면 동작을 고쳤다면 `npm run test:all`(모든 시험을 하나씩, 약 7분)도 돌려 주세요. 포트를 쓰는 시험은 서로 부딪히므로 동시에 돌리지 않습니다.
 - 실제 모델을 부르는 시험은 만들지 않습니다. 시험은 가짜 CLI(`tests/shared-conversation/fake-cli.js` 등)로 돌립니다.
 

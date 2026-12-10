@@ -2,7 +2,7 @@
 
 [English](../en/cluster.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.2
+> 기준: 2026-12-11 · 1.5.0
 
 클러스터는 다른 PC나 노트북을 "워커"로 연결해 서버가 그 기기에서 작업을 돌리게 하는 기능입니다. 주된 쓰임은 NAS에서 Docker로 서버를 24시간 돌리고, 실제 모델 실행은 켜져 있는 PC 워커에 맡기는 구성입니다. PC 한 대에서 쓰는 경우에는 필요 없습니다.
 
@@ -40,7 +40,7 @@ PC 한 대로 쓰는 경우 워커를 띄울 이유가 없습니다. 서버는 �
 - **등록과 생존 확인.** 워커는 시작할 때 `POST /api/cluster/register`로 자기 정보(호스트 이름, OS, CPU 수, 메모리, Tailscale 주소, 설치된 CLI, 도구, 모델 목록, 동시 작업 한도)를 보냅니다. 그 뒤 10초마다 `heartbeat`를 보냅니다. 조정 서버는 45초 동안 소식이 없는 워커를 `offline`으로 바꿉니다.
 - **작업 받아 가기.** 워커는 `POST /api/cluster/poll`로 "내 몫의 작업이 있나"를 묻고, 없으면 조정 서버가 그 요청을 잡아 둔 채 기다립니다(롱폴링, 워커 기본 8초, 서버가 0.5~30초로 제한). 그사이 작업이 배정되면 바로 답합니다. 워커가 조정 서버로 연결을 여는 방식이므로 조정 서버가 워커 쪽으로 접속할 필요는 없습니다.
 - **배정 규칙(`pickWorker`).** 온라인이고, 동시 작업 한도에 여유가 있고, 지정한 워커(`targetWorker`)가 있으면 그 워커이고, 필요한 모델(`requireAgent`)과 도구(`requireTools`)를 가진 워커만 후보입니다. 후보 중 부하 비율(실행 중 작업 수 ÷ 한도, 한도가 없으면 ÷ CPU 수)이 가장 낮은 워커, 같으면 "CPU 수 × 1000 + 여유 메모리(MiB)"가 큰 워커를 고릅니다.
-- **끊긴 워커의 작업.** 워커가 정상 종료하며 `unregister`를 보내면 그 워커에 배정됐거나 실행 중이던 작업을 다시 대기로 돌립니다. 소식이 끊겨 `offline`이 된 경우에는 아직 받아 가지 않은(배정만 된) 작업만 대기로 돌립니다. 이미 실행 중이던 작업은 기다리던 쪽의 대기 시간이 지나면 실패로 끝납니다.
+- **끊긴 워커의 작업.** 워커가 정상 종료하며 `unregister`를 보내면 그 워커에 배정됐거나 실행 중이던 작업을 다시 대기로 돌립니다. 소식이 끊겨 `offline`이 된 경우에는 아직 받아 가지 않은(배정만 된) 작업은 대기로 돌리고, 이미 실행 중이던 작업은 두 번 돌지 않도록 바로 실패로 끝내 기다리던 쪽에 알립니다(1.5.0부터. 그 전에는 실행 중 상태로 남았습니다). 작업 완료는 그 작업을 배정받은 워커만, 한 번만 보고할 수 있습니다.
 - **기록.** 워커와 작업 목록은 서버 메모리에만 있습니다. 서버를 다시 시작하면 비고, 워커가 자동으로 다시 등록합니다. 화면에는 최근 작업 50건까지 보입니다.
 - **토큰.** 다른 기기의 워커가 부르는 API(`register`·`heartbeat`·`unregister`·`poll`·`complete`·`stream`·`approval`)와 `/work-git/`은 `X-Cluster-Token` 헤더(또는 `Authorization: Bearer`)가 조정 서버의 토큰과 같아야 합니다. 같은 PC(127.0.0.1)에서 온 요청은 토큰 없이 받습니다. 조정 서버의 토큰은 다음과 같이 정해집니다.
   - PC 서버: 시작할 때 환경 변수 `CLUSTER_TOKEN`이 있으면 그 값, 없으면 **시작할 때마다 새로 만든 임의 값**입니다. 이 임의 값은 어디에도 저장하거나 보여 주지 않습니다. 그래서 다른 기기의 워커를 PC 서버에 붙이려면 서버를 띄울 때 `CLUSTER_TOKEN`을 정해 두어야 합니다(코드로 본 결과).
@@ -66,7 +66,7 @@ PC 한 대로 쓰는 경우 워커를 띄울 이유가 없습니다. 서버는 �
 **본문**
 
 - **연결된 연산 워커 기기 (0 토큰 GUI)**
-  - 맨 위 상자에 워커 연결 명령이 보입니다. 형태는 `node bin/worker.js --coordinator http://<주소>:<포트> --token <CLUSTER_TOKEN> --max-jobs 4`이고, 주소는 Tailscale 주소가 있으면 그것, 없으면 지금 화면을 연 주소입니다. 토큰 자리는 항상 `<CLUSTER_TOKEN>`이라는 글자로 나옵니다. 화면 코드는 서버가 토큰 힌트를 주면 넣도록 되어 있지만 서버는 힌트를 보내지 않습니다.
+  - 맨 위 상자에 워커 연결 명령이 보입니다. 형태는 `node bin/worker.js --coordinator http://<주소>:<포트> --token <CLUSTER_TOKEN> --max-jobs 4`이고, 주소는 Tailscale 주소가 있으면 그것, 없으면 지금 화면을 연 주소입니다. 이 PC에서 연 창에서는 토큰 자리에 실제 토큰이 들어가고, 다른 기기에서 연 창에서는 `<CLUSTER_TOKEN>`이라는 글자로 나옵니다. 명령 아래 안내가 어느 쪽인지 알려 줍니다. `CLUSTER_TOKEN`을 정하지 않고 띄운 서버는 다시 시작할 때마다 토큰이 바뀐다고 안내합니다.
   - 그 아래에 워커 카드가 하나씩 나옵니다. "● 호스트 이름 (워커 id)", "OS · Tailscale 주소 · CPU · 여유 RAM · 활성 n/한도(0이면 무제한)", "모델 CLI: … · 도구: …"입니다.
   - 접힌 칸 **다기기 병렬 연산 팬아웃 시험 실행 (토큰 미소모)**: 실행 런타임(Node.js 또는 Python)을 고르고, 한 줄에 스크립트 하나씩 적은 뒤 **연결된 워커에 병렬 분산 실행**을 누르면 줄마다 작업 하나(`compute`)를 만들어 연결된 워커에 나눠 보냅니다. 모델을 부르지 않으므로 구독 사용량이 들지 않습니다. 결과 JSON이 아래 상자에 나오고 "분산 완료: 성공 수/전체 (사용 워커: …)"가 상태 줄에 뜹니다. 온라인 워커가 없으면 오류가 납니다.
 - **GitHub 에이전트 전용 리스트(`AI-Agents`) · 토픽(`agent-managed`)**: 이 서버의 `gh` 로그인으로 GitHub 별표 리스트와 토픽을 관리합니다. 자세한 것은 [projects.md](projects.md)에 있습니다.
@@ -198,7 +198,7 @@ sequenceDiagram
 | NAS 컨테이너 밖(같은 NAS) | 마스터 키 폴더 `agentchat-secrets`(컨테이너에 읽기 전용으로 붙음) |
 | PC | 워커(`bin/worker.js`), Claude·Codex·Antigravity CLI와 그 로그인 |
 
-**이미지(`deploy/Dockerfile`).** `node:24-bookworm-slim` 위에 `git`, `python3`, `sqlite3`, `jj` 0.48.0, `dolt` 2.8.0, `gh` 2.69.0을 설치합니다(amd64·arm64). 모델 CLI는 넣지 않습니다. 포트 47862를 열고, 30초마다 `/api/work-versions/capabilities`로 상태를 확인하며, `node deploy/start-nas.js`로 시작합니다. 이미지 안의 `npm ci`는 `--ignore-scripts`로 돌아 jj·Dolt를 다시 받지 않습니다. 기본 환경은 `CLUSTER_ROLE=nas-coordinator`, `NAS_DATA_DIR=/data`, `AGENTCHAT_MASTER_KEY_FILE=/run/secrets/agentchat/master.key`입니다.
+**이미지(`deploy/Dockerfile`).** `node:24-bookworm-slim` 위에 `git`, `python3`, `sqlite3`, `jj` 0.48.0, `dolt` 2.8.0, `gh` 2.69.0을 설치합니다(amd64·arm64). 모델 CLI는 넣지 않습니다. 포트 47862를 열고, 30초마다 `/api/work-versions/capabilities`로 상태를 확인하며, `node deploy/start-nas.js`로 시작합니다. 이미지 안의 `npm ci`는 `--ignore-scripts`로 돌아 jj·Dolt를 다시 받지 않습니다. 기본 환경은 `CLUSTER_ROLE=nas-coordinator`, `NAS_DATA_DIR=/data`, `AGENTCHAT_MASTER_KEY_FILE=/run/secrets/agentchat/master.key`입니다. jj·Dolt·gh 파일은 받은 뒤 SHA-256을 확인하고 나서 풉니다(jj·Dolt 값은 `scripts/tools.json`과 같고, 시험이 둘이 같은지 봅니다). 서버는 root가 아니라 이미지의 `node` 사용자(uid 1000)로 돕니다. 시작 스크립트(`deploy/docker-entrypoint.sh`)가 root로 잠깐 돌아, 예전 이미지가 root로 쓴 `/data`·`/backups`를 한 번 `node`에게 넘기고, 마스터 키가 root만 읽을 수 있으면 `node`만 읽는 사본을 컨테이너 안에 만든 뒤 `node`로 바꿔 서버를 띄웁니다(1.5.0부터. 실제 NAS에서 빌드해 보지는 않았습니다).
 
 **구성 파일(`deploy/docker-compose.yml`).** 서비스 이름 `agentchat-nas`, 컨테이너 이름 `agentchat-vcs`, `restart: always`, 포트 `47862:47862`입니다. 환경에 `LIVE_VIEW_PROXY=1`(역방향 프록시 뒤), `WORK_ALLOW_REMOTE=1`, `NAS_DEFAULT_BACKUP_MOUNT=/backups`를 더합니다. 볼륨은 다음 셋이고, 경로는 구성 파일이 있는 폴더 기준입니다.
 
@@ -231,7 +231,7 @@ sequenceDiagram
 1. NAS에 저장소 사본 전체를 둡니다. 구성 파일은 저장소의 `deploy/docker-compose.yml`을 그 자리에서 씁니다(빌드 경로가 `..`라서 `deploy/` 안에 있을 때 맞습니다).
 2. 마스터 키를 먼저 만듭니다. 구성 파일이 키 폴더를 읽기 전용으로 붙이므로 컨테이너가 키를 새로 만들 수 없습니다(코드로 본 결과). Node가 있는 곳에서 `node deploy/vault-cli.js init-key --master-key <저장소>/agentchat-secrets/master.key`로 만들 수 있습니다.
 3. Container Manager 등에서 프로젝트를 만들어 빌드하고 시작합니다. 상태가 `healthy`가 되면 `http://<NAS 주소>:47862/`로 열립니다. `/versions`, `/cluster`, `/backup`도 열립니다. `/versions/studio`는 기본으로 닫혀 있어 404입니다.
-4. 컨테이너 터미널에서 `node /app/deploy/vault-cli.js set-password`로 로그인 비밀번호를 정합니다. 처음 정할 때 1회용 복구 코드가 한 번 나옵니다. 상태는 `node /app/deploy/vault-cli.js status`로 봅니다. 로그인 화면의 안내문은 `/app/nas-deploy/vault-cli.js`라고 적혀 있는데, 지금 경로는 `/app/deploy/vault-cli.js`입니다.
+4. 컨테이너 터미널에서 `node /app/deploy/vault-cli.js set-password`로 로그인 비밀번호를 정합니다. 처음 정할 때 1회용 복구 코드가 한 번 나옵니다. 상태는 `node /app/deploy/vault-cli.js status`로 봅니다.
 5. 각 PC에서 워커를 연결합니다([워커 연결하기](#워커-연결하기)). PC에서 NAS 공유를 거쳐 금고에서 토큰을 읽으려면 `--vault-state`에 `<공유>\…\data\handoff\state`, `--master-key`에 `<공유>\…\agentchat-secrets\master.key`를 줍니다.
 
 비밀번호와 금고의 자세한 내용은 [security.md](security.md)에 있습니다.

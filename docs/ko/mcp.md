@@ -2,7 +2,7 @@
 
 [English](../en/mcp.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.0
+> 기준: 2026-12-11 · 1.5.0
 
 이 프로그램에는 MCP 서버가 세 개 있습니다. `agentchat-mcp.js`는 모델에게 대화 도구를 주고, `approval-mcp.js`는 Claude의 승인 요청을 화면 카드로 옮깁니다. `claude-mcp.js`는 창 밖에서 Codex 같은 다른 프로그램이 Claude Code를 부를 때 씁니다. 이 문서는 세 서버가 무엇이고, 창이 턴마다 각 CLI에 어떻게 붙이는지 설명합니다. 사용자가 각 CLI에 등록해 둔 자기 MCP 서버가 창의 턴에서 어떻게 되는지도 다룹니다.
 
@@ -28,7 +28,7 @@
 | 파일 | 서버 이름 | 하는 일 | 누가 띄우나 |
 |---|---|---|---|
 | `hooks/agentchat-mcp.js` | `agentchat` | 다른 대화 보기·메시지·위임·설정·옆 패널의 터미널과 브라우저·기록 열람·분기 도구. 각 도구는 이 PC의 대화창 서버 `/api/agent/*`를 부르는 통로입니다. 도구 설명은 [모델이 쓰는 내부 도구](agent-tools.md)에 있습니다. | 창이 턴마다 |
-| `hooks/approval-mcp.js` | `approvals` | `ask` 도구 하나. Claude Code가 승인이 필요한 도구를 쓰려 할 때 이 도구를 부르면, 서버 `/api/approval/ask`로 넘겨 화면에 승인 카드를 띄우고 사용자의 답을 돌려줍니다. 서버에 연결하지 못하거나 11분 안에 답이 없으면 거부합니다. | 창이 Claude 턴마다 |
+| `hooks/approval-mcp.js` | `approvals` | `ask` 도구 하나. Claude Code가 승인이 필요한 도구를 쓰려 할 때 이 도구를 부르면, 서버 `/api/approval/ask`로 넘겨 화면에 승인 카드를 띄우고 사용자의 답을 돌려줍니다. 서버에 연결하지 못하거나 11분 안에 답이 없으면 거부합니다. 승인 카드는 10분 뒤 거부로 끝나므로, 1분은 그 거부를 받아 갈 여유입니다. 부를 때마다 턴의 열쇠(`AGENT_CHAT_KEY`)를 붙입니다. | 창이 Claude 턴마다 |
 | `hooks/claude-mcp.js` | `claude-bridge` | `claude_sessions`·`claude_ask`·`claude_resume`. 사용자 PC의 Claude Code(`claude -p`)를 사용자의 Claude 구독으로 실행합니다. | 사용자가 다른 프로그램에 직접 등록 |
 
 받는 환경변수:
@@ -69,8 +69,8 @@
 
 - `--permission-prompt-tool mcp__approvals__ask`: 인쇄 방식(`-p`)에서는 사람에게 물을 수 없으므로, Claude Code는 승인이 필요할 때 이 도구를 부릅니다. 그러면 창에 승인 카드가 뜹니다.
 - `--settings '{"crossSessionInbound":"accept"}'`: 다른 모델이 보낸 메시지를 실행 중인 세션의 받은편지함으로 받으려면 이 설정이 필요합니다. agentchat 서버가 붙은 턴에만 넣습니다.
-- 권한별 인수: 자동은 `--permission-mode acceptEdits --allowedTools Bash PowerShell WebFetch WebSearch mcp__agentchat`입니다. 안전은 `--permission-mode manual`, 읽기만은 `manual`에 편집·셸 도구 금지(`--disallowedTools Edit Write NotebookEdit Bash PowerShell`), 계획만은 `--permission-mode plan`입니다.
-- approvals 서버는 권한과 상관없이 모든 Claude 턴에 붙습니다. 자동 턴에서도 CLI가 묻는 것이 있으면 서버가 카드 없이 허용합니다.
+- 권한별 인수: 자동은 `--permission-mode auto --allowedTools mcp__agentchat`(Claude Code의 자동 모드), 권한 무시는 `--permission-mode bypassPermissions`입니다. 안전은 `--permission-mode manual`, 읽기만은 `manual`에 편집·셸 도구 금지(`--disallowedTools Edit Write NotebookEdit Bash PowerShell`), 계획만은 `--permission-mode plan`입니다.
+- approvals 서버는 권한과 상관없이 모든 Claude 턴에 붙고, 그 턴의 열쇠(`AGENT_CHAT_KEY`)를 붙여 묻습니다. 권한 무시 턴에서 CLI가 묻는 것이 있으면 서버가 카드 없이 허용하고, 자동 턴에서 Claude Code의 자동 모드가 사용자에게 넘긴 것은 카드로 묻습니다.
 
 ### Codex
 
@@ -124,7 +124,8 @@ agentchat 서버를 Codex 설정 덮어쓰기(`-c`)로 붙입니다. 두 실행 
 | 권한 | Claude | Codex (app-server) | Antigravity |
 |---|---|---|---|
 | 안전 | CLI가 물으면 승인 카드. Claude Code 설정에서 미리 허용해 둔 도구는 묻지 않습니다 | MCP 서버나 Codex가 확인을 요청하면 카드 | 카드 |
-| 자동 | 허용 목록에는 `mcp__agentchat`만 있어 CLI가 묻지만, 서버가 카드 없이 허용하고 턴 카드에 "(자동 허용)"을 남김 | 요청마다 바로 허용하고 턴 카드에 남김 | 허용 |
+| 자동 | 허용 목록에는 `mcp__agentchat`만 있고, Claude Code의 자동 모드가 사용자에게 넘긴 것은 카드로 물음 | Codex의 자동 검토가 판단하고 판단을 턴 카드에 남김 | 허용 |
+| 권한 무시 | 모든 확인을 건너뜀. 그래도 CLI가 묻는 것은 서버가 카드 없이 허용하고 턴 카드에 "(자동 허용)"을 남김 | 요청마다 바로 허용하고 턴 카드에 남김 | 허용 |
 | 읽기만 | CLI가 물으면 카드 | 아무것도 묻지 않고 거부 | 도구 종류가 편집·삭제·이동·실행이면 거부, 아니면 카드 |
 | 계획만 | Claude Code의 계획 모드 규칙을 따름(확인하지 못함) | 읽기만과 같음 | 읽기만과 같음 |
 

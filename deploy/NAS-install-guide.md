@@ -63,7 +63,7 @@ node /app/deploy/vault-cli.js status
 ```
 
 - **Emergency recovery from outside**: the first run of `set-password` (or, after signing in, **Tools ▾** → **Access** → **Issue recovery code**) shows a single-use recovery code (`XXXX-XXXX-XXXX-XXXX`) once. If you forget the password while away, **Forgot the password? Reset it with a recovery code** on the sign-in screen changes it to a new password right away.
-- If the recovery code is lost too, you can force a reset at any time with **method 1 (DSM terminal)** or **method 2 (home PC)** above. The notices on the sign-in screen and in the **Access** panel give the old path `/app/nas-deploy/vault-cli.js`; the current path is `/app/deploy/vault-cli.js`.
+- If the recovery code is lost too, you can force a reset at any time with **method 1 (DSM terminal)** or **method 2 (home PC)** above.
 
 ## 4. Connecting Windows PCs / laptops as compute workers (almost no local disk use)
 

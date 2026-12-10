@@ -36,6 +36,7 @@ npm run check
 
 - `npm test` runs the core tests and calls no model.
 - `npm run check` runs the privacy check (`scripts/privacy-check.js`), the page syntax check (`tests/page/page-test.js`) and the bilingual docs check (`scripts/docs/check.js`), in that order.
+- The privacy check reads forbidden words no pattern can know (a domain, a PC name and so on) from a list kept outside the repository: `--deny <file>`, the environment variable `AGENTCHAT_PRIVACY_DENY_FILE`, or the git-ignored `scripts/privacy-deny.local.txt` (one per line, `#` starts a comment). Without a list that part is skipped. Never put the words into the repository.
 - If you changed how the server or the window behaves, also run `npm run test:all` (every test, one at a time, about 7 minutes). Tests that use ports collide with each other, so do not run them at the same time.
 - Do not write tests that call a real model. Tests run with fake CLIs (such as `tests/shared-conversation/fake-cli.js`).
 

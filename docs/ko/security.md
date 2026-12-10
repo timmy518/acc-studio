@@ -2,7 +2,7 @@
 
 [English](../en/security.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.0
+> 기준: 2026-12-11 · 1.5.0
 
 이 PC에서 연 창은 로그인 없이 열리고, 다른 기기는 비밀번호로 로그인해야 합니다. 이 문서는 로그인 쿠키와 실패 잠금, 비밀번호 방식 두 가지와 바꾸는 법, `--lan`·`--proxy`·`--tunnel-port`의 뜻과 주의, 운영 비밀값을 담는 암호 금고, 커밋하면 안 되는 파일과 푸시 전 점검을 다룹니다. 휴대폰 등 밖에서 접속하는 길(같은 네트워크, Tailscale, Funnel, NAS 역방향 프록시)은 [remote-access.md](remote-access.md)에 있습니다.
 
@@ -246,7 +246,7 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 - 터미널에 입력하는 것은 이 PC에서 명령을 실행하는 것과 같습니다. 명령은 샌드박스 없이 서버를 띄운 사용자의 권한으로 돕니다(Codex CLI로 돌 때도 `dangerFullAccess`).
 - 출력 보기(`GET /api/terms`, `GET /api/term`, 이벤트 `term.*`)는 로그인한 모든 기기가 합니다.
 - 새 터미널 열기, 입력, 크기 바꾸기, 끝내기, 「입력 끝」(`POST /api/term/*`)은 `X-Agent-Chat: 1` 헤더가 있고 이 PC에서 온 요청만 받습니다. 다른 기기의 요청은 "터미널 조작은 이 PC에서 연 창에서만 할 수 있습니다(⚙ 설정 → 옆 패널에서 다른 기기에도 허용할 수 있습니다)."로 거절합니다(403).
-- ⚙ 「옆 패널 → 다른 기기에서 터미널 입력 허용」(`sidePane.remoteTerminal`, 기본 꺼짐)을 켜면 로그인한 모든 기기가 조작할 수 있습니다. 이 스위치는 이 PC의 창에서만 켤 수 있고(다른 기기의 `/api/setting` 요청은 403), 모델의 `settings` 도구로 바꿀 때는 자동 권한에서도 승인 카드를 거칩니다. 켜 두면 비밀번호를 아는 누구나 이 PC에서 명령을 실행할 수 있게 되므로, 밖에서 접속할 때 필요한 동안만 켜는 것이 좋습니다.
+- ⚙ 「옆 패널 → 다른 기기에서 터미널 입력 허용」(`sidePane.remoteTerminal`, 기본 꺼짐)을 켜면 로그인한 모든 기기가 조작할 수 있습니다. 이 스위치는 이 PC의 창에서만 켤 수 있고(다른 기기의 `/api/setting` 요청은 403), 모델의 `settings` 도구로 바꿀 때는 자동 권한에서도 승인 카드를 거칩니다(아무것도 묻지 않는 권한 무시는 예외). 켜 두면 비밀번호를 아는 누구나 이 PC에서 명령을 실행할 수 있게 되므로, 밖에서 접속할 때 필요한 동안만 켜는 것이 좋습니다.
 - 셸 환경에서는 서버 전용 변수(`AGENT_CHAT_*`, `AGENTCHAT_*`, `LIVE_VIEW_*`, `CLAUDE*`, `ANTHROPIC*` 등)와 API 과금 변수를 뺍니다. `CLAUDE_CONFIG_DIR`만 남깁니다.
 - 다른 사이트에서 온 요청(`Sec-Fetch-Site`가 `cross-site`·`same-site`)은 GET도 거절합니다.
 
@@ -259,7 +259,7 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 - 화면 그림 스트림(`GET /api/browser/stream`, `/api/browser/frame`)과 탭 목록은 로그인한 기기에만 갑니다. 다른 사이트에서 온 요청은 GET도 거절합니다.
 - 조작(`POST /api/browser/*`: 주소 이동, 클릭·키 입력, 탭 열고 닫기, 페이지 질문에 답하기, 「계속」)은 `X-Agent-Chat: 1` 헤더가 있고 이 PC에서 온 요청만 받습니다. ⚙ 「옆 패널 → 다른 기기에서 브라우저 조작 허용」(`sidePane.remoteBrowser`, 기본 꺼짐)을 켜면 로그인한 모든 기기가 조작합니다. 이 스위치도 이 PC의 창에서만 켜고, 모델이 바꿀 때는 자동에서도 승인을 묻습니다.
 
-**모델.** 모델의 `terminal`·`browser` 도구는 사용자가 직접 보낸 턴에만 붙고, 권한에 따라 막히거나 승인 카드를 거칩니다([permissions.md](permissions.md)). 다만 아래 「같은 PC에서 도는 모델 턴」처럼, 자동 권한의 턴은 도구를 거치지 않고도 이 PC에서 명령을 실행할 수 있습니다.
+**모델.** 모델의 `terminal`·`browser` 도구는 사용자가 직접 보낸 턴에만 붙고, 권한에 따라 막히거나 승인 카드를 거칩니다([permissions.md](permissions.md)). 다만 아래 「같은 PC에서 도는 모델 턴」처럼, 명령을 묻지 않고 실행하는 턴(권한 무시, 그리고 자동에서 각 프로그램의 검토가 통과시킨 명령)은 도구를 거치지 않고도 이 PC에서 명령을 실행할 수 있습니다.
 
 ## 암호 금고
 
@@ -294,7 +294,11 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 
 ## 같은 PC에서 도는 모델 턴
 
-모델 턴은 이 PC에서 실행되므로 서버 API를 `127.0.0.1`로 부를 수 있고, 이 요청은 로그인 없이 통과합니다. 자동 권한의 턴이 명령으로 설정 API를 부르거나, 대화를 지우거나(`/api/delete`), 금고 명령으로 로그인 비밀번호를 바꿀 수도 있다는 뜻입니다. 권한별로 무엇을 막는지는 [permissions.md](permissions.md)에 있습니다.
+모델 턴은 이 PC에서 실행되므로 서버 API를 `127.0.0.1`로 부를 수 있고, 이 요청은 로그인 없이 통과합니다. 명령을 묻지 않고 실행하는 턴(권한 무시, 자동에서 프로그램의 검토가 통과시킨 명령)이 설정 API를 부르거나, 대화를 지우거나(`/api/delete`), 금고 명령으로 로그인 비밀번호를 바꿀 수도 있다는 뜻입니다. 권한별로 무엇을 막는지는 [permissions.md](permissions.md)에 있습니다.
+
+모델 도구 경로(`/api/agent/*`, `/api/approval/ask`)는 이 PC의 요청이라도 그 턴의 열쇠(`AGENT_CHAT_KEY`, 턴마다 새로 만든 무작위 값)가 맞아야 받습니다. 그래서 턴 번호만 알아서는 다른 턴의 이름으로 메시지를 보내거나 승인 요청을 만들 수 없습니다. 화면용 경로는 여전히 이 PC의 요청을 믿습니다.
+
+모든 화면에는 화면 동작을 바꾸지 않는 콘텐츠 보안 정책(`object-src 'none'; frame-ancestors 'none'; base-uri 'none'`)이 붙습니다. 플러그인을 띄우지 않고, 다른 사이트가 이 화면을 틀 안에 넣을 수 없고, `<base>` 태그로 상대 주소를 바꿀 수 없습니다. 화면 스크립트가 페이지 안에 들어 있어 `script-src` 제한은 아직 걸지 않습니다.
 
 ## 커밋하면 안 되는 파일
 
@@ -327,13 +331,13 @@ npm run check
 - 예외: AI 공동 작성자 주소(`noreply@anthropic.com`, `codex@openai.com`, `gemini@google.com`), `@github.com` 주소, 서비스 주소(`noreply@`·`git@`로 시작하는 주소, `users.noreply.github.com`, `localhost`·`local`, 예시 도메인), `tests/` 안의 `@local` 주소와 정해진 시험용 가짜 값.
 - 찾으면 `FAIL`과 함께 종류·파일·줄을 출력하고 종료 코드 1로 끝납니다. 없으면 `PASS`.
 
-이 점검은 정해진 무늬만 찾습니다. 사람 이름, 사용자 폴더 아래의 폴더 이름(실명이 든 프로젝트 폴더 등), 프로젝트 이름 같은 것은 찾지 못합니다. 패턴으로 알 수 없는 것(실명, 집 도메인 등)은 공개 저장소로 자동 푸시할 때 프로젝트의 금지어로 막을 수 있습니다([projects.md](projects.md#78-푸시-전-비밀값-검사)). 공개하기 전에는 사람이 한 번 더 봅니다.
+이 점검은 정해진 무늬만 찾습니다. 사람 이름, 사용자 폴더 아래의 폴더 이름(실명이 든 프로젝트 폴더 등), 프로젝트 이름 같은 것은 찾지 못합니다. 패턴으로 알 수 없는 것(실명, 집 도메인 등)은 공개 저장소로 자동 푸시할 때 프로젝트의 금지어로 막을 수 있고, 손으로 돌리는 `node scripts/privacy-check.js`도 저장소 밖의 금지어 목록(`--deny <파일>`, 환경변수 `AGENTCHAT_PRIVACY_DENY_FILE`, 또는 git이 무시하는 `scripts/privacy-deny.local.txt`, 한 줄에 하나)을 읽어 같이 찾습니다. 목록이 없으면(CI 등) 그 부분은 건너뛰었다고 알립니다. 찾은 곳은 파일·줄·금지어 번호로만 알리고 금지어 자체는 출력하지 않습니다([projects.md](projects.md#78-푸시-전-비밀값-검사)). 공개하기 전에는 사람이 한 번 더 봅니다.
 
 ## 화면 문구와 실제가 다른 곳
 
 | 곳 | 화면 문구 | 실제 |
 |---|---|---|
-| 로그인 화면(해시 방식), 「🔑 접속」 패널(해시 방식) | 복구 코드도 잃으면 "Synology DSM Container Manager 터미널에서 `node /app/nas-deploy/vault-cli.js set-password`" | 파일은 `deploy/vault-cli.js`로 옮겨졌습니다. 컨테이너 안 경로는 `/app/deploy/vault-cli.js`, PC에서는 `node deploy/vault-cli.js set-password --state "<상태 폴더>"`입니다. 또 이 안내는 PC 서버에서도 NAS 컨테이너만 가리킵니다 |
+| 로그인 화면(해시 방식), 「🔑 접속」 패널(해시 방식) | 복구 코드도 잃으면 "Synology DSM Container Manager 터미널에서 `node /app/deploy/vault-cli.js set-password`" | 경로는 1.5.0에서 고쳤습니다. 이 안내는 PC 서버에서도 NAS 컨테이너만 가리킵니다. PC에서는 `node deploy/vault-cli.js set-password --state "<상태 폴더>"`입니다 |
 | 「서버 다시 시작」 거절 문구 | "시작 프로그램의 「acc-studio-autostart.vbs」로 루프를 먼저 띄운 뒤…" | 이 파일은 작성자 PC에만 있고 저장소에 없습니다([operations.md](operations.md#루프가-없을-때)) |
 | 옛 README 6장 | 5회 실패 시 15분 잠금 | 15분 안에 10회 실패 시 15분 잠금 |
 | 옛 README 6장 | 금고 명령 `node nas-deploy/vault-cli.js` | `node deploy/vault-cli.js` |

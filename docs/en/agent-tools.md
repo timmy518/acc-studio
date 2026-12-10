@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-10 · v1.4.1
+> As of 2026-12-11 · v1.5.0
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -38,7 +38,7 @@ Apart from the buttons people press, the model in a turn sent from this window (
 
 ## At a glance
 
-All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js`). The first 9 are attached to almost every turn that runs in the window; the last 7 are attached only when conditions are met.
+All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js`). The first 9 are attached to almost every turn that runs in the window; the last 7 are attached only when conditions are met. `context_index` and `work_version` are never attached together, so a turn gets 15 tools at most.
 
 | Tool | What it does | When it is provided |
 |---|---|---|
@@ -63,9 +63,10 @@ All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js
 
 ## How the tools are attached, and common rules
 
-- Each time a turn starts, the server launches `agentchat-mcp.js` for that turn alone and passes the turn ID (`AGENT_CHAT_JOB`) and the server port (`AGENT_CHAT_PORT`) as environment variables. Every tool is a thin passage to this PC's server at `/api/agent/*` (branches use `/api/work-branch`). The server uses the turn ID to know "which model in which conversation is calling". The arguments added for each CLI are in [MCP server setup](mcp.md).
+- Each time a turn starts, the server launches `agentchat-mcp.js` for that turn alone and passes the turn ID (`AGENT_CHAT_JOB`), a random key of that turn alone (`AGENT_CHAT_KEY`) and the server port (`AGENT_CHAT_PORT`) as environment variables. Every tool is a thin passage to this PC's server at `/api/agent/*` (branches use `/api/work-branch`) and sends the key in the `X-Agent-Key` header with every call. The server uses the turn ID and the key to know "which model in which conversation is calling". A call without the key, or with a wrong one, is refused with 403, so knowing a turn ID is not enough to act as another turn. The arguments added for each CLI are in [MCP server setup](mcp.md).
 - The conditional tools are turned on by environment variables the server passes. `settings` is listed when `AGENT_CHAT_SETTINGS=1`, `terminal` when `AGENT_CHAT_TERMINAL=1`, `browser` when `AGENT_CHAT_BROWSER=1`, `turn_context` when `AGENT_CHAT_TURN_CONTEXT=1`, `work_branch` when `WORK_BRANCH_KEY` is set, `context_index` when `WORK_CONTEXT_INDEX=1`, and `work_version` when `WORK_CAP` is set.
-- The `conversation` argument, which points to a conversation, takes a conversation name, a role name, a conversation ID (6 or more leading characters), or the full ID of any session of that conversation. When the user pastes the text **Copy session ID** in a card's **⋯** menu copies (`Claude session <id>` and the like), the model finds the conversation by that ID. The search covers the same latest 200 conversations as the list. If the name matches exactly one conversation, or a partial name matches only one, that conversation is chosen. If several match, the tool returns the candidates (name, first 8 characters of the ID, role, folder) and asks for the ID instead. Hidden conversations do not appear in `list_conversations` (except your own). A conversation the user deleted cannot be found by any tool, and there is no tool for a model to delete a conversation.
+- The `conversation` argument, which points to a conversation, takes a conversation name, a role name, a conversation ID (6 or more leading characters), or the full ID of any session of that conversation. When the user pastes the text **Copy session ID** in a card's **⋯** menu copies (`Claude session <id>` and the like), the model finds the conversation by that ID. The search covers the same latest 200 conversations as the list. If the name matches exactly one conversation, or a partial name matches only one, that conversation is chosen. If several match, the tool returns the candidates (name, first 8 characters of the ID, role, folder) and asks for the ID instead. Hidden conversations do not appear in `list_conversations`, and no other tool finds them by name or ID either (except your own). A conversation the user deleted cannot be found by any tool, and there is no tool for a model to delete a conversation.
+- Only in turns the user sent: stopping another conversation (`stop_conversation`), carrying a user's instruction (`as_user_instruction` of `send_to_conversation`), and the settings, terminal and browser tools. A delegated, forwarded, team, debate, automatic review, scheduled or branch turn that calls them is refused with the reason. `delegate_status` shows only jobs of the turn's own conversation or jobs it handed out.
 - Passing your own conversation to `send_to_conversation`, `leave_note` or `stop_conversation` is refused, with two exceptions. When another model is in the same conversation, `send_to_conversation` can send to that model by setting `agent` (an empty `agent`, or the sender itself, is refused); and in a conversation several models share, `leave_note` can leave a note in your own conversation.
 - Results come back as JSON text. On failure, `error` holds a reason in Korean, worded so the model passes it on to the user as is.
 
@@ -256,6 +257,7 @@ Permission limits:
 - **Read-only** and **Plan only**: only `list` and `get` work. `set` returns an error telling the model to ask the user to send the request again with the **Safe** or **Auto** permission.
 - **Safe**: every `set` shows a **Change setting** approval card. The card shows the target, current value → new value (for long text, the full new content), and when it takes effect.
 - **Auto**: changes right away. However, keys marked `ask` show the card even under **Auto**.
+- **Bypass**: changes right away, keys marked `ask` included.
 - Clicking **Keep allowing this tool for this task** on the card stops further setting changes in that turn from asking.
 - When a setting changes, the turn card keeps a line `⚙ Setting changed: <name> <before> → <after> (allowed by the user)`.
 
@@ -291,7 +293,8 @@ When it is attached: in the same turns as `settings` (turns the user sent direct
 Permission limits:
 - **Read-only** and **Plan only**: only `read` and `list`. The rest return an error saying a read-only turn cannot run or type.
 - **Safe**: every `run`, `write` and `kill` raises an approval card named **Run in terminal**, showing the command and folder (for `write` the text, for `kill` the terminal). **Keep allowing this tool for this task** stops the questions for the rest of the turn. `wait`, `ask_user`, `read` and `list` are not asked.
-- **Auto**: runs at once.
+- **Auto**: asks with a **Run in terminal** card as Safe does, because such a command passes through no program's sandbox or review.
+- **Bypass**: runs at once.
 - When declined, it returns an error telling the model to report that nothing was run.
 
 Wait time: `run`, `wait` and `ask_user` wait as long as `timeout_sec` above, and the approval card up to 10 minutes. In Antigravity turns every wait ends within about 140 seconds.
@@ -322,7 +325,9 @@ When it is attached: in the same turns as `settings` (turns the user sent direct
 Permission limits:
 - **Read-only** and **Plan only**: only `read` and `screenshot`. `open` and `wait_user` return an error telling the model to ask the user to send the request again with **Safe** or **Auto**.
 - **Safe**: `open` raises an **Open browser** approval card for each site (origin, for example `https://example.com`) the turn opens for the first time, showing the site and address. Other addresses of the same site are not asked again, and **Keep allowing this tool for this task** stops the questions for the rest of the turn's sites.
-- **Auto**: opens at once.
+- **Auto**: opens internet addresses at once and asks with an **Open browser** card only for this PC (localhost on another port) or the home network (private IPs, the Tailscale range, names without a dot or such as `.local`).
+- **Bypass**: opens at once.
+- A model picks and reads only its own conversation's tabs (and the shared tabs opened with no conversation picked). Another conversation's tab ID is refused as an unknown tab, and the tab list attached to errors shows only its own conversation's tabs.
 
 Wait time: `open` and `wait_user` wait up to 11 minutes (for the card or the user), `read` and `screenshot` up to a minute. In Antigravity turns it ends within about 140 seconds.
 
@@ -395,6 +400,8 @@ Permission limits:
 - **Read-only** and **Plan only**: only `status` and `diff` work.
 - **Safe**: a **Merge branch** approval card appears before `merge` writes files. The card shows the target folder, the list of files that will change (up to 40), and whether tests, security or settings files are included.
 - **Auto**: merges as soon as the checks pass. However, if the project setup requires human review (`gates.requireReview`), the card appears even under **Auto**.
+- **Bypass**: merges as soon as the checks pass, without asking even when the project requires human review.
+- If writing stops half-way (a locked file, a full disk), the files already written are put back as they were before the merge and the answer says so; the files about to change are kept in a temp folder first for that.
 - The permission of a `run` branch turn cannot exceed the calling turn's. If the user set a depth limit, that applies too.
 
 Wait time: `run` defaults to 600 seconds (up to 1,500) and returns `running: true` when time is up. After that, check with `delegate_status`. `merge` waits up to 16 minutes for the card, `fork` 5 minutes, and the others up to 2 minutes.
@@ -426,7 +433,7 @@ Apart from the server's permission rules (the "Permission limits" of each tool a
 
 | Model | Handling |
 |---|---|
-| Claude | Under the **Auto** permission it does not ask, thanks to `--allowedTools mcp__agentchat`. When the CLI asks under **Safe** or **Read-only**, the server allows `list_conversations`, `conversation_status`, `read_conversation` and `settings` without a card. The rest (`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`) go to the regular approval card (**Allow**, **Keep allowing this tool for this task**, **Decline**). What happens under **Plan only** has not been confirmed. |
+| Claude | Under **Auto** (`--allowedTools mcp__agentchat`) and **Bypass** (every check skipped) it does not ask. When the CLI asks under **Safe** or **Read-only**, the server allows `list_conversations`, `conversation_status`, `read_conversation` and `settings` without a card. The rest (`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`) go to the regular approval card (**Allow**, **Keep allowing this tool for this task**, **Decline**). What happens under **Plan only** has not been confirmed. |
 | Codex | This MCP server is attached with `default_tools_approval_mode="approve"`, so Codex does not ask about these tools. Only the server's rules apply. |
 | Antigravity | `list_conversations`, `conversation_status`, `read_conversation` and `delegate_status` are always allowed. `send_to_conversation`, `leave_note`, `stop_conversation` and `delegate` show a card only under **Safe**. The other tools (`reply`, `settings`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`) are not in this list and are handled like ordinary requests: allowed under **Auto**, a card under **Safe**. |
 

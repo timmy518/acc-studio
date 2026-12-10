@@ -2,7 +2,7 @@
 
 [English](../en/how-it-works.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.1
+> 기준: 2026-12-11 · 1.5.0
 
 ACC Studio는 Node 서버 하나(`src/server/live-view.js`)가 이 PC에 설치된 Claude Code·Codex·Antigravity CLI를 프로세스로 띄워 돌리고, 그 출력을 브라우저에 실시간으로 넘기는 프로그램입니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다. 이 문서는 요청 하나가 들어와서 답과 기록으로 남기까지 무엇이 어떤 순서로 일어나는지, 그리고 그 결과가 어느 파일에 남는지를 설명합니다.
 
@@ -207,7 +207,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
     [--conversation <대화 id>]
 ```
 
-- ACP는 CLI가 권한을 물어 오면(`session/request_permission`) 승인 카드를 띄웁니다. 창 도구도 세션마다 붙입니다. 권한은 안전·자동 = `accept-edits`, 계획 = `plan`, 읽기 전용 = `default` 모드입니다. 자동에서는 서버가 명령·파일·검색·웹 요청에 바로 "허용"으로 답합니다.
+- ACP는 CLI가 권한을 물어 오면(`session/request_permission`) 승인 카드를 띄웁니다. 창 도구도 세션마다 붙입니다. 권한은 안전·권한 무시 = `accept-edits`, 자동 = `auto`(계정에 없으면 `accept-edits`), 계획 = `plan`, 읽기 전용 = `default` 모드입니다. 권한 무시에서는 서버가 명령·파일·검색·웹 요청에 바로 "허용"으로 답합니다.
 - 인쇄 모드는 물어볼 수 없습니다. 승인 카드와 창 도구가 없습니다. `AGY_PRINT=1`이면 항상 이 방식으로 돌고, 그렇지 않아도 agy 설정에 미리 허용해 둔 규칙이 있으면 읽기 전용·계획 턴만 이 방식으로 돌립니다. 거부 규칙으로 쓰기와 명령을 막기 위해서입니다.
 - Antigravity 설정에 「AI 크레딧 사용」이 켜져 있으면 서버는 턴을 실행하지 않습니다. `AGY_ALLOW_CREDITS=1`이면 실행합니다.
 

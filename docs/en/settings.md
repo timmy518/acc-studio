@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings.md)
 
-> As of 2026-12-10 · v1.4.1
+> As of 2026-12-11 · v1.5.0
 
 This document collects every setting you can change on screen, grouped by where you change it. For each item it gives what it does, the default, the values you can choose, when the change takes effect, where it is saved, and whether you can hand it to an agent. Values that are not on screen and can only be changed through environment variables or files are in [settings-env.md](settings-env.md).
 
@@ -38,7 +38,7 @@ This document collects every setting you can change on screen, grouped by where 
   - Not saved: reloading the page brings back the initial value.
 - The **Agent** column says whether a model can change the value with the agentchat tool `settings`. It follows the key list in `src/server/agent-settings.js`.
   - `key name`: can be changed.
-  - `key name` (approval): even in an **Auto** permission turn, the user is asked first with an approval card.
+  - `key name` (approval): even in an **Auto** permission turn, the user is asked first with an approval card (a **Bypass** turn does not ask).
   - No: a model cannot change it with this tool.
   - The per-permission rules (Read-only and Plan only can only read; Safe asks for every change) and the turns where the tool is missing are explained in [agent-settings.md](agent-settings.md).
 
@@ -87,7 +87,7 @@ When you leave the model or effort on **Default** in the composer, the values se
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
 |---|---|---|---|---|---|---|
 | Receiving model | The model selected in the composer when the window opens | Claude | Claude, GPT (Codex), Antigravity, Multiple models | When reopened | Server | `defaults.agent` |
-| Permission | The composer's initial permission when the window opens | Safe · asks first | Safe · asks first, Auto · no asking, Read-only, Plan only | When reopened | Server | `defaults.mode` (approval) |
+| Permission | The composer's initial permission when the window opens | Safe · asks first | Safe · asks first, Auto · reviews risky steps, Bypass · never asks, Read-only, Plan only | When reopened | Server | `defaults.mode` (approval) |
 | Working folder | Default working folder for new conversations | Empty (the folder set on the server) | Absolute path of an existing folder, or empty | When reopened | Server | `defaults.cwd` |
 
 - **Receiving model** applies only when the window opens with no conversation selected. Once you pick a conversation, that conversation's model is selected.
@@ -102,9 +102,13 @@ When you leave the model or effort on **Default** in the composer, the values se
 | Give untitled new conversations a title (one Haiku call per conversation) | Makes a short title from the first message of a new conversation | `npm start`: on / `start:pc`, `lab`, NAS: off | On, off | Next new conversation | Server | `autoName` |
 | Concurrent runs | How many turns each model (Claude, Codex, Antigravity) can run at the same time | 3 | 1, 2, 3, 4 | Right away | Server | `parallel` |
 | New session threshold | When the context of the session being continued goes over this size, the next turn starts a new session inside the same conversation | 200K tokens | Off, 100K, 200K, 400K, 600K tokens | Next turn | Server | `contextResetTokens` |
+| Turn time limit | A turn that runs longer than this is stopped | Off | Off, 30 min, 1, 2, 3, 6, 12, 24 hours | Next turn | Server | `turnTimeoutMin` |
+| Missed scheduled runs | A schedule whose time passed while the server was off runs once when the server is back, if it is no later than this | Skip | Skip, run if within 1, 3, 6, 12 or 24 hours, run however late (no limit) | Right away | Server | `missedRuns` |
 
 - Why the title default differs by launch method: the server code's default is on, but `npm run start:pc`, `npm run lab` and the NAS launch write off when they first create the state file. If a state file already exists, its value is used.
-- In **Concurrent runs**, requests to the same conversation or the same session run in order regardless of the limit. The server API accepts 1 to 6, but the screen and the agent tool only offer 1 to 4.
+- In **Concurrent runs**, requests to the same conversation or the same session run in order regardless of the limit. The screen, the agent tool and the server API all take 1 to 4 (since 1.5.0 the server too stops at 4).
+- With **Turn time limit** off (the default) a turn runs without a limit and only the stop button ends it. Leave it off if you hand over work that takes hours. A server where nothing was ever chosen on screen starts from the environment variable `AGENT_CHAT_JOB_TIMEOUT_MS` (milliseconds, default 0 = off). A turn stopped by the limit ends with "Stopped: timed out (n min)".
+- **Missed scheduled runs** is the default of every schedule, and each schedule can choose for itself in its **If missed** box (section 5-2). Schedules made before 1.5.0 that were saved as "run when the server starts" follow this value.
 - When **New session threshold** starts a new session, only the table of contents of the past record and the relevant parts are put in; the model pulls out the rest with the record tool (`turn_context`). It does not apply to team runs, debates or branch work. How it works in detail is in [how-it-works.md](how-it-works.md).
 - **New session threshold** shows as a tick in the composer's context usage (section 2-2). When the current session is at or past it, the usage button takes the warning colour and the next turn starts a new session. With **Off** there is no tick.
 - The value compared with the threshold is the one the context usage shows: the size of the context the session's latest model call carried. For Claude it is the latest call's input + cache reads + cache writes; for Codex, the latest call's total tokens, input and output together; in both, calls made by subagents are not counted. Antigravity often does not report the size of its latest call, so it counts an estimate: the turn's input and cache tokens together divided by the number of model calls (tool calls + 1).
@@ -116,12 +120,12 @@ While working, a model asks other models questions and, at its own judgement, ha
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
 |---|---|---|---|---|---|---|
-| Depth limit | How deep a turn started by a model can start further turns. A→B→C is 2 levels | Empty (no limit) | 1–20 | Next request | Server | `agentLimits.depth` (approval) |
-| Times per turn | How many asks, sends and hand-offs to other models one turn can make in total | Empty (no limit) | 1–100 | Next request | Server | `agentLimits.perTurn` (approval) |
-| 5-hour limit % to keep | Work is not handed to a model whose 5-hour limit has this much or less left | Empty (0) | 1–100 | Next request | Server | `agentLimits.reserve5h` (approval) |
-| Weekly limit % to keep | Work is not handed to a model whose weekly limit has this much or less left | Empty (0) | 1–100 | Next request | Server | `agentLimits.reserveWeek` (approval) |
+| Depth limit | How deep a turn started by a model can start further turns. A→B→C is 2 levels | Empty (no limit) | Empty or 0–20 | Next request | Server | `agentLimits.depth` (approval) |
+| Times per turn | How many asks, sends and hand-offs to other models one turn can make in total | Empty (no limit) | Empty or 0–100 | Next request | Server | `agentLimits.perTurn` (approval) |
+| 5-hour limit % to keep | Work is not handed to a model whose 5-hour limit has this much or less left | Empty (0) | Empty or 0–100 | Next request | Server | `agentLimits.reserve5h` (approval) |
+| Weekly limit % to keep | Work is not handed to a model whose weekly limit has this much or less left | Empty (0) | Empty or 0–100 | Next request | Server | `agentLimits.reserveWeek` (approval) |
 
-- Emptying a box or entering 0 removes that limit. A number above the maximum is saved as the maximum (20 or 100).
+- Emptying a box or entering 0 removes that limit. The boxes take an empty value and 0 (before 1.5.0 their minimum was 1, so a 0 was marked as invalid). A number above the maximum is saved as the maximum (20 or 100).
 - Even with the limit boxes empty, work is not handed to a model reported as having 0% left (in the code: refused when the remaining value is at or below the setting, and the setting defaults to 0).
 - The limits are the values each tool last reported. A value whose reported reset time has passed is not used. Windows the plan does not have (for example a plan without a 5-hour window) are not looked at.
 
@@ -183,7 +187,7 @@ The choices around the input box at the bottom of the screen apply only to that 
 | Models in Multiple models | After turning on **Multiple models**, click the model tabs to add or remove models. Each model in gets a **■ model name · effort ▾** button in the model row (■ in that model's colour); clicking it opens a menu to pick that model's model and effort | Claude and Codex | Two or more of the installed models | This browser | No |
 | Model | The model for this request. **Default · name** means the ⚙ default | Default | Same as section 1-1 | This browser (per model) | No |
 | Effort | The reasoning effort for this request | Default | Same as section 1-1 | This browser (per model) | No |
-| Permission | What the model may do in this request | ⚙ **Permission** | Safe · asks first, Auto · no asking, Read-only, Plan only | Not saved | No |
+| Permission | What the model may do in this request | ⚙ **Permission** | Safe · asks first, Auto · reviews risky steps, Bypass · never asks, Read-only, Plan only | Not saved | No |
 | ⚡ **Ultracode** | Puts the keyword that allows Claude Code's multi-agent workflow (ultracode) before a Claude request. Several agents run, so it uses a lot of quota. Shown right beside the effort box when Claude is picked (after the Claude button under Multiple models); when on, it is filled with Claude's colour. On a narrow row only **⚡** is left | Off | On, off | This browser | No |
 | **Context usage** | The percent button in the row under the input box. Shows how full the picked model's session's context window is (section 2-2) | — | View only | Not saved | No |
 | 📁 working folder | The folder the model works in (absolute path) | The selected conversation's folder, or the server's default folder | An existing folder | Not saved | No |
@@ -328,7 +332,7 @@ Press **Conversation ▾** → **📸 Snapshots**, or **Options ▾** → **📸
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
 |---|---|---|---|---|---|---|
-| Automatic snapshot before each turn (when the permission allows file changes) | Saves the working folder as a git tree before a Safe or Auto turn starts | Server with work history on: off (see section 13) / server with it off: on | On, off | Next turn | Server | `snapshots` |
+| Automatic snapshot before each turn (when the permission allows file changes) | Saves the working folder as a git tree before a Safe, Auto or Bypass turn starts. The checkbox shows the actual value | Server with work history on: off / server with it off: on | On, off | Next turn | Server | `snapshots` |
 
 - If the folder is not a git repository, snapshots cannot be made. **Create a git repository for snapshots** in the panel creates a `.git` in that folder.
 - With work history (built-in version control) on, a change history is kept separately for every turn. The difference between the two features is in [version-control.md](version-control.md).
@@ -368,7 +372,7 @@ This is the **⏰ Schedules · daily digest** panel. Times are Korea time, and r
 |---|---|---|---|---|
 | Name | The name shown in the list | Empty ("Schedule") | Up to 60 characters | No |
 | Time | When to run | 09:00 | HH:mm | No |
-| If missed | What to do when the time was missed because the server was off | Run when the server starts (within 6 hours) | Run when the server starts (within 6 hours), Skip | No |
+| If missed | What to do when the time was missed because the server was off | ⚙ As in settings (the current value in brackets) | ⚙ As in settings, Skip, Run if within 1, 3, 6, 12 or 24 hours, Run however late (no limit) | No (the ⚙ value is `missedRuns`) |
 | Days | The days to run on | All unchecked (= every day) | Sun–Sat | No |
 | Receiving model | The model to run | Claude | Claude, Codex, Antigravity | No |
 | Model · Effort | That model's model and effort | Default | Same as section 1-1 | No |
@@ -419,7 +423,7 @@ If **⚠ Claude memory folders overlap** shows at the top of the panel, two fold
 | When Codex asks for approval | How Codex is run | Show a card in this window | Show a card in this window (app-server), Decline without asking (old behaviour) (exec) | Next Codex turn | Server | `codexRunner` (approval) |
 | Always allowed → Revoke | Revokes items you allowed with **Always allow** on an approval card | None | Revoke per item | Right away | Server (per name of this PC) | No |
 
-- With **Show a card in this window**, under the Safe permission, commands and file changes outside the working folder and app use are asked by card; under Auto they are allowed without asking and the turn card notes what was allowed. A card is declined if you do not answer within 10 minutes (4 minutes 30 seconds for app-use approval). Details are in [permissions.md](permissions.md).
+- With **Show a card in this window**, under the Safe permission, commands and file changes outside the working folder and app use are asked by card; under Auto Codex's automatic review decides and the turn card notes its verdicts; under Bypass they are allowed without asking and the turn card notes what was allowed. A card is declined if you do not answer within 10 minutes (4 minutes 30 seconds for app-use approval). Details are in [permissions.md](permissions.md).
 - **Always allow** is saved only in this chat window's settings and does not change the settings of the Codex app itself. **Always allow** can be pressed only on cards in a window opened on this PC.
 
 ### 5-6. 🔑 Access
@@ -482,7 +486,7 @@ Open it with **Tools ▾** → **Multi-device cluster · NAS · projects**. It o
 | Project name (optional) | Display name | Folder name | Text | Server | No |
 | Project unique code project_id | Project identifier | Assigned automatically | Text | Server | No |
 | Separate AI data folder path (optional) | This project's reference material folder | Empty | Path | Server | No |
-| Private GitHub repository | The repository to link (`owner/repo`) | Empty | `owner/repo` | Server | No |
+| GitHub repository | The repository to link (`owner/repo`). Whether public repositories may be pushed to is set in the registered list (blocked by default) | Empty | `owner/repo` | Server | No |
 | Registered list → GitHub auto-push | When a turn ends, commits the files that turn changed and pushes them to GitHub | Off | On, off (asks once more when turning on) | Server (work history DB) | No |
 | Registered list → Push to public repositories too | Auto-pushes even if the target repository is public | Blocked | Allowed, blocked (asks once more when allowing) | Server (work history DB, registration details) | No |
 | Registered list → Forbidden words | Words the public push check blocks (comma-separated). Shown only when **Push to public repositories too** is allowed | Empty | Text | Server (work history DB, registration details) | No |
@@ -532,9 +536,9 @@ The following kinds of values are not on screen. Their names, defaults and which
 
 ## 11. Every settings key an agent can change
 
-These are all 42 keys in `src/server/agent-settings.js`. A model cannot change any other value with the `settings` tool. "Approval" marks keys that ask the user first even in an Auto permission turn. How to use them and the permission rules are in [agent-settings.md](agent-settings.md).
+These are all 44 keys in `src/server/agent-settings.js`. A model cannot change any other value with the `settings` tool. "Approval" marks keys that ask the user first even in an Auto permission turn (a Bypass turn does not ask). How to use them and the permission rules are in [agent-settings.md](agent-settings.md).
 
-**Settings for the whole window (27)**
+**Settings for the whole window (29)**
 
 | Key | Where on screen | Approval | Takes effect (as the tool reports it) |
 |---|---|---|---|
@@ -550,6 +554,8 @@ These are all 42 keys in `src/server/agent-settings.js`. A model cannot change a
 | `lang` | ⚙ 🌐 Language | | Right away (open windows show a reload notice) |
 | `parallel` | ⚙ Behaviour · Concurrent runs | | Right away |
 | `contextResetTokens` | ⚙ Behaviour · New session threshold | | From the next turn |
+| `turnTimeoutMin` | ⚙ Behaviour · Turn time limit | | From the next turn |
+| `missedRuns` | ⚙ Behaviour · Missed scheduled runs | | Right away |
 | `snapshots` | 📸 Snapshots · Automatic snapshot before each turn | | From the next turn |
 | `codexRunner` | 🛡 Codex approvals · When Codex asks for approval | Approval | From the next Codex turn |
 | `reviewPrompt` | Review settings · Review prompt | Approval | From the next automatic review |
@@ -655,12 +661,8 @@ Of the values hard-coded as constants that cannot be changed on screen or throug
 
 These are differences confirmed in the code.
 
-- **Automatic snapshot before each turn:** on a server with work history on (the default), if it has never been saved it is actually off (in the code: it works only when `snapshots === true`). But the checkbox in the 📸 Snapshots panel is empty only "when saved as off", so at first it looks on. To be sure it is on, uncheck it once and check it again. The agent tool shows the actual value (off).
-- **Minimum of the forwarding and delegation boxes:** the boxes on screen are set to accept from 1, but 0 or an empty box means "no limit". The agent tool accepts 0–20 (or 0–100).
-- **Concurrent runs:** the screen offers only 1 to 4, but the server accepts up to 6 through the API.
-- **Codex Decline without asking (old behaviour):** in this mode approval questions do not come to the window. Safe and Auto run with write access to the working folder; Read-only and Plan only run read-only.
+- **Codex Decline without asking (old behaviour):** in this mode approval questions do not come to the window. Safe runs in a sandbox that can write to the working folder, Auto with Codex's automatic review (`--approve-for-me`), Bypass with no sandbox and no approvals, and Read-only and Plan only read-only.
 - **Team member settings:** the server accepts a model, effort and role instructions for each member, but the screen has only the role name box.
-- **GitHub repository box label:** the registration box on the cluster screen says **Private GitHub repository** and its note says "automatic private GitHub sync", but if you allow **Push to public repositories too** in the registered list, it pushes to public repositories as well.
 
 ## Related documents
 

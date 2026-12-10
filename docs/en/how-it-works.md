@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-10 · v1.4.1
+> As of 2026-12-11 · v1.5.0
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -207,7 +207,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
     [--conversation <conversation id>]
 ```
 
-- With ACP, when the CLI asks for permission (`session/request_permission`), an approval card comes up. The window tools are also attached to every session. Permissions map to modes: Safe and Auto = `accept-edits`, Plan = `plan`, Read-only = `default`. Under Auto the server answers "allow" right away to command, file, search and web requests.
+- With ACP, when the CLI asks for permission (`session/request_permission`), an approval card comes up. The window tools are also attached to every session. Permissions map to modes: Safe and Bypass = `accept-edits`, Auto = `auto` (`accept-edits` when the account has none), Plan = `plan`, Read-only = `default`. Under Bypass the server answers "allow" right away to command, file, search and web requests.
 - Print mode cannot ask. It has no approval cards and no window tools. With `AGY_PRINT=1` every turn runs this way; even without it, if agy's settings have rules allowed in advance, only read-only and plan turns run this way, so that deny rules can block writes and commands.
 - If **Use AI Credits** is on in the Antigravity settings, the server does not run the turn. With `AGY_ALLOW_CREDITS=1` it does.
 

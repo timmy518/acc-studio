@@ -4,6 +4,48 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.5.0 — 2026-12-11
+
+### Changed
+
+- **The permissions follow each program's own modes, and a new Bypass asks nothing at all.** **Auto** is now Claude Code's auto mode (`--permission-mode auto`), Codex's automatic review (`approvalsReviewer: auto_review`; `--approve-for-me` in the old runner) and Antigravity's auto mode. Each program's own review lets safe steps run and stops or asks about risky ones; this window's server no longer allows anything on its own. That review uses a little more of each subscription's allowance. For the old Auto that asked nothing, choose the new **Bypass · never asks** (Claude `bypassPermissions`, Codex with no sandbox and no approvals, Antigravity with every request allowed). Where the plan, model or account offers no auto mode, the turn asks as Safe does and the turn card says why. With Bypass chosen the permission box turns red.
+- **Window tools in Auto turns:** commands in the side pane's terminal (`terminal` run, write, kill) ask with a **Run in terminal** card under Auto too, and the browser (`browser`) asks only when it opens an address on this PC or the home network. Bypass asks about neither, nor about the settings tool's "asks under Auto too" keys or a merge in a project that wants a person's review.
+- **Edit and command requests of Read-only and Plan only turns are refused at once, without a card.** A Plan only turn that tries to leave the plan and run is refused and told to report the plan. A request that is not a running turn's own (an unknown job, a wrong key) is refused without a card too.
+- **The window tools act only with the turn's key.** The server makes a random key for every turn (`AGENT_CHAT_KEY`) and gives it only to that turn's MCP helpers; `/api/agent/*` and `/api/approval/ask` accept only calls with the right key (403 otherwise).
+- **What a model can reach is narrower.** The browser tool picks and reads only its own conversation's tabs. A conversation the user hid cannot be found except by a turn of that conversation. Stopping another conversation, carrying a user's instruction and the settings tool work only in turns the user sent. Job status shows only jobs of the turn's own conversation or jobs it handed out.
+- **Stopping also ends what the CLI started.** On Windows the whole process tree of model turns and terminals is ended with `taskkill /T`.
+- **Concurrent runs: the server too takes 4 at most** (as the screen does).
+
+### Added
+
+- **⚙ Turn time limit** (off by default, 30 minutes to 24 hours) and **Missed scheduled runs** (Skip by default; run if within 1, 3, 6, 12 or 24 hours; run however late). Models can change them with the settings tool too (`turnTimeoutMin`, `missedRuns`). Each schedule can choose for itself in **If missed**, **⚙ As in settings** by default. Schedules saved before 1.5.0 as "run when the server starts" follow the ⚙ value.
+- **A failed auto-push is reported.** When it fails because git was busy or the network dropped, it is tried once more 20 seconds later, and if it still fails every open window shows a notice. A failed shared commit of unknown-origin changes is tried again when the next turn ends.
+
+### Fixed
+
+- The **Automatic snapshot before each turn** box in the 📸 Snapshots panel shows the actual value (at first it looked on while it was off).
+- A work record that cannot start (for example a folder with more than 50,000 entries) no longer fails the turn; the turn runs without a record.
+- Branching from a point of the work record is no longer blocked by one excluded file such as `.env`; the folder is made without such files and a **files not copied** list is shown.
+- The secret check before a merge reads text files over 2 MiB too.
+- A branch merge that stops half-way puts back the files it already wrote.
+- Auto-push checks for secrets before it commits, so a blocked commit no longer stays behind and blocks every later push.
+- Cluster: the cluster token goes only to the coordinator's address, repository addresses must be http(s), branch names and `nasCwd` are checked, only the assigned worker can finish a job and only once, and a job running on a worker that went silent ends as failed. The join command on /cluster shows the real token in a window opened on this PC and warns when no `CLUSTER_TOKEN` is set. The registration box is now called **GitHub repository**.
+- An upload over the limit gets a 413 with a message instead of a cut connection.
+- The page's `esc()` escapes single quotes too. Antigravity's helper runs (model list, usage) go through the child environment cleanup.
+- The work record showed a delegated turn's request as the model-facing prompt; it now shows **🔁 Handed over by Claude · task** (in English on the English screen).
+- The vault command path on the sign-in screen and in the **🔑 Access** panel is now `/app/deploy/vault-cli.js`.
+- Approval card summaries show up to 1,600 characters and keep the head and the tail of longer ones (only the first 400 before).
+- The backup screen shows each location's failed last point or full backup, and the status's last result counts as success only when every location succeeded.
+- Pages carry the harmless parts of a content security policy (`object-src 'none'; frame-ancestors 'none'; base-uri 'none'`).
+- The docs that said the context index masks secrets now match the code (verbatim), and the always-zero `redactedCount` is gone.
+- On a PC without git, an automatic merge of a plain text file says that git is missing instead of failing without a reason.
+
+### Repository and deployment
+
+- The NAS image runs as the `node` user instead of root and installs jj, Dolt and gh only after checking their SHA-256. The compose file's `version` line is gone.
+- The hand-run privacy check reads a list of forbidden words kept outside the repository (skipped without one).
+- The `adapter.txt` committed by mistake is removed, and `package-lock.json` was regenerated with the name `acc-studio`.
+
 ## 1.4.2 — 2026-12-10
 
 ### Added
