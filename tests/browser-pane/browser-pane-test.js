@@ -242,9 +242,23 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
     const cardFor = jobId => call('GET', '/api/approval/list').then(x => ((x.json && x.json.pending) || []).find(a => a.jobId === jobId && a.tool === '브라우저 열기'));
     const s = await turn('safe');
     check('a turn the user sent gets the browser tool', /"AGENT_CHAT_BROWSER":"1"/.test(argsOf(s) || ''), (argsOf(s) || '').slice(0, 300));
+    // Claude's CLI first asks about the tool call itself (approval-mcp.js → /api/approval/ask); the tool asks for itself, so that goes through
+    const cardsOf = async jobId => ((await call('GET', '/api/approval/list')).json?.pending || []).filter(c => c.jobId === jobId);
+    const cliAsk = async (jobId, input) => {
+      const p = call('POST', '/api/approval/ask', { body: { jobId, tool_name: 'mcp__agentchat__browser', input }, timeout: 60000 });
+      const quick = await Promise.race([p, sleep(3000).then(() => null)]);
+      if (quick) return { card: false, behavior: quick.json && quick.json.behavior };
+      const c = (await cardsOf(jobId)).find(x => x.tool === 'mcp__agentchat__browser');
+      if (c) await call('POST', '/api/approval/decide', { body: { id: c.id, allow: true } });
+      return { card: !!c, behavior: ((await p).json || {}).behavior };
+    };
+    let cli = await cliAsk(s, { op: 'open', url: BASE + '/two' });
+    check('in a safe turn the CLI\'s own question about the browser tool call shows no card', !cli.card && cli.behavior === 'allow', JSON.stringify(cli));
     let pending = tool(s, { op: 'open', url: BASE + '/two' });
     const card = await until(() => cardFor(s), 10000);
     check('in a safe turn, open asks first with the site on the card', !!card && card.summary.includes(BASE) && card.summary.includes(BASE + '/two'), JSON.stringify(card));
+    const shown = (cli.card ? 1 : 0) + (await cardsOf(s)).length;
+    check('one new site, one card in all (the tool\'s own)', shown === 1, shown + ' cards');
     if (card) await call('POST', '/api/approval/decide', { body: { id: card.id, allow: true } });
     let tr = await pending;
     const mt = tr.tab;
@@ -258,7 +272,9 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
     check('another site asks again; refused, nothing opens', !!card2 && tr.ok === false && /허용하지 않았다/.test(tr.error || ''), JSON.stringify(tr));
     tr = await tool(s, { op: 'open', url: `http://127.0.0.1:${PORT}/` });
     check('the model may not open this server\'s address either', /자신의 주소/.test(tr.error || '') && !(await cardFor(s)), JSON.stringify(tr));
+    cli = await cliAsk(s, { op: 'read' });
     tr = await tool(s, { op: 'read' });
+    check('a read in a safe turn shows no card at all', !cli.card && cli.behavior === 'allow' && (await cardsOf(s)).length === 0, JSON.stringify(cli));
     check('read gives the address, title and text of the tab this conversation opened', tr.ok && tr.tab === mt && tr.title === 'Fixture' && /Fixture body text 본문/.test(tr.text) && tr.url === BASE + '/', JSON.stringify(tr).slice(0, 300));
     tr = await tool(s, { op: 'screenshot' });
     const png = tr.file && fs.existsSync(tr.file) ? fs.readFileSync(tr.file) : null;
@@ -276,6 +292,8 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
     tr = await tool(s, { op: 'wait_user', message: '아직' }, 10000);
     check('pressed while nobody waited, the next wait_user comes back at once', tr.ok === true && tr.continued === true, JSON.stringify(tr));
     const ro = await turn('readonly');
+    cli = await cliAsk(ro, { op: 'open', url: BASE + '/' });
+    check('in a read-only turn the CLI lets the tool call through without a card (the tool refuses for itself)', !cli.card && cli.behavior === 'allow', JSON.stringify(cli));
     tr = await tool(ro, { op: 'open', url: BASE + '/' });
     const tr2 = await tool(ro, { op: 'read', tab: mt });
     const tr3 = await tool(ro, { op: 'wait_user', message: 'x' });

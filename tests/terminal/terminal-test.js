@@ -199,9 +199,23 @@ const cardFor = jobId => call('GET', '/api/approval/list').then(r => ((r.json &&
     }
     const sj = await turn('safe', '터미널 시험(안전)', root);
     check('a turn the user sent gets the terminal tool', /"AGENT_CHAT_TERMINAL":"1"/.test(argsOf(sj) || ''), (argsOf(sj) || '').slice(0, 200));
+    // Claude's CLI first asks about the tool call itself (approval-mcp.js → /api/approval/ask); the tool asks for itself, so that goes through
+    const cardsOf = async jobId => ((await call('GET', '/api/approval/list')).json?.pending || []).filter(c => c.jobId === jobId);
+    const cliAsk = async (jobId, input) => {
+      const p = call('POST', '/api/approval/ask', { body: { jobId, tool_name: 'mcp__agentchat__terminal', input }, timeout: 60000 });
+      const quick = await Promise.race([p, sleep(3000).then(() => null)]);
+      if (quick) return { card: false, behavior: quick.json && quick.json.behavior };
+      const c = (await cardsOf(jobId)).find(x => x.tool === 'mcp__agentchat__terminal');
+      if (c) await call('POST', '/api/approval/decide', { body: { id: c.id, allow: true } });
+      return { card: !!c, behavior: ((await p).json || {}).behavior };
+    };
+    let cli = await cliAsk(sj, { op: 'run', command: 'echo safe-run' });
+    check('in a safe turn the CLI\'s own question about the terminal tool call shows no card', !cli.card && cli.behavior === 'allow', JSON.stringify(cli));
     let pending = tool(sj, { op: 'run', command: 'echo safe-run' }, 60000);
     let card = await until(() => cardFor(sj), 15000);
     check('under safe permission run asks a card 「터미널 실행」 naming the command and folder', !!card && /echo safe-run/.test(card.summary) && card.summary.includes(WORK), JSON.stringify(card || null).slice(0, 200));
+    const shown = (cli.card ? 1 : 0) + (await cardsOf(sj)).length;
+    check('one run, one card in all (the tool\'s own)', shown === 1, shown + ' cards');
     if (card) await call('POST', '/api/approval/decide', { body: { id: card.id, allow: true } });
     let a = await pending;
     check('allowed, it runs; the answer has the exit code and the output', a.status === 'exited' && a.exit_code === 0 && /safe-run/.test(a.output) && /^t\d+-/.test(a.id), JSON.stringify(a).slice(0, 200));
@@ -264,7 +278,10 @@ const cardFor = jobId => call('GET', '/api/approval/list').then(r => ((r.json &&
     await until(() => events.find(e => e.type === 'term.update' && e.data.id === bg.id && e.data.status === 'exited'), 10000);
     check('once it ends the restart is free again', (await call('GET', '/api/meta')).json.busy === '', JSON.stringify((await call('GET', '/api/meta')).json.busy));
     const ro = await turn('readonly', '터미널 시험(읽기)', root);
+    cli = await cliAsk(ro, { op: 'run', command: 'echo no' });
+    check('in a read-only turn the CLI lets the tool call through without a card (the tool refuses for itself)', !cli.card && cli.behavior === 'allow', JSON.stringify(cli));
     check('a read-only turn cannot run', /읽기 전용/.test((await tool(ro, { op: 'run', command: 'echo no' })).error || ''), '');
+    check('a read-only turn\'s refusal shows no card', (await cardsOf(ro)).length === 0, '');
     check('nor ask the user or write', /읽기 전용/.test((await tool(ro, { op: 'write', id: sh.id, text: 'x' })).error || '') && /읽기 전용/.test((await tool(ro, { op: 'ask_user', id: sh.id, message: 'x' })).error || ''), '');
     check('but reads', (await tool(ro, { op: 'read', id: sh.id })).status === 'running', '');
     check('a call without a running turn is refused', /실행 중인 턴/.test((await tool('j0-none', { op: 'list' })).error || ''), '');

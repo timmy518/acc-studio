@@ -45,6 +45,10 @@ async function turn(mode, rule) {
     { kind: 'delete', name: 'delete_file', rawInput: { Path: 'C:/x/old.txt' } },
     { kind: 'move', name: 'move_file', rawInput: { Path: 'C:/x/a.txt' } },
     { kind: 'other', name: 'mcp_other_do', title: '다른 도구' },
+    // the window's own tools that ask for themselves (settings, terminal, browser): agy's question about the call goes through in every mode
+    { kind: 'other', name: 'mcp_agentchat_terminal', rawInput: { op: 'run', command: 'echo hi' } },
+    { kind: 'other', name: 'mcp_agentchat_browser', rawInput: { op: 'open', url: 'https://example.com/' } },
+    { kind: 'other', name: 'mcp_agentchat_settings', rawInput: { op: 'set', key: 'lang', value: 'en' } },
   ] }));
 
   console.log('\n# 1. 자동 (묻지 않고 실행): every request is allowed, nothing is asked');
@@ -59,8 +63,9 @@ async function turn(mode, rule) {
   console.log('\n# 2. 안전: commands, deletes, moves and other tools are asked');
   const safe = await turn('safe', card => card.tool === 'run_command'); // allow the command, refuse the rest
   if (safe) {
-    ok(safe.cards.length === 4, 'four cards (' + safe.cards.map(c => c.tool).join(', ') + ')');
+    ok(safe.cards.length === 4, 'four cards, none for the window\'s own terminal, browser and settings tools (' + safe.cards.map(c => c.tool).join(', ') + ')');
     ok(/execute:allow delete:deny move:deny other:deny/.test(safe.text), 'each answer goes back as given: ' + safe.text.slice(0, 90));
+    ok(/other:deny other:allow other:allow other:allow/.test(safe.text), 'the terminal, browser and settings tool calls go through (each tool asks for itself): ' + safe.text.slice(0, 160));
   }
 
   console.log('\n# 3. 읽기만: commands, deletes and moves are refused without a card');
@@ -68,6 +73,7 @@ async function turn(mode, rule) {
   if (ro) {
     ok(/execute:deny delete:deny move:deny/.test(ro.text), 'refused: ' + ro.text.slice(0, 90));
     ok(ro.cards.length === 1 && ro.cards[0].tool === 'mcp_other_do', 'only the other tool is asked about (' + ro.cards.map(c => c.tool).join(', ') + ')');
+    ok(/other:deny other:allow other:allow other:allow/.test(ro.text), 'the window\'s own tools go through (they refuse changes in a read-only turn themselves): ' + ro.text.slice(0, 160));
     ok(ro.tools.filter(t => /읽기 전용이라 거부/.test(t.detail || '')).length === 3, 'the turn\'s card says why each was refused');
   }
 

@@ -2327,6 +2327,8 @@ const AGY_ACP_MODE = { safe: 'accept-edits', auto: 'accept-edits', plan: 'plan',
 const AGY_NUDGES = 2;
 const AGENTCHAT_READ = /^mcp_agentchat_(list_conversations|conversation_status|read_conversation|delegate_status)$/;
 const AGENTCHAT_TOOL = /^mcp_agentchat_(list_conversations|conversation_status|read_conversation|delegate_status|send_to_conversation|leave_note|stop_conversation|delegate)$/; // exact names: a server merely named agentchat… does not count
+// the window's tools that ask for themselves (each change, command or new site) and refuse those in read-only and plan turns, as for Claude
+const AGENTCHAT_SELF = /^mcp_agentchat_(settings|terminal|browser)$/;
 // Subscription quota only. The CLI spends paid AI credits only while "Use AI Credits" is on: useG1Credits in its own settings.json, or
 // userSettings.useAiCredits in the config it shares with the Antigravity apps (copied in at start-up). Both are off unless the user
 // turns them on; while either is on, this page does not run Antigravity (AGY_ALLOW_CREDITS=1 lifts that).
@@ -2423,6 +2425,7 @@ async function agyPermission(job, p) {
   const refuse = (reason, tag) => { job.agyDenied = `${name} ${target}`.trim(); job.agyWhy = reason; job.agyRefused = tc.toolCallId || ''; broadcast('job.tool', { jobId: job.id, name, detail: `${target.slice(0, 180)} (${tag})` }); stepEnd(job, tc.toolCallId, 'fail', `(${tag})`); return no(); };
   // the chat server applies its own rules to the conversation tools (a read-only turn cannot send or stop); only a safe turn asks, as Claude's does
   if (job.agentTools && AGENTCHAT_TOOL.test(name) && (AGENTCHAT_READ.test(name) || job.mode !== 'safe')) return yes();
+  if (job.agentTools && AGENTCHAT_SELF.test(name)) return yes(); // the tool asks or refuses for itself: a card here would only ask twice
   if (kind === 'read' && file && validAttachment({ path: file })) return yes(); // a file the user attached through this page
   const writes = /^(edit|delete|move|execute|switch_mode)$/.test(kind); // switch_mode: leaving plan or read-only on the model's own initiative
   if (/^(edit|delete|move)$/.test(kind) && file && !/[\\/]\.gemini[\\/]antigravity-cli[\\/]/i.test(file)) captureTouchedBefore(job, file);
@@ -4567,8 +4570,9 @@ const server = http.createServer(async (req, res) => {
     const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
     if (job && job.mode === 'safe' && EDIT_TOOLS.has(tool)) { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (편집 자동 허용)', approvalSummary(tool, b.input)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
     // looking at other conversations changes nothing, so it needs no question; sending, notes and stops are asked like any other tool.
-    // The settings tool asks its own question for each change (agent-settings.js), so the CLI's card would only ask twice.
-    if (/^mcp__agentchat__(list_conversations|conversation_status|read_conversation|settings)$/.test(tool)) return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} });
+    // The settings, terminal and browser tools ask their own question for each change, command or new site (agent-settings.js,
+    // terminals.js, browser-pane.js) and refuse those in read-only and plan turns, so the CLI's card would only ask twice.
+    if (/^mcp__agentchat__(list_conversations|conversation_status|read_conversation|settings|terminal|browser)$/.test(tool)) return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} });
     // reading a file the user attached through this page needs no question
     if (tool === 'Read' && b.input && b.input.file_path && validAttachment({ path: b.input.file_path })) return json(res, 200, { behavior: 'allow', updatedInput: b.input });
     if (job && job.allowTools && job.allowTools.has(tool)) return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} });
