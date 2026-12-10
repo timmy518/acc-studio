@@ -526,7 +526,10 @@ function claudeAppSessions() {
   // A transcript written by `claude -p` (entrypoint sdk-cli: a script, a test or another tool on this PC) is listed only when this
   // window ran that session; Claude's desktop app leaves such runs out of its own list too. Until 1.6.0 every one was listed, and a
   // check run by hand showed up as a conversation of its own.
-  const keep = info => { if (!(info.sdk && !sessions.created[info.session_id])) out.push(info); };
+  // a turn this window is running now counts as its own too: its session reaches `created` (and the shared log) only when it ends,
+  // and a new conversation's first turn is listed through its transcript meanwhile
+  const live = new Set(); for (const a of AGENTS) for (const j of running[a] || []) if (j && j.sessionId) live.add(j.sessionId);
+  const keep = info => { if (!(info.sdk && !sessions.created[info.session_id] && !live.has(info.session_id))) out.push(info); };
   for (const it of files.slice(0, 80)) {
     const c = headCache.get(it.f);
     if (c && c.mtime === it.mtime) { if (c.info) keep(c.info); continue; }

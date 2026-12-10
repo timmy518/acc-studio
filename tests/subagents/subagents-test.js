@@ -158,6 +158,14 @@ const lastSteps = jobId => { const m = new Map(); for (const d of of(jobId, 'job
     check('helpers: another conversation cannot read it', wrong.status === 404, String(wrong.status));
     const bad = await call('GET', `/api/child-session-log?root=${encodeURIComponent(conv ? conv.root : '')}&session=${encodeURIComponent('..\\..\\x')}&cursor=0`);
     check('helpers: an id the list did not give is refused', bad.status === 404, String(bad.status));
+    // a new conversation's first turn, still running: nothing in the log or in `created` yet, only its transcript (sdk-cli) lists it
+    fake({ delay: { claude: 4000 } });
+    const slow = (await call('POST', '/api/send', { agent: 'claude', text: '아직 도는 새 대화', cwd: path.join(ST, 'work'), mode: 'safe', resume: false })).json || {};
+    const slowSid = (await until(() => of(slow.jobId, 'job.session')[0], 8000) || {}).sessionId;
+    if (slowSid) transcript(slowSid, [{ type: 'user', entrypoint: 'sdk-cli', message: { role: 'user', content: '아직 도는 새 대화' } }]);
+    const during = (((await call('GET', '/api/sessions')).json || {}).sessions || []).find(c => (c.members || []).includes(slowSid));
+    check('list: a new conversation whose first turn is still running is listed (its `claude -p` session is this window\'s)', !!slowSid && !!during && !of(slow.jobId, 'job.done').length, JSON.stringify({ slowSid, during: !!during, done: of(slow.jobId, 'job.done').length }));
+    await until(() => of(slow.jobId, 'job.done')[0], 15000);
   } finally {
     try { server.kill(); } catch (e) { /* gone */ }
     await sleep(300);
