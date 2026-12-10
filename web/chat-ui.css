@@ -455,6 +455,7 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
 .ctxm .mh small{color:var(--muted);font-weight:400}
 .ctxm .lrow{margin:4px 6px 10px}
 .ctxm .lrow small{color:var(--muted)}
+.ctxm .lrow .is{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctxm .meter{position:relative;overflow:visible;background:var(--line2)}
 .ctxm .meter i.claude{background:var(--claude)}.ctxm .meter i.codex{background:var(--codex)}.ctxm .meter i.antigravity{background:var(--agy)}
 .ctxm .meter s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--bright)}

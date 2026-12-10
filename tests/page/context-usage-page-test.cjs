@@ -19,7 +19,7 @@ const EN = JSON.parse(fs.readFileSync(path.join(web, 'i18n', 'en.json'), 'utf8')
 const CTX = {
   'ctx-chat': { root: 'ctx-chat', resetTokens: 200000, models: [
     { agent: 'claude', session: 'ctx-chat', model: 'claude-opus-5-5', used: 300000, window: 1000000, percent: 30, estimated: false, windowSource: '/context', at: '2026-12-10T01:00:00Z', running: false },
-    { agent: 'codex', session: 'cx-1', model: 'gpt-6.2-astra', used: 64600, window: 258400, percent: 25, estimated: false, windowSource: 'app-server', at: '2026-12-10T01:05:00Z', running: false },
+    { agent: 'codex', session: 'cx-1', model: 'gpt-6.2-astra', used: 64600, window: 258400, percent: 25, estimated: false, windowSource: 'app-server', at: '2026-12-10T01:05:00Z', running: true },
     { agent: 'antigravity', session: null, model: null, used: null, window: null, percent: null, estimated: true, windowSource: 'table', at: null, running: false }] },
   'ctx-two': { root: 'ctx-two', resetTokens: 0, models: [
     { agent: 'claude', session: null, model: null, used: null, window: null, percent: null, estimated: true, windowSource: 'table', at: null, running: false },
@@ -79,6 +79,7 @@ try{
  check('Claude row: name, model, the line, the bar at 30%, the tick at 20% (200k of 1M)',rc.querySelector('.who.claude').textContent==='Claude'&&rc.textContent.includes('claude-opus-5-5')&&rc.querySelector('.is').textContent===(en?'30% used (300k of 1M tokens)':'30% 사용 (300k / 1M 토큰)')&&rc.querySelector('.meter i').style.width==='30%'&&Math.abs(parseFloat(rc.querySelector('.meter s').style.left)-20)<0.01,rc.innerHTML);
  check('Codex row: 25%, the tick at 77.40% (200k of 258.4k), no estimate',rx.querySelector('.is').textContent===(en?'25% used (64.6k of 258.4k tokens)':'25% 사용 (64.6k / 258.4k 토큰)')&&Math.abs(parseFloat(rx.querySelector('.meter s').style.left)-77.4)<0.01&&!rx.querySelector('.lv').textContent.includes(en?'estimate':'추정'),rx.innerHTML);
  check('Antigravity row with no value: —, no tick',rg.querySelector('.is').textContent==='—'&&!rg.querySelector('.meter s'),rg.innerHTML);
+ check('each row\\'s line ("25% used (64.6k of 258.4k tokens)") stays on one line, whole, inside the window',[rc,rx].every(r=>{const s=r.querySelector('.is'),q=R(s);return q.height<parseFloat(getComputedStyle(s).fontSize)*2&&s.scrollWidth<=s.clientWidth+1&&q.right<=innerWidth+1}),[rc,rx].map(r=>{const s=r.querySelector('.is');return [R(s).width,R(s).height,s.scrollWidth,s.clientWidth]}));
  check('the head names the threshold',menu.querySelector('.mh').textContent.includes(en?'200k':'200k'),menu.querySelector('.mh').textContent);
  closeMenus();
  await selectConv(testConvs[1]);setAgent('antigravity');await until(()=>ctxAsked.includes('ctx-two')&&$('#ctxPct').textContent==='11%');
