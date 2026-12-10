@@ -2046,7 +2046,10 @@ function handleLine(job, line, opts = {}) {
       broadcast('job.note', { jobId: job.id, note: T('한도: {0}', limitLine(lim)) });
     } else if (o.type === 'result') {
       if (!defer && o.session_id) { job.sessionId = o.session_id; linkSession(job); }
-      finishOrDefer({ ok: !o.is_error, error: o.is_error ? authHint(String(o.result || o.error || T('오류')).slice(0, 400)) : null, finalText: typeof o.result === 'string' ? o.result : job.text_out, usage: claudeUsage(job, o) });
+      // A turn already stopped, replaced or timed out stays so even when its result line slips out while the process tree is being ended
+      // (taskkill takes a moment): the user's stop is what the turn ends with.
+      const cut = job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : null;
+      finishOrDefer({ ok: !o.is_error && !cut, error: cut || (o.is_error ? authHint(String(o.result || o.error || T('오류')).slice(0, 400)) : null), finalText: typeof o.result === 'string' ? o.result : job.text_out, usage: claudeUsage(job, o) });
     }
   } else if (job.agent === 'antigravity') {
     if (o.event === 'init' && o.conversation_id) {

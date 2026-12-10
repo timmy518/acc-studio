@@ -224,11 +224,13 @@ async function main(){
     assert.equal(run.initial.workflow.definition,'editor workflow');
     assert.match(run.initial.prompt,/material revision A/);
   });
-  await test('partial snapshots show exclusion, refuse partial restore',async()=>{
+  await test('partial snapshots show exclusion; a branch is made without the excluded files and lists them',async()=>{
     fs.writeFileSync(path.join(project,'.env'),'private-test-fixture');
     const r=await turn('codex','제외 파일 확인');assert.ok(r.initial.base.skipped.includes('.env'));
     assert.deepEqual(await fileVersion(r,'.env'),{file:'.env',before:null,after:null});
-    await assert.rejects(fork(r,'before'),/체크포인트/);
+    const b=await fork(r,'before'); // 1.5.0: one excluded file such as .env no longer blocks the branch
+    assert.ok(b.folder && (b.notCopied||[]).includes('.env') && b.notCopiedCount>=1, JSON.stringify(b));
+    assert.ok(!fs.existsSync(path.join(b.folder,'.env')), 'the secret is not copied into the branch');
   });
   await test('fork origin and child remain navigable after the child finishes',async()=>{
     const r=await api('/api/work-versions/'+first.id);
