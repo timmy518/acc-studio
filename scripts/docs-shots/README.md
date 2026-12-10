@@ -28,7 +28,7 @@ node scripts/docs-shots/capture.js --catalog-only     rewrite the catalogs only,
 ```
 
 - Output: `docs/images/<lang>/dark/<name>.png` per shot, and one `docs/images/<lang>/catalog.md` per language. The catalogs are rewritten every time from `shots.js` (Korean) and `shots.en.js` (English).
-- Time: about 9 minutes per language on this PC (about 50 seconds of demo records and 97 pictures). Without options, Korean is shot first, then English. Where a command may not run longer than 10 minutes, split the run with `--only` (each part makes the demo records again).
+- Time: about 9 minutes per language on this PC (about 50 seconds of demo records and 102 pictures). Without options, Korean is shot first, then English. Where a command may not run longer than 10 minutes, split the run with `--only` (each part makes the demo records again).
 - A run without `--only` removes the pictures of shots that are no longer in `shots.js` from that language's folder, and the folder of the old light theme (`docs/images/<lang>/light`).
 - When a preparation step finds nothing or a wait runs out of time, a `  !` line is printed, and such shots are listed at the end as "with warnings". The picture was taken, but it may not show what it should: open it.
 - `--reuse` shoots only in the language of the running server (a different `--lang` is refused). The hashed-password shots (`server: 'hash'`) need a server restart and cannot be taken with `--reuse`.
@@ -47,7 +47,7 @@ For each language, in order:
    `demo-cli.js` (fake claude/codex/agy) plays what the models do from the scenarios in `world.js`. File edits, command output, approval requests, settings changes, delegations and notes all go through the server's real paths. It also answers `claude -p /context`, which the server runs to read a Claude model's context window, without calling a model.
    The data of the helper session shots (`chat-child-sessions`, `chat-child-log`) is made just before those shots, not by `seed()`: the prep step `{ helpers: 'readme' }` writes the Codex session files (rollouts) of three helper sessions under the Codex session of "README install guide" into `W:\_demo\home\.codex\sessions`, and `{ helpers: null }` removes them after the shot (names and texts from `D.helpers` in `world.js`). So no other picture shows helper sessions.
 5. It drives a headless Edge over the DevTools protocol (CDP) and takes the shots of `shots.js` one by one. Each shot starts from a clean page with the browser storage cleared, goes through its preparation steps, and is taken.
-6. Shots that need something still at work, such as approval cards or a running card (`live: true`), are taken later, with turns started that wait.
+6. Shots that need something still at work, such as approval cards or a running card (`live: true`), are taken later, with turns started that wait. After them come the shots marked `late: true`, which add a turn of their own to a demo conversation that no other picture should show (the side pane's terminal input request and Codex command output); the waiting turns are let go first.
 7. Shots with `server: 'hash'` (hashed-password login) are taken last. Before them, a demo password is stored as a hash (`login-auth.json`) and the server is restarted once.
 8. It writes that language's catalog, stops the server, removes the drive letter and temporary folder, and moves on to the next language.
 
@@ -93,15 +93,17 @@ Open the pictures yourself, in both languages, and check that the text is readab
 
 ### Side pane tabs
 
-The side pane shots (`web/side-pane.js`) open a tab with the preparation step `{ pane: kind, args, ready }`. Like a click on a file link in an answer, it calls the page's `SidePane.open(kind, args, { focus, show })`; `'@conv'` and `'@cwd'` in `args` become the selected conversation's root and working folder. Then it waits until the `ready` selector shows inside the visible tab. A kind that is not registered is reported with a `  !` line. In `shots.js`, use the helpers:
+The side pane shots (`web/side-pane.js`) open a tab with the preparation step `{ pane: kind, args, ready, readyJs }`. Like a click on a file link in an answer, it calls the page's `SidePane.open(kind, args, { focus, show })`; `'@conv'` and `'@cwd'` in `args` become the selected conversation's root and working folder, `'@term:<shell|run|exec>'` the id of the newest running terminal of that kind, and `'@browser'` the server tab the last `{ browserOpen }` step opened. Then it waits until the `ready` selector shows inside the visible tab and, when given, until `readyJs` (an expression; `h` is the tab's area) is true. A kind that is not registered (the feature is off in this demo) is reported with a `  !` line. In `shots.js`, use the helpers:
 
 ```js
 prep: paneFile('src/cart.js')                                   // a file tab (path relative to the working folder)
 prep: paneFile('docs/rounding.md', { view: 'source' })          // then press one of its view buttons (source | preview | diff)
-prep: sidePane('terminal', { cwd: '@cwd' }, '.term-screen')    // a tab of another kind: kind, args, a selector shown once it is drawn
+prep: sidePane('termout', { id: '@term:exec' }, TERM_READY, { readyJs: termShows('…') })   // another kind: kind, args, ready, options
 ```
 
-The terminal and browser tab shots (`side-pane-terminal`, `side-pane-browser`) are added this way once those features are merged: look up the kind's `register` name, its `args` and a selector only a fully drawn tab has, put them into `sidePane(…)`, and check that what the tab shows in the demo (command output, the page it opens) gives away nothing of this PC.
+The terminal shots (`side-pane-terminal`, `side-pane-terminal-ask`, `side-pane-terminal-output`) need no shell, node-pty or Codex on this PC: `capture.js` points the demo server's `AGENT_CHAT_TERMINAL_PROVIDER` at `demo-pty.js`, a scripted terminal that starts no process. It looks like PowerShell (`PS W:\shop-cart> `) and prints what `world.js` puts in `PTY` (written to `W:\_demo\pty.json`): `git status -s` and `npm test` for a shell the user opened, and the prompts of `git push origin main` for a command a model runs. The steps `{ termInput }`, `{ waitTerm }` and `{ closeTerms }` type into a terminal, wait for its output and close every terminal after the shot (a terminal that is still running would come back as a tab in later side pane shots). The input request is an auto turn of the fake Claude that calls the window's terminal tool (`{ terminal: 'run' | 'ask_user' }` in a scenario, the real `/api/agent/terminal` path); the "Command output" tab is a Codex turn run through app-server (`codexRunner: 'appserver'` for that shot only), where `demo-cli.js` answers as `codex app-server` and sends the command's output line by line, then waits until the shot's `{ release: 'termout' }`.
+
+The browser shot (`side-pane-browser`) needs Microsoft Edge or Google Chrome, which the demo server itself starts headless with its own profile under `W:\_demo\state\browser-profile` (the home folder `W:\_demo\home` does not stop it). The page is a demo site that `capture.js` serves on loopback only (`startSite`, the cart page of `world.js` `sitePage()` in the run's language), on port 5173 so that the address bar reads `http://localhost:5173/`; if that port is busy another one is used and a `  !` line says so. The shot waits until the picture stream sends frames at the tab's own width with the page's title, then 1.5 seconds more, and closes the server tab afterwards (`{ browserClose: true }`), since server tabs show in every window.
 
 ## Pitfalls
 

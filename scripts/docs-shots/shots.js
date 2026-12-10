@@ -17,8 +17,15 @@
 //            · { post: '/api/…', body } (straight to the demo server) · { send: { agent, text, conv, mode } } (a new turn)
 //            · { files: { sel, paths } }: '@attach' in a path is the demo's attachment folder, '@project' the project folder
 //            · { helpers: 'readme' } writes Codex helper sessions for that demo conversation, { helpers: null } removes them (capture.js)
-//            · { pane: type, args, ready, ms } opens a side pane tab of any registered kind through SidePane.open (web/side-pane.js),
-//              '@conv' / '@cwd' in args being the selected conversation's root and folder, and waits for `ready` in the tab (sidePane() below)
+//            · { pane: type, args, ready, readyJs, ms } opens a side pane tab of any registered kind through SidePane.open (web/side-pane.js),
+//              '@conv' / '@cwd' in args being the selected conversation's root and folder, '@term:<shell|run|exec>' the newest running
+//              terminal of that kind, '@browser' the tab of the last browserOpen; it waits for `ready` in the tab and for `readyJs`
+//              (an expression, h = the tab's area) when given (sidePane() below)
+//            · { send: { …, key } } remembers the turn; { stop: key } stops it, { release: name } lets a scenario's hold go on,
+//              { waitJob: key } waits until it ended
+//            · { waitTerm: { kind, text, ask } } waits for a terminal of the demo server · { termInput: text | [text…], kind?, gap? }
+//              types into the newest running terminal of that kind (default shell) · { closeTerms: true } closes every terminal
+//            · { browserOpen: '/' } opens the demo site (capture.js startSite) in a new tab of the server's browser · { browserClose: true }
 //            · { wait: ms } alone just waits; every step waits `wait` ms afterwards (default 350)
 //   after    steps after the shot (e.g. put a setting back)
 //   clip     selector (several joined with |) whose box is cut out (with `pad`), [{ sel, text?, last? }], or { x, y, width, height };
@@ -27,6 +34,8 @@
 //            rule since 2026-12-10. The docs name the parts in words, and a part that needs to be seen gets a close-up shot of its
 //            own. capture.js refuses a shot that still has `marks`.)
 //   live     needs the turns that are still at work (running card, approval cards); these shots are taken last
+//   late     adds a turn to a demo conversation that no other shot should show: taken after the live shots (whose waiting turns
+//            are let go first) and before the hashed-password ones
 //   server   'hash': taken after a restart of the demo server with a hashed password (login-auth.json); full runs only, after all others
 //   intercept { '/api/path': json | async ({ getJ }) => json }  answers the page gets instead of the server's (a function is called
 //            just before the shot, getJ(path) reads the demo server; the catalog marks those shots)
@@ -53,12 +62,18 @@ const LOGOUT = `fetch('/api/logout', { method: 'POST', headers: { 'Content-Type'
 // view, diff } (paths relative to the conversation's folder); a kind added later (a terminal, a browser) passes its own args and a
 // `ready` selector its tab shows once it is drawn, e.g. sidePane('terminal', { cwd: '@cwd' }, '.term-screen').
 //   view: click one of the file tab's view buttons afterwards ('source' | 'preview' | 'diff')
-const sidePane = (type, args, ready, { view, wait = 900 } = {}) => [
-  { pane: type, args, ready, ms: 10000, wait },
+const sidePane = (type, args, ready, { view, wait = 900, readyJs, ms = 10000 } = {}) => [
+  { pane: type, args, ready, readyJs, ms, wait },
   ...(view ? [{ click: `#sidePanel .sp-host:not([hidden]) .sp-seg button[data-view="${view}"]`, wait: 900 }] : [])
 ];
 const FILE_READY = '.sp-src, .sp-md, .sp-img, .code-diff-card';
 const paneFile = (p, o = {}) => sidePane('file', { path: p, conv: '@conv', cwd: '@cwd' }, FILE_READY, o);
+// terminal tabs (web/side-terminal.js) draw with xterm.js; what they show is in its rows
+const TERM_READY = '.st-screen .xterm-rows';
+const termShows = t => `h.querySelector('.st-screen .xterm-rows').textContent.includes(${JSON.stringify(t)})`;
+// a browser tab (web/side-browser.js) has drawn the page once the picture stream sends frames at the tab's own width and the page
+// has its address and title
+const BROWSER_DRAWN = title => `(() => { const im = h.querySelector('.sb-img'), sc = h.querySelector('.sb-screen'), u = h.querySelector('.sb-url'); const tab = [...SideBrowser.state.map.values()].find(t => t.visible()), s = (tab && tab.data.state) || {}; return im.naturalWidth > 1 && Math.abs(im.naturalWidth - Math.round(sc.getBoundingClientRect().width)) <= 2 && /localhost/.test(u.value) && s.title === ${JSON.stringify(title)} && !s.loading; })()`;
 
 // a card of the demo conversation that contains text t (the open card's section with a summary that matches re)
 const cardWith = (sel, t) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.includes(${JSON.stringify(t)}))`;
@@ -228,13 +243,18 @@ return [
 
   // ---------------- 서랍 패널 ----------------
   { name: 'chat-panel-settings', title: '⚙ 설정 패널', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], clip: '#drawer > .panel', pad: 0, height: 2300,
-    desc: '⚙ 설정: 🌐 화면 언어, 모델별 기본값, 창을 처음 열었을 때(받는 모델·권한·작업 폴더), 동작(제목 붙이기·동시 실행·새 세션 기준), 모델 간 전달·위임 제한, 커밋 표기(작성자·모델을 공동 작성자로 적기·커밋 주인), 이 기기(턴이 끝나면 소리와 알림으로 알리기). 「이 기기」만 이 브라우저에 저장되고 나머지는 서버에 저장됩니다. (화면 테마는 하나라 고르는 칸이 없습니다.)' },
+    desc: '⚙ 설정: 🌐 화면 언어, 모델별 기본값, 창을 처음 열었을 때(받는 모델·권한·작업 폴더), 동작(제목 붙이기·동시 실행·새 세션 기준), 모델 간 전달·위임 제한, 커밋 표기(작성자·모델을 공동 작성자로 적기·커밋 주인), 옆 패널(다른 기기에서 터미널 입력·브라우저 조작 허용), 이 기기(턴이 끝나면 소리와 알림으로 알리기). 「이 기기」만 이 브라우저에 저장되고 나머지는 서버에 저장됩니다. (화면 테마는 하나라 고르는 칸이 없습니다.)' },
   { name: 'chat-panel-settings-lang', title: '⚙ 설정 · 화면 언어', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], height: 1200,
     clip: [{ sel: '#settingsPanel > h3', text: '🌐' }, { sel: '#settingsPanel > .row:has(#langSel)' }], pad: 8,
     desc: '⚙ 설정 맨 위 「🌐 화면 언어 · Language」 줄. 자동 · Auto(서버가 도는 컴퓨터의 언어), 한국어, English. 서버에 저장되어 모든 기기에 적용되고, 화면과 서버 안내만 바뀌며 모델에게 보내는 글과 대화 내용은 그대로입니다.' },
   { name: 'chat-panel-settings-commit', title: '⚙ 설정 · 커밋 표기', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], height: 2300,
     clip: [{ sel: '#settingsPanel > h3', text: ui('커밋 표기') }, { sel: '#settingsPanel > .row:has(#cmOwner)' }], pad: 8,
     desc: '⚙ 설정의 「커밋 표기」 묶음. 작성자(사용자 — 모델은 공동 작성자 / 모델 — 사용자는 커미터·공동 작성자), 「모델을 공동 작성자로 적기」, 커밋 주인(비우면 저장소의 git 설정)과 각 설명.' },
+  // the rows show once the page knows the server can start a terminal (/api/terms) and has Edge or Chrome (/api/browser/tabs)
+  { name: 'chat-panel-settings-side-pane', title: '⚙ 설정 · 옆 패널', url: '/', height: 2300,
+    prep: [{ click: '#settingsBtn', wait: 800 }, { waitFor: '#spTermRow', ms: 8000, wait: 0 }, { waitFor: '#spBrowserRow', ms: 8000 }],
+    clip: [{ sel: '#settingsPanel > h3', text: ui('옆 패널') }, { sel: '#spTermRow' }, { sel: '#spBrowserRow' }], pad: 8,
+    desc: '⚙ 설정의 「옆 패널」 묶음. 「다른 기기에서 터미널 입력 허용」과 「다른 기기에서 브라우저 조작 허용」(둘 다 기본 꺼짐)과 각 설명. 켤 때 한 번 묻고, 이 PC에서 연 창에서만 바꿀 수 있습니다. 이 PC에 터미널을 띄울 방법(node-pty나 Codex CLI)이 없으면 터미널 줄이, Edge도 Chrome도 없으면 브라우저 줄이 나오지 않습니다.' },
   { name: 'chat-panel-usage', title: '📊 사용량 패널', url: '/', prep: panel('#usageBtn'), clip: '#drawer > .panel', pad: 0, height: 1400,
     desc: '📊 사용량: 기간 선택(14일), 모델별 구독 한도(5시간·주간 사용률과 리셋 시각, 값의 출처), 「턴 · 토큰」 표(오늘·7일·전체), 「최근 7일 API 환산액 · USD 추정」, 일별 턴 수 막대, 모델별 합계(턴·입력·출력·시간·환산).' },
   { name: 'chat-panel-schedule', title: '⏰ 예약 패널', url: '/', prep: panel('#schedBtn'), clip: '#drawer > .panel', pad: 0, height: 1300,
@@ -281,8 +301,9 @@ return [
     desc: '「대화 메뉴 ▾」(또는 대화 줄의 ⋮)에서 「🗑 대화 삭제」를 누르면 뜨는 창. 「「장바구니 합계 버그 수정」 대화를 삭제할까요?」, 지우는 것(이 창에 남은 요청·답변·작업 과정·턴 기록·첨부 파일, 되돌릴 수 없음)과 남는 것(각 CLI가 보관하는 세션 파일, 프로젝트의 파일 버전 기록), 「취소」와 빨간 「삭제」.' },
 
   // ---------------- 옆 패널 (web/side-pane.js) ----------------
-  // The tabs are opened as a click on a file link would open them (sidePane / paneFile above). The terminal and browser tabs get
-  // their shots (side-pane-terminal, side-pane-browser) once those kinds are merged: sidePane('<kind>', args, '<ready selector>').
+  // The tabs are opened as a click on a file link would open them (sidePane / paneFile above). The terminal shots run on the
+  // demo server's scripted terminal (demo-pty.js, pty.json from world.js); the browser shot opens the demo site (capture.js
+  // startSite) in the Edge the demo server starts. Each closes what it opened afterwards, so no other shot shows those tabs.
   { name: 'side-pane-file', title: '옆 패널 · 파일 원문', url: '/#c=@fix', height: 620, prep: paneFile('src/cart.js'), clip: '#sidePanel', pad: 0,
     desc: '대화 「장바구니 합계 버그 수정」에서 src/cart.js를 옆 패널에 연 모습. 머리의 「옆 패널」·「파일 ▾」·⤢ 넓게 보기·「닫기」, 탭 줄(📄 cart.js), 파일 경로, 「줄 바꿈」·「복사」·「경로 복사」·⟳ 새로 읽기, 줄 번호가 붙은 원문(주석·문자열·숫자·예약어를 색으로 구분). 이 턴들이 고친 두 줄(수량을 곱하는 합계, 0원 하한)이 들어 있습니다.' },
   { name: 'side-pane-preview', title: '옆 패널 · 마크다운 미리보기', url: '/#c=@fix', height: 620, prep: paneFile('docs/rounding.md'), clip: '#sidePanel', pad: 0,
@@ -295,6 +316,42 @@ return [
     desc: '쿠폰 테스트를 더한 턴의 답변 카드에서 「📝 바뀐 파일」의 cart.js를 눌러 연 탭. 「변경」(그 턴이 바꾼 줄: 지운 줄과 넣은 줄, 줄 번호)과 「지금 파일」을 오가는 단추, 맨 아래 「작업 기록에서 크게 보기 ↗」.' },
   { name: 'side-pane-mobile', title: '옆 패널 · 휴대폰 폭', url: '/#c=@fix', width: 375, height: 760, prep: paneFile('src/cart.js'),
     desc: '휴대폰 폭(375px)에서 src/cart.js를 연 옆 패널. 화면 전체를 덮고, 「닫기」로 대화로 돌아갑니다. 긴 줄은 옆으로 스크롤되거나 「줄 바꿈」으로 접힙니다.' },
+  { name: 'side-pane-terminal', title: '옆 패널 · 터미널', url: '/#c=@fix', height: 640,
+    prep: [...sidePane('terminal', {}, TERM_READY, { wait: 300 }),
+      { waitTerm: { kind: 'shell', text: 'PS ' }, wait: 300 },
+      { termInput: ['git status -s\r', 'npm test\r'], gap: 900 },
+      { waitTerm: { kind: 'shell', text: D.term.shellDone }, wait: 300 },
+      { waitFor: '#sidePanel .sp-host:not([hidden]) .xterm-rows', text: D.term.shellDone, ms: 8000, wait: 900 }],
+    after: [{ closeTerms: true }],
+    clip: '#sidePanel', pad: 0,
+    desc: '「파일 ▾ → 새 탭 → 새 터미널」로 연 터미널 탭(대화 「장바구니 합계 버그 수정」). 탭 이름은 셸 이름(powershell)이고, 머리에 「● 실행 중」과 작업 폴더(W:\\shop-cart), 「복사」·「■ 끝내기」가 있습니다. 화면은 이 대화의 작업 폴더에서 열린 셸로, 사용자가 git status -s와 npm test를 친 결과(바뀐 파일 네 개, 테스트 5개 통과)가 보입니다.',
+    how: '재현: 셸 대신 정해진 출력을 내는 가짜 터미널(demo-pty.js)로 띄우고, 친 글은 서버의 터미널 입력 경로(/api/term/input)로 보냄' },
+  { name: 'side-pane-terminal-ask', title: '옆 패널 · 터미널 입력 요청', url: '/#c=@fix', height: 640, late: true,
+    prep: [{ send: { agent: 'claude', text: D.REQ.termAsk, conv: 'fix', mode: 'auto', key: 'termask' } },
+      { waitTerm: { kind: 'run', text: D.term.push, ask: true }, ms: 20000 },
+      { waitFor: '#sidePanel .sp-host:not([hidden]) .st-ask', ms: 10000 },
+      // the 「입력이 필요합니다: …」 toast the ask raised (4.5 s) is gone before the shot
+      { waitFor: '#sidePanel .sp-host:not([hidden]) .xterm-rows', text: D.term.push, ms: 8000, wait: 4800 }],
+    after: [{ stop: 'termask' }, { closeTerms: true }],
+    clip: '#sidePanel', pad: 0,
+    desc: 'Claude가 창의 터미널 도구로 실행한 git push가 사용자 이름을 묻는 장면. 모델이 사용자에게 입력을 맡기자(ask_user) 옆 패널이 저절로 열리고 그 탭이 앞으로 나왔습니다. 머리에 「● 실행 중 · 모델이 실행한 명령」, 그 아래 「⌨ 입력이 필요합니다」와 모델의 안내문, 「아래 터미널을 눌러 입력하세요. 다 했으면 「입력 끝」을 누릅니다.」와 「입력 끝」 단추. 화면에는 git의 Username 프롬프트가 보입니다.',
+    how: '재현: 가짜 Claude의 자동 턴이 터미널 도구(/api/agent/terminal의 run과 ask_user)를 실제 경로로 부름. 터미널은 정해진 출력을 내는 가짜 터미널(demo-pty.js)' },
+  { name: 'side-pane-terminal-output', title: '옆 패널 · Codex 실행 출력', url: '/#c=@readme', height: 640, late: true,
+    prep: [{ post: '/api/setting', body: { codexRunner: 'appserver' } },
+      { send: { agent: 'codex', text: D.REQ.termOut, conv: 'readme', mode: 'auto', key: 'termout' } },
+      { waitTerm: { kind: 'exec', text: D.term.execLast }, ms: 20000 },
+      ...sidePane('termout', { id: '@term:exec' }, TERM_READY, { readyJs: termShows(D.term.execLast) })],
+    after: [{ release: 'termout' }, { waitJob: 'termout' }, { post: '/api/setting', body: { codexRunner: 'exec' } }],
+    clip: '#sidePanel', pad: 0,
+    desc: '대화 「README 설치 안내」에서 Codex가 실행하고 있는 npm test의 출력을 연 「실행 출력: …」 탭. 머리에 「● 실행 중 · Codex가 실행한 명령 · 읽기 전용」이 있고, 화면에는 지금까지 온 출력(테스트 이름이 한 줄씩)이 보이며 입력은 받지 않습니다. 작업 과정의 그 명령 줄에 생기는 ▤ 단추로 엽니다.',
+    how: '재현: app-server 방식(codexRunner appserver)으로 돈 가짜 Codex가 명령 출력을 조각으로 보내는 동안 찍음' },
+  { name: 'side-pane-browser', title: '옆 패널 · 브라우저', url: '/#c=@fix', height: 780,
+    prep: [{ browserOpen: '/', wait: 800 },
+      ...sidePane('browser', { id: '@browser' }, '.sb-img', { readyJs: BROWSER_DRAWN(D.term.site), ms: 20000, wait: 1500 })],
+    after: [{ browserClose: true }],
+    clip: '#sidePanel', pad: 0,
+    desc: '「파일 ▾ → 새 탭 → 새 브라우저 탭」의 브라우저 탭에 시연 프로젝트의 개발 서버 미리보기(http://localhost:5173/, 장바구니 페이지)를 연 모습. 탭 이름은 페이지 제목이고, 위에 ←·→·⟳ 단추와 주소창, 아래에 서버가 이 PC의 Edge로 그린 페이지 화면이 있습니다. 이 화면을 눌러 클릭·스크롤·입력합니다.',
+    how: '실제(서버가 띄운 Edge가 그린 화면. 페이지는 그림 도구가 이 PC 안에서 낸 시연 페이지)' },
 
   // ---------------- 휴대폰 · 로그인 ----------------
   { name: 'chat-mobile', title: '휴대폰 폭 대화창', url: '/#c=@fix', width: 375, height: 760, prep: [{ scroll: '#scroll', to: 'bottom' }],

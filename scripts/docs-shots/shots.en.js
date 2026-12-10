@@ -176,11 +176,15 @@ module.exports = {
   // ---------------- drawer panels ----------------
   'chat-panel-settings': {
     title: '⚙ Settings panel',
-    desc: '⚙ Settings: 🌐 Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
+    desc: '⚙ Settings: 🌐 Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), side pane (allow terminal input and driving the browser from other devices), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
   },
   'chat-panel-settings-lang': {
     title: '⚙ Settings · Language',
     desc: 'The "🌐 Language" row at the top of ⚙ Settings: Auto (the language of the computer the server runs on), 한국어, English. It is kept on the server and applies to every device; only the screens and the server\'s messages change, not what is sent to the models or the conversations.'
+  },
+  'chat-panel-settings-side-pane': {
+    title: '⚙ Settings · Side pane',
+    desc: 'The "Side pane" group of ⚙ Settings: "Allow terminal input from other devices" and "Allow driving the browser from other devices" (both off by default), each with its explanation. Turning one on asks once, and only a window opened on this PC can change them. The terminal row is missing when this PC has no way to start a terminal (node-pty or the Codex CLI), the browser row when it has neither Edge nor Chrome.'
   },
   'chat-panel-settings-commit': {
     title: '⚙ Settings · Commit credit',
@@ -270,6 +274,26 @@ module.exports = {
   'side-pane-diff': {
     title: 'Side pane · the turn\'s change',
     desc: 'The tab opened by clicking cart.js under "📝 Changed files" of the answer card of the turn that added the coupon tests: "Change" (the lines the turn changed: removed and added lines, line numbers) and "Current file" to switch between, and "Open large in the work record ↗" at the bottom.'
+  },
+  'side-pane-terminal': {
+    title: 'Side pane · terminal',
+    desc: 'A terminal tab opened with "Files ▾ → New tab → New terminal" (conversation "Fix the cart total bug"). The tab is named after the shell (powershell); at its head "● Running" and the working folder (W:\\shop-cart), "Copy" and "■ End". The screen is a shell opened in the conversation\'s working folder, where the user typed git status -s and npm test (four changed files, 5 tests passed).',
+    how: 'Staged: a scripted terminal (demo-pty.js) that prints set output stands in for the shell; what is typed goes through the server\'s terminal input path (/api/term/input)'
+  },
+  'side-pane-terminal-ask': {
+    title: 'Side pane · a terminal waiting for input',
+    desc: 'git push, run by Claude with the window\'s terminal tool, asks for a user name. When the model handed the typing to the user (ask_user), the side pane opened by itself and brought that tab to the front. At its head "● Running · Command run by a model"; below, "⌨ Input needed" with the model\'s message, "Click the terminal below and type. When you are done, press Input done." and the "Input done" button. The screen shows git\'s Username prompt.',
+    how: 'Staged: an auto turn of the fake Claude calls the terminal tool (run and ask_user of /api/agent/terminal) through the real path; the terminal is a scripted one (demo-pty.js) that prints set output'
+  },
+  'side-pane-terminal-output': {
+    title: 'Side pane · Codex command output',
+    desc: 'The "Output: …" tab with the output of npm test that Codex is running in the conversation "README install guide". At its head "● Running · Command run by Codex · read only"; the screen shows the output so far (one test name per line) and takes no input. It opens from the ▤ button on that command\'s row in the turn\'s steps.',
+    how: 'Staged: taken while a fake Codex run through app-server (codexRunner appserver) sends the command\'s output in pieces'
+  },
+  'side-pane-browser': {
+    title: 'Side pane · browser',
+    desc: 'A browser tab ("Files ▾ → New tab → New browser tab") with the demo project\'s dev server preview open (http://localhost:5173/, a cart page). The tab is named after the page title; on top ←, → and ⟳ and the address bar, below the page as the server\'s Edge on this PC draws it. Click, scroll and type on that picture.',
+    how: 'Real (drawn by the Edge the server started; the page is a demo page the screenshot tool serves on this PC)'
   },
   'side-pane-mobile': {
     title: 'Side pane · phone width',

@@ -253,7 +253,13 @@ test('the demo shots: unique names, no themes or marks, English words for every 
     if (s.how) assert.ok(en[s.name].how, `${s.name}: English "how" in shots.en.js`);
   }
   for (const k of Object.keys(en)) assert.ok(names.includes(k), `shots.en.js has words for a shot that is gone: ${k}`);
-  for (const n of ['chat-card-stopped', 'chat-card-failed', 'chat-context-usage', 'chat-composer-multi-menu', 'side-pane-file', 'side-pane-preview', 'side-pane-diff', 'side-pane-mobile']) assert.ok(names.includes(n), n);
+  for (const n of ['chat-card-stopped', 'chat-card-failed', 'chat-context-usage', 'chat-composer-multi-menu', 'side-pane-file', 'side-pane-preview', 'side-pane-diff', 'side-pane-mobile',
+    'side-pane-terminal', 'side-pane-terminal-ask', 'side-pane-terminal-output', 'side-pane-browser', 'chat-panel-settings-side-pane']) assert.ok(names.includes(n), n);
+  // what the scripted terminal prints and the demo site's page name nothing of a real PC (the demo drive W: only)
+  for (const lang of ['ko', 'en']) {
+    const W = world(lang), text = JSON.stringify(W.PTY) + W.sitePage();
+    assert.ok(!/[A-VX-Z]:\\|\\Users\\|USERPROFILE|COMPUTERNAME/i.test(text), `${lang}: the terminal script and the demo site stay neutral`);
+  }
   // no step of a shot looks for the old composer layout (the options menu has its own id since 1.4.0)
   assert.ok(!JSON.stringify(lists.ko).includes('.cbar .menuwrap'));
 });

@@ -106,6 +106,8 @@ function demoEnv(st, project) {
     LIVE_VIEW_TOKEN_DIR: tokenDir(), LIVE_VIEW_TOKEN: 'demo-password-1234', AGENTS_DEFAULT_CWD: project, AGY_PRINT: '1',
     LIVE_VIEW_PROXY: '1', // a request carrying X-Forwarded-For counts as another device: the login shot uses it
     CLAUDE_PROBE_START_MS: '600000', CLAUDE_UPDATE_START_MS: '600000',
+    // the side pane's terminals run in a scripted terminal (demo-pty.js, what it prints is pty.json): no real shell, path or name
+    AGENT_CHAT_TERMINAL_PROVIDER: path.join(st, 'bin', 'demo-pty.js'),
     AGENTCHAT_LANG: LANG // the window's language (settings.lang below says the same; this one reaches the backup worker too)
   });
   return env;
@@ -114,6 +116,8 @@ function writeDemoFiles(st, project) {
   for (const d of ['bin', 'state']) fs.mkdirSync(path.join(st, d), { recursive: true });
   fs.mkdirSync(tokenDir(), { recursive: true });
   fs.copyFileSync(path.join(__dirname, 'demo-cli.js'), path.join(st, 'bin', 'demo-cli.js'));
+  fs.copyFileSync(path.join(__dirname, 'demo-pty.js'), path.join(st, 'bin', 'demo-pty.js'));
+  fs.writeFileSync(path.join(st, 'pty.json'), JSON.stringify(W.PTY, null, 1));
   for (const a of ['claude', 'codex', 'antigravity']) fs.writeFileSync(path.join(st, 'bin', a + '.cjs'), `#!/usr/bin/env node\nprocess.argv.splice(2, 0, ${JSON.stringify(a)});\nrequire('./demo-cli.js');\n`);
   fs.writeFileSync(path.join(st, 'handoff.jsonl'), '');
   fs.writeFileSync(path.join(st, 'scenarios.json'), JSON.stringify({ lang: LANG, fallback: W.fallbacks, list: W.scenarios(project) }, null, 1));
@@ -347,6 +351,41 @@ function writeHelpers(key) {
 }
 function removeHelpers() { for (const f of helperFiles) { try { fs.unlinkSync(f); } catch (e) { /* gone */ } } helperFiles = []; }
 
+// ---------- the demo site (what the side pane's browser tab opens) ----------
+// A page such as the demo project's dev server would show (world.js sitePage, in the run's language), served on localhost by this
+// process. The demo server's own Edge opens it (POST /api/browser/open), so its address bar reads http://localhost:5173/; another
+// port is taken when 5173 is busy. Only loopback addresses listen.
+let site = null, SITE_PORT = 0;
+async function startSite() {
+  if (site) return;
+  const handler = (req, res) => {
+    if (req.url !== '/' && !req.url.startsWith('/?')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found'); return; }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(W.sitePage());
+  };
+  const listen = (srv, port, host) => new Promise(res => { srv.once('error', () => res(false)); srv.listen(port, host, () => res(true)); });
+  const a = http.createServer(handler);
+  if (!await listen(a, 5173, '127.0.0.1')) { if (!await listen(a, 0, '127.0.0.1')) throw Error('the demo site could not listen'); log('  ! port 5173 is busy: the demo site uses', a.address().port); }
+  SITE_PORT = a.address().port;
+  const b = http.createServer(handler); // localhost may resolve to ::1 first
+  site = [a, (await listen(b, SITE_PORT, '::1')) ? b : null].filter(Boolean);
+}
+function stopSite() { for (const s of site || []) { try { s.close(); s.closeAllConnections && s.closeAllConnections(); } catch (e) { /* closed */ } } site = null; SITE_PORT = 0; }
+
+// ---------- turns and terminals started by a shot's steps ----------
+const JOBS = {}; // key -> jobId of a turn a step started ({ send: { …, key } })
+let BROWSER_TAB = '';
+async function termsNow() { try { return (await getJ('/api/terms')).terms || []; } catch (e) { return []; } }
+const newest = (list, kind) => list.filter(t => t.kind === kind && t.status === 'running').sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))[0] || null;
+async function waitTerm(s) {
+  const want = s.waitTerm, t0 = Date.now();
+  while (Date.now() - t0 < (s.ms || 15000)) {
+    const t = newest(await termsNow(), want.kind || 'shell');
+    if (t && (!want.text || String((await getJ('/api/term?id=' + encodeURIComponent(t.id)).catch(() => ({}))).text || '').includes(want.text)) && (!want.ask || t.ask)) return t;
+    await sleep(200);
+  }
+  log('  ! prep waitTerm timed out:', JSON.stringify(want)); return null;
+}
+
 // ---------- shooting ----------
 function resolveUrl(u) { return BASE + String(u).replace(/@([a-z]+)/g, (m, k) => encodeURIComponent(C[k] || '')); }
 // a page-side test of an element's text: s.text (contains) or s.re (a RegExp source); true when neither is given
@@ -366,7 +405,33 @@ async function runPrep(page, steps) {
       const q = await page.send('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: s.files.sel });
       await page.send('DOM.setFileInputFiles', { nodeId: q.result.nodeId, files: s.files.paths.map(p => p.replace('@project', PROJECT).replace('@attach', path.join(path.dirname(PROJECT), 'attach'))) });
     }
-    else if (s.send) await send(s.send.agent, s.send.text, { sessionId: s.send.conv ? C[s.send.conv] : undefined, resume: !!s.send.conv, mode: s.send.mode || 'safe' });
+    else if (s.send) {
+      if (s.send.key && STATE) { try { fs.unlinkSync(path.join(STATE, 'release-' + s.send.key)); } catch (e) { /* not there */ } }
+      const id = await send(s.send.agent, s.send.text, { sessionId: s.send.conv ? C[s.send.conv] : undefined, resume: !!s.send.conv, mode: s.send.mode || 'safe' });
+      if (s.send.key) JOBS[s.send.key] = id;
+    }
+    // a turn a step started: stop it (POST /api/stop, the card's 「중단」), or let a scenario's { hold } / { holdAt } go on and wait for it
+    else if (s.stop) { if (JOBS[s.stop]) { await post('/api/stop', { jobId: JOBS[s.stop] }); await waitDone([JOBS[s.stop]], s.ms || 20000); } else log('  ! prep stop: no turn', s.stop); }
+    else if (s.release) { if (STATE) fs.writeFileSync(path.join(STATE, 'release-' + s.release), ''); }
+    else if (s.waitJob) { if (JOBS[s.waitJob]) await waitDone([JOBS[s.waitJob]], s.ms || 20000); else log('  ! prep waitJob: no turn', s.waitJob); }
+    // the side pane's terminals (src/server/terminals.js), straight to the demo server like a window on this PC
+    else if (s.waitTerm) await waitTerm(s);
+    else if (s.termInput != null) {
+      const t = newest(await termsNow(), s.kind || 'shell');
+      if (!t) log('  ! prep termInput: no running', s.kind || 'shell', 'terminal');
+      else for (const part of [].concat(s.termInput)) { await post('/api/term/input', { id: t.id, data: part }); await sleep(s.gap ?? 700); }
+    } else if (s.closeTerms) { for (const t of await termsNow()) await post('/api/term/close', { id: t.id }); }
+    // the side pane's browser (src/server/browser-pane.js): open the demo site in a new server tab, or close every tab
+    else if (s.browserOpen != null) {
+      await startSite();
+      const r = await post('/api/browser/open', { url: `http://localhost:${SITE_PORT}${s.browserOpen || '/'}` });
+      BROWSER_TAB = (r.tab && r.tab.id) || '';
+      if (!BROWSER_TAB || r.ok === false) log('  ! prep browserOpen:', JSON.stringify(r).slice(0, 300));
+    } else if (s.browserClose) {
+      const tabs = ((await getJ('/api/browser/tabs').catch(() => ({}))).tabs || []);
+      for (const t of tabs) await post('/api/browser/close', { tab: t.id });
+      BROWSER_TAB = '';
+    }
     else if (s.waitFor) {
       const t0 = Date.now(); let ok = false;
       while (Date.now() - t0 < (s.ms || 8000)) { ok = await page.evaluate(`!!([...document.querySelectorAll(${JSON.stringify(s.waitFor)})].filter(e => e.getClientRects().length).find(${textTest(s)}))`); if (ok) break; await sleep(150); }
@@ -386,26 +451,35 @@ async function runPrep(page, steps) {
     await sleep(s.wait ?? 350);
   }
 }
-// A tab of the side pane (web/side-pane.js), for any registered kind: { pane: type, args, ready, ms }. The tab is opened through
-// the page's own SidePane.open(type, args, { focus, show }), as a click on a file link or a changed file does. In args, '@conv' is
-// the selected conversation's root and '@cwd' its working folder. Then the step waits until the tab's own area shows `ready`
-// (a selector inside the visible tab, default: anything but the 「불러오는 중…」 note). A kind that is not registered (its
-// feature not merged yet) fails the step loudly.
+// A tab of the side pane (web/side-pane.js), for any registered kind: { pane: type, args, ready, readyJs, ms }. The tab is opened
+// through the page's own SidePane.open(type, args, { focus, show }), as a click on a file link or a changed file does. In args,
+// '@conv' is the selected conversation's root and '@cwd' its working folder (both read in the page); '@term:<kind>' is the id of the
+// newest running terminal of that kind (shell | run | exec) and '@browser' the server tab the last { browserOpen } made (both read
+// from the demo server). Then the step waits until the tab's own area shows `ready` (a selector inside the visible tab, default:
+// anything but the 「불러오는 중…」 note) and, when given, `readyJs` is true (an expression; `h` is the visible tab's area). A kind
+// that is not registered (its feature is off on this PC: no Codex or node-pty for terminals, no Edge or Chrome for the browser)
+// fails the step loudly.
 async function openPaneTab(page, s) {
+  const args = {};
+  for (const [k, v] of Object.entries(s.args || {})) {
+    if (typeof v === 'string' && v.startsWith('@term:')) { const t = newest(await termsNow(), v.slice(6)); if (!t) log('  ! pane: no running', v.slice(6), 'terminal for', k); args[k] = t ? t.id : ''; }
+    else if (v === '@browser') { if (!BROWSER_TAB) log('  ! pane: no browser tab (a { browserOpen } step first)'); args[k] = BROWSER_TAB; }
+    else args[k] = v;
+  }
   const r = await page.evaluate(`(() => {
     if (!window.SidePane) return 'no SidePane on this page';
     const st = window.state || {}, sel = st.sel || {}, sub = v => v === '@conv' ? (sel.root || '') : v === '@cwd' ? (sel.cwd || '') : v;
-    const a = {}; for (const [k, v] of Object.entries(${JSON.stringify(s.args || {})})) a[k] = sub(v);
+    const a = {}; for (const [k, v] of Object.entries(${JSON.stringify(args)})) a[k] = sub(v);
     try { const t = SidePane.open(${JSON.stringify(s.pane)}, a, { focus: true, show: true }); return t ? 'ok' : 'no tab'; } catch (e) { return String(e && e.message || e); }
   })()`);
-  if (r !== 'ok') { log('  ! pane: could not open a', s.pane, 'tab:', r); return; }
+  if (r !== 'ok') { log('  ! pane: could not open a', s.pane, 'tab:', r, '(is that kind of tab on in this demo? terminals need the scripted terminal, the browser needs Edge or Chrome)'); return; }
   const ready = s.ready || ':scope > :not(.sp-bar):not(:empty)';
   const t0 = Date.now(); let ok = false;
   while (Date.now() - t0 < (s.ms || 8000)) {
-    ok = await page.evaluate(`(() => { const h = document.querySelector('#sidePanel .sp-host:not([hidden]):not(.sp-empty)'); if (!h || h.querySelector('.sp-view > .hint:only-child')) return false; return !!h.querySelector(${JSON.stringify(ready)}); })()`);
+    ok = await page.evaluate(`(() => { const h = document.querySelector('#sidePanel .sp-host:not([hidden]):not(.sp-empty)'); if (!h || h.querySelector('.sp-view > .hint:only-child')) return false; if (!h.querySelector(${JSON.stringify(ready)})) return false; ${s.readyJs ? `return !!(${s.readyJs});` : 'return true;'} })()`);
     if (ok) break; await sleep(150);
   }
-  if (!ok) log('  ! pane: the', s.pane, 'tab did not show', ready);
+  if (!ok) log('  ! pane: the', s.pane, 'tab did not show', ready, s.readyJs ? '/ ' + s.readyJs.slice(0, 120) : '');
 }
 async function clipOf(page, shot) {
   if (!shot.clip) return null;
@@ -428,6 +502,7 @@ async function clipOf(page, shot) {
 async function shoot(page, st, shot) {
   if (shot.server === 'hash') await switchToHash(st);
   else if (shot.live) await startLive(st);
+  else if (shot.late) await stopLive(st); // a late shot starts a turn of its own: the waiting turns would take its place in the queue
   await page.headers(shot.headers || {});
   if (shot.intercept) {
     // an answer given as a function is made now, from the demo server's current state
@@ -510,9 +585,9 @@ function writeCatalog(lang) {
 const want = s => !ONLY.length || ONLY.some(o => o.endsWith('*') ? s.name.startsWith(o.slice(0, -1)) : s.name === o);
 async function shootAll(st) {
   const list = SHOTS.filter(want);
-  // shots that need the waiting turns go last, so the earlier ones show a quiet window
-  // and the hashed-password shots come after those (the server is restarted for them)
-  const rank = s => (s.server === 'hash' ? 2 : s.live ? 1 : 0);
+  // shots that need the waiting turns go last, so the earlier ones show a quiet window; then the late shots, which add a turn
+  // to a demo conversation that no later shot should show; and the hashed-password shots after those (the server is restarted)
+  const rank = s => (s.server === 'hash' ? 3 : s.late ? 2 : s.live ? 1 : 0);
   list.sort((a, b) => rank(a) - rank(b));
   fs.mkdirSync(outDir(LANG), { recursive: true });
   const page = await launch(LANG);
@@ -553,6 +628,8 @@ async function shootAll(st) {
 function resetRun() {
   events.length = 0; for (const k of Object.keys(C)) delete C[k];
   live = { started: false, ids: [] }; hashMode = false; PROJECT = null; STATE = null; helperFiles = [];
+  for (const k of Object.keys(JOBS)) delete JOBS[k];
+  BROWSER_TAB = '';
 }
 async function runLang(lang) {
   resetRun();
@@ -603,7 +680,7 @@ async function main() {
   if (results.some(r => r.failed.length)) process.exitCode = 2;
   if (KEEP && !REUSE) { log(`--keep: the ${LANG} demo server stays at ${BASE} (Ctrl+C stops it and removes the demo drive)`); await new Promise(() => {}); }
 }
-function cleanup() { try { if (sse) sse.destroy(); } catch (e) { /* closed */ } sse = null; stopServer(); teardownDrive(); try { fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { /* locked: left in the temp folder */ } }
+function cleanup() { try { if (sse) sse.destroy(); } catch (e) { /* closed */ } sse = null; stopSite(); stopServer(); teardownDrive(); try { fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { /* locked: left in the temp folder */ } }
 process.on('SIGINT', () => { if (!REUSE) cleanup(); process.exit(130); });
-if (require.main === module) main().then(() => { if (REUSE) { try { sse && sse.destroy(); } catch (e) { /* closed */ } process.exit(process.exitCode || 0); } cleanup(); }, e => { console.error('error:', e.stack || e.message); if (!REUSE) cleanup(); process.exitCode = 1; setTimeout(() => process.exit(1), 300); });
+if (require.main === module) main().then(() => { if (REUSE) { try { sse && sse.destroy(); } catch (e) { /* closed */ } stopSite(); process.exit(process.exitCode || 0); } cleanup(); }, e => { console.error('error:', e.stack || e.message); if (!REUSE) cleanup(); else stopSite(); process.exitCode = 1; setTimeout(() => process.exit(1), 300); });
 module.exports = { BASE, C, PORT };

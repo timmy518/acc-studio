@@ -28,7 +28,7 @@ node scripts/docs-shots/capture.js --catalog-only     그림은 그대로 두고
 ```
 
 - 출력: 그림마다 `docs/images/<언어>/dark/<이름>.png`, 언어마다 `docs/images/<언어>/catalog.md` 하나. 그림 목록은 매번 `shots.js`(한국어)와 `shots.en.js`(영어)에서 다시 씁니다.
-- 걸리는 시간: 이 PC에서 언어마다 약 9분(시연 자료 만들기 약 50초와 그림 97장)입니다. 옵션 없이 돌리면 한국어를 끝낸 뒤 영어를 찍습니다. 한 번에 10분 넘게 돌릴 수 없는 곳에서는 `--only`로 나눠 찍어도 됩니다(나눌 때마다 시연 자료를 새로 만듭니다).
+- 걸리는 시간: 이 PC에서 언어마다 약 9분(시연 자료 만들기 약 50초와 그림 102장)입니다. 옵션 없이 돌리면 한국어를 끝낸 뒤 영어를 찍습니다. 한 번에 10분 넘게 돌릴 수 없는 곳에서는 `--only`로 나눠 찍어도 됩니다(나눌 때마다 시연 자료를 새로 만듭니다).
 - `--only` 없이 돌리면 `shots.js`에 더는 없는 그림 파일을 그 언어의 폴더에서 지우고, 예전 라이트 테마 폴더(`docs/images/<언어>/light`)도 지웁니다.
 - 준비 단계가 무언가를 찾지 못하거나 기다림이 시간을 넘기면 `  !` 줄을 찍고, 끝에 그런 그림을 「with warnings」로 모아 알려 줍니다. 그림은 찍혔어도 뜻이 달라졌을 수 있으니 열어 봅니다.
 - `--reuse`는 띄워 둔 서버와 같은 언어로만 찍습니다(`--lang`을 다르게 주면 거절합니다). 해시 비밀번호 그림(`server: 'hash'`)은 서버를 다시 띄워야 해서 `--reuse`로는 찍을 수 없습니다.
@@ -47,7 +47,7 @@ node scripts/docs-shots/capture.js --catalog-only     그림은 그대로 두고
    모델의 행동은 `world.js`의 시나리오대로 `demo-cli.js`(가짜 claude/codex/agy)가 흉내 냅니다. 파일 수정·명령 출력·승인 요청·설정 변경·위임·알림이 실제 서버 경로로 들어갑니다. 서버가 Claude 모델의 컨텍스트 창 크기를 읽는 `claude -p /context`에도 모델 호출 없이 답합니다.
    보조 세션 그림(`chat-child-sessions`, `chat-child-log`)의 자료는 `seed()`가 아니라 찍기 직전에 만듭니다. 준비 단계 `{ helpers: 'readme' }`가 「README 설치 안내」의 Codex 세션 아래에 보조 세션 세 개의 Codex 세션 파일(rollout)을 `W:\_demo\home\.codex\sessions`에 쓰고, `{ helpers: null }`이 찍은 뒤 지웁니다(이름과 글은 `world.js`의 `D.helpers`). 그래서 다른 그림에는 보조 세션이 나오지 않습니다.
 5. 헤드리스 Edge를 DevTools 프로토콜(CDP)로 몰아 `shots.js`의 그림을 차례로 찍습니다. 그림마다 브라우저 저장소를 비운 깨끗한 페이지에서 준비 단계를 거친 뒤 찍습니다.
-6. 승인 카드·실행 중 카드처럼 「지금 진행 중」이어야 하는 그림(`live: true`)은 뒤쪽에 찍고, 그때 기다리는 턴을 띄웁니다.
+6. 승인 카드·실행 중 카드처럼 「지금 진행 중」이어야 하는 그림(`live: true`)은 뒤쪽에 찍고, 그때 기다리는 턴을 띄웁니다. 그다음에 `late: true`인 그림을 찍습니다. 다른 그림에 나오면 안 되는 턴을 시연 대화에 더하는 그림(옆 패널의 터미널 입력 요청과 Codex 실행 출력)이고, 찍기 전에 기다리던 턴을 먼저 끝냅니다.
 7. `server: 'hash'`인 그림(해시 비밀번호 로그인)은 맨 끝에 찍습니다. 그 전에 시연 비밀번호를 해시(`login-auth.json`)로 저장하고 서버를 한 번 다시 띄웁니다.
 8. 그 언어의 그림 목록을 쓰고, 서버를 끄고 드라이브 문자와 임시 폴더를 지운 뒤 다음 언어로 넘어갑니다.
 
@@ -93,15 +93,17 @@ node scripts/docs-shots/capture.js --catalog-only     그림은 그대로 두고
 
 ### 옆 패널의 탭
 
-옆 패널(`web/side-pane.js`) 그림은 준비 단계 `{ pane: 종류, args, ready }`로 탭을 엽니다. 답 안의 파일 링크를 누를 때와 같이 페이지의 `SidePane.open(종류, args, { focus, show })`를 부르고, `args` 안의 `'@conv'`·`'@cwd'`는 고른 대화의 root와 작업 폴더로 바뀝니다. 그 뒤 보이는 탭 안에 `ready` 선택자가 나타날 때까지 기다립니다. 등록되지 않은 종류면 `  !` 줄로 알립니다. `shots.js`에서는 도우미를 씁니다.
+옆 패널(`web/side-pane.js`) 그림은 준비 단계 `{ pane: 종류, args, ready, readyJs }`로 탭을 엽니다. 답 안의 파일 링크를 누를 때와 같이 페이지의 `SidePane.open(종류, args, { focus, show })`를 부르고, `args` 안의 `'@conv'`·`'@cwd'`는 고른 대화의 root와 작업 폴더로, `'@term:<shell|run|exec>'`는 그 종류에서 가장 최근에 실행 중인 터미널의 id로, `'@browser'`는 마지막 `{ browserOpen }` 단계가 연 서버 탭으로 바뀝니다. 그 뒤 보이는 탭 안에 `ready` 선택자가 나타나고, `readyJs`(식. `h`가 그 탭의 영역)를 주었으면 그것이 참이 될 때까지 기다립니다. 등록되지 않은 종류(그 시연에서 기능이 꺼져 있음)면 `  !` 줄로 알립니다. `shots.js`에서는 도우미를 씁니다.
 
 ```js
 prep: paneFile('src/cart.js')                                   // 파일 탭 (작업 폴더 기준 경로)
 prep: paneFile('docs/rounding.md', { view: 'source' })          // 연 뒤 보기 단추 하나를 누름 (source | preview | diff)
-prep: sidePane('terminal', { cwd: '@cwd' }, '.term-screen')    // 다른 종류의 탭: 종류, args, 다 그려졌을 때 보이는 선택자
+prep: sidePane('termout', { id: '@term:exec' }, TERM_READY, { readyJs: termShows('…') })   // 다른 종류: 종류, args, ready, 선택 사항
 ```
 
-터미널·브라우저 탭 그림(`side-pane-terminal`, `side-pane-browser`)은 그 기능이 합쳐진 뒤 이 방법으로 더합니다. 탭 종류의 `register` 이름과 `args`, 다 그려진 탭에만 있는 선택자를 확인해 `sidePane(…)`에 넣고, 시연에서 그 탭이 보여 줄 것(명령 출력, 열 페이지)이 이 PC의 정보를 드러내지 않는지 봅니다.
+터미널 그림(`side-pane-terminal`, `side-pane-terminal-ask`, `side-pane-terminal-output`)은 이 PC에 셸·node-pty·Codex가 없어도 찍힙니다. `capture.js`가 시연 서버의 `AGENT_CHAT_TERMINAL_PROVIDER`를 `demo-pty.js`로 정하기 때문입니다. 이것은 프로세스를 띄우지 않고 정해진 글만 내는 가짜 터미널로, PowerShell처럼 보이고(`PS W:\shop-cart> `) `world.js`의 `PTY`(`W:\_demo\pty.json`에 씀)대로 출력합니다. 사용자가 연 셸에서는 `git status -s`와 `npm test`, 모델이 실행한 명령으로는 `git push origin main`의 프롬프트입니다. 단계 `{ termInput }`·`{ waitTerm }`·`{ closeTerms }`가 터미널에 입력하고, 출력을 기다리고, 찍은 뒤 모든 터미널을 닫습니다(실행 중인 터미널이 남으면 뒤의 옆 패널 그림에 탭으로 다시 나옵니다). 입력 요청 그림은 가짜 Claude의 자동 턴이 창의 터미널 도구를 부르는 장면이고(시나리오의 `{ terminal: 'run' | 'ask_user' }`, 실제 `/api/agent/terminal` 경로), 「실행 출력」 그림은 app-server 방식으로 돈 Codex 턴입니다(그 그림에서만 `codexRunner: 'appserver'`). 이때 `demo-cli.js`가 `codex app-server`처럼 답하며 명령 출력을 한 줄씩 보내고, 그림의 `{ release: 'termout' }`까지 기다립니다.
+
+브라우저 그림(`side-pane-browser`)에는 Microsoft Edge나 Google Chrome이 있어야 합니다. 시연 서버가 직접 화면 없이 띄우고, 프로필은 `W:\_demo\state\browser-profile`에 따로 둡니다(홈 폴더를 `W:\_demo\home`으로 돌려도 지장이 없습니다). 여는 페이지는 `capture.js`가 이 PC 안에서만(루프백) 내는 시연 사이트(`startSite`, `world.js` `sitePage()`의 장바구니 페이지, 실행 언어)이고, 주소창이 `http://localhost:5173/`로 보이도록 포트 5173을 씁니다. 그 포트가 쓰이고 있으면 다른 포트를 쓰고 `  !` 줄로 알립니다. 그림은 그림 스트림이 탭 폭 그대로의 화면을 보내고 페이지 제목이 들어온 뒤 1.5초를 더 기다려 찍고, 서버 탭은 모든 창에 보이므로 찍은 뒤 닫습니다(`{ browserClose: true }`).
 
 ## 알아 둘 함정
 

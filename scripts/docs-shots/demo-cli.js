@@ -17,11 +17,19 @@
 //   { delegate: agent, instruction }   a sub-task for another model (POST /api/agent/delegate); waits for its result
 //   { note, conversation }             a note (POST /api/agent/note); conversation defaults to this turn's own (AGENT_CHAT_CONV)
 //   { hold: name }                     stay at work until a file release-<name> appears beside the log
+//   { terminal: op, command, message, timeout_sec }   the window's terminal tool (POST /api/agent/terminal, as the MCP helper
+//                                      calls it): run opens a terminal tab in the side pane, ask_user asks the user to type in the
+//                                      terminal the last run opened and waits for the answer (needs an 자동 or 안전 turn)
 //   { wait: ms }
 // A scenario may also set: answer, fail (an error text: the turn ends failed), model, usage { input, output, cache }.
 // `claude -p /usage`, `claude -p /cost`, `claude -p /context`, `claude update`, `agy models` and `agy -p /usage` are answered without a turn.
 // A turn stopped from the window (POST /api/stop) is simply killed: a scenario that says part of its answer and then waits
 // ({ say }, { wait }) gives a real stopped turn with the part received.
+// `codex app-server` (settings.codexRunner 'appserver') plays a scenario too, over JSON-RPC as src/server/codex-appserver.js reads it:
+// { think }, { say }, { read }, { exec, out | stream, chunkMs, holdAt, code } and { hold }, { wait }. An exec's output comes in pieces
+// (item/commandExecution/outputDelta), one per line of `out` or one per string of `stream`, chunkMs apart (the side pane's
+// 「실행 출력」 shows them as they come); holdAt: name stays at work after the pieces until release-<name> appears, then prints
+// `tail` and finishes the command.
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), http = require('http');
 const [who, ...args] = process.argv.slice(2);
 const LOG = process.env.AGENTS_HANDOFF_LOG;
@@ -59,6 +67,73 @@ if (who === 'claude' && args.includes('/context')) {
   return;
 }
 
+// ---- the scenario for a request (scenarios.json: { list: [scenario], fallback: { claude, codex, antigravity } }) ----
+function pickScenario(said) {
+  let file = {}; try { file = JSON.parse(fs.readFileSync(path.join(DIR, 'scenarios.json'), 'utf8')); } catch (e) { /* none */ }
+  const list = Array.isArray(file) ? file : (file.list || []);
+  const fallback = (!Array.isArray(file) && file.fallback && file.fallback[who]) || `${who === 'claude' ? 'Claude' : who === 'codex' ? 'Codex' : 'Antigravity'}가 요청을 확인했습니다.`;
+  return list.find(s => (!s.agent || s.agent === who) && said.includes(s.match)) || { steps: [], answer: fallback };
+}
+const whatWasSaid = prompt => { const cut = prompt.lastIndexOf(END); return (cut >= 0 ? prompt.slice(cut + END.length) : prompt).trim(); };
+
+// ---- `codex app-server`: one process per turn, JSON-RPC lines on stdin and stdout ----
+if (who === 'codex' && args[0] === 'app-server') {
+  let buf = '', thread = '', n = 0;
+  const reply = (id, result) => out({ id, result });
+  const turnOf = async m => {
+    const p = m.params || {}, said = whatWasSaid(((p.input || []).find(x => x && x.type === 'text') || {}).text || '');
+    const sc = pickScenario(said), tid = 'turn-' + (++n), started = new Date().toISOString(), cwd = process.cwd();
+    const model = sc.model || 'gpt-6.2-sol';
+    let k = 0; const iid = () => 'item-' + n + '-' + (++k);
+    const note = (method, item) => out({ method, params: { threadId: thread, turnId: tid, item } });
+    reply(m.id, { turn: { id: tid, status: 'inProgress', items: [] } });
+    out({ method: 'turn/started', params: { threadId: thread, turn: { id: tid, status: 'inProgress', items: [] } } });
+    const command = async (cmd, s) => {
+      const item = { type: 'commandExecution', id: iid(), command: `powershell.exe -Command '${cmd}'`, commandActions: [{ type: 'unknown', command: cmd }], cwd, status: 'inProgress' };
+      note('item/started', item);
+      const pieces = s.stream || String(s.out || '').split('\n').map((l, i, a) => l + (i < a.length - 1 ? '\n' : '')).filter(Boolean);
+      let all = '';
+      for (const piece of pieces) { await sleep(s.chunkMs || 60); all += piece; out({ method: 'item/commandExecution/outputDelta', params: { threadId: thread, turnId: tid, itemId: item.id, delta: piece } }); }
+      if (s.holdAt) { const flag = path.join(DIR, 'release-' + s.holdAt); while (!fs.existsSync(flag)) await sleep(250); }
+      if (s.tail) { all += s.tail; out({ method: 'item/commandExecution/outputDelta', params: { threadId: thread, turnId: tid, itemId: item.id, delta: s.tail } }); }
+      await sleep(s.ms || 120);
+      note('item/completed', { ...item, status: s.code ? 'failed' : 'completed', exitCode: s.code || 0, aggregatedOutput: all });
+    };
+    for (const s of sc.steps || []) {
+      await sleep(s.pause || 180);
+      if (s.think) note('item/completed', { type: 'reasoning', id: iid(), summary: [s.think], content: [] });
+      else if (s.say) note('item/completed', { type: 'agentMessage', id: iid(), text: s.say, phase: 'commentary' });
+      else if (s.exec) await command(s.exec, s);
+      else if (s.read) await command(`Get-Content ${s.read}`, { out: s.out != null ? s.out : (() => { try { return fs.readFileSync(path.join(cwd, s.read), 'utf8'); } catch (e) { return ''; } })() });
+      else if (s.hold) { const flag = path.join(DIR, 'release-' + s.hold); while (!fs.existsSync(flag)) await sleep(250); }
+      else if (s.wait) await sleep(s.wait);
+    }
+    await sleep(sc.delay || 250);
+    const u = sc.usage || {}, input = (u.input || 1800) + (u.cache || 42000), output = u.output || 950;
+    out({ method: 'thread/tokenUsage/updated', params: { threadId: thread, turnId: tid, tokenUsage: { total: {}, last: { inputTokens: input, cachedInputTokens: u.cache || 42000, cacheWriteInputTokens: 0, outputTokens: output, reasoningOutputTokens: 0, totalTokens: input + output }, modelContextWindow: 258400 } } });
+    const base = { agent: who, host: HOST, cwd, project: path.basename(cwd), session_id: thread };
+    fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: sc.answer || '' }) + '\n');
+    note('item/completed', { type: 'agentMessage', id: iid(), text: sc.answer || '', phase: 'final_answer' });
+    out({ method: 'turn/completed', params: { threadId: thread, turn: { id: tid, status: 'completed', error: null, items: [] } } });
+    void model;
+  };
+  process.stdin.on('data', d => {
+    buf += d; let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+      let m; try { m = JSON.parse(line); } catch (e) { continue; }
+      if (m.id === undefined || !m.method) continue; // notifications (initialized) and answers this stand-in never asked for
+      if (m.method === 'initialize') reply(m.id, { userAgent: 'codex-cli 9.9.9' });
+      else if (m.method === 'thread/start' || m.method === 'thread/resume') {
+        thread = m.method === 'thread/resume' ? String((m.params || {}).threadId || '') || crypto.randomUUID() : crypto.randomUUID();
+        reply(m.id, { thread: { id: thread, model: 'gpt-6.2-sol' }, model: 'gpt-6.2-sol', sandbox: { type: 'workspaceWrite' }, approvalPolicy: (m.params || {}).approvalPolicy || 'never', approvalsReviewer: 'user' });
+      } else if (m.method === 'turn/start') turnOf(m).catch(e => { process.stderr.write(String(e && e.stack || e) + '\n'); process.exit(3); });
+      else reply(m.id, {});
+    }
+  }).on('end', () => setTimeout(() => process.exit(0), 20));
+  return;
+}
+
 // ---- a turn ----
 let input = '';
 process.stdin.on('data', d => { input += d; }).on('end', () => { turn().catch(e => { process.stderr.write(String(e && e.stack || e) + '\n'); process.exit(3); }); });
@@ -78,13 +153,8 @@ function post(op, body, timeoutMs = 15 * 60 * 1000) {
 async function turn() {
   let prompt = input;
   if (who === 'antigravity') { try { prompt = JSON.parse(input.trim().split('\n')[0]).message.content; } catch (e) { /* as it came */ } }
-  const cut = prompt.lastIndexOf(END);
-  const said = (cut >= 0 ? prompt.slice(cut + END.length) : prompt).trim();
-  // scenarios.json: { list: [scenario], fallback: { claude, codex, antigravity } } (an older plain list is read too)
-  let file = {}; try { file = JSON.parse(fs.readFileSync(path.join(DIR, 'scenarios.json'), 'utf8')); } catch (e) { /* none */ }
-  const list = Array.isArray(file) ? file : (file.list || []);
-  const fallback = (!Array.isArray(file) && file.fallback && file.fallback[who]) || `${who === 'claude' ? 'Claude' : who === 'codex' ? 'Codex' : 'Antigravity'}가 요청을 확인했습니다.`;
-  const sc = list.find(s => (!s.agent || s.agent === who) && said.includes(s.match)) || { steps: [], answer: fallback };
+  const said = whatWasSaid(prompt);
+  const sc = pickScenario(said);
   const resume = who === 'claude' ? after('--resume') : who === 'codex' ? after('resume') : after('--conversation');
   const sid = resume && !args.includes('--fork-session') ? resume : crypto.randomUUID();
   const started = new Date().toISOString();
@@ -97,7 +167,7 @@ async function turn() {
   else if (who === 'codex') { out({ type: 'thread.started', thread_id: sid }); out({ type: 'turn.started' }); }
   else out({ event: 'init', conversation_id: sid, init: { model } });
 
-  let n = 0;
+  let n = 0, termId = '';
   const id = () => (who === 'codex' ? 'item_' : 'toolu_demo') + (++n);
   const assistant = content => out({ type: 'assistant', message: { model, content, usage } });
   const toolCall = async (name, input, act, cmdLike) => {
@@ -166,6 +236,10 @@ async function turn() {
     } else if (s.note) {
       const r = await post('/api/agent/note', { conversation: s.conversation || process.env.AGENT_CHAT_CONV || sid, message: s.note });
       if (r.error) process.stderr.write('note: ' + r.error + '\n');
+    } else if (s.terminal) {
+      const body = { op: s.terminal, ...(s.command ? { command: s.command } : {}), ...(s.message ? { message: s.message } : {}), ...(s.timeout_sec ? { timeout_sec: s.timeout_sec } : {}), ...(s.terminal !== 'run' && termId ? { id: termId } : {}) };
+      const act = async () => { const r = await post('/api/agent/terminal', body); if (s.terminal === 'run' && r.id) termId = r.id; if (r.error) process.stderr.write('terminal: ' + r.error + '\n'); return { out: JSON.stringify(r).slice(0, 2000), error: !!r.error }; };
+      if (who === 'claude') await toolCall('mcp__agentchat__terminal', body, act); else await act();
     } else if (s.hold) {
       const flag = path.join(DIR, 'release-' + s.hold);
       while (!fs.existsSync(flag)) await sleep(250);

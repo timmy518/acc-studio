@@ -117,8 +117,16 @@ test('쿠폰이 없으면 그대로', () => {
       merge: '분기에서 고친 쿠폰 계산을 프로젝트 폴더에 합쳐 주세요.',
       running: '결제 실패 시 재시도 로직을 검토해 주세요.',
       changelog: '문서 폴더에 변경 기록(CHANGELOG.md)을 만들어 주세요. 최근 커밋을 참고해 주세요.',
-      changelog2: 'README를 고치는 대화에 변경 기록을 만들었다고 알려 주세요.'
+      changelog2: 'README를 고치는 대화에 변경 기록을 만들었다고 알려 주세요.',
+      // the side pane's terminal shots (taken last: these turns are added to 「장바구니 합계 버그 수정」 and 「README 설치 안내」)
+      termAsk: '고친 내용을 원격 저장소에 올려 주세요.',
+      termOut: '테스트를 돌려서 README의 테스트 절에 적힌 대로 실행되는지 확인해 주세요.'
     },
+    // the demo site the side pane's browser tab opens (capture.js serves it on localhost; world() builds the page)
+    SITE: { lang: 'ko', title: '장바구니 · shop-cart', products: '상품', cart: '장바구니', badge: '개발 서버', heading: '장바구니', count: '상품 3개',
+      items: [['머그컵', '화이트 · 350ml'], ['원두 200g', '콜롬비아 · 홀빈']], won: n => n.toLocaleString('ko-KR') + '원',
+      subtotal: '소계', coupon: '쿠폰 WELCOME10 (10%)', ship: '배송비', free: '무료', total: '결제 금액', pay: '결제하기',
+      note: '금액은 결제 직전에 원 단위로 한 번만 반올림합니다.' },
     AREAS: ['장바구니', '쿠폰', '결제', '배송비', '주문 내역', '문서', '테스트', '빌드'],
     VERBS: ['합계 계산 정리', '경계값 테스트 추가', '오류 문구 다듬기', '설정 값 분리', '중복 코드 정리', '입력 검사 추가'],
     S: {
@@ -188,6 +196,9 @@ test('쿠폰이 없으면 그대로', () => {
         answer2: '「README 설치 안내」 대화에 알림을 남겼습니다. 그 대화의 다음 턴이 이 알림을 읽습니다.'
       },
       review2: { answer: '검토했습니다. 설치·테스트 절 모두 실제 스크립트와 맞습니다. 고칠 점 없습니다.' },
+      termAsk: { say: '터미널에서 git push를 실행하겠습니다.', message: 'git push가 저장소의 사용자 이름과 비밀번호를 묻습니다. 옆 패널의 터미널에 직접 입력해 주세요.',
+        answer: '원격 저장소에 올렸습니다.' },
+      termOut: { say: 'README의 테스트 절에 적힌 대로 npm test를 실행하겠습니다.', answer: '`npm test`로 테스트 5개가 모두 통과했습니다. README의 테스트 절과 맞습니다.' },
       fallback: who => `${who}가 요청을 확인했습니다.`
     },
     D: {
@@ -329,8 +340,14 @@ test('no coupon leaves the total as it is', () => {
       merge: 'Merge the coupon fix from the branch into the project folder.',
       running: 'Please review the retry logic for failed payments.',
       changelog: 'Please create a changelog (CHANGELOG.md) in the docs folder, based on the recent commits.',
-      changelog2: 'Let the conversation that edits the README know that I made a changelog.'
+      changelog2: 'Let the conversation that edits the README know that I made a changelog.',
+      termAsk: 'Please push the fix to the remote repository.',
+      termOut: 'Run the tests and check that they run the way the README test section says.'
     },
+    SITE: { lang: 'en', title: 'Cart · shop-cart', products: 'Products', cart: 'Cart', badge: 'dev server', heading: 'Your cart', count: '3 items',
+      items: [['Mug', 'White · 350 ml'], ['Coffee beans 200g', 'Colombia · whole bean']], won: n => '₩' + n.toLocaleString('en-US'),
+      subtotal: 'Subtotal', coupon: 'Coupon WELCOME10 (10%)', ship: 'Shipping', free: 'Free', total: 'Total', pay: 'Check out',
+      note: 'Amounts are rounded once, to whole won, right before payment.' },
     AREAS: ['cart', 'coupon', 'payment', 'shipping fee', 'order history', 'docs', 'tests', 'build'],
     VERBS: ['tidy up the total', 'add edge-case tests', 'polish error messages', 'split out settings', 'remove duplicate code', 'add input checks'],
     S: {
@@ -400,6 +417,9 @@ test('no coupon leaves the total as it is', () => {
         answer2: 'Left a note in the "README install guide" conversation. Its next turn will read the note.'
       },
       review2: { answer: 'Reviewed. Both the install and the test sections match the actual scripts. Nothing to fix.' },
+      termAsk: { say: 'Running git push in the terminal.', message: 'git push is asking for your user name and password for the repository. Please type them in the terminal in the side pane.',
+        answer: 'Pushed to the remote repository.' },
+      termOut: { say: 'Running npm test as the README test section says.', answer: 'All 5 tests passed with `npm test`, as the README test section says.' },
       fallback: who => `${who} got the request.`
     },
     D: {
@@ -457,6 +477,46 @@ function world(lang) {
     'docs/rounding.md': L.ROUNDING_MD,
     'scripts/deploy.js': L.DEPLOY
   };
+
+  // ---- the side pane's terminal: what the scripted terminal (demo-pty.js) prints, written to pty.json by capture.js ----
+  // Git and npm print English in either language; the test names are the run language's (the demo project's own tests).
+  const green = s => `\x1b[32m${s}\x1b[39m`, red = s => `\x1b[31m${s}\x1b[39m`, dim = s => `\x1b[90m${s}\x1b[39m`;
+  const passLines = L.TEST_PASS5.split('\n');
+  const NPM_HEAD = '\n> shop-cart@1.2.0 test\n> node --test\n\n';
+  const REMOTE = 'https://git.example.com';
+  const PTY = {
+    shell: {
+      'git status -s': [` ${red('M')} README.md\n ${red('M')} src/cart.js\n${red('??')} src/export.js\n${red('??')} test/coupon.test.js\n`],
+      'npm test': [NPM_HEAD, { wait: 250 }, passLines.map(l => (l.startsWith('✔') ? green(l) : dim(l))).join('\n') + '\n']
+    },
+    run: {
+      'git push origin main': [`Username for '${REMOTE}': `, { read: 'echo' }, `Password for '${REMOTE}': `, { read: 'hide' },
+        'Enumerating objects: 11, done.\nCounting objects: 100% (11/11), done.\nWriting objects: 100% (7/7), 1.21 KiB | 1.21 MiB/s, done.\n', `To ${REMOTE}/shop/shop-cart.git\n   3f2a1c9..8b7e4d2  main -> main\n`]
+    }
+  };
+  // the page of the demo site (a cart preview such as a dev server would show), in the run's language
+  function sitePage() {
+    const T = L.SITE, rows = [[T.items[0], 8000, 2], [T.items[1], 12500, 1]];
+    const sub = rows.reduce((s, r) => s + r[1] * r[2], 0), off = Math.round(sub * 0.1);
+    const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const line = ([[name, sub2], price, qty], i) => `<li><span class="pic p${i}"></span><span class="nm"><b>${esc(name)}</b><small>${esc(sub2)}</small></span><span class="q"><button>−</button><span>${qty}</span><button>+</button></span><span class="am">${T.won(price * qty)}</span></li>`;
+    return `<!doctype html><html lang="${T.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(T.title)}</title><style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Segoe UI","Malgun Gothic",system-ui,sans-serif;background:#f5f6f8;color:#1d2330}
+header{display:flex;align-items:center;gap:18px;padding:12px 24px;background:#fff;border-bottom:1px solid #e3e6ec}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.2px}.brand i{display:inline-block;width:10px;height:10px;border-radius:3px;background:#2f7d4f;margin-right:7px}
+nav{display:flex;gap:16px;color:#5a6272;font-size:14px}nav b{color:#1d2330}.dev{margin-left:auto;font-size:12px;color:#8a6d1a;background:#fbf1d3;border-radius:10px;padding:2px 9px}
+main{max-width:620px;margin:26px auto;padding:0 18px}h1{font-size:22px;margin:0 0 4px}.cnt{color:#6b7385;font-size:13px;margin-bottom:14px}
+ul{list-style:none;margin:0;padding:0;background:#fff;border:1px solid #e3e6ec;border-radius:10px}li{display:flex;align-items:center;gap:14px;padding:14px 16px}li+li{border-top:1px solid #eef0f4}
+.pic{width:48px;height:48px;border-radius:8px;flex:none}.p0{background:linear-gradient(135deg,#e9edf3,#cfd6e2)}.p1{background:linear-gradient(135deg,#c79a6b,#7a5034)}
+.nm{flex:1;display:flex;flex-direction:column}.nm small{color:#7a8295;font-size:12px}.q{display:flex;align-items:center;gap:8px}.q button{width:26px;height:26px;border:1px solid #d5d9e2;background:#fff;border-radius:6px;font-size:14px;color:#3b4252}
+.am{width:96px;text-align:right;font-weight:600}.sum{margin-top:14px;background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:14px 16px}
+.sum div{display:flex;justify-content:space-between;padding:3px 0;color:#4a5263}.sum .off{color:#2f7d4f}.sum .tot{border-top:1px solid #eef0f4;margin-top:8px;padding-top:10px;color:#1d2330;font-weight:700;font-size:17px}
+.pay{display:block;width:100%;margin-top:14px;padding:12px;border:0;border-radius:8px;background:#2f7d4f;color:#fff;font-size:15px;font-weight:600}p{color:#7a8295;font-size:12px;text-align:center}
+</style></head><body><header><span class="brand"><i></i>shop-cart</span><nav><span>${esc(T.products)}</span><b>${esc(T.cart)} (3)</b></nav><span class="dev">${esc(T.badge)}</span></header>
+<main><h1>${esc(T.heading)}</h1><div class="cnt">${esc(T.count)}</div><ul>${rows.map(line).join('')}</ul>
+<div class="sum"><div><span>${esc(T.subtotal)}</span><span>${T.won(sub)}</span></div><div class="off"><span>${esc(T.coupon)}</span><span>−${T.won(off)}</span></div><div><span>${esc(T.ship)}</span><span>${esc(T.free)}</span></div>
+<div class="tot"><span>${esc(T.total)}</span><span>${T.won(sub - off)}</span></div></div><button class="pay">${esc(T.pay)}</button><p>${esc(T.note)}</p></main></body></html>`;
+  }
 
   function scenarios(project) {
     // the text of the server's own merge card (live-view.js, branch merge), in the run's language
@@ -566,7 +626,22 @@ function world(lang) {
       ], answer: S.changelog.answer2 },
 
       // the server writes '[자동 검토]' into the prompt of an automatic review in every language (it is text for the model)
-      { match: '[자동 검토]', agent: 'claude', steps: [{ read: 'README.md' }], answer: S.review2.answer }
+      { match: '[자동 검토]', agent: 'claude', steps: [{ read: 'README.md' }], answer: S.review2.answer },
+
+      // the side pane's terminal shots (shots.js side-pane-terminal-ask, side-pane-terminal-output). The first runs git push in a
+      // terminal tab through the window's terminal tool and asks the user to type (it waits there until the shot stops the turn);
+      // the second is a Codex turn through app-server whose npm test output comes line by line and stays at work until the shot
+      // releases it (capture.js { release: 'termout' }).
+      { match: REQ.termAsk, agent: 'claude', steps: [
+        { say: S.termAsk.say },
+        { terminal: 'run', command: 'git push origin main', timeout_sec: 2 },
+        { terminal: 'ask_user', message: S.termAsk.message, timeout_sec: 600 }
+      ], answer: S.termAsk.answer },
+      { match: REQ.termOut, agent: 'codex', steps: [
+        { say: S.termOut.say },
+        { exec: 'npm test', stream: [NPM_HEAD, ...passLines.filter(l => l.startsWith('✔')).map(l => l + '\n')], chunkMs: 200, holdAt: 'termout',
+          tail: passLines.filter(l => !l.startsWith('✔')).join('\n') + '\n' }
+      ], answer: S.termOut.answer }
     ];
   }
 
@@ -583,7 +658,9 @@ function world(lang) {
   }
 
   const fallback = who => S.fallback(who === 'claude' ? 'Claude' : who === 'codex' ? 'Codex' : 'Antigravity');
-  return { lang: lang === 'en' ? 'en' : 'ko', REQ, D, scenarios, writeProject, fallbacks: { claude: fallback('claude'), codex: fallback('codex'), antigravity: fallback('antigravity') } };
+  // what the side pane shots wait for on the screen: the last line of npm test in a shell, and the last test name Codex's command prints
+  D.term = { shellDone: 'duration_ms', execLast: passLines.filter(l => l.startsWith('✔')).pop().replace(/^✔ /, '').replace(/ \(.*$/, ''), push: 'Username for', site: L.SITE.title };
+  return { lang: lang === 'en' ? 'en' : 'ko', REQ, D, PTY, sitePage, scenarios, writeProject, fallbacks: { claude: fallback('claude'), codex: fallback('codex'), antigravity: fallback('antigravity') } };
 }
 
 module.exports = { world };
