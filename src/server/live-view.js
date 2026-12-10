@@ -4598,7 +4598,7 @@ const server = http.createServer(async (req, res) => {
       const records = [];
       for (const id of list) for (const r of turnStepStore.read(id)) {
         if (r.ok !== false || !r.jobId || (since && String(r.ts || '') < since) || isDeleted(r.session_id, r.ts)) continue;
-        records.push({ session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms, stepCount: Array.isArray(r.steps) ? r.steps.length : 0, ...endedFields(r) });
+        records.push({ session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms, stepCount: Array.isArray(r.steps) ? r.steps.filter(s => s && !s.parent).length : 0 /* the turn's own steps; a subagent's are inside its row */, ...endedFields(r) });
       }
       return json(res, 200, { records });
     }
@@ -4654,7 +4654,7 @@ const server = http.createServer(async (req, res) => {
     if (view === 'summary') {
       return json(res, 200, { records: stepRecs.map(r => ({
         session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms,
-        stepCount: Array.isArray(r.steps) ? r.steps.length : 0, versions: r.versions,
+        stepCount: Array.isArray(r.steps) ? r.steps.filter(s => s && !s.parent).length : 0 /* the turn's own steps; a subagent's are inside its row */, versions: r.versions,
         ...endedFields(r) // a turn that was stopped or failed: what its card shows after a reload
       })) });
     }

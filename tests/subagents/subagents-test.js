@@ -77,6 +77,9 @@ const lastSteps = jobId => { const m = new Map(); for (const d of of(jobId, 'job
     const kept = (() => { try { return JSON.parse(fs.readFileSync(stepFile, 'utf8').trim().split('\n').pop()); } catch (e) { return null; } })();
     const keptAgent = kept && kept.steps.find(s => s.tool === 'Agent');
     check('foreground: the recorded steps keep the grouping and the figures (for the card after a reload)', keptAgent && keptAgent.sub && keptAgent.sub.tok === 24187 && kept.steps.some(s => s.tool === 'Glob' && s.parent === keptAgent.id), JSON.stringify(kept && kept.steps.map(s => [s.tool, s.parent, !!s.sub])));
+    const summary = ((await call('GET', '/api/steps?view=summary&session=' + encodeURIComponent(fg.session))).json || {}).records || [];
+    const own = kept ? kept.steps.filter(s => !s.parent).length : -1;
+    check('foreground: the folded card counts the turn\'s own steps ("Steps · n steps"), not the subagent\'s', summary.length && summary[summary.length - 1].stepCount === own && own < kept.steps.length, JSON.stringify({ stepCount: summary.length && summary[summary.length - 1].stepCount, own, all: kept && kept.steps.length }));
 
     // Claude transcripts that are not conversations of this window (the list reads them like the desktop app's sessions): a check run
     // by hand (`claude -p /cost` without --no-session-persistence leaves a transcript with no conversation; it was listed as an empty
