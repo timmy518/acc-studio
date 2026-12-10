@@ -1654,11 +1654,12 @@ $('#fText').addEventListener('input',()=>{readFilters();render()});
 // ---- layout helpers: menus (one open at a time), the side panel column (one panel at a time), the conversation list on small screens ----
 function closeMenus(){document.querySelectorAll('.menuwrap.open').forEach(w=>w.classList.remove('open','flip'))}
 function placeMenu(w){const m=w.querySelector('.menu');if(!m)return;m.style.transform='';
+  const vw=document.documentElement.clientWidth||innerWidth; /* on a phone innerWidth grows with a menu that sticks out (the layout viewport), the page's own width does not */
   if(w.classList.contains('fx')){ /* a menu of the composer's model row: that row scrolls sideways and would cut the menu off, so the menu is placed on the window above its button */
     const b=w.querySelector('[data-menu]').getBoundingClientRect();m.style.bottom=Math.round(innerHeight-b.top+6)+'px';
-    m.style.left=Math.round(Math.max(6,Math.min(b.left,innerWidth-6-m.offsetWidth)))+'px';return}
+    m.style.left=Math.round(Math.max(6,Math.min(b.left,vw-6-m.offsetWidth)))+'px';return}
   if(!w.classList.contains('up')){const r=m.getBoundingClientRect(),sc=w.closest('main'),box=sc?sc.getBoundingClientRect():{top:0,bottom:innerHeight};if(r.bottom>box.bottom-6&&w.getBoundingClientRect().top-r.height>box.top+6)w.classList.add('flip')}
-  const r=m.getBoundingClientRect(),dx=r.left<6?6-r.left:r.right>innerWidth-6?innerWidth-6-r.right:0;if(dx)m.style.transform='translateX('+Math.round(dx)+'px)'} // keep it inside the window
+  const r=m.getBoundingClientRect(),dx=r.left<6?6-r.left:r.right>vw-6?vw-6-r.right:0;if(dx)m.style.transform='translateX('+Math.round(dx)+'px)'} // keep it inside the window
 const PANEL_FAIL=T('<div class="ph"><b>불러오지 못했습니다</b><button class="sm" data-close>닫기</button></div><div class="hint">서버에서 답을 받지 못했습니다. 잠시 뒤 다시 열어 보세요.</div>');
 document.addEventListener('click',ev=>{
   const x=ev.target.closest('[data-close]');if(x){const p=x.closest('.panel');if(p)p.style.display='none';return}

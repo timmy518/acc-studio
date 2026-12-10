@@ -125,6 +125,10 @@ const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t
     await b.view(390, 800, 'dark'); await sleep(600);
     check('390: the pane takes the whole screen and the terminal fits it', await ev(`(()=>{const p=document.getElementById('sidePanel').getBoundingClientRect();const x=${activeHost}.querySelector('.xterm-screen').getBoundingClientRect();return p.left<=1&&p.width>=385&&x.right<=391&&document.documentElement.scrollWidth<=392})()`), await ev(`JSON.stringify([document.getElementById('sidePanel').getBoundingClientRect(),document.documentElement.scrollWidth])`));
     await shot('side-pane-terminal-390');
+    // a menu of the composer on a real phone-sized page (the layout viewport grows with whatever sticks out): context usage stays on the screen
+    await ev(`(SidePane.hide(),closeMenus(),document.getElementById('ctxBtn').click())`); await sleep(400);
+    check('390: the context usage menu stays inside the screen', await ev(`(()=>{const r=document.getElementById('ctxMenu').getBoundingClientRect();return document.getElementById('ctxWrap').classList.contains('open')&&r.left>=0&&r.right<=document.documentElement.clientWidth+1})()`), await ev(`JSON.stringify([document.getElementById('ctxMenu').getBoundingClientRect(),document.documentElement.clientWidth,innerWidth])`));
+    await ev(`closeMenus()`);
 
     // ---- another device: view only ----
     await b.headers({ 'X-Forwarded-For': '198.51.100.30' });
