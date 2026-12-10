@@ -25,7 +25,7 @@ function validateWorkflowGraph(graph) {
     const type = n.type || (n.agent ? 'agent' : n.branches ? 'parallel' : n.pass || n.fail ? 'gate' : 'condition');
     if (type === 'agent') {
       if (!ROLES.includes(n.agent)) throw Error('지원하지 않는 모델: ' + n.agent);
-      if (n.mode && !['readonly', 'plan', 'safe', 'auto'].includes(n.mode)) throw Error('지원하지 않는 권한 모드: ' + n.mode);
+      if (n.mode && !['readonly', 'plan', 'safe', 'auto', 'bypass'].includes(n.mode)) throw Error('지원하지 않는 권한 모드: ' + n.mode);
       if (n.next) checkRef(n.next, id + '.next');
     } else if (type === 'condition') {
       if (!(n.contains || n.regex || n.outputContains || n.fileExists || n.prevOk !== undefined)) {

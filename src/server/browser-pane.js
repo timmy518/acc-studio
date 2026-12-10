@@ -79,6 +79,16 @@ function loopHost(h) {
   const s = String(h || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   return s === 'localhost' || s.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(s) || s === '::1' || s === '0.0.0.0' || s === '::' || /^::ffff:(127\.|7f[0-9a-f]{2}:)/.test(s) || /^(0:){5}ffff:/.test(s);
 }
+// this computer and the home network: private and link-local addresses, the shared range Tailscale uses, and names that only a local
+// resolver knows (no dot, .local, .lan, .home.arpa, .internal)
+function privateHost(h) {
+  const s = String(h || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (loopHost(s)) return true;
+  const v4 = s.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (v4) { const [a, b] = [Number(v4[1]), Number(v4[2])]; return a === 10 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127); }
+  if (s.includes(':')) return /^(fc|fd|fe[89ab])/.test(s) || /^::ffff:/.test(s);
+  return !s.includes('.') || /\.(local|lan|home\.arpa|internal|intranet|corp|home)$/.test(s);
+}
 const portOf = u => Number(u.port) || (u.protocol === 'https:' ? 443 : 80);
 function checkUrl(raw, ownPorts) {
   let u;
@@ -643,13 +653,16 @@ function createBrowserPane(o) {
   // ---- the models' tool (hooks/agentchat-mcp.js `browser`, POST /api/agent/browser) ----
   // ctx: { root, mode, readOnly, allowed (the turn always allows 브라우저 열기), ask(card) -> { behavior }, running() -> bool, maxWait (s) }
   // The answers keep the Korean, as the other tools do; the approval card and the notices people read go through T.
+  // A model sees only its own conversation's tabs (and the shared set opened with no conversation picked): another conversation's page
+  // may hold that conversation's sign-ins and work.
+  const ownTabs = root => [...tabs.values()].filter(t => !t.conv || t.conv === '*' || (root && t.conv === root));
   function pickTab(ref, root) {
-    if (ref) return tabs.get(String(ref)) || [...tabs.values()].find(t => t.id.startsWith(String(ref))) || null;
-    const all = [...tabs.values()];
+    const all = ownTabs(root);
+    if (ref) return all.find(t => t.id === String(ref)) || all.find(t => t.id.startsWith(String(ref))) || null;
     const mine = all.filter(t => t.conv && t.conv === root && t.modelAt).sort((a, b) => b.modelAt - a.modelAt)[0];
-    return mine || all.sort((a, b) => b.usedAt - a.usedAt)[0] || null;
+    return mine || all.filter(t => root && t.conv === root).sort((a, b) => b.usedAt - a.usedAt)[0] || all.sort((a, b) => b.usedAt - a.usedAt)[0] || null;
   }
-  const brief = () => [...tabs.values()].map(t => ({ tab: t.id, title: t.title, url: shownUrl(t.url) }));
+  const brief = root => ownTabs(root).map(t => ({ tab: t.id, title: t.title, url: shownUrl(t.url) }));
   async function tool(me, b, ctx) {
     if (!available) return { error: '이 PC에 Edge나 Chrome이 없어 browser 도구를 쓸 수 없다.' };
     const op = String(b.op || '');
@@ -663,7 +676,10 @@ function createBrowserPane(o) {
       if (!c.ok) return { error: c.code === 'self' ? '이 대화창 서버 자신의 주소는 열 수 없다.' : c.code === 'scheme' ? 'http와 https 주소만 열 수 있다.' : '주소가 올바르지 않다.' };
       const origin = new URL(c.url).origin;
       const seen = me.browserOrigins || (me.browserOrigins = new Set());
-      if (ctx.mode !== 'auto' && !ctx.allowed && !seen.has(origin)) {
+      // 안전 asks once per site. 자동 asks only for this computer and the home network (the other ports of this PC, private addresses),
+      // which a page or a prompt could use to reach local services. 권한 무시 asks nothing.
+      const askIt = ctx.mode === 'bypass' ? false : ctx.mode === 'auto' ? privateHost(new URL(c.url).hostname) : true;
+      if (askIt && !ctx.allowed && !seen.has(origin)) {
         const wait = ctx.maxWait > 0 ? Math.max(20, ctx.maxWait - 10) * 1000 : undefined;
         const ans = await ctx.ask({ tool: '브라우저 열기', summary: T('사이트: {0}\n주소: {1}', origin, c.url), input: { url: c.url }, timeoutMs: wait });
         if (!ans || ans.behavior !== 'allow') return { ok: false, error: '사용자가 이 사이트를 여는 것을 허용하지 않았다' + (ans && ans.message ? ` (${ans.message})` : '') + '. 열지 않았다고 그대로 보고하라.' };
@@ -671,9 +687,9 @@ function createBrowserPane(o) {
       }
       seen.add(origin);
       let tab = b.tab ? pickTab(b.tab, ctx.root) : null;
-      if (b.tab && !tab) return { error: `없는 탭: ${b.tab}`, tabs: brief() };
+      if (b.tab && !tab) return { error: `없는 탭: ${b.tab}`, tabs: brief(ctx.root) };
       if (!tab) {
-        if (tabs.size >= MAX_TABS) return { error: `브라우저 탭이 ${MAX_TABS}개로 꽉 찼다. tab에 기존 탭을 정해 그 탭에서 열어라.`, tabs: brief() };
+        if (tabs.size >= MAX_TABS) return { error: `브라우저 탭이 ${MAX_TABS}개로 꽉 찼다. tab에 이 대화의 기존 탭을 정해 그 탭에서 열어라.`, tabs: brief(ctx.root) };
         tab = makeTab({ by: 'model', conv: ctx.root });
         emitTabs();
       }
@@ -686,13 +702,14 @@ function createBrowserPane(o) {
       return { ok: true, tab: tab.id, url: shownUrl(tab.url), title: tab.title, ...(r.error ? { load_error: r.error } : {}), note: '사용자 옆 패널에 열었다. 글은 read, 그림은 screenshot. 로그인처럼 사용자가 할 일은 wait_user.' };
     }
     const tab = pickTab(b.tab, ctx.root);
-    if (!tab) return { error: b.tab ? `없는 탭: ${b.tab}` : '열린 브라우저 탭이 없다. open으로 먼저 열어라.', tabs: brief() };
+    if (!tab) return { error: b.tab ? `없는 탭: ${b.tab}` : '열린 브라우저 탭이 없다. open으로 먼저 열어라.', tabs: brief(ctx.root) };
     try { await wake(tab); } catch (e) { return { error: e.message }; }
     if (op === 'read') {
       const r = await send('Runtime.evaluate', { returnByValue: true, expression: '({url:location.href,title:document.title,text:document.body?document.body.innerText:""})' }, tab.session, 15000);
       const v = (r.result && r.result.result && r.result.result.value) || {};
       const text = String(v.text || '');
-      return { ok: true, tab: tab.id, url: shownUrl(v.url || tab.url), title: v.title || tab.title, text: text.slice(0, READ_MAX), truncated: text.length > READ_MAX, chars: text.length, tabs: tabs.size > 1 ? brief() : undefined };
+      const others = brief(ctx.root);
+      return { ok: true, tab: tab.id, url: shownUrl(v.url || tab.url), title: v.title || tab.title, text: text.slice(0, READ_MAX), truncated: text.length > READ_MAX, chars: text.length, tabs: others.length > 1 ? others : undefined };
     }
     if (op === 'screenshot') {
       const r = await send('Page.captureScreenshot', { format: 'png' }, tab.session, 20000);

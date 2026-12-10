@@ -29,6 +29,7 @@ const os = require('os');
 const path = require('path');
 const APP_ROOT = path.resolve(__dirname, '..', '..');
 const { spawn } = require('child_process');
+const { treeKillOn } = require('./kill-tree');
 const { cliCommand } = require('./cli-command');
 const i18n = require('./i18n'); // the UI language of the pages and of the server's own messages (settings.lang)
 const { T } = i18n;
@@ -138,8 +139,25 @@ const importHome = (versions && process.env.WORK_ISOLATE_IMPORTS === '1') ? path
 const CLAUDE_PROJECTS = path.join(importHome, '.claude', 'projects');
 const CODEX_SESSIONS = path.join(importHome, '.codex', 'sessions');
 const CODEX_INDEX = path.join(importHome, '.codex', 'session_index.jsonl');
-const JOB_TIMEOUT_MS = Math.max(0, Number(process.env.AGENT_CHAT_JOB_TIMEOUT_MS || 0)); // 0 = no per-turn time limit (stop button still works)
-const timeoutLabel = () => (JOB_TIMEOUT_MS >= 60000 ? T`${Math.round(JOB_TIMEOUT_MS / 60000)}분` : T`${Math.max(1, Math.round(JOB_TIMEOUT_MS / 1000))}초`);
+// Turn time limit: ⚙ 「턴 시간 제한」 (settings.turnTimeoutMin, in minutes; off unless chosen, the user's decision 2026-12-10). The stop
+// button always works. AGENT_CHAT_JOB_TIMEOUT_MS is only the starting value of a server where nothing was chosen in ⚙ yet.
+const ENV_TIMEOUT_MS = Math.max(0, Number(process.env.AGENT_CHAT_JOB_TIMEOUT_MS || 0));
+const TURN_LIMITS = [0, 30, 60, 120, 180, 360, 720, 1440];
+function turnTimeoutMs() { const m = sessions.settings.turnTimeoutMin; return m === undefined ? ENV_TIMEOUT_MS : Math.max(0, Number(m) || 0) * 60000; }
+const timeoutLabel = ms => (ms >= 60000 ? T`${Math.round(ms / 60000)}분` : T`${Math.max(1, Math.round((ms || 0) / 1000))}초`);
+// Missed schedule runs: ⚙ 「놓친 예약 실행」 (settings.missedRuns) and a schedule's own choice. 'skip' (the default) or the most hours a run
+// may be late and still start once the server is back; 'always' has no limit. '' on a schedule follows ⚙.
+const MISSED_CHOICES = ['skip', '1h', '3h', '6h', '12h', '24h', 'always'];
+function missedGraceMs(sch) {
+  const v = MISSED_CHOICES.includes(sch && sch.missed) ? sch.missed : (MISSED_CHOICES.includes(sessions.settings.missedRuns) ? sessions.settings.missedRuns : 'skip');
+  if (v === 'skip') return 3 * 60 * 1000; // a few minutes late is only the 30-second tick, not a missed run
+  if (v === 'always') return Infinity;
+  return Number(v.slice(0, -1)) * 3600 * 1000;
+}
+// Permission modes (the user's decision, 2026-12-10): safe, auto, read-only and plan follow each program's own modes; bypass (권한 무시)
+// asks nothing at all.
+const MODES = ['safe', 'auto', 'bypass', 'readonly', 'plan'];
+const asMode = (m, d = 'safe') => (MODES.includes(m) ? m : d);
 const INTERNAL_DIR = /[\\/]OpenAI[\\/]Codex[\\/]/i;
 const CONTEXT_END = '<<<HANDOFF_CONTEXT_END>>>'; // the hook records only what follows this marker as the user's prompt
 // The line this window puts in front of a Claude request when 울트라코드 is on (/api/send). It is not the user's own words: titles, previews and the page leave it out.
@@ -227,6 +245,10 @@ const clientIp = reqTrust.clientIp;
 const isHttps = reqTrust.isHttps;
 function cookies(req) { const m = {}; for (const part of String(req.headers.cookie || '').split(';')) { const i = part.indexOf('='); if (i > 0) m[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } return m; }
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
+// A turn's own MCP helpers get a random key of that turn in their environment (AGENT_CHAT_KEY) and send it with every call. The model tool
+// routes (/api/agent/*, /api/approval/ask) act for a turn only with its key, so a job id (j<n>-<time>, easy to guess) is not enough.
+function jobKey(job) { if (!job.key) job.key = crypto.randomBytes(24).toString('base64url'); return job.key; }
+function keyOk(req, job) { return !!(job && job.key && safeEq(String(req.headers['x-agent-key'] || ''), job.key)); }
 // Logins issue a random session id (the password itself never travels in the cookie); ids live 30 days and can be revoked by rotating the password.
 const AUTH_FILE = path.join(STATE_DIR, 'webchat-logins.json');
 let logins = {}; try { logins = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8')) || {}; } catch (e) { /* none */ }
@@ -259,7 +281,7 @@ const loginPage = () => `<!doctype html><html lang="${i18n.current()}"><head><me
 <style>${themeVars()}*{box-sizing:border-box}::selection{background:var(--accent);color:var(--on-accent)}:focus-visible{outline:1px solid var(--accent);outline-offset:1px}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:13px/1.5 var(--font)}.box{background:var(--panel);border:1px solid var(--line);width:min(92vw,380px)}.box>form,.box>div{padding:12px 14px 14px}h1{font-size:13px;font-weight:700;margin:0;padding:5px 12px;background:var(--accent);color:var(--on-accent)}input{width:100%;font:inherit;padding:5px 8px;min-height:34px;border:1px solid var(--line2);border-radius:0;background:var(--panel2);color:var(--text);margin-top:8px}button{margin-top:10px;width:100%;font:inherit;font-weight:700;min-height:34px;padding:6px;border:1px solid var(--accent);border-radius:0;background:var(--accent);color:var(--on-accent);cursor:pointer}button.sec{background:transparent;border-color:var(--line2);color:var(--text);font-weight:400}.lnk{display:inline-block;margin-top:12px;color:var(--accent);font-size:12px;font-weight:400;cursor:pointer;text-decoration:underline;background:none;border:0;padding:0;min-height:0;width:auto}p{color:var(--muted);font-size:12px;margin:10px 0 0;line-height:1.5}.err{color:var(--danger)}.ok{color:var(--live);font-weight:700;margin-top:0}.codebox{background:var(--bg);border:1px solid var(--accent);padding:12px;margin-top:12px;text-align:center}.codebox .cap{font-size:12px;color:var(--muted)}.codebox code{display:block;font-size:16px;letter-spacing:1.2px;color:var(--warn);margin:8px 0;user-select:all}@media (max-width:640px){input{font-size:16px}}</style></head>
 <body><div class="box"><h1>ACC Studio — Agent Chat & Code</h1>
 <form id="f"><input id="t" type="password" placeholder="${HASH_AUTH ? lpH('접속 비밀번호') : lpH('비밀번호')}" autocomplete="current-password" autofocus>${HASH_AUTH ? '' : `<p id="hint">${tokenHint()}</p>`}<button>${lpH('들어가기')}</button><p id="m" class="err"></p>${HASH_AUTH ? `<button type="button" class="lnk" id="showRec">${lpH('비밀번호를 잊으셨나요? 복구 코드로 재설정')}</button>` : ''}</form>
-${HASH_AUTH ? `<form id="rf" style="display:none"><p style="margin-top:0">${lpH('발급받아 둔 1회용 복구 코드로 새 비밀번호를 바로 설정할 수 있습니다.')}</p><input id="rc" type="text" placeholder="${lpH('복구 코드 (XXXX-XXXX-XXXX-XXXX)')}" autocomplete="off"><input id="np1" type="password" placeholder="${lpH('새 비밀번호 (6자 이상)')}" autocomplete="new-password"><input id="np2" type="password" placeholder="${lpH('새 비밀번호 확인')}" autocomplete="new-password"><button>${lpH('비밀번호 재설정')}</button><button type="button" class="sec" id="backLogin">${lpH('로그인으로 돌아가기')}</button><p id="rm" class="err"></p><p>${lpH('복구 코드도 분실했다면 Synology DSM Container Manager 터미널에서 {0}로 즉시 재설정할 수 있습니다.', '<code>node /app/nas-deploy/vault-cli.js set-password</code>')}</p></form><div id="recDone" style="display:none"><p class="ok">${lpH('✅ 비밀번호가 재설정되었고 로그인되었습니다.')}</p><div class="codebox"><div class="cap">${lpH('새 1회용 비상 복구 코드 (지금 한 번만 표시됩니다)')}</div><code id="newCode"></code><button type="button" class="sec" id="copyCode">${lpH('복구 코드 복사')}</button></div><button type="button" id="goHome">${lpH('대화창으로 들어가기')}</button></div>` : ''}
+${HASH_AUTH ? `<form id="rf" style="display:none"><p style="margin-top:0">${lpH('발급받아 둔 1회용 복구 코드로 새 비밀번호를 바로 설정할 수 있습니다.')}</p><input id="rc" type="text" placeholder="${lpH('복구 코드 (XXXX-XXXX-XXXX-XXXX)')}" autocomplete="off"><input id="np1" type="password" placeholder="${lpH('새 비밀번호 (6자 이상)')}" autocomplete="new-password"><input id="np2" type="password" placeholder="${lpH('새 비밀번호 확인')}" autocomplete="new-password"><button>${lpH('비밀번호 재설정')}</button><button type="button" class="sec" id="backLogin">${lpH('로그인으로 돌아가기')}</button><p id="rm" class="err"></p><p>${lpH('복구 코드도 분실했다면 Synology DSM Container Manager 터미널에서 {0}로 즉시 재설정할 수 있습니다.', '<code>node /app/deploy/vault-cli.js set-password</code>')}</p></form><div id="recDone" style="display:none"><p class="ok">${lpH('✅ 비밀번호가 재설정되었고 로그인되었습니다.')}</p><div class="codebox"><div class="cap">${lpH('새 1회용 비상 복구 코드 (지금 한 번만 표시됩니다)')}</div><code id="newCode"></code><button type="button" class="sec" id="copyCode">${lpH('복구 코드 복사')}</button></div><button type="button" id="goHome">${lpH('대화창으로 들어가기')}</button></div>` : ''}
 </div>
 <script>const f=document.getElementById('f'),rf=document.getElementById('rf'),rd=document.getElementById('recDone');
 f.onsubmit=async e=>{e.preventDefault();const m=document.getElementById('m');m.textContent='';const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({token:document.getElementById('t').value})});if(r.ok)location.href='/';else if(r.status===429)m.textContent=${lpJs('시도가 너무 많습니다. 15분 뒤 다시 시도하거나 복구/재설정하세요.')};else m.textContent=${lpJs('비밀번호가 맞지 않습니다.')}};
@@ -1177,6 +1199,9 @@ function gitDiff(cwd, file) {
     });
   });
 }
+// Whether a turn that may edit files gets a git snapshot first: off unless chosen when the work record runs (it keeps its own versions),
+// on unless switched off without it. The ⚙ box and the snapshot panel show this value, not the stored one.
+function snapshotsOn() { return versions ? sessions.settings.snapshots === true : sessions.settings.snapshots !== false; }
 // ---------- snapshots: before a turn that may edit files, the working folder (a git work tree) is saved as a commit under refs/agent-chat/*;
 // any turn can later be undone file-wise (commits and branches are left alone; the state right before an undo is saved too) ----------
 let snapshots = [];
@@ -1274,13 +1299,17 @@ function buildCommand(job) {
   const { agent, cwd, mode, resumeId, fork, model, effort } = job;
   if (agent === 'claude') {
     const args = ['-p', '--output-format', 'stream-json', '--verbose'];
+    // The modes are Claude Code's own (the user's decision, 2026-12-10: as the stock programs, plus one mode that asks nothing):
     // safe: edits are approved automatically by this server, everything else (shell commands, web, MCP) is asked in the page;
-    // auto: edits and shell/web run without asking, and whatever the CLI still asks about is allowed by this server without a card
-    // (/api/approval/ask); readonly: no edits or shell at all; plan: planning only.
+    // auto: Claude Code's auto mode, where its own reviewer lets safe steps run and stops risky ones; what it still asks about is a card.
+    //   Where auto mode is not offered (plan, model, fast mode) the CLI falls back to its default permissions and the page asks as in safe;
+    // bypass (권한 무시): bypassPermissions, nothing is asked, and whatever is asked anyway is allowed here without a card (/api/approval/ask);
+    // readonly: no edits or shell at all; plan: planning only. The window's own tools (mcp__agentchat) decide for themselves by mode.
     // The shell is two tools: on Windows Claude Code runs commands with PowerShell, not Bash, so both are named in each list.
     if (mode === 'plan') args.push('--permission-mode', 'plan');
     else if (mode === 'readonly') args.push('--permission-mode', 'manual', '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell');
-    else if (mode === 'auto') args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'mcp__agentchat');
+    else if (mode === 'auto') args.push('--permission-mode', 'auto', '--allowedTools', 'mcp__agentchat');
+    else if (mode === 'bypass') args.push('--permission-mode', 'bypassPermissions');
     else args.push('--permission-mode', 'manual');
     if (model) args.push('--model', model);
     if (effort) args.push('--effort', effort);
@@ -1311,7 +1340,11 @@ function buildCommand(job) {
     return { bin: AGY_BIN, args, stdinJson: true };
   }
   const args = ['exec', '--json', '--skip-git-repo-check'];
-  if (mode === 'auto' || mode === 'safe') args.push('--sandbox', 'workspace-write'); // codex exec 0.167 has no --full-auto any more; under exec nothing can be asked, so auto and safe run the same way
+  // codex exec cannot ask: safe stays in the workspace-write sandbox and Codex turns down what would leave it; auto is Codex's own
+  // automatic review (--approve-for-me); bypass (권한 무시) runs with no sandbox and no approvals at all
+  if (mode === 'safe') args.push('--sandbox', 'workspace-write');
+  else if (mode === 'auto') args.push('--approve-for-me');
+  else if (mode === 'bypass') args.push('--dangerously-bypass-approvals-and-sandbox');
   else args.push('--sandbox', 'read-only');
   if (model) args.push('-m', model);
   if (effort) args.push('-c', `model_reasoning_effort="${effort}"`);
@@ -1329,7 +1362,7 @@ function codexToolArgs(job) {
   if (!fs.existsSync(AGENTCHAT_MCP)) return [];
   const q = s => JSON.stringify(String(s).replace(/\\/g, '/'));
   job.agentTools = true;
-  return ['-c', `mcp_servers.agentchat.command=${q(process.execPath)}`, '-c', `mcp_servers.agentchat.args=[${q(AGENTCHAT_MCP)}]`, '-c', `mcp_servers.agentchat.env={AGENT_CHAT_PORT=${q(String(PORT))},AGENT_CHAT_JOB=${q(job.id)}${job.studio?',WORK_CAP='+q(job.studio.cap):shouldVersion(job.cwd)?',WORK_CONTEXT_INDEX="1"':''}${job.branchKey?',WORK_BRANCH_KEY='+q(job.branchKey):''}${tcToolOn(job)?',AGENT_CHAT_TURN_CONTEXT="1"':''}${settingsToolOn(job)?',AGENT_CHAT_SETTINGS="1"':''}${termToolOn(job)?',AGENT_CHAT_TERMINAL="1"':''}${browserToolOn(job)?',AGENT_CHAT_BROWSER="1"':''}}`, '-c', 'mcp_servers.agentchat.tool_timeout_sec=1560', '-c', 'mcp_servers.agentchat.default_tools_approval_mode="approve"'];
+  return ['-c', `mcp_servers.agentchat.command=${q(process.execPath)}`, '-c', `mcp_servers.agentchat.args=[${q(AGENTCHAT_MCP)}]`, '-c', `mcp_servers.agentchat.env={AGENT_CHAT_PORT=${q(String(PORT))},AGENT_CHAT_JOB=${q(job.id)},AGENT_CHAT_KEY=${q(jobKey(job))}${job.studio?',WORK_CAP='+q(job.studio.cap):shouldVersion(job.cwd)?',WORK_CONTEXT_INDEX="1"':''}${job.branchKey?',WORK_BRANCH_KEY='+q(job.branchKey):''}${tcToolOn(job)?',AGENT_CHAT_TURN_CONTEXT="1"':''}${settingsToolOn(job)?',AGENT_CHAT_SETTINGS="1"':''}${termToolOn(job)?',AGENT_CHAT_TERMINAL="1"':''}${browserToolOn(job)?',AGENT_CHAT_BROWSER="1"':''}}`, '-c', 'mcp_servers.agentchat.tool_timeout_sec=1560', '-c', 'mcp_servers.agentchat.default_tools_approval_mode="approve"'];
 }
 // ---------- Codex through `codex app-server` (codex-appserver.js) ----------
 // The same turn as `codex exec`, except that Codex can ask and wait for an answer: commands and patches that leave the sandbox,
@@ -1338,9 +1371,9 @@ function codexToolArgs(job) {
 let codexRunner = null;
 try {
   codexRunner = require('./codex-appserver.js').createCodexAppServer({
-    bin: CODEX_BIN, clientInfo: { name: 'agent_chat', title: 'Agent Chat', version: '1.0.0' }, timeoutMs: JOB_TIMEOUT_MS,
+    bin: CODEX_BIN, clientInfo: { name: 'agent_chat', title: 'Agent Chat', version: '1.0.0' }, timeoutMs: job => (job.limitMs = turnTimeoutMs()),
     spawnArgs: job => codexToolArgs(job),
-    spawnEnv: job => cleanChildOverrides({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, ...projEnv(job), MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000' }),
+    spawnEnv: job => cleanChildOverrides({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job), ...projEnv(job), MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000' }),
     imagesOf: job => (job.attachments || []).filter(a => a && a.path && IMAGE_TYPES.test(a.type)).map(a => a.path),
     onSession: (job, id, thread, settings) => { if(settings?.model)job.modelSeen=settings.model; versionEvent(job,'agent.ready',settings||{}); job.sessionId = id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: id }); },
     onText: (job, text) => { broadcast('job.text', { jobId: job.id, text }); stepText(job, text); },
@@ -1397,6 +1430,8 @@ function defaultCwd() {
 }
 // the window's commit settings for auto-push (studio/vcs/studio-catalog.js runAutoPush reads versions.commitCredit)
 if (versions) versions.commitCredit = () => sessions.settings.commit || {};
+// an auto-push that still failed after its retry is shown in every open window, not only kept in the push log
+if (versions) versions.onAutoPushFail = x => broadcast('autopush.failed', { folder: x.folder || '', project: x.project || '', error: String(x.error || '').slice(0, 300), retried: !!x.retried });
 // ---------- the settings routes' work, shared with the models' settings tool (agent-settings.js) ----------
 // What the page sends and what a model changes are checked and stored the same way. Each returns { error } or { ok, ... }.
 function applySetting(b) {
@@ -1407,7 +1442,9 @@ function applySetting(b) {
     if (l) sessions.settings.lang = l; else delete sessions.settings.lang;
     i18n.setLang(l); pageBuildId = ''; broadcast('meta.changed', {});
   }
-  if (b.parallel != null && Number.isFinite(Number(b.parallel))) { sessions.settings.parallel = Math.min(Math.max(Math.round(Number(b.parallel)), 1), 6); pump(); }
+  if (b.parallel != null && Number.isFinite(Number(b.parallel))) { sessions.settings.parallel = Math.min(Math.max(Math.round(Number(b.parallel)), 1), 4); pump(); } // 1-4, as the screen offers
+  if (b.turnTimeoutMin != null && TURN_LIMITS.includes(Number(b.turnTimeoutMin))) { if (Number(b.turnTimeoutMin)) sessions.settings.turnTimeoutMin = Number(b.turnTimeoutMin); else sessions.settings.turnTimeoutMin = 0; }
+  if (MISSED_CHOICES.includes(b.missedRuns)) { if (b.missedRuns === 'skip') delete sessions.settings.missedRuns; else sessions.settings.missedRuns = b.missedRuns; }
   if (b.contextResetTokens != null && Number.isFinite(Number(b.contextResetTokens))) sessions.settings.contextResetTokens = Math.max(0, Math.round(Number(b.contextResetTokens)));
   if (typeof b.reviewPrompt === 'string') { const t = b.reviewPrompt.trim().slice(0, 2000); if (t) sessions.settings.reviewPrompt = t; else delete sessions.settings.reviewPrompt; }
   if (b.codexRunner === 'appserver' || b.codexRunner === 'exec') sessions.settings.codexRunner = b.codexRunner; // how Codex turns run: with approval cards, or the old exec runner
@@ -1427,7 +1464,7 @@ function applySetting(b) {
       cur[a] = t;
     }
     if (['claude', 'codex', 'antigravity', 'both'].includes(x.agent)) cur.agent = x.agent;
-    if (['safe', 'auto', 'readonly', 'plan'].includes(x.mode)) cur.mode = x.mode;
+    if (MODES.includes(x.mode)) cur.mode = x.mode;
     if (typeof x.cwd === 'string') {
       const c = x.cwd.trim();
       if (!c) delete cur.cwd;
@@ -1614,13 +1651,15 @@ function setConvName(root, raw) {
 const agentSettings = require('./agent-settings').createAgentSettings({
   get sessions() { return sessions; }, saveSessions: () => saveSessions(), norm, defaultsOf, applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
   models: () => ({ claude: claudeModelList(), claudeEfforts: CLAUDE_EFFORTS, codex: effectiveCodexModels(), codexLevels: codexLevelUnion(), antigravity: effectiveAgyModels() }),
-  contextResetLimit: () => contextResetLimit(), snapshotsOn: () => (versions ? sessions.settings.snapshots === true : sessions.settings.snapshots !== false),
+  contextResetLimit: () => contextResetLimit(), snapshotsOn: () => snapshotsOn(), turnTimeoutMin: () => Math.round(turnTimeoutMs() / 60000),
   isDir: p => { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } },
-  resolveConversation: ref => resolveConversation(ref, null), findConversation: root => findConversation(root),
+  resolveConversation: (ref, mine) => resolveConversation(ref, null, mine), findConversation: root => findConversation(root),
 });
 // It goes to the turns the user sends, not to turns started by other turns or by the window (delegations, relays, team steps,
 // debates, reviews, schedules, branch runs): settings are the user's to ask for, and every tool's description is in every prompt.
 function settingsToolOn(job) { return !job.kind && !job.debateId && !job.teamRun && !job.branchOf && !job.delegateFrom && !job.review && !job.relayFrom; }
+// A job a model may look at through its job and delegate_status tools: one of its own conversation, or one it handed out
+function ownJob(me, myRoot, j) { return !!(j && me && (j.delegateFrom === me.id || j.id === me.id || (myRoot && jobRoot(j) === myRoot))); }
 // A turn that names no model takes the window's default for its tool; a turn that names no effort takes the default effort when the model in use has that level.
 function applyDefaults(job) {
   const d = defaultsOf()[job.agent]; if (!d || typeof d !== 'object') return;
@@ -1706,7 +1745,14 @@ async function startJob(job) {
       if (pendingRecovery && pendingRecovery.compactionId) {
         try { versions.db.prepare('UPDATE context_compactions SET recovered_turn_run=?, injected_at=? WHERE id=?').run(job.version, new Date().toISOString(), pendingRecovery.compactionId); } catch {}
       }
-    } catch(e) {return finishJob(job,{ok:false,error:T('작업 버전 시작 실패 · {0}', e.message)});}
+    } catch(e) {
+      // A work record that cannot start (a folder over the entry limit, an unreadable file) does not stop the turn: it runs without a
+      // record, as a failure at the end of a turn is handled. Only a work-studio run needs its record to exist.
+      if (job.studio) return finishJob(job,{ok:false,error:T('작업 버전 시작 실패 · {0}', e.message)});
+      job.version = null; job.versionError = String(e.message || e);
+      console.error(`작업 버전 시작 실패(${job.id}): ${job.versionError}`);
+      preStartNote(job, T('⚠ 작업 기록을 시작하지 못해 이 턴은 기록 없이 진행합니다 · {0}', job.versionError));
+    }
   }
   if (versions && !job.studio) {
     try {
@@ -1730,12 +1776,12 @@ async function startJob(job) {
   }
   if(fileJournal){
     try{job.fileJournal=fileJournal.start(job,job.sessionId||jobRoot(job),process.env.CLUSTER_ROLE!=='nas-coordinator'||Boolean(require('../studio/ops/studio-bins').findBin(bin))&&!job.preferCluster);}
-    catch(e){return finishJob(job,{ok:false,error:T('파일 버전 기록을 시작할 수 없습니다 · {0}', e.message)});}
+    catch(e){job.fileJournal=null;console.error(`파일 버전 기록 시작 실패(${job.id}): ${e.message}`);preStartNote(job,T('⚠ 파일 버전 기록을 시작하지 못해 이 턴은 기록 없이 진행합니다 · {0}', e.message));}
   }
   if (turnCtx) { try { turnCtx.begin(job, { prompt, convRoot: jobRoot(job) || null }); } catch (e) { job.tc = null; } } // the version record of this turn, with the prompt exactly as sent
   broadcast('job.start', { jobId: job.id, agent: job.agent, group: job.sendGroup || null, cwd: job.cwd, mode: job.mode, model: job.model || '', effort: job.effort || '', resumeId: job.resumeId, fork: !!job.fork, root: job.root || null, cross: !!job.crossFrom, instr: !!job.instr, review: !!job.review, ultracode: !!job.ultracode, forkFrom: job.forkFrom || null, relayFrom: job.relayFrom || null, relayBy: job.relayBy || null, role: job.roleName || '', team: job.teamRun || null, delegateFrom: job.delegateFromAgent || null, text: job.text, startedAt: job.startedAt });
   flushPreNotes(job); // notes about the set-up go out once the page knows the job's model and request
-  const useLegacyGitSnap = versions ? (sessions.settings.snapshots === true) : (sessions.settings.snapshots !== false);
+  const useLegacyGitSnap = snapshotsOn();
   if (!job.studio && useLegacyGitSnap && (!job.debateId || job.debateTools === 'work') && job.mode !== 'readonly' && job.mode !== 'plan') {
     try {
       const s = await takeSnapshot(job.cwd, { kind: 'turn', jobId: job.id, agent: job.agent, text: String(job.text).slice(0, 120), root: job.root || null, sessionId: job.resumeId || null });
@@ -1865,12 +1911,13 @@ async function startJob(job) {
   if (job.agent === 'antigravity' && !job.agyPrint) return startAgyAcp(job, prompt); // asks before commands, so the page can show approval cards
   if (job.agent === 'antigravity' && !AGY_PRINT) broadcast('job.note', { jobId: job.id, note: T('agy 설정에 미리 허용해 둔 규칙이 있어, 이 읽기만·계획만 턴은 인쇄 모드로 실행합니다(쓰기와 명령은 거부 규칙으로 막고, 승인 카드와 창 도구는 없습니다).') });
   let child;
-  try { child = spawnModel(bin, args, { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, ...projEnv(job), MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000' }) }); } // long MCP timeout: a delegated sub-task may run many minutes
+  try { child = spawnModel(bin, args, { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job), ...projEnv(job), MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000' }) }); } // long MCP timeout: a delegated sub-task may run many minutes; the key reaches the CLI's MCP helpers through its environment
   catch (e) { return finishJob(job, { ok: false, error: T`실행 실패: ${e.message}` }); }
-  job.child = child;
+  job.child = treeKillOn(child); // a stop ends the commands the CLI started as well
   try { child.stdin.on('error', () => {}); child.stdin.end(job.agent === 'antigravity' ? JSON.stringify({ event: 'user', message: { content: prompt } }) + '\n' : prompt); } catch (e) { /* ignore */ }
   let buf = '', stderr = '';
-  const timer = JOB_TIMEOUT_MS > 0 ? setTimeout(() => { job.timedOut = true; try { child.kill(); } catch (e) { /* ignore */ } }, JOB_TIMEOUT_MS) : null;
+  job.limitMs = turnTimeoutMs();
+  const timer = job.limitMs > 0 ? setTimeout(() => { job.timedOut = true; try { child.kill(); } catch (e) { /* ignore */ } }, job.limitMs) : null;
   child.stdout.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) handleLine(job, line); } });
   child.stderr.on('data', d => {
     const t = d.toString('utf8'); stderr += t; if (stderr.length > 20000) stderr = stderr.slice(-20000);
@@ -1883,7 +1930,7 @@ async function startJob(job) {
     if (buf.trim()) handleLine(job, buf.trim());
     if (job.status !== 'done') {
       const ok = code === 0 && !job.timedOut && !job.stopped;
-      const err = job.timedOut ? T`시간 초과(${timeoutLabel()})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : (code !== 0 ? T`종료 코드 ${code}. ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400)}` : null);
+      const err = job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : (code !== 0 ? T`종료 코드 ${code}. ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400)}` : null);
       finishJob(job, { ok, error: ok ? null : err });
     }
   });
@@ -1958,6 +2005,7 @@ function handleLine(job, line, opts = {}) {
     return;
   }
   if (job.agent === 'claude') {
+    if (o.type === 'system' && o.subtype === 'init' && job.mode === 'auto' && o.permissionMode && o.permissionMode !== 'auto' && !job.autoFallback) { job.autoFallback = o.permissionMode; broadcast('job.note', { jobId: job.id, note: T('이 모델이나 요금제에서는 Claude 자동 모드를 쓸 수 없어, 안전처럼 명령마다 물어봅니다.') }); }
     if (o.type === 'system' && o.subtype === 'init' && o.session_id) { versionEvent(job,'agent.ready',{model:o.model,tools:o.tools,skills:o.skills,agents:o.agents,permissionMode:o.permissionMode}); if (!defer) claudeNoteModel(job, o.model, o.claude_code_version); if (!defer) { job.sessionId = o.session_id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId }); } }
     else if (o.type === 'system' && (o.subtype === 'compact_boundary' || /compact/i.test(String(o.subtype || '')))) {
       if (versions) {
@@ -2323,7 +2371,7 @@ function agyPreApproved() {
   try { const s = JSON.parse(fs.readFileSync(path.join(HOME, '.gemini', 'antigravity-cli', 'settings.json'), 'utf8')); return !!(s.permissions && Array.isArray(s.permissions.allow) && s.permissions.allow.length) || /^(always-proceed|proceed-in-sandbox)$/.test(String(s.toolPermission || '')); } catch (e) { return false; }
 }
 const agyPrintFor = job => AGY_PRINT || ((job.mode === 'readonly' || job.mode === 'plan') && agyPreApproved());
-const AGY_ACP_MODE = { safe: 'accept-edits', auto: 'accept-edits', plan: 'plan', readonly: 'default' };
+const AGY_ACP_MODE = { safe: 'accept-edits', auto: 'auto', bypass: 'accept-edits', plan: 'plan', readonly: 'default' };
 const AGY_NUDGES = 2;
 const AGENTCHAT_READ = /^mcp_agentchat_(list_conversations|conversation_status|read_conversation|delegate_status)$/;
 const AGENTCHAT_TOOL = /^mcp_agentchat_(list_conversations|conversation_status|read_conversation|delegate_status|send_to_conversation|leave_note|stop_conversation|delegate)$/; // exact names: a server merely named agentchat… does not count
@@ -2339,7 +2387,7 @@ function agyCreditsOn() {
 const AGY_CREDITS_MSG = 'Antigravity 설정에 「AI 크레딧 사용(Use AI Credits)」이 켜져 있어 실행하지 않았습니다. 이 창은 구독 한도만 쓰도록 되어 있습니다. agy의 /config 또는 Antigravity 앱 설정에서 끈 뒤 다시 보내 주세요.';
 function startAgyAcp(job, prompt) {
   let child;
-  try { child = spawnModel(AGY_BIN, ['acp'], { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, ...projEnv(job) }) }); }
+  try { child = treeKillOn(spawnModel(AGY_BIN, ['acp'], { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job), ...projEnv(job) }) })); }
   catch (e) { return finishJob(job, { ok: false, error: T`실행 실패: ${e.message}` }); }
   let buf = '', stderr = '', seq = 0, live = false, ended = false, dead = false;
   const waiting = new Map();
@@ -2349,9 +2397,10 @@ function startAgyAcp(job, prompt) {
   const close = () => { if (ended) return; ended = true; try { child.stdin.end(); } catch (e) { /* ignore */ } setTimeout(() => { try { child.kill(); } catch (e) { /* ignore */ } }, 5000).unref(); };
   // Every stop path calls job.child.kill(): withdraw open approval cards and cancel the turn first, so the CLI can still save the conversation.
   job.child = { kill: () => { for (const a of approvalsOf(job.id)) approvalDecide(a.id, false, false, T('작업을 중단했습니다')); if (live && job.sessionId) send({ jsonrpc: '2.0', method: 'session/cancel', params: { sessionId: job.sessionId } }); setTimeout(close, 1500).unref(); } };
-  const timer = JOB_TIMEOUT_MS > 0 ? setTimeout(() => { job.timedOut = true; job.child.kill(); }, JOB_TIMEOUT_MS) : null;
+  job.limitMs = turnTimeoutMs();
+  const timer = job.limitMs > 0 ? setTimeout(() => { job.timedOut = true; job.child.kill(); }, job.limitMs) : null;
   const done = (ok, error, usage, finalText) => { clearTimeout(timer); close(); finishJob(job, { ok, error, finalText, usage }); agyLimitsRefresh(); };
-  const why = e => (job.timedOut ? T`시간 초과(${timeoutLabel()})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : String((e && e.message) || e || T('오류')).slice(0, 400));
+  const why = e => (job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : String((e && e.message) || e || T('오류')).slice(0, 400));
   child.stdin.on('error', () => {});
   child.stderr.on('data', d => { stderr = (stderr + d.toString('utf8')).slice(-20000); });
   child.stdout.on('data', d => {
@@ -2370,7 +2419,7 @@ function startAgyAcp(job, prompt) {
   child.on('close', code => { dead = true; for (const w of waiting.values()) w.reject(new Error(T`Antigravity가 끝났습니다(종료 코드 ${code}). ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 300)}`)); waiting.clear(); });
   (async () => {
     await call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'agent-chat', version: '1' } });
-    const mcpServers = job.agentTools ? [{ name: 'agentchat', command: process.execPath, args: [AGENTCHAT_MCP], env: [{ name: 'AGENT_CHAT_PORT', value: String(PORT) }, { name: 'AGENT_CHAT_JOB', value: job.id }, { name: 'AGENT_CHAT_MAX_WAIT', value: '150' }, ...(job.studio?[{name:'WORK_CAP',value:job.studio.cap}]:shouldVersion(job.cwd)?[{name:'WORK_CONTEXT_INDEX',value:'1'}]:[]), ...(job.branchKey?[{name:'WORK_BRANCH_KEY',value:job.branchKey}]:[]), ...(tcToolOn(job)?[{name:'AGENT_CHAT_TURN_CONTEXT',value:'1'}]:[]), ...(settingsToolOn(job)?[{name:'AGENT_CHAT_SETTINGS',value:'1'}]:[]), ...(termToolOn(job)?[{name:'AGENT_CHAT_TERMINAL',value:'1'}]:[]), ...(browserToolOn(job)?[{name:'AGENT_CHAT_BROWSER',value:'1'}]:[])] }] : []; // agy gives up on a tool call after 3 minutes: the tools answer "still running" before that
+    const mcpServers = job.agentTools ? [{ name: 'agentchat', command: process.execPath, args: [AGENTCHAT_MCP], env: [{ name: 'AGENT_CHAT_PORT', value: String(PORT) }, { name: 'AGENT_CHAT_JOB', value: job.id }, { name: 'AGENT_CHAT_KEY', value: jobKey(job) }, { name: 'AGENT_CHAT_MAX_WAIT', value: '150' }, ...(job.studio?[{name:'WORK_CAP',value:job.studio.cap}]:shouldVersion(job.cwd)?[{name:'WORK_CONTEXT_INDEX',value:'1'}]:[]), ...(job.branchKey?[{name:'WORK_BRANCH_KEY',value:job.branchKey}]:[]), ...(tcToolOn(job)?[{name:'AGENT_CHAT_TURN_CONTEXT',value:'1'}]:[]), ...(settingsToolOn(job)?[{name:'AGENT_CHAT_SETTINGS',value:'1'}]:[]), ...(termToolOn(job)?[{name:'AGENT_CHAT_TERMINAL',value:'1'}]:[]), ...(browserToolOn(job)?[{name:'AGENT_CHAT_BROWSER',value:'1'}]:[])] }] : []; // agy gives up on a tool call after 3 minutes: the tools answer "still running" before that
     let s;
     if (job.resumeId) {
       // resume keeps the earlier turns out of the stream; load (older builds) replays them, which `live` keeps off the page
@@ -2382,7 +2431,14 @@ function startAgyAcp(job, prompt) {
     if (offered.length) { agyModelCache.list = offered; agyModelCache.at = Date.now(); } // the session lists the models: keeps the picker current for free
     linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId });
     if (job.model) await call('session/set_model', { sessionId: job.sessionId, modelId: job.model });
-    await call('session/set_mode', { sessionId: job.sessionId, modeId: AGY_ACP_MODE[job.mode] || 'accept-edits' }); // a failure ends the turn: it must not run in a looser mode than asked
+    // 자동 is Antigravity's own auto mode where the account offers it; elsewhere accept-edits, and this window then asks as in safe.
+    // Any other failure ends the turn: it must not run in a looser mode than asked.
+    let modeId = AGY_ACP_MODE[job.mode] || 'accept-edits';
+    const offeredModes = s.modes && Array.isArray(s.modes.availableModes) ? s.modes.availableModes.map(m => String((m && (m.id || m.modeId)) || '')) : null;
+    const agyNoAuto = () => { modeId = 'accept-edits'; job.autoFallback = 'accept-edits'; broadcast('job.note', { jobId: job.id, note: T('이 계정의 Antigravity에는 자동 모드가 없어, 안전처럼 명령마다 물어봅니다.') }); };
+    if (modeId === 'auto' && offeredModes && offeredModes.length && !offeredModes.includes('auto')) agyNoAuto();
+    try { await call('session/set_mode', { sessionId: job.sessionId, modeId }); }
+    catch (e) { if (modeId !== 'auto' || gone()) throw e; agyNoAuto(); await call('session/set_mode', { sessionId: job.sessionId, modeId }); }
     job.modelSeen = job.model || (s.models && s.models.currentModelId) || '';
     if (job.modelSeen) broadcast('job.note', { jobId: job.id, note: T`모델: ${job.modelSeen}` });
     if (agyCreditsOn()) broadcast('job.note', { jobId: job.id, note: T('주의: 「AI 크레딧 사용」이 켜진 채로 실행합니다(AGY_ALLOW_CREDITS=1). 구독 한도를 넘기면 유료 크레딧이 쓰일 수 있습니다.') });
@@ -2431,7 +2487,7 @@ async function agyPermission(job, p) {
   if (/^(edit|delete|move)$/.test(kind) && file && !/[\\/]\.gemini[\\/]antigravity-cli[\\/]/i.test(file)) captureTouchedBefore(job, file);
   if (job.mode === 'readonly' && writes) return refuse('이 턴은 읽기 전용이라 방금 요청은 실행할 수 없다', T('읽기 전용이라 거부'));
   if (job.mode === 'plan' && writes) return refuse('이 턴은 계획만 세우는 턴이라 방금 요청은 실행할 수 없다', T('계획 모드라 거부'));
-  if (job.mode === 'auto') { broadcast('job.tool', { jobId: job.id, name, detail: T`${target.slice(0, 180)} (자동 허용)` }); return yes(); } /* 자동(묻지 않고 실행): every request is allowed, deleting and moving included; nothing is asked (the user's choice, 2026-11-12) */
+  if (job.mode === 'bypass') { broadcast('job.tool', { jobId: job.id, name, detail: T`${target.slice(0, 180)} (자동 허용)` }); return yes(); } /* 권한 무시: every request is allowed, deleting and moving included; nothing is asked (the user's choice of 2026-11-12 for 자동, moved to 권한 무시 on 2026-12-10). 자동 asks what Antigravity's own auto mode still asks about */
   if (job.allowTools && job.allowTools.has(name)) return yes();
   if (job.debateTools === 'read' && /^(read|search|fetch)$/.test(kind)) { broadcast('job.tool', { jobId: job.id, name, detail: T`${target.slice(0, 180)} (토론: 조회 자동 허용)` }); return yes(); } /* a read-level debate turn: looking things up needs no question, as for Claude */
   const input = { ...args }; if (!AGENTCHAT_TOOL.test(name)) input.description = tc.title || ''; // the conversation tools are summarised from their own arguments
@@ -2852,7 +2908,7 @@ function agyModels() {
   agyModelCache.busy = true; agyModelCache.at = Date.now();
   const retrySoon = () => { agyModelCache.at = Date.now() - 3300000; };
   let out = '', c;
-  try { c = spawnModel(AGY_BIN, ['models'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, env: { ...process.env, AGENTS_HANDOFF_SKIP: '1' } }); } catch (e) { agyModelCache.busy = false; retrySoon(); return agyModelCache.list; }
+  try { c = spawnModel(AGY_BIN, ['models'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) }); } catch (e) { agyModelCache.busy = false; retrySoon(); return agyModelCache.list; }
   const t = setTimeout(() => { try { c.kill(); } catch (e) { /* ignore */ } }, 20000);
   c.stdout.on('data', d => out += d);
   c.on('error', () => { clearTimeout(t); agyModelCache.busy = false; retrySoon(); });
@@ -2871,7 +2927,7 @@ function agyLimitsRefresh(force) {
   if (!fs.existsSync(AGY_BIN) || agyLimitBusy || (!force && Date.now() - agyLimitAt < 10 * 60000)) return;
   agyLimitBusy = true; agyLimitAt = Date.now();
   let out = '', c;
-  try { c = spawnModel(AGY_BIN, ['-p', '/usage', '--output-format', 'text', '--print-timeout', '60s'], { cwd: helperDir(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, AGENTS_HANDOFF_SKIP: '1' } }); } catch (e) { agyLimitBusy = false; return; }
+  try { c = spawnModel(AGY_BIN, ['-p', '/usage', '--output-format', 'text', '--print-timeout', '60s'], { cwd: helperDir(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) }); } catch (e) { agyLimitBusy = false; return; }
   c.stdout.on('data', d => out += d); c.stderr.on('data', () => {});
   const t = setTimeout(() => { try { c.kill(); } catch (e) { /* ignore */ } }, 70000);
   c.on('error', () => { clearTimeout(t); agyLimitBusy = false; });
@@ -3155,10 +3211,14 @@ function codexAllow(job, key, scope, label) {
   if (scope === 'always') { const all = sessions.settings.codexAllow = sessions.settings.codexAllow || {}; (all[os.hostname()] = all[os.hostname()] || {})[key] = { label: text, at: new Date().toISOString() }; saveSessions(); }
   else codexAllowSession.set(`${codexConvOf(job)}|${key}`, text);
 }
-function approvalSummary(tool, input) {
+// What a card asks about, in full up to `max` characters; longer, the head and the tail with the middle left out, because the end of a
+// command line is where an `&& rm -rf …` would sit (as Codex's cards already do).
+function approvalSummary(tool, input, max = 1600) {
   const i = input || {};
-  const d = i.command || i.file_path || i.url || i.pattern || i.query || i.description || i.path || (i.agent && i.instruction ? T`${i.agent}에게 위임: ${i.instruction}` : '') || i.instruction || i.message || '';
-  return String(d).slice(0, 400);
+  const d = String(i.command || i.file_path || i.url || i.pattern || i.query || i.description || i.path || (i.agent && i.instruction ? T`${i.agent}에게 위임: ${i.instruction}` : '') || i.instruction || i.message || '');
+  if (d.length <= max) return d;
+  const head = Math.floor(max * 0.7);
+  return `${d.slice(0, head)}\n… ${T`(가운데 ${d.length - max}자 생략)`} …\n${d.slice(-(max - head))}`;
 }
 function approvalDecide(id, allow, remember, message, choice) {
   const a = approvals.get(id); if (!a) return false;
@@ -3185,7 +3245,7 @@ function approvalsOf(jobId) { return [...approvals.values()].filter(a => a.jobId
 // neither waits for nor interrupts the conversation's other turns), and merges the copy back into the folder. Permission follows
 // the calling turn: readonly and plan only look (status, diff); safe asks the user with an approval card before a merge writes the
 // folder; auto merges as soon as the checks pass. A project whose stable configuration sets gates.requireReview is asked even under auto.
-const BRANCH_RANK = { readonly: 0, plan: 0, safe: 1, auto: 2 };
+const BRANCH_RANK = { readonly: 0, plan: 0, safe: 1, auto: 2, bypass: 3 };
 async function workBranch(me, b) {
   const B = require('../studio/core/studio-branch'), op = String(b.op || 'status');
   const where = B.projectOf(versions, me.cwd);
@@ -3245,7 +3305,7 @@ async function branchMerge(me, where, t, b) {
   const hits = gate.findProtectedChanges(prep.ours.files, prep.merged.files, spec);
   const requireReview = !!(spec.gates && spec.gates.requireReview);
   let approvedBy = 'auto';
-  if (prep.changed.length && (me.mode !== 'auto' || requireReview) && !(me.allowTools && me.allowTools.has('분기 합치기'))) {
+  if (prep.changed.length && me.mode !== 'bypass' && (me.mode !== 'auto' || requireReview) && !(me.allowTools && me.allowTools.has('분기 합치기'))) { /* 권한 무시 asks nothing, not even what the project's review gate would ask */
     const list = prep.changed.slice(0, 40).join(', ') + (prep.changed.length > 40 ? T` 외 ${prep.changed.length - 40}개` : '');
     const summary = [T`${NAME[t.owner]} 분기 '${t.title}'을 이 폴더에 합칩니다: ${where.folder}`, T`바뀌는 파일 ${prep.changed.length}개: ${list}`,
       hits.length ? T`시험·보안·설정 파일 포함: ${hits.slice(0, 10).join(', ')}` : '', requireReview ? T('이 프로젝트 구성은 사람 검토를 요구합니다.') : '',
@@ -3451,7 +3511,7 @@ function blockedBy(job) {
   if (job.agent === 'claude' && claudeCli.updating) return 'update'; // the update swaps the executable: Claude turns start once it is done
   const active = running[job.agent];
   for (const r of active) if (sameConversation(job, r)) return 'lane';
-  const limit = Math.min(Math.max(Number(sessions.settings.parallel) || 3, 1), 6);
+  const limit = Math.min(Math.max(Number(sessions.settings.parallel) || 3, 1), 4);
   return active.size >= limit ? 'limit' : null;
 }
 function enqueue(job) {
@@ -3630,9 +3690,11 @@ function refersTo(ref, conv, root) {
   return ids.includes(s) || (s.length >= 6 && ids.some(id => String(id).startsWith(s)));
 }
 const OWN_CONV_MSG = '그 대화는 지금 네가 있는 이 대화다. send_to_conversation은 이 대화를 함께 쓰는 다른 모델에게 보낼 때만 agent에 그 모델을 정해 쓸 수 있다(사용자 지시를 옮기는 것이면 as_user_instruction=true). 참고만 할 것은 leave_note에 이 대화의 id를 넣어 남기고(여러 모델이 함께 쓰는 대화일 때), 맡길 일은 delegate로 맡겨라.';
-function resolveConversation(ref, exclude) {
+// mine: the asking turn's conversation. Conversations the user hid are out of the models' reach unless they are the asker's own (the list
+// tool leaves them out too).
+function resolveConversation(ref, exclude, mine) {
   const s = String(ref || '').trim(); if (!s) return { error: '대화 이름이나 id가 필요합니다' };
-  const all = conversationList(true);
+  const all = conversationList(true).filter(c => !c.hidden || (mine && c.root === mine) || (exclude && c.root === exclude));
   if (exclude && refersTo(s, all.find(c => c.root === exclude), exclude)) return { error: OWN_CONV_MSG, own: true };
   const list = all.filter(c => c.root !== exclude);
   const byId = list.find(x => x.root === s) || (s.length >= 6 && list.find(x => x.root.startsWith(s))) || list.find(x => x.members.includes(s));
@@ -3688,7 +3750,7 @@ function nextDue(sch, now) {
 function runSchedule(sch, why) {
   if (sch.kind === 'digest') return runDigest(sch, why);
   if (!sch.text || !sch.cwd || !fs.existsSync(sch.cwd)) { sch.lastRun = new Date().toISOString(); sch.lastResult = { ok: false, error: T('폴더나 지시가 비어 있습니다'), at: sch.lastRun }; saveSessions(); return null; }
-  const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: asAgent(sch.agent), text: sch.text, cwd: sch.cwd, mode: ['safe', 'auto', 'plan', 'readonly'].includes(sch.mode) ? sch.mode : 'safe', model: sch.model || '', effort: sch.effort || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), kind: 'schedule', scheduleId: sch.id, scheduleName: sch.name };
+  const job = { id: `j${++jobSeq}-${Date.now().toString(36)}`, agent: asAgent(sch.agent), text: sch.text, cwd: sch.cwd, mode: asMode(sch.mode), model: sch.model || '', effort: sch.effort || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), kind: 'schedule', scheduleId: sch.id, scheduleName: sch.name };
   if (sch.conv === 'same' && sch.root) { try { attachToConversation(job, sch.root, false); } catch (e) { /* start fresh */ } }
   job.onDone = j => {
     sch.lastRun = j.finishedAt; sch.lastResult = { ok: j.ok, error: j.error || null, sessionId: j.sessionId || null, at: j.finishedAt, why };
@@ -3735,7 +3797,7 @@ function tickSchedules() {
     const due = lastDue(sch, now); if (!due) continue;
     if (sch.lastRun && new Date(sch.lastRun).getTime() >= due) continue;
     const late = now.getTime() - due;
-    const grace = sch.missed === 'skip' ? 3 * 60 * 1000 : 6 * 3600 * 1000;
+    const grace = missedGraceMs(sch);
     if (late > grace) { if (sch.skippedDue !== due) { sch.skippedDue = due; sch.lastResult = { ok: false, error: T('예정 시각을 놓쳐 건너뜀(그때 서버가 꺼져 있었음)'), at: now.toISOString() }; saveSessions(); } continue; }
     try { Promise.resolve(runSchedule(sch, late > 2 * 60 * 1000 ? '놓친 실행 보충' : '예정 시각')).catch(() => {}); } catch (e) { /* ignore */ }
   }
@@ -3746,7 +3808,9 @@ setTimeout(tickSchedules, 15000);
 // ---------- http ----------
 function json(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
 function sameOrigin(req) { const origin = req.headers.origin; if (!origin) return true; const host = req.headers.host || ''; return origin === `http://${host}` || origin === `https://${host}`; }
-function readBody(req, limit) { const max = limit || 1e6; return new Promise((resolve, reject) => { let s = ''; req.on('data', d => { s += d; if (s.length > max) req.destroy(); }); req.on('end', () => { if (restarting && req.refuseLate) return req.refuseLate(); resolve(s); }); req.on('error', reject); }); } // a body that ends after a restart was accepted is answered 503 and its route never goes on: the turn it would start would die at the exit
+// A body over the limit is no longer cut off without an answer: the rest is read and dropped, and the route is told (status 413) so it
+// can say what the limit is.
+function readBody(req, limit) { const max = limit || 1e6; return new Promise((resolve, reject) => { let s = '', over = false; req.on('data', d => { if (over) return; s += d; if (s.length > max) { over = true; s = ''; const e = new Error(T('요청 내용이 너무 큽니다')); e.status = 413; reject(e); } }); req.on('end', () => { if (over) return; if (restarting && req.refuseLate) return req.refuseLate(); resolve(s); }); req.on('error', reject); }); } // a body that ends after a restart was accepted is answered 503 and its route never goes on: the turn it would start would die at the exit
 const UPLOAD_DIR = path.join(path.dirname(LOG), 'uploads');
 const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
 function saveUpload(name, type, base64) {
@@ -3814,6 +3878,9 @@ const server = http.createServer(async (req, res) => {
   try {
   const url = new URL(req.url, 'http://x');
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
+  // The parts of a content security policy that change nothing the pages do (their scripts are inline, so script-src waits): no plugins,
+  // no framing by any site, no <base> that would move relative addresses. A route with a stricter policy of its own (file view) replaces it.
+  res.setHeader('Content-Security-Policy', "object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
   if (!sameOrigin(req)) { res.writeHead(403); return res.end('forbidden'); }
   // Remote Tailscale/LAN worker-agent API authenticated via X-Cluster-Token (or loopback)
   if (req.method === 'POST' && /^\/api\/cluster\/(register|heartbeat|unregister|poll|complete|stream|approval)$/.test(url.pathname)) {
@@ -3855,12 +3922,12 @@ const server = http.createServer(async (req, res) => {
           const inp = b.input && typeof b.input === 'object' ? b.input : {};
           const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
           if (job.mode === 'safe' && EDIT_TOOLS.has(tool)) {
-            broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (편집 자동 허용)', approvalSummary(tool, inp)) });
+            broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (편집 자동 허용)', approvalSummary(tool, inp, 300)) });
             return json(res, 200, { behavior: 'allow', updatedInput: inp });
           }
           if (job.allowTools && job.allowTools.has(tool)) return json(res, 200, { behavior: 'allow', updatedInput: inp });
-          if (job.mode === 'auto') {
-            broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (자동 허용)', approvalSummary(tool, inp)) });
+          if (job.mode === 'bypass') {
+            broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (자동 허용)', approvalSummary(tool, inp, 300)) });
             return json(res, 200, { behavior: 'allow', updatedInput: inp });
           }
           const ans = await agyAsk(job, tool, inp);
@@ -3969,7 +4036,8 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, {
           ...cluster.snapshot(),
           capabilities: require('../studio/ops/studio-bins').capabilities(),
-          clusterTokenConfigured: !!cluster.token
+          clusterTokenConfigured: !!cluster.tokenConfigured,
+          ...(isLoopback(req) ? { clusterTokenHint: cluster.token } : {}) // the join command with the real token, only in a window opened on this PC
         });
       }
       if (req.method === 'POST' && req.headers['x-agent-chat'] !== '1') return json(res, 403, { error: T('요청 헤더가 필요합니다') });
@@ -4337,7 +4405,7 @@ const server = http.createServer(async (req, res) => {
     let match = null;
     if (before) match = list.find(s => s.kind === 'turn' && String(s.ts) <= before && ((s.sessionId && members.has(s.sessionId)) || (root && s.root === root)) && (new Date(before) - new Date(s.ts)) < 3 * 3600 * 1000) || null;
     const isGit = cwd && fs.existsSync(cwd) ? (await git(['rev-parse', '--is-inside-work-tree'], { cwd })).code === 0 : false;
-    return json(res, 200, { snapshots: list.slice(0, 100), match, git: isGit, settings: sessions.settings });
+    return json(res, 200, { snapshots: list.slice(0, 100), match, git: isGit, settings: sessions.settings, snapshotsOn: snapshotsOn() }); // the box shows what really happens before a turn
   }
   if (req.method === 'GET' && url.pathname === '/api/instructions') {
     const cwd = String(url.searchParams.get('cwd') || '');
@@ -4354,6 +4422,7 @@ const server = http.createServer(async (req, res) => {
       lan: LAN, proxy: TRUST_PROXY, tunnel: TUNNEL_PORT, local: isLoopback(req), token: !HASH_AUTH && isLoopback(req) && (LAN || TRUST_PROXY || TUNNEL_PORT) ? TOKEN : undefined, logins: Object.keys(logins).length,
       authMode: HASH_AUTH ? 'hash' : 'token', hasRecovery: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).hasRecovery : false, authUpdatedAt: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).updatedAt : null,
       addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], tokenFile: HASH_AUTH ? '' : TOKEN_FILE, settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: REVIEW_DEFAULT,
+      turnTimeoutMin: Math.round(turnTimeoutMs() / 60000), // in effect now (⚙, or the environment's starting value)
       terminal: terminals.info(req), // the side pane's terminals: on, how, whether this window may type
       browser: browserPane.meta(req) });
   }
@@ -4567,8 +4636,15 @@ const server = http.createServer(async (req, res) => {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { behavior: 'deny', message: 'bad json' }); }
     const job = jobs.get(String(b.jobId || ''));
     const tool = String(b.tool_name || '도구');
+    // only a running turn's own helper, with that turn's key, may ask: anything else is refused and never becomes a card
+    if (!job || job.status !== 'running' || !keyOk(req, job)) return json(res, 200, { behavior: 'deny', message: '실행 중인 턴의 요청이 아니어서 거부했습니다' });
     const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-    if (job && job.mode === 'safe' && EDIT_TOOLS.has(tool)) { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (편집 자동 허용)', approvalSummary(tool, b.input)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
+    // read-only and plan turns: a change, a command or leaving plan mode is refused at once, not asked
+    if ((job.mode === 'readonly' || job.mode === 'plan') && (EDIT_TOOLS.has(tool) || tool === 'Bash' || tool === 'PowerShell' || tool === 'ExitPlanMode')) {
+      broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (읽기 전용이라 거부)', approvalSummary(tool, b.input, 300)) });
+      return json(res, 200, { behavior: 'deny', message: tool === 'ExitPlanMode' ? '이 턴은 계획만 세우는 턴이다. 실행하지 말고 계획을 답으로 보고하라.' : '이 턴은 읽기 전용(읽기만/계획만)이라 파일을 바꾸거나 명령을 실행할 수 없다. 할 수 없는 부분은 그대로 보고하라.' });
+    }
+    if ((job.mode === 'safe' || job.mode === 'auto') && EDIT_TOOLS.has(tool)) { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (편집 자동 허용)', approvalSummary(tool, b.input, 300)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
     // looking at other conversations changes nothing, so it needs no question; sending, notes and stops are asked like any other tool.
     // The settings, terminal and browser tools ask their own question for each change, command or new site (agent-settings.js,
     // terminals.js, browser-pane.js) and refuse those in read-only and plan turns, so the CLI's card would only ask twice.
@@ -4576,14 +4652,14 @@ const server = http.createServer(async (req, res) => {
     // reading a file the user attached through this page needs no question
     if (tool === 'Read' && b.input && b.input.file_path && validAttachment({ path: b.input.file_path })) return json(res, 200, { behavior: 'allow', updatedInput: b.input });
     if (job && job.allowTools && job.allowTools.has(tool)) return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} });
-    // 자동(묻지 않고 실행): what the CLI still asks about (a write outside the working folder, a tool that is not on its allowed list,
-    // one of its own safety questions) is allowed here without a card; the line in the turn's card says it was let through
-    if (job && job.mode === 'auto') { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (자동 허용)', approvalSummary(tool, b.input)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
+    // 권한 무시: whatever the CLI still asks about is allowed here without a card; the line in the turn's card says it was let through.
+    // 자동 asks what Claude Code's auto mode leaves to the user.
+    if (job.mode === 'bypass') { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (자동 허용)', approvalSummary(tool, b.input, 300)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
     /* a "read" debate runs unattended between turns and can change nothing here: looking things up on the web needs no question */
-    if (job && job.debateTools === 'read' && (tool === 'WebSearch' || tool === 'WebFetch')) { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (토론: 조회 자동 허용)', approvalSummary(tool, b.input)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
+    if (job.debateTools === 'read' && (tool === 'WebSearch' || tool === 'WebFetch')) { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (토론: 조회 자동 허용)', approvalSummary(tool, b.input, 300)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
     const id = `a${++approvalSeq}-${Date.now().toString(36)}`;
     const result = await new Promise(resolve => {
-      const a = { id, jobId: job ? job.id : String(b.jobId || ''), agent: job ? job.agent : 'claude', tool, input: b.input || {}, summary: approvalSummary(tool, b.input), created: new Date().toISOString(), resolve };
+      const a = { id, jobId: job.id, agent: job.agent, tool, input: b.input || {}, summary: approvalSummary(tool, b.input), created: new Date().toISOString(), resolve };
       a.timer = setTimeout(() => approvalDecide(id, false, false, '대기 시간(10분)이 지나 거부되었습니다'), APPROVAL_TIMEOUT_MS);
       approvals.set(id, a);
       broadcast('approval.ask', { id, jobId: a.jobId, agent: a.agent, tool, summary: a.summary, input: a.input, created: a.created });
@@ -4598,7 +4674,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, ok ? 200 : 404, { ok });
   }
   if (req.method === 'POST' && url.pathname === '/api/upload') {
-    let b; try { b = JSON.parse(await readBody(req, 40e6) || '{}'); } catch (e) { return json(res, 400, { error: T('업로드 내용을 읽지 못했습니다(25MB 이하만 가능)') }); }
+    let b; try { b = JSON.parse(await readBody(req, 40e6) || '{}'); } catch (e) { return json(res, e.status === 413 ? 413 : 400, { error: e.status === 413 ? T('파일이 너무 큽니다. 25MB 이하만 올릴 수 있습니다.') : T('업로드 내용을 읽지 못했습니다(25MB 이하만 가능)') }); }
     if (!b.data) return json(res, 400, { error: T('파일 내용이 없습니다') });
     try { return json(res, 200, saveUpload(b.name, b.type, b.data)); } catch (e) { return json(res, 500, { error: T('저장 실패: {0}', e.message) }); }
   }
@@ -4612,7 +4688,7 @@ const server = http.createServer(async (req, res) => {
     if (versions && process.env.WORK_VERSION_AREA && norm(cwd) === norm(process.env.WORK_VERSION_AREA)) {
       cwd = defaultCwd();
     }
-    const mode = ['safe', 'auto', 'plan', 'readonly'].includes(b.mode) ? b.mode : 'safe';
+    const mode = asMode(b.mode);
     if (!text) return json(res, 400, { error: T('내용이 비어 있습니다') });
     if (shouldVersion(cwd)) {
       try { versions.manifest(cwd); } catch(e) { return json(res,400,{error:e.message}); }
@@ -4677,6 +4753,11 @@ const server = http.createServer(async (req, res) => {
     if (job.status === 'queued') { queues[job.agent] = queues[job.agent].filter(j => j !== job); finishJob(job, { ok: false, error: T('대기 중 취소') }); }
     return json(res, 200, { ok: true });
   }
+  if (req.method === 'GET' && url.pathname === '/api/job') { // one job's state for the page and the tests (the models' own job tool answers only for their conversation)
+    const j = jobs.get(String(url.searchParams.get('id') || ''));
+    if (!j) return json(res, 404, { error: 'no such job' });
+    return json(res, 200, { id: j.id, agent: j.agent, status: j.status, ok: j.ok, mode: j.mode, root: jobRoot(j) || null, error: j.error || null, text: j.status === 'done' ? String(j.text_out || '').slice(0, 12000) : String(j.text_out || '').slice(-2000) });
+  }
   if (url.pathname === '/api/export') {
     refresh();
     const root = rootOf(url.searchParams.get('session') || '');
@@ -4713,11 +4794,11 @@ const server = http.createServer(async (req, res) => {
       const prev = list.find(x => x.id === id) || {};
       const time = /^\d{2}:\d{2}$/.test(String(s.time || '')) ? s.time : '09:00';
       const days = Array.isArray(s.days) ? [...new Set(s.days.map(Number).filter(n => n >= 0 && n <= 6))] : [];
-      const rec = { ...prev, id, kind, name: String(s.name || (kind === 'digest' ? '일일 다이제스트' : '예약')).slice(0, 60), time, days, enabled: s.enabled !== false, missed: s.missed === 'skip' ? 'skip' : 'run' };
+      const rec = { ...prev, id, kind, name: String(s.name || (kind === 'digest' ? '일일 다이제스트' : '예약')).slice(0, 60), time, days, enabled: s.enabled !== false, missed: MISSED_CHOICES.includes(s.missed) ? s.missed : '' }; // '' follows ⚙ 「놓친 예약 실행」
       if (kind === 'prompt') {
         const cwd = String(s.cwd || '').trim(); if (!cwd || !fs.existsSync(cwd)) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
         const text = String(s.text || '').trim().slice(0, 4000); if (!text) return json(res, 400, { error: T('실행할 지시가 비어 있습니다') });
-        Object.assign(rec, { agent: asAgent(s.agent), model: /^[a-z0-9.\-]{0,40}$/i.test(String(s.model || '')) ? String(s.model || '') : '', effort: EFFORT_RE.test(String(s.effort || '')) ? String(s.effort || '') : '', mode: ['safe', 'auto', 'plan', 'readonly'].includes(s.mode) ? s.mode : 'safe', conv: s.conv === 'same' ? 'same' : 'new', cwd, text });
+        Object.assign(rec, { agent: asAgent(s.agent), model: /^[a-z0-9.\-]{0,40}$/i.test(String(s.model || '')) ? String(s.model || '') : '', effort: EFFORT_RE.test(String(s.effort || '')) ? String(s.effort || '') : '', mode: asMode(s.mode), conv: s.conv === 'same' ? 'same' : 'new', cwd, text });
         if (rec.conv !== 'same') delete rec.root;
       }
       const i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = rec; else list.push(rec);
@@ -4750,7 +4831,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && url.pathname.startsWith('/api/agent/')) {
     // called by agentchat-mcp.js on behalf of the model running job b.jobId
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const me = jobs.get(String(b.jobId || '')) || null; const myRoot = me ? jobRoot(me) : '';
+    // Only a turn's own helpers may call these, with that turn's key. Antigravity's hook may also ask hook_inbox by conversation id.
+    const claimed = jobs.get(String(b.jobId || '')) || null;
+    const me = claimed && keyOk(req, claimed) ? claimed : null; const myRoot = me ? jobRoot(me) : '';
+    if (!me && url.pathname !== '/api/agent/hook_inbox') return json(res, 403, { error: '실행 중인 턴의 열쇠가 없는 요청이다. 창 도구는 그 턴 안에서만 쓸 수 있다.' });
     // Allow full agentchat collaboration (delegate, read_conversation, leave_note, etc.) inside Studio branches too!
     refresh();
     const myConv = myRoot ? findConversation(myRoot) : null;
@@ -4798,11 +4882,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (op === 'hook_inbox') {
       const cid = String(b.conversationId || '');
-      const j = me || (cid ? [...jobs.values()].find(x => x.status === 'running' && x.agent === 'antigravity' && x.sessionId === cid) : null);
+      const j = me || (cid ? [...jobs.values()].find(x => x.status === 'running' && x.agent === 'antigravity' && x.sessionId === cid && keyOk(req, x)) : null);
       if (!j || j.agent !== 'antigravity' || j.status !== 'running') return json(res, 200, { text: '' });
       return json(res, 200, { text: messenger.hookPickup(j) });
     }
-    if (op === 'status' || op === 'read') { const r = resolveConversation(b.conversation, null); if (r.error) return json(res, 200, { error: r.error }); return json(res, 200, { ...convSummary(r.conv), me: r.conv.root === myRoot, turns: turnsOf(r.conv, op === 'read' ? (b.turns || 6) : 2, op === 'read' && b.before ? String(b.before) : null) }); }
+    if (op === 'status' || op === 'read') { const r = resolveConversation(b.conversation, null, myRoot); if (r.error) return json(res, 200, { error: r.error }); return json(res, 200, { ...convSummary(r.conv), me: r.conv.root === myRoot, turns: turnsOf(r.conv, op === 'read' ? (b.turns || 6) : 2, op === 'read' && b.before ? String(b.before) : null) }); }
     if (op === 'note') {
       // In a conversation several models share (one message sent to all of them) a note in one's own conversation is how they
       // tell each other things: the others see it through read_conversation and in their next turn.
@@ -4819,11 +4903,12 @@ const server = http.createServer(async (req, res) => {
     }
     const readOnlyTurn = me && (me.mode === 'readonly' || me.mode === 'plan');
     // terminal (terminals.js): a command in a terminal tab of the side pane; only the turn's own MCP helper on this PC may call it
-    if (op === 'terminal') { if (!isLoopback(req)) return json(res, 403, { error: '이 PC의 모델 도구 전용입니다' }); try { return json(res, 200, await terminals.tool(me, b)); } catch (e) { return json(res, 200, { error: e.message }); } }
-    // settings (agent-settings.js): the window's settings by key. Reading is free. A change asks the user (approval card) unless the
-    // turn runs with 자동 permission and the key is not one that changes later prompts or permissions; those ask even then.
+    if (op === 'terminal') { if (!isLoopback(req)) return json(res, 403, { error: '이 PC의 모델 도구 전용입니다' }); if (!termToolOn(me)) return json(res, 200, { error: '이 턴에는 terminal 도구가 없다.' }); try { return json(res, 200, await terminals.tool(me, b)); } catch (e) { return json(res, 200, { error: e.message }); } }
+    // settings (agent-settings.js): the window's settings by key, only in turns the user sent. Reading is free. A change asks the user
+    // (approval card) unless the turn runs with 권한 무시, or with 자동 and the key is not one that changes later prompts or permissions.
     if (op === 'settings') {
       if (!me || me.status !== 'running') return json(res, 200, { error: '실행 중인 턴에서만 쓸 수 있습니다' });
+      if (!settingsToolOn(me)) return json(res, 200, { error: '이 턴에는 settings 도구가 없다(사용자가 직접 보낸 턴에서만 쓴다).' });
       const sub = String(b.op || 'list'), ctx = { conversation: b.conversation ? String(b.conversation) : '', myRoot, myCwd: me.cwd || '' };
       try {
         if (sub === 'list') return json(res, 200, agentSettings.list({ ...ctx, query: b.query || '' }));
@@ -4834,7 +4919,7 @@ const server = http.createServer(async (req, res) => {
         if (p.error) return json(res, 200, { error: p.error });
         if (p.same) return json(res, 200, { ok: true, unchanged: true, key: p.key, label: p.label, value: p.shown.after });
         let by = 'auto';
-        if ((me.mode !== 'auto' || p.ask) && !(me.allowTools && me.allowTools.has('설정 변경'))) {
+        if (!(me.mode === 'bypass' || (me.mode === 'auto' && !p.ask)) && !(me.allowTools && me.allowTools.has('설정 변경'))) {
           const wait = Number(b.max_wait) > 0 ? Math.max(20, Number(b.max_wait) - 10) * 1000 : undefined; // a host that cuts tool calls short (Antigravity) gets its answer in time
           const ans = await approvalAsk(me, { tool: '설정 변경', summary: p.summary, input: { key: p.key, value: p.after, ...(p.conversation ? { conversation: p.conversation.name || p.conversation.id } : {}) }, timeoutMs: wait });
           if (!ans || ans.behavior !== 'allow') return json(res, 200, { ok: false, key: p.key, error: '사용자가 설정 변경을 허용하지 않았다' + (ans && ans.message ? ` (${ans.message})` : '') + '. 바꾸지 않았다고 그대로 보고하라.' });
@@ -4861,6 +4946,8 @@ const server = http.createServer(async (req, res) => {
     if (op === 'send') {
       const msg = String(b.message || '').trim(); if (!msg) return json(res, 200, { error: 'message가 비어 있다' });
       const asUser = b.as_user_instruction === true; // the sender is only carrying the user's own instruction to that conversation
+      // only a turn the user sent can carry the user's words: a delegated, relayed, team, debate, review or scheduled turn has none to carry
+      if (asUser && !settingsToolOn(me)) return json(res, 200, { error: '사용자 지시를 옮기는 것은 사용자가 직접 보낸 턴에서만 할 수 있다. 네 메시지로 보내려면 as_user_instruction 없이 보내라.' });
       const own = !!(me && myRoot && refersTo(b.conversation, myConv, myRoot)); // another model of this same conversation
       let c = null;
       if (own) c = myConv || { root: myRoot, name: NAME[me.agent] + ' 대화', cwd: me.cwd, project: path.basename(me.cwd), agents: [me.agent], members: [myRoot] }; // a conversation's first turn is not in the list yet
@@ -4893,7 +4980,7 @@ const server = http.createServer(async (req, res) => {
         for (const p of files.concat(answer.match(/[A-Za-z]:[\\/][^\s"'<>|*?]+?\.(?:png|jpe?g|gif|webp)/gi) || [])) { const n = String(p).replace(/\\/g, '/'); if (/\.(png|jpe?g|gif|webp)$/i.test(n) && !seenImg.has(n.toLowerCase()) && fs.existsSync(n)) { seenImg.add(n.toLowerCase()); images.push(n); } }
         return { ok: !!j.ok, agent: j.agent, childJobId: j.id, answer: answer.slice(0, 20000), error: j.error || null, files, images, sessionId: j.sessionId || null, ms: j.startedAt && j.finishedAt ? new Date(j.finishedAt) - new Date(j.startedAt) : null, note: images.length ? '이미지는 네 도구로 직접 열어 확인한 뒤 사용자에게 보고하라.' : undefined };
       };
-      if (op === 'delegate_status') { const j = jobs.get(String(b.id || b.child_job_id || '')); if (!j) return json(res, 200, { error: 'no such job' }); if (j.status !== 'done') return json(res, 200, { running: true, status: j.status, agent: j.agent, partial: String(j.text_out || '').slice(-2000) }); return json(res, 200, delegateResult(j)); }
+      if (op === 'delegate_status') { const j = jobs.get(String(b.id || b.child_job_id || '')); if (!ownJob(me, myRoot, j)) return json(res, 200, { error: 'no such job' }); if (j.status !== 'done') return json(res, 200, { running: true, status: j.status, agent: j.agent, partial: String(j.text_out || '').slice(-2000) }); return json(res, 200, delegateResult(j)); }
       if (!me) return json(res, 200, { error: '어느 턴에서 부른 것인지 알 수 없어 위임할 수 없다' });
       const target = AGENTS.includes(b.agent) ? b.agent : '';
       if (!target) return json(res, 200, { error: `대상 모델(agent)을 ${AGENTS.join('/')} 중에서 지정하라` });
@@ -4905,7 +4992,7 @@ const server = http.createServer(async (req, res) => {
       const instruction = String(b.instruction || '').trim(); if (!instruction) return json(res, 200, { error: 'instruction이 비어 있다' });
       { const over = overTurnLimit(me); if (over) return json(res, 200, { error: over }); }
       const skill = String(b.skill || '').trim().slice(0, 80);
-      const rank = { readonly: 0, plan: 0, safe: 1, auto: 2 };
+      const rank = { readonly: 0, plan: 0, safe: 1, auto: 2, bypass: 3 };
       const want = ['readonly', 'safe', 'auto'].includes(b.permission) ? b.permission : 'readonly';
       const mode = rank[want] > (rank[me.mode] || 0) ? (me.mode === 'plan' ? 'readonly' : me.mode) : want; // never more than the caller's own permission
       const files = (Array.isArray(b.files) ? b.files : []).map(f => String(f || '').trim()).filter(f => { try { return f && path.isAbsolute(f) && fs.statSync(f).isFile(); } catch (e) { return false; } }).slice(0, 10);
@@ -4943,8 +5030,11 @@ const server = http.createServer(async (req, res) => {
       if (!result) { waiting = false; return json(res, 200, { ok: false, running: true, childJobId: job.id, agent: target, note: `${limit / 1000}초 안에 끝나지 않았다. 계속 진행 중이며, 결과는 끝나는 대로 이 턴에 [위임 결과]로 들어온다. delegate_status(child_job_id)로도 볼 수 있다.` }); }
       return json(res, 200, delegateResult(result));
     }
-    if (op === 'job') { const j = jobs.get(String(b.id || '')); if (!j) return json(res, 200, { error: 'no such job' }); return json(res, 200, { status: j.status, ok: j.ok, text: j.status === 'done' ? String(j.text_out || '').slice(0, 12000) : String(j.text_out || '').slice(-2000), error: j.error || null }); }
+    if (op === 'job') { const j = jobs.get(String(b.id || '')); if (!ownJob(me, myRoot, j)) return json(res, 200, { error: 'no such job' }); return json(res, 200, { status: j.status, ok: j.ok, text: j.status === 'done' ? String(j.text_out || '').slice(0, 12000) : String(j.text_out || '').slice(-2000), error: j.error || null }); }
     if (op === 'stop') {
+      // stopping another conversation: only from a running turn the user sent (the tool is for the user's explicit request)
+      if (me.status !== 'running') return json(res, 200, { error: '실행 중인 턴에서만 쓸 수 있다' });
+      if (!settingsToolOn(me)) return json(res, 200, { error: '다른 대화를 멈추는 것은 사용자가 직접 보낸 턴에서만 할 수 있다. 사용자에게 알려라.' });
       const r = resolveConversation(b.conversation, myRoot); if (r.error) return json(res, 200, { error: r.error });
       let n = 0; for (const j of jobs.values()) if ((j.status === 'running' || j.status === 'queued') && jobRoot(j) === r.conv.root) { j.stopped = true; try { if (j.child) j.child.kill(); } catch (e) { /* ignore */ } if (j.status === 'queued') { queues[j.agent] = queues[j.agent].filter(x => x !== j); finishJob(j, { ok: false, error: T('다른 대화의 요청으로 중단') }); } n++; }
       if (n) noteEntry(r.conv, myLabel, `진행 중이던 작업 ${n}개를 중단했다. ${String(b.reason || '').slice(0, 300)}`.trim());
@@ -4975,7 +5065,7 @@ const server = http.createServer(async (req, res) => {
     const t = sessions.teams[String(b.teamId || '')]; if (!t) return json(res, 404, { error: T('팀이 없습니다') });
     const task = String(b.task || '').trim(); if (!task) return json(res, 400, { error: T('작업 내용이 비어 있습니다') });
     refresh();
-    const run = { id: `t${++teamSeq}-${Date.now().toString(36)}`, name: t.name, flow: t.flow, merge: t.merge, mergeRoot: t.mergeRoot, members: t.members, task, mode: ['safe', 'auto', 'plan', 'readonly'].includes(b.mode) ? b.mode : 'safe' };
+    const run = { id: `t${++teamSeq}-${Date.now().toString(36)}`, name: t.name, flow: t.flow, merge: t.merge, mergeRoot: t.mergeRoot, members: t.members, task, mode: asMode(b.mode) };
     startTeamRun(run);
     return json(res, 200, { teamRun: run.id, total: teamTotal(run) });
   }
@@ -4999,7 +5089,7 @@ const server = http.createServer(async (req, res) => {
     const fromName = fromConv ? (fromConv.name || '') : '';
     const head = quote ? `--- ${fromName ? `'${fromName}' 대화` : '다른 대화'}에서 전달된 내용 ---\n${quote}\n--- 끝 ---\n${CONTEXT_END}\n` : '';
     const prompt = `${head}[다른 대화에서 전달됨${fromName ? ': ' + fromName : ''}] ${text || '위 내용을 참고해서 이 대화의 맥락에 맞게 이어서 진행하라.'}`;
-    const mode = ['safe', 'auto', 'plan', 'readonly'].includes(b.mode) ? b.mode : 'safe';
+    const mode = asMode(b.mode);
     const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
     const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
     const lc = lastChoiceFor(toRoot, agent);
@@ -5019,7 +5109,7 @@ const server = http.createServer(async (req, res) => {
     const text = String(b.text || '').trim() || '이 대화를 여기서 포크했다. 지금까지의 상태를 한 줄로 확인하고, 이어서 진행할 준비가 됐다고 답해.';
     const agent = AGENTS.includes(b.agent) ? b.agent : asAgent((conv.agents || [])[0]);
     const cwd = String(b.cwd || conv.cwd || defaultCwd()); if (!fs.existsSync(cwd)) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
-    const mode = ['safe', 'auto', 'plan', 'readonly'].includes(b.mode) ? b.mode : 'safe';
+    const mode = asMode(b.mode);
     const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
     const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
     const cutTs = b.uptoTs ? String(b.uptoTs) : null;
@@ -5139,7 +5229,7 @@ const server = http.createServer(async (req, res) => {
     const topic = String(b.topic || '').trim(); if (!topic) return json(res, 400, { error: T('주제가 비어 있습니다') });
     const rounds = Math.min(Math.max(parseInt(b.rounds, 10) || 1, 1), 5);
     const cwd = String(b.cwd || defaultCwd()); if (!fs.existsSync(cwd)) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
-    const d = { id: `d${++debateSeq}-${Date.now().toString(36)}`, topic, rounds, first: asAgent(b.first), second: asAgent(b.second, other(asAgent(b.first))), style: b.style === 'coop' ? 'coop' : 'debate', cwd, tools: b.tools === 'work' ? 'work' : b.tools === 'read' ? 'read' : 'none', mode: b.tools === 'work' ? (b.mode === 'auto' ? 'auto' : 'safe') : 'readonly',
+    const d = { id: `d${++debateSeq}-${Date.now().toString(36)}`, topic, rounds, first: asAgent(b.first), second: asAgent(b.second, other(asAgent(b.first))), style: b.style === 'coop' ? 'coop' : 'debate', cwd, tools: b.tools === 'work' ? 'work' : b.tools === 'read' ? 'read' : 'none', mode: b.tools === 'work' ? (b.mode === 'auto' || b.mode === 'bypass' ? b.mode : 'safe') : 'readonly',
       models: Object.fromEntries(AGENTS.map(a => [a, /^[a-z0-9.\-]{0,40}$/i.test(String(b[a + 'Model'] || '')) ? String(b[a + 'Model'] || '') : ''])),   // claudeModel, codexModel, antigravityModel
       efforts: Object.fromEntries(AGENTS.map(a => [a, EFFORT_RE.test(String(b[a + 'Effort'] || '')) ? String(b[a + 'Effort'] || '') : ''])) };
     /* with a conversation selected (and "이어서" on) the debate goes on inside it, like any other send; otherwise it starts its own conversation */

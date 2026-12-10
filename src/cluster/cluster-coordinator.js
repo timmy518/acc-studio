@@ -58,6 +58,7 @@ function sanitizeModelCatalog(models) {
 class ClusterCoordinator {
   constructor(opts = {}) {
     this.token = opts.token || process.env.CLUSTER_TOKEN || crypto.randomBytes(24).toString('hex');
+    this.tokenConfigured = !!(opts.token || process.env.CLUSTER_TOKEN); // false: a random token of this start only
     this.role = opts.role || process.env.CLUSTER_ROLE || 'coordinator';
     this.workers = new Map();       // workerId -> worker state
     this.tasks = new Map();         // taskId -> task state
@@ -144,6 +145,9 @@ class ClusterCoordinator {
             t.status = 'queued';
             t.assignedTo = null;
             t.requeuedFrom = w.workerId;
+          } else if (t.assignedTo === w.workerId && t.status === 'running') {
+            // cut off in the middle (no heartbeat for 45 s): it is never run a second time, it fails, and whoever waits hears about it
+            this.failTask(t, '워커 연결이 끊겨 실행 중이던 작업이 끝나지 못했습니다(' + (w.hostname || w.workerId) + ')');
           }
         }
       }
@@ -277,10 +281,23 @@ class ClusterCoordinator {
     });
   }
 
+  failTask(t, why) {
+    if (t.status === 'done' || t.status === 'failed') return t;
+    t.status = 'failed'; t.finishedAt = new Date().toISOString(); t.error = why;
+    const waiters = this.waiters.get(t.taskId) || [];
+    this.waiters.delete(t.taskId);
+    for (const wt of waiters) { clearTimeout(wt.timer); wt.resolve(t); }
+    this.onChange('task.done', t);
+    return t;
+  }
+
   completeTask(taskId, workerId, { ok, result = null, error = null }) {
     const t = this.tasks.get(taskId);
     if (!t) throw Error('작업을 찾을 수 없습니다: ' + taskId);
-    if (t.assignedTo && t.assignedTo !== workerId) throw Error('할당된 워커와 일치하지 않습니다.');
+    // only the worker the task is assigned to may finish it, once: an unassigned task, another worker's or an already finished one is refused
+    if (!t.assignedTo) throw Error('배정되지 않은 작업은 완료할 수 없습니다.');
+    if (t.assignedTo !== workerId) throw Error('할당된 워커와 일치하지 않습니다.');
+    if (t.status === 'done' || t.status === 'failed') throw Error('이미 끝난 작업입니다.');
     t.status = ok ? 'done' : 'failed';
     t.finishedAt = new Date().toISOString();
     t.result = result;

@@ -43,6 +43,10 @@ deploy/backups/
 
 # Personal operational diary & environment-specific launchers (contain DDNS/LAN IP/local paths)
 README.local.md
+# the forbidden words of scripts/privacy-check.js: never in the repository
+scripts/privacy-deny.local.txt
+# written into the working folder by the fake CLI of the tests (tests/shared-conversation/fake-cli.js)
+/adapter.txt
 acc-studio-open-proxy.cmd
 통합대화창 열기(외부망).cmd
 *.local.*

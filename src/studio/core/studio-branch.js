@@ -6,7 +6,7 @@
 // Merging applies the branch's changes to the folder with a three-way merge against the folder as it is now. live-view.js
 // decides by the turn's permission whether the user is asked, runs the checks, and this module writes the files. The studio's
 // main follows the folder, so it records every fork and merge.
-const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), { spawnSync } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), crypto = require('node:crypto'), { spawnSync } = require('node:child_process');
 const T = require('./studio-tree'), objects = require('./studio-objects');
 const AGENTS = ['claude', 'codex', 'antigravity'];
 const own = T.own;
@@ -130,6 +130,15 @@ function prepareMerge(v, { p, folder, t, choices }) {
 function applyMerge(v, { p, folder, prep, evidence, approvedBy, by }) {
   const s = v.studio, t = prep.t;
   if (!sameFiles(v.snapshot(folder, true).files, prep.folderFiles)) throw Error('검사하는 동안 프로젝트 폴더가 바뀌었다. merge를 다시 불러라.');
+  // Every file about to change is copied aside first. If writing stops half-way (a locked file, a full disk), the files already written
+  // are put back, so the folder is never left half merged.
+  const keep = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-merge-')), kept = new Map();
+  try {
+    for (const name of prep.changed) {
+      const dest = path.join(folder, ...T.rel(name).split('/'));
+      if (fs.existsSync(dest)) { const copy = path.join(keep, String(kept.size)); fs.copyFileSync(dest, copy); kept.set(name, copy); } else kept.set(name, null);
+    }
+  } catch (e) { fs.rmSync(keep, { recursive: true, force: true }); throw Error(`합치기 전에 바뀔 파일을 보관하지 못해 합치지 않았다: ${e.message}`); }
   const written = [], removed = [];
   try {
     for (const name of prep.changed) {
@@ -144,7 +153,17 @@ function applyMerge(v, { p, folder, prep, evidence, approvedBy, by }) {
         removed.push(name);
       }
     }
-  } catch (e) { throw Error(`프로젝트 폴더에 쓰다가 멈췄다(${written.length + removed.length}/${prep.changed.length}개 반영, 반영한 것: ${[...written, ...removed].slice(0, 20).join(', ') || '없음'}): ${e.message}`); }
+  } catch (e) {
+    const stuck = [];
+    for (const name of [...written, ...removed].reverse()) {
+      const dest = path.join(folder, ...T.rel(name).split('/')), copy = kept.get(name);
+      try { if (copy) { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.copyFileSync(copy, dest); } else fs.rmSync(dest, { force: true }); } catch (x) { stuck.push(name); }
+    }
+    fs.rmSync(keep, { recursive: true, force: true });
+    if (stuck.length) throw Error(`프로젝트 폴더에 쓰다가 멈췄고, 되돌리다가도 ${stuck.length}개를 되돌리지 못했다(${stuck.slice(0, 20).join(', ')}). 이 파일들을 확인하라: ${e.message}`);
+    throw Error(`프로젝트 폴더에 쓰다가 멈춰서, 쓴 파일 ${written.length + removed.length}개를 원래대로 되돌렸다(폴더는 합치기 전 그대로다): ${e.message}`);
+  }
+  fs.rmSync(keep, { recursive: true, force: true });
   let before, tip;
   v.tx(() => {
     before = syncMain(v, p, prep.folderFiles, by, folder);

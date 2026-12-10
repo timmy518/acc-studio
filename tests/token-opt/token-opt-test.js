@@ -165,7 +165,7 @@ require(process.env.LV_FILE);
   const readCaps = () => fs.existsSync(captureLog) ? fs.readFileSync(captureLog, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
   const waitJob = async (jobId) => {
     for (let i = 0; i < 60; i++) {
-      const r = await req('POST', '/api/agent/job', { id: jobId }, port);
+      const r = await req('GET', '/api/job?id=' + encodeURIComponent(jobId), null, port);
       if (r.json && r.json.status === 'done') return r.json;
       await new Promise(r => setTimeout(r, 100));
     }

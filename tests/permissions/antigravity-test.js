@@ -51,13 +51,21 @@ async function turn(mode, rule) {
     { kind: 'other', name: 'mcp_agentchat_settings', rawInput: { op: 'set', key: 'lang', value: 'en' } },
   ] }));
 
-  console.log('\n# 1. 자동 (묻지 않고 실행): every request is allowed, nothing is asked');
-  const auto = await turn('auto');
+  console.log('\n# 1. 권한 무시: every request is allowed, nothing is asked');
+  const by = await turn('bypass');
+  if (by) {
+    ok(by.done && by.done.ok === true, 'the turn finishes');
+    ok(/execute:allow delete:allow move:allow other:allow/.test(by.text), 'a command, a delete, a move and another tool were all allowed: ' + by.text.slice(0, 90));
+    ok(by.cards.length === 0, 'no card was shown (' + by.cards.length + ')');
+    ok(by.tools.filter(t => /자동 허용/.test(t.detail || '')).length === 4, 'the turn\'s card says each time that it was let through');
+  }
+
+  console.log('\n# 1b. 자동: Antigravity\'s own auto mode decides; what it still asks about is a card (the server lets nothing through by itself)');
+  const auto = await turn('auto', card => card.tool === 'run_command');
   if (auto) {
-    ok(auto.done && auto.done.ok === true, 'the turn finishes');
-    ok(/execute:allow delete:allow move:allow other:allow/.test(auto.text), 'a command, a delete, a move and another tool were all allowed: ' + auto.text.slice(0, 90));
-    ok(auto.cards.length === 0, 'no card was shown (' + auto.cards.length + ')');
-    ok(auto.tools.filter(t => /자동 허용/.test(t.detail || '')).length === 4, 'the turn\'s card says each time that it was let through');
+    ok(auto.cards.length === 4, 'four cards, none for the window\'s own terminal, browser and settings tools (' + auto.cards.map(c => c.tool).join(', ') + ')');
+    ok(/execute:allow delete:deny move:deny other:deny/.test(auto.text), 'each answer goes back as given: ' + auto.text.slice(0, 90));
+    ok(!auto.tools.some(t => /자동 허용/.test(t.detail || '')), 'nothing was let through without the user');
   }
 
   console.log('\n# 2. 안전: commands, deletes, moves and other tools are asked');

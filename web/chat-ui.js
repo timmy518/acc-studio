@@ -156,7 +156,7 @@ function showChildLog(conversation, session) {
   load();
 }
 
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 // Markdown, enough of it for answers to read well: headings, lists, tables, quotes, code, bold and links. The text is escaped before anything else.
 function mdInline(t){t=esc(t);t=t.replace(/`([^`\n]+)`/g,'<code>$1</code>');t=t.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');t=t.replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');t=t.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g,'<span class="lk" title="$2">$1</span>');return t}
 function md(s){

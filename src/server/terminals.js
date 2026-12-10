@@ -32,6 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
+const { killTree } = require('./kill-tree');
 const { T } = require('./i18n');
 const { cliCommand } = require('./cli-command');
 const { BILLING_ENV } = require('./launch-guard');
@@ -80,7 +81,7 @@ function nodePtyProvider(pty) {
       return {
         onData: fn => p.onData(fn),
         onExit: fn => p.onExit(e => fn({ exitCode: e && e.exitCode != null ? e.exitCode : null })),
-        write: s => p.write(s), resize: (c, r) => { try { p.resize(c, r); } catch (e) { /* ended */ } }, kill: () => { try { p.kill(); } catch (e) { /* ended */ } }
+        write: s => p.write(s), resize: (c, r) => { try { p.resize(c, r); } catch (e) { /* ended */ } }, kill: () => killTree(p.pid, () => { try { p.kill(); } catch (e) { /* ended */ } }) // the shell and what it started
       };
     }
   };
@@ -319,7 +320,8 @@ function createTerminals(o) {
     if (op === 'read') { const t = mine(); if (!t) return { error: '이 대화의 터미널 id가 아니다. list로 확인하라' }; return report(t); }
     if (readOnly) return { error: '이 턴은 읽기 전용(읽기만/계획만) 권한이라 터미널에서 실행·입력할 수 없다. read·list는 된다.' };
     const ask = async (summary, input) => {
-      if (me.mode === 'auto' || (me.allowTools && me.allowTools.has('터미널 실행'))) return null;
+      // a command here runs outside every program's sandbox and reviewer: 안전 and 자동 ask, only 권한 무시 runs it at once
+      if (me.mode === 'bypass' || (me.allowTools && me.allowTools.has('터미널 실행'))) return null;
       const ans = await o.approve(me, { tool: '터미널 실행', summary, input, timeoutMs: Number(b.max_wait) > 0 ? Math.max(20, Number(b.max_wait) - 10) * 1000 : undefined });
       if (!ans || ans.behavior !== 'allow') return { ok: false, error: '사용자가 터미널 실행을 허용하지 않았다' + (ans && ans.message ? ` (${ans.message})` : '') + '. 실행하지 않았다고 그대로 보고하라.' };
       if (me.status !== 'running') return { ok: false, error: '턴이 끝나 실행하지 않았다.' };

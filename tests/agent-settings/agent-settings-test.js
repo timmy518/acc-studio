@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // Token-free test of the models' settings tool (agentchat `settings`, src/server/agent-settings.js) in a running window:
 // live-view.js as a second instance on port 47865 with the fake CLIs of tests/shared-conversation. Fake Claude turns stay running
 // while the test calls /api/agent/settings the way the turn's MCP tool does: list and get; a safe turn's change waits for the
@@ -12,7 +13,7 @@ const FILE = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 's
 const WRAP = path.join(__dirname, '..', 'shared-conversation', 'instance.js');
 const MCP = path.join(__dirname, '..', '..', 'hooks', 'agentchat-mcp.js');
 const PORT = 47865;
-const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-set-'));
+const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-set-')));
 const WORK = path.join(ST, 'work');
 fs.mkdirSync(WORK, { recursive: true });
 const fake = cfg => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify(cfg));
@@ -22,7 +23,7 @@ const check = (name, ok, detail) => { out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}$
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const call = (method, pth, body, timeout = 20000) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); }); });
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); }); });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });
@@ -71,8 +72,8 @@ function mcpTools(env) { // the tool list agentchat-mcp.js offers with the given
     // ---- a conversation to work on: one short turn, then the long turns of the tests ----
     const t0 = await call('POST', '/api/send', { agent: 'claude', cwd: WORK, mode: 'safe', text: '대화 만들기', resume: false });
     const t0id = t0.json && t0.json.jobId;
-    await until(async () => { const j = await call('POST', '/api/agent/job', { id: t0id }); return j.json && j.json.status === 'done'; }, 20000);
-    const conv = await until(async () => { const c = await call('POST', '/api/agent/conversations', { jobId: '' }); return ((c.json && c.json.conversations) || []).find(x => String(x.cwd || '').toLowerCase() === WORK.toLowerCase()); }, 20000);
+    await until(async () => { const j = await call('GET', '/api/job?id=' + encodeURIComponent(t0id)); return j.json && j.json.status === 'done'; }, 20000);
+    const conv = await until(async () => { const c = await call('GET', '/api/sessions'); return ((c.json && c.json.sessions) || []).map(s => ({ ...s, id: s.root })).find(x => String(x.cwd || '').toLowerCase() === WORK.toLowerCase()); }, 20000);
     const root = conv && conv.id;
     check('the first short turn made a conversation', !!root, JSON.stringify(conv).slice(0, 160));
     fake({ args: true, delay: { claude: 60000 } });

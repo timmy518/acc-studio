@@ -171,6 +171,7 @@ function gitMergeText(base,main,task) {
     const r = spawnSync(git, ['merge-file', '-p', '-L', 'main', '-L', 'base', '-L', 'task', fm, fb, ft], {
       encoding: 'utf8', windowsHide: true, timeout: 10000, maxBuffer: 32 * 1024 * 1024
     });
+    if (r.error && r.error.code === 'ENOENT') throw Error('이 PC에 git이 없어 일반 텍스트 파일의 3-way 자동 병합을 할 수 없습니다. Git을 설치하면 됩니다(Claude Code를 쓰는 Windows PC에는 보통 이미 있습니다).');
     if (r.error) throw r.error;
     if (r.status === 0) return { ok: true, data: Buffer.from(r.stdout, 'utf8') };
     if (r.status > 0 && r.status < 128) {

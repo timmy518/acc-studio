@@ -14,30 +14,28 @@
 //
 // Verified against codex-cli 0.167.0 (schema from `codex app-server generate-json-schema` plus live probes).
 const { spawn } = require('child_process');
+const { treeKillOn } = require('./kill-tree');
 const { cliCommand } = require('./cli-command');
 const { T } = require('./i18n');
 const path = require('path');
 
-// How the chat's permission modes map to Codex. Every mode starts in the sandbox `codex exec` was run with; the modes differ in
-// what happens when Codex asks to go beyond it:
-//   safe      workspace-write sandbox; Codex asks before stepping outside it, and MCP servers may ask (app control)
-//   auto      workspace-write sandbox; "runs without asking": whatever Codex asks approval for is given here at once, for
-//             that request only and without keeping anything — a command or a patch that leaves the sandbox, network access,
-//             extra file or network permissions (for the turn), and an approval an MCP server asks for (computer use's
-//             "Allow Codex to use <app>?", a tool call). Each is written on the turn's card. The user asked for that on
-//             2026-11-12, first for the MCP approvals and then for leaving the working folder: nothing is to be asked under
-//             자동. The sandbox is not switched off: what Codex runs without asking still runs inside it, and only what it
-//             asks for by name gets out. A request that does not say what it would run or change is still turned down. What
-//             is still shown is what a yes cannot answer: a question to the user and a link to open. (`granular` approval
-//             policies would say the same to Codex itself, but they need the experimental API.) Under the exec runner
-//             nothing can be asked, so there Codex turns such requests down itself, as before.
+// How the chat's permission modes map to Codex: its own modes, as in the Codex app (the user's decision, 2026-12-10):
+//   safe      workspace-write sandbox; Codex asks before stepping outside it, and MCP servers may ask (app control): each is a card
+//   auto      Codex's automatic review: workspace-write sandbox, and what Codex would ask is judged by its own reviewer
+//             (approvalsReviewer "auto_review") instead of a person. Its verdicts are written on the turn's card. Where the Codex
+//             build does not take the reviewer, the turn goes on as safe. A request that still reaches this client is a card.
+//   bypass    권한 무시: no sandbox and no approvals (danger-full-access, "never"); whatever Codex asks anyway is given here at once,
+//             for that request only and without keeping anything — the old 자동 of 2026-11-12, moved here on 2026-12-10. What is
+//             still shown is what a yes cannot answer: a question to the user and a link to open. A request that does not say what
+//             it would run or change is still turned down.
 //   readonly, plan   read-only sandbox and nothing is ever asked: Codex is told "never", and should a request reach this client
 //             anyway it is turned down here too — no card, and no approval the user kept earlier is applied
-// Approvals always go to the user (approvalsReviewer "user"), whatever reviewer the user's Codex config names.
+// Approvals go to the user (approvalsReviewer "user") in every mode but auto, whatever reviewer the user's Codex config names.
 function policyFor(mode) {
-  if (mode === 'auto') return { approvalPolicy: 'on-request', sandbox: 'workspace-write', want: 'workspaceWrite', askNothing: false, autoApprove: true };
-  if (mode === 'safe') return { approvalPolicy: 'on-request', sandbox: 'workspace-write', want: 'workspaceWrite', askNothing: false, autoApprove: false };
-  return { approvalPolicy: 'never', sandbox: 'read-only', want: 'readOnly', askNothing: true, autoApprove: false };
+  if (mode === 'bypass') return { approvalPolicy: 'never', sandbox: 'danger-full-access', want: 'dangerFullAccess', reviewer: 'user', askNothing: false, autoApprove: true };
+  if (mode === 'auto') return { approvalPolicy: 'on-request', sandbox: 'workspace-write', want: 'workspaceWrite', reviewer: 'auto_review', askNothing: false, autoApprove: false };
+  if (mode === 'safe') return { approvalPolicy: 'on-request', sandbox: 'workspace-write', want: 'workspaceWrite', reviewer: 'user', askNothing: false, autoApprove: false };
+  return { approvalPolicy: 'never', sandbox: 'read-only', want: 'readOnly', reviewer: 'user', askNothing: true, autoApprove: false };
 }
 // The sandbox the server says the thread really runs in must not be wider than the one asked for (a managed or user config could override it).
 const SANDBOX_RANK = { readOnly: 0, workspaceWrite: 1, externalSandbox: 2, dangerFullAccess: 2 };
@@ -62,7 +60,7 @@ function brief(s, max) {
   const head = Math.floor(max * 0.6);
   return `${s.slice(0, head)} … ${T`(가운데 ${s.length - max}자 생략)`} … ${s.slice(-(max - head))}`;
 }
-const AUTO_OK = '자동 권한이라 묻지 않고 허용했습니다';
+const AUTO_OK = '권한 무시라 묻지 않고 허용했습니다';
 // The "no" each kind of server request understands.
 function refusal(method) {
   if (method === 'item/permissions/requestApproval') return { permissions: {}, scope: 'turn' };
@@ -122,7 +120,7 @@ function createCodexAppServer(deps) {
     try {
       const env = { ...process.env, ...(deps.spawnEnv ? deps.spawnEnv(job) : {}) };
       for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
-      child = spawn(...cliCommand(deps.bin, ['app-server', ...(deps.spawnArgs ? deps.spawnArgs(job) : [])]), { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env });
+      child = treeKillOn(spawn(...cliCommand(deps.bin, ['app-server', ...(deps.spawnArgs ? deps.spawnArgs(job) : [])]), { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env })); // a stop ends the commands Codex started too
     } catch (e) { return deps.finish(job, { ok: false, error: T`실행 실패: ${e.message}` }); }
 
     const send = obj => { try { if (child.stdin.writable) child.stdin.write(JSON.stringify(obj) + '\n'); } catch (e) { /* the process is gone */ } };
@@ -165,7 +163,7 @@ function createCodexAppServer(deps) {
       },
     };
     job.child = killer;
-    const limitMs = deps.timeoutMs === undefined ? 30 * 60 * 1000 : Number(deps.timeoutMs);
+    const limitMs = typeof deps.timeoutMs === 'function' ? Number(deps.timeoutMs(job)) || 0 : deps.timeoutMs === undefined ? 30 * 60 * 1000 : Number(deps.timeoutMs);
     const timer = limitMs > 0 ? setTimeout(() => { job.timedOut = true; killer.kill(); }, limitMs) : null;
 
     child.stdin.on('error', () => {});
@@ -275,6 +273,14 @@ function createCodexAppServer(deps) {
         return;
       }
       if (method === 'model/rerouted' && p.toModel) { st.model = p.toModel; deps.onNote(job, T`모델이 ${p.toModel}(으)로 바뀌었습니다`); return; }
+      // 자동: Codex's own reviewer answered a request in place of a person; the card says what it let through or stopped
+      if (method === 'item/autoApprovalReview/completed') {
+        const r = p.review || {}, a = p.action || {};
+        const what = brief(Array.isArray(a.command) ? a.command.join(' ') : a.command || a.path || a.host || a.type || '', 200);
+        const verdict = r.status === 'approved' ? T('허용') : r.status === 'denied' ? T('거부') : r.status === 'timedOut' ? T('시간 초과') : T('중단');
+        deps.onNote(job, T`Codex 자동 검토 ${verdict}${r.riskLevel ? ` (${T('위험도')} ${r.riskLevel})` : ''}: ${what}${r.rationale ? ' — ' + short(r.rationale, 200) : ''}`);
+        return;
+      }
       if (method === 'warning' && p.message && !/SessionEnd hook timeout/i.test(p.message)) { deps.onNote(job, short(p.message, 300)); return; }
       // everything else (thread/status/changed, hook/*, mcpServer/startupStatus/updated, deltas, serverRequest/resolved …) needs no action
     }
@@ -426,15 +432,22 @@ function createCodexAppServer(deps) {
     (async () => {
       await request('initialize', { clientInfo: deps.clientInfo || { name: 'agent_chat', title: 'Agent Chat', version: '1.0.0' }, capabilities: { experimentalApi: false, requestAttestation: false, optOutNotificationMethods: QUIET } });
       send({ method: 'initialized' });
-      const base = { cwd: job.cwd, approvalPolicy: pol.approvalPolicy, approvalsReviewer: 'user', sandbox: pol.sandbox };
+      const base = { cwd: job.cwd, approvalPolicy: pol.approvalPolicy, approvalsReviewer: pol.reviewer, sandbox: pol.sandbox };
       if (job.model) base.model = job.model;
-      const res = (job.resumeId ? await request('thread/resume', { threadId: job.resumeId, excludeTurns: true, ...base }) : await request('thread/start', base)) || {};
+      const open = b => (job.resumeId ? request('thread/resume', { threadId: job.resumeId, excludeTurns: true, ...b }) : request('thread/start', b));
+      let res;
+      try { res = (await open(base)) || {}; }
+      catch (e) { // a Codex build without the automatic reviewer: the turn runs as safe, asking through cards
+        if (base.approvalsReviewer !== 'auto_review' || st.closed) throw e;
+        deps.onNote(job, T('이 Codex는 자동 검토를 받지 않아, 안전처럼 승인 카드로 묻습니다.'));
+        res = (await open({ ...base, approvalsReviewer: 'user' })) || {};
+      }
       const thread = res.thread || {};
       if (!thread.id) throw new Error(T('thread id를 받지 못했습니다'));
       // the reply states what the thread really runs with: never start a turn in a wider sandbox than this mode asked for
       const got = res.sandbox && res.sandbox.type;
       if (got && !(SANDBOX_RANK[got] <= SANDBOX_RANK[pol.want])) return finish(false, T`Codex가 요청한 샌드박스(${pol.sandbox})보다 넓은 권한(${got})으로 스레드를 열어 턴을 시작하지 않았습니다. Codex 설정(config.toml이나 관리 정책)을 확인하세요.`);
-      if (res.approvalsReviewer && res.approvalsReviewer !== 'user' && !pol.askNothing) deps.onNote(job, T`Codex 설정이 승인 검토를 ${res.approvalsReviewer}에 맡기고 있어 승인 카드가 뜨지 않을 수 있습니다`);
+      if (res.approvalsReviewer && res.approvalsReviewer !== 'user' && pol.reviewer === 'user' && !pol.askNothing) deps.onNote(job, T`Codex 설정이 승인 검토를 ${res.approvalsReviewer}에 맡기고 있어 승인 카드가 뜨지 않을 수 있습니다`);
       st.threadId = thread.id; st.model = res.model || thread.model || st.model;
       deps.onSession(job, thread.id, thread,{model:st.model,sandbox:res.sandbox?.type,approvalPolicy:res.approvalPolicy,approvalsReviewer:res.approvalsReviewer});
       const input = [{ type: 'text', text: String(prompt || ''), text_elements: [] }];

@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // Token-free test of the version-based context in a running window (live-view.js as a second instance on port 47857 with the
 // fake CLIs of tests/shared-conversation): each turn becomes a version with its tool calls as entries, the read API answers
 // (table of contents, entries, opening part of an output, the code map), and a session past the threshold is not resumed: the
@@ -10,7 +11,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const FILE = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'src', 'server', 'live-view.js'));
 const WRAP = path.join(__dirname, '..', 'shared-conversation', 'instance.js');
 const PORT = 47857;
-const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-tc-'));
+const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-tc-')));
 const WORK = path.join(ST, 'work');
 fs.mkdirSync(WORK, { recursive: true }); fs.mkdirSync(path.join(ST, 'state'), { recursive: true });
 fs.writeFileSync(path.join(WORK, 'a.js'), "function alpha() {\n  return 1;\n}\n");
@@ -22,7 +23,7 @@ const check = (name, ok, detail) => { out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}$
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const call = (method, pth, body) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout: 15000 }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout: 15000 }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });
@@ -132,7 +133,7 @@ async function send(body) {
   const txt6 = String(p6.text || '');
   check('the joining model gets the older part as a table of contents with the way to open it', !!t6.done && /\[교차 대화 맥락\]/.test(txt6) && /\[앞부분 목차 · \d+개/.test(txt6) && /첫 요청: a\.js의 alpha를 확인해 줘/.test(txt6) && /read_conversation/.test(txt6) && /before/.test(txt6) && /--- 최근 대화 기록 시작 ---/.test(txt6), txt6.slice(0, 900));
   check('and the version record (table of contents) with turn_context switched on for it', /\[버전 목차/.test(txt6) && /turn_context/.test(txt6) && argsOf(t6.id, 'codex').join(' ').includes('AGENT_CHAT_TURN_CONTEXT'), JSON.stringify(argsOf(t6.id, 'codex')).slice(0, 400));
-  const rd = await call('POST', '/api/agent/read', { conversation: s1, turns: 30, before: long[3].ts });
+  const rd = await call('POST', '/api/agent/read', { jobId: t6.id, conversation: s1, turns: 30, before: long[3].ts });
   const rt = (rd.json && rd.json.turns) || [];
   check('read_conversation with before reads only what came earlier', rt.length > 0 && rt.every(x => String(x.ts) < long[3].ts) && rt.some(x => /긴 기록 2/.test(x.text)), JSON.stringify(rt.map(x => x.ts)).slice(0, 300));
 

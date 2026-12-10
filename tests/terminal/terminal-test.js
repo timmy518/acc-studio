@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // Token-free test of the side pane's terminals (src/server/terminals.js) on a running server: live-view.js on port 47923 with the fake
 // CLIs of tests/shared-conversation and the fake pseudo-terminal of tests/terminal/fake-pty.js (AGENT_CHAT_TERMINAL_PROVIDER), a small
 // output buffer (AGENT_CHAT_TERM_BUFFER=2000) and at most 3 terminals at once (AGENT_CHAT_TERM_MAX=3). It checks:
@@ -28,7 +29,7 @@ const check = (name, ok, detail) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${nam
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const call = (method, pth, { body, headers = {}, timeout = 20000 } = {}) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const h = { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...headers, ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) };
+  const h = { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...headers, ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) };
   for (const k of Object.keys(h)) if (h[k] === null) delete h[k];
   const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: h, timeout }, x => {
     let s = ''; x.setEncoding('utf8'); x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); });
@@ -37,7 +38,7 @@ const call = (method, pth, { body, headers = {}, timeout = 20000 } = {}) => new 
   if (d) r.write(d); r.end();
 });
 const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 15000)) { const hit = await pred(); if (hit) return hit; await sleep(80); } return null; };
-const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-term-'));
+const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-term-')));
 const WORK = path.join(ST, 'work'), WORK2 = path.join(ST, 'work2');
 for (const d of [WORK, WORK2]) fs.mkdirSync(d, { recursive: true });
 const fake = cfg => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify(cfg));
@@ -111,8 +112,8 @@ const cardFor = jobId => call('GET', '/api/approval/list').then(r => ((r.json &&
     // ---- a conversation (one short turn) ----
     const t0 = await call('POST', '/api/send', { body: { agent: 'claude', cwd: WORK, mode: 'safe', text: '대화 만들기', resume: false } });
     const t0id = t0.json && t0.json.jobId;
-    await until(async () => { const j = await call('POST', '/api/agent/job', { body: { id: t0id } }); return j.json && j.json.status === 'done'; }, 20000);
-    const conv = await until(async () => { const c = await call('POST', '/api/agent/conversations', { body: { jobId: '' } }); return ((c.json && c.json.conversations) || []).find(x => String(x.cwd || '').toLowerCase() === WORK.toLowerCase()); }, 20000);
+    await until(async () => { const j = await call('GET', '/api/job?id=' + encodeURIComponent(t0id)); return j.json && j.json.status === 'done'; }, 20000);
+    const conv = await until(async () => { const c = await call('GET', '/api/sessions'); return ((c.json && c.json.sessions) || []).map(s => ({ ...s, id: s.root })).find(x => String(x.cwd || '').toLowerCase() === WORK.toLowerCase()); }, 20000);
     const root = conv && conv.id;
     check('a conversation to work in', !!root, JSON.stringify(conv).slice(0, 120));
 
@@ -227,11 +228,19 @@ const cardFor = jobId => call('GET', '/api/approval/list').then(r => ((r.json &&
     a = await pending;
     check('refused, nothing runs', a.ok === false && /허용하지 않았다/.test(a.error || '') && !events.some(e => e.type === 'term.open' && e.data.command === 'echo refused'), JSON.stringify(a));
 
-    const stopTurn = async j => { await call('POST', '/api/stop', { body: { jobId: j } }); await until(async () => { const x = await call('POST', '/api/agent/job', { body: { id: j } }); return x.json && x.json.status === 'done'; }, 15000); };
+    const stopTurn = async j => { await call('POST', '/api/stop', { body: { jobId: j } }); await until(async () => { const x = await call('GET', '/api/job?id=' + encodeURIComponent(j)); return x.json && x.json.status === 'done'; }, 15000); };
     await stopTurn(sj); // the turns of one conversation run one after another
-    const aj = await turn('auto', '터미널 시험(자동)', root);
+    // 자동 asks as well: a command here runs outside every program's sandbox and reviewer (the user's decision, 2026-12-10)
+    const au = await turn('auto', '터미널 시험(자동)', root);
+    const pAuto = tool(au, { op: 'run', command: 'echo auto-asks' });
+    const cAuto = await until(() => cardFor(au), 15000);
+    check('under auto permission run asks a card too', !!cAuto, JSON.stringify(cAuto));
+    if (cAuto) await call('POST', '/api/approval/decide', { body: { id: cAuto.id, allow: false } });
+    await pAuto;
+    await stopTurn(au);
+    const aj = await turn('bypass', '터미널 시험(권한 무시)', root);
     a = await tool(aj, { op: 'run', command: 'echo auto-run' });
-    check('under auto permission run goes at once', a.status === 'exited' && /auto-run/.test(a.output) && !(await cardFor(aj)), JSON.stringify(a).slice(0, 200));
+    check('under 권한 무시 run goes at once', a.status === 'exited' && /auto-run/.test(a.output) && !(await cardFor(aj)), JSON.stringify(a).slice(0, 200));
     a = await tool(aj, { op: 'run', command: 'sleep 1500 && echo late', timeout_sec: 1 });
     check('a command still running comes back as running after the wait', a.status === 'running' && /wait/.test(a.note || ''), JSON.stringify(a).slice(0, 200));
     const late = await tool(aj, { op: 'wait', id: a.id, timeout_sec: 10 });
@@ -290,8 +299,8 @@ const cardFor = jobId => call('GET', '/api/approval/list').then(r => ((r.json &&
     // ---- deleting a conversation ends its terminals ----
     fake({ args: true, delay: { claude: 100 } });
     const d0 = await call('POST', '/api/send', { body: { agent: 'claude', cwd: WORK2, mode: 'safe', text: '지울 대화', resume: false } });
-    await until(async () => { const j = await call('POST', '/api/agent/job', { body: { id: d0.json && d0.json.jobId } }); return j.json && j.json.status === 'done'; }, 20000);
-    const conv2 = await until(async () => { const c = await call('POST', '/api/agent/conversations', { body: { jobId: '' } }); return ((c.json && c.json.conversations) || []).find(x => String(x.cwd || '').toLowerCase() === WORK2.toLowerCase()); }, 20000);
+    await until(async () => { const j = await call('GET', '/api/job?id=' + encodeURIComponent(d0.json && d0.json.jobId)); return j.json && j.json.status === 'done'; }, 20000);
+    const conv2 = await until(async () => { const c = await call('GET', '/api/sessions'); return ((c.json && c.json.sessions) || []).map(s => ({ ...s, id: s.root })).find(x => String(x.cwd || '').toLowerCase() === WORK2.toLowerCase()); }, 20000);
     const killShell = (await call('GET', '/api/terms')).json.terms.filter(t => t.status === 'running' && t.id !== sh.id);
     for (const t of killShell) await call('POST', '/api/term/close', { body: { id: t.id } });
     const doomed = (await call('POST', '/api/term/open', { body: { conv: conv2 && conv2.id, cwd: WORK2 } })).json;

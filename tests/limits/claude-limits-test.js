@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // Token-free test of how the window keeps Claude's subscription limits current and shows them honestly (live-view.js:
 // claudeLimitsRefresh, noteLimits, limitView). The badge used to show a 14-day-old weekly figure whose window had long reset,
 // because Claude limits were only stored when a Claude turn ran through the window.
@@ -26,7 +27,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 10000)) { const hit = await pred(); if (hit) return hit; await sleep(100); } return null; };
 const call = (method, pth, body, timeout) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout: timeout || 8000 }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout: timeout || 8000 }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });
@@ -38,7 +39,7 @@ const USAGE = { five_hour: null, seven_day: { utilization: 78, resets_at: iso(Da
 // A temp folder whose stored Claude figure is 14 days old and belongs to a weekly window that reset 9 days ago, and whose
 // .claude.json holds an even older /usage result (so reading it brings nothing newer).
 function folder(fake) {
-  const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-limits-'));
+  const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-limits-')));
   fs.mkdirSync(path.join(ST, 'state'), { recursive: true }); fs.mkdirSync(path.join(ST, 'cfg'), { recursive: true }); fs.mkdirSync(path.join(ST, 'work'), { recursive: true });
   fs.writeFileSync(path.join(ST, 'state', 'webchat-sessions.json'), JSON.stringify({ byFolder: {}, settings: { autoName: false, snapshots: false, codexRunner: 'exec' } }));
   fs.writeFileSync(path.join(ST, 'state', 'usage-limits.json'), JSON.stringify({
@@ -165,15 +166,17 @@ async function stop(run, ST) {
   check('E: …and nothing under an internal name or an unknown type', JSON.stringify(Object.keys(ew).sort()) === JSON.stringify(['Fable · 주간', 'seven_day']), JSON.stringify(Object.keys(ew)));
   let storedE = {}; try { storedE = JSON.parse(fs.readFileSync(path.join(ST, 'state', 'usage-limits.json'), 'utf8')).claude || {}; } catch (e) { /* the check says so */ }
   check('E: the stored file is cleaned as well', JSON.stringify(Object.keys(storedE.windows || {}).sort()) === JSON.stringify(['Fable · 주간', 'seven_day']), JSON.stringify(storedE.windows).slice(0, 300));
-  const mc = (((await call('POST', '/api/agent/conversations', {})).json || {}).models || []).find(x => x.agent === 'claude') || {};
-  check('E: list_conversations shows the Fable week once, by its name, for a Fable default', JSON.stringify(mc.left) === JSON.stringify({ seven_day: '39%', 'Fable · 주간': '89%' }), JSON.stringify(mc));
+
   // an event that names only a type this code does not know changes nothing
   const rsE = Math.round((Date.now() + 5 * DAY) / 1000);
   fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify({ usage: USAGE, delay: { claude: 200 }, rateLimit: { status: 'allowed', resetsAt: rsE, rateLimitType: 'seven_day_cowork', utilization: 0.5, isUsingOverage: false } }));
   const sentE = await call('POST', '/api/send', { agent: 'claude', text: 'hello', cwd: path.join(ST, 'work').replace(/\\/g, '/'), mode: 'readonly', resume: false });
   const jobE = sentE.json && sentE.json.jobId;
-  await until(async () => ((await call('POST', '/api/agent/job', { id: jobE })).json || {}).status === 'done', 15000);
+  await until(async () => ((await call('GET', '/api/job?id=' + encodeURIComponent(jobE))).json || {}).status === 'done', 15000);
   await sleep(300);
+  // the models summary is the list tool's, asked here with that turn's key (its unknown-type event changes nothing, as checked below)
+  const mc = (((await call('POST', '/api/agent/conversations', { jobId: jobE })).json || {}).models || []).find(x => x.agent === 'claude') || {};
+  check('E: list_conversations shows the Fable week once, by its name, for a Fable default', JSON.stringify(mc.left) === JSON.stringify({ seven_day: '39%', 'Fable · 주간': '89%' }), JSON.stringify(mc));
   const uw = ((await lim()).claude || {}).windows || {};
   check('E: an event with only an unknown type adds no window and leaves the figures as they were', JSON.stringify(Object.keys(uw).sort()) === JSON.stringify(['Fable · 주간', 'seven_day']) && (uw.seven_day || {}).at === newer, JSON.stringify([sentE.status, uw]).slice(0, 400));
   await stop(run, ST);

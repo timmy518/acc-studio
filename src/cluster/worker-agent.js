@@ -138,7 +138,7 @@ function runAgyAcp(bin, { cwd, prompt, mode, model, timeoutMs, emitLine, request
         if (writes) { denied = `${name} ${target}`.trim(); return no(); }
         return yes();
       }
-      if (mode === 'auto') return yes();
+      if (mode === 'bypass') return yes(); // 권한 무시: nothing is asked
       if (/^(read|search|fetch|list)$/.test(kind) && !args.CommandLine) return yes();
       if (typeof requestApproval === 'function') {
         const input = { ...args };
@@ -199,8 +199,9 @@ function runAgyAcp(bin, { cwd, prompt, mode, model, timeoutMs, emitLine, request
       const sid = s && s.sessionId;
       if (!sid) throw Error('Antigravity 세션을 만들지 못했습니다');
       if (model) await call('session/set_model', { sessionId: sid, modelId: model });
-      const acpMode = mode === 'plan' ? 'plan' : mode === 'readonly' ? 'default' : 'accept-edits';
-      await call('session/set_mode', { sessionId: sid, modeId: acpMode });
+      const acpMode = mode === 'plan' ? 'plan' : mode === 'readonly' ? 'default' : mode === 'auto' ? 'auto' : 'accept-edits';
+      try { await call('session/set_mode', { sessionId: sid, modeId: acpMode }); }
+      catch (e) { if (acpMode !== 'auto') throw e; await call('session/set_mode', { sessionId: sid, modeId: 'accept-edits' }); } // no auto mode on this account: asks as safe
       const usedModel = model || (s.models && s.models.currentModelId) || '';
       if (emitLine) emitLine(JSON.stringify({ _acp: 'init', model: usedModel }));
       live = true;
@@ -359,10 +360,24 @@ function createWorker(opts = {}) {
     return approvalBridgePort;
   }
 
+  // The cluster token goes only to the coordinator itself: a repository anywhere else gets no token header.
+  function gitAuthFor(url) {
+    if (!token) return [];
+    try { if (new URL(url).origin !== new URL(coordinator).origin) return []; } catch { return []; }
+    return ['-c', 'http.extraHeader=X-Cluster-Token: ' + token];
+  }
+  // A task's branch name is only ever a branch name (no option, no "..", no control characters)
+  function safeBranch(b) {
+    const s = String(b || '').trim();
+    if (!s) return '';
+    if (!/^[A-Za-z0-9._\/-]{1,200}$/.test(s) || s.startsWith('-') || s.includes('..') || s.endsWith('/') || s.endsWith('.lock')) throw Error('브랜치 이름이 올바르지 않습니다: ' + s.slice(0, 80));
+    return s;
+  }
   function resolveRepoUrl(rawUrl) {
     const s = String(rawUrl || '').trim();
     if (!s) return '';
     if (s.startsWith('/')) return coordinator + s;
+    if (!/^https?:\/\//i.test(s)) throw Error('저장소 주소는 http(s) 주소나 조정자의 경로만 쓸 수 있습니다.'); // no file://, ext:: or an option in place of a URL
     try {
       const u = new URL(s);
       const c = new URL(coordinator);
@@ -404,8 +419,8 @@ function createWorker(opts = {}) {
         cwd = fs.mkdtempSync(path.join(workDir, 'job-'));
         const git = findBin('git') || 'git';
         const repoUrl = resolveRepoUrl(task.repoUrl);
-        const gitAuth = token ? ['-c', 'http.extraHeader=X-Cluster-Token: ' + token] : [];
-        await execFileAsync(git, [...gitAuth, 'clone', '--depth', '1', repoUrl, cwd], { windowsHide: true, timeout: 60000 });
+        const gitAuth = gitAuthFor(repoUrl);
+        await execFileAsync(git, [...gitAuth, 'clone', '--depth', '1', '--', repoUrl, cwd], { windowsHide: true, timeout: 60000 });
       }
       try {
         if (p.script && (p.runtime === 'node' || p.runtime === 'python')) {
@@ -446,20 +461,25 @@ function createWorker(opts = {}) {
       fs.mkdirSync(workDir, { recursive: true });
       let cwd = workDir;
       let tempClone = false;
+      let pushAuth = [];
       const git = findBin('git') || 'git';
       if (task.repoUrl) {
+        const repoUrl = resolveRepoUrl(task.repoUrl);
+        const branch = safeBranch(p.branch);
         cwd = fs.mkdtempSync(path.join(workDir, 'agent-job-'));
         tempClone = true;
-        const repoUrl = resolveRepoUrl(task.repoUrl);
-        const gitAuth = token ? ['-c', 'http.extraHeader=X-Cluster-Token: ' + token] : [];
-        await execFileAsync(git, [...gitAuth, 'clone', '--depth', '1', ...(p.branch ? ['-b', String(p.branch)] : []), repoUrl, cwd], {
+        const gitAuth = gitAuthFor(repoUrl); pushAuth = gitAuth;
+        await execFileAsync(git, [...gitAuth, 'clone', '--depth', '1', ...(branch ? ['-b', branch] : []), '--', repoUrl, cwd], {
           windowsHide: true, timeout: 60000
         });
       } else if (task.projectId && opts.projectPaths && opts.projectPaths[task.projectId] && fs.existsSync(opts.projectPaths[task.projectId])) {
         cwd = opts.projectPaths[task.projectId];
       } else if (p.nasCwd && opts.nasDataRoot && typeof p.nasCwd === 'string' && p.nasCwd.startsWith('/data/')) {
-        const mapped = path.join(opts.nasDataRoot, p.nasCwd.slice('/data/'.length).replace(/\//g, path.sep));
-        if (fs.existsSync(mapped) && fs.statSync(mapped).isDirectory()) cwd = mapped;
+        // a /data/… folder of the NAS, mapped into this worker's copy of it: never outside that copy (a ".." in the path)
+        const root = path.resolve(opts.nasDataRoot);
+        const mapped = path.resolve(root, p.nasCwd.slice('/data/'.length).replace(/\//g, path.sep));
+        const inside = mapped === root || mapped.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+        if (inside && fs.existsSync(mapped) && fs.statSync(mapped).isDirectory()) cwd = mapped;
       }
       try {
         let answer = '', stderr = '';
@@ -507,7 +527,8 @@ function createWorker(opts = {}) {
             args = wantStream ? ['-p', '--output-format', 'stream-json', '--verbose'] : ['-p', '--output-format', 'text'];
             if (mode === 'plan') args.push('--permission-mode', 'plan');
             else if (mode === 'readonly') args.push('--permission-mode', 'manual', '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell');
-            else if (mode === 'auto') args.push('--permission-mode', 'acceptEdits', '--allowedTools', 'Bash', 'PowerShell', 'WebFetch', 'WebSearch');
+            else if (mode === 'auto') args.push('--permission-mode', 'auto'); // Claude Code's own auto mode, as in the window
+            else if (mode === 'bypass') args.push('--permission-mode', 'bypassPermissions');
             else args.push('--permission-mode', wantStream && fs.existsSync(APPROVAL_MCP) ? 'manual' : 'acceptEdits');
             if (model) args.push('--model', model);
             if (effort) args.push('--effort', effort);
@@ -552,7 +573,7 @@ function createWorker(opts = {}) {
               answer = cxRes.finalText || extractStreamAnswer(agent, streamedLines);
               bin = null;
             } else {
-              args = ['exec', '--skip-git-repo-check', '--sandbox', (mode === 'readonly' || mode === 'plan') ? 'read-only' : 'workspace-write'];
+              args = ['exec', '--skip-git-repo-check', ...(mode === 'bypass' ? ['--dangerously-bypass-approvals-and-sandbox'] : mode === 'auto' ? ['--approve-for-me'] : ['--sandbox', (mode === 'readonly' || mode === 'plan') ? 'read-only' : 'workspace-write'])];
               if (model) args.push('-m', model);
               if (effort) args.push('-c', `model_reasoning_effort="${effort}"`);
               args.push('-C', cwd, '-');
@@ -607,7 +628,7 @@ function createWorker(opts = {}) {
             changedFiles = st.split(/\r?\n/).filter(Boolean).map(l => l.slice(3).trim());
             if (p.pushBranch && mode !== 'readonly' && mode !== 'plan') {
               const safeBranch = String(p.pushBranch).replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 75);
-              const gitAuth = token ? ['-c', 'http.extraHeader=X-Cluster-Token: ' + token] : [];
+              const gitAuth = pushAuth; // the same as for the clone: the token only towards the coordinator
               await execFileAsync(git, ['add', '-A'], { cwd, windowsHide: true });
               await execFileAsync(git, ['-c', 'user.name=Worker Agent', '-c', 'user.email=worker@localhost', 'commit', '-m', `worker(${agent}): ${task.label || task.taskId}`], { cwd, windowsHide: true });
               commit = (await execFileAsync(git, ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', windowsHide: true })).stdout.trim();

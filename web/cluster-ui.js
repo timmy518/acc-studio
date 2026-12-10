@@ -66,6 +66,9 @@ async function loadAll() {
     const host = (ts.self?.ips?.[0]) || location.hostname;
     const port = location.port || '47862';
     setOut('joinCmd', `node bin/worker.js --coordinator http://${host}:${port} --token ${st.clusterTokenHint || '<CLUSTER_TOKEN>'} --max-jobs 4`);
+    // the real token only in a window opened on this PC; without CLUSTER_TOKEN the server makes a new one at every start
+    $('joinNote').textContent = !st.clusterTokenConfigured ? T('CLUSTER_TOKEN이 정해져 있지 않아 서버를 다시 시작할 때마다 열쇠가 바뀝니다. 워커를 계속 쓰려면 서버를 CLUSTER_TOKEN 환경 변수와 함께 시작하세요.')
+      : st.clusterTokenHint ? T('이 PC에서 연 창이라 실제 열쇠를 넣어 보여 줍니다. 다른 사람에게 보이지 않게 하세요.') : T('<CLUSTER_TOKEN> 자리에 서버를 시작할 때 정한 CLUSTER_TOKEN 값을 넣으세요.');
 
     const wl = $('workerList');
     wl.replaceChildren();

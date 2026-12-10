@@ -394,7 +394,6 @@ class ContextIndex {
     const req = reqRed.text;
     const ans = ansRed.text;
     const tls = tlsRed.text;
-    const redactedCount = reqRed.count + ansRed.count + tlsRed.count;
     const changed = Array.isArray(changedFiles) ? changedFiles.map(f => verbatim(f).text) : [];
     const mentioned = extractFileMentions(req + '\n' + ans);
     const allFiles = [...new Set([...changed, ...mentioned])];
@@ -449,7 +448,6 @@ class ContextIndex {
       labels: [...autoMap.keys()],
       files: allFiles,
       active_decisions: activeIds,
-      redactedCount,
       summary
     };
   }
@@ -501,7 +499,7 @@ class ContextIndex {
     } else {
       this.db.prepare("DELETE FROM context_labels WHERE entry_id=? AND label='pinned'").run(row.id);
     }
-    if (label && !verbatim(label).count && /^[a-zA-Z0-9_가-힣-]{1,40}$/.test(label)) {
+    if (label && /^[a-zA-Z0-9_가-힣-]{1,40}$/.test(label)) {
       this.db.prepare('INSERT OR REPLACE INTO context_labels(entry_id, label, reason, source) VALUES(?,?,?,?)')
         .run(row.id, label.toLowerCase(), safeReason, source);
     }

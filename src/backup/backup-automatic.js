@@ -141,7 +141,8 @@ function automaticBackups(versions, config = {}, options = {}) {
     }
     db.prepare(`UPDATE backup_queue SET done_at=?, last_error=NULL
       WHERE rowid<=? AND local_status!='pending' AND extra_status!='pending' AND done_at IS NULL`).run(new Date(t).toISOString(), upTo);
-    last.point = { at: new Date(t).toISOString(), ok: !!res.ok, counts: res.counts || null, results: (res.results || []).map(r => ({
+    // ok only when every location took the point; partial when some did and some did not (each location's error is in results)
+    last.point = { at: new Date(t).toISOString(), ok: !!res.ok && !errors.length, partial: !!res.ok && errors.length > 0, counts: res.counts || null, results: (res.results || []).map(r => ({
       key: r.key, ok: r.ok, error: r.error ? redact(r.error) : undefined, pointBytes: r.pointBytes, newRows: r.newRows, newBytes: r.newBytes,
       packs: (r.packs || []).length })) };
     if (!res.ok) throw Error(redact(errors.join(' / ') || T('백업 시점을 만들지 못했습니다.')));
@@ -162,7 +163,8 @@ function automaticBackups(versions, config = {}, options = {}) {
       });
       if (due.length) {
         const res = await run('full', { ...baseArgs(), destinations: destArgs(due), trigger: { runId: 'full-' + randomUUID().slice(0, 8), projectId: 'full', gitHead: null } });
-        last.full = { at: new Date(now()).toISOString(), ok: !!res.ok, results: (res.results || []).map(x => ({ key: x.key, ok: x.ok, bytes: x.bytes, error: x.error ? redact(x.error) : undefined, rehearsal: x.rehearsal || null })) };
+        const fails = (res.results || []).filter(x => !x.ok).length;
+        last.full = { at: new Date(now()).toISOString(), ok: !!res.ok && !fails, partial: !!res.ok && fails > 0, results: (res.results || []).map(x => ({ key: x.key, ok: x.ok, bytes: x.bytes, error: x.error ? redact(x.error) : undefined, rehearsal: x.rehearsal || null })) };
       }
     }
     const pruned = await run('prune', { destinations: destArgs(dests), retention: r, passphrase: currentPassphrase(), encryptArchive: state.encryptArchive });

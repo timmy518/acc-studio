@@ -27,7 +27,7 @@ function validate(s){
     if(a.role!==undefined && !/^[a-zA-Z0-9_-]{1,40}$/.test(a.role))throw Error('에이전트 역할 이름을 확인하세요.');
     if(a.model!=null && !/^[a-zA-Z0-9._/-]{1,100}$/.test(a.model))throw Error('모델 이름을 확인하세요.');
     if(a.effort!=null && !/^(none|minimal|low|medium|high|xhigh|max|ultra)$/.test(a.effort))throw Error('지원하지 않는 추론 설정입니다.');
-    if(a.mode!=null && !['readonly','plan','safe','auto'].includes(a.mode))throw Error('권한 설정을 확인하세요.');
+    if(a.mode!=null && !['readonly','plan','safe','auto','bypass'].includes(a.mode))throw Error('권한 설정을 확인하세요.');
     if(a.tools!==undefined && (!Array.isArray(a.tools) || a.tools.some(t=>!tools.includes(t))))throw Error('작업공간 도구 목록을 확인하세요.');
     if(a.params!==undefined && (!a.params || typeof a.params!=='object' || Array.isArray(a.params)))throw Error('params는 객체여야 합니다.');
   }}

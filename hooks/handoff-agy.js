@@ -92,7 +92,7 @@ function windowInbox(done) {
   const timer = setTimeout(() => end(''), 2000);
   try {
     const data = JSON.stringify({ jobId: process.env.AGENT_CHAT_JOB || '', conversationId: convId || '' });
-    const req = require('http').request({ host: '127.0.0.1', port, path: '/api/agent/hook_inbox', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1' } }, res => {
+    const req = require('http').request({ host: '127.0.0.1', port, path: '/api/agent/hook_inbox', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
       let s = ''; res.on('data', d => { s += d; }); res.on('end', () => { try { end(String(JSON.parse(s).text || '')); } catch (e) { end(''); } });
     });
     req.on('error', () => end(''));

@@ -89,6 +89,11 @@ function describe(st) {
       lines.push('  ' + (s.exists || d.key === 'local' ? T('아직 백업한 시점이 없습니다.') : T('폴더가 열리지 않습니다. 연결되면 이어서 백업합니다.')));
     }
     if (s.legacy && s.legacy.count) lines.push(T('  이전 방식 백업 {0}개 · {1} (자동으로 지우지 않습니다)', s.legacy.count, size(s.legacy.bytes)));
+    // the latest point and full backup of this location: a failure here shows even when another location succeeded
+    const last = st.last || {};
+    const lp = ((last.point || {}).results || []).find(r => r.key === d.key), lf = ((last.full || {}).results || []).find(r => r.key === d.key);
+    if (lp && !lp.ok) lines.push(T('  ⚠ 마지막 백업 시점 만들기 실패 ({0}): {1}', when(last.point.at), lp.error || ''));
+    if (lf && !lf.ok) lines.push(T('  ⚠ 마지막 전체 백업 실패 ({0}): {1}', when(last.full.at), lf.error || ''));
   }
   const r = st.retention || {};
   lines.push(T('보존: 최근 {0}개 + 하루 1개씩 {1}일 · 전체 백업 {2} · {3} · 금고키 {4}', r.recent, r.dailyDays, (r.fullEveryDays ? T('{0}일마다, {1}개', r.fullEveryDays, r.fullKeep) : T('안 함')), (st.encryptArchive ? T('암호화 아카이브(AGBK02)') : T('경로 전용 무결성 아카이브(AGBK03)')), (st.vaultKeyId || T('미생성'))));

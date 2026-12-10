@@ -8,6 +8,15 @@ const crypto = require('node:crypto');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { findBin } = require('../ops/studio-bins');
 const { T: tr } = require('../../server/i18n'); // tr: runAutoPush has a local T of its own (studio-tree)
+// the secret patterns of the push checks: the merge gate's, plus two that only matter for what leaves the PC
+function secretPatterns() {
+  const { SECRET_PATTERNS } = require('../ops/studio-gate');
+  return [
+    ...SECRET_PATTERNS,
+    { name: 'Slack/Stripe Token', re: /\bxox[baprs]-[A-Za-z0-9-]{16,}\b|\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/ },
+    { name: 'Env Secret Assignment', re: /(?:^|[\r\n])\s*(?:export\s+)?[A-Z0-9_]*?(?:API_KEY|APIKEY|SECRET_KEY|PASSWORD|PASSWD|AUTH_TOKEN|ACCESS_TOKEN|PRIVATE_KEY|CLIENT_SECRET|WEBHOOK_SECRET)\s*=\s*['"]?(?!\[REDACTED|<|your[_-]|example|placeholder|changeme)[^\s'"]{10,}['"]?/i }
+  ];
+}
 const { findPersonal } = require('./public-scan');
 
 // Who a commit credits (the owner and the turn's model, by name, with their GitHub accounts) lives in coauthors.js,
@@ -237,17 +246,32 @@ class CatalogManager {
     return Object.values(db.projects);
   }
 
+  // The staged content of the given paths (what the next commit would hold), checked with the same patterns as the history scan below.
+  scanStagedSecrets(folder, paths) {
+    const list = (paths || []).filter(p => p && !/[\r\n]/.test(p));
+    if (!list.length) return [];
+    const git = findBin('git') || 'git';
+    const data = execFileSync(git, ['--no-replace-objects', 'cat-file', '--batch'], { cwd: folder, windowsHide: true, timeout: 60000, maxBuffer: 256 * 1024 * 1024,
+      input: list.map(p => ':' + p).join('\n') + '\n', stdio: ['pipe', 'pipe', 'pipe'] });
+    const findings = [];
+    let at = 0;
+    for (const p of list) {
+      const nl = data.indexOf(10, at); if (nl < 0) break;
+      const head = data.toString('utf8', at, nl);
+      if (/ missing$/.test(head)) { at = nl + 1; continue; } // a deletion: nothing to read
+      const size = Number(head.split(' ')[2]) || 0, end = nl + 1 + size;
+      const body = data.subarray(nl + 1, end);
+      if (!body.subarray(0, 8192).includes(0)) { const hit = secretPatterns().find(pat => pat.re.test(body.toString('latin1'))); if (hit) findings.push({ path: p, type: hit.name }); }
+      at = end + 1;
+    }
+    return findings;
+  }
   // Scan ALL reachable Git blobs in HEAD's commit history (including secrets later deleted in HEAD) before remote push!
   scanGitHistorySecrets(folder, ref = 'HEAD') {
     if (!folder || !fs.existsSync(folder)) throw Error('검사할 Git 폴더가 존재하지 않습니다.');
     const git = findBin('git') || 'git';
     const dir = fs.realpathSync(folder);
-    const { SECRET_PATTERNS } = require('../ops/studio-gate');
-    const EXTRA_PATTERNS = [
-      ...SECRET_PATTERNS,
-      { name: 'Slack/Stripe Token', re: /\bxox[baprs]-[A-Za-z0-9-]{16,}\b|\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b/ },
-      { name: 'Env Secret Assignment', re: /(?:^|[\r\n])\s*(?:export\s+)?[A-Z0-9_]*?(?:API_KEY|APIKEY|SECRET_KEY|PASSWORD|PASSWD|AUTH_TOKEN|ACCESS_TOKEN|PRIVATE_KEY|CLIENT_SECRET|WEBHOOK_SECRET)\s*=\s*['"]?(?!\[REDACTED|<|your[_-]|example|placeholder|changeme)[^\s'"]{10,}['"]?/i }
-    ];
+    const EXTRA_PATTERNS = secretPatterns();
     const options = { cwd: dir, windowsHide: true, timeout: 60000, maxBuffer: 32 * 1024 * 1024 };
     const gitRead = (args, input) => execFileSync(git, ['--no-replace-objects', ...args],
       { ...options, input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
@@ -479,6 +503,14 @@ class CatalogManager {
     }
     let committed = false;
     if (status) {
+      // The secret check comes before the commit: a found secret leaves no local commit behind that would block every later push.
+      // What was staged for this commit is unstaged again, and the files stay as they are in the folder.
+      const staged = commitPaths || listGit(['-c', 'core.quotePath=false', 'diff', '--cached', '--name-only', '--no-renames', '-z']).list;
+      const found = this.scanStagedSecrets(dir, staged);
+      if (found.length) {
+        try { runGit(['--literal-pathspecs', 'reset', '-q', '--pathspec-from-file=-', '--pathspec-file-nul'], staged.join('\0')); } catch { /* the message below still stops the push */ }
+        throw Error('푸시 차단: 커밋할 파일에 비밀값으로 보이는 것이 있어 커밋하지 않았다 — ' + found.slice(0, 5).map(f => `${f.type} @ ${f.path}`).join('; ') + '. 파일에서 지우면 다음 턴에 다시 올라간다.');
+      }
       const baseMsg = commitMessage || `sync(${projectId.slice(0, 8)}): catalog ${ver || 'none'}`;
       const pref = credit && typeof credit === 'object' ? credit : {};
       const { name: authorName, email: authorEmail } = parseOwner(pref.owner) || ownerIdentity(runGit); // never an agent identity

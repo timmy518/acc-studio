@@ -5,15 +5,15 @@
 // - Allowed values are the ones the screen can show (the screen is the spec): a value the screen cannot display is refused.
 // - Permission, the same rule as work_branch: read-only and plan turns only read; safe turns ask an approval card for each change;
 //   auto turns change at once, except keys marked `ask`, which change what later prompts carry or how turns may act (the default
-//   permission, the Codex runner, fixed instructions, role and review prompts, the delegation limits). The caller (live-view.js)
-//   asks; this module only describes, checks and applies.
+//   permission, the Codex runner, fixed instructions, role and review prompts, the delegation limits); 권한 무시 (bypass) asks nothing.
+//   The caller (live-view.js) asks; this module only describes, checks and applies.
 // - Changes go through the same functions as the page's routes, so a value set here is exactly what the page would have stored.
 
 const { T } = require('./i18n');
 const { parseOwner } = require('../studio/vcs/coauthors');
 const AGENTS = ['claude', 'codex', 'antigravity'];
 const AGENT_NAME = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
-const MODE_NAME = { safe: '안전 · 명령은 물어봄', auto: '자동 · 묻지 않고 실행', readonly: '읽기만', plan: '계획만' };
+const MODE_NAME = { safe: '안전 · 명령은 물어봄', auto: '자동 · 위험한 것만 검토', bypass: '권한 무시 · 아무것도 묻지 않음', readonly: '읽기만', plan: '계획만' };
 const MODEL_RE = /^[a-z0-9._\-]{0,80}$/i;          // what /api/setting keeps for a default model
 const REVIEW_MODEL_RE = /^[a-z0-9.\-]{0,40}$/i;     // what /api/review keeps for a reviewer's model
 
@@ -62,7 +62,7 @@ function createAgentSettings(d) {
   }
   add({ key: 'defaults.agent', label: '창을 처음 열었을 때 받는 모델', type: 'enum', choices: () => ['claude', 'codex', 'antigravity', 'both'], labels: () => ({ claude: 'Claude', codex: 'GPT (Codex)', antigravity: 'Antigravity', both: '여러 모델' }),
     applies: '창을 새로 열 때부터', get: () => d.defaultsOf().agent || 'claude', set: v => d.applySetting({ defaults: { agent: v } }) });
-  add({ key: 'defaults.mode', label: '창을 처음 열었을 때 권한', type: 'enum', choices: () => ['safe', 'auto', 'readonly', 'plan'], labels: () => MODE_NAME, ask: true,
+  add({ key: 'defaults.mode', label: '창을 처음 열었을 때 권한', type: 'enum', choices: () => ['safe', 'auto', 'bypass', 'readonly', 'plan'], labels: () => MODE_NAME, ask: true,
     applies: '창을 새로 열 때부터', get: () => d.defaultsOf().mode || 'safe', set: v => d.applySetting({ defaults: { mode: v } }) });
   add({ key: 'defaults.cwd', label: '창을 처음 열었을 때 작업 폴더', type: 'folder', applies: '창을 새로 열 때부터', note: '비우면 서버에 정해진 폴더',
     get: () => d.defaultsOf().cwd || '', set: v => d.applySetting({ defaults: { cwd: v } }) });
@@ -71,7 +71,14 @@ function createAgentSettings(d) {
   add({ key: 'lang', label: '화면 언어', type: 'enum', choices: () => ['', 'ko', 'en'], labels: () => ({ '': '자동 (서버 컴퓨터의 언어)', ko: '한국어', en: 'English' }), applies: '바로 (열린 창에는 새로고침 안내가 뜸)',
     note: '모든 기기의 화면과 서버 안내 문구의 언어. 모델에게 보내는 글과 대화 내용은 바뀌지 않는다', get: () => S().lang || '', set: v => d.applySetting({ lang: v }) });
   add({ key: 'parallel', label: '모델별 동시 실행', type: 'enum', choices: () => [1, 2, 3, 4], note: '같은 대화·세션의 요청은 순서대로 실행',
-    get: () => Math.min(Math.max(Number(S().parallel) || 3, 1), 6), set: v => d.applySetting({ parallel: Number(v) }) });
+    get: () => Math.min(Math.max(Number(S().parallel) || 3, 1), 4), set: v => d.applySetting({ parallel: Number(v) }) });
+  add({ key: 'turnTimeoutMin', label: '턴 시간 제한', type: 'enum', choices: () => [0, 30, 60, 120, 180, 360, 720, 1440],
+    labels: () => ({ 0: '끔', 30: '30분', 60: '1시간', 120: '2시간', 180: '3시간', 360: '6시간', 720: '12시간', 1440: '24시간' }), applies: '다음 턴부터',
+    note: '한 턴이 이 시간을 넘으면 중단한다. 끔(기본)이면 제한 없이 중단 단추로만 멈춘다', get: () => d.turnTimeoutMin(), set: v => d.applySetting({ turnTimeoutMin: Number(v) }) });
+  add({ key: 'missedRuns', label: '놓친 예약 실행', type: 'enum', choices: () => ['skip', '1h', '3h', '6h', '12h', '24h', 'always'],
+    labels: () => ({ skip: '건너뜀', '1h': '1시간 안이면 실행', '3h': '3시간 안이면 실행', '6h': '6시간 안이면 실행', '12h': '12시간 안이면 실행', '24h': '24시간 안이면 실행', always: '늦어도 실행 (제한 없음)' }), applies: '바로',
+    note: '서버가 꺼져 있어 예정 시각을 놓친 예약을, 서버가 다시 켜졌을 때 이 시간 안이면 한 번 실행한다. 예약마다 따로 정한 값이 있으면 그것을 따른다',
+    get: () => S().missedRuns || 'skip', set: v => d.applySetting({ missedRuns: v }) });
   add({ key: 'contextResetTokens', label: '새 세션 기준', type: 'enum', choices: () => [0, 100000, 200000, 400000, 600000],
     labels: () => ({ 0: '끔', 100000: '10만 토큰', 200000: '20만 토큰', 400000: '40만 토큰', 600000: '60만 토큰' }), applies: '다음 턴부터',
     note: '이어가던 세션의 컨텍스트가 이보다 크면 같은 대화 안에서 새 세션으로 시작한다', get: () => d.contextResetLimit(), set: v => d.applySetting({ contextResetTokens: Number(v) }) });
@@ -171,7 +178,7 @@ function createAgentSettings(d) {
   }
   // conversation: a name or id; this turn's conversation when left out
   function convCtx(ref, ctx) {
-    if (ref) { const r = d.resolveConversation(ref); if (r.error) return { error: r.error }; return { root: r.conv.root, conv: r.conv }; }
+    if (ref) { const r = d.resolveConversation(ref, ctx.myRoot); if (r.error) return { error: r.error }; return { root: r.conv.root, conv: r.conv }; }
     if (!ctx.myRoot) return { error: 'conversation을 정하라(이 턴의 대화를 알 수 없다)' };
     return { root: ctx.myRoot, conv: d.findConversation(ctx.myRoot) || { root: ctx.myRoot, name: '', cwd: ctx.myCwd || '' } };
   }
@@ -186,7 +193,7 @@ function createAgentSettings(d) {
     const win = keys.filter(k => k.scope === 'window' && hit(k)).map(k => describe(k));
     const per = c.error ? [] : keys.filter(k => k.scope === 'conversation' && hit(k)).map(k => describe(k, c));
     return {
-      rule: '사용자가 시킨 설정만 바꿔라. 읽기 전용·계획 턴은 조회만, 안전은 변경마다 사용자 승인, 자동은 바로 바뀐다(ask=true는 자동에서도 승인).',
+      rule: '사용자가 시킨 설정만 바꿔라. 읽기 전용·계획 턴은 조회만, 안전은 변경마다 사용자 승인, 자동은 바로 바뀐다(ask=true는 자동에서도 승인). 권한 무시는 묻지 않는다.',
       window: win, conversation: c.error ? { error: c.error } : { id: c.root, name: (c.conv && c.conv.name) || '', settings: per },
       not_covered: NOT_COVERED,
     };

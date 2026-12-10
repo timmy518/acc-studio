@@ -78,10 +78,13 @@ async function check(v, base, tree, spec) {
       if ((gates.deny || []).some(f => f === name || name.startsWith(f + '/'))) throw Error('보호 경로 정책 · ' + name);
       if (!own(files, name)) continue;
       const raw = v.object(files[name]);
-      const text = raw.length <= 2 * 1024 * 1024 ? utf8(raw) : null;
-      if (text !== null && gates.securityScan !== false) {
+      const binary = raw.subarray(0, 8192).includes(0); // a NUL in the first 8 KiB: an image, an archive, a database
+      const text = !binary && raw.length <= 2 * 1024 * 1024 ? utf8(raw) : null;
+      // The secret scan reads every text file, also over 2 MiB and also one that is not valid UTF-8 (a key in a big log is still a key)
+      if (!binary && gates.securityScan !== false) {
+        const scan = text !== null ? text : raw.toString('utf8');
         for (const p of SECRET_PATTERNS) {
-          if (p.re.test(text)) throw Error(`보안 정책 위반(${p.name} 노출 의심) · ${name}`);
+          if (p.re.test(scan)) throw Error(`보안 정책 위반(${p.name} 노출 의심) · ${name}`);
         }
       }
       if (/\.py$/i.test(name)) pyChanged.push(name);

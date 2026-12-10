@@ -234,7 +234,7 @@ button.sm.showall{margin-top:6px}
 .crow.over{scrollbar-color:var(--line) transparent}
 .crow>*{flex:none}
 .cmore{display:inline-flex;align-items:center;gap:6px}
-#model{width:144px}#effort{width:96px}#mode{width:124px}
+#model{width:144px}#effort{width:96px}#mode{width:124px}#mode.bypass{border-color:var(--danger);color:var(--danger)}
 .cbar select{text-overflow:ellipsis}
 .cact{display:flex;align-items:center;gap:4px}
 #cfgToggle{display:none}

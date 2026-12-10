@@ -1,8 +1,8 @@
 'use strict';
 // Conversation tools for models running inside the unified chat (live-view.js).
 // Claude Code gets this server through --mcp-config, Codex through -c mcp_servers.agentchat.*, Antigravity through its
-// ACP session (mcpServers); each receives AGENT_CHAT_PORT (the chat server) and AGENT_CHAT_JOB (the job this turn runs as)
-// in the environment.
+// ACP session (mcpServers); each receives AGENT_CHAT_PORT (the chat server), AGENT_CHAT_JOB (the job this turn runs as) and
+// AGENT_CHAT_KEY (that turn's key, without which the server does not act for it) in the environment.
 // Every tool is a thin call to the chat server's /api/agent/* endpoints, which know which conversation is asking.
 const http = require('http');
 const readline = require('readline');
@@ -17,7 +17,7 @@ function send(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }
 function call(op, body, timeoutMs) {
   return new Promise(resolve => {
     const data = JSON.stringify({ jobId: JOB, ...body });
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/agent/' + op, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1' } }, res => {
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/agent/' + op, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
       let s = ''; res.on('data', d => s += d); res.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { resolve({ error: '대화창 서버 응답을 읽지 못했습니다' }); } });
     });
     req.on('error', e => resolve({ error: '대화창 서버에 연결할 수 없습니다: ' + e.message }));
@@ -80,7 +80,7 @@ function branchCall(a) {
   const data = JSON.stringify({ ...a, ...(op === 'run' ? { timeout_sec: waitSec || undefined } : {}), jobId: JOB });
   const ms = op === 'run' ? (waitSec + 60) * 1000 : op === 'merge' ? 16 * 60000 : op === 'fork' ? 300000 : 120000; // a merge may wait for the user's approval card
   return new Promise(resolve => {
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/work-branch', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Work-Key': process.env.WORK_BRANCH_KEY } }, res => {
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/work-branch', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Work-Key': process.env.WORK_BRANCH_KEY, 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
       let s = ''; res.on('data', d => s += d); res.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { resolve({ error: '대화창 서버 응답을 읽지 못했습니다' }); } });
     });
     req.on('error', e => resolve({ error: '대화창 서버에 연결할 수 없습니다: ' + e.message }));

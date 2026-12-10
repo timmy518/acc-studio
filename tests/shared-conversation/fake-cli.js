@@ -28,6 +28,8 @@ const costCheck = who === 'claude' && args.includes('/cost'); // the server read
 const contextCheck = who === 'claude' && args.includes('/context'); // the server reading a Claude model's context window (see below)
 const updateRun = who === 'claude' && args[0] === 'update'; // the server's daily `claude update` (see below)
 if (cfg.args && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-args.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', args }) + '\n'); } catch (e) { /* the record is a convenience */ } }
+// every turn's key (AGENT_CHAT_KEY, what its MCP helpers send) goes to fake-keys.jsonl beside the log: tests call the model tool routes with it
+if (process.env.AGENT_CHAT_KEY && process.env.AGENT_CHAT_JOB && LOG) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-keys.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB, key: process.env.AGENT_CHAT_KEY }) + '\n'); } catch (e) { /* the record is a convenience */ } }
 if (Array.isArray(cfg.env) && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-env.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', env: Object.fromEntries(cfg.env.map(k => [String(k), process.env[k] === undefined ? null : process.env[k]])) }) + '\n'); } catch (e) { /* the record is a convenience */ } }
 const ctxOf = a => (cfg.ctxTokens && typeof cfg.ctxTokens === 'object' ? Number(cfg.ctxTokens[a]) || 0 : Number(cfg.ctxTokens) || 0);
 const after = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : null; };
@@ -307,7 +309,7 @@ function startInbox(sid) {
   const token = crypto.randomBytes(16).toString('hex');
   const reply = (id, message) => {
     const data = JSON.stringify({ jobId: process.env.AGENT_CHAT_JOB || '', id, message });
-    const req = http.request({ host: '127.0.0.1', port: Number(process.env.AGENT_CHAT_PORT), path: '/api/agent/reply', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1' } }, res => res.resume());
+    const req = http.request({ host: '127.0.0.1', port: Number(process.env.AGENT_CHAT_PORT), path: '/api/agent/reply', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => res.resume());
     req.on('error', () => {}); req.end(data);
   };
   const server = net.createServer(sock => {

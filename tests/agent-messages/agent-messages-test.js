@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // Token-free test of messages between running turns (src/server/agent-messages.js, claude-inbox.js, the /api/agent/send · reply ·
 // msg_wait · hook_inbox routes, the Antigravity hook, delegate's quota check and result push, and the user's limits).
 //   A. the message queue on its own (order, waits, the end of a turn, Antigravity pickup)
@@ -115,7 +116,7 @@ async function partA() {
 
 // ---------------- B. the Claude inbox line format ----------------
 async function partB() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-inbox-'));
+  const dir = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-inbox-')));
   const pipe = process.platform === 'win32' ? `\\\\.\\pipe\\LOCAL\\agentchat-test-${process.pid}` : path.join(dir, 's.sock');
   const lines = [];
   const srv = net.createServer(s => { let buf = ''; s.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { lines.push(buf.slice(0, i)); buf = buf.slice(i + 1); } }); s.on('error', () => {}); });
@@ -136,13 +137,13 @@ async function partB() {
 }
 
 // ---------------- C. a window instance ----------------
-const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-msg-'));
+const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-msg-')));
 const SESS = path.join(ST, 'sessions');
 const W = name => { const d = path.join(ST, name); fs.mkdirSync(d, { recursive: true }); return d; };
 const fake = cfg => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify(cfg));
 const call = (method, pth, body, timeout = 20000) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); }); });
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); }); });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });
@@ -150,7 +151,7 @@ const agent = (op, body, timeout) => call('POST', '/api/agent/' + op, body, time
 const inboxLines = () => { try { return fs.readFileSync(path.join(ST, 'fake-inbox.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch (e) { return []; } };
 const logLines = () => { try { return fs.readFileSync(path.join(ST, 'handoff.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch (e) { return []; } };
 const promptLines = () => { try { return fs.readFileSync(path.join(ST, 'fake-prompts.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch (e) { return []; } };
-const jobState = id => agent('job', { id }).then(j => j.status);
+const jobState = id => call('GET', '/api/job?id=' + encodeURIComponent(id)).then(r => (r.json || {}).status);
 async function firstTurn(who, cwd) { // a short turn that puts the conversation into the log, so the models can name it
   const r = await call('POST', '/api/send', { agent: who, cwd, mode: 'safe', text: `${who} 첫 턴`, resume: false });
   const id = r.json && r.json.jobId;
@@ -234,7 +235,7 @@ async function partC() {
     const B3 = await longTurn('claude', dB, sidB); // an asker whose turn outlasts this part
     const qg = await agent('send', { jobId: B3, conversation: sidG, message: '제미나이, 확인해 줘' });
     check('C14 send to a working Antigravity turn is held for its hook', qg.ok && qg.into_running_turn && qg.agent === 'antigravity', JSON.stringify(qg));
-    const hook = n => { const r = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'handoff-agy.js'), 'pre-invocation'], { input: JSON.stringify({ invocationNum: n, conversationId: sidG }), env: { ...process.env, AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: G, AGENTS_HANDOFF_DIR: path.join(ST, 'agy-hook-log') }, encoding: 'utf8', timeout: 10000, windowsHide: true }); try { return JSON.parse(r.stdout || '{}'); } catch (e) { return { raw: r.stdout, err: r.stderr }; } };
+    const hook = n => { const r = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'handoff-agy.js'), 'pre-invocation'], { input: JSON.stringify({ invocationNum: n, conversationId: sidG }), env: { ...process.env, AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: G, AGENT_CHAT_KEY: AK.agentKeySync(G), AGENTS_HANDOFF_DIR: path.join(ST, 'agy-hook-log') }, encoding: 'utf8', timeout: 10000, windowsHide: true }); try { return JSON.parse(r.stdout || '{}'); } catch (e) { return { raw: r.stdout, err: r.stderr }; } };
     const h1 = hook(2);
     const t1 = h1.injectSteps && h1.injectSteps[0] && h1.injectSteps[0].ephemeralMessage || '';
     check('C15 the hook hands the question to the model before its next call', t1.startsWith(`[질문 #${qg.messageId} ·`), JSON.stringify(h1));

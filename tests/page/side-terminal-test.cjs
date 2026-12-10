@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // The terminal tabs of the side pane (web/side-terminal.js) in headless Chrome against a real server: live-view.js on port 47925 with
 // the fake CLIs and the fake pseudo-terminal (tests/terminal/fake-pty.js). No model is called.
 //   - 1366 px: 「파일 ▾ → 새 터미널」 opens a terminal tab (xterm.js, the theme's colours); typed keys reach the shell and its output is
@@ -25,7 +26,7 @@ const check = (name, ok, detail) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${nam
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const call = (method, pth, body, timeout = 30000) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.setEncoding('utf8'); x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); }); });
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.setEncoding('utf8'); x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); }); });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });
@@ -34,7 +35,7 @@ const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t
 (async () => {
   if (!fs.existsSync(process.env.EDGE_BIN)) { console.log('SKIP: Chrome not found (CHROME_BIN)'); process.exit(0); }
   if ((await call('GET', '/api/meta')).status !== 0) { console.error(`port ${PORT} is already in use on this PC; stop whatever uses it and run again`); process.exit(2); }
-  const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-termpage-'));
+  const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-termpage-')));
   const WORK = path.join(ST, 'work'); fs.mkdirSync(WORK, { recursive: true });
   const fake = cfg => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify(cfg));
   fake({ delay: { claude: 100 } });
@@ -47,8 +48,8 @@ const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t
   try {
     // a conversation in WORK
     const t0 = await call('POST', '/api/send', { agent: 'claude', cwd: WORK, mode: 'safe', text: '터미널 화면 시험', resume: false });
-    await until(async () => { const j = await call('POST', '/api/agent/job', { id: t0.json && t0.json.jobId }); return j.json && j.json.status === 'done'; }, 20000);
-    const conv = await until(async () => ((await call('POST', '/api/agent/conversations', { jobId: '' })).json.conversations || []).find(x => String(x.cwd || '').toLowerCase() === WORK.toLowerCase()), 20000);
+    await until(async () => { const j = await call('GET', '/api/job?id=' + encodeURIComponent(t0.json && t0.json.jobId)); return j.json && j.json.status === 'done'; }, 20000);
+    const conv = await until(async () => ((await call('GET', '/api/sessions')).json.sessions || []).map(s => ({ ...s, id: s.root })).find(x => String(x.cwd || '').toLowerCase() === WORK.toLowerCase()), 20000);
     const root = conv.id;
     await call('POST', '/api/name', { root, name: '터미널 시험' });
 
@@ -93,7 +94,7 @@ const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t
 
     // ---- a model's command asks the user ----
     fake({ args: true, delay: { claude: 60000 } });
-    const tj = (await call('POST', '/api/send', { agent: 'claude', cwd: WORK, mode: 'auto', text: '로그인해 줘', resume: true, sessionId: root })).json.jobId;
+    const tj = (await call('POST', '/api/send', { agent: 'claude', cwd: WORK, mode: 'bypass', text: '로그인해 줘', resume: true, sessionId: root })).json.jobId; // 권한 무시: the command runs without a card
     await until(async () => !(await call('POST', '/api/agent/terminal', { jobId: tj, op: 'list' })).json.error, 15000);
     const run = (await call('POST', '/api/agent/terminal', { jobId: tj, op: 'run', command: 'echo Logging in to github.com && ask Password:', timeout_sec: 1 })).json;
     check('the model\'s command appears as a tab of its own, quietly', !!(await until(() => ev(`SidePane.tabs().some(t=>t.type==='terminal'&&t.args.id===${JSON.stringify(run.id)})`), 8000)), JSON.stringify(run));
@@ -171,7 +172,7 @@ const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t
     const cj = (await call('POST', '/api/send', { agent: 'codex', cwd: WORK, mode: 'safe', text: '시험을 돌려 줘', resume: true, sessionId: root })).json.jobId;
     const quiet = await until(() => ev(`SidePane.tabs().some(t=>t.type==='termout')`), 10000);
     check('Codex\'s command appears quietly as 「실행 출력」 in a pane that is open (the active tab stays)', !!quiet && await ev(`SidePane.active().type==='terminal'`), await ev(`JSON.stringify(SidePane.tabs().map(t=>t.type))`));
-    await until(async () => (await call('POST', '/api/agent/job', { id: cj })).json.status === 'done', 20000);
+    await until(async () => (await call('GET', '/api/job?id=' + encodeURIComponent(cj))).json.status === 'done', 20000);
     await ev(`(()=>{const t=SidePane.tabs().find(x=>x.type==='termout');if(t)t.close()})()`);
     await ev(`SidePane.hide()`);
     const btn = await until(() => ev(`(()=>{const st=[...document.querySelectorAll('.steps')].pop();if(st&&!st.classList.contains('open'))st.querySelector('.sh').click();const b=document.querySelector('.step .st-open');return !!b})()`), 10000);

@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // Token-free test of debate mode's three tool levels (말로만 / 읽기 허용 / 작업 허용) and of a debate that goes on inside an
 // existing conversation. It starts a live-view.js as a second instance on port 47845 with fake CLIs (the wrapper and the fake
 // CLI of tests/shared-conversation), with its own log, state and working folder in a temp folder. No model is called and the
@@ -9,7 +10,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const FILE = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'src', 'server', 'live-view.js'));
 const WRAP = path.join(__dirname, '..', 'shared-conversation', 'instance.js');
 const PORT = 47845;
-const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-debate-'));
+const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-debate-')));
 const WORK = path.join(ST, 'work').replace(/\\/g, '/');
 fs.mkdirSync(WORK, { recursive: true }); fs.mkdirSync(path.join(ST, 'state'), { recursive: true });
 fs.writeFileSync(path.join(WORK, 'note.txt'), 'hello\n');
@@ -21,7 +22,7 @@ const check = (name, ok, detail) => { out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}$
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const call = (method, pth, body, timeout) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout: timeout || 8000 }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout: timeout || 8000 }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });
@@ -119,6 +120,8 @@ async function debate(body) {
   let a = await call('POST', '/api/approval/ask', { jobId: st && st.d.jobId, tool_name: 'WebSearch', input: { query: 'x' } }, 1500);
   check('읽기 허용: a web search is allowed at once', a.status === 200 && a.json && a.json.behavior === 'allow', JSON.stringify(a));
   a = await call('POST', '/api/approval/ask', { jobId: st && st.d.jobId, tool_name: 'Bash', input: { command: 'dir' } }, 1500);
+  check('읽기 허용: a command is refused at once (the turn is read-only)', a.status === 200 && a.json && a.json.behavior === 'deny', JSON.stringify(a));
+  a = await call('POST', '/api/approval/ask', { jobId: st && st.d.jobId, tool_name: 'mcp__other__do_something', input: { query: 'x' } }, 1500);
   check('읽기 허용: anything else is still asked (the request waits for an answer)', a.status === 0 && a.error === 'timeout', JSON.stringify(a));
   for (const c of ((await call('GET', '/api/approval/list')).json || {}).pending || []) await call('POST', '/api/approval/decide', { id: c.id, allow: false });
   await p;

@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // Token-free test of the commit settings (⚙ 커밋 표기, settings tool keys commit.author / commit.credit / commit.owner) in a
 // running window: live-view.js as a second instance on port 47877 with the fake CLIs of tests/shared-conversation.
 // The page route stores and refuses the same values the models' tool does; every model process (Claude, Codex, Antigravity) gets
@@ -11,7 +12,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const FILE = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'src', 'server', 'live-view.js'));
 const WRAP = path.join(__dirname, '..', 'shared-conversation', 'instance.js');
 const PORT = 47877;
-const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-commit-'));
+const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-commit-')));
 const WORK = path.join(ST, 'work');
 for (const d of [WORK, path.join(ST, 'state')]) fs.mkdirSync(d, { recursive: true });
 fs.writeFileSync(path.join(ST, 'state', 'webchat-sessions.json'), JSON.stringify({ byFolder: {}, settings: { autoName: false, snapshots: false, codexRunner: 'exec' } }));
@@ -23,7 +24,7 @@ const check = (name, ok, detail) => { out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}$
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const call = (method, pth, body, timeout = 20000) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });

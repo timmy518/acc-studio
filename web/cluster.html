@@ -33,6 +33,7 @@
       <h2>연결된 연산 워커 기기 (0 토큰 GUI)</h2>
       <p class="meta">다른 PC·노트북을 아래 명령으로 연결하면 모바일·타 기기에서 접속하거나 주 PC가 꺼져 있어도 연결된 기기들의 연산 파워를 분산해 사용합니다.</p>
       <pre id="joinCmd"></pre>
+      <p class="meta" id="joinNote"></p>
       <div id="workerList"></div>
       <details>
         <summary>다기기 병렬 연산 팬아웃 시험 실행 (토큰 미소모)</summary>
@@ -62,12 +63,12 @@ console.log('part-2 on ' + require('os').hostname())</textarea>
 
     <section>
       <h2>실제 프로젝트 등록 · 고유코드(project_id) · GitHub/NAS 연계</h2>
-      <p class="meta">시험 폴더 바깥의 실제 프로젝트 폴더도 여기에 등록하면 작업 버전관리·자료 경로 분리·GitHub 비공개 자동 동기화에 연결됩니다.</p>
+      <p class="meta">시험 폴더 바깥의 실제 프로젝트 폴더도 여기에 등록하면 작업 버전관리·자료 경로 분리·GitHub 자동 동기화에 연결됩니다. 공개 저장소로도 푸시할지는 등록한 뒤 프로젝트마다 정합니다(기본은 막음).</p>
       <label>프로젝트 폴더 절대 경로 <input id="regFolder" placeholder="C:\Projects\my-project"></label>
       <label>프로젝트 이름 (선택) <input id="regName" placeholder="내 프로젝트"></label>
       <label>프로젝트 고유코드 project_id (비우면 자동 발급) <input id="regId" placeholder="my-project-id"></label>
       <label>분리된 AI 자료 폴더 경로 (선택, NAS/로컬) <input id="regMat" placeholder="/data/materials/my-project"></label>
-      <label>GitHub 비공개 저장소 (예: owner/my-private-repo) <input id="regGh" placeholder="owner/project-private"></label>
+      <label>GitHub 저장소 (예: owner/my-repo) <input id="regGh" placeholder="owner/project"></label>
       <div class="actions"><button id="regBtn" class="primary">프로젝트 등록·갱신</button></div>
       <div id="projList" style="margin-top:12px"></div>
     </section>

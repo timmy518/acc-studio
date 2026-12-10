@@ -646,5 +646,17 @@
  "브라우저 열기": "Open browser",
  "터미널 실행": "Run in terminal",
  "터미널에 입력이 필요합니다": "The terminal needs your input",
- "이 탭에서 할 일을 마치면 「계속」을 눌러 주세요.": "When you are done in this tab, press Continue."
+ "이 탭에서 할 일을 마치면 「계속」을 눌러 주세요.": "When you are done in this tab, press Continue.",
+ "⚠ 작업 기록을 시작하지 못해 이 턴은 기록 없이 진행합니다 · {0}": "⚠ The work record could not start, so this turn runs without one · {0}",
+ "⚠ 파일 버전 기록을 시작하지 못해 이 턴은 기록 없이 진행합니다 · {0}": "⚠ The file version record could not start, so this turn runs without one · {0}",
+ "이 모델이나 요금제에서는 Claude 자동 모드를 쓸 수 없어, 안전처럼 명령마다 물어봅니다.": "Claude's auto mode is not available for this model or plan, so commands are asked about as in Safe.",
+ "이 계정의 Antigravity에는 자동 모드가 없어, 안전처럼 명령마다 물어봅니다.": "Antigravity offers no auto mode on this account, so commands are asked about as in Safe.",
+ "요청 내용이 너무 큽니다": "The request is too large",
+ "{0} (읽기 전용이라 거부)": "{0} (refused: read-only)",
+ "파일이 너무 큽니다. 25MB 이하만 올릴 수 있습니다.": "The file is too large. Only files up to 25 MB can be uploaded.",
+ "시간 초과": "timed out",
+ "Codex 자동 검토 {0}{1}: {2}{3}": "Codex auto-review {0}{1}: {2}{3}",
+ "위험도": "risk",
+ "이 Codex는 자동 검토를 받지 않아, 안전처럼 승인 카드로 묻습니다.": "This Codex does not take automatic review, so it asks through approval cards as in Safe.",
+ "권한 무시라 묻지 않고 허용했습니다": "allowed without asking (Bypass)"
 }

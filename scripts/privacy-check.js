@@ -1,12 +1,25 @@
 'use strict';
 // Pre-publish privacy & secret scanner for Git-includable files (safe for public repositories).
-// Usage: node privacy-check.js [targetDir]
+// Usage: node privacy-check.js [targetDir] [--deny <file>]
+// Forbidden words (things no pattern can know, such as a domain or a PC name) are never kept in the repository: they come from a local file
+// named by --deny, by AGENTCHAT_PRIVACY_DENY_FILE, or scripts/privacy-deny.local.txt (git-ignored), one word per line (# starts a comment).
+// With no such file, as on CI, that part is skipped and said so. Hits name the file, the line and the word's number, never the word.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const targetDir = path.resolve(process.argv[2] || path.resolve(__dirname, '..'));
+const argv = process.argv.slice(2);
+const denyAt = argv.indexOf('--deny');
+const denyArg = denyAt >= 0 ? argv.splice(denyAt, 2)[1] : '';
+const targetDir = path.resolve(argv[0] || path.resolve(__dirname, '..'));
+function loadDeny() {
+  const file = denyArg || process.env.AGENTCHAT_PRIVACY_DENY_FILE || path.join(__dirname, 'privacy-deny.local.txt');
+  if (!fs.existsSync(file)) return { file: '', words: [] };
+  const words = fs.readFileSync(file, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'));
+  return { file, words };
+}
+const deny = loadDeny();
 // Secrets are matched here. Personal details and network addresses (e-mail, user folder paths of named accounts,
 // LAN/Tailscale/public IPs, DDNS hosts) come from public-scan.js, the rules the public push check uses as well.
 const { findPersonal } = require(path.join(__dirname, '..', 'src', 'studio', 'vcs', 'public-scan.js'));
@@ -53,10 +66,11 @@ try {
     }
     const lines = text.split('\n');
     for (let i = 0; i < lines.length; i++) {
-      for (const f of findPersonal(lines[i], { mailOk: mailOk(rel) })) leaks.push({ file: rel, line: i + 1, kind: f.type });
+      for (const f of findPersonal(lines[i], { mailOk: mailOk(rel), deny: deny.words })) leaks.push({ file: rel, line: i + 1, kind: f.type === 'forbidden word' ? `forbidden word #${deny.words.indexOf(f.value) + 1}` : f.type });
     }
   }
   console.log(`Scanned ${files.length} git-includable files in ${targetDir}`);
+  console.log(deny.file ? `Forbidden words: ${deny.words.length} from a local list` : 'Forbidden words: skipped (no local list; see the header of this script)');
   if (leaks.length) {
     console.error(`FAIL: ${leaks.length} potential secret/PII hit(s) found:`);
     for (const l of leaks) console.error(`  - [${l.kind}] ${l.file}:${l.line}`);

@@ -64,6 +64,13 @@ test('scripts/tools.json pins the versions of deploy/Dockerfile, with a GitHub r
   const arg = n => (new RegExp('^ARG ' + n + '=(\\S+)', 'm').exec(docker) || [])[1];
   assert.equal(m.jj.version, arg('JJ_VER'));
   assert.equal(m.dolt.version, arg('DOLT_VER'));
+  // the image checks the same digests as npm ci does
+  assert.equal(arg('JJ_SHA256_AMD64'), m.jj.files['linux-x64'].sha256);
+  assert.equal(arg('JJ_SHA256_ARM64'), m.jj.files['linux-arm64'].sha256);
+  assert.equal(arg('DOLT_SHA256_AMD64'), m.dolt.files['linux-x64'].sha256);
+  assert.equal(arg('DOLT_SHA256_ARM64'), m.dolt.files['linux-arm64'].sha256);
+  for (const n of ['GH_SHA256_AMD64', 'GH_SHA256_ARM64']) assert.match(String(arg(n)), /^[0-9a-f]{64}$/, n);
+  assert.match(docker, /sha256sum -c -/);
   for (const [id, repo] of [['jj', 'jj-vcs/jj'], ['dolt', 'dolthub/dolt']]) {
     for (const key of ['win32-x64', 'win32-arm64', 'darwin-x64', 'darwin-arm64', 'linux-x64', 'linux-arm64']) {
       const f = m[id].files[key];

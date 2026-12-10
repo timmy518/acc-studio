@@ -5,6 +5,9 @@ const objects=require('./studio-objects');
 const {tools}=require('../ops/studio-release');
 const rewind=require('./studio-rewind');
 const equalFiles=(a,b)=>Object.keys(a).length===Object.keys(b).length && Object.entries(a).every(([k,v])=>own(b,k)===v);
+// files a snapshot could not keep, leaving out the ones kept out on purpose (.env, keys: the secret-name rule), which never block
+const {sensitive}=require('../../versions/version-inputs');
+const gaps=s=>(s.skipped||[]).filter(r=>!String(r).split('/').some(p=>sensitive(p)));
 class Runtime{
   constructor(studio){
     this.s=studio;this.v=studio.v;this.db=studio.db;
@@ -107,7 +110,7 @@ class Runtime{
   bind(job,version,base){
     const x=job.studio;if(!x)return;
     const t=this.s.task(x.p,x.task);
-    if(t.tip!==x.tip || base.skipped.length || !equalFiles(base.files,this.s.rev(t.p,t.tip).tree.files))throw Error('실제 파일이 분기와 다릅니다. 수동 변경을 먼저 체크포인트로 저장하세요.');
+    if(t.tip!==x.tip || gaps(base).length || !equalFiles(base.files,this.s.rev(t.p,t.tip).tree.files))throw Error('실제 파일이 분기와 다릅니다. 수동 변경을 먼저 체크포인트로 저장하세요.');
     this.s.idle(t,true);
     this.db.prepare('DELETE FROM studio_runner_leases WHERE task=? AND until<=?').run(t.id,Date.now());
     this.db.prepare('INSERT INTO studio_runner_leases VALUES(?,?,?,?)').run(t.id,version,this.s.worker,Date.now()+90000);
@@ -115,7 +118,7 @@ class Runtime{
   }
   capture(job,version,snap,point,result){
     const x=job.studio;if(!x)return;
-    if(!snap || snap.skipped.length)throw Error('제외된 파일이 있어 분기 반영을 보류했습니다.');
+    if(!snap || gaps(snap).length)throw Error('저장하지 못한 파일이 있어 분기 반영을 보류했습니다.');
     const s=this.s,t=s.task(x.p,x.task),current=s.rev(t.p,t.tip);
     if(!this.db.prepare('SELECT 1 FROM studio_runner_leases WHERE task=? AND run=? AND worker=?').get(t.id,version,s.worker))throw Error('이 작업의 실행 권한이 만료됐습니다.');
 
@@ -137,7 +140,7 @@ class Runtime{
   checkpoint(t){
     if(!t.folder)throw Error('체크포인트를 뜰 작업 폴더가 없습니다.');
     const current=this.s.rev(t.p,t.tip).tree,after=this.v.snapshot(t.folder);
-    if(after.skipped.length)throw Error('저장 제외 파일이 있습니다.');
+    if(gaps(after).length)throw Error('저장하지 못한 파일이 있습니다(크기 한도 초과나 저장 중 바뀐 파일).');
     const tree={files:after.files,context:current.context};
     this.s.assertClaims(t,current,tree);
     if(equalFiles(tree.files,current.files))return {tip:t.tip};
@@ -158,7 +161,7 @@ class Runtime{
   assertClean(t){
     if(!t.folder)return;
     const a=this.v.snapshot(t.folder);
-    if(a.skipped.length || !equalFiles(a.files,this.s.rev(t.p,t.tip).tree.files))throw Error('작업 폴더에 저장하지 않은 변경이 있습니다. 먼저 체크포인트를 만드세요.');
+    if(gaps(a).length || !equalFiles(a.files,this.s.rev(t.p,t.tip).tree.files))throw Error('작업 폴더에 저장하지 않은 변경이 있습니다. 먼저 체크포인트를 만드세요.');
   }
 }
 module.exports={Runtime};

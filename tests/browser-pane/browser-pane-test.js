@@ -1,4 +1,5 @@
 'use strict';
+const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
 // The side pane's browser on a running server with this PC's real Edge (or Chrome), token-free (src/server/browser-pane.js,
 // /api/browser/*, the models' `browser` tool through /api/agent/browser): a live-view.js on port 47931 with the fake CLIs of
 // tests/shared-conversation and a fixed password, its own state folder (so its own browser profile), and a small test site on
@@ -30,7 +31,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (pred, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const hit = await pred(); if (hit) return hit; await sleep(100); } return null; };
 const call = (method, pth, { body, headers = {}, timeout = 20000 } = {}) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...headers, ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => {
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...headers, ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => {
     const chunks = []; x.on('data', c => chunks.push(c)); x.on('end', () => { const s = Buffer.concat(chunks).toString('utf8'); let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, text: s, json: j, headers: x.headers }); });
   });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
@@ -88,7 +89,7 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
   });
   await new Promise(r => site.listen(0, '127.0.0.1', r));
   const BASE = 'http://127.0.0.1:' + site.address().port;
-  const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-browser-'));
+  const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-browser-')));
   const WORK = path.join(ST, 'work');
   fs.mkdirSync(WORK, { recursive: true }); fs.mkdirSync(path.join(ST, 'token'), { recursive: true });
   fs.writeFileSync(path.join(ST, 'token', 'password.txt'), PASS + '\n');
@@ -297,10 +298,20 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
     tr = await tool(ro, { op: 'open', url: BASE + '/' });
     const tr2 = await tool(ro, { op: 'read', tab: mt });
     const tr3 = await tool(ro, { op: 'wait_user', message: 'x' });
-    check('a read-only turn may not open or wait, but reads', /읽기 전용/.test(tr.error || '') && /읽기 전용/.test(tr3.error || '') && tr2.ok === true && tr2.title === 'Fixture', JSON.stringify([tr, tr3, tr2.ok]).slice(0, 300));
+    check('a read-only turn may not open or wait', /읽기 전용/.test(tr.error || '') && /읽기 전용/.test(tr3.error || ''), JSON.stringify([tr, tr3]).slice(0, 300));
+    check('a turn of another conversation cannot read this conversation\'s tab, and its error lists none of them', !tr2.ok && /없는 탭/.test(tr2.error || '') && !(tr2.tabs || []).some(t => t.tab === mt), JSON.stringify(tr2).slice(0, 300));
+    // 자동 asks only for this computer and the home network (here a localhost page), 권한 무시 never
     const au = await turn('auto');
-    tr = await tool(au, { op: 'open', url: 'http://localhost:' + site.address().port + '/two' });
-    check('an auto turn opens at once', tr.ok === true && !(await cardFor(au)) && tr.title === 'Two', JSON.stringify(tr));
+    let pa = tool(au, { op: 'open', url: 'http://localhost:' + site.address().port + '/two' });
+    const cAuto = await until(() => cardFor(au), 15000);
+    check('an auto turn asks before it opens a page on this computer', !!cAuto, JSON.stringify(cAuto));
+    if (cAuto) await call('POST', '/api/approval/decide', { body: { id: cAuto.id, allow: true } });
+    tr = await pa;
+    check('…and opens it once allowed', tr.ok === true && tr.title === 'Two', JSON.stringify(tr));
+    for (const j of [ro, au]) await call('POST', '/api/stop', { body: { jobId: j } }); // three Claude turns at most run at once
+    const bp = await turn('bypass');
+    tr = await tool(bp, { op: 'open', url: 'http://localhost:' + site.address().port + '/two' });
+    check('a 권한 무시 turn opens at once', tr.ok === true && !(await cardFor(bp)) && tr.title === 'Two', JSON.stringify(tr));
 
     // ---- closing everything: the browser goes away after the idle time ----
     for (const t of (await tabs()).tabs || []) await post('close', { tab: t.id });

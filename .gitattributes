@@ -1,2 +1,4 @@
 live-view.js text eol=lf
 web/vendor/** -text
+# shell scripts run inside the Linux image: LF on every checkout
+*.sh text eol=lf

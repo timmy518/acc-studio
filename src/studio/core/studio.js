@@ -2,6 +2,9 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const O=require('./studio-objects'),T=require('./studio-tree'),M=require('./studio-merge'),S=require('./studio-symbols');
 const uuid=()=>crypto.randomUUID(),now=()=>new Date().toISOString();
+// files a checkpoint could not keep, leaving out the ones kept out on purpose (.env, keys: the secret-name rule), which never block
+const {sensitive}=require('../../versions/version-inputs');
+const gaps=s=>(s.skipped||[]).filter(r=>!String(r).split('/').some(p=>sensitive(p)));
 const names=['claude','codex','antigravity'];
 const j=JSON.stringify;
 function label(val){if(typeof val!=='string' || !val.trim() || val.length>180)throw Error('이름은 1–180자로 입력하세요.');return val.trim();}
@@ -46,7 +49,7 @@ class Studio{
   init(r,point='after'){
     const cached=this.db.prepare('SELECT * FROM studio_projects WHERE p=?').get(r.project);if(cached)return cached;
     const s=point==='before'?r.initial.base:r.final?.after;
-    if(!s || s.skipped.length)throw Error('완전한 체크포인트를 선택하세요.');
+    if(!s || gaps(s).length)throw Error('완전한 체크포인트를 선택하세요.');
     const id=this.revision(r.project,null,{files:s.files,context:{}},'프로젝트 기준',r.id,null,{point});
     this.db.prepare('INSERT INTO studio_projects VALUES(?,?,?)').run(r.project,id,r.id);
     this.op(r.project,'main',null,id,null,null,'initialize');return this.project(r.project);
@@ -57,7 +60,7 @@ class Studio{
     let tip=parent?parent.tip:project.main;
     if(a.from==='record'){
       if(!['before','after'].includes(a.point))throw Error('시점을 선택하세요.');
-      const s=a.point==='before'?r.initial.base:r.final?.after;if(!s || s.skipped.length)throw Error('불완전한 시점입니다.');
+      const s=a.point==='before'?r.initial.base:r.final?.after;if(!s || gaps(s).length)throw Error('불완전한 시점입니다.');
       tip=this.revision(p,project.main,{files:s.files,context:this.rev(p,tip).tree.context},'작업 기록에서 분기',r.id,null,{point:a.point});
     }
     const id=uuid(),title=label(a.title||'새 작업');

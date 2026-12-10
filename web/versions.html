@@ -138,6 +138,16 @@ const base='/api/work-versions';
 const names={claude:'Claude',codex:'Codex',antigravity:'Antigravity'};
 const date=s=>s ? new Date(s).toLocaleString(I18N.locale) : '';
 const value=v=>typeof v==='string'?v:JSON.stringify(v,null,2);
+// A turn another model handed over carries the prompt that model got: a fixed head the model reads (in Korean), the hand-over marker,
+// then the task and a closing note for the model. The work record shows who handed it over and the task, in the page's language.
+const HANDOFF_END='<<<HANDOFF_CONTEXT_END>>>';
+function reqText(s){
+  s=String(s||'');const at=s.lastIndexOf(HANDOFF_END);if(at<0)return s;
+  const head=s.slice(0,at),body=s.slice(at+HANDOFF_END.length).replace(/^\s+/,'');
+  const d=/^\s*\[위임 작업 · '[^\n]*'의 (\S+)가 맡김\]/.exec(head)||/^\s*\[위임 작업 · ([^\]\n]+?)가 맡김\]/.exec(head);
+  if(d){const task=((/^\[위임\] ([\s\S]*?)(?:\n\n|$)/.exec(body)||[])[1]||body.split('\n\n')[0]).trim();return T('🔁 {0}가 맡긴 일 · {1}', d[1], task)}
+  return body;
+}
 function node(tag,text,parent,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;if(parent)parent.append(el);return el;}
 // A button whose job is done (data-done) stays disabled, so a finished registration cannot be pressed again.
 function button(label,parent,handler){const b=node('button',label,parent);b.type='button';b.className='sm';b.onclick=async()=>{b.disabled=true;try{await handler();}catch(e){get('message').textContent=e.message;}finally{if(!b.dataset.done)b.disabled=false;}};return b;}
@@ -202,7 +212,7 @@ async function load(more=false,selectMatch=false){
       location.hash=v.id;
     });
     entry.className='conv';entry.dataset.id=v.id;
-    node('span',v.request,entry,'t');
+    node('span',reqText(v.request),entry,'t');
     const meta=node('span',null,entry,'m');
     node('span',names[v.agent]||v.agent,meta,'tag '+v.agent);
     const projLabel=(v.projectName&&v.projectName!==v.project)?v.projectName:(v.folder?v.folder.split(/[\\/]/).filter(Boolean).pop():'');
@@ -351,6 +361,7 @@ function materialList(r,parent){
 function branchLink(b,p){
   const box=node('p',null,p);node('span',T('복원 완료 · {0}', b.folder)+' ',box);
   const a=node('a',T('복원 폴더에서 대화 열기'),box);a.href='/?workFolder='+encodeURIComponent(b.folder);
+  if(b.notCopied&&b.notCopied.length)node('p',T('복사하지 않은 파일 {0}개(비밀값 규칙·크기 한도 등): {1}', b.notCopiedCount||b.notCopied.length, b.notCopied.slice(0,12).join(', ')+((b.notCopiedCount||0)>12?' …':'')),p).className='hint';
 }
 function definitionEditor(r,p){
   const sec=section(T('구성 버전 편집 및 새 분기에 적용'),p);
@@ -429,7 +440,7 @@ async function show(id){
   const requestMeta=node('div',null,request,'meta');
   node('span',T('사용자 → {0}', (names[i.agent]||i.agent)),requestMeta,'who '+i.agent);
   node('time',date(r.started),requestMeta).dateTime=r.started;
-  node('div',null,request,'body').innerHTML=md(i.request);
+  node('div',null,request,'body').innerHTML=md(reqText(i.request));
   const result=node('section',null,article,'card '+i.agent);
   const meta=node('div',null,result,'meta');
   node('span',names[i.agent]||i.agent,meta,'who '+i.agent);
@@ -470,10 +481,10 @@ async function show(id){
   });
   if(r.children?.length || r.branches?.length){
     const branches=section(T('후속 작업과 복원 폴더'),p);
-    for(const v of r.children||[])linkVersion((names[v.agent]||v.agent)+' · '+v.request,v.id,node('p',null,branches));
+    for(const v of r.children||[])linkVersion((names[v.agent]||v.agent)+' · '+reqText(v.request),v.id,node('p',null,branches));
     for(const b of r.branches||[]){const line=node('p',null,branches);node('span',(b.point==='before'?T('시작 전'):T('종료 후'))+' · ',line);const a=node('a',b.folder,line);a.href='/?workFolder='+encodeURIComponent(b.folder);}
   }
-  if(r.related?.length){const group=section(T('연결된 위임·검토·팀 작업'),p);for(const v of r.related)linkVersion((names[v.agent]||v.agent)+' · '+v.request,v.id,node('p',null,group));}
+  if(r.related?.length){const group=section(T('연결된 위임·검토·팀 작업'),p);for(const v of r.related)linkVersion((names[v.agent]||v.agent)+' · '+reqText(v.request),v.id,node('p',null,group));}
 }
 const fail=e=>{get('dot').classList.remove('on');get('message').textContent=e.message;};
 let timer;
@@ -648,7 +659,7 @@ function conversationHistory(){
       node('time',date(r.ts),meta);
       if(kind==='turn'){
         card.dataset.turn=r.jobId||r.version||r.journal||'conversation';
-        if(r.request)node('p',r.request,card,'activity-text');
+        if(r.request)node('p',reqText(r.request),card,'activity-text');
         if(r.error)node('p',r.error,card,'warn');
         const result=r.answer||r.tail;
         if(result)node('div',result,section(T('응답 보기'),card),'activity-text');

@@ -249,12 +249,18 @@ class WorkVersions {
     const key = normDir(folder);
     const reg = this.listRegisteredProjects().find(r => { try { return normDir(fs.realpathSync(r.folder)) === key; } catch { return false; } });
     if (!reg || !reg.auto_push || !this.studio?.catalog) return null;
-    const res = this.studio.catalog.runAutoPush(this, { projectId: reg.project_id, folder, paths: remaining, agents: Array.isArray(agents) ? agents : [], ownerAuthors: true,
+    const res = this._autoPush({ projectId: reg.project_id, folder, paths: remaining, agents: Array.isArray(agents) ? agents : [], ownerAuthors: true,
       reason: 'auto-push shared · 출처 불명 · turns ' + (labels.length ? labels.join(',') : '?') });
     if (res && res.ok && res.committed && res.head && this.db.isOpen) {
       const done = new Set((res.paths || remaining).map(normDir));
       const ids = entries.filter(e => done.has(normDir(e.file))).map(e => e.id);
       this.db.prepare('UPDATE unattributed_changes SET commit_sha=? WHERE id IN (SELECT value FROM json_each(?))').run(res.head, JSON.stringify(ids));
+    } else if (res && res.ok === false && this.db.isOpen) {
+      // The entries were marked settled before the commit; a commit that failed puts them back, so a later turn's end tries again
+      // (three times per folder while the server runs, so a lasting failure such as a found secret does not repeat for ever).
+      const tries = (this._unattributedTries || (this._unattributedTries = new Map()));
+      const n = (tries.get(key) || 0) + 1; tries.set(key, n);
+      if (n < 3) this.db.prepare('UPDATE unattributed_changes SET settled_at=NULL WHERE commit_sha IS NULL AND id IN (SELECT value FROM json_each(?))').run(JSON.stringify(entries.map(e => e.id)));
     }
     return res;
   }
@@ -637,13 +643,19 @@ class WorkVersions {
         });
       } catch {}
     }
-    for (const info of autoPushList) {
-      setImmediate(() => {
-        try { if (this.db.isOpen) this.studio?.catalog?.runAutoPush(this, info); }
-        catch {}
-      }).unref();
-    }
+    for (const info of autoPushList) setImmediate(() => this._autoPush(info)).unref();
     return recorded;
+  }
+  // Auto-push of a turn's files. A push that failed because git was busy (index.lock) or the network hiccuped is tried once more 20 s
+  // later; one that still fails is reported to the page (onAutoPushFail, set by live-view.js) besides auto_push_log.
+  _autoPush(info, attempt = 0) {
+    let res = null;
+    try { if (this.db.isOpen) res = this.studio?.catalog?.runAutoPush(this, info); } catch (e) { res = { ok: false, error: String(e.message || e) }; }
+    if (!res || res.ok !== false) return res;
+    const transient = /index\.lock|unable to access|could not resolve host|timed out|ETIMEDOUT|ECONNRESET|connection reset|early EOF|HTTP 5\d\d|returned error: 5\d\d/i.test(String(res.error || ''));
+    if (transient && attempt < 1) { setTimeout(() => this._autoPush(info, attempt + 1), 20000).unref(); return res; }
+    try { if (typeof this.onAutoPushFail === 'function') this.onAutoPushFail({ project: info.projectId, folder: info.folder || null, error: res.error, retried: attempt > 0 }); } catch {}
+    return res;
   }
   commitWatchedChanges(baselines, job, config, workflow, prompt, result) {
     if (!Array.isArray(baselines) || !baselines.length) return [];
@@ -767,12 +779,7 @@ class WorkVersions {
         });
       } catch {}
     }
-    for (const info of autoPushList) {
-      setImmediate(() => {
-        try { if (this.db.isOpen) this.studio?.catalog?.runAutoPush(this, info); }
-        catch {}
-      }).unref();
-    }
+    for (const info of autoPushList) setImmediate(() => this._autoPush(info)).unref();
     this.settleUnattributed(); // after this turn's unknown files are recorded and its own pushes queued
     return recorded;
   }
@@ -1132,7 +1139,9 @@ class WorkVersions {
     if(this.active.has(version)) throw Error(T('실행이 끝난 뒤 분기할 수 있습니다'));
     if(!['before','after'].includes(point))throw Error(T('복원 시점을 선택하세요'));
     const snap=point==='before'?r.initial.base:r.final?.after;
-    if(!snap || snap.skipped.length)throw Error(T('완전한 체크포인트가 없어 분기할 수 없습니다'));
+    if(!snap)throw Error(T('완전한 체크포인트가 없어 분기할 수 없습니다'));
+    // Files the checkpoint could not keep (.env and other secrets by rule, links, files over the size limit) do not block the branch any
+    // more: the new folder is made without them and the answer lists them, as work_branch does.
     const preset=definitionId ? this.db.prepare('SELECT id,spec FROM definitions WHERE project=? AND id=?').get(r.project,definitionId) : null;
     if(definitionId && !preset)throw Error(T('프로젝트의 구성 버전을 찾을 수 없습니다'));
     const dir=fs.mkdtempSync(path.join(this.area,'branch-'));
@@ -1152,7 +1161,7 @@ class WorkVersions {
       this.tx(()=>{this.db.prepare('INSERT INTO spaces VALUES (?,?,?)').run(dir,r.project,version);
         this.db.prepare('INSERT INTO forks(folder,point,source) VALUES (?,?,?)').run(dir,point,version);
         this.db.prepare('INSERT INTO pins VALUES (?,?)').run(dir,JSON.stringify(r.initial.materials||[]));});
-      return {folder:dir,parent:version,project:r.project,point};
+      return {folder:dir,parent:version,project:r.project,point,...(snap.skipped.length?{notCopied:snap.skipped.slice(0,50),notCopiedCount:snap.skipped.length}:{})};
     } catch(e){fs.rmSync(dir,{recursive:true,force:true});throw e;}
   }
 }

@@ -3,7 +3,7 @@
 // Claude Code calls this MCP server's `ask` tool whenever a tool needs permission in non-interactive
 // mode (--permission-prompt-tool mcp__approvals__ask). The request is forwarded to the chat server,
 // which shows 허용/거부 buttons in the page and answers when the user decides (or after a timeout).
-// Env (set by live-view.js when it spawns claude): AGENT_CHAT_PORT, AGENT_CHAT_JOB.
+// Env (set by live-view.js when it spawns claude): AGENT_CHAT_PORT, AGENT_CHAT_JOB, AGENT_CHAT_KEY (the turn's key, sent with every ask).
 const http = require('http');
 const readline = require('readline');
 
@@ -14,7 +14,7 @@ function send(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }
 function askServer(args) {
   return new Promise(resolve => {
     const data = JSON.stringify({ jobId: JOB, tool_name: args.tool_name || args.toolName || '', input: args.input || {}, tool_use_id: args.tool_use_id || null });
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/approval/ask', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1' } }, res => {
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/approval/ask', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
       let s = ''; res.on('data', d => s += d); res.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { resolve({ behavior: 'deny', message: '승인 서버 응답을 읽지 못했습니다' }); } });
     });
     req.on('error', e => resolve({ behavior: 'deny', message: '승인 서버에 연결할 수 없습니다: ' + e.message }));
