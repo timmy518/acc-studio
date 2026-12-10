@@ -10,6 +10,8 @@
      (Input.insertText), paste as text, Ctrl+C / Ctrl+X copy the page's selection into this window's clipboard.
    - Control: windows opened on this PC, or every device when ⚙ 「옆 패널 → 다른 기기에서 브라우저 조작 허용」 is on; elsewhere the
      tab says 보기 전용 (tab.setLocalOnly) and sends nothing.
+   - Conversation: a tab belongs to the conversation the server keeps for it (conv: the one the user opened it in, a model's turn's,
+     a popup's opener's) and shows when that conversation is on screen (web/side-pane.js).
    Events read from the page's EventSource (chat.html hands it over in the agentchat:events event): browser.tabs, browser.state,
    browser.attention. CSS: web/side-browser.css (.sb-*). */
 (() => {
@@ -48,7 +50,7 @@
     if (!tab && s.req) { const t = SidePane.tabs().find(x => x.type === 'browser' && x.data.key === s.req && !x.data.sid); if (t) { adopt(t, s.id); tab = t; } }
     if (!tab) {
       if (st.dismissed.has(s.id) || !st.registered) return null;
-      tab = SidePane.open('browser', { id: s.id, title: s.title || '' }, { show: false, focus: false });
+      tab = SidePane.open('browser', { id: s.id, title: s.title || '' }, { show: false, focus: false, conv: s.conv || '' });
     }
     paint(tab, s);
     return tab;
@@ -65,7 +67,7 @@
     st.registered = true;
     SidePane.register({
       type: 'browser', icon: '🌐',
-      key: a => a.id,
+      key: a => a.id, oneTab: true,
       title: a => a.title || T('새 탭'),
       localOnly: !remoteOk(),
       mount, show: start, hide: stop, unmount,
@@ -147,6 +149,7 @@
     const d = tab.data;
     d.state = Object.assign({}, d.state || {}, s);
     s = d.state;
+    if (s.wait) d.waited = true; else if (d.waited) { d.waited = false; tab.settle(); } // the model's wait is over: its marks go
     tab.setTitle(s.title || hostOf(s.url) || T('새 탭'), s.url || '');
     if (!d.url) return;
     if (document.activeElement !== d.url) d.url.value = s.url || '';
@@ -218,7 +221,7 @@
   async function go(tab) {
     const d = tab.data, v = d.url.value.trim();
     if (!v || !control()) return;
-    const r = await post('open', d.sid ? { tab: d.sid, url: v } : { url: v, req: d.key });
+    const r = await post('open', d.sid ? { tab: d.sid, url: v } : { url: v, req: d.key, conv: tab.conv || '' });
     if (r.ok === false) { say(r.error || T('열지 못했습니다'), 'err'); return; }
     if (!d.sid && r.tab && r.tab.id) { adopt(tab, r.tab.id); paint(tab, r.tab); }
     if (r.error) say(T('페이지를 불러오지 못했습니다: {0}', r.error), 'err');
@@ -364,8 +367,8 @@
   }
   function attention(tab, a) {
     if (a.kind === 'wait') { tab.attention(a.message, { open: true }); return; }
-    if (SidePane.isShown()) { tab.activate(); if (a.message) say(a.message); }
-    else tab.attention(a.message);
+    if (SidePane.isShown() && tab.inView()) { tab.activate(); if (a.message) say(a.message); }
+    else tab.attention(a.message); // marked; for a tab of a conversation not on screen the toast also names that conversation
   }
   if (typeof state === 'object' && state && state.es) listen(state.es);
   window.addEventListener('agentchat:events', ev => listen(ev.detail));

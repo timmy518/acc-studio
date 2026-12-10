@@ -8,6 +8,8 @@
 //   - a click on the picture goes to the page at the same place (0..1 of the picture), keys with their text, a finished Korean
 //     syllable as text, a paste as text; the tab's title, the back button and the model's 「계속」 follow the server's events;
 //   - a tab the server already has (opened by the model or another window) appears by itself; × closes it on the server;
+//   - the tabs belong to conversations: the open request names the one on screen; a tab of another conversation stays out of sight,
+//     its wait_user marks that conversation instead of opening the pane, and the mark goes when the wait is over;
 //   - another device: 보기 전용 is shown, the address cannot be changed, a click sends nothing, the ⚙ switch cannot be changed there;
 //   - ⚙ 「옆 패널」 has the switch for other devices, asking once before it turns it on;
 //   - 390 px: the tab takes the whole screen and nothing is wider than the screen; English words in English;
@@ -45,7 +47,7 @@ window.fetch=async(url,opts)=>{
  else if(url==='/api/meta')data={folders:[],defaultCwd:'C:/work',settings:testSettings,sessions:{},local:${local},agy:true,models:{claude:[{slug:'',name:'기본'}],claudeEfforts:[],codex:[],codexLevels:[],antigravity:[]},browser:{available:${avail},name:'Edge',control:${local},remote:false}};
  else if(url.startsWith('/api/entries'))data={entries:testEntries};
  else if(url.startsWith('/api/browser/tabs'))data={available:${avail},name:'Edge',control:${local},remote:!!(testSettings.sidePane&&testSettings.sidePane.remoteBrowser),max:6,tabs:fakeTabs};
- else if(url==='/api/browser/open'){if(!${local}){status=403;data={ok:false,code:'view-only',error:'보기 전용'}}else{const t={id:'b'+(fakeTabs.length+1),url:'https://example.com/',title:'',loading:true,canBack:false,canForward:false,w:800,h:600,req:body.req||'',sleeping:false};fakeTabs.push(t);data={ok:true,url:t.url,tab:t}}}
+ else if(url==='/api/browser/open'){if(!${local}){status=403;data={ok:false,code:'view-only',error:'보기 전용'}}else{const t={id:'b'+(fakeTabs.length+1),url:'https://example.com/',title:'',loading:true,canBack:false,canForward:false,w:800,h:600,req:body.req||'',conv:body.conv||'',sleeping:false};fakeTabs.push(t);data={ok:true,url:t.url,tab:t}}}
  else if(url==='/api/browser/close'){window.fakeTabs=fakeTabs.filter(t=>t.id!==body.tab);data={ok:true}}
  else if(url.startsWith('/api/browser/'))data={ok:true};
  else if(url==='/api/setting'){if(body.sidePane)testSettings.sidePane=body.sidePane;data={ok:true,settings:testSettings}}
@@ -114,7 +116,7 @@ try{
  if(MODE==='ro'){
    check('another device: 보기 전용 is shown and the address cannot be changed',shownEl(h.querySelector('.sp-bar'))&&/보기 전용|View only/.test(h.querySelector('.sp-bar').textContent)&&url.readOnly&&activeTab().querySelector('.sp-lo')&&!activeTab().querySelector('.sp-lo').hidden,h.querySelector('.sp-bar').textContent);
    // a tab the server has shows up, and a click on it sends nothing
-   fakeTabs.push({id:'b9',url:'https://example.com/',title:'Example Domain',loading:false,canBack:false,canForward:false,w:800,h:600,sleeping:false});
+   fakeTabs.push({id:'b9',url:'https://example.com/',title:'Example Domain',loading:false,canBack:false,canForward:false,w:800,h:600,conv:'web-chat',sleeping:false});
    testES.emit('browser.tabs',{tabs:fakeTabs});
    await until(()=>[...document.querySelectorAll('#sidePanel .sp-tab')].some(t=>t.textContent.includes('Example Domain')),'server tab');
    [...document.querySelectorAll('#sidePanel .sp-tab')].find(t=>t.textContent.includes('Example Domain')).click();
@@ -129,7 +131,7 @@ try{
    url.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
    await until(()=>last('open'),'open');
    const op=last('open').body;
-   check('Enter opens the address with the tab\\'s own key',op.url==='example.com'&&/^new-/.test(op.req)&&!op.tab,op);
+   check('Enter opens the address with the tab\\'s own key and the conversation on screen',op.url==='example.com'&&/^new-/.test(op.req)&&!op.tab&&op.conv==='web-chat',op);
    await until(()=>img.naturalWidth>1,'picture');
    check('the picture is drawn from the stream',/\\/api\\/browser\\/stream\\?tab=b1/.test(img.src)&&img.naturalWidth===800&&!shownEl(h.querySelector('.sb-hint')),img.src);
    await until(()=>last('resize'),'resize');
@@ -167,7 +169,7 @@ try{
    h.querySelector('.sb-bar button').click();await until(()=>last('nav'),'nav');
    check('← goes back on the server',last('nav').body.op==='back');
    // a tab the model opened appears by itself, marked until it is looked at
-   fakeTabs.push({id:'b2',url:'https://example.org/',title:'Example Org',loading:false,canBack:false,canForward:false,w:800,h:600,by:'model',sleeping:false});
+   fakeTabs.push({id:'b2',url:'https://example.org/',title:'Example Org',loading:false,canBack:false,canForward:false,w:800,h:600,by:'model',conv:'web-chat',sleeping:false});
    testES.emit('browser.tabs',{tabs:fakeTabs});
    await until(()=>[...document.querySelectorAll('#sidePanel .sp-tab')].some(t=>t.textContent.includes('Example Org')),'model tab');
    testES.emit('browser.attention',{id:'b2',kind:'open',message:'모델이 옆 패널에 페이지를 열었습니다: example.org'});
@@ -177,6 +179,20 @@ try{
    activeTab().querySelector('.sp-x').click();
    await until(()=>last('close'),'close');
    check('× closes it on the server',last('close').body.tab==='b2'&&tabsN()===n-1);
+   // a tab of another conversation (a model's turn there): out of sight here; its wait marks that conversation, the pane stays
+   fakeTabs.push({id:'b3',url:'https://example.net/',title:'Example Net',loading:false,canBack:false,canForward:false,w:800,h:600,by:'model',conv:'other-chat',sleeping:false});
+   testES.emit('browser.tabs',{tabs:fakeTabs});
+   await until(()=>SidePane.tabs().some(t=>t.args.id==='b3'),'other conversation\\'s tab');
+   const b3=SidePane.tabs().find(t=>t.args.id==='b3'),act0=activeTab().textContent,rowTabs=()=>[...document.querySelectorAll('#sidePanel .sp-tab')].filter(t=>shownEl(t));
+   check('a tab of another conversation is not in this conversation\\'s tab row',b3.conv==='other-chat'&&!b3.inView()&&!rowTabs().some(t=>t.textContent.includes('Example Net')),rowTabs().map(t=>t.textContent));
+   testES.emit('browser.state',{id:'b3',wait:{message:'로그인해 주세요'}});
+   testES.emit('browser.attention',{id:'b3',kind:'wait',message:'로그인해 주세요'});
+   await tick(120);
+   check('its wait_user leaves the pane on this conversation\\'s tab and marks the other conversation',activeTab().textContent===act0&&SidePane.waiting('other-chat')&&!SidePane.waiting('web-chat'),{act:activeTab().textContent,act0});
+   testES.emit('browser.state',{id:'b3',wait:null});
+   await tick(120);
+   check('when the wait is over the mark goes',!SidePane.waiting('other-chat'));
+   b3.close();await until(()=>last('close').body.tab==='b3','b3 closed');
    // the picture's stream stops when the tab is not visible
    SidePane.hide();await tick(60);
    check('a hidden tab does not keep its picture stream open',!/\\/api\\/browser\\/stream/.test(img.src));

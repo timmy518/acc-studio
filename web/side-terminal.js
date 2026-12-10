@@ -4,9 +4,12 @@
      terminal   a shell the user opened (「파일 ▾ → 새 탭 → 새 터미널」) or a command a model runs with its terminal tool.
                 Typing, resizing and ending go to the server only from a window opened on this PC, or anywhere when ⚙ 「옆 패널 →
                 다른 기기에서 터미널 입력 허용」 is on; elsewhere the tab says it is view only (tab.setLocalOnly).
-                When a model asks the user to type (tool op ask_user) the pane opens on that tab with 「입력이 필요합니다」.
+                When a model asks the user to type (tool op ask_user) the pane opens on that tab with 「입력이 필요합니다」 (a terminal of
+                a conversation not on screen marks that conversation in the list instead, see web/side-pane.js).
      termout    「실행 출력」: the live output of a command Codex runs in its turn, read only. It appears quietly in the tab row when the
-                pane is open, and opens from the command's row in the turn's steps (SideTerminal.openExec).
+                pane is open on its conversation, and opens from the command's row in the turn's steps (SideTerminal.openExec).
+   Every tab belongs to its terminal's conversation (meta conv): a model's command gets its tab in its own conversation, shown when
+   that conversation is on screen.
    The kinds are registered only when the server has a way to start a terminal (/api/terms on).
    chat.html hands its event stream over (window.pageEvents and SideTerminal.listen(es, reconnecting) in connectEvents).
    A tab opened again after the page reloads finds its terminal by id and shows the output the server kept.
@@ -189,7 +192,7 @@
       if (!d.gone && ST.info && ST.info.canInput && m.kind === 'shell') post('/api/term/close', { id: m.id });
     }
   }
-  const kindBase = { mount: mountTerminal, unmount: unmountTerminal, key: a => a.id || 'new-' + Date.now() + Math.random().toString(36).slice(2, 6),
+  const kindBase = { mount: mountTerminal, unmount: unmountTerminal, oneTab: true, key: a => a.id || 'new-' + Date.now() + Math.random().toString(36).slice(2, 6),
     show(host, tab) { requestAnimationFrame(() => { fitNow(tab); if (canType(tab.data) && tab.data.term) tab.data.term.focus(); }); } };
   function register() {
     SP.register(Object.assign({ type: 'terminal', icon: '⌨', title: a => (a.id && ST.terms.get(a.id) && ST.terms.get(a.id).title) || T('터미널'), localOnly: true,
@@ -210,16 +213,16 @@
   function onOpen(m) {
     ST.terms.set(m.id, m);
     if (ST.tabs.get(m.id)) return;
-    if (m.conv !== currentConv()) return;
-    if (m.kind === 'exec') { if (SP.isShown()) openTab(m); return; } // Codex's own command: only into a pane that is open
+    if (m.kind === 'exec') { if (SP.isShown() && m.conv === currentConv()) openTab(m); return; } // Codex's own command: only into a pane open on its conversation
     if (m.by === 'user' && m.client === ST.client) return;           // this window opened it and has its tab
-    openTab(m);
+    openTab(m);                                                       // a tab of its conversation, shown when that conversation is on screen
   }
   function onUpdate(m) {
     ST.terms.set(m.id, Object.assign({}, ST.terms.get(m.id) || {}, m));
     const tab = ST.tabs.get(m.id); if (!tab) return;
     const d = tab.data, before = d.meta || {};
     d.meta = Object.assign({}, before, m);
+    if (before.ask && !d.meta.ask) tab.settle(); // the request was answered (here or in another window): its marks go
     paint(tab);
     if (before.cols !== m.cols || before.rows !== m.rows) fitNow(tab);
   }
@@ -242,7 +245,7 @@
       }
     } catch (e) { /* no notifications here */ }
   }
-  function onClose(ev) { const tab = ST.tabs.get(ev.id); ST.terms.delete(ev.id); if (tab) gone(tab, T('이 터미널은 닫혔습니다.')); }
+  function onClose(ev) { const tab = ST.tabs.get(ev.id); ST.terms.delete(ev.id); if (tab) { gone(tab, T('이 터미널은 닫혔습니다.')); tab.settle(); } }
 
   // ---- what the server has: on/off, who may type, the terminals that live ----
   async function refresh(restore) {
@@ -261,11 +264,11 @@
     for (const m of j.terms || []) {
       ST.terms.set(m.id, Object.assign({}, ST.terms.get(m.id) || {}, m));
       const tab = ST.tabs.get(m.id);
-      if (tab) { tab.data.meta = Object.assign({}, tab.data.meta || {}, m); paint(tab); if (restore === 'resync') resync(tab); }
+      if (tab) { const was = tab.data.meta || {}; tab.data.meta = Object.assign({}, was, m); if (was.ask && !m.ask) tab.settle(); paint(tab); if (restore === 'resync') resync(tab); }
       else if (restore && m.kind !== 'exec' && m.status === 'running') openTab(m, m.ask ? { show: true, focus: true } : {}); // back after a reload
       if (restore === true && m.ask && m.status === 'running') onAsk({ id: m.id, message: m.ask.message });
     }
-    for (const [id, tab] of ST.tabs) if (!ids.has(id) && !tab.data.gone && tab.data.meta && tab.data.meta.id) gone(tab, T('서버가 다시 시작되었거나 터미널이 닫혀 이 터미널은 끝났습니다.'));
+    for (const [id, tab] of ST.tabs) if (!ids.has(id) && !tab.data.gone && tab.data.meta && tab.data.meta.id) { gone(tab, T('서버가 다시 시작되었거나 터미널이 닫혀 이 터미널은 끝났습니다.')); tab.settle(); }
     for (const tab of ST.tabs.values()) paint(tab);
     return j;
   }

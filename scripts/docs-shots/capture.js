@@ -424,7 +424,8 @@ async function runPrep(page, steps) {
     // the side pane's browser (src/server/browser-pane.js): open the demo site in a new server tab, or close every tab
     else if (s.browserOpen != null) {
       await startSite();
-      const r = await post('/api/browser/open', { url: `http://localhost:${SITE_PORT}${s.browserOpen || '/'}` });
+      const conv = await page.evaluate('(window.state && state.sel && state.sel.root) || ""'); // a tab of the conversation on screen
+      const r = await post('/api/browser/open', { url: `http://localhost:${SITE_PORT}${s.browserOpen || '/'}`, conv });
       BROWSER_TAB = (r.tab && r.tab.id) || '';
       if (!BROWSER_TAB || r.ok === false) log('  ! prep browserOpen:', JSON.stringify(r).slice(0, 300));
     } else if (s.browserClose) {

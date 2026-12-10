@@ -13,6 +13,11 @@
 //   - 390 px: the pane takes the whole screen with a close button big enough to press.
 //   - the tabs are kept per conversation in localStorage (path, view, picked tab, whether the pane was shown, and a kind's own
 //     state through persist); the next frame (a reload of the same browser) opens them again, a kind registered late included.
+//   - (1366) each conversation has its own tabs: another conversation hides them and shows its own (none: the empty screen, the
+//     pane stays open), the same file in two conversations is two tabs, 「탭 모두 닫기」 closes this conversation's only; a tab of
+//     a conversation not on screen that waits for the user marks that row of the list (「⌨ 입력 대기」) and says so in a toast
+//     without moving the pane, picking that conversation opens the pane on the tab, settle() takes the mark away; the whole view
+//     has a set of its own, kept as *.
 // Usage: node tests/page/side-pane-test.cjs [path to a live-view.js]
 // The fixture (startFixture) is also used by a screenshot script: require this file and call it.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
@@ -33,7 +38,8 @@ function pre(lang, dict) {
   return `<script>
 window.testErrors=[];window.addEventListener('error',e=>testErrors.push(e.message));
 if(!sessionStorage.getItem('sp-keep'))localStorage.clear();
-window.testConvs=[{root:'pane-chat',members:['pane-chat'],agents:['claude'],latest:{claude:'pane-chat'},agent:'claude',name:'Side pane',cwd:'C:/work',project:'work',last_ts:'2026-12-10T10:00:00Z',webchat:true}];
+window.testConvs=[{root:'pane-chat',members:['pane-chat'],agents:['claude'],latest:{claude:'pane-chat'},agent:'claude',name:'Side pane',cwd:'C:/work',project:'work',last_ts:'2026-12-10T10:00:00Z',webchat:true},
+  {root:'pane-two',members:['pane-two'],agents:['codex'],latest:{codex:'pane-two'},agent:'codex',name:'Second chat',cwd:'C:/work',project:'work',last_ts:'2026-12-10T09:00:00Z',webchat:true}];
 window.testEntries=[{ts:'2026-12-10T09:59:00.000Z',agent:'claude',role:'user',session_id:'pane-chat',cwd:'C:/work',project:'work',summary:'옆 패널을 만들어 줘'},
   {ts:'2026-12-10T10:00:00.000Z',agent:'claude',role:'assistant',session_id:'pane-chat',cwd:'C:/work',project:'work',summary:${JSON.stringify(ANSWER)}}];
 window.fileReqs=[];window.diffReqs=[];
@@ -233,6 +239,54 @@ try{
  if(W===1366){const p=SidePane.open('probe',{id:'p1'},{focus:false,show:false});p.data.n=9;SidePane.persist();await tick(250);
    const k=(JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')||'{}'))['pane-chat']||{};
    check('a kind with persist keeps what it returns',(k.tabs||[]).length===2&&k.tabs[1].type==='probe'&&k.tabs[1].state.n===9&&k.active===0,k);}
+ if(W===1366){ /* tabs per conversation; the 1000 frame expects pane-chat as this frame leaves it (its file picked, the probe, shown) */
+   const vis=()=>[...document.querySelectorAll('#sidePanel .sp-tab')].filter(t=>shownEl(t));
+   const row=nm=>[...document.querySelectorAll('#convs .conv')].find(r=>r.textContent.includes(nm));
+   const mine=c=>SidePane.tabs().filter(t=>t.conv===c);
+   const appTab=SidePane.active();
+   await selectConv(testConvs[1]);await tick(80);
+   check('another conversation hides this one\\'s tabs: no tab row, the empty screen, the pane still open',vis().length===0&&!shownEl(document.querySelector('#sidePanel .sp-tabs'))&&shownEl(document.querySelector('#sidePanel .sp-empty'))&&P().style.display!=='none'&&SidePane.active()===null&&mine('pane-chat').length===2,{vis:vis().length,act:SidePane.active()&&SidePane.active().conv});
+   SidePane.openFile('docs/guide.md',{cwd:'C:/work'});
+   await until(()=>host()&&host().querySelector('.sp-md'),'guide in pane-two');
+   SidePane.openFile('src/app.js',{cwd:'C:/work'});
+   await until(()=>host()&&host().querySelector('.sp-src')&&activeTab().textContent.includes('app.js'),'app.js in pane-two');
+   check('its own tabs open there, and the same file as in the other conversation is a tab of its own',vis().length===2&&mine('pane-two').length===2&&SidePane.tabs().filter(t=>t.type==='file'&&/app\\.js$/.test(t.args.path)).length===2,{vis:vis().map(t=>t.textContent),all:SidePane.tabs().map(t=>t.conv+':'+t.type)});
+   SidePane.register({type:'waiter',icon:'⌨',oneTab:true,key:a=>a.id,title:a=>'waiter '+a.id,mount(h){h.append(document.createTextNode('waiting for input'))}});
+   const w1=SidePane.open('waiter',{id:'w1'},{show:false,focus:false,conv:'pane-chat'}); /* like a model's terminal of the other conversation */
+   const before=activeTab().textContent;
+   w1.attention('입력이 필요합니다: 비밀번호를 넣어 주세요',{open:true});await tick(120);
+   check('a waiting tab of a conversation not on screen leaves the pane where it is',activeTab().textContent===before&&SidePane.active().conv==='pane-two'&&!w1.inView(),{act:activeTab().textContent});
+   check('its row in the list says 「⌨ 입력 대기」, the other rows do not',!!(row('Side pane')&&row('Side pane').querySelector('.spwait'))&&shownEl(row('Side pane').querySelector('.spwait'))&&!row('Second chat').querySelector('.spwait')&&SidePane.waiting('pane-chat'),row('Side pane')&&row('Side pane').innerHTML.slice(0,300));
+   check('a toast names that conversation',/「Side pane」/.test(document.getElementById('toasts').innerText)&&/비밀번호를 넣어 주세요/.test(document.getElementById('toasts').innerText),document.getElementById('toasts').innerText);
+   SidePane.hide();await tick(40);
+   await selectConv(testConvs[0]);await tick(120);
+   check('picking that conversation opens the pane on the waiting tab, and the mark goes',P().style.display!=='none'&&SidePane.active()===w1&&!document.querySelector('#convs .spwait')&&!SidePane.waiting('pane-chat'),{act:SidePane.active()&&SidePane.active().args,mark:!!document.querySelector('#convs .spwait')});
+   check('its own tabs are back, the other conversation\\'s hidden',vis().length===3&&vis().every(t=>!/guide\\.md/.test(t.textContent)),vis().map(t=>t.textContent));
+   const w2=SidePane.open('waiter',{id:'w2'},{show:false,focus:false,conv:'pane-two'});
+   w2.attention('입력이 필요합니다: 한 번 더',{open:true});await tick(80);
+   const marked=!!(row('Second chat')&&row('Second chat').querySelector('.spwait'));
+   w2.settle();await tick(80);
+   check('settle() (the wait is over elsewhere) takes the mark away',marked&&!document.querySelector('#convs .spwait')&&!SidePane.waiting('pane-two'),{marked});
+   w1.close();w2.close();
+   await selectConv(null);await tick(80);
+   check('the whole view shows none of the conversations\\' tabs',vis().length===0,vis().map(t=>t.textContent));
+   SidePane.openFile('src/app.js',{cwd:'C:/work'});
+   await until(()=>host()&&host().querySelector('.sp-src'),'app.js in the whole view');
+   await tick(250);
+   check('a tab opened there belongs to the whole view\\'s own set, kept as *',vis().length===1&&mine('').length===1&&((JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')||'{}'))['*']||{tabs:[]}).tabs.length===1,localStorage.getItem('agentchat.sidePane.tabs'));
+   await selectConv(testConvs[0]);await tick(80);
+   const hiddenThere=vis().length===2&&mine('').length===1&&!mine('')[0].inView();
+   await selectConv(null);await tick(80);
+   check('it is hidden in a conversation and comes back in the whole view',hiddenThere&&vis().length===1&&SidePane.active()&&SidePane.active().conv==='',{hiddenThere,vis:vis().length});
+   SidePane.active().close();
+   await selectConv(testConvs[1]);await tick(80);
+   document.getElementById('sidePaneMenuBtn').click();await tick(80);
+   [...document.querySelectorAll('#sidePaneMenu .mi')].find(b=>b.textContent==='탭 모두 닫기').click();await tick(80);
+   check('「탭 모두 닫기」 closes this conversation\\'s tabs only',mine('pane-two').length===0&&mine('pane-chat').length===2,SidePane.tabs().map(t=>t.conv+':'+t.type));
+   await selectConv(testConvs[0]);appTab.activate();await tick(250);
+   const k2=JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')||'{}');
+   check('nothing is left kept for the other conversation or the whole view; this one is as it was',!k2['pane-two']&&!k2['*']&&(k2['pane-chat']||{tabs:[]}).tabs.length===2&&k2['pane-chat'].active===0&&k2['pane-chat'].shown===true,k2);
+ }
  check('no browser errors',testErrors.length===0,testErrors);
 }catch(e){results.push({name:W+'px: test exception',ok:false,info:String(e&&e.stack||e)})}
 parent.postMessage({width:W,results},'*');

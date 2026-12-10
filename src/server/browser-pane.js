@@ -13,7 +13,8 @@
      GET  /api/browser/stream?tab=<id>         the tab's picture: multipart/x-mixed-replace JPEG frames for an <img>. While nobody
                                                watches a tab its screencast is stopped; a slow reader gets the newest frame only.
      GET  /api/browser/frame?tab=<id>          the last frame as one JPEG
-     POST /api/browser/open      { url, tab?, req? }   a new tab (or the given tab goes there); req: the window's own key for it
+     POST /api/browser/open      { url, tab?, req?, conv? }   a new tab (or the given tab goes there); req: the window's own key for it;
+                                 conv: the conversation it belongs to (the side pane shows it with that conversation)
      POST /api/browser/nav       { tab, op: back | forward | reload | stop }
      POST /api/browser/input     { tab, events: [...] } mouse (t:'m', e: move|down|up, x, y as 0..1 of the picture, b, bs, n, m),
                                                wheel (t:'w', x, y, dx, dy), key (t:'k', e: down|up, key, code, kc, text, m, loc),
@@ -583,7 +584,7 @@ function createBrowserPane(o) {
       if (b.tab && !tab) return { ok: false, status: 404, error: T('그 브라우저 탭이 없습니다.') };
       if (!tab) {
         if (tabs.size >= MAX_TABS) return { ok: false, status: 409, code: 'full', error: T('브라우저 탭은 {0}개까지 열 수 있습니다. 쓰지 않는 탭을 닫아 주세요.', MAX_TABS) };
-        tab = makeTab({ by: 'user', req: String(b.req || '').slice(0, 60) });
+        tab = makeTab({ by: 'user', conv: String(b.conv || '').slice(0, 200), req: String(b.req || '').slice(0, 60) });
         emitTabs();
       }
       tab.usedAt = Date.now();

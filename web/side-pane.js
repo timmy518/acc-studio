@@ -2,6 +2,15 @@
 /* The side pane: one panel of the right-hand column (#drawer) of web/chat.html, with a row of tabs.
    Like the column's other panels it is shown one at a time (chat.html panelSync); its tabs stay while another panel is open.
    It opens by itself when a file link or a changed file of an answer is clicked, and from 「도구 ▾ → 옆 패널」.
+   Every tab belongs to one conversation, and the pane shows the tabs of the conversation on screen: picking another conversation
+   hides this one's tabs (they stay open, a terminal goes on running) and brings back that one's, its last picked tab picked; the
+   pane itself stays open or closed. The whole view and a new conversation not sent yet share a set of their own (conversation '').
+   A tab joins the conversation open() names in opts.conv (a terminal's or a browser tab's own, a kept tab's), else the one on screen.
+   The same file opened in two conversations is two tabs; a kind with oneTab (its tab stands for one thing on the server: a terminal,
+   a browser tab) has one tab in all, in the conversation it belongs to. A tab of a conversation not on screen that asks for attention
+   with open (a terminal or the browser waiting for the user) leaves the screen alone: the tab is marked, a toast names its
+   conversation, SidePane.waiting(root) turns true (event sidepane:waiting; chat.html marks that row of the conversation list with
+   「⌨ 입력 대기」) and picking that conversation opens the pane on the tab.
    Tab kinds are registered; this file brings the 「파일」 kind. Another file can add a kind without changing this one:
 
      SidePane.register({
@@ -10,6 +19,7 @@
        title: args => 'Terminal',        // the tab's first title (tab.setTitle changes it later)
        key: args => args.id,             // tabs with the same key are one tab: open() again focuses it (default: JSON of args)
        localOnly: true,                  // the tab starts marked 「이 PC에서만 조작」 (tab.setLocalOnly changes it)
+       oneTab: true,                     // optional: one tab per key in all conversations (the key names a thing on the server)
        mount(host, tab) {},              // build the tab into host (an empty div), once, when the tab is made
        update(host, tab, args) {},       // optional: open() was called again for this tab with new args (default: tab.args = args)
        show(host, tab) {},               // optional: the tab became visible (its panel shown and the tab picked)
@@ -21,12 +31,12 @@
      const tab = SidePane.open('terminal', { id: 't1' }, { focus: true, show: true });
 
    Keeping tabs over a reload (a refresh, or the page reloading itself for a new server version): the open tabs of each conversation
-   are kept in this browser (localStorage agentchat.sidePane.tabs: { <conversation root>: { tabs: [{ type, args, state }], active, shown,
-   at } }, the last 30 conversations). A tab belongs to the conversation of args.conv, else to the one selected when it was opened.
-   When a conversation is selected and the pane has no tab of a keeping kind open (so also right after a reload, even when the
-   terminal and browser tabs, which come back from the server by themselves, were opened first), its kept tabs are opened again
-   (without focus; the kept picked tab is picked, the pane shown if it was) and each kind builds its tab as usual: it reads its
-   content again. Only kinds with persist take part:
+   are kept in this browser (localStorage agentchat.sidePane.tabs: { <conversation root, * for the shared set>: { tabs: [{ type, args,
+   state }], active, shown, at } }, the last 30 conversations), each under the conversation it belongs to.
+   When a conversation is picked (or the pane is shown) and that conversation has no tab of a keeping kind open (so also right after
+   a reload, even when the terminal and browser tabs, which come back from the server by themselves, were opened first), its kept
+   tabs are opened again (without focus; the kept picked tab is picked, and the pane shown if it was, the first time in a page) and
+   each kind builds its tab as usual: it reads its content again. Only kinds with persist take part:
      persist: true                       keep tab.args as they are
      persist(tab) → { args, state } | null   what to keep (JSON only); args default to tab.args; null = do not keep this tab
    A tab made again this way has tab.restored = the state kept last time (undefined for a new tab), already set when mount runs.
@@ -36,19 +46,25 @@
 
    The tab object that mount and the other hooks get, and open() returns:
      tab.id, tab.type, tab.args, tab.host (the tab's div), tab.data ({} the kind may keep things in)
+     tab.conv        the conversation the tab belongs to ('' = the shared set); tab.inView() is true while it is on screen
      tab.bar         a div above the host's content area for notes such as 「보기 전용」 (empty and hidden until used)
      tab.setTitle(text, tooltip)
      tab.setLocalOnly(on, note)   marks the tab 「PC」 and, when this window is not on this PC, shows note (or a default) in tab.bar
      tab.attention(message, { open })  marks the tab until it is looked at; open:true also shows the pane and picks the tab
-                                       (for a terminal waiting for input); the message is shown as a toast
+                                       (for a terminal waiting for input); the message is shown as a toast. For a tab of a
+                                       conversation not on screen see above (the conversation is marked, the pane left alone)
+     tab.settle()    what the tab waited for is over (input given elsewhere, the terminal ended): its mark and the conversation's go
      tab.activate(), tab.close(), tab.isActive(), tab.visible()
-   SidePane: register(kind), open(type, args, opts), show(), hide(), toggle(), isShown(), tabs(), active(), close(tabId), persist(),
-     find(type, key), isLocal() (this window was opened on this PC: /api/meta local), parseRef(link text), openFile(path, opts),
-     openChange(anchor) (an a[data-diff] of an answer card).
+   SidePane: register(kind), open(type, args, opts), show(), hide(), toggle(), isShown(), tabs() (every conversation's), active(),
+     close(tabId), persist(), find(type, key), isLocal() (this window was opened on this PC: /api/meta local), parseRef(link text),
+     openFile(path, opts), openChange(anchor) (an a[data-diff] of an answer card), waiting(root) (a tab of that conversation waits
+     for the user while another conversation is on screen; '' = the shared set).
    Events on window (CustomEvent, detail { tab } unless noted): sidepane:open (a tab made), sidepane:close, sidepane:activate,
-     sidepane:attention ({ tab, message }), sidepane:show and sidepane:hide (detail {}).
+     sidepane:attention ({ tab, message }), sidepane:show and sidepane:hide (detail {}), sidepane:waiting ({ convs }: the
+     conversations waiting(root) is true for changed).
    CSS (web/side-pane.css): #sidePanel.sp, .sp-grip, .sp-tabs, .sp-tab (aria-selected, .att, .sp-ti .sp-tt .sp-lo .sp-x), .sp-body,
-     .sp-host (one per tab, hidden unless picked), .sp-bar, .sp-empty; body classes sp-on (pane shown) and sp-wide (wide view);
+     .sp-host (one per tab, hidden unless picked), .sp-bar, .sp-empty, .conv .spwait (the conversation list's 「입력 대기」);
+     body classes sp-on (pane shown) and sp-wide (wide view);
      the width is the body's --sp-w (stored in localStorage agentchat.sidePane.width).
    The page's own helpers are used as they are: T, esc, md, copyText, toast, askYes, sideShow, closeMenus, state. */
 (() => {
@@ -59,9 +75,10 @@
   const button = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; return b; };
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* private mode */ } } };
   const W_KEY = 'agentchat.sidePane.width', WIDE_KEY = 'agentchat.sidePane.wide', WRAP_KEY = 'agentchat.sidePane.wrap', TABS_KEY = 'agentchat.sidePane.tabs', TABS_MAX = 30;
+  const keptKey = conv => conv || '*'; // the shared set ('') is kept as *
   const emit = (name, detail) => window.dispatchEvent(new CustomEvent('sidepane:' + name, { detail: detail || {} }));
   const kinds = new Map(), tabs = [], closed = [];
-  let active = null, seq = 0, built = false, wasShown = false;
+  let active = null, seq = 0, built = false, wasShown = false, viewOf = null; // viewOf: the conversation whose tabs the pane shows now
 
   // ---- paths ----
   const isAbs = p => /^[a-zA-Z]:[\\/]/.test(p) || /^[\\/]/.test(p);
@@ -95,6 +112,9 @@
   const currentConv = () => { const st = pageState(); return (st && st.sel && st.sel.root) || ''; };
   // the conversation a session id belongs to (a card of the whole view names its own session, not the conversation's root)
   const convRoot = id => { if (!id) return ''; const st = pageState(), c = st && Array.isArray(st.convs) ? st.convs.find(x => x.root === id || (x.members || []).includes(id)) : null; return c ? c.root : String(id); };
+  // every tab belongs to one conversation ('' = the shared set of the whole view and of a new conversation not sent yet)
+  const inView = t => t.conv === currentConv();
+  const convName = root => { const st = pageState(), c = st && Array.isArray(st.convs) ? st.convs.find(x => x.root === root) : null; return (c && (c.name || c.title)) || String(root).slice(0, 8); };
 
   // ---- the panel ----
   const panel = () => byId('sidePanel');
@@ -136,7 +156,7 @@
     document.body.classList.toggle('sp-on', on);
     if (on === wasShown) return;
     wasShown = on;
-    if (active) { const k = kinds.get(active.type); try { if (on) { active.el.classList.remove('att'); k.show && k.show(active.host, active.api); } else if (k.hide) k.hide(active.host, active.api); } catch (e) { console.error(e); } }
+    if (active) { const k = kinds.get(active.type); try { if (on) { looked(active); k.show && k.show(active.host, active.api); } else if (k.hide) k.hide(active.host, active.api); } catch (e) { console.error(e); } }
     if (on && !active) paintEmpty();
     emit(on ? 'show' : 'hide');
     persist();
@@ -144,7 +164,8 @@
   function show() {
     const p = build();
     if (!p) return;
-    if (!isShown()) p.style.display = 'flex';
+    ensureView();
+    if (!isShown()) { restoreConv(currentConv()); p.style.display = 'flex'; }
     if (typeof sideShow === 'function') sideShow(false); // on a narrow screen the conversation list gives way
     sync();
   }
@@ -182,24 +203,27 @@
     return kind;
   }
   function keyOf(kind, args) { return kind.type + ':' + (kind.key ? String(kind.key(args)) : JSON.stringify(args || {})); }
-  function find(type, key) { return (tabs.find(t => t.type === type && t.key === type + ':' + key) || {}).api || null; }
+  function find(type, key) { const k = type + ':' + key, t = tabs.find(x => x.key === k && inView(x)) || tabs.find(x => x.key === k); return t ? t.api : null; } // the one on screen first
   function open(type, args, opts) {
     opts = opts || {};
     const kind = kinds.get(type);
     if (!kind) throw Error('SidePane.open: unknown tab kind ' + type);
     if (!build()) return null;
+    ensureView();
     args = args || {};
-    const key = keyOf(kind, args);
-    let tab = tabs.find(t => t.key === key);
+    const key = keyOf(kind, args), conv = typeof opts.conv === 'string' ? convRoot(opts.conv) : currentConv();
+    let tab = tabs.find(t => t.key === key && (kind.oneTab || t.conv === conv));
     if (tab) { try { if (kind.update) kind.update(tab.host, tab.api, args); else tab.args = tab.api.args = args; } catch (e) { console.error(e); } }
-    else tab = makeTab(kind, key, args, opts);
-    if (opts.show !== false) show();
-    if (opts.focus !== false || !active) activate(tab);
+    else tab = makeTab(kind, key, args, opts, conv);
+    if (inView(tab)) {
+      if (opts.show !== false) show();
+      if (opts.focus !== false || !active) activate(tab);
+    } else if (opts.focus) tab.seen = ++seq; // another conversation's tab: picked first when that conversation is on screen
     persist();
     return tab.api;
   }
-  function makeTab(kind, key, args, opts) {
-    const tab = { id: 'sp' + (++seq), type: kind.type, key, args, conv: convRoot((opts && opts.conv) || args.conv || currentConv()) };
+  function makeTab(kind, key, args, opts, conv) {
+    const tab = { id: 'sp' + (++seq), type: kind.type, key, args, conv };
     const b = el('button', 'sp-tab'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); b.id = tab.id + '-tab';
     const ic = el('span', 'sp-ti', kind.icon || ''), tt = el('span', 'sp-tt'), lo = el('span', 'sp-lo', T('PC')), x = el('span', 'sp-x', '×');
     lo.hidden = true; lo.title = T('이 PC에서 연 창에서만 조작할 수 있습니다');
@@ -220,34 +244,45 @@
       },
       attention(message, o) {
         if (!(tab === active && isShown())) b.classList.add('att');
-        if (o && o.open) { show(); activate(tab); }
-        if (message) say(message);
+        if (inView(tab)) {
+          if (o && o.open) { show(); activate(tab); }
+          if (message) say(message);
+        } else { // another conversation's tab: the screen stays; the tab is picked first, and opened, when its conversation is picked
+          tab.seen = ++seq;
+          if (o && o.open && !tab.wantOpen) { tab.wantOpen = true; marks(); }
+          if (message) say(tab.conv ? T('「{0}」 대화의 옆 패널: {1}', convName(tab.conv), message) : T('전체 보기의 옆 패널: {0}', message));
+        }
         emit('attention', { tab: api, message: message || '' });
       },
-      activate() { activate(tab); show(); },
+      settle() { b.classList.remove('att'); if (tab.wantOpen) { tab.wantOpen = false; marks(); } },
+      activate() { activate(tab); if (inView(tab)) show(); },
       close() { closeTab(tab); },
       isActive() { return tab === active; },
-      visible() { return tab === active && isShown(); }
+      visible() { return tab === active && isShown(); },
+      inView() { return inView(tab); }
     };
     Object.defineProperty(api, 'args', { get: () => tab.args, set: v => { tab.args = v; } });
+    Object.defineProperty(api, 'conv', { get: () => tab.conv });
     if (opts && opts.restored !== undefined && opts.restored !== null) api.restored = opts.restored;
     api.setTitle(kind.title ? kind.title(args) : kind.type);
     if (kind.localOnly) api.setLocalOnly(true);
     strip.append(b); body.append(host);
     tabs.push(tab);
+    paintStrip();
     try { kind.mount(host, api); } catch (e) { console.error(e); host.append(el('div', 'hint', T('이 탭을 그리지 못했습니다: {0}', e.message))); }
     emit('open', { tab: api });
     return tab;
   }
   function activate(tab) {
     if (!tab || !tabs.includes(tab)) return;
+    if (!inView(tab)) { tab.seen = ++seq; persist(); return; } // another conversation's tab: the one picked when that conversation is on screen
     if (active && active !== tab) {
       active.el.setAttribute('aria-selected', 'false'); active.host.hidden = true;
       const k = kinds.get(active.type); if (k.hide && isShown()) try { k.hide(active.host, active.api); } catch (e) { console.error(e); }
     }
     const was = active; active = tab; tab.seen = ++seq;
     tab.el.setAttribute('aria-selected', 'true'); tab.host.hidden = false; empty.hidden = true;
-    if (isShown()) tab.el.classList.remove('att');
+    if (isShown()) looked(tab);
     tab.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (was !== tab && isShown()) { const k = kinds.get(tab.type); if (k.show) try { k.show(tab.host, tab.api); } catch (e) { console.error(e); } }
     emit('activate', { tab: tab.api });
@@ -260,13 +295,50 @@
     if (tab === active && k.hide && isShown()) try { k.hide(tab.host, tab.api); } catch (e) { console.error(e); }
     try { k.unmount && k.unmount(tab.host, tab.api); } catch (e) { console.error(e); }
     tabs.splice(i, 1); tab.el.remove(); tab.host.remove();
-    closed.unshift({ type: tab.type, args: tab.args, title: tab.el.querySelector('.sp-tt').textContent, key: tab.key });
-    closed.splice(10);
-    if (tab === active) { active = null; const next = tabs[i] || tabs[i - 1]; if (next) activate(next); else paintEmpty(); }
+    closed.unshift({ type: tab.type, args: tab.args, title: tab.el.querySelector('.sp-tt').textContent, key: tab.key, conv: tab.conv });
+    closed.splice(20);
+    if (tab === active) { active = null; const next = tabs.slice(i).find(inView) || tabs.slice(0, i).reverse().find(inView); if (next) activate(next); else paintEmpty(); }
+    if (tab.wantOpen) { tab.wantOpen = false; marks(); }
+    paintStrip();
     emit('close', { tab: tab.api });
     persist();
   }
   function reopenClosed(c) { const i = closed.indexOf(c); if (i >= 0) closed.splice(i, 1); open(c.type, c.args); }
+
+  // ---- the conversation on screen: its tabs in the tab row, the others' hidden (they stay open) ----
+  function paintStrip() {
+    if (!strip) return;
+    let any = false;
+    for (const t of tabs) { const here = inView(t); t.el.hidden = !here; if (here) any = true; }
+    strip.hidden = !any;
+  }
+  function applyView() {
+    const v = currentConv();
+    if (!built) { viewOf = v; return; }
+    paintStrip();
+    if (viewOf === v) return;
+    viewOf = v;
+    if (active && active.conv !== v) {
+      const was = active, k = kinds.get(was.type);
+      was.el.setAttribute('aria-selected', 'false'); was.host.hidden = true; active = null;
+      if (k.hide && isShown()) try { k.hide(was.host, was.api); } catch (e) { console.error(e); }
+    }
+    const pick = tabs.filter(inView).sort((a, b) => (b.seen || 0) - (a.seen || 0))[0];
+    if (pick) activate(pick);
+    else { empty.hidden = false; if (isShown()) paintEmpty(); } // a hidden pane paints its empty screen when it is shown (sync)
+  }
+  function ensureView() { if (built && viewOf !== currentConv()) applyView(); }
+  // a tab looked at: its mark goes, and so does the wait it brought to its conversation's row
+  function looked(tab) { tab.el.classList.remove('att'); if (tab.wantOpen) { tab.wantOpen = false; marks(); } }
+  // the conversations with a tab that waits for the user while another conversation is on screen (chat.html marks their rows)
+  let marked = '';
+  function marks() {
+    const list = [...new Set(tabs.filter(t => t.wantOpen).map(t => t.conv))].sort(), k = list.join('\n');
+    if (k === marked) return;
+    marked = k;
+    emit('waiting', { convs: list });
+  }
+  const waiting = root => tabs.some(t => t.wantOpen && t.conv === String(root || ''));
 
   // ---- keeping the tabs of each conversation over a reload (localStorage TABS_KEY; see the head of this file) ----
   const owners = new Set(), pending = new Map(); // conversations whose kept tabs this page writes; kept tabs of kinds not registered yet
@@ -285,14 +357,14 @@
     clearTimeout(persistTimer); persistTimer = 0;
     if (restoring) return;
     const all = readKept(), cur = currentConv(), now = Date.now();
-    for (const t of tabs) if (t.conv && keeps(t)) owners.add(t.conv); // a terminal or browser tab alone does not make this page forget a conversation's kept tabs
+    for (const t of tabs) if (keeps(t)) owners.add(t.conv); // a terminal or browser tab alone does not make this page forget a conversation's kept tabs
     for (const conv of owners) {
-      const list = [], mine = [];
+      const list = [], mine = [], key = keptKey(conv);
       for (const t of tabs) if (t.conv === conv) { const s = keptOf(t); if (s) { list.push(s); mine.push(t); } }
       for (const s of pending.get(conv) || []) list.push(s); // kept tabs of a kind that has not registered (yet) stay kept
-      if (!list.length) { delete all[conv]; continue; }
+      if (!list.length) { delete all[key]; continue; }
       const pick = mine.includes(active) ? active : mine.slice().sort((a, b) => (b.seen || 0) - (a.seen || 0))[0];
-      all[conv] = { tabs: list, active: Math.max(0, mine.indexOf(pick)), shown: conv === cur ? isShown() : !!(all[conv] && all[conv].shown), at: now };
+      all[key] = { tabs: list, active: Math.max(0, mine.indexOf(pick)), shown: conv === cur ? isShown() : !!(all[key] && all[key].shown), at: now };
     }
     for (const n of Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0)).slice(TABS_MAX)) delete all[n];
     store.set(TABS_KEY, Object.keys(all).length ? JSON.stringify(all) : null);
@@ -316,18 +388,29 @@
     persist();
     return made.filter(Boolean);
   }
+  let restoredOnce = false; // whether the pane was shown comes back only with the first conversation whose tabs a page brings back
   function restoreConv(conv) {
-    if (!conv || tabs.some(keeps)) return;
-    const kept = readKept()[conv];
+    if (tabs.some(t => t.conv === conv && keeps(t))) return;
+    const kept = readKept()[keptKey(conv)];
     if (!kept || !Array.isArray(kept.tabs) || !kept.tabs.length) return;
+    const first = !restoredOnce; restoredOnce = true;
     owners.add(conv);
     const later = kept.tabs.filter(s => s && !kinds.has(s.type));
     if (later.length) pending.set(conv, later);
     const now = kept.tabs.map(s => (s && kinds.has(s.type) ? s : null));
-    const made = reopenKept(conv, now, Number(kept.active) || 0, !!kept.shown);
+    const made = reopenKept(conv, now, Number(kept.active) || 0, first && !!kept.shown);
     emit('restore', { conv, tabs: made });
   }
-  addEventListener('agentchat:select', ev => { try { restoreConv((ev.detail && ev.detail.root) || ''); } catch (e) { console.error(e); } });
+  // another conversation picked (chat.html selectConv, also the whole view and a new conversation): its tabs instead of the last
+  // one's, its kept ones opened again, and a tab of it that waits for the user opened at once
+  addEventListener('agentchat:select', () => {
+    try {
+      applyView();
+      restoreConv(currentConv());
+      const want = tabs.find(t => inView(t) && t.wantOpen);
+      if (want) { activate(want); show(); }
+    } catch (e) { console.error(e); }
+  });
 
   // ---- the files this conversation worked on (the turn records, /api/files) ----
   async function discussedFiles(conv) {
@@ -396,8 +479,9 @@
     }).catch(() => { wait.textContent = T('목록을 불러오지 못했습니다.'); });
     const news = [...kinds.values()].filter(k => k.newTab);
     if (news.length) { menu.append(el('div', 'sep'), el('div', 'mh', T('새 탭'))); for (const k of news) item(k.newTab.label, k.newTab.hint || '', () => open(k.type, k.newTab.args ? k.newTab.args() : {})); }
-    if (closed.length) { menu.append(el('div', 'sep'), el('div', 'mh', T('닫은 탭 다시 열기'))); for (const c of closed.slice(0, 5)) item(c.title || c.type, '', () => reopenClosed(c)); }
-    if (tabs.length) { menu.append(el('div', 'sep')); item(T('탭 모두 닫기'), '', () => { for (const t of tabs.slice()) closeTab(t); }); }
+    const mine = closed.filter(c => c.conv === conv); // the menu speaks for the tabs on screen: this conversation's
+    if (mine.length) { menu.append(el('div', 'sep'), el('div', 'mh', T('닫은 탭 다시 열기'))); for (const c of mine.slice(0, 5)) item(c.title || c.type, '', () => reopenClosed(c)); }
+    if (tabs.some(inView)) { menu.append(el('div', 'sep')); item(T('탭 모두 닫기'), '', () => { for (const t of tabs.filter(inView)) closeTab(t); }); }
   }
 
   // ---- links in answers open files here ----
@@ -687,7 +771,7 @@
     if (h) h.style.display = [...document.querySelectorAll('.sp-set')].some(r => r.style.display !== 'none') ? '' : 'none';
   }
   const SidePane = window.SidePane = {
-    register, open, show, hide, find, parseRef, isLocal, persist, settingsHead,
+    register, open, show, hide, find, parseRef, isLocal, persist, settingsHead, waiting,
     toggle() { if (isShown()) hide(); else show(); },
     isShown,
     tabs: () => tabs.map(t => t.api),
