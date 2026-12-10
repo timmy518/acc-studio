@@ -1208,7 +1208,7 @@ function onEvent(type,d){
   }
   if(type==='job.done'){const c=liveCard(j);const endCls=endClass(d);c.querySelector('.who').textContent=NAME[j.agent]+(d.ok?T(' · 완료'):'');if(!d.ok)endMark(c,endCls);
     const sb0=c.querySelector('.steps');if(sb0 && !liveJobVisible(j)){j.stepsDirty=true}else if(sb0){sb0.classList.remove('open');stepsPaint(sb0,j.steps||[],false,j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0)}
-    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);if(!d.ok&&state.sel&&state.stepCache&&liveJobVisible(j))delete state.stepCache[state.sel.root];if(!d.ok)state.endedAll=null; /* its record is new: drawEnded reads it */const pb=c.querySelector('button[data-preempt]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;row.textContent=(endCls==='failed'?'⚠ ':'')+d.error;t.appendChild(row)}
+    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);if(!d.ok&&state.sel&&state.stepCache&&liveJobVisible(j))delete state.stepCache[state.sel.root];if(!d.ok)state.endedAll=null; /* its record is new: drawEnded reads it */const pb=c.querySelector('button[data-preempt]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;row.textContent=(endCls==='failed'?'⚠ ':'')+endWhy(d);t.appendChild(row)}
     if(d.finalText&&!j.textAcc){j.textAcc=d.finalText;j.bodyDirty=true;if(liveJobVisible(j))paintPendingLive(j,c)}
     else if(d.ok&&!d.finalText&&!j.textAcc){const t=c.querySelector('.tools');const row=document.createElement('div');row.textContent=T('⚠ 답변이 비어 있습니다');t.appendChild(row)}
     if(d.usage){const t=c.querySelector('.tools');const row=document.createElement('div');const u=d.usage;const ms=j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0;row.textContent=T('📊 {0}입력 {1}{2} · 출력 {3}', (ms>0?fmtMs(ms)+' · ':''), fmtTok((u.input||0)+(u.cached||0)+(u.cache_write||0)), (u.cached?T(' (캐시 {0}', fmtTok(u.cached))+')':''), fmtTok(u.output||0))+(u.model?' · '+u.model:'');t.appendChild(row)}
@@ -1227,6 +1227,11 @@ function endClass(x){if(x.ok)return 'ok';const e=x.end||guessEnd(x.error);return
 // a record from before the server named the end: what its reason says (in either language), else a failure. Compared, never shown.
 function guessEnd(err){const s=String(err||'');if(/시간 초과|timed out/i.test(s))return 'timeout';if(/새 요청으로 전환|replaced by a new request/i.test(s))return 'preempted';if(/대기 중 취소|Cancelled while queued/i.test(s))return 'cancelled';if(/사용자가 중단|Stopped by the user|토론 중단|Debate stopped|팀 작업 중단|Team task stopped|다른 대화의 요청으로 중단|Stopped at another conversation|보내기 전에 중단됨|Stopped before sending/i.test(s))return 'stopped';return 'error'}
 function endTag(cls){const s=document.createElement('span');s.className='endtag '+cls;s.textContent=cls==='stopped'?T('■ 중지됨'):T('✕ 실패');return s}
+// The reason line of a stopped or failed card, in the page's language now: the server wrote the reason in the language it had when the
+// turn ended. A stop, a switch to a new request, a cancel in the queue and the time limit get their fixed words; an error keeps its own text.
+function endWhy(x){const e=x.end||guessEnd(x.error),s=String(x.error||'');
+  if(e==='stopped'){if(/토론 중단|Debate stopped/i.test(s))return T('토론 중단');if(/팀 작업 중단|Team task stopped/i.test(s))return T('팀 작업 중단');if(/다른 대화의 요청으로 중단|another conversation/i.test(s))return T('다른 대화의 요청으로 중단');if(/보내기 전에 중단됨|Stopped before sending/i.test(s))return T('보내기 전에 중단됨');return T('사용자가 중단')}
+  if(e==='preempted')return T('새 요청으로 전환되어 중단');if(e==='cancelled')return T('대기 중 취소');if(e==='timeout')return T('시간 초과로 중단');return s}
 function endMark(card,cls){card.classList.add('ended',cls);card.classList.remove('live');const w=card.querySelector('.meta .who');if(w&&!card.querySelector('.meta .endtag'))w.after(endTag(cls))}
 // ---- turns that were stopped or failed: the card stays under its request, in time order, and is drawn again after a reload ----
 // The server keeps such a turn in its step record (ok:false, end, error, request, text; /api/steps?view=summary). Once no other model of the
@@ -1241,7 +1246,7 @@ function endedCard(r,ref){const cls=endClass(r);const div=document.createElement
   div.innerHTML='<div class="meta"><span class="who '+esc(r.agent||'')+'">'+esc(NAME[r.agent]||r.agent||'')+'</span><span>'+kst(r.ts)+'</span>'+proj+'</div><div class="body"></div><div class="tools"></div>';
   div.querySelector('.who').after(endTag(cls));
   if(r.text)div.querySelector('.body').innerHTML=md(r.text);
-  if(r.error){const row=document.createElement('div');row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+r.error;div.querySelector('.tools').appendChild(row)}
+  if(r.error){const row=document.createElement('div');row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+endWhy(r);div.querySelector('.tools').appendChild(row)}
   if(r.stepCount)div.insertBefore(historicalStepsBox(r),div.querySelector('.body'));
   if(r.request){const rq=document.createElement('button');rq.className='sm';rq.textContent=T('🔁 같은 요청 다시 넣기');rq.title=T('이 답을 받은 요청 글을 입력칸에 넣습니다. 보내면 같은 대화에 새 턴으로 들어갑니다');div.querySelector('.meta').appendChild(rq);
     rq.onclick=()=>{const t=$('#text');t.value=userText(r.request).replace(/\n\n\[첨부 파일\]\n[\s\S]*$/,'');fitText();draftSave();t.focus();toast(T('입력칸에 넣었습니다. 고친 뒤 보내면 됩니다'))}}
@@ -1261,7 +1266,7 @@ function endedAfter(req,div,r){const t=Date.parse(r.ts);let n=req.nextElementSib
 // a stopped turn whose answer was recorded all the same: the mark goes on that answer
 function endedOnAnswer(r){if(!r.tail)return false;const norm=x=>String(x||'').replace(/\s+/g,' ').trim(),tail=norm(r.tail).slice(-40),t0=Date.parse(r.started||r.ts)-5000,t1=Date.parse(r.ts)+120000;
   for(const c of document.querySelectorAll('#list .card:not(.user):not(.note):not(.ended)')){const ct=Date.parse(c.dataset.ts||'');if(c.dataset.agent!==r.agent||c.dataset.sid!==r.session_id||!(ct>=t0&&ct<=t1)||!norm(c._raw).endsWith(tail))continue;
-    if(!c.querySelector('.meta .endtag')){const cls=endClass(r);c.classList.add('ended',cls);c.querySelector('.meta .who').after(endTag(cls));c.dataset.endjob=r.jobId;if(r.error){const w=document.createElement('div'),row=document.createElement('div');w.className='tools';row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+r.error;w.appendChild(row);c.appendChild(w)}}
+    if(!c.querySelector('.meta .endtag')){const cls=endClass(r);c.classList.add('ended',cls);c.querySelector('.meta .who').after(endTag(cls));c.dataset.endjob=r.jobId;if(r.error){const w=document.createElement('div'),row=document.createElement('div');w.className='tools';row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+endWhy(r);w.appendChild(row);c.appendChild(w)}}
     return true}
   return false}
 // ref: in the whole view, a record of the same session (its project, host and folder)
