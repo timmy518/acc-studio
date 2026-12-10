@@ -11,7 +11,7 @@ body.sp-on #drawer{overflow:hidden;display:flex;flex-direction:column}
 body.sp-drag{cursor:col-resize;user-select:none}
 body.sp-drag iframe{pointer-events:none}
 /* tabs: the picked one is the accent colour with dark letters */
-.sp-tabs{display:flex;flex:none;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--line);background:var(--panel);scrollbar-width:thin;scrollbar-color:var(--line2,var(--line)) transparent}
+.sp-tabs{display:flex;flex:none;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--line);background:var(--panel);scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .sp-tabs:empty{display:none}
 .sp-tab{flex:none;display:inline-flex;align-items:center;gap:5px;max-width:240px;height:28px;padding:0 4px 0 9px;border:0;border-right:1px solid var(--line);border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
 .sp-tab:hover{color:var(--text);background:var(--hover)}
@@ -29,25 +29,26 @@ body.sp-drag iframe{pointer-events:none}
 .sp-host[hidden],.sp-host [hidden]{display:none!important} /* button.sm sets display, which would beat the hidden attribute */
 .sp-bar{flex:none;padding:4px 12px;border-bottom:1px solid var(--line);color:var(--warn);font-size:12px}
 .sp-bar[hidden]{display:none}
-.sp-empty{display:block;overflow:auto;padding:4px 12px 20px;scrollbar-width:thin;scrollbar-color:var(--line2,var(--line)) transparent}
-.sp-empty h3{margin:16px 0 6px;font-size:12px;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:3px}
+.sp-empty{display:block;overflow:auto;padding:4px 12px 20px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+/* a panel title: the accent colour over a thin line (the theme's .panel-title) */
+.sp-empty h3{margin:16px 0 6px;padding:0 0 3px;border:0;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--accent)}
 .sp-flist{display:flex;flex-direction:column}
 .sp-frow{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;margin:3px 0;padding:5px 8px;border-radius:0;color:var(--text);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 .sp-frow:hover{background:var(--hover);border-color:var(--accent)}
-.sp-frow b{font-weight:700;overflow-wrap:anywhere}
+.sp-frow b{font-weight:700;color:var(--bright);overflow-wrap:anywhere}
 .sp-frow .is{color:var(--muted);font-size:11px;overflow-wrap:anywhere;margin:0}
 .sp-pathin{flex:1 1 200px;min-width:0}
 /* a file tab: where it is, how to look at it, then the file */
 .sp-fhead{flex:none;padding:6px 10px 6px 12px;border-bottom:1px solid var(--line)}
 .sp-fpath{font-size:12px;color:var(--muted);overflow-wrap:anywhere;line-height:1.4}
-.sp-fpath b{color:var(--bright,var(--text));font-weight:700}
+.sp-fpath b{color:var(--bright);font-weight:700}
 .sp-ftools{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px}
 .sp-ftools .grow{flex:1 1 0}
 .sp-ftools button.sm{border-radius:0}
-.sp-ftools button.sm[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.sp-ftools button.sm[aria-pressed="true"],.sp-ftools button.sm[aria-pressed="true"]:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .sp-seg{display:inline-flex}
 .sp-seg[hidden]{display:none}
-.sp-seg button{height:24px;padding:0 9px;margin-left:-1px;border:1px solid var(--line2,var(--line));border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.sp-seg button{height:24px;padding:0 9px;margin-left:-1px;border:1px solid var(--line2);border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
 .sp-seg button:first-child{margin-left:0}
 .sp-seg button:hover{color:var(--text)}
 .sp-seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -55,10 +56,10 @@ body.sp-drag iframe{pointer-events:none}
 .sp-notes{flex:none}
 .sp-notes:empty{display:none}
 .sp-notes .hint{margin:0;padding:4px 12px;border-bottom:1px solid var(--line)}
-.sp-view{position:relative;flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2,var(--line)) transparent}
+.sp-view{position:relative;flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .sp-pad{padding:10px 12px}
 /* the text with line numbers: long lines scroll sideways unless 줄 바꿈 is on */
-.sp-src{font-family:var(--font,ui-monospace,Consolas,"Malgun Gothic",monospace);font-size:12.5px;line-height:1.5;color:var(--text);min-width:100%;width:max-content}
+.sp-src{font-size:13px;line-height:1.5;color:var(--text);min-width:100%;width:max-content} /* the theme's one monospace font, from the page */
 .sp-src.wrap{width:auto}
 .sp-blk{content-visibility:auto}
 .sp-l{display:flex}
@@ -70,7 +71,7 @@ body.sp-drag iframe{pointer-events:none}
 .sp-src .t-c{color:var(--muted)}
 .sp-src .t-s{color:var(--live)}
 .sp-src .t-n{color:var(--warn)}
-.sp-src .t-k{font-weight:700;color:var(--bright,var(--text))}
+.sp-src .t-k{font-weight:700;color:var(--bright)}
 /* Markdown preview, a picture, a turn's change */
 .sp-md{padding:10px 14px 24px;font-size:14px}
 .sp-md .lk{cursor:pointer}
@@ -78,7 +79,7 @@ body.sp-drag iframe{pointer-events:none}
 .sp-img img{max-width:100%;height:auto;border:1px solid var(--line);background:var(--panel2)}
 .sp-diff{padding:0 0 8px}
 .sp-diff .patch-table{border-bottom:1px solid var(--line)}
-.sp-diff pre{margin:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.sp-diff pre{margin:8px 12px;padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;background:var(--panel2);border:1px solid var(--line)}
 .sp-more{margin:8px 12px}
 /* file links in answers open in the pane */
 .body .lk{cursor:pointer}

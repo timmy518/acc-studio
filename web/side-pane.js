@@ -516,7 +516,7 @@
       const parts = [];
       for (let i = 0; i < lines.length; i += BLOCK) {
         const n = Math.min(BLOCK, lines.length - i);
-        parts.push('<div class="sp-blk" style="contain-intrinsic-size:auto ' + (n * 19) + 'px">');
+        parts.push('<div class="sp-blk" style="contain-intrinsic-size:auto ' + Math.round(n * 19.5) + 'px">');
         for (let k = i; k < i + n; k++) parts.push('<div class="sp-l"><span class="sp-n">' + (k + 1) + '</span><span class="sp-c">' + lines[k] + '</span></div>');
         parts.push('</div>');
       }

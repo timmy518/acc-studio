@@ -44,6 +44,14 @@ test('no page carries its own colour, rounded corner or font', () => {
   }
 });
 
+test('theme variables are used without a fallback (a fallback is a second, stale theme)', () => {
+  const names = new Set([...rootBlock.matchAll(/--([\w-]+):/g)].map(m => m[1]));
+  for (const f of pages) {
+    const bad = [...read(f).matchAll(/var\(--([\w-]+)\s*,/g)].map(m => m[1]).filter(n => names.has(n));
+    assert.deepEqual(bad, [], f + ' gives a theme variable a fallback');
+  }
+});
+
 test('the sign-in page takes its colours from chat-ui.css', () => {
   assert.match(loginStyle, /\$\{themeVars\(\)\}/);
   assert.match(read('src/server/live-view.js'), /const themeVars = \(\) => \(\/:root\\\{\[\^\}\]\*\\\}\/\.exec\(pageAssets\.get\('\/chat-ui\.css'\)/);
