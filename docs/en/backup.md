@@ -119,11 +119,11 @@ Expanding it shows the following boxes.
 Settings are saved in `<data folder>/handoff/state/backup-settings.json` (no secrets) and in the secret vault (secrets).
 
 <p align="center">
-  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded: This PC, extra location, retention rules and encryption boxes with Save settings and Turn off auto backup" width="761">
+  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded: This PC, extra location, retention rules and encryption boxes with Save settings and Turn off auto backup" width="781">
 </p>
 
 <p align="center">
-  <img src="../images/en/dark/backup-run-done.png" alt="The status box after pressing Back up and verify now" width="765">
+  <img src="../images/en/dark/backup-run-done.png" alt="The status box after pressing Back up and verify now" width="785">
 </p>
 
 *The top two lines are the results of this backup and restore check (per location); below them is the usual status.*

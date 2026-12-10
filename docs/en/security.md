@@ -41,11 +41,11 @@ A window opened on this PC opens without signing in; other devices must sign in 
 - If the server listens only on `127.0.0.1` without `--lan`, other devices cannot connect at all.
 
 <p align="center">
-  <img src="../images/en/dark/login.png" alt="Sign-in screen for the password file method" width="510">
+  <img src="../images/en/dark/login.png" alt="Sign-in screen for the password file method" width="460">
 </p>
 
 <p align="center">
-  <img src="../images/en/dark/login-hash.png" alt="Sign-in screen for the hash method: it adds Forgot the password? Reset it with a recovery code" width="510">
+  <img src="../images/en/dark/login-hash.png" alt="Sign-in screen for the hash method: it adds Forgot the password? Reset it with a recovery code" width="460">
 </p>
 
 ## Sign-in cookie

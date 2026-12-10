@@ -53,7 +53,7 @@ Press the **⚙** button at the right end of the top bar and the **⚙ Settings*
 ### 1-0. Language
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="The 🌐 Language row at the top of ⚙: Auto, 한국어, English" width="448">
+  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="The 🌐 Language row at the top of ⚙: Auto, 한국어, English" width="460">
 </p>
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
@@ -130,7 +130,7 @@ While working, a model asks other models questions and, at its own judgement, ha
 Sets the order in which you and the model that did the work are written in a commit. It is a per-user value, and the choice applies the same way whichever model you use, and whether the commit is an auto-push or one the model made itself. The full rules are in section 7.6 of [projects.md](projects.md).
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="The Commit credit group in ⚙: Author, Credit the model as co-author, Commit owner" width="448">
+  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="The Commit credit group in ⚙: Author, Credit the model as co-author, Commit owner" width="460">
 </p>
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
@@ -447,7 +447,7 @@ Open it with **Tools ▾** → **Work history · changes per turn**. The search 
 Open it with **Tools ▾** → **Automatic backup · secret vault**. This screen can be viewed and changed only in a window opened on this PC (localhost). In the NAS Docker launch (`CLUSTER_ROLE=nas-coordinator`), a signed-in remote window can do it too. Expand **Change settings**, edit the values and press **Save settings** to save them. How it works and how to restore are in [backup.md](backup.md).
 
 <p align="center">
-  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded on /backup: This PC, extra location, retention rules, encryption" width="761">
+  <img src="../images/en/dark/backup-settings.png" alt="Change settings expanded on /backup: This PC, extra location, retention rules, encryption" width="781">
 </p>
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |

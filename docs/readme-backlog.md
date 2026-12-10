@@ -37,7 +37,7 @@
 - 자동 푸시를 켜는 칸은 `/cluster` 등록 목록에 생겼지만, `/versions`의 프로젝트 등록 화면에는 없다(끈 채로 등록한다).
 - `/cluster` 등록 칸의 이름과 안내가 「GitHub 비공개 저장소」「GitHub 비공개 자동 동기화」인데, 지금은 프로젝트마다 공개 저장소 푸시를 허용할 수 있다.
 - Codex의 「계획만」은 읽기 전용 샌드박스일 뿐, 계획 모드를 켜는 인수가 없다.
-- Antigravity 안전 턴: 자동 허용 목록(`AGENTCHAT_TOOL`)에 `reply`·`settings`·`turn_context`·`work_branch`·`context_index`가 없어 도구 호출 자체에 카드가 뜨고, `settings set`은 카드가 두 번 뜰 수 있다(코드상 추정).
+- Antigravity 안전 턴: 자동 허용 목록(`AGENTCHAT_TOOL`)에 `reply`·`turn_context`·`work_branch`·`context_index`가 없어 도구 호출 자체에 카드가 뜬다(코드상 추정).
 - `blockedBy`의 주석("같은 폴더의 편집 턴도 차례로")과 코드(같은 대화만 봄)가 다르다.
 - `/versions` 화면은 사용량과 맥락 크기를 보여 주지 않는다(DB에는 기록됨).
 - 화면 그림을 찍으며 본 것:
@@ -113,11 +113,3 @@
 - **모델의 브라우저 클릭·입력.** 모델의 `browser` 도구는 열기·읽기·화면 찍기·사용자 기다리기만 한다. 클릭과 입력은 사람만 하고, 로그인처럼 사람이 할 일은 `wait_user`와 「계속」으로 맡긴다.
 - **node-pty 경로를 실제로 돌려 보지 못했다.** 터미널 공급자 가운데 `node-pty`는 작성자 PC에 설치되어 있지 않아 실제 셸로 시험하지 못했다(코드와 가짜 PTY 시험만). Codex CLI(`codex app-server`) 경로만 실제로 확인했다. `node-pty`의 Windows 미리 빌드한 파일이 Node 24에서 받아지는지도 확인하지 않았다.
 - **실제 한글 입력기와 휴대폰 터치를 확인하지 못했다.** 옆 패널 브라우저에 실제 한글 입력기(IME)로 손으로 치는 입력, 휴대폰 키보드와 터치 조작(끌어서 스크롤, 짧게 눌러 클릭)은 자동 시험의 조합 끝 글자 경로로만 확인했다. 페이지의 마우스 커서 모양과 우클릭 메뉴는 보이지 않는다. 옆 패널 터미널의 한글 입력과 휴대폰 키보드도 실제 기기로 보지 않았다.
-
-## 6. 1.4.0 문서를 쓰며 남은 것 (2026-12-10)
-
-옆 패널의 터미널과 브라우저를 문서로 옮기며 코드에서 본 것이다. 문서는 지금 동작대로 적었다.
-
-- **「터미널 실행」 승인 카드의 영어 이름.** 카드 머리의 도구 이름 「터미널 실행」이 영어 사전(`web/i18n/en.json`, `scripts/i18n/extra-keys.txt`)에 없어 영어 화면에서도 한국어로 보인다(「브라우저 열기」는 "Open browser"). 영어 문서는 지금 화면대로 적었다.
-- **Claude·Antigravity 안전 턴의 승인 카드 두 번.** `terminal`·`browser` 도구는 Claude의 승인 다리가 카드 없이 넘기는 목록(`/api/approval/ask`의 `list_conversations|conversation_status|read_conversation|settings`)과 Antigravity의 미리 허용 목록에 없다. 안전 턴에서 도구 호출 카드가 먼저 뜨고, `run`·`write`·`kill`과 새 사이트의 `open`에서는 그 뒤에 도구 자신의 카드가 한 번 더 뜰 수 있다(`read`·`list`·`screenshot`도 첫 카드는 뜰 수 있다). 코드로 본 것이고 실제 턴으로는 확인하지 않았다.
-- **설정 도구의 `sidePane.remoteBrowser` 적용 문구.** 이 키에는 `applies`가 없어 `settings` 도구의 답과 「설정 변경」 카드의 "적용:" 줄이 비거나 이상하게 나올 수 있다(`sidePane.remoteTerminal`은 "바로"). 실제로는 바로 적용된다.

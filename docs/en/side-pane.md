@@ -41,7 +41,7 @@ The side pane is a panel on the right of the chat window. Without leaving the co
 ## What it is
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-file.png" alt="The side pane: its title row with Files ▾, ⤢ and Close, the tab row, and cart.js with line numbers and highlighting" width="100%">
+  <img src="../images/en/dark/side-pane-file.png" alt="The side pane: its title row with Files ▾, ⤢ and Close, the tab row, and cart.js with line numbers and highlighting" width="464">
 </p>
 
 - It is one panel of the drawer on the right (where panels such as ⚙ Settings and 📊 Usage open). Its title row holds **Side pane**, **Files ▾**, ⤢ (wide view) and **Close**; below it are the tab row and then the content of the picked tab.
@@ -102,7 +102,7 @@ When a file can be shown more than one way, the left of the button row holds whi
 ### Markdown preview
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-preview.png" alt="README.md previewed in the side pane: headings, lists and a code block drawn, with the Change, Raw and Preview buttons" width="100%">
+  <img src="../images/en/dark/side-pane-preview.png" alt="README.md previewed in the side pane: headings, lists and a code block drawn, with the Change, Raw and Preview buttons" width="464">
 </p>
 
 - Markdown is drawn the same way as the answers in the conversation (headings, lists, tables, code blocks, links).
@@ -118,7 +118,7 @@ When a file can be shown more than one way, the left of the button row holds whi
 ### A turn's change
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane: the lines a turn removed from and added to cart.js, and Open large in the work record ↗ below" width="100%">
+  <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane: the lines a turn removed from and added to cart.js, and Open large in the work record ↗ below" width="464">
 </p>
 
 - It opens when you click a file name under **📝 Changed files: …** on an answer card. It shows the change that turn made to the file the same way the work record screen compares code: removed lines on a red background with `-`, added lines on a green background with `+`.
@@ -178,7 +178,7 @@ A file whose name suggests it may hold secrets (`.env`, key and certificate file
 ## Terminal tabs
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-terminal.png" alt="A terminal tab in the side pane: ● Running and the working folder at the top, Copy and ■ End, the shell below" width="100%">
+  <img src="../images/en/dark/side-pane-terminal.png" alt="A terminal tab in the side pane: ● Running and the working folder at the top, Copy and ■ End, the shell below" width="464">
 </p>
 
 A shell on this PC, inside the side pane. It works like a terminal window next to the conversation: you type commands yourself, watch the commands a model runs as they run, and type where a model asks a person to, for a sign-in for example. The screen is drawn with xterm.js, so colours, cursor movement and progress bars that terminal programs use show as they are.
@@ -223,7 +223,7 @@ The shell inherits the server's environment variables except the ones only the s
 ### When a model uses the terminal
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-terminal-ask.png" alt="A terminal tab where a model asks for input: ⌨ Input needed, its message, the Input done button, and a Password: prompt below" width="100%">
+  <img src="../images/en/dark/side-pane-terminal-ask.png" alt="A terminal tab where a model asks for input: ⌨ Input needed, its message, the Input done button, and a Password: prompt below" width="464">
 </p>
 
 In turns you send from this window, the model can run commands in a side pane terminal with the MCP tool `terminal` (only while the terminal feature is on; arguments and permissions are in [Agent tools](agent-tools.md)). It is meant for commands that take long or may need a person to type a sign-in or a password.
@@ -231,7 +231,7 @@ In turns you send from this window, the model can run commands in a side pane te
 - **Running**: when the model calls `run`, the turn's progress card shows **⌨ Ran in a terminal: <command>**, and in a window showing that conversation a ⌨ tab for the command appears quietly in the side pane (the pane is not opened). The tab is named after the start of the command, and its state is **● Running · Command run by a model**. Open the pane to watch the output live.
 - **Asking for input**: when the model calls `ask_user`, the side pane opens with that tab in front, and below the tab's top row come **⌨ Input needed**, the model's message (for example "Please type your GitHub password"), **Click the terminal below and type. When you are done, press Input done.** and an **Input done** button. A toast **Input needed: …** appears at the top, and with notifications on under ⚙ **This device** a sound plays, plus a desktop notification when the window is hidden.
 - **Typing and handing back**: click the shell and type (at a password prompt the characters you type are not shown, which is normal). The model gets control back when the command ends, when you press **Input done**, or when the output has been quiet for 4 seconds after you pressed Enter. It receives the output text and the exit code and goes on.
-- **Approval**: in a turn with **Safe** permission, every run (`run`), typing (`write`) and ending (`kill`) first raises an approval card named **터미널 실행** (the card's tool name is not translated yet). The card shows the command and folder (or the text to type). Pressing **Keep allowing this tool for this task** on the card stops the questions for the rest of that turn. **Auto** turns are not asked; **Read-only** and **Plan only** turns can only read output and list terminals ([Permissions](permissions.md)).
+- **Approval**: in a turn with **Safe** permission, every run (`run`), typing (`write`) and ending (`kill`) first raises an approval card named **Run in terminal**. The card shows the command and folder (or the text to type). Pressing **Keep allowing this tool for this task** on the card stops the questions for the rest of that turn. **Auto** turns are not asked; **Read-only** and **Plan only** turns can only read output and list terminals ([Permissions](permissions.md)).
 - **Closing the tab**: a command a model ran keeps running when you close its tab. Reopen it with **Files ▾** → **Reopen a closed tab**. To stop it, press **■ End** on the tab.
 
 Seen from another device that may not type, a tab asking for input shows **You can't type on this device. Type in a window opened on this PC.** under the message, and no **Input done**.
@@ -239,7 +239,7 @@ Seen from another device that may not type, a tab asking for input shows **You c
 ### The output of commands Codex runs
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-terminal-output.png" alt="The ▤ button at the end of a command row in a Codex turn's steps, and the side pane's Output: … tab (Command run by Codex · read only)" width="100%">
+  <img src="../images/en/dark/side-pane-terminal-output.png" alt="The ▤ button at the end of a command row in a Codex turn's steps, and the side pane's Output: … tab (Command run by Codex · read only)" width="464">
 </p>
 
 When a Codex turn runs a shell command, the server collects its output as it comes (when Codex runs through app-server, that is with ⚙ **When Codex asks for approval** at its default, **Show a card in this window**).
@@ -261,7 +261,7 @@ When a Codex turn runs a shell command, the server collects its output as it com
 ## Browser tabs
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-browser.png" alt="A browser tab in the side pane: the ←, → and ⟳ buttons and the address bar, with a sign-in page below" width="100%">
+  <img src="../images/en/dark/side-pane-browser.png" alt="A browser tab in the side pane: the ←, → and ⟳ buttons and the address bar, with a sign-in page below" width="464">
 </p>
 
 Web pages inside the side pane, which you can view and click. Most sites refuse to be shown inside another page's frame (iframe), so the server runs this PC's Edge without a window, sends its picture to the tab and hands the clicks and keys of the tab back to Edge. Use it to look at a site you are developing, to read a page a model opened alongside it, or to do a sign-in a model cannot do for you.
@@ -361,7 +361,7 @@ How to connect from another device is in [Access from outside](remote-access.md)
 - **Phone (640 px or less)**: the pane covers the whole screen. There is no border to drag and no ⤢, and **Close**, the tabs and the buttons get bigger for fingers.
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-mobile.png" alt="The side pane at phone width: a file tab covering the whole screen" width="100%">
+  <img src="../images/en/dark/side-pane-mobile.png" alt="The side pane at phone width: a file tab covering the whole screen" width="375">
 </p>
 
 ## Related documents

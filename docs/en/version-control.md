@@ -173,7 +173,7 @@ Opening the screen with nothing added to the address shows this view. It gathers
 - **n conversations** above the list is the number of conversations currently shown.
 
 <p align="center">
-  <img src="../images/en/dark/versions-conv-rows.png" alt="Conversation rows in the left list: a solid project tag (registered folder) and a dashed tag (unregistered folder)" width="295">
+  <img src="../images/en/dark/versions-conv-rows.png" alt="Conversation rows in the left list: a solid project tag (registered folder) and a dashed tag (unregistered folder)" width="299">
 </p>
 
 *Each row shows the conversation name, model tags, **n turns with changes**, project tags and the last time.*
@@ -381,7 +381,7 @@ Some things can be seen in the chat window without going to `/versions`.
 - The list of work steps above the answer is explained in [features.md](features.md).
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-diff.png" alt="A file clicked under 📝 Changed files, with the turn's change open in the side pane" width="100%">
+  <img src="../images/en/dark/side-pane-diff.png" alt="A file clicked under 📝 Changed files, with the turn's change open in the side pane" width="464">
 </p>
 
 *Above the tab you switch between **Change** and **Raw**; **Open large in the work record ↗** at the end of the change opens the version details.*

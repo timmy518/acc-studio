@@ -93,13 +93,13 @@ What is in **Tools ▾**:
 🔑 Access appears in the menu only in a window opened on this PC, and only when the server was started with `--lan` or in proxy mode, or uses the hashed password method.
 
 <p align="center">
-  <img src="../images/en/dark/chat-menu-filter.png" alt="The Filter menu" width="556">
+  <img src="../images/en/dark/chat-menu-filter.png" alt="The Filter menu" width="554">
 </p>
 
 **Filter** turns the shown items (Claude answers, Codex answers, Antigravity answers, user input) on and off, and in the all view narrows down by folder and computer. When anything is filtered out, the button changes to **Filter · N**.
 
 <p align="center">
-  <img src="../images/en/dark/chat-limits.png" alt="Subscription limits" width="653">
+  <img src="../images/en/dark/chat-limits.png" alt="Subscription limits" width="672">
 </p>
 
 The limits show the last value each tool reported. Hover over a number to see when it was recorded. Where the values come from is described in [features.md](features.md).
@@ -119,19 +119,19 @@ When a new version of the page is available, **⟳ New version · reload** appea
 - A conversation that is producing an answer has a moving dot before its name. Answers you have not seen yet are counted with a number, and **Mark all read** clears them.
 
 <p align="center">
-  <img src="../images/en/dark/chat-conv-list-search.png" alt="Finding a conversation and hidden conversations" width="295">
+  <img src="../images/en/dark/chat-conv-list-search.png" alt="Finding a conversation and hidden conversations" width="299">
 </p>
 
 When you turn on **Hidden conversations**, the conversations you hid from the list appear again, marked **(hidden)**.
 
 <p align="center">
-  <img src="../images/en/dark/chat-conv-menu.png" alt="The ⋮ menu of a conversation row" width="405">
+  <img src="../images/en/dark/chat-conv-menu.png" alt="The ⋮ menu of a conversation row" width="374">
 </p>
 
 When you hover over a row, ✏️ (rename), 📌 (pin), 🗄 (hide) and ⋮ appear at its bottom right. On the selected conversation's row these buttons are always visible. ⋮ holds **📋 Work history of this conversation**, **🔀 Changes per turn (diff)**, rename, pin and hide, and at the very end, below a line, a red **🗑 Delete conversation** (it opens a [confirmation dialog](#confirmation-and-text-input-dialogs); what goes and what stays is in [features.md](features.md#311-deleting-a-conversation)).
 
 <p align="center">
-  <img src="../images/en/dark/chat-child-sessions.png" alt="Helper sessions: &quot;3 helper sessions&quot; unfolded under a conversation row" width="295">
+  <img src="../images/en/dark/chat-child-sessions.png" alt="Helper sessions: &quot;3 helper sessions&quot; unfolded under a conversation row" width="299">
 </p>
 
 If Codex started sessions of its own in this conversation (helper sessions), a line **▶ n helper sessions** is added below the conversation row. Click it to unfold one row per helper session; a session started by a helper session is indented one step. Click a name to open that session's work log in the panel on the right; its row is then marked like a chosen conversation. Reloading the page folds the list again.
@@ -238,7 +238,7 @@ Clicking **🗂 … ▾** opens the **Project of the new conversation** menu (by
 **Request card**
 
 <p align="center">
-  <img src="../images/en/dark/chat-card-user.png" alt="Request card" width="588">
+  <img src="../images/en/dark/chat-card-user.png" alt="Request card" width="701">
 </p>
 
 The card on the right. At its top are the sender → receiving model and the time. Besides **User**, the sender can be **🔁 Handed over by another model**, **🤖 Model in another conversation**, **🔍 Auto review** or **🗣 Debate**. A request sent with Ultracode on is marked **⚡ Ultracode**. ⧉ copies the content, and ⋯ is this turn's menu.
@@ -268,7 +268,7 @@ While a turn runs with its steps unfolded, the step list follows new steps down 
 Click it and the steps unfold one line each. The symbol in front is the kind: ✻ thinking, ❝ interim message, ❯ command, ▤ read, ⌕ search, ✎ edit, ◎ web, ⇄ link (subagent, window tool), ⚙ other tool, ✕ failure, ■ stopped. Click a line to see its full content. A command row of a Codex turn ends with a ▤ button (when the server has that command's output); press it and the command's live output opens in the side pane as a read-only **Output: …** tab ([side pane](side-pane.md#the-output-of-commands-codex-runs)). The header row adds counts by kind (2 commands · 1 read · …) and the number of failures. The full input passed to a tool and the full output it returned are in **Steps** in the [work record](#what-you-see-inside-a-turn-card).
 
 <p align="center">
-  <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane, opened from 📝 Changed files" width="100%">
+  <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane, opened from 📝 Changed files" width="464">
 </p>
 
 Click a file name in **📝 Changed files** and a tab for that file opens in the [side pane](side-pane.md) on the right, showing the turn's change (removed lines red, added lines green). The tab's **Raw** shows the file as it is now, and **Open large in the work record ↗** opens the work record screen. File links in an answer open in the side pane too.
@@ -357,7 +357,7 @@ While waiting for approval, that turn's progress card stays **In progress**, and
 
 Command approval card: the tool it wants to run (Bash here) and the command, **Show full input**, and **Allow** · **Keep allowing this tool for this task** · **Decline**.
 
-When a model is about to run or type a command in a side pane terminal, a card of the same shape named **터미널 실행** (not translated yet) shows the command and folder; when it is about to open a site the turn has not opened before in the side pane browser, an **Open browser** card shows the site and address ([permissions.md](permissions.md)).
+When a model is about to run or type a command in a side pane terminal, a card of the same shape named **Run in terminal** shows the command and folder; when it is about to open a site the turn has not opened before in the side pane browser, an **Open browser** card shows the site and address ([permissions.md](permissions.md)).
 
 <p align="center">
   <img src="../images/en/dark/chat-approval-settings.png" alt="Settings change approval card" width="100%">
@@ -401,13 +401,13 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 ⚙ Settings: **🌐 Language** (Auto, 한국어, English), **Per-model defaults** (model and effort for Claude, Codex and Antigravity), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (**Title new untitled conversations**, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, 5-hour and weekly limit % to keep), **Commit credit** (author, credit the model as co-author, commit owner), **Side pane** (**Allow terminal input from other devices**, **Allow driving the browser from other devices**; shown only when this PC has the feature), **This device** (**Notify with a sound and a notification when a turn finishes**). Changes are saved immediately. Only **This device** is saved in this browser; everything else is saved on the server.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="⚙ Settings · language" width="448">
+  <img src="../images/en/dark/chat-panel-settings-lang.png" alt="⚙ Settings · language" width="460">
 </p>
 
 The **🌐 Language** row at the top of the panel. **Auto** follows the language of the computer the server runs on. The value you choose is saved on the server and applies to every device, and only the screen and the server's messages change. The text sent to the models and the conversation contents stay as they are.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="⚙ Settings · commit credit" width="448">
+  <img src="../images/en/dark/chat-panel-settings-commit.png" alt="⚙ Settings · commit credit" width="460">
 </p>
 
 The **Commit credit** group. In **Author** you choose whether commits are authored by you (the model as co-author, the default) or by the model (you as committer and co-author), and you set **Credit the model as co-author** and **Commit owner** (empty means the repository's git settings). The same settings apply whichever model you use. Details are in [projects.md](projects.md).
@@ -547,13 +547,13 @@ At phone width, panels cover the whole screen. So does the [side pane](side-pane
 Address `/login`. When a device other than this PC first opens `/`, it is sent to this screen.
 
 <p align="center">
-  <img src="../images/en/dark/login.png" alt="Login screen" width="510">
+  <img src="../images/en/dark/login.png" alt="Login screen" width="460">
 </p>
 
 Enter the password and press **Sign in**, and the login lasts 30 days. After 10 wrong attempts that address is locked for 15 minutes. With the hashed password method there is also a **Forgot the password? Reset it with a recovery code** link. The login screen has the same look as the chat window. Details are in [security.md](security.md).
 
 <p align="center">
-  <img src="../images/en/dark/login-hash.png" alt="Login screen · hashed method" width="510">
+  <img src="../images/en/dark/login-hash.png" alt="Login screen · hashed method" width="460">
 </p>
 
 ## Work record
@@ -586,7 +586,7 @@ There are two views: **Combined record per conversation** (the default) and **Ti
 Turn on **Only conversations with code changes** and only conversations with turns that changed files remain.
 
 <p align="center">
-  <img src="../images/en/dark/versions-conv-rows.png" alt="Conversation rows up close" width="295">
+  <img src="../images/en/dark/versions-conv-rows.png" alt="Conversation rows up close" width="299">
 </p>
 
 A project tag with a solid border is a registered project; a dotted border means a folder that is not registered (auto-tracked).
@@ -739,13 +739,13 @@ Address `/backup`. Open it from **Tools ▾ → Automatic backup · secret vault
 - **Change settings**: see the screenshot below.
 
 <p align="center">
-  <img src="../images/en/dark/backup-run-done.png" alt="After Back up and verify now" width="765">
+  <img src="../images/en/dark/backup-run-done.png" alt="After Back up and verify now" width="785">
 </p>
 
 Press **Back up and verify now** and the results of this backup and of the restore check appear at the top of the status box, for each location.
 
 <p align="center">
-  <img src="../images/en/dark/backup-settings.png" alt="Backup settings" width="761">
+  <img src="../images/en/dark/backup-settings.png" alt="Backup settings" width="781">
 </p>
 
 **Change settings**: **This PC** (back up to a folder on this PC; leave the folder empty for the default location), **Extra location (optional)** (a NAS shared folder or an external disk, with the NAS login account and password if needed), **Retention rules** (number of recent points, number of days to keep one point per day, full backup interval and count), **Encryption** (also encrypt backup files, backup file password), **Save settings** and **Turn off auto backup**. If the additional location is disconnected, it waits until it is connected again and then continues backing up. Secrets are kept in an AES-256-GCM secret vault. Restoring and the retention rules are in [backup.md](backup.md).

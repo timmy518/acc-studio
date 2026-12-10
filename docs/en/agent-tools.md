@@ -272,7 +272,7 @@ Runs commands in a terminal of the window's [side pane](side-pane.md#terminal-ta
 | `cwd` | `run`: the folder to run in (must exist) | the turn's working folder |
 | `id` | `read`, `wait`, `write`, `kill`, `ask_user`: the terminal id (returned by `run` and `list`) | none |
 | `text` | `write`: the text to type. `\n` is Enter | none |
-| `message` | `ask_user`: the note shown to the user (up to 500 characters) | "터미널에 입력이 필요합니다" |
+| `message` | `ask_user`: the note shown to the user (up to 500 characters) | "The terminal needs your input" |
 | `timeout_sec` | How long to wait. `run` 10 seconds by default (up to 120), `wait` 60 (up to 600), `ask_user` 300 (up to 1,500) | per op |
 
 What each op does:
@@ -290,7 +290,7 @@ When it is attached: in the same turns as `settings` (turns the user sent direct
 
 Permission limits:
 - **Read-only** and **Plan only**: only `read` and `list`. The rest return an error saying a read-only turn cannot run or type.
-- **Safe**: every `run`, `write` and `kill` raises an approval card named **터미널 실행** (the card's tool name is not translated yet), showing the command and folder (for `write` the text, for `kill` the terminal). **Keep allowing this tool for this task** stops the questions for the rest of the turn. `wait`, `ask_user`, `read` and `list` are not asked.
+- **Safe**: every `run`, `write` and `kill` raises an approval card named **Run in terminal**, showing the command and folder (for `write` the text, for `kill` the terminal). **Keep allowing this tool for this task** stops the questions for the rest of the turn. `wait`, `ask_user`, `read` and `list` are not asked.
 - **Auto**: runs at once.
 - When declined, it returns an error telling the model to report that nothing was run.
 
@@ -307,7 +307,7 @@ Uses the browser of the window's [side pane](side-pane.md#browser-tabs) (this PC
 | `op` | `open`, `read`, `screenshot`, `wait_user` | required |
 | `url` | `open`: the address. `https://` is added when left out. `http` and `https` only | none |
 | `tab` | A tab id (its start is enough). Given to `open`, the page opens in that tab | the tab this conversation opened last, else the tab used most recently |
-| `message` | `wait_user`: the note shown to the user (up to 300 characters) | "이 탭에서 할 일을 마치면 「계속」을 눌러 주세요." |
+| `message` | `wait_user`: the note shown to the user (up to 300 characters) | "When you are done in this tab, press Continue." |
 
 What each op does:
 - `open`: opens the address in a new tab (or in `tab`) and shows a toast **The model opened a page in the side pane: <host>**. It waits for the page to load (up to 15 seconds) and returns `tab`, `url` and `title` (`load_error` when it did not load). With 6 tabs open already it returns an error asking for an existing tab, with the tab list.

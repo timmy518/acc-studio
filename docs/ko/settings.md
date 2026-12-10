@@ -53,7 +53,7 @@
 ### 1-0. 화면 언어
 
 <p align="center">
-  <img src="../images/ko/dark/chat-panel-settings-lang.png" alt="⚙ 맨 위 「🌐 화면 언어 · Language」 줄: 자동 · Auto, 한국어, English" width="448">
+  <img src="../images/ko/dark/chat-panel-settings-lang.png" alt="⚙ 맨 위 「🌐 화면 언어 · Language」 줄: 자동 · Auto, 한국어, English" width="460">
 </p>
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |
@@ -130,7 +130,7 @@
 커밋에 사용자와 그 일을 한 모델을 어떤 순서로 적을지 정합니다. 사용자마다 정하는 값이고, 고른 값은 어느 모델을 쓰든, 자동 푸시든 모델이 직접 만든 커밋이든 똑같이 적용됩니다. 규칙 전체는 [projects.md](projects.md) 7.6절에 있습니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-panel-settings-commit.png" alt="⚙ 「커밋 표기」 묶음: 작성자, 모델을 공동 작성자로 적기, 커밋 주인" width="448">
+  <img src="../images/ko/dark/chat-panel-settings-commit.png" alt="⚙ 「커밋 표기」 묶음: 작성자, 모델을 공동 작성자로 적기, 커밋 주인" width="460">
 </p>
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |
@@ -447,7 +447,7 @@
 「도구 ▾」 → 「자동 백업 · 암호 금고」로 엽니다. 이 화면은 이 PC에서 연 창(localhost)에서만 보고 바꿀 수 있습니다. NAS Docker 실행(`CLUSTER_ROLE=nas-coordinator`)에서는 로그인한 원격 창에서도 됩니다. 「설정 바꾸기」를 펼쳐 값을 고친 뒤 「설정 저장」을 눌러야 저장됩니다. 동작과 복원 방법은 [backup.md](backup.md)를 보세요.
 
 <p align="center">
-  <img src="../images/ko/dark/backup-settings.png" alt="/backup의 「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화" width="761">
+  <img src="../images/ko/dark/backup-settings.png" alt="/backup의 「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화" width="781">
 </p>
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |

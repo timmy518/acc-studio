@@ -544,7 +544,7 @@ The sender shown on a request card is one of **User**, **🔁 Handed over by ano
 ## 10. Usage and limit display
 
 <p align="center">
-  <img src="../images/en/dark/chat-limits.png" alt="Limit badges at the right of the header (5-hour and weekly use per model)" width="653">
+  <img src="../images/en/dark/chat-limits.png" alt="Limit badges at the right of the header (5-hour and weekly use per model)" width="672">
 </p>
 
 <p align="center">

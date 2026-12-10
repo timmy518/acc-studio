@@ -544,7 +544,7 @@
 ## 10. 사용량과 한도 표시
 
 <p align="center">
-  <img src="../images/ko/dark/chat-limits.png" alt="머리글 오른쪽의 한도 배지(모델별 5시간·주간 사용률)" width="594">
+  <img src="../images/ko/dark/chat-limits.png" alt="머리글 오른쪽의 한도 배지(모델별 5시간·주간 사용률)" width="598">
 </p>
 
 <p align="center">

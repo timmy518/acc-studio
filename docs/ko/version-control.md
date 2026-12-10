@@ -173,7 +173,7 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 - 목록 위의 「n개 대화」는 지금 보이는 대화 수입니다.
 
 <p align="center">
-  <img src="../images/ko/dark/versions-conv-rows.png" alt="왼쪽 목록의 대화 줄: 실선 프로젝트 이름표(등록한 폴더)와 점선 이름표(등록하지 않은 폴더)" width="295">
+  <img src="../images/ko/dark/versions-conv-rows.png" alt="왼쪽 목록의 대화 줄: 실선 프로젝트 이름표(등록한 폴더)와 점선 이름표(등록하지 않은 폴더)" width="299">
 </p>
 
 *줄마다 대화 이름, 모델 이름표, 「변경 n턴」, 프로젝트 이름표, 마지막 시각이 나옵니다.*
@@ -381,7 +381,7 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 - 답변 위의 작업 과정 목록은 [features.md](features.md)에서 설명합니다.
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-diff.png" alt="「📝 바뀐 파일」에서 파일 하나를 눌러 옆 패널에 그 턴의 변경을 연 모습" width="100%">
+  <img src="../images/ko/dark/side-pane-diff.png" alt="「📝 바뀐 파일」에서 파일 하나를 눌러 옆 패널에 그 턴의 변경을 연 모습" width="464">
 </p>
 
 *옆 패널의 탭 위에서 「변경」과 「원문」을 오가고, 변경 보기 끝의 「작업 기록에서 크게 보기 ↗」로 버전 상세를 엽니다.*

@@ -119,11 +119,11 @@ ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 
 설정은 `<데이터 폴더>/handoff/state/backup-settings.json`(비밀값 없음)과 암호 금고(비밀값)에 저장됩니다.
 
 <p align="center">
-  <img src="../images/ko/dark/backup-settings.png" alt="「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 칸과 「설정 저장」 「자동 백업 끄기」" width="761">
+  <img src="../images/ko/dark/backup-settings.png" alt="「설정 바꾸기」를 펼친 모습: 이 PC, 추가 위치, 보존 규칙, 암호화 칸과 「설정 저장」 「자동 백업 끄기」" width="781">
 </p>
 
 <p align="center">
-  <img src="../images/ko/dark/backup-run-done.png" alt="「지금 즉시 백업+검증」을 누른 뒤의 상태 상자" width="765">
+  <img src="../images/ko/dark/backup-run-done.png" alt="「지금 즉시 백업+검증」을 누른 뒤의 상태 상자" width="785">
 </p>
 
 *맨 위 두 줄이 이번 백업과 복원 검사의 결과(위치별)이고, 그 아래는 평소 상태입니다.*

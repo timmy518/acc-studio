@@ -93,13 +93,13 @@ ACC Studio에는 화면이 다섯 개 있습니다. 대화창(`/`), 작업 기�
 🔑 접속은 이 PC에서 연 창이고, 서버를 `--lan`이나 프록시 모드로 띄웠거나 해시 비밀번호 방식일 때만 메뉴에 나옵니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-menu-filter.png" alt="「필터」 메뉴" width="556">
+  <img src="../images/ko/dark/chat-menu-filter.png" alt="「필터」 메뉴" width="554">
 </p>
 
 「필터」는 보이는 항목(Claude 답변, Codex 답변, Antigravity 답변, 사용자 입력)을 켜고 끄며, 전체 보기에서 폴더와 컴퓨터로 좁힙니다. 하나라도 걸러 두면 단추가 「필터 · N」으로 바뀝니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-limits.png" alt="구독 한도 표시" width="594">
+  <img src="../images/ko/dark/chat-limits.png" alt="구독 한도 표시" width="598">
 </p>
 
 한도 표시는 각 도구가 마지막으로 알려 준 값입니다. 숫자에 마우스를 올리면 기록 시각이 나옵니다. 값이 어디서 오는지는 [features.md](features.md)를 보세요.
@@ -119,19 +119,19 @@ ACC Studio에는 화면이 다섯 개 있습니다. 대화창(`/`), 작업 기�
 - 답을 만드는 중인 대화는 이름 앞에 움직이는 점이 붙습니다. 아직 보지 않은 답이 있으면 숫자가 붙고, 「모두 읽음」으로 지웁니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-conv-list-search.png" alt="대화 찾기와 숨긴 대화" width="295">
+  <img src="../images/ko/dark/chat-conv-list-search.png" alt="대화 찾기와 숨긴 대화" width="299">
 </p>
 
 「숨긴 대화」를 켜면 목록에서 숨긴 대화가 「(숨김)」 표시와 함께 다시 보입니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-conv-menu.png" alt="대화 항목의 ⋮ 메뉴" width="453">
+  <img src="../images/ko/dark/chat-conv-menu.png" alt="대화 항목의 ⋮ 메뉴" width="459">
 </p>
 
 항목에 마우스를 올리면 그 줄 오른쪽 아래에 ✏️(이름 바꾸기)·📌(고정)·🗄(숨기기)·⋮가 나옵니다. 고른 대화의 줄에는 이 단추들이 늘 보입니다. ⋮에는 「📋 이 대화의 작업 기록」, 「🔀 턴별 변경 이력 (diff)」, 이름 바꾸기, 고정, 숨기기가 있고, 구분선 아래 맨 끝에 빨간 「🗑 대화 삭제」가 있습니다(누르면 [확인 창](#확인-창과-글-입력-창)이 뜹니다. 지우는 것과 남는 것은 [features.md](features.md#311-대화-삭제)).
 
 <p align="center">
-  <img src="../images/ko/dark/chat-child-sessions.png" alt="보조 세션: 대화 줄 아래 「보조 세션 3개」를 펼친 모습" width="295">
+  <img src="../images/ko/dark/chat-child-sessions.png" alt="보조 세션: 대화 줄 아래 「보조 세션 3개」를 펼친 모습" width="299">
 </p>
 
 Codex가 이 대화에서 스스로 띄운 세션(보조 세션)이 있으면 대화 줄 아래에 「▶ 보조 세션 n개」 줄이 붙습니다. 누르면 보조 세션이 한 줄씩 펼쳐지고, 보조 세션이 띄운 세션은 한 칸 들여 써집니다. 이름을 누르면 오른쪽 패널에 그 세션의 작업 로그가 열리고, 그 줄은 고른 대화처럼 표시됩니다. 펼친 상태는 페이지를 새로 열면 다시 접힙니다.
@@ -238,7 +238,7 @@ Codex가 이 대화에서 스스로 띄운 세션(보조 세션)이 있으면 �
 **요청 카드**
 
 <p align="center">
-  <img src="../images/ko/dark/chat-card-user.png" alt="요청 카드" width="555">
+  <img src="../images/ko/dark/chat-card-user.png" alt="요청 카드" width="566">
 </p>
 
 오른쪽에 붙는 카드입니다. 맨 위에 「보낸 사람 → 받은 모델」과 시각이 나옵니다. 보낸 사람은 「사용자」 말고도 「🔁 다른 모델이 맡김」, 「🤖 다른 대화의 모델」, 「🔍 자동 검토」, 「🗣 토론」일 수 있습니다. 울트라코드를 켜고 보낸 요청에는 「⚡ 울트라코드」가 붙습니다. ⧉는 내용 복사, ⋯는 이 턴의 메뉴입니다.
@@ -268,7 +268,7 @@ Codex가 이 대화에서 스스로 띄운 세션(보조 세션)이 있으면 �
 누르면 단계가 한 줄씩 펼쳐집니다. 앞의 기호가 종류입니다: ✻ 생각, ❝ 중간 발언, ❯ 명령, ▤ 읽기, ⌕ 찾기, ✎ 수정, ◎ 웹, ⇄ 연결(하위 에이전트·창 도구), ⚙ 그 밖의 도구, ✕ 실패, ■ 중단. 줄을 누르면 그 줄의 전체 내용이 보입니다. Codex 턴의 명령 줄 끝에는 ▤ 단추가 붙습니다(서버가 그 명령의 출력을 가지고 있을 때). 누르면 옆 패널에 그 명령의 실시간 출력이 읽기 전용 「실행 출력: …」 탭으로 열립니다([옆 패널](side-pane.md#codex가-실행한-명령의-출력)). 머리줄에는 종류별 개수(명령 2 · 읽기 1 · …)와 실패 수가 붙습니다. 도구에 넘긴 입력과 돌려받은 출력 전체는 [작업 기록](#턴-카드-안에서-보는-것)의 「수행 단계」에서 봅니다.
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-diff.png" alt="「📝 바뀐 파일」에서 연 옆 패널의 「변경」 보기" width="100%">
+  <img src="../images/ko/dark/side-pane-diff.png" alt="「📝 바뀐 파일」에서 연 옆 패널의 「변경」 보기" width="464">
 </p>
 
 「📝 바뀐 파일」의 파일 이름을 누르면 오른쪽 [옆 패널](side-pane.md)에 그 파일의 탭이 열리고, 그 턴의 변경(지운 줄 빨강, 넣은 줄 초록)이 보입니다. 탭의 「원문」으로 지금 파일을, 「작업 기록에서 크게 보기 ↗」로 작업 기록 화면을 엽니다. 답 안에 파일 링크가 있으면 그것도 옆 패널에 열립니다.
@@ -401,13 +401,13 @@ Codex가 앱 서버 방식으로 물을 때는 질문마다 고를 답이 따로
 ⚙ 설정: 「🌐 화면 언어 · Language」(자동 · Auto, 한국어, English), 「모델별 기본값」(Claude·Codex·Antigravity의 모델과 강도), 「창을 처음 열었을 때」(받는 모델, 권한, 작업 폴더), 「동작」(이름 없는 새 대화에 제목 붙이기, 동시 실행, 새 세션 기준), 「모델 간 전달·위임」(단계 제한, 턴당 횟수, 남길 5시간·주간 한도 %), 「커밋 표기」(작성자, 모델을 공동 작성자로 적기, 커밋 주인), 「옆 패널」(다른 기기에서 터미널 입력 허용, 다른 기기에서 브라우저 조작 허용. 이 PC에 그 기능이 있을 때만 보입니다), 「이 기기」(턴이 끝나면 소리와 알림으로 알리기). 바꾸면 바로 저장됩니다. 「이 기기」만 이 브라우저에 저장되고 나머지는 서버에 저장됩니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-panel-settings-lang.png" alt="⚙ 설정 · 화면 언어" width="448">
+  <img src="../images/ko/dark/chat-panel-settings-lang.png" alt="⚙ 설정 · 화면 언어" width="460">
 </p>
 
 패널 맨 위의 「🌐 화면 언어 · Language」 줄입니다. 「자동 · Auto」는 서버가 도는 컴퓨터의 언어를 따릅니다. 고른 값은 서버에 저장되어 모든 기기에 적용되고, 화면과 서버 안내만 바뀝니다. 모델에게 보내는 글과 대화 내용은 그대로입니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-panel-settings-commit.png" alt="⚙ 설정 · 커밋 표기" width="448">
+  <img src="../images/ko/dark/chat-panel-settings-commit.png" alt="⚙ 설정 · 커밋 표기" width="460">
 </p>
 
 「커밋 표기」 묶음입니다. 「작성자」에서 커밋의 작성자를 사용자(모델은 공동 작성자, 기본)로 할지 모델(사용자는 커미터·공동 작성자)로 할지 고르고, 「모델을 공동 작성자로 적기」와 「커밋 주인」(비우면 저장소의 git 설정)을 정합니다. 어느 모델을 쓰든 같은 설정이 적용됩니다. 자세한 것은 [projects.md](projects.md)에 있습니다.
@@ -547,13 +547,13 @@ Codex가 앱 서버 방식으로 물을 때는 질문마다 고를 답이 따로
 주소 `/login`. 이 PC가 아닌 기기가 처음 `/`를 열면 이 화면으로 보내집니다.
 
 <p align="center">
-  <img src="../images/ko/dark/login.png" alt="로그인 화면" width="510">
+  <img src="../images/ko/dark/login.png" alt="로그인 화면" width="460">
 </p>
 
 비밀번호를 넣고 「들어가기」를 누르면 30일 동안 로그인이 유지됩니다. 10번 틀리면 그 주소는 15분 동안 잠깁니다. 해시 비밀번호 방식이면 「비밀번호를 잊으셨나요? 복구 코드로 재설정」 링크가 더 나옵니다. 로그인 화면도 대화창과 같은 모양입니다. 자세한 것은 [security.md](security.md)를 보세요.
 
 <p align="center">
-  <img src="../images/ko/dark/login-hash.png" alt="로그인 화면 · 해시 방식" width="510">
+  <img src="../images/ko/dark/login-hash.png" alt="로그인 화면 · 해시 방식" width="460">
 </p>
 
 ## 작업 기록
@@ -586,7 +586,7 @@ Codex가 앱 서버 방식으로 물을 때는 질문마다 고를 답이 따로
 「코드 변경 있는 대화만」을 켜면 파일을 바꾼 턴이 있는 대화만 남습니다.
 
 <p align="center">
-  <img src="../images/ko/dark/versions-conv-rows.png" alt="대화 줄 확대" width="295">
+  <img src="../images/ko/dark/versions-conv-rows.png" alt="대화 줄 확대" width="299">
 </p>
 
 프로젝트 이름표가 실선이면 등록한 프로젝트, 점선이면 등록하지 않은 폴더(자동 추적)입니다.
@@ -739,13 +739,13 @@ Codex가 앱 서버 방식으로 물을 때는 질문마다 고를 답이 따로
 - 「설정 바꾸기」: 아래 그림.
 
 <p align="center">
-  <img src="../images/ko/dark/backup-run-done.png" alt="지금 즉시 백업+검증 뒤" width="765">
+  <img src="../images/ko/dark/backup-run-done.png" alt="지금 즉시 백업+검증 뒤" width="785">
 </p>
 
 「지금 즉시 백업+검증」을 누르면 상태 칸 맨 위에 이번 백업과 복원 검사의 결과가 위치별로 나옵니다.
 
 <p align="center">
-  <img src="../images/ko/dark/backup-settings.png" alt="백업 설정" width="761">
+  <img src="../images/ko/dark/backup-settings.png" alt="백업 설정" width="781">
 </p>
 
 「설정 바꾸기」: 「이 PC」(이 PC의 폴더에 백업, 폴더를 비우면 기본 위치), 「추가 위치 (선택)」(NAS 공유 폴더나 외장 디스크, 필요하면 NAS 로그인 계정·암호), 「보존 규칙」(최근 시점 개수, 하루 1개씩 남길 날 수, 전체 백업 주기와 개수), 「암호화」(백업 파일도 암호화, 백업 파일 암호), 「설정 저장」·「자동 백업 끄기」. 추가 위치가 끊겨 있으면 다시 연결될 때까지 기다렸다가 이어서 백업합니다. 비밀값은 AES-256-GCM 암호 금고에 보관됩니다. 복원과 보존 규칙은 [backup.md](backup.md)에 있습니다.

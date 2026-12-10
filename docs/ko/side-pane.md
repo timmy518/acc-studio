@@ -41,7 +41,7 @@
 ## 무엇인가
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-file.png" alt="옆 패널: 「옆 패널」 제목줄과 「파일 ▾」·⤢·「닫기」, 탭 줄, 줄 번호와 색 구분이 붙은 cart.js 원문" width="100%">
+  <img src="../images/ko/dark/side-pane-file.png" alt="옆 패널: 「옆 패널」 제목줄과 「파일 ▾」·⤢·「닫기」, 탭 줄, 줄 번호와 색 구분이 붙은 cart.js 원문" width="464">
 </p>
 
 - 오른쪽 서랍(⚙ 설정, 📊 사용량 같은 패널이 열리는 자리)에 열리는 패널 하나입니다. 맨 위 제목줄에 「옆 패널」, 「파일 ▾」, ⤢(넓게 보기), 「닫기」가 있고, 그 아래가 탭 줄, 그 아래가 고른 탭의 내용입니다.
@@ -102,7 +102,7 @@
 ### 마크다운 미리보기
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-preview.png" alt="옆 패널의 README.md 미리보기: 제목, 목록, 코드 블록이 그려진 모습과 「변경」·「원문」·「미리보기」 단추" width="100%">
+  <img src="../images/ko/dark/side-pane-preview.png" alt="옆 패널의 README.md 미리보기: 제목, 목록, 코드 블록이 그려진 모습과 「변경」·「원문」·「미리보기」 단추" width="464">
 </p>
 
 - 마크다운을 대화의 답과 같은 방식으로 그립니다(제목, 목록, 표, 코드 블록, 링크).
@@ -118,7 +118,7 @@
 ### 턴의 변경 보기
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-diff.png" alt="옆 패널의 「변경」 보기: 그 턴이 cart.js에서 지운 줄과 넣은 줄, 아래 「작업 기록에서 크게 보기 ↗」" width="100%">
+  <img src="../images/ko/dark/side-pane-diff.png" alt="옆 패널의 「변경」 보기: 그 턴이 cart.js에서 지운 줄과 넣은 줄, 아래 「작업 기록에서 크게 보기 ↗」" width="464">
 </p>
 
 - 답 카드의 「📝 바뀐 파일: …」에서 파일 이름을 누르면 열립니다. 그 턴이 그 파일에 한 변경을 작업 기록 화면의 코드 비교와 같은 모양으로 보여 줍니다. 지운 줄은 붉은 바탕과 `-`, 넣은 줄은 초록 바탕과 `+`입니다.
@@ -178,7 +178,7 @@
 ## 터미널 탭
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-terminal.png" alt="옆 패널의 터미널 탭: 탭 머리의 「● 실행 중」과 작업 폴더, 「복사」·「■ 끝내기」, 아래 셸 화면" width="100%">
+  <img src="../images/ko/dark/side-pane-terminal.png" alt="옆 패널의 터미널 탭: 탭 머리의 「● 실행 중」과 작업 폴더, 「복사」·「■ 끝내기」, 아래 셸 화면" width="464">
 </p>
 
 옆 패널 안에서 이 PC의 셸을 엽니다. 대화창의 터미널 창 같은 것이라, 사용자가 직접 명령을 치고, 모델이 실행하는 명령을 실시간으로 지켜보고, 모델이 로그인처럼 사람이 쳐야 하는 입력을 부탁하면 그 자리에서 칩니다. 화면은 xterm.js로 그리므로 색, 커서 이동, 진행 막대처럼 터미널 프로그램이 쓰는 표시가 그대로 나옵니다.
@@ -223,7 +223,7 @@
 ### 모델이 터미널을 쓸 때
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-terminal-ask.png" alt="모델이 입력을 부탁한 터미널 탭: 「⌨ 입력이 필요합니다」와 안내문, 「입력 끝」 단추, 아래 Password: 프롬프트" width="100%">
+  <img src="../images/ko/dark/side-pane-terminal-ask.png" alt="모델이 입력을 부탁한 터미널 탭: 「⌨ 입력이 필요합니다」와 안내문, 「입력 끝」 단추, 아래 Password: 프롬프트" width="464">
 </p>
 
 이 창에서 사용자가 보낸 턴의 모델은 MCP 도구 `terminal`로 옆 패널의 터미널에서 명령을 실행할 수 있습니다(터미널 기능이 켜져 있을 때만. 인자와 권한은 [에이전트 도구](agent-tools.md)). 오래 걸리거나 로그인·비밀번호 입력이 필요할 수 있는 명령에 씁니다.
@@ -239,7 +239,7 @@
 ### Codex가 실행한 명령의 출력
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-terminal-output.png" alt="Codex 턴의 작업 과정 명령 줄 끝의 ▤ 단추와, 옆 패널의 「실행 출력: …」 탭(「Codex가 실행한 명령 · 읽기 전용」)" width="100%">
+  <img src="../images/ko/dark/side-pane-terminal-output.png" alt="Codex 턴의 작업 과정 명령 줄 끝의 ▤ 단추와, 옆 패널의 「실행 출력: …」 탭(「Codex가 실행한 명령 · 읽기 전용」)" width="464">
 </p>
 
 Codex 턴이 셸 명령을 실행하면 그 출력이 나오는 대로 서버에 모입니다(Codex를 app-server로 돌릴 때, 곧 ⚙ 「Codex가 승인을 물을 때」가 기본값 「이 창의 카드로 받기」일 때).
@@ -261,7 +261,7 @@ Codex 턴이 셸 명령을 실행하면 그 출력이 나오는 대로 서버에
 ## 브라우저 탭
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-browser.png" alt="옆 패널의 브라우저 탭: ← → ⟳ 단추와 주소창, 아래에 열린 로그인 페이지" width="100%">
+  <img src="../images/ko/dark/side-pane-browser.png" alt="옆 패널의 브라우저 탭: ← → ⟳ 단추와 주소창, 아래에 열린 로그인 페이지" width="464">
 </p>
 
 옆 패널 안에서 웹 페이지를 보고 누릅니다. 대부분의 사이트는 다른 페이지의 틀(iframe) 안에 들어가기를 거부하므로, 서버가 이 PC의 Edge를 화면 없이 띄우고 그 화면을 탭에 보내며 탭에서 한 클릭과 키 입력을 Edge에 돌려줍니다. 개발 중인 사이트를 띄워 보거나, 모델이 연 문서 페이지를 함께 보거나, 모델이 해 줄 수 없는 로그인을 사람이 대신할 때 씁니다.
@@ -361,7 +361,7 @@ Codex 턴이 셸 명령을 실행하면 그 출력이 나오는 대로 서버에
 - **휴대폰(640px 이하)**: 패널이 화면 전체를 덮습니다. 폭을 끄는 경계와 ⤢는 없고, 「닫기」와 탭, 단추가 손가락으로 누르기 좋게 커집니다.
 
 <p align="center">
-  <img src="../images/ko/dark/side-pane-mobile.png" alt="휴대폰 폭의 옆 패널: 화면 전체를 덮은 파일 탭" width="100%">
+  <img src="../images/ko/dark/side-pane-mobile.png" alt="휴대폰 폭의 옆 패널: 화면 전체를 덮은 파일 탭" width="375">
 </p>
 
 ## 관련 문서

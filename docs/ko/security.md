@@ -41,11 +41,11 @@
 - 서버가 `--lan` 없이 `127.0.0.1`에서만 들으면 다른 기기는 아예 접속할 수 없습니다.
 
 <p align="center">
-  <img src="../images/ko/dark/login.png" alt="비밀번호 파일 방식의 로그인 화면" width="510">
+  <img src="../images/ko/dark/login.png" alt="비밀번호 파일 방식의 로그인 화면" width="460">
 </p>
 
 <p align="center">
-  <img src="../images/ko/dark/login-hash.png" alt="해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다" width="510">
+  <img src="../images/ko/dark/login-hash.png" alt="해시 방식의 로그인 화면: 「비밀번호를 잊으셨나요? 복구 코드로 재설정」이 더 있습니다" width="460">
 </p>
 
 ## 로그인 쿠키

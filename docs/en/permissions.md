@@ -178,7 +178,7 @@ The card is always visible regardless of the selected conversation. Even when a 
 | **Question from Codex** | Codex Safe and Auto turns | One button per option (up to 6), **Don't answer** |
 | **Change setting** | When a model tries to change a value with the settings tool | **Allow**, **Keep allowing this tool for this task**, **Decline** |
 | **Merge branch** | When a model tries to merge a branch into the folder with `work_branch` | **Allow**, **Keep allowing this tool for this task**, **Decline** |
-| **터미널 실행** (the terminal card; its tool name is not translated yet) | When a model in a Safe turn tries to run a command (`run`), type text (`write`) or end a program (`kill`) in a side pane terminal with `terminal`. The card shows the command and folder (or the text, or the terminal to end) | **Allow**, **Keep allowing this tool for this task**, **Decline** |
+| **Run in terminal** | When a model in a Safe turn tries to run a command (`run`), type text (`write`) or end a program (`kill`) in a side pane terminal with `terminal`. The card shows the command and folder (or the text, or the terminal to end) | **Allow**, **Keep allowing this tool for this task**, **Decline** |
 | **Open browser** | When a model in a Safe turn tries to open, with `browser`, a site (origin) the turn has not opened before in the side pane browser. The card shows the site and address | **Allow**, **Keep allowing this tool for this task**, **Decline** |
 | **Change context record** | When a model in a Safe turn tries to pin or supersede a context index entry | **Allow**, **Keep allowing this tool for this task**, **Decline** |
 
