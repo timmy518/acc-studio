@@ -679,8 +679,13 @@
     show(host, tab) { const st = tab.data; if (st.jump && tab.args.line && st.rendered === 'source') requestAnimationFrame(() => st.jump(tab.args.line, tab.args.end)); }
   });
 
+  // ⚙ 「옆 패널」: the heading shows while at least one of its rows (.sp-set, shown by the tab kinds that are on) is shown
+  function settingsHead() {
+    const h = document.getElementById('spHead');
+    if (h) h.style.display = [...document.querySelectorAll('.sp-set')].some(r => r.style.display !== 'none') ? '' : 'none';
+  }
   const SidePane = window.SidePane = {
-    register, open, show, hide, find, parseRef, isLocal, persist,
+    register, open, show, hide, find, parseRef, isLocal, persist, settingsHead,
     toggle() { if (isShown()) hide(); else show(); },
     isShown,
     tabs: () => tabs.map(t => t.api),

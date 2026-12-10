@@ -10,13 +10,14 @@
 //   - a tab the server already has (opened by the model or another window) appears by itself; × closes it on the server;
 //   - another device: 보기 전용 is shown, the address cannot be changed, a click sends nothing, the ⚙ switch cannot be changed there;
 //   - ⚙ 「옆 패널」 has the switch for other devices, asking once before it turns it on;
-//   - 390 px: the tab takes the whole screen and nothing is wider than the screen; English words in English.
+//   - 390 px: the tab takes the whole screen and nothing is wider than the screen; English words in English;
+//   - a PC without a browser (and here without terminals): the 「옆 패널」 group of ⚙ is hidden, heading included.
 // Usage: node tests/page/side-browser-test.cjs [path to a live-view.js]
 // The fixture (startFixture) is also used by the screenshot script: require this file and call it.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), zlib = require('node:zlib');
 const { execFile } = require('node:child_process'), { promisify } = require('node:util');
 const { readPage, webDirFor } = require('./read-page');
-const RUNS = [{ w: 1366, mode: 'pc', lang: 'ko' }, { w: 1000, mode: 'pc', lang: 'ko' }, { w: 390, mode: 'pc', lang: 'ko' }, { w: 1366, mode: 'ro', lang: 'ko' }, { w: 390, mode: 'ro', lang: 'ko' }, { w: 1366, mode: 'pc', lang: 'en' }];
+const RUNS = [{ w: 1366, mode: 'pc', lang: 'ko' }, { w: 1000, mode: 'pc', lang: 'ko' }, { w: 390, mode: 'pc', lang: 'ko' }, { w: 1366, mode: 'ro', lang: 'ko' }, { w: 390, mode: 'ro', lang: 'ko' }, { w: 1366, mode: 'pc', lang: 'en' }, { w: 1366, mode: 'off', lang: 'ko' }];
 
 // a PNG of w x h: a plain page with a dark bar on top (enough to see it was drawn)
 function png(w, h) {
@@ -28,7 +29,7 @@ function png(w, h) {
 }
 
 function pre(mode) {
-  const local = mode !== 'ro';
+  const local = mode !== 'ro', avail = mode !== 'off';
   return `<script>
 window.testErrors=[];window.addEventListener('error',e=>testErrors.push(e.message));
 localStorage.clear();
@@ -41,9 +42,9 @@ window.fetch=async(url,opts)=>{
  let data={},status=200;const body=opts&&opts.body?JSON.parse(opts.body):null;
  if(opts&&opts.method==='POST')posts.push({url,body});
  if(url==='/api/sessions')data={sessions:testConvs};
- else if(url==='/api/meta')data={folders:[],defaultCwd:'C:/work',settings:testSettings,sessions:{},local:${local},agy:true,models:{claude:[{slug:'',name:'기본'}],claudeEfforts:[],codex:[],codexLevels:[],antigravity:[]},browser:{available:true,name:'Edge',control:${local},remote:false}};
+ else if(url==='/api/meta')data={folders:[],defaultCwd:'C:/work',settings:testSettings,sessions:{},local:${local},agy:true,models:{claude:[{slug:'',name:'기본'}],claudeEfforts:[],codex:[],codexLevels:[],antigravity:[]},browser:{available:${avail},name:'Edge',control:${local},remote:false}};
  else if(url.startsWith('/api/entries'))data={entries:testEntries};
- else if(url.startsWith('/api/browser/tabs'))data={available:true,name:'Edge',control:${local},remote:!!(testSettings.sidePane&&testSettings.sidePane.remoteBrowser),max:6,tabs:fakeTabs};
+ else if(url.startsWith('/api/browser/tabs'))data={available:${avail},name:'Edge',control:${local},remote:!!(testSettings.sidePane&&testSettings.sidePane.remoteBrowser),max:6,tabs:fakeTabs};
  else if(url==='/api/browser/open'){if(!${local}){status=403;data={ok:false,code:'view-only',error:'보기 전용'}}else{const t={id:'b'+(fakeTabs.length+1),url:'https://example.com/',title:'',loading:true,canBack:false,canForward:false,w:800,h:600,req:body.req||'',sleeping:false};fakeTabs.push(t);data={ok:true,url:t.url,tab:t}}}
  else if(url==='/api/browser/close'){window.fakeTabs=fakeTabs.filter(t=>t.id!==body.tab);data={ok:true}}
  else if(url.startsWith('/api/browser/'))data={ok:true};
@@ -68,6 +69,16 @@ const last=op=>posts.filter(p=>p.url==='/api/browser/'+op).pop();
 const inputs=()=>posts.filter(p=>p.url==='/api/browser/input').flatMap(p=>p.body.events);
 const ko=LANG!=='en';
 try{
+ if(MODE==='off'){
+   await until(()=>typeof state!=='undefined'&&state.meta&&state.convsReady&&window.SidePane&&window.SideBrowser&&SideBrowser.state.info,'page ready');
+   document.getElementById('settingsBtn').click();await tick(120);
+   check('no browser and no terminals: ⚙ hides the 「옆 패널」 group, heading included',!shownEl(document.getElementById('spHead'))&&!shownEl(document.getElementById('spBrowserRow'))&&!shownEl(document.getElementById('spTermRow')),[document.getElementById('spHead').style.display]);
+   document.getElementById('settingsClose').click();SidePane.show();await tick();
+   document.getElementById('sidePaneMenuBtn').click();await tick(80);
+   check('and the pane\\'s menu offers no browser tab',![...document.querySelectorAll('#sidePaneMenu .mi')].some(b=>/브라우저/.test(b.textContent)));
+   check('no browser errors',testErrors.length===0,testErrors);
+   throw 'done';
+ }
  await until(()=>typeof state!=='undefined'&&state.meta&&state.convsReady&&window.SidePane&&window.SideBrowser&&SideBrowser.state.registered,'page ready');
  await selectConv(testConvs[0]);
  check('the browser kind is registered when the server has a browser',SideBrowser.state.info.available===true);
@@ -75,7 +86,8 @@ try{
  document.getElementById('settingsBtn').click();await tick(80);
  const row=document.getElementById('spBrowserRow'),box=document.getElementById('spRemoteBrowser');
  const head=[...document.querySelectorAll('#settingsPanel h3')].find(h=>h.textContent===(ko?'옆 패널':'Side pane'));
- check('⚙ has the 「옆 패널」 group with the switch for other devices',!!head&&shownEl(row)&&row.textContent.includes(ko?'다른 기기에서 브라우저 조작 허용':'Allow driving the browser from other devices'),row&&row.textContent);
+ check('⚙ has the 「옆 패널」 group with the switch for other devices',!!head&&shownEl(head)&&shownEl(row)&&row.textContent.includes(ko?'다른 기기에서 브라우저 조작 허용':'Allow driving the browser from other devices'),row&&row.textContent);
+ check('its note is written in the page, like the terminal row\\'s, and the terminal row stays hidden without terminals',row.querySelector('.is').textContent.length>40&&/이 PC에서 연 창에서만 바꿀 수 있습니다|Only a window opened on this PC can change this/.test(row.querySelector('.is').textContent)&&!shownEl(document.getElementById('spTermRow')),row.textContent);
  if(MODE==='pc'&&W===1366&&ko){
    check('on this PC the switch can be changed, and it is off at first',!box.disabled&&!box.checked);
    box.click();await until(()=>document.querySelector('.ask [data-a="yes"]'),'ask box');
@@ -87,7 +99,7 @@ try{
    box.click();await until(()=>posts.filter(p=>p.url==='/api/setting').length===2,'off');
    check('turning it off asks nothing',posts.filter(p=>p.url==='/api/setting').pop().body.sidePane.remoteBrowser===false&&!document.querySelector('.ask [data-a="yes"]'));
  }
- if(MODE==='ro')check('another device cannot change the switch',box.disabled&&/이 PC에서 연 창에서만|only in a window opened on this PC/.test(row.textContent),row.textContent);
+ if(MODE==='ro')check('another device cannot change the switch',box.disabled&&/이 PC에서 연 창에서만|Only a window opened on this PC/.test(box.title),box.title);
  document.getElementById('settingsClose').click();
  // a new tab from the pane's menu
  SidePane.show();await tick();
@@ -179,7 +191,7 @@ try{
    check('nothing in the pane is wider than the screen',P().scrollWidth<=innerWidth+1,P().scrollWidth);
  }
  check('no browser errors',testErrors.length===0,testErrors);
-}catch(e){results.push({name:tag+'test exception',ok:false,info:String(e&&e.stack||e)})}
+}catch(e){if(e!=='done')results.push({name:tag+'test exception',ok:false,info:String(e&&e.stack||e)})}
 parent.postMessage({results},'*');
 })();
 </script>`;

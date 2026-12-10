@@ -375,16 +375,16 @@
     const row = byId('spBrowserRow'), box = byId('spRemoteBrowser');
     if (!row || !box) return;
     row.style.display = st.info && st.info.available ? '' : 'none';
+    if (SidePane.settingsHead) SidePane.settingsHead();
     box.checked = remoteOk();
     const local = SidePane.isLocal();
     box.disabled = !local;
-    const note = row.querySelector('.is');
-    if (note) note.textContent = local ? T('끄면(기본) 다른 기기에서는 화면만 보입니다. 켜면 로그인한 모든 기기에서 이 PC의 브라우저를 누르고 입력할 수 있고, 그 브라우저의 로그인도 그대로 쓰입니다.') : T('이 PC에서 연 창에서만 바꿀 수 있습니다.');
+    box.title = local ? '' : T('이 PC에서 연 창에서만 바꿀 수 있습니다');
     if (!box.dataset.wired) {
       box.dataset.wired = '1';
       box.addEventListener('change', async () => {
         const on = box.checked;
-        if (on && typeof askYes === 'function' && !await askYes(T('다른 기기에서도 옆 패널 브라우저를 누르고 입력할 수 있게 할까요? 그 브라우저는 이 PC의 로그인을 그대로 씁니다.'), { ok: T('허용') })) { box.checked = false; return; }
+        if (on && typeof askYes === 'function' && !await askYes(T('다른 기기(휴대폰 등)에서도 이 PC의 브라우저를 누르고 입력할 수 있게 할까요? 로그인한 기기라면 어디서든 그 브라우저의 로그인을 그대로 쓰게 됩니다.'), { ok: T('허용') })) { box.checked = false; return; }
         const r = await fetch('/api/setting', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: JSON.stringify({ sidePane: { remoteBrowser: on } }) }).then(x => x.json()).catch(() => ({ error: T('저장하지 못했습니다') }));
         if (r.error) { say(r.error, 'err'); box.checked = !on; return; }
         const s = byId('setSaved'); if (s) { s.textContent = T('저장됨'); setTimeout(() => { if (s.textContent === T('저장됨')) s.textContent = ''; }, 1800); }

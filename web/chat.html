@@ -173,9 +173,9 @@
   <div class="row"><label class="f" style="flex-basis:100%">작성자 <select id="cmAuthor"><option value="owner">사용자 (모델은 공동 작성자)</option><option value="model">모델 (사용자는 커미터·공동 작성자)</option></select></label><span class="is">「사용자」(기본)면 사용자가 작성자이고 그 턴의 모델이 뒤에 공동 작성자로 붙습니다. 「모델」이면 모델 하나가 한 턴의 커밋은 그 모델이 작성자가 되어 GitHub 기여자 목록에 보이고, 여러 모델이 함께 고쳤거나 출처를 모르는 커밋은 사용자가 작성자입니다.</span></div>
   <div class="row"><label class="f"><input type="checkbox" id="cmCredit"> 모델을 공동 작성자로 적기</label></div>
   <div class="row"><label class="f" style="flex-basis:100%">커밋 주인 <input type="text" id="cmOwner" placeholder="이름 &lt;이메일&gt; · 비우면 저장소의 git 설정"></label><span class="is">GitHub 계정으로 보이게 하려면 GitHub가 그 계정과 잇는 주소(예: users.noreply.github.com 주소)를 쓰세요.</span></div>
-  <h3>옆 패널</h3>
-  <div class="row" id="spTermRow" style="display:none"><label class="f"><input type="checkbox" id="spRemoteTerm"> 다른 기기에서 터미널 입력 허용</label><span class="is">꺼 두면(기본) 휴대폰 같은 다른 기기에서는 옆 패널의 터미널을 보기만 합니다. 켜면 로그인한 어느 기기에서나 이 PC에서 명령을 실행할 수 있습니다. 이 PC에서 연 창에서만 바꿀 수 있습니다.</span></div>
-  <div class="row" id="spBrowserRow" style="display:none"><label class="f"><input type="checkbox" id="spRemoteBrowser"> 다른 기기에서 브라우저 조작 허용</label><span class="is"></span></div>
+  <h3 id="spHead" style="display:none">옆 패널</h3>
+  <div class="row sp-set" id="spTermRow" style="display:none"><label class="f"><input type="checkbox" id="spRemoteTerm"> 다른 기기에서 터미널 입력 허용</label><span class="is">꺼 두면(기본) 휴대폰 같은 다른 기기에서는 옆 패널의 터미널을 보기만 합니다. 켜면 로그인한 어느 기기에서나 이 PC에서 명령을 실행할 수 있습니다. 이 PC에서 연 창에서만 바꿀 수 있습니다.</span></div>
+  <div class="row sp-set" id="spBrowserRow" style="display:none"><label class="f"><input type="checkbox" id="spRemoteBrowser"> 다른 기기에서 브라우저 조작 허용</label><span class="is">꺼 두면(기본) 휴대폰 같은 다른 기기에서는 옆 패널의 브라우저를 보기만 합니다. 켜면 로그인한 어느 기기에서나 이 PC의 브라우저를 누르고 입력할 수 있고, 그 브라우저의 로그인도 그대로 쓰입니다. 이 PC에서 연 창에서만 바꿀 수 있습니다.</span></div>
   <h3>이 기기</h3>
   <div class="row"><label class="f"><input type="checkbox" id="notify"> 턴이 끝나면 소리와 알림으로 알리기</label></div>
 </div>

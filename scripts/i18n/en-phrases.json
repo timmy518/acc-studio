@@ -1270,8 +1270,7 @@
  "답": "Answer",
  "하지 못했습니다": "Could not do it",
  "페이지를 불러오지 못했습니다: {0}": "Could not load the page: {0}",
- "끄면(기본) 다른 기기에서는 화면만 보입니다. 켜면 로그인한 모든 기기에서 이 PC의 브라우저를 누르고 입력할 수 있고, 그 브라우저의 로그인도 그대로 쓰입니다.": "Off (default): other devices only see the screen. On: every signed-in device can click and type in this PC's browser, with its sign-ins.",
- "이 PC에서 연 창에서만 바꿀 수 있습니다.": "Can be changed only in a window opened on this PC.",
- "다른 기기에서도 옆 패널 브라우저를 누르고 입력할 수 있게 할까요? 그 브라우저는 이 PC의 로그인을 그대로 씁니다.": "Let other devices click and type in the side pane browser too? That browser uses this PC's sign-ins as they are.",
- "브라우저 열기": "Open browser"
+ "브라우저 열기": "Open browser",
+ "꺼 두면(기본) 휴대폰 같은 다른 기기에서는 옆 패널의 브라우저를 보기만 합니다. 켜면 로그인한 어느 기기에서나 이 PC의 브라우저를 누르고 입력할 수 있고, 그 브라우저의 로그인도 그대로 쓰입니다. 이 PC에서 연 창에서만 바꿀 수 있습니다.": "Off (the default): other devices such as a phone can only watch the side pane's browser. On: any signed-in device can click and type in this PC's browser, with that browser's sign-ins as they are. Only a window opened on this PC can change this.",
+ "다른 기기(휴대폰 등)에서도 이 PC의 브라우저를 누르고 입력할 수 있게 할까요? 로그인한 기기라면 어디서든 그 브라우저의 로그인을 그대로 쓰게 됩니다.": "Let other devices (a phone, for example) click and type in this PC's browser too? Any signed-in device could then use that browser's sign-ins."
 }

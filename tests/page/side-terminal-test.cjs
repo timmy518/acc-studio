@@ -84,6 +84,11 @@ const until = async (pred, ms) => { const t0 = Date.now(); while (Date.now() - t
     check('the server got the keys', kept.status === 200 && /echo hello-from-the-page\r\nhello-from-the-page/.test(kept.json.text), JSON.stringify(kept.json && kept.json.text));
     check('the screen uses the theme: background --bg, the accent cursor', await ev(`(()=>{const v=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();const t=SidePane.tabs().find(x=>x.type==='terminal');return t.data.term.options.theme.background===v&&t.data.term.options.theme.cursor===getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()})()`), '');
     check('⚙ has 「옆 패널 → 다른 기기에서 터미널 입력 허용」, off, changeable here', await ev(`(()=>{const r=document.getElementById('spTermRow'),c=document.getElementById('spRemoteTerm');return !!r&&r.style.display!=='none'&&!c.checked&&!c.disabled})()`), '');
+    // this server also has a browser (EDGE_BIN is Chrome here): one 「옆 패널」 heading over the two rows, both built the same way
+    await ev(`document.getElementById('settingsBtn').click()`);
+    const group = await until(() => ev(`(()=>{const hs=[...document.querySelectorAll('#settingsPanel h3')].filter(h=>h.textContent==='옆 패널'&&h.offsetParent);const rows=['spTermRow','spBrowserRow'].map(id=>document.getElementById(id));if(hs.length!==1||rows.some(r=>!r.offsetParent))return '';const same=rows.every(r=>r.children.length===2&&r.querySelector('label.f input[type=checkbox]')&&r.querySelector('.is').textContent.length>40&&/이 PC에서 연 창에서만 바꿀 수 있습니다\\.$/.test(r.querySelector('.is').textContent));return same?'ok':''})()`), 8000);
+    check('⚙ 「옆 패널」: one heading over the terminal and browser rows, same build and wording', !!group, await ev(`[...document.querySelectorAll('#settingsPanel h3,.sp-set')].map(e=>e.outerHTML.slice(0,160)).join(' | ')`));
+    await ev(`document.getElementById('settingsClose').click()`);
     await sleep(300); await shot('side-pane-terminal-1366');
 
     // ---- a model's command asks the user ----

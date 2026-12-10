@@ -253,6 +253,7 @@
     ST.info = j;
     const row = document.getElementById('spTermRow'), box = document.getElementById('spRemoteTerm');
     if (row) row.style.display = j.on ? '' : 'none';
+    if (SP.settingsHead) SP.settingsHead();
     if (box) { box.checked = !!j.remoteInput; box.disabled = !SP.isLocal(); box.title = SP.isLocal() ? '' : T('이 PC에서 연 창에서만 바꿀 수 있습니다'); }
     if (!j.on) return j;
     if (!ST.kinds || !before || before.canInput !== j.canInput) register();
@@ -275,13 +276,15 @@
     es.addEventListener('meta.changed', () => { refresh(false); });
     if (reconnecting) refresh('resync');
   }
-  // ⚙ 「옆 패널 → 다른 기기에서 터미널 입력 허용」
+  // ⚙ 「옆 패널 → 다른 기기에서 터미널 입력 허용」 (same look and wording as the browser row in web/side-browser.js)
+  function savedNote() { const s = document.getElementById('setSaved'); if (s) { s.textContent = T('저장됨'); setTimeout(() => { if (s.textContent === T('저장됨')) s.textContent = ''; }, 1800); } }
   { const box = document.getElementById('spRemoteTerm');
     if (box) box.addEventListener('change', async () => {
       const on = box.checked;
       if (on && !await askYes(T('다른 기기(휴대폰 등)에서도 이 PC의 터미널에 입력할 수 있게 할까요? 로그인한 기기라면 어디서든 이 PC에서 명령을 실행할 수 있게 됩니다.'), { ok: T('허용') })) { box.checked = false; return; }
       const r = await post('/api/setting', { sidePane: { remoteTerminal: on } });
-      if (r && r.error) { say(r.error, 'err'); box.checked = !on; }
+      if (r && r.error) { say(r.error, 'err'); box.checked = !on; return; }
+      savedNote();
       refresh(false);
     }); }
 
