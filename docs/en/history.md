@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/history.md)
 
-> As of 2026-12-11 · v1.5.1
+> As of 2026-12-11 · v1.6.0
 
 This document sums up what problem ACC Studio started from and what it changed along the way, and why. The repository owner (`@timmy518`) defined the problems and set the direction and priorities, and three agents — Claude Code, Codex and Gemini (Antigravity) — shared the implementation and review. The owner tried the results out and tested them again, and made decisions such as the unit of a record, the operating structure, what to make public and the license.
 

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/side-pane.md)
 
-> As of 2026-12-11 · v1.5.1
+> As of 2026-12-11 · v1.6.0
 
 The side pane is a panel on the right of the chat window. Without leaving the conversation it opens three things as tabs: **file tabs** for the files a model's answer mentions or a turn changed, **terminal tabs** where you open a shell on this PC and type, or watch the commands a model runs, and **browser tabs** where you open web pages in this PC's Edge and click through them. This document covers how to open the pane, the tabs each conversation has of its own, the parts and behaviour of each tab kind, how models use the terminal and the browser, what can be opened and what is limited, the limits on other devices, and the width and phone layout. The rest of the chat window is in the [screen guide](screens.md) and the [feature list](features.md).
 

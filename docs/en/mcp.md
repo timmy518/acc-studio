@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/mcp.md)
 
-> As of 2026-12-11 · v1.5.1
+> As of 2026-12-11 · v1.6.0
 
 This program has three MCP servers. `agentchat-mcp.js` gives the models conversation tools, and `approval-mcp.js` turns Claude's approval requests into cards on screen. `claude-mcp.js` is used when another program outside the window, such as Codex, calls Claude Code. This document explains what the three servers are and how the window attaches them to each CLI on every turn. It also covers what happens in window turns to the MCP servers you registered in each CLI yourself.
 

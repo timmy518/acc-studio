@@ -2,7 +2,7 @@
 
 [English](../en/how-it-works.md) | **한국어**
 
-> 기준: 2026-12-11 · 1.5.1
+> 기준: 2026-12-11 · 1.6.0
 
 ACC Studio는 Node 서버 하나(`src/server/live-view.js`)가 이 PC에 설치된 Claude Code·Codex·Antigravity CLI를 프로세스로 띄워 돌리고, 그 출력을 브라우저에 실시간으로 넘기는 프로그램입니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다. 이 문서는 요청 하나가 들어와서 답과 기록으로 남기까지 무엇이 어떤 순서로 일어나는지, 그리고 그 결과가 어느 파일에 남는지를 설명합니다.
 
@@ -221,7 +221,7 @@ CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLi
 | `job.start` | 턴 시작: 모델, 폴더, 권한, 요청 원문, 대화 |
 | `job.session` | CLI가 세션 번호를 알려 줌. 새 대화는 이때 대화 번호가 정해집니다 |
 | `job.text` | 답 본문 조각 |
-| `job.tool` / `job.step` | 도구 호출과 그 결과, 생각 요약. 답 위의 「작업 과정」 목록이 됩니다 |
+| `job.tool` / `job.step` | 도구 호출과 그 결과, 생각 요약. 답 위의 「작업 과정」 목록이 됩니다. Claude 하위 에이전트의 단계에는 `parent`(그 Agent 호출의 id)가 붙고, Agent 호출의 단계는 `sub`(상태·도구 수·토큰·시간)를 싣습니다 |
 | `job.note` | 서버 알림(모델 이름, 새 세션으로 넘어감, 스냅샷 등) |
 | `approval.ask` / `approval.done` | 승인 카드 띄우기와 닫기 |
 | `job.done` | 턴 끝: 성공 여부, 끝난 종류(`end`, 아래 5절), 최종 답, 사용량, 바뀐 파일, 작업 기록 번호 |
@@ -232,6 +232,8 @@ CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLi
 | `term.ask` | 모델이 `ask_user`로 입력을 부탁함. 화면은 옆 패널을 열고 그 탭을 앞으로 가져옵니다(다른 대화를 보고 있으면 목록의 그 대화 줄에 「❯ 입력 대기」) |
 | `browser.tabs` / `browser.state` | 옆 패널 브라우저의 탭 목록이 바뀜, 탭 하나의 주소·제목·불러오는 중·페이지 질문·안내가 바뀜 |
 | `browser.attention` | 모델이 페이지를 열었거나(`open`) 사용자를 기다림(`wait`) |
+
+**Claude 하위 에이전트.** Claude Code는 하위 에이전트(Agent 도구)마다 `task_started`·`task_progress`·`task_notification` 이벤트를 내고, 하위 에이전트가 보낸 메시지에는 `parent_tool_use_id`(그 Agent 호출의 id)가 붙습니다. 서버(`src/server/claude-subagents.js`)는 이것으로 단계를 Agent 호출 아래에 묶고, 하위 에이전트의 글은 답 본문(`job.text`)으로 보내지 않습니다. 턴이 끝날 때 CLI는 본 대화의 사용량(`usage`)과 모델별 사용량(`model_usage_since_last_result`)을 따로 보고하는데, 그 차이가 사용량 패널의 「하위 에이전트 등」입니다. 백그라운드 에이전트를 쓴 턴은 결과(`result`)가 두 번 이상 오므로(첫 결과는 에이전트가 끝날 때까지 기다림), 서버는 CLI가 끝날 때 모든 결과를 모아 턴을 끝냅니다.
 
 새로 연 브라우저가 SSE에 붙으면 서버는 실행 중인 턴, 대기 중인 턴, 열린 승인 카드를 먼저 다시 보내 줍니다. 그래서 휴대폰에서 나중에 열어도 진행 중인 턴과 카드가 보입니다. 15초마다 빈 줄(`: ping`)을 보내 연결을 유지합니다.
 
@@ -272,7 +274,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 화면의 **대화** 하나는 CLI **세션** 여러 개를 묶은 것입니다. CLI는 회사마다 자기 세션 번호를 따로 매기므로, 한 대화에서 Claude와 Codex가 번갈아 답하면 세션이 최소 두 개 생깁니다.
 
 - 묶음 정보는 `webchat-sessions.json`의 `links`에 있습니다. "세션 → 대화의 첫 세션(뿌리)" 형태입니다. 뿌리 세션의 번호가 곧 대화 번호입니다.
-- 대화 목록은 공유 기록(`handoff.jsonl`)에 나온 세션과 각 CLI의 세션 파일을 합쳐 만든 뒤, 같은 뿌리끼리 묶어 보여 줍니다. 그래서 창 밖에서 만든 세션도 목록에 나옵니다. Codex가 스스로 띄운 하위 에이전트 세션(보조 세션)은 따로 대화가 되지 않고 부모 대화 줄 아래에 접혀 붙습니다. 서버는 Codex 세션 파일 첫 줄의 `source.subagent.thread_spawn`(부모 세션 id와 이름)으로 보조 세션을 알아보고, 화면은 그 작업 로그를 `/api/child-session-log`로 80건씩 읽습니다.
+- 대화 목록은 공유 기록(`handoff.jsonl`)에 나온 세션과 각 CLI의 세션 파일을 합쳐 만든 뒤, 같은 뿌리끼리 묶어 보여 줍니다. 그래서 창 밖에서 만든 세션도 목록에 나옵니다. 다만 Claude 세션 파일 가운데 대화가 없는 것(슬래시 명령만 실행한 기록)과, 이 창이 돌리지 않은 `claude -p` 실행(`entrypoint`가 `sdk-cli`인 기록: 스크립트나 시험)은 넣지 않습니다(1.6.0부터). 모델이 스스로 띄운 세션(보조 세션)은 따로 대화가 되지 않고 부모 대화 줄 아래에 접혀 붙습니다. 서버는 Codex 세션 파일 첫 줄의 `source.subagent.thread_spawn`(부모 세션 id와 이름)으로 Codex의 하위 스레드를 알아보고, Claude 하위 에이전트는 Claude Code가 세션 폴더의 `subagents\agent-*.jsonl`과 `agent-*.meta.json`에 남긴 기록에서 찾습니다. 화면은 그 작업 로그를 `/api/child-session-log`로 80건씩 읽습니다.
 
 **같은 모델로 이어 보낼 때.** 대화를 고르고 보내면 서버는 그 대화에서 이 모델이 마지막으로 쓴 세션을 이어 갑니다(Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). CLI가 자기 세션에 앞 대화를 모두 갖고 있으므로 서버는 대화 기록을 다시 보내지 않습니다. 다만 그 모델의 마지막 답 뒤에 다른 모델이 답한 것이 있으면 그 부분만 `[그 사이 이 대화에서 오간 내용]`으로 붙입니다.
 
@@ -527,6 +529,7 @@ flowchart TB
 - `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`
 - `src/server/conversation-delete.js` — 대화를 지울 때 기록 파일을 안전하게 다시 쓰기(`guardedRewrite`), 삭제 표시 판정, 첨부 경로; `src/studio/ops/turn-context.js`의 `deleteTurns` — 턴 기록 지우기
 - `src/server/codex-child-sessions.js` — 보조 세션 알아보기와 작업 로그 읽기
+- `src/server/claude-subagents.js` — Claude 하위 에이전트: 스트림 이벤트로 단계 묶기, 본 대화 밖 사용량, `subagents\` 기록 읽기
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`, `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`
 - `src/versions/work-versions.js` — DB 파일 이름, 자동 푸시 예약
 - `src/backup/backup-automatic.js` — 백업 트리거와 대기열

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings.md)
 
-> As of 2026-12-11 · v1.5.1
+> As of 2026-12-11 · v1.6.0
 
 This document collects every setting you can change on screen, grouped by where you change it. For each item it gives what it does, the default, the values you can choose, when the change takes effect, where it is saved, and whether you can hand it to an agent. Values that are not on screen and can only be changed through environment variables or files are in [settings-env.md](settings-env.md).
 

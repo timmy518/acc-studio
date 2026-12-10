@@ -4,6 +4,22 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.0 — 2026-12-11
+
+### Added
+
+- **The steps fold a Claude subagent into one row.** When Claude uses a subagent (the Agent tool), the call becomes one row **⑂ Subagent · (description)** that ends with what Claude Code reported: the status (Running, Running in the background, Done, Failed, Stopped), the time taken, the tool uses and the tokens. While it runs, the description's place shows what it is doing now. Click the row and the steps the agent took itself unfold inside a dashed line (up to 150 steps per agent and 2,000 per turn). The counts in the head line cover only the steps the turn took itself, with a new **Subagent n**. Turns recorded since 1.6.0 look the same on their record cards after a reload.
+- **The usage panel counts the tokens subagents used apart.** The **Turns · tokens** table has a **└ Subagents etc.** row (Claude) and a **└ Helper threads** row (Codex), the by-model table has rows for the models the subagents used, and there is a new **Subagents · by day** table. For Claude it is the per-model usage the CLI reports for each turn less the main conversation's share (calls made outside the main conversation, such as an auto-mode check or a context compaction, are part of it); for Codex it is the last running total of each thread Codex started by itself in this window's turns. The usage line of an answer card and the **Recent turns** table show it too. Records from before 1.6.0 have no such figure.
+- **The helper session list adds Claude subagents.** Under a conversation row, **n helper sessions** lists the subagents Claude Code left in the session folder's `subagents\`, up to the newest 60 per conversation. Click one and the panel on the right shows its task, what it said and its tool calls, with its kind, model, status, time taken, tool uses and the tokens of all its calls at the top. The panel of a Codex helper thread now shows its model and running token total too.
+
+### Fixed
+
+- **What a subagent says no longer gets into the answer.** Before, a running card showed a subagent's remarks in the answer's place, and its tool calls mixed with the turn's own steps.
+- **The answer of a turn that used a background agent is no longer cut short.** Such a turn prints two results (the first waits until the agent is done); only the first one's text became the answer and the later usage was lost. The turn now ends when the CLI exits, with the text and usage of all results. The **session …** label that a restarted main loop's init line added to the card a second time is gone too.
+- **A new session's first turn that used subagents no longer loses their share of the cost.** The CLI's total was far above the price of the main conversation's tokens and was taken for "a total built up outside the window"; the comparison now includes the subagents' tokens.
+- **Claude records with no conversation in them no longer show up as 0-turn "(untitled)" conversations.** A record of a slash command alone (such as `claude -p /cost` run without `--no-session-persistence`) and a `claude -p` run this window did not start (a session a script or a test left) are left out of the list. A session whose first message is only a command takes its first answer as its title.
+- The README said there were four permissions; it now lists the five (Safe, Auto, Bypass, Read-only, Plan only).
+
 ## 1.5.1 — 2026-12-11
 
 ### Screen changes

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/permissions.md)
 
-> As of 2026-12-11 · v1.5.1
+> As of 2026-12-11 · v1.6.0
 
 **Permission** in the composer decides whether a model edits files or runs commands without asking, asks with an approval card, or is blocked. Since 1.5.0 the permissions follow each program's own modes (Claude Code, Codex, Antigravity) as they come, and one more, **Bypass**, asks nothing at all. Even under the same permission name the CLIs differ, so the way the permission is passed on and the details of its behaviour differ. This document describes, based on the code, what each of the five permissions does for each model, how approval cards appear and what happens when you do not answer, and the security limits you must know about.
 

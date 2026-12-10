@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/screens.md)
 
-> As of 2026-12-11 · v1.5.1
+> As of 2026-12-11 · v1.6.0
 
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
 This document shows, with screenshots, where everything is on each screen. Detailed usage is in the documents linked from each area.
@@ -134,13 +134,19 @@ When you hover over a row, ✎ (rename), ⤒ (pin), ⊖ (hide) and ⋮ appear at
   <img src="../images/en/dark/chat-child-sessions.png" alt="Helper sessions: &quot;3 helper sessions&quot; unfolded under a conversation row" width="299">
 </p>
 
-If Codex started sessions of its own in this conversation (helper sessions), a line **▶ n helper sessions** is added below the conversation row. Click it to unfold one row per helper session; a session started by a helper session is indented one step. Click a name to open that session's work log in the panel on the right; its row is then marked like a chosen conversation. Reloading the page folds the list again.
+If a model started sessions of its own in this conversation (helper sessions), a line **▶ n helper sessions** is added below the conversation row. Codex's helper threads and Claude's subagents are listed there, and a Claude subagent's row carries a line in Claude's colour on the left. Click it to unfold one row per helper session; a session started by a Codex helper session is indented one step. Click a name to open that session's work log in the panel on the right; its row is then marked like a chosen conversation. Reloading the page folds the list again.
 
 <p align="center">
   <img src="../images/en/dark/chat-child-log.png" alt="Helper session work log panel" width="464">
 </p>
 
-The work log panel: **(name) · Work log** and **Close** at the top, **Helper session of (conversation name)** below. The step rows look like the steps of an answer card, each with its time (a failed command has a red ✕). Click a row to unfold it. At the bottom are **N work records** and **Refresh** (**Show next records** when more records are left to read). While the panel is open it reads new records every 5 seconds; closing it or opening another panel stops that. Details are in [features.md](features.md#31-conversation-list).
+The work log panel: **(name) · Work log** and **Close** at the top, **Helper session of (conversation name)** below, and who it is and what it used (for a Codex helper thread the model and the last running token total; for a Claude subagent, as in the picture below, its kind, model, status, time taken, tool uses and the tokens of all its calls). The step rows look like the steps of an answer card, each with its time (a failed command has a red ✕). Click a row to unfold it. At the bottom are **N work records** and **Refresh** (**Show next records** when more records are left to read). While the panel is open it reads new records every 5 seconds; closing it or opening another panel stops that. Details are in [features.md](features.md#31-conversation-list).
+
+<p align="center">
+  <img src="../images/en/dark/chat-child-log-claude.png" alt="A Claude subagent's work log: kind, model, status and the tokens of all its calls, then its task, what it said and its tool calls" width="464">
+</p>
+
+A Claude subagent's work log shows its task (**Delegated task · …**), what the agent said and its tool calls (a failure with a red ✕), one row each with the time. Its thinking and the tools' output are not shown.
 
 ### The selected conversation's bar and Conversation ▾
 
@@ -265,7 +271,13 @@ While a turn runs with its steps unfolded, the step list follows new steps down 
   <img src="../images/en/dark/chat-steps-open.png" alt="Steps expanded" width="100%">
 </p>
 
-Click it and the steps unfold one line each. The symbol in front is the kind: ✻ thinking, ❝ interim message, ❯ command, ▤ read, ⌕ search, ✎ edit, ◎ web, ⇄ link (subagent, window tool), ⚙ other tool, ✕ failure, ■ stopped. Click a line to see its full content. A command row of a Codex turn ends with a ▤ button (when the server has that command's output); press it and the command's live output opens in the side pane as a read-only **Output: …** tab ([side pane](side-pane.md#the-output-of-commands-codex-runs)). The header row adds counts by kind (2 commands · 1 read · …) and the number of failures. The full input passed to a tool and the full output it returned are in **Steps** in the [work record](#what-you-see-inside-a-turn-card).
+Click it and the steps unfold one line each. The symbol in front is the kind: ✻ thinking, ❝ interim message, ❯ command, ▤ read, ⌕ search, ✎ edit, ◎ web, ⑂ subagent, ⇄ link (window tool), ⚙ other tool, ✕ failure, ■ stopped. Click a line to see its full content. A command row of a Codex turn ends with a ▤ button (when the server has that command's output); press it and the command's live output opens in the side pane as a read-only **Output: …** tab ([side pane](side-pane.md#the-output-of-commands-codex-runs)). The header row adds counts by kind (2 commands · 1 read · …) and the number of failures. The full input passed to a tool and the full output it returned are in **Steps** in the [work record](#what-you-see-inside-a-turn-card).
+
+<p align="center">
+  <img src="../images/en/dark/chat-steps-subagent.png" alt="Steps with a subagent row opened" width="100%">
+</p>
+
+When Claude uses a subagent, the call becomes one row **⑂ Subagent · (description)** that ends with the status, time taken, tool uses and tokens Claude Code reported. Click the row and the steps the agent took itself unfold inside a dashed line. The counts in the header row cover only the steps the turn took itself. Details are in [features.md](features.md#51-progress-card-and-steps).
 
 <p align="center">
   <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane, opened from Changed files" width="464">
@@ -392,7 +404,7 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 | Auto review settings | **Conversation ▾** → **Review settings** | Review permission, models and prompt | [features.md](features.md) |
 | Forward to another conversation | ⇢ button, the answer's ⋯ menu, **Conversation ▾** → **Forward** | Sends content and an instruction to another conversation as a new turn | [features.md](features.md) |
 | Role | **Conversation ▾** → **Role** | The conversation's role name and role instructions | [features.md](features.md) |
-| Helper session work log | A helper session's name below a conversation row | The work steps of a Codex helper session, read again every 5 seconds | [features.md](features.md#31-conversation-list) |
+| Helper session work log | A helper session's name below a conversation row | The work steps and token use of a Codex helper thread or a Claude subagent, read again every 5 seconds | [features.md](features.md#31-conversation-list) |
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings" width="464">
@@ -416,7 +428,7 @@ The **Commit credit** group. In **Author** you choose whether commits are author
   <img src="../images/en/dark/chat-panel-usage.png" alt="Usage" width="464">
 </p>
 
-Usage: for the period (chosen at the top right), the subscription limits per model, the **Turns · tokens** table (today, 7 days, all), **API-equivalent cost, last 7 days · USD estimate**, a bar chart of turns per day, and totals per model.
+Usage: for the period (chosen at the top right), the subscription limits per model, the **Turns · tokens** table (today, 7 days, all, with a **└ Subagents etc.** row under Claude and a **└ Helper threads** row under Codex), **API-equivalent cost, last 7 days · USD estimate**, a bar chart of turns per day, totals per model (a model the subagents used on rows of its own) and the **Subagents · by day** table.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-schedule.png" alt="Schedules" width="464">
@@ -538,6 +550,7 @@ At phone width, panels cover the whole screen. So does the [side pane](side-pane
 
 - **Steps exist only for turns sent from this window.** Turns sent directly from a terminal or a desktop app show only the record (request and answer), with no steps row. In the **Show all** view with no conversation selected, only stopped and failed cards get a steps row; the answer cards of finished turns do not.
 - **Changed files are also recorded only for turns sent from this window.** When there is no record, it says "**No file changes were recorded for this turn (only turns sent from this window are recorded).**" **Revert** also works only for turns sent from this window.
+- **A subagent's steps are grouped only in the chat window's steps.** In **Steps** of the [work record](#what-you-see-inside-a-turn-card) a subagent's tool calls come in order among the turn's other tool calls. Turns that ended before 1.6.0 are not grouped in the chat window either.
 - **Stopped and failed cards also exist only for turns sent from this window.** Only the turns the server ran have their way of ending recorded, so a turn stopped or failed in a terminal or a desktop app shows only what its record holds (request and answer). The running card (**Ns in progress**) exists only while the turn runs; when it ends it becomes one of the three kinds above.
 - **Snapshots** pile up only when **Automatic snapshot before each turn** is on and the turn has a permission that can change files (Safe or Auto).
 - The expanded lists of native select boxes (model, effort, permission and so on) do not appear in the screenshots above (only the **Permission** choices screenshot turned the box into a list).
@@ -807,7 +820,8 @@ A project row with auto-push turned on and public repository pushes allowed. It 
 - `web/chat-ui.css`: the theme variables (`:root`), the composer's two-line layout (`.cbar`, `.crow`), rows that fold at phone width (`#composer:not(.open) .copt`), the menu height limit (`.menu`)
 - `web/context-usage.js`: the context usage button and menu
 - `web/side-pane.js`, `web/side-terminal.js`, `web/side-browser.js`: the side pane and its terminal and browser tabs (the ▤ button in the steps is `SideTerminal.decorate`)
-- `web/chat-ui.js`: helper session list and work log panel (`childSessionList`, `showChildLog`, `childStep`)
+- `web/chat-ui.js`: helper session list and work log panel (`childSessionList`, `showChildLog`, `childStep`, `childInfo`)
+- `src/server/claude-subagents.js`, `src/server/codex-child-sessions.js`: the figures of a subagent row, the helper session list and work logs
 - `src/server/live-view.js`: access rules per address (`authed`, `isLoopback`, `workRemoteOk`, `backupAdminOk`), login screen `LOGIN_PAGE`, approval requests `/api/approval/ask`·`approvalAsk`, settings change and branch merge cards
 - `src/server/chat-page.js`: chat window title
 - `src/server/turn-end.js`: how a turn ended (`end`: `ok`, `stopped`, `preempted`, `cancelled`, `timeout`, `error`)

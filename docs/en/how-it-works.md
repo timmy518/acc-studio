@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-11 · v1.5.1
+> As of 2026-12-11 · v1.6.0
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -221,7 +221,7 @@ The server reads the lines the CLI emits one at a time and interprets them (`han
 | `job.start` | Turn started: model, folder, permission, original request, conversation |
 | `job.session` | The CLI reported its session ID. For a new conversation, the conversation ID is fixed at this point |
 | `job.text` | A piece of the answer body |
-| `job.tool` / `job.step` | Tool calls and their results, thinking summaries. They become the **Steps** list above the answer |
+| `job.tool` / `job.step` | Tool calls and their results, thinking summaries. They become the **Steps** list above the answer. A Claude subagent's steps carry `parent` (the id of its Agent call), and the step of the Agent call carries `sub` (status, tool uses, tokens, time) |
 | `job.note` | Server notices (model name, moved to a new session, snapshot and so on) |
 | `approval.ask` / `approval.done` | Show and close an approval card |
 | `job.done` | Turn ended: success, how it ended (`end`, section 5 below), final answer, usage, changed files, work record number |
@@ -232,6 +232,8 @@ The server reads the lines the CLI emits one at a time and interprets them (`han
 | `term.ask` | A model asked for input with `ask_user`. The page opens the side pane with that tab in front (while another conversation is on screen, that conversation's row in the list gets **❯ Input needed**) |
 | `browser.tabs` / `browser.state` | The side pane browser's tab list changed; one tab's address, title, loading state, page question or notice changed |
 | `browser.attention` | A model opened a page (`open`) or is waiting for the user (`wait`) |
+
+**Claude subagents.** Claude Code prints `task_started`, `task_progress` and `task_notification` events for each subagent (the Agent tool), and the messages a subagent sends carry `parent_tool_use_id` (the id of its Agent call). The server (`src/server/claude-subagents.js`) uses them to group the steps under the Agent call, and does not send a subagent's text as the answer (`job.text`). When a turn ends, the CLI reports the main conversation's usage (`usage`) and the usage per model (`model_usage_since_last_result`) apart; the difference is **Subagents etc.** in the usage panel. A turn that used a background agent prints more than one result (the first waits until the agent is done), so the server ends the turn when the CLI exits, with all of its results.
 
 When a newly opened browser connects to SSE, the server first resends the running turns, the waiting turns and the open approval cards. That is why a running turn and its cards show up even if you open the window on your phone later. An empty line (`: ping`) is sent every 15 seconds to keep the connection alive.
 
@@ -272,7 +274,7 @@ Automatic backup runs outside this sequence. The moment a successful turn's resu
 One **conversation** on screen groups several CLI **sessions**. Each vendor's CLI numbers its own sessions, so if Claude and Codex take turns answering in one conversation, there are at least two sessions.
 
 - The grouping is in `links` in `webchat-sessions.json`, in the form "session → the conversation's first session (root)". The root session's ID is the conversation ID.
-- The conversation list is built by combining the sessions that appear in the shared record (`handoff.jsonl`) with each CLI's session files, then grouping those with the same root. That is why sessions created outside the window also appear in the list. Sub-agent sessions Codex starts by itself (helper sessions) do not become conversations of their own; they fold under the parent conversation's row. The server recognizes a helper session by `source.subagent.thread_spawn` (the parent session id and a name) in the first line of the Codex session file, and the screen reads its work log 80 records at a time from `/api/child-session-log`.
+- The conversation list is built by combining the sessions that appear in the shared record (`handoff.jsonl`) with each CLI's session files, then grouping those with the same root. That is why sessions created outside the window also appear in the list. Claude session files with no conversation in them (a run of a slash command alone) and `claude -p` runs this window did not start (records whose `entrypoint` is `sdk-cli`: scripts and tests) are left out since 1.6.0. Sessions a model starts by itself (helper sessions) do not become conversations of their own; they fold under the parent conversation's row. The server recognizes a Codex helper thread by `source.subagent.thread_spawn` (the parent session id and a name) in the first line of the Codex session file, and finds Claude subagents in the records Claude Code leaves in the session folder's `subagents\agent-*.jsonl` and `agent-*.meta.json`. The screen reads a work log 80 records at a time from `/api/child-session-log`.
 
 **Sending to the same model again.** When you pick a conversation and send, the server continues the session this model last used in that conversation (Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). The CLI holds the whole earlier conversation in its own session, so the server does not resend the conversation history. However, if another model answered after this model's last answer, only that part is added as `[그 사이 이 대화에서 오간 내용]` ("what was exchanged in this conversation in the meantime").
 
@@ -527,6 +529,7 @@ flowchart TB
 - `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`
 - `src/server/conversation-delete.js` — rewriting record files safely when a conversation is deleted (`guardedRewrite`), the tombstone test, attachment paths; `deleteTurns` in `src/studio/ops/turn-context.js` — removing turn records
 - `src/server/codex-child-sessions.js` — recognizing helper sessions and reading their work logs
+- `src/server/claude-subagents.js` — Claude subagents: grouping steps from the stream's events, the usage outside the main loop, reading the `subagents\` records
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`, `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`
 - `src/versions/work-versions.js` — DB file name, auto-push scheduling
 - `src/backup/backup-automatic.js` — backup trigger and queue
