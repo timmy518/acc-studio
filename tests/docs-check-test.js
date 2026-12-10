@@ -232,6 +232,32 @@ test('images: whatever is left of the light theme is an error (light pictures, u
   assert.deepEqual(check.runCheck(root).errors, []);
 });
 
+test('the demo shots: unique names, no themes or marks, English words for every shot, the shots the docs name', () => {
+  const { world } = require('../scripts/docs-shots/world');
+  const shotList = require('../scripts/docs-shots/shots');
+  const en = require('../scripts/docs-shots/shots.en.js');
+  const lists = {};
+  for (const lang of ['ko', 'en']) {
+    const W = world(lang), U = require('../scripts/docs-shots/ui')(lang);
+    lists[lang] = shotList({ lang, D: { ...W.D, REQ: W.REQ }, ui: U.ui, uiRe: U.uiRe });
+  }
+  const names = lists.ko.map(s => s.name);
+  assert.deepEqual(lists.en.map(s => s.name), names); // the same shots in both languages
+  assert.equal(new Set(names).size, names.length);
+  for (const s of lists.ko) {
+    assert.ok(/^[a-z][a-z0-9-]*$/.test(s.name), s.name);
+    assert.ok(!('themes' in s), `${s.name}: the window has one theme`);
+    assert.ok(!('marks' in s), `${s.name}: nothing is drawn on pictures`);
+    assert.ok(s.title && s.desc, `${s.name}: title and desc`);
+    assert.ok(en[s.name] && en[s.name].title && en[s.name].desc, `${s.name}: English words in shots.en.js`);
+    if (s.how) assert.ok(en[s.name].how, `${s.name}: English "how" in shots.en.js`);
+  }
+  for (const k of Object.keys(en)) assert.ok(names.includes(k), `shots.en.js has words for a shot that is gone: ${k}`);
+  for (const n of ['chat-card-stopped', 'chat-card-failed', 'chat-context-usage', 'chat-composer-multi-menu', 'side-pane-file', 'side-pane-preview', 'side-pane-diff', 'side-pane-mobile']) assert.ok(names.includes(n), n);
+  // no step of a shot looks for the old composer layout (the options menu has its own id since 1.4.0)
+  assert.ok(!JSON.stringify(lists.ko).includes('.cbar .menuwrap'));
+});
+
 test('sync record: one-sided edit is an error, stamp refuses it unless forced', () => {
   const root = tree(goodPair());
   check.stamp(root);

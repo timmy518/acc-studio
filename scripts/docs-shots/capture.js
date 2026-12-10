@@ -1,18 +1,17 @@
 'use strict';
-// Makes the screenshots of the documentation and their tables from scratch, in Korean and English: docs/images/<lang>/<theme>/
-// <name>.png and docs/images/<lang>/catalog.md. Every shot is taken in the dark theme; the shots marked themes: ['light', 'dark']
-// in shots.js (the ones used where the docs explain the theme) are taken in light too. For each language: a demo server with fake
-// CLIs in a temporary folder on port 47881, in that language, with demo conversations and records written in it; a headless Edge
-// driven over CDP takes every shot (a marked one twice, light then dark, without preparing the page again); then everything is
-// stopped. No model is called and nothing of this PC's own records is read.
-//   node scripts/docs-shots/capture.js                 every shot, both languages (dark; light too for marked shots)
+// Makes the screenshots of the documentation and their tables from scratch, in Korean and English: docs/images/<lang>/dark/
+// <name>.png and docs/images/<lang>/catalog.md. The window has one theme since 1.4.0; the folder keeps the name "dark" from the
+// time there were two, because the docs' links use it. For each language: a demo server with fake CLIs in a temporary folder on
+// port 47881, in that language, with demo conversations and records written in it; a headless Edge driven over CDP takes every
+// shot; then everything is stopped. No model is called and nothing of this PC's own records is read.
+//   node scripts/docs-shots/capture.js                 every shot, both languages
 //   node scripts/docs-shots/capture.js --lang en       one language (ko | en | all, default all)
 //   node scripts/docs-shots/capture.js --only a,b      only these shots (names from shots.js; a trailing * matches a prefix)
+//   node scripts/docs-shots/capture.js --out <dir>     write pictures and catalogs under <dir>/<lang>/ instead of docs/images
+//                                                      (a trial run that leaves the repository's pictures alone)
 //   node scripts/docs-shots/capture.js --keep          leave the demo server running at the end (the last language's; Ctrl+C stops it)
 //   node scripts/docs-shots/capture.js --reuse --only a  shoot again on a server left by --keep (its language), without seeding
 //   node scripts/docs-shots/capture.js --catalog-only  rewrite the catalogs only (after editing shots.js or shots.en.js)
-//   node scripts/docs-shots/capture.js --both-themes --only a  take these shots in light and dark whatever their marking (ad hoc:
-//                                                      a light picture of an unmarked shot is unused, and docs:check reports it)
 // See README.md beside this file.
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http'), crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
@@ -20,22 +19,19 @@ const { world } = require('./world');
 const { launch } = require('./cdp');
 const forLang = require('./ui');
 const shotList = require('./shots');
-const { shotThemes } = require('../docs/lib');
 
 const PORT = 47881;
 const REPO = path.resolve(__dirname, '..', '..');
-const IMAGES = path.join(REPO, 'docs', 'images');
 const BASE = `http://127.0.0.1:${PORT}`;
-const THEMES = ['light', 'dark'];
+const THEME_DIR = 'dark'; // the pictures' folder (the name of the old dark theme, kept for the links)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const argv = process.argv.slice(2);
 const opt = n => { const i = argv.indexOf(n); return i >= 0 ? (argv[i + 1] || '') : null; };
+const IMAGES = opt('--out') ? path.resolve(opt('--out')) : path.join(REPO, 'docs', 'images');
 const ONLY = (opt('--only') || '').split(',').map(s => s.trim()).filter(Boolean);
 const KEEP = argv.includes('--keep');
 const REUSE = argv.includes('--reuse');
-const BOTH = argv.includes('--both-themes');
-// the themes a shot is taken in: dark, and light first when the shot is marked (or --both-themes)
-const themesOf = shot => (BOTH ? THEMES.slice() : shotThemes(shot));
+if (argv.includes('--both-themes')) throw Error('--both-themes is gone: the window has one theme since 1.4.0');
 const LANG_ARG = opt('--lang');
 const LANGS = (() => {
   const v = String(LANG_ARG || 'all').toLowerCase();
@@ -43,7 +39,8 @@ const LANGS = (() => {
   if (v === 'ko' || v === 'en') return [v];
   throw Error('--lang takes ko, en or all');
 })();
-const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+let WARNS = 0; // lines starting with '  !' (a step found nothing, a wait timed out): the shot that logs one is named at the end
+const log = (...a) => { if (/^\s+!/.test(String(a[0]))) WARNS++; console.log(new Date().toISOString().slice(11, 19), ...a); };
 const dbg = (...a) => { if (process.env.DOCS_SHOTS_DEBUG) log('   ·', ...a); };
 
 // ---------- the language of the current run ----------
@@ -54,8 +51,13 @@ function useLang(lang) {
   // nothing is drawn on a picture any more (the owner's rule, 2026-12-10): no numbered badges, circles or outlines
   const marked = SHOTS.filter(s => s.marks).map(s => s.name);
   if (marked.length) throw Error(`shots.js: ${marked.join(', ')} still has marks. Nothing is drawn on pictures (no numbers, circles or outlines); name the parts in the docs and give a part that needs it a close-up shot of its own.`);
+  // the window has one theme since 1.4.0: no shot is taken in light any more
+  const themed = SHOTS.filter(s => s.themes).map(s => s.name);
+  if (themed.length) throw Error(`shots.js: ${themed.join(', ')} still has themes. The window has one theme; take the mark out (every shot is one picture in docs/images/<lang>/dark/).`);
+  const names = SHOTS.map(s => s.name), twice = names.filter((n, i) => names.indexOf(n) !== i);
+  if (twice.length) throw Error(`shots.js: the name ${[...new Set(twice)].join(', ')} is used twice`);
 }
-const outDir = (lang, theme) => path.join(IMAGES, lang, theme);
+const outDir = lang => path.join(IMAGES, lang, THEME_DIR);
 
 // ---------- the demo drive ----------
 // The demo lives on a substituted drive letter (subst), so paths in the pictures read W:\shop-cart and never the account folder.
@@ -83,6 +85,11 @@ function teardownDrive() { if (DRIVE) spawnSync('subst', [DRIVE, '/d']); DRIVE =
 
 // ---------- the demo server ----------
 let server = null, serverLog = null;
+// The sign-in password folder, laid out as on a real install (<program folder>\access\password.txt), in a folder of the demo
+// drive named like the program. The real program folder (this repository) is never written to: its access folder may hold a
+// password that is in use. The sign-in page therefore names the file by its last folders (「서버 PC의 …\acc-studio\access\
+// password.txt」), as the server does for a password folder outside the program folder.
+const tokenDir = () => path.join(DRIVE + '\\', 'acc-studio', 'access');
 function demoEnv(st, project) {
   const keep = ['SystemRoot', 'SystemDrive', 'windir', 'ComSpec', 'PATH', 'Path', 'PATHEXT', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'ProgramData',
     'CommonProgramFiles', 'CommonProgramFiles(x86)', 'CommonProgramW6432', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'OS', 'PSModulePath'];
@@ -96,7 +103,7 @@ function demoEnv(st, project) {
     GIT_AUTHOR_NAME: 'demo', GIT_AUTHOR_EMAIL: 'demo@example.com', GIT_COMMITTER_NAME: 'demo', GIT_COMMITTER_EMAIL: 'demo@example.com', GIT_CONFIG_NOSYSTEM: '1',
     CLAUDE_BIN: path.join(st, 'bin', 'claude.cjs'), CODEX_BIN: path.join(st, 'bin', 'codex.cjs'), AGY_BIN: path.join(st, 'bin', 'antigravity.cjs'),
     AGENT_CHAT_CLI_RUNNER: process.execPath, AGENTS_HANDOFF_LOG: path.join(st, 'handoff.jsonl'), AGENTS_STATE_DIR: path.join(st, 'state'),
-    LIVE_VIEW_TOKEN_DIR: path.join(st, 'token'), LIVE_VIEW_TOKEN: 'demo-password-1234', AGENTS_DEFAULT_CWD: project, AGY_PRINT: '1',
+    LIVE_VIEW_TOKEN_DIR: tokenDir(), LIVE_VIEW_TOKEN: 'demo-password-1234', AGENTS_DEFAULT_CWD: project, AGY_PRINT: '1',
     LIVE_VIEW_PROXY: '1', // a request carrying X-Forwarded-For counts as another device: the login shot uses it
     CLAUDE_PROBE_START_MS: '600000', CLAUDE_UPDATE_START_MS: '600000',
     AGENTCHAT_LANG: LANG // the window's language (settings.lang below says the same; this one reaches the backup worker too)
@@ -104,7 +111,8 @@ function demoEnv(st, project) {
   return env;
 }
 function writeDemoFiles(st, project) {
-  for (const d of ['bin', 'state', 'token']) fs.mkdirSync(path.join(st, d), { recursive: true });
+  for (const d of ['bin', 'state']) fs.mkdirSync(path.join(st, d), { recursive: true });
+  fs.mkdirSync(tokenDir(), { recursive: true });
   fs.copyFileSync(path.join(__dirname, 'demo-cli.js'), path.join(st, 'bin', 'demo-cli.js'));
   for (const a of ['claude', 'codex', 'antigravity']) fs.writeFileSync(path.join(st, 'bin', a + '.cjs'), `#!/usr/bin/env node\nprocess.argv.splice(2, 0, ${JSON.stringify(a)});\nrequire('./demo-cli.js');\n`);
   fs.writeFileSync(path.join(st, 'handoff.jsonl'), '');
@@ -112,7 +120,15 @@ function writeDemoFiles(st, project) {
   const now = Date.now(), iso = ms => new Date(now + ms).toISOString(), at = new Date(now).toISOString();
   // 4: the live shots keep four Claude turns waiting at once. codexAllow: one 「항상 허용」 entry for the Codex approvals panel
   // (the demo's fake Codex runs in exec mode and cannot ask for one through a card). lang: the window's language (⚙ 🌐).
-  fs.writeFileSync(path.join(st, 'state', 'webchat-sessions.json'), JSON.stringify({ byFolder: {}, settings: { autoName: false, snapshots: true, codexRunner: 'exec', parallel: 4, lang: LANG,
+  // schedules: a weekday 09:00 prompt and the 22:00 digest, written here with lastRun = now instead of through /api/schedule. A schedule
+  // saved through the API counts as missed when its time passed less than 6 hours ago and runs at once (a 「⏰ …」 conversation would
+  // appear in some runs and not in others, and the digest would call the fake Claude); with lastRun now, nothing is due during the run.
+  const S = W.D.schedule;
+  const schedules = [
+    { id: 'scdemo1', kind: 'prompt', name: S.name, time: '09:00', days: [1, 2, 3, 4, 5], enabled: true, missed: 'run', agent: 'claude', model: '', effort: '', mode: 'readonly', conv: 'new', cwd: project, text: S.text, lastRun: at },
+    { id: 'digest', kind: 'digest', name: W.D.digest, time: '22:00', days: [], enabled: true, missed: 'run', lastRun: at }
+  ];
+  fs.writeFileSync(path.join(st, 'state', 'webchat-sessions.json'), JSON.stringify({ byFolder: {}, schedules, settings: { autoName: false, snapshots: true, codexRunner: 'exec', parallel: 4, lang: LANG,
     codexAllow: { 'DEMO-PC': { 'computer-use:msedge': { label: 'Computer Use · Microsoft Edge', at: iso(-26 * 3600e3) } } } } }));
   // the sources are written in Korean, as the server itself writes them (live-view.js); the page shows them in its language
   fs.writeFileSync(path.join(st, 'state', 'usage-limits.json'), JSON.stringify({
@@ -230,14 +246,22 @@ async function seed(st) {
   id = await send('claude', REQ.old, { resume: false, mode: 'readonly' }); await waitDone([id]); C.old = rootOfJob(id);
   await post('/api/name', { root: C.old, name: N.old }); await post('/api/flag', { root: C.old, hidden: true });
 
+  // a real stopped turn: the fake Claude has said part of its answer and keeps working (world.js REQ.csvStop) when 「중단」 is
+  // pressed (POST /api/stop, what the card's button sends). Its context stays under the new-session threshold, so the turn
+  // resumes conversation 6's session.
+  log('seed: a turn of conversation 6 stopped by the user');
+  id = await send('claude', REQ.csvStop, { sessionId: C.csv });
+  { const t0 = Date.now(); while (Date.now() - t0 < 15000 && !events.some(x => x.ev === 'job.text' && x.d.jobId === id)) await sleep(150); }
+  await sleep(600);
+  await post('/api/stop', { jobId: id }); await waitDone([id]);
+  if (((doneOf(id) || {}).d || {}).end !== 'stopped') log('  ! the stopped turn ended as', JSON.stringify(((doneOf(id) || {}).d || {}).end));
+
   log('seed: conversation 8 (a folder that is not a registered project, a long command output)');
   id = await send('claude', REQ.changelog, { resume: false, mode: 'auto', cwd: path.join(DRIVE + '\\', 'shop-docs') }); await waitDone([id]); C.docs = rootOfJob(id);
   if (C.docs) await post('/api/name', { root: C.docs, name: N.docs });
   id = await send('claude', REQ.changelog2, { mode: 'auto', sessionId: C.docs, cwd: path.join(DRIVE + '\\', 'shop-docs') }); await waitDone([id]);
 
-  log('seed: schedules, team, automatic review');
-  await post('/api/schedule', { op: 'save', schedule: { kind: 'prompt', name: D.schedule.name, time: '09:00', days: [1, 2, 3, 4, 5], agent: 'claude', mode: 'readonly', conv: 'new', cwd: PROJECT, text: D.schedule.text } });
-  await post('/api/schedule', { op: 'save', schedule: { kind: 'digest', name: D.digest, time: '22:00', days: [], enabled: true } });
+  log('seed: team (the schedules are in the demo settings file: writeDemoFiles)');
   await post('/api/team', { op: 'save', team: { name: D.team.name, flow: 'pipeline', merge: true, members: [{ root: C.fix, role: { name: D.team.a.name, prompt: D.team.a.prompt } }, { root: C.readme, role: { name: D.team.b.name, prompt: D.team.b.prompt } }] } });
   log('seed: done', JSON.stringify(C));
   fs.writeFileSync(path.join(st, 'roots.json'), JSON.stringify({ lang: LANG, drive: DRIVE, project: PROJECT, C }));
@@ -335,6 +359,7 @@ async function runPrep(page, steps) {
       if (!ok && !s.optional) log('  ! prep click found nothing:', s.click, what(s));
     } else if (s.eval) { const r = await page.evaluate(s.eval); if (r !== undefined) dbg('eval →', String(r).slice(0, 600)); }
     else if (s.post) await post(s.post, s.body || {});
+    else if (s.pane) await openPaneTab(page, s);
     else if ('helpers' in s) { if (s.helpers) writeHelpers(s.helpers); else removeHelpers(); }
     else if (s.files) { // put files into an <input type=file> as if they were picked
       const doc = await page.send('DOM.getDocument', { depth: 0 });
@@ -361,6 +386,27 @@ async function runPrep(page, steps) {
     await sleep(s.wait ?? 350);
   }
 }
+// A tab of the side pane (web/side-pane.js), for any registered kind: { pane: type, args, ready, ms }. The tab is opened through
+// the page's own SidePane.open(type, args, { focus, show }), as a click on a file link or a changed file does. In args, '@conv' is
+// the selected conversation's root and '@cwd' its working folder. Then the step waits until the tab's own area shows `ready`
+// (a selector inside the visible tab, default: anything but the 「불러오는 중…」 note). A kind that is not registered (its
+// feature not merged yet) fails the step loudly.
+async function openPaneTab(page, s) {
+  const r = await page.evaluate(`(() => {
+    if (!window.SidePane) return 'no SidePane on this page';
+    const st = window.state || {}, sel = st.sel || {}, sub = v => v === '@conv' ? (sel.root || '') : v === '@cwd' ? (sel.cwd || '') : v;
+    const a = {}; for (const [k, v] of Object.entries(${JSON.stringify(s.args || {})})) a[k] = sub(v);
+    try { const t = SidePane.open(${JSON.stringify(s.pane)}, a, { focus: true, show: true }); return t ? 'ok' : 'no tab'; } catch (e) { return String(e && e.message || e); }
+  })()`);
+  if (r !== 'ok') { log('  ! pane: could not open a', s.pane, 'tab:', r); return; }
+  const ready = s.ready || ':scope > :not(.sp-bar):not(:empty)';
+  const t0 = Date.now(); let ok = false;
+  while (Date.now() - t0 < (s.ms || 8000)) {
+    ok = await page.evaluate(`(() => { const h = document.querySelector('#sidePanel .sp-host:not([hidden]):not(.sp-empty)'); if (!h || h.querySelector('.sp-view > .hint:only-child')) return false; return !!h.querySelector(${JSON.stringify(ready)}); })()`);
+    if (ok) break; await sleep(150);
+  }
+  if (!ok) log('  ! pane: the', s.pane, 'tab did not show', ready);
+}
 async function clipOf(page, shot) {
   if (!shot.clip) return null;
   if (typeof shot.clip === 'object' && !Array.isArray(shot.clip)) return shot.clip;
@@ -378,8 +424,7 @@ async function clipOf(page, shot) {
     return { x: l, y: t, width: r - l, height: b - t };
   })()`);
 }
-// One shot: the page is prepared once, then taken in each theme (the pages follow the system theme through CSS, so switching the
-// emulated theme repaints the same page in the same state).
+// One shot: a clean page, the steps, the picture.
 async function shoot(page, st, shot) {
   if (shot.server === 'hash') await switchToHash(st);
   else if (shot.live) await startLive(st);
@@ -390,9 +435,8 @@ async function shoot(page, st, shot) {
     for (const [k, v] of Object.entries(shot.intercept)) shot.answers[k] = typeof v === 'function' ? await v({ getJ }) : v;
     await page.send('Fetch.enable',{ patterns: Object.keys(shot.intercept).map(u => ({ urlPattern: '*' + u + '*' })) });
   } else await page.send('Fetch.disable');
-  const themes = themesOf(shot);
-  await page.view(shot.width || 1366, shot.height || 860, themes[0]);
-  // every shot starts from a clean page: what an earlier shot chose (model, theme, open panel) is kept in localStorage
+  await page.view(shot.width || 1366, shot.height || 860);
+  // every shot starts from a clean page: what an earlier shot chose (model, open panel, side pane width) is kept in localStorage
   await page.go(BASE + '/api/meta');
   await page.evaluate(`try { localStorage.clear(); sessionStorage.clear(); ${shot.storage ? Object.entries(shot.storage).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') : ''} } catch (e) {}`);
   dbg('open', shot.url || '/');
@@ -404,26 +448,11 @@ async function shoot(page, st, shot) {
   await runPrep(page, shot.prep);
   dbg('clip');
   await sleep(250);
-  const sizes = [];
-  let first = null;
-  for (const theme of themes) {
-    if (theme !== themes[0]) { await page.theme(theme); await sleep(400); }
-    const clip = await clipOf(page, shot);
-    if (shot.clip && !clip) throw Error(`clip element not found or outside the page (${theme}): ` + JSON.stringify(shot.clip));
-    dbg('clip', theme, JSON.stringify(clip));
-    // the page changed between the themes (a turn ended, a list reloaded): the two pictures would not show the same state
-    if (first && clip && ['x', 'y', 'width', 'height'].some(k => Math.abs(first[k] - clip[k]) > 2)) log(`  ! ${theme}: the clipped area moved from ${JSON.stringify(first)} to ${JSON.stringify(clip)}`);
-    if (!first) first = clip;
-    const size = await page.shot(path.join(outDir(LANG, theme), shot.name + '.png'), clip);
-    sizes.push(`${theme} ${Math.round(size / 1024)} KB${size > 400 * 1024 ? ' (over 400 KB)' : ''}`);
-  }
-  log(`  ${LANG}/${shot.name}.png  ${sizes.join(' · ')}`);
-  // a picture in a theme this shot is no longer taken in (its mark was taken away) goes
-  for (const t of THEMES.filter(t => !themes.includes(t))) {
-    const f = path.join(outDir(LANG, t), shot.name + '.png');
-    if (fs.existsSync(f)) { fs.unlinkSync(f); log(`  removed ${LANG}/${t}/${shot.name}.png (this shot is not taken in ${t})`); }
-  }
-  await page.theme(themes[0]);
+  const clip = await clipOf(page, shot);
+  if (shot.clip && !clip) throw Error('clip element not found or outside the page: ' + JSON.stringify(shot.clip));
+  dbg('clip', JSON.stringify(clip));
+  const size = await page.shot(path.join(outDir(LANG), shot.name + '.png'), clip);
+  log(`  ${LANG}/${shot.name}.png  ${Math.round(size / 1024)} KB${size > 400 * 1024 ? ' (over 400 KB)' : ''}`);
   if (shot.after) await runPrep(page, shot.after);
 }
 
@@ -449,23 +478,23 @@ function writeCatalog(lang) {
     head: ['# Screenshots (docs/images/en)', '',
       '> `node scripts/docs-shots/capture.js` makes this table and the pictures together. Do not edit it by hand: edit `scripts/docs-shots/shots.js` (the shots) and `scripts/docs-shots/shots.en.js` (the English words).',
       '> Every picture was taken on a demo server driven by fake CLIs (an invented project `W:\\shop-cart`, computer name `DEMO-PC`), with the window in English. No real model was called and no real records were used.',
-      '> Pictures are taken in the dark theme (`dark/<name>.png`). Only the pictures used where the docs explain the theme are also taken in the light theme (`light/<name>.png`).',
+      '> Each picture is `dark/<name>.png` (the window has one theme; the folder keeps its old name).',
       '> "How it was made": **Real** = what the demo server drew · **Staged** = shown through the demo server\'s real path, but the situation itself was set up · **Intercepted** = part of what the page received was replaced.', '',
       '| File | Screen · state | How it was made |', '|---|---|---|'],
-    light: 'light', dark: 'dark', real: 'Real', icpt: 'Intercepted: '
+    pic: 'picture', real: 'Real', icpt: 'Intercepted: '
   } : {
     head: ['# 그림 목록 (docs/images/ko)', '',
       '> `node scripts/docs-shots/capture.js`가 이 표와 그림을 함께 다시 만듭니다. 손으로 고치지 말고 `scripts/docs-shots/shots.js`를 고치세요.',
       '> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트 `W:\\shop-cart`, 컴퓨터 이름 `DEMO-PC`, 화면 언어 한국어). 실제 모델 호출이나 실제 기록은 없습니다.',
-      '> 그림은 어두운 테마로 찍었습니다(`dark/<이름>.png`). 문서에서 테마를 설명하는 곳에 쓰는 그림만 밝은 테마로도 찍었습니다(`light/<이름>.png`).',
+      '> 그림 파일은 `dark/<이름>.png`입니다(화면 테마는 하나이고, 폴더 이름은 예전 그대로입니다).',
       '> 「만든 방법」 칸: **실제** = 시연 서버가 실제로 그린 화면 · **재현** = 시연 서버의 실제 경로로 띄웠지만 그 상황 자체는 흉내 낸 것 · **가로채기** = 페이지가 받는 응답 일부를 바꿔 채운 것.', '',
       '| 파일 | 화면 · 상태 | 만든 방법 |', '|---|---|---|'],
-    light: '밝게', dark: '어둡게', real: '실제', icpt: '가로채기: '
+    pic: '그림', real: '실제', icpt: '가로채기: '
   };
   const lines = [...K.head];
   for (const s of SHOTS) {
     const how = s.how ? pick(s, 'how', s.how) : (en && en[s.name] && en[s.name].how) || (s.intercept ? K.icpt + Object.keys(s.intercept).join(', ') : K.real);
-    const files = `**${s.name}**<br>${shotThemes(s).map(t => `[${K[t]}](${t}/${s.name}.png)`).join(' · ')}`;
+    const files = `**${s.name}**<br>[${K.pic}](${THEME_DIR}/${s.name}.png)`;
     lines.push(`| ${files} | **${esc(pick(s, 'title', s.title))}** · ${s.width || 1366}px<br>${esc(pick(s, 'desc', s.desc))} | ${esc(how)} |`);
   }
   fs.mkdirSync(path.join(IMAGES, lang), { recursive: true });
@@ -485,7 +514,7 @@ async function shootAll(st) {
   // and the hashed-password shots come after those (the server is restarted for them)
   const rank = s => (s.server === 'hash' ? 2 : s.live ? 1 : 0);
   list.sort((a, b) => rank(a) - rank(b));
-  for (const t of THEMES) fs.mkdirSync(outDir(LANG, t), { recursive: true });
+  fs.mkdirSync(outDir(LANG), { recursive: true });
   const page = await launch(LANG);
   const handler = shot => d => {
     if (d.method !== 'Fetch.requestPaused' || !shot || !shot.intercept) return;
@@ -495,24 +524,31 @@ async function shootAll(st) {
   };
   let current = null;
   page.listen(d => handler(current)(d));
-  const failed = [];
+  const failed = [], warned = [];
   try {
     for (const shot of list) {
       current = shot;
       log('shot', `${LANG}/${shot.name}`);
+      const w0 = WARNS;
       try { await shoot(page, st, shot); } catch (e) { failed.push(shot.name); log('  ! failed:', e.message); }
+      if (WARNS > w0 && !failed.includes(shot.name)) warned.push(shot.name);
     }
   } finally {
     await page.close();
     await stopLive(st).catch(() => {});
   }
-  // a full run owns its folders: a picture of a shot that is no longer in shots.js goes
+  // a full run owns its folders: a picture of a shot that is no longer in shots.js goes, and so does the old light theme's folder
   if (!ONLY.length) {
     const names = new Set(SHOTS.map(s => s.name + '.png'));
-    for (const t of THEMES) for (const f of fs.readdirSync(outDir(LANG, t))) if (f.endsWith('.png') && !names.has(f)) { fs.unlinkSync(path.join(outDir(LANG, t), f)); log(`  removed ${LANG}/${t}/${f} (no longer in shots.js)`); }
+    for (const f of fs.readdirSync(outDir(LANG))) if (f.endsWith('.png') && !names.has(f)) { fs.unlinkSync(path.join(outDir(LANG), f)); log(`  removed ${LANG}/${THEME_DIR}/${f} (no longer in shots.js)`); }
+    const light = path.join(IMAGES, LANG, 'light');
+    if (fs.existsSync(light)) {
+      for (const f of fs.readdirSync(light)) if (f.endsWith('.png')) { fs.unlinkSync(path.join(light, f)); log(`  removed ${LANG}/light/${f} (the window has one theme)`); }
+      try { fs.rmdirSync(light); } catch (e) { log(`  ! ${LANG}/light is not empty; left as it is`); }
+    }
   }
   if (U.missing.size) log(`  ! ${LANG}: UI text the steps looked for has no translation (the window shows it in Korean too): ${[...U.missing].join(' · ')}`);
-  return { n: list.length, failed };
+  return { n: list.length, failed, warned };
 }
 function resetRun() {
   events.length = 0; for (const k of Object.keys(C)) delete C[k];
@@ -562,7 +598,7 @@ async function main() {
       if (i < LANGS.length - 1) { cleanup(); for (let k = 0; k < 40 && await portBusy(); k++) await sleep(250); }
     }
   }
-  for (const r of results) log(`done ${r.lang}: ${r.n - r.failed.length}/${r.n} shots (${BOTH ? 'light and dark' : 'dark, light too for marked shots'})${r.failed.length ? ' · failed: ' + r.failed.join(', ') : ''}`);
+  for (const r of results) log(`done ${r.lang}: ${r.n - r.failed.length}/${r.n} shots${r.failed.length ? ' · failed: ' + r.failed.join(', ') : ''}${r.warned.length ? ' · with warnings: ' + r.warned.join(', ') : ''}`);
   log(`all done in ${Math.round((Date.now() - t0) / 1000)} s`);
   if (results.some(r => r.failed.length)) process.exitCode = 2;
   if (KEEP && !REUSE) { log(`--keep: the ${LANG} demo server stays at ${BASE} (Ctrl+C stops it and removes the demo drive)`); await new Promise(() => {}); }

@@ -19,7 +19,7 @@ module.exports = {
   },
   'chat-menu-tools': {
     title: 'The "Tools ▾" menu',
-    desc: 'The top bar\'s "Tools ▾" opened: the links "Work history · changes per turn", "Multi-device cluster · NAS · projects" and "Automatic backup · secret vault", the Usage, Schedules, Teams, Project, Codex approvals and Access panels, and the connection state at the bottom.'
+    desc: 'The top bar\'s "Tools ▾" opened: the links "Work history · changes per turn", "Multi-device cluster · NAS · projects" and "Automatic backup · secret vault", the Side pane, Usage, Schedules, Teams, Project, Codex approvals and Access panels, and the connection state at the bottom.'
   },
   'chat-menu-filter': {
     title: 'The "Filter" menu',
@@ -58,15 +58,24 @@ module.exports = {
   },
   'chat-composer': {
     title: 'Composer',
-    desc: 'The composer: receiving model buttons (Claude, GPT (Codex), Antigravity, Multiple models), model, effort and permission choices, "Options ▾", the conversation it sends to, the text box with 📎 attach, 📨 to another conversation, 🎤 voice input and Send, and the folder row below (📁 working folder, Continue, session, New conversation, 📌 Instructions). ("Permission · folder ▾" appears only at phone width.) The English labels are longer, so "Options ▾" and "Instructions on" move to a row of their own.'
+    desc: 'The composer. Two rows on top: the first holds the receiving model tabs (Claude, GPT (Codex), Antigravity, Multiple models) with the permission choice and "Options ▾", the second the model and effort choices with the "⚡ Ultracode" button (for Claude). Below them the conversation it sends to, the text box with 📎 attach, 📨 to another conversation, 🎤 voice input, the context usage (%) and Send, and at the bottom the folder row (📁 working folder, Continue, session, New conversation, 📌 Instructions). ("Permission · folder ▾" appears only at phone width.)'
   },
   'chat-composer-options': {
     title: 'Composer · "Options ▾"',
-    desc: '"Options ▾" opened: Ultracode (allow Claude multi-agent), 📸 Snapshots, 🗣 Debate mode.'
+    desc: '"Options ▾" opened: 📸 Snapshots and 🗣 Debate mode. (Ultracode is not in this menu: it is the "⚡ Ultracode" button on the second row.)'
   },
   'chat-composer-multi': {
     title: 'Composer · multiple models',
-    desc: '"Multiple models" pressed: a row where clicking a model\'s name adds or removes it ("Click a model name to add or remove it"), a model and effort choice per chosen model, and the conversation the request goes to.'
+    desc: '"Multiple models" pressed. The model tabs on the first row add or remove a receiving model (a chosen tab has a √); the second row has a "■ model · effort ▾" button per chosen model (■ in that model\'s colour), with "⚡ Ultracode" after Claude\'s. The line about the conversation it sends to names the models too.'
+  },
+  'chat-composer-multi-menu': {
+    title: 'Composer · the menu of a model button (multiple models)',
+    desc: 'Claude, Codex and Antigravity under "Multiple models", with the menu of Codex\'s "■ model · effort ▾" button (GPT-6.2-Sol · high) open: the company (Codex) at its head and that model\'s "Model" and "Effort" choices. What is picked becomes the button\'s label.'
+  },
+  'chat-context-usage': {
+    title: 'Composer · context usage',
+    desc: 'The context usage button under the text box (the % of the chosen model\'s session) pressed and unfolded. For the conversation "Views on rounding", a row per company (Claude, Codex, Antigravity): name, model, a bar with the new-session tick, "n% used (used of window tokens)", when it was measured, and "estimate" on estimated values.',
+    how: 'Staged: the context size of each turn is a demo value the fake CLI reported. Claude\'s window is the fake CLI\'s answer to `claude -p /context` (1M); Codex runs in exec mode in the demo and sends no notification, so its window comes from the table (an estimate); Antigravity\'s is always an estimate'
   },
   'chat-composer-attach': {
     title: 'Composer · attached files',
@@ -105,8 +114,8 @@ module.exports = {
     desc: '"Steps" unfolded: thinking (✻), search (⌕), read (▤), command (❯, ✕ when it failed), remarks along the way (❝) and edits (✎), one line each in order. Clicking a line unfolds all of it.'
   },
   'chat-changed-files-diff': {
-    title: '"Changed files" and the diff in place',
-    desc: 'cart.js clicked under the answer card\'s "📝 Changed files", with its diff opened inside the card ("Open large ↗" opens the work history page).'
+    title: 'A changed file opened in the side pane',
+    desc: 'cart.js clicked under the answer card\'s "📝 Changed files". A cart.js tab opens in the side pane on the right with the turn\'s change (removed and added lines). The tab\'s "Current file" shows the file as it is now, and "Open large in the work record ↗" opens the work history page.'
   },
   'chat-card-files-menu': {
     title: 'Answer card · the "Changed files" line and the ⋯ menu',
@@ -127,7 +136,12 @@ module.exports = {
   },
   'chat-card-failed': {
     title: 'Failed card',
-    desc: 'The request and the card of a Codex turn that failed: "Codex · failed" with the ⚠ error text, and the failed command (✕) in the unfolded steps.'
+    desc: 'The request and the card of a Codex turn that failed. The card sits right under its request, in time order, with a red "✕ Failed" after "Codex", the failed command in the unfolded steps (✕ Run command … exit 1) and the ⚠ error text at the bottom. Its left edge is red.'
+  },
+  'chat-card-stopped': {
+    title: 'Stopped card',
+    desc: 'The request and the card of a Claude turn stopped with "Stop" while it worked: a grey "■ Stopped" after "Claude", the unfolded steps (a thought, a file read), the part of the answer received before it stopped, and the reason at the bottom. Its left edge is a faint grey, and after a reload it is drawn again in the same place under its request.',
+    how: 'Real (a turn the fake CLI had partly answered, stopped with /api/stop)'
   },
   'chat-approval-command': {
     title: 'Command approval card',
@@ -162,7 +176,7 @@ module.exports = {
   // ---------------- drawer panels ----------------
   'chat-panel-settings': {
     title: '⚙ Settings panel',
-    desc: '⚙ Settings: 🌐 Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), this device (notification, theme). Only "This device" is kept in this browser; the rest is kept on the server.'
+    desc: '⚙ Settings: 🌐 Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
   },
   'chat-panel-settings-lang': {
     title: '⚙ Settings · Language',
@@ -204,8 +218,8 @@ module.exports = {
   },
   'chat-panel-access': {
     title: '🔑 Access panel',
-    desc: '🔑 Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (its name, 비밀번호.txt, is Korean in both languages), a note on the outside proxy mode, "Make a new password (signs out every device)" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
-    how: 'Real (the password is a demo value)'
+    desc: '🔑 Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
+    how: 'Real (the password is a demo value; the password folder is W:\\acc-studio\\access on the demo drive)'
   },
   'chat-panel-instructions': {
     title: '📌 Fixed instructions panel',
@@ -244,14 +258,32 @@ module.exports = {
     desc: 'The dialog "🗑 Delete conversation" in "Conversation ▾" (or a row\'s ⋮) opens: "Delete the conversation “Fix the cart total bug”?", what goes (what this window keeps of the conversation: requests, answers, work steps, turn records, attached files; it cannot be undone) and what stays (the session files each CLI keeps, the projects\' file version history), "Cancel" and a red "Delete".'
   },
 
+  // ---------------- side pane ----------------
+  'side-pane-file': {
+    title: 'Side pane · a file',
+    desc: 'src/cart.js opened in the side pane from the conversation "Fix the cart total bug". At the head "Side pane", "Files ▾", ⤢ wide view and "Close"; the tab row (📄 cart.js), the file path, "Wrap", "Copy", "Copy path" and ⟳ reload; the text with line numbers (comments, strings, numbers and keywords in colour). It holds the two lines these turns fixed (the total that multiplies by quantity, the 0-won floor).'
+  },
+  'side-pane-preview': {
+    title: 'Side pane · Markdown preview',
+    desc: 'The project\'s design note docs/rounding.md opened. A Markdown file opens in "Preview", with its headings, list, table and code block drawn; "Raw" shows the text with line numbers. A file link in the preview (src/cart.js) opens that file in a new tab.'
+  },
+  'side-pane-diff': {
+    title: 'Side pane · the turn\'s change',
+    desc: 'The tab opened by clicking cart.js under "📝 Changed files" of the answer card of the turn that added the coupon tests: "Change" (the lines the turn changed: removed and added lines, line numbers) and "Current file" to switch between, and "Open large in the work record ↗" at the bottom.'
+  },
+  'side-pane-mobile': {
+    title: 'Side pane · phone width',
+    desc: 'The side pane with src/cart.js at phone width (375 px). It covers the whole screen, and "Close" goes back to the conversation. Long lines scroll sideways or fold with "Wrap".'
+  },
+
   // ---------------- phone · login ----------------
   'chat-mobile': {
     title: 'Chat window at phone width',
-    desc: '375 px wide. The conversation list opens and closes with ☰, and the composer\'s permission and folder rows are folded.'
+    desc: '375 px wide. The conversation list opens and closes with ☰. The composer shows the model tab row and the model row (model, effort and ⚡ Ultracode, narrowed to "⚡"); permission, options and the folder row are folded behind "Permission · folder ▾".'
   },
   'chat-mobile-config': {
     title: 'Phone width · "Permission · folder ▾"',
-    desc: '"Permission · folder ▾" pressed at phone width: model, effort, permission, options and the folder row unfolded.'
+    desc: '"Permission · folder ▾" pressed at phone width: the permission and "Options ▾" row and the folder row unfolded.'
   },
   'chat-mobile-list': {
     title: 'Phone width · conversation list',
@@ -263,8 +295,8 @@ module.exports = {
   },
   login: {
     title: 'Login page',
-    desc: 'The password page a device other than this PC sees the first time (plain password mode): the "Password" box, the line below it "The password is the first line of the password file in the server folder.", and "Sign in". It is always dark, whatever the theme.',
-    how: 'Real (opened with an X-Forwarded-For header so the request looks as if it came from another device)'
+    desc: 'The password page a device other than this PC sees the first time (plain password mode, in the window\'s theme): the "Password" box, the line below it that names the password file, and "Sign in". With the default layout the line reads "Password: the first line of access\\password.txt in the program folder"; when the password folder (LIVE_VIEW_TOKEN_DIR) is outside the program folder, as in the demo, only its last folders are shown ("Password: the first line of …\\acc-studio\\access\\password.txt on the server PC"). The page is seen before signing in, so it never shows the whole path.',
+    how: 'Real (opened with an X-Forwarded-For header so the request looks as if it came from another device; the password folder is W:\\acc-studio\\access on the demo drive)'
   },
   'login-hash': {
     title: 'Login page · hashed method',

@@ -5,10 +5,9 @@
 //   ui(k)    the window's own text for the Korean key k in the run's language (ui.js); uiRe(k, '^') a RegExp source for it
 // A step never looks for a Korean word of the window directly: it uses a selector, D.m.* or ui().
 // The title, desc and how here are the Korean catalog's (docs/images/ko/catalog.md); the English catalog takes its
-// words from shots.en.js. Every shot is taken in the dark theme and shown in the docs as the dark picture alone.
-//   name     file name without .png (lowercase, <screen>-<what>)
-//   themes   ['light', 'dark'] only for the shots used where the docs explain the theme itself: taken in both themes and shown
-//            as a light/dark pair (scripts/docs/embed.js, check.js read this mark); leave it out everywhere else
+// words from shots.en.js. The window has one theme (since 1.4.0): every shot is one picture, docs/images/<lang>/dark/<name>.png
+// (the folder keeps its old name). capture.js refuses a shot that still has the old `themes` mark.
+//   name     file name without .png (lowercase, <screen>-<what>); the docs use the same names
 //   title    which screen, in a few words (catalog)          desc   what exactly is in the picture (catalog)
 //   url      path on the demo server; @key is replaced by the root of the demo conversation of that key (capture.js seed())
 //   width / height   page size (default 1366 × 860)
@@ -18,6 +17,8 @@
 //            · { post: '/api/…', body } (straight to the demo server) · { send: { agent, text, conv, mode } } (a new turn)
 //            · { files: { sel, paths } }: '@attach' in a path is the demo's attachment folder, '@project' the project folder
 //            · { helpers: 'readme' } writes Codex helper sessions for that demo conversation, { helpers: null } removes them (capture.js)
+//            · { pane: type, args, ready, ms } opens a side pane tab of any registered kind through SidePane.open (web/side-pane.js),
+//              '@conv' / '@cwd' in args being the selected conversation's root and folder, and waits for `ready` in the tab (sidePane() below)
 //            · { wait: ms } alone just waits; every step waits `wait` ms afterwards (default 350)
 //   after    steps after the shot (e.g. put a setting back)
 //   clip     selector (several joined with |) whose box is cut out (with `pad`), [{ sel, text?, last? }], or { x, y, width, height };
@@ -47,6 +48,17 @@ const CLASH = groups => `(async () => { ${PJ} const drive = (document.querySelec
 // log in as another device (the shot's X-Forwarded-For header makes this page one) and log out again
 const LOGIN_REMOTE = `fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: JSON.stringify({ token: 'demo-password-1234' }) }).then(r => r.status)`;
 const LOGOUT = `fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: '{}' }).then(r => r.status)`;
+
+// The side pane (web/side-pane.js): the steps that open one tab in it, for every kind of tab. A file tab is { path, conv, cwd,
+// view, diff } (paths relative to the conversation's folder); a kind added later (a terminal, a browser) passes its own args and a
+// `ready` selector its tab shows once it is drawn, e.g. sidePane('terminal', { cwd: '@cwd' }, '.term-screen').
+//   view: click one of the file tab's view buttons afterwards ('source' | 'preview' | 'diff')
+const sidePane = (type, args, ready, { view, wait = 900 } = {}) => [
+  { pane: type, args, ready, ms: 10000, wait },
+  ...(view ? [{ click: `#sidePanel .sp-host:not([hidden]) .sp-seg button[data-view="${view}"]`, wait: 900 }] : [])
+];
+const FILE_READY = '.sp-src, .sp-md, .sp-img, .code-diff-card';
+const paneFile = (p, o = {}) => sidePane('file', { path: p, conv: '@conv', cwd: '@cwd' }, FILE_READY, o);
 
 // a card of the demo conversation that contains text t (the open card's section with a summary that matches re)
 const cardWith = (sel, t) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find(x => x.textContent.includes(${JSON.stringify(t)}))`;
@@ -78,7 +90,7 @@ return [
   { name: 'chat-limits', title: '위쪽 줄 · 구독 한도 표시', url: '/', clip: '#limitBadge', pad: 6,
     desc: '모델마다 5시간 창과 주간 창의 사용률을 보여 주는 한도 표시. 시연 값(Claude 42%·18% 등)은 미리 넣어 둔 것입니다.', how: '재현: 한도 값은 시연용 파일(usage-limits.json)에 미리 넣음' },
   { name: 'chat-menu-tools', title: '「도구 ▾」 메뉴', url: '/', prep: openTools, clip: '#toolsBtn|#toolsBtn + .menu', pad: 6,
-    desc: '위쪽 줄의 「도구 ▾」를 연 모습. 작업 기록·다기기 클러스터·자동 백업 화면으로 가는 링크와 사용량·예약·팀·프로젝트·Codex 승인·접속 패널, 맨 아래 연결 상태.' },
+    desc: '위쪽 줄의 「도구 ▾」를 연 모습. 작업 기록·다기기 클러스터·자동 백업 화면으로 가는 링크와 옆 패널·사용량·예약·팀·프로젝트·Codex 승인·접속 패널, 맨 아래 연결 상태.' },
   { name: 'chat-menu-filter', title: '「필터」 메뉴', url: '/', prep: [{ click: '#filterBtn' }], clip: 'header .search|#filterBtn + .menu', pad: 6,
     desc: '위쪽 줄의 「필터」를 연 모습. 보이는 항목(모델별 답변, 사용자 입력)과 전체 보기에서 폴더·컴퓨터로 좁히는 선택.' },
   { name: 'chat-conv-list', title: '대화 목록', url: '/#c=@fix', clip: '#side', pad: 0, live: true,
@@ -111,11 +123,20 @@ return [
     clip: '#banner|#banner .menuwrap .menu', pad: 6,
     desc: '고른 대화 줄의 「대화 메뉴 ▾」를 연 모습. 이름 바꾸기, 작업 기록, 고정, 숨기기, 내보내기(.md), 요약, 스냅샷, 검토 설정, 포크, 전달, 역할, 프로젝트, 「다른 곳에서 열기」(터미널·앱), 맨 아래 구분선 아래의 「🗑 대화 삭제」.' },
   { name: 'chat-composer', title: '입력줄', url: '/#c=@fix', clip: '#composer', pad: 0,
-    desc: '입력줄. 받는 모델 단추(Claude·GPT (Codex)·Antigravity·여러 모델), 모델·강도·권한 선택, 「옵션 ▾」, 보낼 대화, 입력칸과 📎 첨부·📨 다른 대화로·🎤 음성 입력·보내기, 아래 폴더 줄(📁 작업 폴더, 이어서, 세션, 새 대화, 📌 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.)' },
-  { name: 'chat-composer-options', title: '입력줄 · 「옵션 ▾」', url: '/#c=@fix', prep: [{ click: '#composer .cbar .menuwrap > button[data-menu]' }],
-    clip: '#composer|#composer .cbar .menuwrap.open .menu', pad: 0, desc: '「옵션 ▾」를 연 모습. 울트라코드(Claude 다중 에이전트 허용), 📸 스냅샷, 🗣 토론 모드.' },
+    desc: '입력줄. 위쪽 두 줄: 첫 줄은 받는 모델 탭(Claude·GPT (Codex)·Antigravity·여러 모델)과 권한 선택·「옵션 ▾」, 둘째 줄은 모델·강도 선택과 「⚡ 울트라코드」 단추(Claude일 때). 그 아래 보낼 대화, 입력칸과 📎 첨부·📨 다른 대화로·🎤 음성 입력·컨텍스트 사용률(%)·보내기, 맨 아래 폴더 줄(📁 작업 폴더, 이어서, 세션, 새 대화, 📌 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.)' },
+  { name: 'chat-composer-options', title: '입력줄 · 「옵션 ▾」', url: '/#c=@fix', prep: [{ click: '#optMenu > button' }],
+    clip: '#composer|#optMenu.open .menu', pad: 0, desc: '「옵션 ▾」를 연 모습. 📸 스냅샷과 🗣 토론 모드. (울트라코드는 이 메뉴가 아니라 둘째 줄의 「⚡ 울트라코드」 단추입니다.)' },
   { name: 'chat-composer-multi', title: '입력줄 · 여러 모델', url: '/#c=@rounding', prep: [{ click: '#agBoth', wait: 600 }], clip: '#composer', pad: 0,
-    desc: '「여러 모델」을 누른 모습. 받는 모델 이름을 눌러 넣고 빼는 선택 줄과, 보낼 대화 안내가 나옵니다.' },
+    desc: '「여러 모델」을 누른 모습. 첫 줄의 모델 탭을 눌러 받는 모델을 넣고 빼고(고른 탭에 √), 둘째 줄에는 고른 모델마다 「■ 모델 · 강도 ▾」 단추(■는 그 모델의 색)와 Claude 단추 뒤의 「⚡ 울트라코드」가 나옵니다. 보낼 대화 안내도 여러 모델로 바뀝니다.' },
+  { name: 'chat-composer-multi-menu', title: '입력줄 · 여러 모델의 모델 단추 메뉴', url: '/#c=@rounding', storage: { 'agentchat.multi': '["claude","codex","antigravity"]', 'agentchat.model.codex': 'gpt-6.2-sol', 'agentchat.effort.codex': 'high' },
+    prep: [{ click: '#agBoth', wait: 700 }, { click: '#multiPick .mpw[data-a="codex"] > button.mpb', wait: 500 }],
+    clip: '#composer|#multiPick .mpw.open .menu', pad: 0,
+    desc: '「여러 모델」에 Claude·Codex·Antigravity 셋을 넣고, Codex의 「■ 모델 · 강도 ▾」 단추(GPT-6.2-Sol · high)를 눌러 연 메뉴. 메뉴 머리의 회사 이름(Codex)과 그 모델의 「모델」·「강도」 선택. 고른 값이 단추 글자가 됩니다.' },
+  { name: 'chat-context-usage', title: '입력줄 · 컨텍스트 사용률', url: '/#c=@rounding', settle: 3000,
+    prep: [{ waitFor: '#ctxPct', re: '\\d+%', ms: 10000 }, { click: '#ctxBtn', wait: 900 }, { waitFor: '#ctxMenu', re: 'Antigravity', ms: 6000 }],
+    clip: '#composer|#ctxWrap.open .menu', pad: 0,
+    desc: '입력칸 아래의 컨텍스트 사용률 단추(지금 고른 모델 세션의 %)를 눌러 펼친 모습. 대화 「반올림 정책 의견 모으기」의 회사별 줄(Claude, Codex, Antigravity): 이름, 모델, 막대와 새 세션 기준 눈금, 「N% 사용 (쓴 토큰 / 창 크기 토큰)」, 잰 시각, 추정치에는 「추정」.',
+    how: '재현: 턴마다 쓴 컨텍스트 크기는 가짜 CLI가 보고한 시연 값. Claude 창 크기는 가짜 CLI의 `claude -p /context` 답(1M), Codex는 시연이 exec 방식이라 알림이 없어 표의 값(추정), Antigravity는 늘 추정' },
   { name: 'chat-composer-attach', title: '입력줄 · 첨부한 파일', url: '/#c=@fix',
     prep: [{ files: { sel: '#fileIn', paths: ['@attach\\' + D.attach.png, '@attach\\' + D.attach.csv] }, wait: 1500 }, { eval: `(() => { const t = document.querySelector('#text'); t.value = ${JSON.stringify(D.composerText)}; t.dispatchEvent(new Event('input')); })()` }],
     clip: '#composer', pad: 0, desc: '📎로 파일 두 개(그림 1, CSV 1)를 붙이고 글을 쓴 입력줄. 입력줄 맨 위에 첨부 칩(그림 미리보기·이름·크기·×)이 나옵니다.' },
@@ -147,10 +168,13 @@ return [
     prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixAnswer)})); c.querySelector('.steps .sh').click(); })()`, wait: 1500 }, { scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }],
     clip: [{ sel: '#list .card.claude:not(.user)', text: D.m.fixAnswer }], pad: 6,
     desc: '「작업 과정」을 펼친 모습. 생각(✻), 찾기(⌕), 읽기(▤), 명령(❯, 실패는 ✕), 중간 발언(❝), 수정(✎)이 차례로 한 줄씩 나옵니다. 줄을 누르면 전체 내용이 펼쳐집니다.' },
-  { name: 'chat-changed-files-diff', title: '「바뀐 파일」과 바로 보는 diff', url: '/#c=@fix', height: 1000,
-    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixAnswer)})); c.querySelector('.turn-files-bar a[data-diff]').click(); })()`, wait: 1500 }, { scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }],
-    clip: [{ sel: '#list .card.claude:not(.user)', text: D.m.fixAnswer }], pad: 6,
-    desc: '답변 카드의 「📝 바뀐 파일」에서 cart.js를 눌러 카드 안에 diff를 연 모습(「크게 보기 ↗」로 작업 기록 화면이 열립니다).' },
+  // since 1.4.0 a changed file opens in the side pane (it used to unfold under the card)
+  { name: 'chat-changed-files-diff', title: '「바뀐 파일」을 눌러 옆 패널에 연 변경', url: '/#c=@fix',
+    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 },
+      { eval: `[...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixAnswer)})).querySelector('.turn-files-bar a[data-diff]').click()`, wait: 600 },
+      { waitFor: '#sidePanel .sp-host:not([hidden]) .code-diff-card', ms: 10000, wait: 900 },
+      { scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }],
+    desc: '답변 카드의 「📝 바뀐 파일」에서 cart.js를 누른 모습. 오른쪽 옆 패널에 cart.js 탭이 열리고 그 턴의 변경(지운 줄·넣은 줄)이 나옵니다. 탭의 「원문」을 누르면 지금 파일이 보이고, 「작업 기록에서 크게 보기 ↗」로 작업 기록 화면이 열립니다.' },
   { name: 'chat-card-files-menu', title: '답변 카드 · 「바뀐 파일」 줄과 ⋯ 메뉴', url: '/#c=@fix', height: 1000,
     prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.fixAnswer, offset: 90 }, { eval: `(() => { const c = [...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes(${JSON.stringify(D.m.fixAnswer)})); c.querySelector('.meta .menuwrap > button.more').click(); })()`, wait: 500 }],
     clip: [{ sel: '#list .card.claude:not(.user)', text: D.m.fixAnswer }, { sel: '#list .card .menuwrap.open .menu' }], pad: 6,
@@ -172,10 +196,17 @@ return [
   { name: 'chat-card-running', title: '실행 중인 카드', url: '/#c=@fix', live: true, prep: [{ waitFor: '#live .card.live.hassteps', ms: 10000 }, { wait: 1500 }, { eval: `document.querySelector('#live .card.live.hassteps .steps')?.classList.add('open')`, wait: 600 }, { scroll: '#scroll', to: '#live .card.live.hassteps', offset: 90 }],
     clip: [{ sel: '#live .card.live.hassteps' }], pad: 6,
     desc: '답을 만드는 중인 Claude 카드. 「Claude · 진행 중 N초」, 폴더, 📌 지시문, 「중단」 단추, 펼친 「작업 중」 단계 목록과 중간 발언.' },
-  { name: 'chat-card-failed', title: '실패한 카드', url: '/#c=@deploy', prep: [{ send: { agent: 'codex', text: D.REQ.deploy, conv: 'deploy', mode: 'auto' } }, { waitFor: '#live .card.live', text: ui(' · 실패').trim(), ms: 15000 },
-      // a second after the turn ends its request card moves from the live area into the conversation: wait for that, so both themes show the same
-      { wait: 3000 }, { eval: `document.querySelector('#live .card.live .steps .sh')?.click()` }, { scroll: '#scroll', to: 'bottom' }],
-    clip: [{ sel: '#list .card.user, #live .card.user', text: D.m.deploy, last: true }, { sel: '#live .card.live', text: ui(' · 실패').trim() }], pad: 6, desc: '실패한 Codex 턴의 요청과 카드. 「Codex · 실패」와 ⚠ 오류 문구, 펼친 작업 과정의 실패한 명령(✕).' },
+  // the failed turn of conversation 5 (seed); an ended card is drawn under its request from the step record (#list [data-endjob])
+  { name: 'chat-card-failed', title: '실패한 카드', url: '/#c=@deploy',
+    prep: [{ waitFor: '#list .card.ended.failed', ms: 10000 }, { eval: `document.querySelector('#list .card.ended.failed .steps .sh')?.click()`, wait: 900 }, { scroll: '#scroll', to: 'bottom' }],
+    clip: [{ sel: '#list .card.user', text: D.m.deploy, last: true }, { sel: '#list .card.ended.failed' }], pad: 6,
+    desc: '실패한 Codex 턴의 요청과 카드. 카드는 요청 바로 아래 시간 순서의 자리에 놓이고, 「Codex」 뒤에 빨간 「✕ 실패」, 펼친 작업 과정의 실패한 명령(✕ 명령 실행 … exit 1), 맨 아래 ⚠ 오류 문구가 나옵니다. 카드 왼쪽 선이 빨갛습니다.' },
+  // a turn stopped with 「중단」 while it worked (seed: conversation 6, POST /api/stop after its first sentence)
+  { name: 'chat-card-stopped', title: '중지된 카드', url: '/#c=@csv',
+    prep: [{ waitFor: '#list .card.ended.stopped', ms: 10000 }, { eval: `document.querySelector('#list .card.ended.stopped .steps .sh')?.click()`, wait: 900 }, { scroll: '#scroll', to: 'bottom' }],
+    clip: [{ sel: '#list .card.user', text: D.m.csvStop, last: true }, { sel: '#list .card.ended.stopped' }], pad: 6,
+    desc: '작업 중에 「중단」으로 멈춘 Claude 턴의 요청과 카드. 「Claude」 뒤 회색 「■ 중지됨」, 펼친 작업 과정(생각, 파일 읽기), 멈추기 전까지 받은 답, 맨 아래 중지 이유(사용자가 중단). 카드 왼쪽 선은 흐린 회색이고, 새로고침해도 요청 바로 아래 같은 자리에 같은 모양으로 다시 그려집니다.',
+    how: '실제(가짜 CLI가 답 일부를 보낸 뒤 /api/stop으로 멈춘 턴)' },
   { name: 'chat-approval-command', title: '명령 승인 카드', url: '/', live: true, prep: [{ waitFor: '#live .card.approval', text: 'npm run coverage', ms: 10000 }, { scroll: '#scroll', to: '#live .card.approval', text: 'npm run coverage', offset: 16 }],
     clip: [{ sel: '#live .card.approval', text: 'npm run coverage' }], pad: 6,
     desc: '권한 「안전」인 Claude 턴이 명령을 실행하려 할 때 뜨는 승인 카드. ⚠ 승인 요청 · Claude, 도구 Bash, 실행할 명령, 「전체 입력 보기」, 허용 · 이 작업에서 같은 도구 계속 허용 · 거부.' },
@@ -197,7 +228,7 @@ return [
 
   // ---------------- 서랍 패널 ----------------
   { name: 'chat-panel-settings', title: '⚙ 설정 패널', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], clip: '#drawer > .panel', pad: 0, height: 2300,
-    desc: '⚙ 설정: 🌐 화면 언어, 모델별 기본값, 창을 처음 열었을 때(받는 모델·권한·작업 폴더), 동작(제목 붙이기·동시 실행·새 세션 기준), 모델 간 전달·위임 제한, 커밋 표기(작성자·모델을 공동 작성자로 적기·커밋 주인), 이 기기(알림·화면 테마). 「이 기기」만 이 브라우저에 저장되고 나머지는 서버에 저장됩니다.' },
+    desc: '⚙ 설정: 🌐 화면 언어, 모델별 기본값, 창을 처음 열었을 때(받는 모델·권한·작업 폴더), 동작(제목 붙이기·동시 실행·새 세션 기준), 모델 간 전달·위임 제한, 커밋 표기(작성자·모델을 공동 작성자로 적기·커밋 주인), 이 기기(턴이 끝나면 소리와 알림으로 알리기). 「이 기기」만 이 브라우저에 저장되고 나머지는 서버에 저장됩니다. (화면 테마는 하나라 고르는 칸이 없습니다.)' },
   { name: 'chat-panel-settings-lang', title: '⚙ 설정 · 화면 언어', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], height: 1200,
     clip: [{ sel: '#settingsPanel > h3', text: '🌐' }, { sel: '#settingsPanel > .row:has(#langSel)' }], pad: 8,
     desc: '⚙ 설정 맨 위 「🌐 화면 언어 · Language」 줄. 자동 · Auto(서버가 도는 컴퓨터의 언어), 한국어, English. 서버에 저장되어 모든 기기에 적용되고, 화면과 서버 안내만 바뀌며 모델에게 보내는 글과 대화 내용은 그대로입니다.' },
@@ -226,10 +257,10 @@ return [
     desc: '🛡 Codex 승인: Codex가 승인을 물을 때 카드로 받을지(이 창의 카드로 받기)와 설명, 「항상 허용한 항목」 목록(시연: 「Computer Use · Microsoft Edge」 하나)과 「허용 취소」.',
     how: '재현: 「항상 허용」 항목 하나는 시연 설정 파일(webchat-sessions.json)에 미리 넣음' },
   { name: 'chat-panel-access', title: '🔑 접속 패널', url: '/', prep: panel('#accessBtn'), clip: '#drawer > .panel', pad: 0, height: 1000,
-    desc: '🔑 다른 기기 접속(평문 비밀번호 방식, 프록시 모드로 띄운 서버): 다른 기기가 넣을 비밀번호(시연 값)와 「복사」, 로그인된 기기 수, 비밀번호 파일 위치, 외부 프록시 모드 안내, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「서버 다시 시작」. (--lan으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.)', how: '실제(비밀번호는 시연 값)' },
+    desc: '🔑 다른 기기 접속(평문 비밀번호 방식, 프록시 모드로 띄운 서버): 다른 기기가 넣을 비밀번호(시연 값)와 「복사」, 로그인된 기기 수, 비밀번호 파일 위치(프로그램 폴더의 access\\password.txt. 시연에서는 W:\\acc-studio\\access\\password.txt), 외부 프록시 모드 안내, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「서버 다시 시작」. (--lan으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.)', how: '실제(비밀번호는 시연 값, 비밀번호 폴더는 시연 드라이브의 W:\\acc-studio\\access)' },
   { name: 'chat-panel-instructions', title: '📌 고정 지시문 패널', url: '/#c=@fix', prep: [{ click: '#instrBtn', wait: 900 }], clip: '#drawer > .panel', pad: 0, height: 1200,
     desc: '📌 지시문: 모든 요청 앞에 붙는 전역 지시문과 이 폴더의 지시문, 적용할 모델.' },
-  { name: 'chat-panel-snapshots', title: '📸 스냅샷 패널', url: '/#c=@fix', prep: [{ click: '#composer .cbar .menuwrap > button[data-menu]' }, { click: '#snapBtn', wait: 1200 }], clip: '#drawer > .panel', pad: 0, height: 1200,
+  { name: 'chat-panel-snapshots', title: '📸 스냅샷 패널', url: '/#c=@fix', prep: [{ click: '#optMenu > button' }, { click: '#snapBtn', wait: 1200 }], clip: '#drawer > .panel', pad: 0, height: 1200,
     desc: '📸 스냅샷: 이 폴더에서 턴을 시작하기 전에 저장한 상태 목록과 되돌리기.' },
   { name: 'chat-panel-review', title: '자동 검토 설정 패널', url: '/#c=@readme', prep: [{ click: '#banner .menuwrap > button[data-menu]' }, { click: '#reviewCfg', wait: 900 }], clip: '#drawer > .panel', pad: 0, height: 1200,
     desc: '「검토 설정」: 이 대화의 자동 검토 모델·권한·모델 선택과 검토 지시문.' },
@@ -237,7 +268,7 @@ return [
     desc: '📨 다른 대화로: 입력한 지시(와 고른 답)를 다른 대화에 새 턴으로 보내는 패널.' },
   { name: 'chat-panel-role', title: '🎭 역할', url: '/#c=@fix', prep: [{ click: '#banner .menuwrap > button[data-menu]' }, { click: '#roleSel', wait: 900 }], clip: '#drawer > .panel', pad: 0, height: 1000,
     desc: '「🎭 역할」: 이 대화의 역할 이름과 역할 지시문(팀 협업에 쓰임).' },
-  { name: 'chat-debate', title: '🗣 토론 모드 줄', url: '/#c=@rounding', prep: [{ click: '#composer .cbar .menuwrap > button[data-menu]' }, { click: '#debateBtn', wait: 600 }], clip: '#composer', pad: 0,
+  { name: 'chat-debate', title: '🗣 토론 모드 줄', url: '/#c=@rounding', prep: [{ click: '#optMenu > button' }, { click: '#debateBtn', wait: 600 }], clip: '#composer', pad: 0,
     desc: '「옵션 ▾ → 🗣 토론 모드」를 켠 입력줄. 먼저 말할 모델, 상대, 왕복 횟수, 방식(반박·검증/협력·보완), 도구(말로만/읽기 허용/작업 허용), 토론 시작.' },
   { name: 'chat-dialog-confirm', title: '확인 대화상자', url: '/#c=@fix',
     prep: [{ click: '#toolsBtn' }, { click: '#projBtn', wait: 1200 }, { eval: `(() => { const s = document.querySelector('#projAssign'); if (s) { s.selectedIndex = s.options.length - 1; } document.querySelector('#projAssignGo')?.click(); })()`, wait: 700 }],
@@ -249,18 +280,33 @@ return [
     clip: '.ask .askb', pad: 10,
     desc: '「대화 메뉴 ▾」(또는 대화 줄의 ⋮)에서 「🗑 대화 삭제」를 누르면 뜨는 창. 「「장바구니 합계 버그 수정」 대화를 삭제할까요?」, 지우는 것(이 창에 남은 요청·답변·작업 과정·턴 기록·첨부 파일, 되돌릴 수 없음)과 남는 것(각 CLI가 보관하는 세션 파일, 프로젝트의 파일 버전 기록), 「취소」와 빨간 「삭제」.' },
 
+  // ---------------- 옆 패널 (web/side-pane.js) ----------------
+  // The tabs are opened as a click on a file link would open them (sidePane / paneFile above). The terminal and browser tabs get
+  // their shots (side-pane-terminal, side-pane-browser) once those kinds are merged: sidePane('<kind>', args, '<ready selector>').
+  { name: 'side-pane-file', title: '옆 패널 · 파일 원문', url: '/#c=@fix', height: 620, prep: paneFile('src/cart.js'), clip: '#sidePanel', pad: 0,
+    desc: '대화 「장바구니 합계 버그 수정」에서 src/cart.js를 옆 패널에 연 모습. 머리의 「옆 패널」·「파일 ▾」·⤢ 넓게 보기·「닫기」, 탭 줄(📄 cart.js), 파일 경로, 「줄 바꿈」·「복사」·「경로 복사」·⟳ 새로 읽기, 줄 번호가 붙은 원문(주석·문자열·숫자·예약어를 색으로 구분). 이 턴들이 고친 두 줄(수량을 곱하는 합계, 0원 하한)이 들어 있습니다.' },
+  { name: 'side-pane-preview', title: '옆 패널 · 마크다운 미리보기', url: '/#c=@fix', height: 620, prep: paneFile('docs/rounding.md'), clip: '#sidePanel', pad: 0,
+    desc: '프로젝트의 설계 메모 docs/rounding.md를 연 모습. 마크다운 파일은 「미리보기」로 열려 제목·목록·표·코드 블록이 그려지고, 「원문」으로 바꾸면 줄 번호가 붙은 글이 나옵니다. 미리보기 안의 파일 링크(src/cart.js)를 누르면 그 파일이 새 탭으로 열립니다.' },
+  { name: 'side-pane-diff', title: '옆 패널 · 그 턴의 변경', url: '/#c=@fix', height: 600,
+    prep: [{ scroll: '#scroll', to: '#list .card.claude:not(.user)', text: D.m.couponAnswer, offset: 90 },
+      { eval: `[...document.querySelectorAll('#list .card.claude:not(.user)')].find(x => x.textContent.includes(${JSON.stringify(D.m.couponAnswer)})).querySelector('.turn-files-bar a[data-diff]').click()`, wait: 600 },
+      { waitFor: '#sidePanel .sp-host:not([hidden]) .code-diff-card', ms: 10000, wait: 900 }],
+    clip: '#sidePanel', pad: 0,
+    desc: '쿠폰 테스트를 더한 턴의 답변 카드에서 「📝 바뀐 파일」의 cart.js를 눌러 연 탭. 「변경」(그 턴이 바꾼 줄: 지운 줄과 넣은 줄, 줄 번호)과 「지금 파일」을 오가는 단추, 맨 아래 「작업 기록에서 크게 보기 ↗」.' },
+  { name: 'side-pane-mobile', title: '옆 패널 · 휴대폰 폭', url: '/#c=@fix', width: 375, height: 760, prep: paneFile('src/cart.js'),
+    desc: '휴대폰 폭(375px)에서 src/cart.js를 연 옆 패널. 화면 전체를 덮고, 「닫기」로 대화로 돌아갑니다. 긴 줄은 옆으로 스크롤되거나 「줄 바꿈」으로 접힙니다.' },
+
   // ---------------- 휴대폰 · 로그인 ----------------
   { name: 'chat-mobile', title: '휴대폰 폭 대화창', url: '/#c=@fix', width: 375, height: 760, prep: [{ scroll: '#scroll', to: 'bottom' }],
-    themes: ['light', 'dark'], // the theme passages (screens: phone width and the dark theme, features 13.1, settings 1-6)
-    desc: '폭 375px. 대화 목록은 ☰로 여닫고, 입력줄의 권한·폴더 줄은 접혀 있습니다.' },
+    desc: '폭 375px. 대화 목록은 ☰로 여닫습니다. 입력줄은 모델 탭 줄과 모델 줄(모델·강도·⚡ 울트라코드, 좁아서 「⚡」만)이 보이고, 권한·옵션과 폴더 줄은 「권한·폴더 ▾」 뒤에 접혀 있습니다.' },
   { name: 'chat-mobile-config', title: '휴대폰 폭 · 「권한·폴더 ▾」', url: '/#c=@fix', width: 375, height: 760, prep: [{ scroll: '#scroll', to: 'bottom' }, { click: '#cfgToggle', wait: 600 }],
-    desc: '휴대폰 폭에서 「권한·폴더 ▾」를 눌러 모델·강도·권한·옵션과 폴더 줄을 펼친 모습.' },
+    desc: '휴대폰 폭에서 「권한·폴더 ▾」를 눌러 권한·「옵션 ▾」 줄과 폴더 줄을 펼친 모습.' },
   { name: 'chat-mobile-list', title: '휴대폰 폭 · 대화 목록', url: '/#c=@fix', width: 375, height: 760, prep: [{ click: '#sideToggle', wait: 600 }],
     desc: '휴대폰 폭에서 ☰를 눌러 대화 목록을 연 모습.' },
   { name: 'chat-mobile-panel', title: '휴대폰 폭 · 패널', url: '/', width: 375, height: 760, prep: [{ click: '#settingsBtn', wait: 800 }],
     desc: '휴대폰 폭에서 ⚙ 설정 패널을 연 모습. 패널이 화면 전체를 덮습니다.' },
   { name: 'login', title: '로그인 화면', url: '/login', headers: { 'X-Forwarded-For': '203.0.113.7' }, width: 1366, height: 700, clip: '.box', pad: 40,
-    desc: '이 PC가 아닌 기기에서 처음 열 때 나오는 비밀번호 화면(평문 비밀번호 방식). 「비밀번호」 칸, 그 아래 안내 줄 「비밀번호: MCP 폴더 → 접속용 비밀번호 → 비밀번호.txt 첫 줄」, 「들어가기」. 테마와 관계없이 늘 어둡습니다.', how: '실제(다른 기기에서 온 요청처럼 보이도록 X-Forwarded-For 헤더를 붙여 엶)' },
+    desc: '이 PC가 아닌 기기에서 처음 열 때 나오는 비밀번호 화면(평문 비밀번호 방식, 대화창과 같은 테마). 「비밀번호」 칸, 그 아래 비밀번호 파일을 알려 주는 안내 줄, 「들어가기」. 기본 배치에서 안내 줄은 「비밀번호: 프로그램 폴더의 access\\password.txt 첫 줄」이고, 시연처럼 비밀번호 폴더(LIVE_VIEW_TOKEN_DIR)가 프로그램 폴더 밖이면 끝의 폴더 이름만 보입니다(「비밀번호: 서버 PC의 …\\acc-studio\\access\\password.txt 첫 줄」). 로그인 전 화면이라 전체 경로는 보이지 않습니다.', how: '실제(다른 기기에서 온 요청처럼 보이도록 X-Forwarded-For 헤더를 붙여 엶. 비밀번호 폴더는 시연 드라이브의 W:\\acc-studio\\access)' },
   { name: 'login-hash', title: '로그인 화면 · 해시 방식', url: '/login', server: 'hash', headers: { 'X-Forwarded-For': '203.0.113.7' }, width: 1366, height: 700, clip: '.box', pad: 40,
     desc: '해시 비밀번호 방식(login-auth.json)으로 뜬 서버의 로그인 화면. 「접속 비밀번호」 칸, 「들어가기」, 그 아래 「비밀번호를 잊으셨나요? 복구 코드로 재설정」.',
     how: '실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄운 뒤, X-Forwarded-For 헤더를 붙여 엶)' },

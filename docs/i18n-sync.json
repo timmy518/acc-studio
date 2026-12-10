@@ -138,8 +138,8 @@
     },
     "scripts/docs-shots/README.md": {
       "ko": "scripts/docs-shots/README.ko.md",
-      "enSha256": "8f4bc0bf01cbed2ebbad79804684fd5a36e481d6c7647e81e21443da25f1e206",
-      "koSha256": "72ca9accf74ea1a35c44e57050c9724c1ec61c7e44dab394feceaf6a4665566f"
+      "enSha256": "692720dc91f2de3e0341e7171d1811684caba6de076cb08a2e64ccce5d4ef09f",
+      "koSha256": "4614f98f324dad42dacd335903a06913fa75bca80d8436e7a0a9e570539b509f"
     }
   }
 }

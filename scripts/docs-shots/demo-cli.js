@@ -19,7 +19,9 @@
 //   { hold: name }                     stay at work until a file release-<name> appears beside the log
 //   { wait: ms }
 // A scenario may also set: answer, fail (an error text: the turn ends failed), model, usage { input, output, cache }.
-// `claude -p /usage`, `claude -p /cost`, `claude update`, `agy models` and `agy -p /usage` are answered without a turn.
+// `claude -p /usage`, `claude -p /cost`, `claude -p /context`, `claude update`, `agy models` and `agy -p /usage` are answered without a turn.
+// A turn stopped from the window (POST /api/stop) is simply killed: a scenario that says part of its answer and then waits
+// ({ say }, { wait }) gives a real stopped turn with the part received.
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), http = require('http');
 const [who, ...args] = process.argv.slice(2);
 const LOG = process.env.AGENTS_HANDOFF_LOG;
@@ -40,6 +42,19 @@ if (who === 'claude' && (args.includes('/usage') || args.includes('/cost'))) {
   const zero = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   out({ type: 'system', subtype: 'init', session_id: sid, model: alias ? `claude-${alias}-5-5` : 'claude-opus-5-5', claude_code_version: '9.9.9' });
   out({ type: 'result', subtype: 'success', is_error: false, num_turns: 0, session_id: sid, result: '', usage: zero, total_cost_usd: 0 });
+  setTimeout(() => process.exit(0), 50);
+  return;
+}
+// `claude -p /context --model <id>`: the window reads a Claude model's context window this way (src/server/context-usage.js), with
+// no session and no model call. Answered as the real CLI does: a line with context_usage { model, raw_max_tokens } and a result
+// with no turn and no tokens. Nothing goes into the shared log.
+if (who === 'claude' && args.includes('/context')) {
+  const sid = crypto.randomUUID(), model = after('--model') || 'claude-opus-5-5', win = 1000000;
+  const zero = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  const text = `## Context Usage\n\n**Model:** ${model}  \n**Tokens:** 18.4k / 1m (2%)\n`;
+  out({ type: 'system', subtype: 'init', session_id: sid, model, claude_code_version: '9.9.9' });
+  out({ type: 'assistant', message: { model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text }], usage: zero }, session_id: sid, context_usage: { model, total_tokens: 18400, raw_max_tokens: win, percentage: 2 } });
+  out({ type: 'result', subtype: 'success', is_error: false, num_turns: 0, session_id: sid, result: text, usage: zero, total_cost_usd: 0 });
   setTimeout(() => process.exit(0), 50);
   return;
 }

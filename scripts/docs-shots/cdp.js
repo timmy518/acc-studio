@@ -51,13 +51,10 @@ async function launch(lang = 'ko') {
   return {
     send, evaluate, sleep,
     listen(fn) { listeners.push(fn); },
-    async view(width, height, theme) {
-      await this.theme(theme);
+    // the page size; the window has one theme (no system theme to pick), and moving things are asked to keep still
+    async view(width, height) {
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
-    },
-    // the system theme the page sees; the pages follow it through CSS alone, so an open page changes at once
-    async theme(theme) {
-      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme || 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
     },
     async headers(h) { await send('Network.enable'); await send('Network.setExtraHTTPHeaders', { headers: h || {} }); },
     async go(url) {

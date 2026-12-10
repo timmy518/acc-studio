@@ -96,6 +96,8 @@ test('쿠폰이 없으면 그대로', () => {
   return {
     CART_V1, TEST_V1, TEST_FAIL, TEST_PASS, TEST_PASS5, COUPON_TEST,
     README: '# shop-cart\n\n작은 쇼핑몰의 장바구니 계산 모듈입니다.\n',
+    // a design note of the project, opened in the side pane's Markdown preview (heading, list, table, code, a link to a file)
+    ROUNDING_MD: '# 금액 반올림 정책\n\n`total()`이 마지막에 **한 번만** 반올림합니다. 계산은 [src/cart.js](../src/cart.js)에 있습니다.\n\n## 규칙\n\n- 상품별 금액은 반올림하지 않습니다.\n- 결제 SDK에는 정수 원 단위로 넘깁니다.\n- 반올림 방식은 사사오입입니다.\n\n| 경우 | 합계 | 결제 금액 |\n|---|---:|---:|\n| 정률 쿠폰 10% | 25650.5 | 25651 |\n| 쿠폰 없음 | 28500 | 28500 |\n\n## 예\n\n```js\nconst amount = Math.round(total(items, coupon));\n```\n',
     DEPLOY: `const target = process.argv[2];\nif (!process.env.STAGING_TOKEN) { console.error('STAGING_TOKEN 이 없습니다'); process.exit(1); }\nconsole.log('deploy to', target);\n`,
     REQ: {
       fix: '장바구니 합계가 수량을 반영하지 않는 것 같아요. 원인을 찾아서 고쳐 주세요.',
@@ -108,6 +110,7 @@ test('쿠폰이 없으면 그대로', () => {
       outdated: '결제 모듈 의존성 중에 오래된 것이 있는지 확인해 주세요.',
       deploy: '스테이징 서버에 배포 스크립트를 실행해 주세요.',
       csv: '주문 내역을 CSV로 내보내는 기능 초안을 만들어 주세요.',
+      csvStop: '주문 내역 CSV에서 쉼표가 들어간 값을 따옴표로 감싸 주세요.',
       old: '예전 실험용 메모를 정리해 주세요.',
       coverage: '전체 테스트를 돌리고 커버리지 리포트를 만들어 주세요.',
       setting: '새 세션 기준을 40만 토큰으로 바꿔 주세요.',
@@ -162,6 +165,11 @@ test('쿠폰이 없으면 그대로', () => {
         code: "// 주문 내역을 CSV 문자열로 바꾼다\nfunction toCsv(orders) {\n  const head = '주문번호,날짜,합계';\n  const rows = orders.map(o => [o.id, o.date, o.total].join(','));\n  return [head, ...rows].join('\\n');\n}\n\nmodule.exports = { toCsv };\n",
         answer: '`src/export.js`에 `toCsv(orders)` 초안을 만들었습니다. 쉼표가 들어간 값의 따옴표 처리는 아직 없습니다.'
       },
+      csvStop: {
+        think: 'toCsv가 값을 그대로 이어 붙인다. 쉼표·큰따옴표·줄바꿈이 든 값만 감싸면 된다.',
+        say: '값에 쉼표가 있으면 큰따옴표로 감싸고, 값 안의 큰따옴표는 두 번 쓰도록 `toCsv`를 고치는 중입니다.',
+        answer: '따옴표 처리를 넣었습니다.'
+      },
       old: { answer: '메모를 정리했습니다. 더 쓰지 않는 실험이라 대화는 숨겨 두셔도 됩니다.' },
       coverage: { think: '커버리지 명령은 package.json의 coverage 스크립트를 쓴다.', desc: '테스트 커버리지 리포트 생성', answer: '커버리지 리포트를 만들었습니다. `src/cart.js`는 줄·분기·함수 모두 100%입니다.' },
       setting: { answer: '새 세션 기준을 40만 토큰으로 바꿨습니다. 다음 턴부터 적용됩니다.' },
@@ -205,7 +213,8 @@ test('쿠폰이 없으면 그대로', () => {
       m: {
         fixUser: '수량을 반영', fixReq: '원인을 찾아서', fixAnswer: '원인은', couponReq: '할인 쿠폰 계산에도',
         coverage: '커버리지', coverageThink: '커버리지 명령', deploy: '스테이징', rounding: '금액 반올림', rounding2: '정수 원 단위',
-        codexReview: '검토 결과', reviewSum: '검토 결과를 정리', reviewed: '검토했습니다', changelogReq: 'CHANGELOG.md)을 만들어'
+        codexReview: '검토 결과', reviewSum: '검토 결과를 정리', reviewed: '검토했습니다', changelogReq: 'CHANGELOG.md)을 만들어',
+        csvStop: '따옴표로 감싸', couponAnswer: '쿠폰 테스트 3개'
       }
     }
   };
@@ -300,6 +309,7 @@ test('no coupon leaves the total as it is', () => {
   return {
     CART_V1, TEST_V1, TEST_FAIL, TEST_PASS, TEST_PASS5, COUPON_TEST,
     README: '# shop-cart\n\nThe cart calculation module of a small online shop.\n',
+    ROUNDING_MD: '# Rounding amounts\n\n`total()` rounds **only once**, at the end. The calculation is in [src/cart.js](../src/cart.js).\n\n## Rules\n\n- Item amounts are not rounded.\n- The payment SDK gets whole won.\n- Rounding is half up.\n\n| Case | Total | Charged |\n|---|---:|---:|\n| Percent coupon 10% | 25650.5 | 25651 |\n| No coupon | 28500 | 28500 |\n\n## Example\n\n```js\nconst amount = Math.round(total(items, coupon));\n```\n',
     DEPLOY: `const target = process.argv[2];\nif (!process.env.STAGING_TOKEN) { console.error('STAGING_TOKEN is not set'); process.exit(1); }\nconsole.log('deploy to', target);\n`,
     REQ: {
       fix: "The cart total doesn't seem to account for quantity. Please find the cause and fix it.",
@@ -312,6 +322,7 @@ test('no coupon leaves the total as it is', () => {
       outdated: 'Please check whether any of the payment module dependencies are out of date.',
       deploy: 'Please run the deploy script on the staging server.',
       csv: 'Please draft a feature that exports the order history as CSV.',
+      csvStop: 'In the order history CSV, please put quotes around values that contain a comma.',
       old: 'Please tidy up the old experiment notes.',
       coverage: 'Run all the tests and make a coverage report.',
       setting: 'Change the new-session threshold to 400k tokens.',
@@ -366,6 +377,11 @@ test('no coupon leaves the total as it is', () => {
         code: "// Turns the order history into a CSV string\nfunction toCsv(orders) {\n  const head = 'order_id,date,total';\n  const rows = orders.map(o => [o.id, o.date, o.total].join(','));\n  return [head, ...rows].join('\\n');\n}\n\nmodule.exports = { toCsv };\n",
         answer: 'Drafted `toCsv(orders)` in `src/export.js`. Values that contain a comma are not quoted yet.'
       },
+      csvStop: {
+        think: 'toCsv joins the values as they are. Only values with a comma, a double quote or a line break need quotes.',
+        say: 'Changing `toCsv` so that a value with a comma is put in double quotes and a double quote inside a value is written twice.',
+        answer: 'Added the quoting.'
+      },
       old: { answer: 'I tidied up the notes. The experiment is no longer used, so you can hide this conversation.' },
       coverage: { think: 'The coverage command is the coverage script in package.json.', desc: 'Generate the test coverage report', answer: 'Made the coverage report. `src/cart.js` has 100% line, branch and function coverage.' },
       setting: { answer: 'Changed the new-session threshold to 400k tokens. It applies from the next turn.' },
@@ -407,7 +423,8 @@ test('no coupon leaves the total as it is', () => {
       m: {
         fixUser: 'account for quantity', fixReq: 'find the cause', fixAnswer: 'The cause was', couponReq: 'discount coupon calculation',
         coverage: 'coverage', coverageThink: 'coverage command', deploy: 'staging server', rounding: 'round amounts', rounding2: 'whole won',
-        codexReview: 'Review notes', reviewSum: "summed up Codex's review", reviewed: 'Reviewed.', changelogReq: 'changelog (CHANGELOG.md)'
+        codexReview: 'Review notes', reviewSum: "summed up Codex's review", reviewed: 'Reviewed.', changelogReq: 'changelog (CHANGELOG.md)',
+        csvStop: 'put quotes around', couponAnswer: 'Added 3 coupon tests'
       }
     }
   };
@@ -437,6 +454,7 @@ function world(lang) {
     'src/payment.js': `const sdk = require('payment-sdk');\n\nasync function pay(order) {\n  return sdk.charge({ amount: order.total, currency: 'KRW' });\n}\n\nmodule.exports = { pay };\n`,
     'test/cart.test.js': L.TEST_V1,
     'README.md': L.README,
+    'docs/rounding.md': L.ROUNDING_MD,
     'scripts/deploy.js': L.DEPLOY
   };
 
@@ -472,15 +490,18 @@ function world(lang) {
         { exec: 'npm test', out: L.TEST_PASS5, ms: 600 }
       ], answer: S.review.codexAnswer },
 
-      { match: REQ.rounding, agent: 'claude', steps: [{ think: S.rounding.claudeThink }], answer: S.rounding.claude },
-      { match: REQ.rounding2, agent: 'claude', steps: [{ wait: 2500 }, { think: S.rounding.claude2Think }], answer: S.rounding.claude2 },
+      // usage: the context sizes of these turns are what the context usage menu shows for 「반올림 정책 의견 모으기」 (chat-context-usage):
+      // Claude 122.4K of 1M (12%), Codex about 62K of 258.4K (24%), Antigravity 90K of about 1M (9%, an estimate). All stay under the
+      // new-session threshold (200K), so every turn resumes its session.
+      { match: REQ.rounding, agent: 'claude', steps: [{ think: S.rounding.claudeThink }], answer: S.rounding.claude, usage: { input: 2600, output: 1100, cache: 96000 } },
+      { match: REQ.rounding2, agent: 'claude', steps: [{ wait: 2500 }, { think: S.rounding.claude2Think }], answer: S.rounding.claude2, usage: { input: 3200, output: 900, cache: 118000 } },
       { match: REQ.rounding2, agent: 'codex', steps: [
         { note: S.rounding.codexNote1 },
         { note: S.rounding.codexNote2 },
         { wait: 3500 }
-      ], answer: S.rounding.codex2 },
-      { match: REQ.rounding, agent: 'codex', steps: [], answer: S.rounding.codex },
-      { match: REQ.rounding, agent: 'antigravity', steps: [{ think: S.rounding.agyThink }], answer: S.rounding.agy },
+      ], answer: S.rounding.codex2, usage: { input: 3100, output: 950, cache: 58000 } },
+      { match: REQ.rounding, agent: 'codex', steps: [], answer: S.rounding.codex, usage: { input: 2900, output: 800, cache: 41000 } },
+      { match: REQ.rounding, agent: 'antigravity', steps: [{ think: S.rounding.agyThink }], answer: S.rounding.agy, usage: { input: 4000, output: 700, cache: 86000 } },
 
       { match: REQ.readme, agent: 'codex', steps: [
         { read: 'README.md' },
@@ -504,6 +525,13 @@ function world(lang) {
       { match: REQ.csv, agent: 'claude', steps: [
         { write: 'src/export.js', text: S.csv.code }
       ], answer: S.csv.answer },
+      // stopped by the user while it works (capture.js seed: POST /api/stop once it has said its first sentence)
+      { match: REQ.csvStop, agent: 'claude', steps: [
+        { think: S.csvStop.think },
+        { read: 'src/export.js' },
+        { say: S.csvStop.say },
+        { wait: 120000 }
+      ], answer: S.csvStop.answer },
 
       { match: REQ.old, agent: 'claude', steps: [], answer: S.old.answer },
 
