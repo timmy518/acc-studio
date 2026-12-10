@@ -59,6 +59,11 @@ if (process.env.AGENT_CHAT_TURN_CONTEXT === '1') TOOLS.push({ name: 'turn_contex
 if (process.env.AGENT_CHAT_SETTINGS === '1') TOOLS.push({ name: 'settings', description: '이 창의 설정 조회·변경(사용자가 시킨 것만 바꾼다). op: list(키·현재값·허용값, query로 거름) · get(key) · set(key·value). 대화별 설정(conversation.*)은 conversation(이름·id, 비우면 이 대화). 읽기 전용 턴은 조회만, 안전은 변경마다 사용자 승인, 자동은 바로(ask 항목은 자동에서도 승인).',
   inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['list', 'get', 'set'] }, key: { type: 'string' }, value: { type: 'string', description: '새 값(불리언·숫자도 글로)' }, query: { type: 'string' }, conversation: { type: 'string' } }, required: ['op'] } });
 
+// A terminal tab in the window's side pane (live-view.js /api/agent/terminal, src/server/terminals.js): the user watches it live and can
+// type into it. Offered with the settings tool, and only when the PC can start a terminal (the server sets AGENT_CHAT_TERMINAL).
+if (process.env.AGENT_CHAT_TERMINAL === '1') TOOLS.push({ name: 'terminal', description: '창 옆 패널의 터미널에서 명령 실행(사용자가 실시간으로 봄). 오래 걸리거나 사용자 입력(로그인·비밀번호 등)이 필요할 수 있는 명령에 쓴다. op: run(command, cwd) · read(id: 새 출력) · wait(id) · write(id, text: \\n은 Enter) · kill(id) · ask_user(id, message: 사용자가 직접 입력할 때까지 기다림) · list. 읽기 전용 턴은 read·list만, 안전은 run·write·kill마다 승인.',
+  inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['run', 'read', 'wait', 'write', 'kill', 'ask_user', 'list'] }, command: { type: 'string' }, cwd: { type: 'string' }, id: { type: 'string' }, text: { type: 'string' }, message: { type: 'string' }, timeout_sec: { type: 'number' } }, required: ['op'] } });
+
 // Branches for several models on one project (live-view.js /api/work-branch): offered only to turns in a tracked project folder,
 // which the server gives a key of their own (WORK_BRANCH_KEY).
 if (process.env.WORK_BRANCH_KEY) TOOLS.push({ name: 'work_branch', description: '여러 모델이 이 프로젝트를 나눠 맡을 때 모델마다 분기(이 폴더를 지금 상태로 복사한 그 모델 전용 사본)를 만들고 합친다. op: status(목록) · fork(agent·title) · run(branch·instruction: 담당 모델이 사본에서 작업, 기본 완료 대기, wait=false 가능) · diff(branch, path) · merge(branch: 이 폴더에 3-way 병합+검사, 충돌이면 choices로 다시) · close(branch: 버림). 권한: 읽기 전용 턴은 status·diff만, 안전은 merge 때 사용자 승인, 자동은 검사 통과 시 바로 합침.',
@@ -118,6 +123,11 @@ async function run(name, a) {
   if (name === 'settings') { // a change may wait for the user's approval card; a host that cuts tool calls short says how long it waits
     const set = String(a.op || '') === 'set';
     return call('settings', { op: a.op, key: a.key, value: a.value, query: a.query, conversation: a.conversation, max_wait: MAX_WAIT || undefined }, set ? (MAX_WAIT ? (MAX_WAIT + 30) * 1000 : 11 * 60000) : 30000);
+  }
+  if (name === 'terminal') { // run, wait and ask_user wait (ask_user for the user); a host that cuts tool calls short says how long it waits
+    const op = String(a.op || 'list'), long = op === 'run' || op === 'wait' || op === 'ask_user' || op === 'write' || op === 'kill';
+    return call('terminal', { op, command: a.command, cwd: a.cwd, id: a.id, text: a.text, message: a.message, timeout_sec: a.timeout_sec, max_wait: MAX_WAIT || undefined },
+      long ? (MAX_WAIT ? (MAX_WAIT + 30) * 1000 : 27 * 60000) : 30000); // run, write and kill may also wait for an approval card
   }
   if (name === 'list_conversations') return call('conversations', { query: a.query || '', limit: a.limit || 30 });
   if (name === 'conversation_status') return call('status', { conversation: a.conversation });

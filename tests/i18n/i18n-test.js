@@ -65,7 +65,7 @@ function tKeys(file) {
   })(ast);
   return keys;
 }
-const serverFiles = ['src/server/live-view.js', 'src/server/codex-appserver.js', 'src/server/agent-settings.js', 'src/server/file-view.js', 'src/projects/project-registry.js', 'src/versions/work-versions.js', 'src/versions/file-journal.js', 'src/auth/login-auth.js', 'src/auth/secret-vault.js',
+const serverFiles = ['src/server/live-view.js', 'src/server/codex-appserver.js', 'src/server/agent-settings.js', 'src/server/file-view.js', 'src/server/terminals.js', 'src/projects/project-registry.js', 'src/versions/work-versions.js', 'src/versions/file-journal.js', 'src/auth/login-auth.js', 'src/auth/secret-vault.js',
   ...fs.readdirSync(path.join(ROOT, 'src', 'backup')).filter(f => f.endsWith('.js')).map(f => 'src/backup/' + f)];
 const missingServer = [];
 let serverKeyCount = 0;

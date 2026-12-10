@@ -774,7 +774,10 @@ const pageAssets = new Map([
   ['/side-pane.css', 'text/css; charset=utf-8'], // the side pane beside the conversation (tabs: files, later terminal and browser)
   ['/side-pane.js', 'text/javascript; charset=utf-8'],
   ['/code-diff.css', 'text/css; charset=utf-8'], // the side pane draws a turn's change with the work record's diff view
-  ['/code-diff.js', 'text/javascript; charset=utf-8']
+  ['/code-diff.js', 'text/javascript; charset=utf-8'],
+  // terminal tabs of the side pane (web/side-terminal.js) and xterm.js, which they load the first time a tab opens (web/vendor/xterm/README.md)
+  ['/side-terminal.css', 'text/css; charset=utf-8'], ['/side-terminal.js', 'text/javascript; charset=utf-8'],
+  ['/vendor/xterm/xterm.css', 'text/css; charset=utf-8'], ['/vendor/xterm/xterm.js', 'text/javascript; charset=utf-8'], ['/vendor/xterm/addon-fit.js', 'text/javascript; charset=utf-8']
 ].map(([url, type]) => [url, {type, body:fs.readFileSync(path.join(WEB_DIR, url.slice(1)))}]));
 // ---------- the pages' language: /i18n.js is web/i18n.js with the chosen language and its dictionary in front ----------
 let i18nCache = null;
@@ -1001,6 +1004,16 @@ const fileView = require('./file-view').createFileView({
   maxText: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_TEXT) || undefined, // tests make the limits small
   maxImage: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_IMAGE) || undefined
 });
+// ---- the side pane's terminals (src/server/terminals.js): the user's shell, commands a model runs with its terminal tool, Codex's own command output ----
+const terminals = require('./terminals').createTerminals({
+  provider: require('./terminals').pickProvider({ codexBin: CODEX_BIN, appRoot: APP_ROOT }).provider,
+  broadcast: (type, data) => broadcast(type, data), isLocal: req => isLoopback(req),
+  remoteInput: () => !!(sessions.settings.sidePane && sessions.settings.sidePane.remoteTerminal === true), // ⚙ 옆 패널 → 다른 기기에서 터미널 입력 허용
+  holdWork: why => holdWork(why), defaultCwd: () => defaultCwd(), approve: (job, card) => approvalAsk(job, card), jobRoot: j => jobRoot(j),
+  note: (job, note) => broadcast('job.note', { jobId: job.id, note })
+});
+// the terminal tool goes to the same turns as the settings tool, and only when this PC can start a terminal
+function termToolOn(job) { return terminals.on && settingsToolOn(job); }
 // ---------- the steps of a turn, for the "작업 과정" list above each answer ----------
 // What the model did on the way to its answer, in order: thoughts (or their summaries, when the tool sends them), tool calls with
 // how they ended, and what it said before going on. Sent live as job.step events and kept per session for finished turns.
@@ -1250,7 +1263,7 @@ function buildCommand(job) {
     if (resumeId) { args.push('--resume', resumeId); if (fork) args.push('--fork-session'); }
     const servers = {};
     if (fs.existsSync(APPROVAL_MCP)) { servers.approvals = { command: process.execPath, args: [APPROVAL_MCP] }; args.push('--permission-prompt-tool', 'mcp__approvals__ask'); }
-    if (fs.existsSync(AGENTCHAT_MCP)) { servers.agentchat = { command: process.execPath, args: [AGENTCHAT_MCP], env: { AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, ...projEnv(job), ...(job.studio?{WORK_CAP:job.studio.cap}:shouldVersion(job.cwd)?{WORK_CONTEXT_INDEX:'1'}:{}), ...(job.branchKey?{WORK_BRANCH_KEY:job.branchKey}:{}), ...(tcToolOn(job)?{AGENT_CHAT_TURN_CONTEXT:'1'}:{}), ...(settingsToolOn(job)?{AGENT_CHAT_SETTINGS:'1'}:{}) } }; job.agentTools = true; }
+    if (fs.existsSync(AGENTCHAT_MCP)) { servers.agentchat = { command: process.execPath, args: [AGENTCHAT_MCP], env: { AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, ...projEnv(job), ...(job.studio?{WORK_CAP:job.studio.cap}:shouldVersion(job.cwd)?{WORK_CONTEXT_INDEX:'1'}:{}), ...(job.branchKey?{WORK_BRANCH_KEY:job.branchKey}:{}), ...(tcToolOn(job)?{AGENT_CHAT_TURN_CONTEXT:'1'}:{}), ...(settingsToolOn(job)?{AGENT_CHAT_SETTINGS:'1'}:{}), ...(termToolOn(job)?{AGENT_CHAT_TERMINAL:'1'}:{}) } }; job.agentTools = true; }
     if (Object.keys(servers).length) args.push('--mcp-config', JSON.stringify({ mcpServers: servers }));
     // Messages from the other models' turns reach this one through its session inbox (agent-messages.js); a -p session takes them
     // without a person to approve them only with this setting.
@@ -1292,7 +1305,7 @@ function codexToolArgs(job) {
   if (!fs.existsSync(AGENTCHAT_MCP)) return [];
   const q = s => JSON.stringify(String(s).replace(/\\/g, '/'));
   job.agentTools = true;
-  return ['-c', `mcp_servers.agentchat.command=${q(process.execPath)}`, '-c', `mcp_servers.agentchat.args=[${q(AGENTCHAT_MCP)}]`, '-c', `mcp_servers.agentchat.env={AGENT_CHAT_PORT=${q(String(PORT))},AGENT_CHAT_JOB=${q(job.id)}${job.studio?',WORK_CAP='+q(job.studio.cap):shouldVersion(job.cwd)?',WORK_CONTEXT_INDEX="1"':''}${job.branchKey?',WORK_BRANCH_KEY='+q(job.branchKey):''}${tcToolOn(job)?',AGENT_CHAT_TURN_CONTEXT="1"':''}${settingsToolOn(job)?',AGENT_CHAT_SETTINGS="1"':''}}`, '-c', 'mcp_servers.agentchat.tool_timeout_sec=1560', '-c', 'mcp_servers.agentchat.default_tools_approval_mode="approve"'];
+  return ['-c', `mcp_servers.agentchat.command=${q(process.execPath)}`, '-c', `mcp_servers.agentchat.args=[${q(AGENTCHAT_MCP)}]`, '-c', `mcp_servers.agentchat.env={AGENT_CHAT_PORT=${q(String(PORT))},AGENT_CHAT_JOB=${q(job.id)}${job.studio?',WORK_CAP='+q(job.studio.cap):shouldVersion(job.cwd)?',WORK_CONTEXT_INDEX="1"':''}${job.branchKey?',WORK_BRANCH_KEY='+q(job.branchKey):''}${tcToolOn(job)?',AGENT_CHAT_TURN_CONTEXT="1"':''}${settingsToolOn(job)?',AGENT_CHAT_SETTINGS="1"':''}${termToolOn(job)?',AGENT_CHAT_TERMINAL="1"':''}}`, '-c', 'mcp_servers.agentchat.tool_timeout_sec=1560', '-c', 'mcp_servers.agentchat.default_tools_approval_mode="approve"'];
 }
 // ---------- Codex through `codex app-server` (codex-appserver.js) ----------
 // The same turn as `codex exec`, except that Codex can ask and wait for an answer: commands and patches that leave the sandbox,
@@ -1395,6 +1408,11 @@ function applySetting(b) {
       else { let ok = false; try { ok = fs.statSync(c).isDirectory(); } catch (e) { /* not there */ } if (!ok) return { error: T`폴더가 없습니다: ${c}` }; cur.cwd = c; }
     }
     sessions.settings.defaults = cur; broadcast('meta.changed', {});
+  }
+  if (b.sidePane && typeof b.sidePane === 'object') { // ⚙ 옆 패널: whether another device may type into this PC's terminals (off unless true)
+    const cur = { ...(sessions.settings.sidePane || {}) };
+    if (typeof b.sidePane.remoteTerminal === 'boolean') { if (b.sidePane.remoteTerminal) cur.remoteTerminal = true; else delete cur.remoteTerminal; broadcast('meta.changed', {}); }
+    if (Object.keys(cur).length) sessions.settings.sidePane = cur; else delete sessions.settings.sidePane;
   }
   if (b.commit && typeof b.commit === 'object') { // who a commit credits (studio/vcs/coauthors.js): each user's own choice, the same for every model
     const cur = { ...(sessions.settings.commit || {}) }, x = b.commit;
@@ -1502,6 +1520,7 @@ async function deleteConversation(root) {
   saveSessions(); // the tombstones are on disk before any store is touched
   rebuild();
   broadcast('conv.deleted', { root, members: ids }); // other pages and devices drop it
+  terminals.dropConversation(ids); // its terminals end too
   const r = await purgePending();
   return { ok: true, root, members: ids, complete: r.complete, removed: r.removed };
 }
@@ -2317,7 +2336,7 @@ function startAgyAcp(job, prompt) {
   child.on('close', code => { dead = true; for (const w of waiting.values()) w.reject(new Error(T`Antigravity가 끝났습니다(종료 코드 ${code}). ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 300)}`)); waiting.clear(); });
   (async () => {
     await call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'agent-chat', version: '1' } });
-    const mcpServers = job.agentTools ? [{ name: 'agentchat', command: process.execPath, args: [AGENTCHAT_MCP], env: [{ name: 'AGENT_CHAT_PORT', value: String(PORT) }, { name: 'AGENT_CHAT_JOB', value: job.id }, { name: 'AGENT_CHAT_MAX_WAIT', value: '150' }, ...(job.studio?[{name:'WORK_CAP',value:job.studio.cap}]:shouldVersion(job.cwd)?[{name:'WORK_CONTEXT_INDEX',value:'1'}]:[]), ...(job.branchKey?[{name:'WORK_BRANCH_KEY',value:job.branchKey}]:[]), ...(tcToolOn(job)?[{name:'AGENT_CHAT_TURN_CONTEXT',value:'1'}]:[]), ...(settingsToolOn(job)?[{name:'AGENT_CHAT_SETTINGS',value:'1'}]:[])] }] : []; // agy gives up on a tool call after 3 minutes: the tools answer "still running" before that
+    const mcpServers = job.agentTools ? [{ name: 'agentchat', command: process.execPath, args: [AGENTCHAT_MCP], env: [{ name: 'AGENT_CHAT_PORT', value: String(PORT) }, { name: 'AGENT_CHAT_JOB', value: job.id }, { name: 'AGENT_CHAT_MAX_WAIT', value: '150' }, ...(job.studio?[{name:'WORK_CAP',value:job.studio.cap}]:shouldVersion(job.cwd)?[{name:'WORK_CONTEXT_INDEX',value:'1'}]:[]), ...(job.branchKey?[{name:'WORK_BRANCH_KEY',value:job.branchKey}]:[]), ...(tcToolOn(job)?[{name:'AGENT_CHAT_TURN_CONTEXT',value:'1'}]:[]), ...(settingsToolOn(job)?[{name:'AGENT_CHAT_SETTINGS',value:'1'}]:[]), ...(termToolOn(job)?[{name:'AGENT_CHAT_TERMINAL',value:'1'}]:[])] }] : []; // agy gives up on a tool call after 3 minutes: the tools answer "still running" before that
     let s;
     if (job.resumeId) {
       // resume keeps the earlier turns out of the stream; load (older builds) replays them, which `live` keeps off the page
@@ -4299,7 +4318,8 @@ const server = http.createServer(async (req, res) => {
       models: { claude: claudeModelList(), claudeEfforts: CLAUDE_EFFORTS, codex: effectiveCodexModels(), codexLevels: codexLevelUnion(), antigravity: effectiveAgyModels() }, claudeCli: claudeCliState(), agy: hasAgentAvailable('antigravity'),
       lan: LAN, proxy: TRUST_PROXY, tunnel: TUNNEL_PORT, local: isLoopback(req), token: !HASH_AUTH && isLoopback(req) && (LAN || TRUST_PROXY || TUNNEL_PORT) ? TOKEN : undefined, logins: Object.keys(logins).length,
       authMode: HASH_AUTH ? 'hash' : 'token', hasRecovery: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).hasRecovery : false, authUpdatedAt: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).updatedAt : null,
-      addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], tokenFile: HASH_AUTH ? '' : TOKEN_FILE, settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: REVIEW_DEFAULT });
+      addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], tokenFile: HASH_AUTH ? '' : TOKEN_FILE, settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: REVIEW_DEFAULT,
+      terminal: terminals.info(req) }); // the side pane's terminals: on, how, whether this window may type
   }
   if (req.method === 'POST' && url.pathname === '/api/logout') {
     const sid = cookies(req).agentchat; if (sid && logins[sid]) { delete logins[sid]; saveLogins(); }
@@ -4339,6 +4359,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (url.pathname === '/api/approval/list') return json(res, 200, { pending: [...approvals.values()].map(approvalView) });
   if (fileView.handle(req, res, url)) return; // GET /api/file, /api/file/raw: one file for the side pane, never a folder listing
+  if (await terminals.handle(req, res, url)) return; // /api/terms, /api/term[/…]: the side pane's terminals; typing only from this PC unless ⚙ allows it
   if (url.pathname === '/api/files') {
     const sid = url.searchParams.get('session') || '';
     const ids = new Set([sid]); for (const m of membersOf(rootOf(sid))) ids.add(m);
@@ -4759,6 +4780,8 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ...ne, to: r.conv.name, toId: r.conv.root, same_conversation: own || undefined, delivered_live: live.length ? live.map(j => NAME[j.agent]) : undefined });
     }
     const readOnlyTurn = me && (me.mode === 'readonly' || me.mode === 'plan');
+    // terminal (terminals.js): a command in a terminal tab of the side pane; only the turn's own MCP helper on this PC may call it
+    if (op === 'terminal') { if (!isLoopback(req)) return json(res, 403, { error: '이 PC의 모델 도구 전용입니다' }); try { return json(res, 200, await terminals.tool(me, b)); } catch (e) { return json(res, 200, { error: e.message }); } }
     // settings (agent-settings.js): the window's settings by key. Reading is free. A change asks the user (approval card) unless the
     // turn runs with 자동 permission and the key is not one that changes later prompts or permissions; those ask even then.
     if (op === 'settings') {
@@ -5059,6 +5082,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'POST' && url.pathname === '/api/setting') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
+    if (b && b.sidePane && b.sidePane.remoteTerminal !== undefined && !isLoopback(req)) return json(res, 403, { error: T('이 PC에서 연 창에서만 바꿀 수 있습니다') }); // another device may not let itself type into this PC
     const r = applySetting(b); if (r.error) return json(res, 400, { error: r.error });
     return json(res, 200, { ok: true, settings: sessions.settings });
   }

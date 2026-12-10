@@ -95,6 +95,10 @@ function createAgentSettings(d) {
     add({ key: 'agentLimits.' + k, label, type: 'int', min: 0, max, ask: true, note: '0이면 제한 없음(기본)', applies: '다음 요청부터',
       get: () => Number((S().agentLimits || {})[k]) || 0, set: v => d.applySetting({ agentLimits: { [k]: v } }) });
   }
+  // ---- the side pane (⚙ 옆 패널) ----
+  add({ key: 'sidePane.remoteTerminal', label: '다른 기기에서 터미널 입력 허용', type: 'bool', ask: true, applies: '바로',
+    note: '끄면(기본) 다른 기기는 옆 패널의 터미널을 보기만 한다. 켜면 로그인한 어느 기기에서나 이 PC의 터미널에 입력(명령 실행)할 수 있다',
+    get: () => !!(S().sidePane && S().sidePane.remoteTerminal === true), set: v => d.applySetting({ sidePane: { remoteTerminal: v } }) });
   const globalIns = () => ins().global || null;
   add({ key: 'instructions.global', label: '모든 대화 고정 지시', type: 'text', max: 4000, ask: true, applies: '다음 턴부터', note: '모든 대화의 모든 턴 앞에 붙는다. 비우면 지운다',
     get: () => (globalIns() || {}).text || '', set: v => { const g = globalIns() || {}; return d.setInstructions({ scope: 'global', text: v, on: g.on !== false, apply: g.apply || 'both' }); } });

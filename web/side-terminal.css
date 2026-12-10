@@ -1,0 +1,27 @@
+/* Terminal tabs of the side pane (web/side-terminal.js). The screen is xterm.js (web/vendor/xterm/xterm.css); its colours come
+   from the theme's variables through the script, everything here uses the variables too. Square corners. */
+.st-host{background:var(--bg)}
+.st-head{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 8px 5px 12px;border-bottom:1px solid var(--line);background:var(--panel);font-size:12px}
+.st-head .grow{flex:1 1 0}
+.st-head button.sm{border-radius:0}
+.st-stat{color:var(--muted);white-space:nowrap}
+.st-stat.run{color:var(--live)}
+.st-stat.fail{color:var(--danger)}
+.st-where{min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+/* a model asks the user to type */
+.st-ask{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 12px;border-bottom:1px solid var(--warn);background:var(--panel2);font-size:12px}
+.st-ask b{color:var(--warn);font-weight:700}
+.st-ask-msg{color:var(--bright,var(--text));overflow-wrap:anywhere}
+.st-ask-note{color:var(--muted);flex-basis:100%}
+.st-ask button.sm{border-radius:0}
+.st-screen{position:relative;flex:1 1 auto;min-height:0;overflow:auto;padding:4px 0 0 6px;background:var(--bg);scrollbar-width:thin;scrollbar-color:var(--line2,var(--line)) transparent}
+.st-screen .xterm{height:100%}
+.st-screen .xterm-viewport{scrollbar-width:thin;scrollbar-color:var(--line2,var(--line)) transparent}
+/* the button on a Codex command's step row */
+.step .st-open{flex:none;margin-left:6px;padding:0 5px;height:18px;line-height:16px;border:1px solid var(--line2,var(--line));border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
+.step .st-open:hover{color:var(--accent);border-color:var(--accent)}
+@media (max-width:640px){
+  .st-head{padding:6px 8px}
+  .st-head button.sm,.st-ask button.sm{min-height:30px}
+  .st-where{flex-basis:100%;order:5}
+}

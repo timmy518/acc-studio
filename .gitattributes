@@ -1,1 +1,2 @@
 live-view.js text eol=lf
+web/vendor/** -text
