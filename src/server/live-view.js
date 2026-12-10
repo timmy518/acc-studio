@@ -987,6 +987,19 @@ function turnFilesFor(sessionIds) {
 }
 // The side pane's file reader (src/server/file-view.js): a conversation reads the files under its working folders and the registered
 // project folders, and the files its turn records name; the password folder and the state folder are never read.
+// Nor are the vault's files where src/auth/secret-vault.js really keeps them for both state folders it is given (login-auth gets
+// STATE_DIR, the backups and file journal WORK_STATE_DIR): the master key (by default <state folder's parent>/agentchat-secrets/
+// master.key, that whole folder; a key file named by AGENTCHAT_MASTER_KEY_FILE alone, not the folder it sits in), the encrypted
+// vault (secrets.enc.json or AGENTCHAT_VAULT_FILE) and backup-settings.json.
+function vaultFiles() {
+  const vault = require('../auth/secret-vault'), out = [];
+  for (const dir of new Set([STATE_DIR, WORK_STATE_DIR])) {
+    const key = vault.masterKeyPath(dir);
+    out.push(key, vault.vaultPath(dir), vault.backupSettingsPath(dir));
+    if (!(process.env.AGENTCHAT_MASTER_KEY_FILE || '').trim()) out.push(path.dirname(key));
+  }
+  return out;
+}
 const fileView = require('./file-view').createFileView({
   isLocal: req => isLoopback(req),
   scope(conv) {
@@ -1002,7 +1015,7 @@ const fileView = require('./file-view').createFileView({
     if (registry) try { for (const g of registry.groups({ virtual: true })) for (const p of g.paths || []) if (p.path) folders.add(p.path); } catch (e) { /* no registry */ }
     return { folders: [...folders], files: [...files] };
   },
-  never: () => [STATE_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR), path.join(APP_ROOT, '접속용 비밀번호'), process.env.AGENTCHAT_MASTER_KEY_FILE, process.env.AGENTCHAT_VAULT_FILE],
+  never: () => [STATE_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR), path.join(APP_ROOT, '접속용 비밀번호'), path.join(APP_ROOT, 'option-a.local.json'), ...vaultFiles()],
   maxText: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_TEXT) || undefined, // tests make the limits small
   maxImage: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_IMAGE) || undefined
 });

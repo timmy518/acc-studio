@@ -7,6 +7,9 @@
 //   - a file under the conversation's folder is read (relative, absolute, other letter case on Windows), as JSON with nosniff;
 //   - outside the folder is refused, also through "..", a junction (link) and without the conversation; a file the turn record
 //     names is read; the state and password folders are never read, even when a turn record names them;
+//   - the vault's files where src/auth/secret-vault.js keeps them by default are never read, not even with reveal=1 from this PC:
+//     the master key folder <state folder's parent>/agentchat-secrets (any file in it), and the vault and backup settings of the
+//     work-versions state folder (WORK_VERSION_STATE_DIR, here apart from the state folder);
 //   - secret names (.env, id_rsa, password.txt) need reveal=1 from this PC, and are refused to another device even with it;
 //   - no sign-in, no answer; another site's request (Sec-Fetch-Site) is refused; a folder is not listed;
 //   - a big text file comes cut with truncated:true; a file that is not text comes without content; a picture comes as an
@@ -38,7 +41,14 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   if ((await call('GET', '/api/meta')).status !== 0) { console.error(`port ${PORT} is already in use on this PC; stop whatever uses it and run again`); process.exit(2); }
   const ST = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-fileview-'));
   const WORK = path.join(ST, 'work'), OUT = path.join(ST, 'outside'), STATE = path.join(ST, 'state'), TOKEN = path.join(ST, 'token');
-  for (const d of [WORK, path.join(WORK, 'sub'), path.join(WORK, 'folder'), OUT, STATE, TOKEN]) fs.mkdirSync(d, { recursive: true });
+  const KEYS = path.join(ST, 'agentchat-secrets'), WSTATE = path.join(ST, 'wstate');
+  for (const d of [WORK, path.join(WORK, 'sub'), path.join(WORK, 'folder'), OUT, STATE, TOKEN, KEYS, WSTATE]) fs.mkdirSync(d, { recursive: true });
+  const KEY = require('crypto').randomBytes(32).toString('base64');
+  fs.writeFileSync(path.join(KEYS, 'master.key'), KEY + '\n');
+  fs.writeFileSync(path.join(KEYS, 'notes.txt'), 'kept with the key\n');
+  fs.writeFileSync(path.join(WSTATE, 'secrets.enc.json'), JSON.stringify({ version: 1, algorithm: 'AES-256-GCM', key_id: null, secrets: {}, mark: 'vault-doc' }));
+  fs.writeFileSync(path.join(WSTATE, 'backup-settings.json'), JSON.stringify({ mark: 'backup-settings' }));
+  const VAULT_FILES = [path.join(KEYS, 'master.key'), path.join(KEYS, 'notes.txt'), path.join(WSTATE, 'secrets.enc.json'), path.join(WSTATE, 'backup-settings.json')];
   fs.writeFileSync(path.join(WORK, 'a.txt'), 'hello\nworld\n');
   fs.writeFileSync(path.join(WORK, 'readme.md'), '# Title\n\nSee [a](a.txt:2).\n');
   fs.writeFileSync(path.join(WORK, 'big.txt'), 'x'.repeat(5000));
@@ -58,11 +68,11 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   const line = (o, i) => JSON.stringify({ ts: new Date(t0 + i * 1000).toISOString(), agent: 'claude', host: 'TEST', cwd: WORK, project: 'work', session_id: sid, ...o });
   fs.writeFileSync(path.join(ST, 'handoff.jsonl'), [line({ role: 'user', summary: 'look' }, 0), line({ role: 'assistant', summary: 'done' }, 1)].join('\n') + '\n');
   fs.writeFileSync(path.join(ST, 'turn-files.jsonl'), JSON.stringify({ ts: new Date(t0 + 2000).toISOString(), jobId: 'j1', agent: 'claude', session_id: sid, root: sid, cwd: WORK,
-    files: [{ path: path.join(OUT, 'recorded.txt'), kind: 'edit' }, { path: path.join(STATE, 'webchat-sessions.json'), kind: 'edit' }, { path: path.join(TOKEN, 'password.txt'), kind: 'edit' }] }) + '\n');
+    files: [{ path: path.join(OUT, 'recorded.txt'), kind: 'edit' }, { path: path.join(STATE, 'webchat-sessions.json'), kind: 'edit' }, { path: path.join(TOKEN, 'password.txt'), kind: 'edit' }, ...VAULT_FILES.map(p => ({ path: p, kind: 'edit' }))] }) + '\n');
   fs.writeFileSync(path.join(TOKEN, 'password.txt'), PASS + '\n');
 
-  const env = { ...process.env, SHARED_TEST_DIR: ST, AGENTCHAT_LANG: 'ko', LIVE_VIEW_TOKEN: PASS, AGENTCHAT_FILE_VIEW_MAX_TEXT: '1000', AGENTCHAT_FILE_VIEW_MAX_IMAGE: '4000' };
-  for (const k of ['AGENTCHAT_TRUSTED_PROXIES', 'AGENTCHAT_CLIENT_IP_HEADER', 'LIVE_VIEW_AUTH_MODE', 'LIVE_VIEW_PROXY', 'AGENTCHAT_TUNNEL_PORT']) delete env[k];
+  const env = { ...process.env, SHARED_TEST_DIR: ST, AGENTCHAT_LANG: 'ko', LIVE_VIEW_TOKEN: PASS, AGENTCHAT_FILE_VIEW_MAX_TEXT: '1000', AGENTCHAT_FILE_VIEW_MAX_IMAGE: '4000', WORK_VERSION_STATE_DIR: WSTATE };
+  for (const k of ['AGENTCHAT_TRUSTED_PROXIES', 'AGENTCHAT_CLIENT_IP_HEADER', 'LIVE_VIEW_AUTH_MODE', 'LIVE_VIEW_PROXY', 'AGENTCHAT_TUNNEL_PORT', 'AGENTCHAT_MASTER_KEY_FILE', 'AGENTCHAT_VAULT_FILE']) delete env[k];
   const server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: os.homedir(), env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = ''; server.stdout.on('data', c => { log += c; }); server.stderr.on('data', c => { log += c; });
   let up = false; for (let i = 0; i < 80 && !up; i++) { await sleep(250); up = (await call('GET', '/api/meta')).status === 200; }
@@ -104,6 +114,10 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
     check('the state folder is never read, even when a turn record names a file in it', r.status === 403 && r.json?.code === 'blocked', `${r.status} ${r.text.slice(0, 160)}`);
     r = await call('GET', q({ conv: sid, path: path.join(TOKEN, 'password.txt'), reveal: '1' }));
     check('the password folder is never read, not even with reveal=1 from this PC', r.status === 403 && r.json?.code === 'blocked' && !r.text.includes(PASS), `${r.status} ${r.text.slice(0, 160)}`);
+    for (const f of VAULT_FILES) {
+      r = await call('GET', q({ conv: sid, path: f, reveal: '1' }));
+      check(`${path.relative(ST, f)}: the vault's own files are never read, not even with reveal=1 from this PC`, r.status === 403 && r.json?.code === 'blocked' && !r.text.includes(KEY) && !/vault-doc|backup-settings"|kept with/.test(r.text), `${r.status} ${r.text.slice(0, 160)}`);
+    }
 
     // secret names
     for (const f of ['.env', 'sub/id_rsa', 'password.txt']) {
