@@ -4,20 +4,20 @@
 .sb-bar{flex:none;display:flex;align-items:center;gap:4px;padding:5px 8px;border-bottom:1px solid var(--line)}
 .sb-bar button.sm{flex:none;min-width:28px;height:26px;padding:0 6px;border-radius:0}
 .sb-bar button.sm:disabled{opacity:.45;cursor:default}
-.sb-url{flex:1 1 auto;min-width:0;height:26px;padding:0 8px;border:1px solid var(--line2,var(--line));border-radius:0;background:var(--panel2);color:var(--text);font:inherit;font-size:12px}
+.sb-url{flex:1 1 auto;min-width:0;height:26px;padding:0 8px;border:1px solid var(--line2);border-radius:0;background:var(--panel2);color:var(--text);font:inherit;font-size:12px}
 .sb-url:focus{outline:1px solid var(--accent);outline-offset:-1px}
 .sb-url[readonly]{color:var(--muted)}
 .sb-notes{flex:none}
 .sb-notes:empty{display:none}
 .sb-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px 8px 5px 12px;border-bottom:1px solid var(--line);font-size:12px;line-height:1.45}
 .sb-note .tx{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
-.sb-note.wait{background:var(--sel);box-shadow:inset 2px 0 var(--accent);color:var(--bright,var(--text))}
+.sb-note.wait{background:var(--sel);box-shadow:inset 2px 0 var(--accent);color:var(--bright)}
 .sb-note.dlg{color:var(--warn)}
 .sb-note.info{color:var(--muted)}
 .sb-note button.sm{border-radius:0}
 .sb-note .sb-go{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .sb-note .sb-x{min-width:22px;padding:0 4px}
-.sb-dlgin{flex:1 1 160px;min-width:0;height:24px;border:1px solid var(--line2,var(--line));border-radius:0;background:var(--panel2);color:var(--text);font:inherit;font-size:12px;padding:0 6px}
+.sb-dlgin{flex:1 1 160px;min-width:0;height:24px;border:1px solid var(--line2);border-radius:0;background:var(--panel2);color:var(--text);font:inherit;font-size:12px;padding:0 6px}
 /* the picture: the page in Edge is as big as this box, so it is drawn at its own size from the top left */
 .sb-screen{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:var(--bg);touch-action:none;cursor:default;outline:0}
 .sb-screen.loading{box-shadow:inset 0 2px var(--accent)}
