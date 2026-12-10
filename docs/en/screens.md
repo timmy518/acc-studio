@@ -68,7 +68,7 @@ Address `/`. The main screen, where you send requests to Claude, Codex and Antig
 - **The selected conversation's bar**: appears above the conversation area when you select a conversation. It holds the name, 🔍 Auto review, **Conversation ▾** and **Show all**.
 - **Conversation area**: request cards and answer cards pile up in time order.
 - **Composer**: the receiving model tabs with permission and **Options ▾** (first line), model, effort and ⚡ Ultracode (second line), the target conversation, the input box with the buttons below it (context usage among them), and the folder row.
-- **Drawer panel**: opens on the right, one at a time (the screenshot shows 📊 Usage). The [side pane](side-pane.md), which opens files as tabs, opens in the same place.
+- **Drawer panel**: opens on the right, one at a time (the screenshot shows 📊 Usage). The [side pane](side-pane.md), which opens files, terminals and browser pages as tabs, opens in the same place.
 
 When no conversation is selected, the window is in the **All (every model)** state. The records of all conversations are shown mixed together, and the folder and computer choices in **Filter** are used only in this state.
 
@@ -265,7 +265,7 @@ While a turn runs with its steps unfolded, the step list follows new steps down 
   <img src="../images/en/dark/chat-steps-open.png" alt="Steps expanded" width="100%">
 </p>
 
-Click it and the steps unfold one line each. The symbol in front is the kind: ✻ thinking, ❝ interim message, ❯ command, ▤ read, ⌕ search, ✎ edit, ◎ web, ⇄ link (subagent, window tool), ⚙ other tool, ✕ failure, ■ stopped. Click a line to see its full content. The header row adds counts by kind (2 commands · 1 read · …) and the number of failures. The full input passed to a tool and the full output it returned are in **Steps** in the [work record](#what-you-see-inside-a-turn-card).
+Click it and the steps unfold one line each. The symbol in front is the kind: ✻ thinking, ❝ interim message, ❯ command, ▤ read, ⌕ search, ✎ edit, ◎ web, ⇄ link (subagent, window tool), ⚙ other tool, ✕ failure, ■ stopped. Click a line to see its full content. A command row of a Codex turn ends with a ▤ button (when the server has that command's output); press it and the command's live output opens in the side pane as a read-only **Output: …** tab ([side pane](side-pane.md#the-output-of-commands-codex-runs)). The header row adds counts by kind (2 commands · 1 read · …) and the number of failures. The full input passed to a tool and the full output it returned are in **Steps** in the [work record](#what-you-see-inside-a-turn-card).
 
 <p align="center">
   <img src="../images/en/dark/side-pane-diff.png" alt="The Change view of the side pane, opened from 📝 Changed files" width="100%">
@@ -286,8 +286,10 @@ While an answer is being produced, the card header shows **(model) · Ns in prog
 A turn ends in one of three ways. A finished card does not stay at the bottom; it sits right under its own request card, in time order.
 
 - **Done**: when the answer reaches the shared record, the running card turns into a record card (answer card). If no record has come 8 seconds after the end, the running card's header gets **· record pending** until the record arrives and the record card takes its place. **record pending** appears only on a turn that succeeded.
-- **■ Stopped** (grey): a turn stopped with **Stop** or **Stop all**, a turn cut off to make way for a new request (**⚡ Run now**, Ctrl+Enter), or a turn cancelled in the queue. The card's left line is dim grey, its header says **■ Stopped**, and a reason line (for example **Stopped by the user**) sits at the bottom. The answer text and steps that came before the stop stay.
-- **✕ Failed** (red): a turn that ended with an error or a timeout. The left line is red, the header says **✕ Failed**, and a **⚠ error message** sits at the bottom. Steps that failed are marked ✕.
+- **■ Stopped** (grey): a turn stopped with **Stop** or **Stop all**, a turn cut off to make way for a new request (**⚡ Run now**, Ctrl+Enter), or a turn cancelled in the queue. The card's left line is dim grey, its header says **■ Stopped**, and a reason line (for example **Stopped by the user**, **Stopped: replaced by a new request**, **Cancelled while queued**) sits at the bottom. The reason line is a fixed phrase in the current window language. The answer text and steps that came before the stop stay.
+- **✕ Failed** (red): a turn that ended with an error or a timeout. The left line is red, the header says **✕ Failed**, and a **⚠ error message** sits at the bottom. The error message is the text the CLI or the server left, as it is. Steps that failed are marked ✕.
+
+A turn that moved to a new session, or the first turn of a new conversation, that stopped or failed without an answer still shows its request and card in place after a reload or a server restart. Such a new conversation is listed under its request text as its title.
 
 <p align="center">
   <img src="../images/en/dark/chat-card-stopped.png" alt="A stopped card: ■ Stopped, the answer text up to the stop, the reason line" width="100%">
@@ -355,6 +357,8 @@ While waiting for approval, that turn's progress card stays **In progress**, and
 
 Command approval card: the tool it wants to run (Bash here) and the command, **Show full input**, and **Allow** · **Keep allowing this tool for this task** · **Decline**.
 
+When a model is about to run or type a command in a side pane terminal, a card of the same shape named **터미널 실행** (not translated yet) shows the command and folder; when it is about to open a site the turn has not opened before in the side pane browser, an **Open browser** card shows the site and address ([permissions.md](permissions.md)).
+
 <p align="center">
   <img src="../images/en/dark/chat-approval-settings.png" alt="Settings change approval card" width="100%">
 </p>
@@ -375,8 +379,8 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 
 | Panel | Opened from | What it does | Details |
 |---|---|---|---|
-| 📄 Side pane | **Tools ▾**, a file link in an answer, a file name under **📝 Changed files** | Shows a file's text, preview or picture and the turn's change, as tabs | [side-pane.md](side-pane.md) |
-| ⚙ Settings | ⚙ in the top bar | Language, per-model defaults, choices when the window first opens, behaviour, limits on forwarding and delegation between models, commit credit, this device | [settings.md](settings.md) |
+| 📄 Side pane | **Tools ▾**, a file link in an answer, a file name under **📝 Changed files**, ▤ in the steps, a model's terminal or browser tool | Shows, as tabs, a file's text, preview or picture and the turn's change, terminals, the output of Codex's commands, and browser pages | [side-pane.md](side-pane.md) |
+| ⚙ Settings | ⚙ in the top bar | Language, per-model defaults, choices when the window first opens, behaviour, limits on forwarding and delegation between models, commit credit, side pane, this device | [settings.md](settings.md) |
 | 📊 Usage | **Tools ▾**, the limits display | Subscription limits, turns and tokens, API-equivalent cost, turns per day, totals per model | [features.md](features.md) |
 | ⏰ Schedules | **Tools ▾** | Running instructions at set times, daily digest | [features.md](features.md) |
 | 🤝 Teams | **Tools ▾** | Splits one task among a group of conversations that have roles | [features.md](features.md) |
@@ -394,7 +398,7 @@ Panels open in the drawer on the right, one at a time, and close with each panel
   <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings" width="464">
 </p>
 
-⚙ Settings: **🌐 Language** (Auto, 한국어, English), **Per-model defaults** (model and effort for Claude, Codex and Antigravity), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (**Title new untitled conversations**, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, 5-hour and weekly limit % to keep), **Commit credit** (author, credit the model as co-author, commit owner), **This device** (**Notify with a sound and a notification when a turn finishes**). Changes are saved immediately. Only **This device** is saved in this browser; everything else is saved on the server.
+⚙ Settings: **🌐 Language** (Auto, 한국어, English), **Per-model defaults** (model and effort for Claude, Codex and Antigravity), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (**Title new untitled conversations**, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, 5-hour and weekly limit % to keep), **Commit credit** (author, credit the model as co-author, commit owner), **Side pane** (**Allow terminal input from other devices**, **Allow driving the browser from other devices**; shown only when this PC has the feature), **This device** (**Notify with a sound and a notification when a turn finishes**). Changes are saved immediately. Only **This device** is saved in this browser; everything else is saved on the server.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings-lang.png" alt="⚙ Settings · language" width="448">
@@ -512,7 +516,7 @@ A dialog that takes text, such as renaming or naming a new project. **Cancel** o
 
 When the window is narrow (640px or less), the conversation list opens and closes with ☰. The top bar grows taller for fingers (44 px) and hides the title text. The selected conversation's bar keeps only the name, **Conversation ▾** and ✕.
 
-The composer always shows the model tabs and the model row (model, effort and ⚡ Ultracode, or the per-model buttons of **Multiple models**); permission, **Options ▾** and the folder row are folded. The per-model buttons share the row's width equally, and Ultracode shows only ⚡. The context usage button shows the percent without its bar. Pickers and the input box use 16 px text, so an iPhone does not zoom in while you type.
+The composer always shows the model tabs and the model row (model, effort and ⚡ Ultracode, or the per-model buttons of **Multiple models**); permission, **Options ▾** and the folder row are folded. The per-model buttons share the row's width equally and show just **■ model name ▾** (the effort is in the button's menu and its tooltip, and a button left on the default model shows only the model name), so that the names still show with three models in. Ultracode shows only ⚡, and the **Permission · folder ▾** button shrinks too when the row is narrow. The context usage button shows the percent without its bar. Pickers and the input box use 16 px text, so an iPhone does not zoom in while you type.
 
 <p align="center">
   <img src="../images/en/dark/chat-mobile-config.png" alt="Phone width · permission and folder expanded" width="375">
@@ -528,7 +532,7 @@ Press **Permission · folder ▾** and the folded rows (permission, **Options �
   <img src="../images/en/dark/chat-mobile-panel.png" alt="Phone width · panel" width="375">
 </p>
 
-At phone width, panels cover the whole screen. So does the [side pane](side-pane.md#width-wide-view-phone).
+At phone width, panels cover the whole screen. So does the [side pane](side-pane.md#width-wide-view-phone). On a phone the side pane's terminals and browser tabs are view only by default ([On another device](side-pane.md#on-another-device)).
 
 ### What the chat window does not show
 
@@ -802,7 +806,7 @@ A project row with auto-push turned on and public repository pushes allowed. It 
 - `web/chat.html`: the whole chat window (top bar, conversation list, the selected conversation's bar `updateBanner`·`bannerMenu`, cards `card`·`tidyCard`·`liveCard`, finished cards `endClass`·`endedCard`·`drawEnded`, steps `stepsHead`·`stepRow`, following the scroll `scrollIntent`·`stepsKeep`, the composer's model row `fillMulti`·`ultraPlace`·`crowSync`, approval cards `approvalCard`, panels, `askBox`)
 - `web/chat-ui.css`: the theme variables (`:root`), the composer's two-line layout (`.cbar`, `.crow`), rows that fold at phone width (`#composer:not(.open) .copt`), the menu height limit (`.menu`)
 - `web/context-usage.js`: the context usage button and menu
-- `web/side-pane.js`: the side pane
+- `web/side-pane.js`, `web/side-terminal.js`, `web/side-browser.js`: the side pane and its terminal and browser tabs (the ▤ button in the steps is `SideTerminal.decorate`)
 - `web/chat-ui.js`: helper session list and work log panel (`childSessionList`, `showChildLog`, `childStep`)
 - `src/server/live-view.js`: access rules per address (`authed`, `isLoopback`, `workRemoteOk`, `backupAdminOk`), login screen `LOGIN_PAGE`, approval requests `/api/approval/ask`·`approvalAsk`, settings change and branch merge cards
 - `src/server/chat-page.js`: chat window title

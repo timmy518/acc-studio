@@ -2,7 +2,7 @@
 
 [English](../en/agent-tools.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.2.1
+> 기준: 2026-12-10 · 1.4.0
 
 이 창에서 보낸 턴의 모델(Claude, Codex, Antigravity)은 사람이 누르는 버튼과 별도로, 창이 붙여 주는 도구를 직접 부를 수 있습니다. 이 문서는 그 도구를 하나씩 설명합니다. 각 도구가 하는 일, 인수, 돌려주는 것, 어떤 턴에 제공되는지, 권한에 따라 무엇이 막히는지, 얼마나 기다리는지를 적었습니다. 사용자 관점에서 "무엇을 시킬 수 있는지"는 [에이전트에게 맡길 수 있는 일](agent-settings.md)에 따로 정리했습니다.
 
@@ -22,6 +22,8 @@
   - [reply](#reply)
 - [조건이 맞을 때만 붙는 도구](#조건이-맞을-때만-붙는-도구)
   - [settings](#settings)
+  - [terminal](#terminal)
+  - [browser](#browser)
   - [turn_context](#turn_context)
   - [work_branch](#work_branch)
   - [context_index](#context_index)
@@ -36,7 +38,7 @@
 
 ## 한눈에 보기
 
-도구는 모두 `agentchat`라는 MCP 서버(`hooks/agentchat-mcp.js`) 하나에 들어 있습니다. 앞의 9개는 창에서 도는 거의 모든 턴에 붙고, 뒤의 5개는 조건이 맞을 때만 붙습니다.
+도구는 모두 `agentchat`라는 MCP 서버(`hooks/agentchat-mcp.js`) 하나에 들어 있습니다. 앞의 9개는 창에서 도는 거의 모든 턴에 붙고, 뒤의 7개는 조건이 맞을 때만 붙습니다.
 
 | 도구 | 하는 일 | 제공 조건 |
 |---|---|---|
@@ -50,6 +52,8 @@
 | `delegate_status` | 맡긴 작업의 진행·결과 확인 | 항상 |
 | `reply` | 작업 중에 받은 질문에 답하기 | 항상 |
 | `settings` | 이 창의 설정 조회·변경 | 사용자가 직접 보낸 턴 |
+| `terminal` | 옆 패널의 터미널에서 명령 실행, 사용자에게 입력 부탁 | 사용자가 직접 보낸 턴, 이 PC에 터미널을 띄울 방법(node-pty나 Codex CLI)이 있을 때 |
+| `browser` | 옆 패널의 브라우저에 페이지 열기·읽기·찍기, 사용자에게 맡기기 | 사용자가 직접 보낸 턴, 이 PC에 Edge나 Chrome이 있을 때 |
 | `turn_context` | 지난 턴 기록을 골라 열기 | 맥락 묶음으로 새로 시작한 세션과 그 뒤 턴 |
 | `work_branch` | 모델별 작업 분기 만들기·맡기기·합치기 | 작업 기록에 등록된 프로젝트 폴더의 턴 |
 | `context_index` | 압축으로 잃은 맥락 찾기·고정 | 작업 기록이 켜진 폴더의 턴 |
@@ -60,7 +64,7 @@
 ## 도구가 붙는 방식과 공통 규칙
 
 - 서버는 턴을 시작할 때마다 `agentchat-mcp.js`를 그 턴 전용으로 띄우고, 환경변수로 턴 번호(`AGENT_CHAT_JOB`)와 서버 포트(`AGENT_CHAT_PORT`)를 넘깁니다. 도구는 모두 이 PC의 서버 `/api/agent/*`(분기는 `/api/work-branch`)를 부르는 얇은 통로입니다. 서버는 턴 번호로 "어느 대화의 어느 모델이 부르는지"를 압니다. CLI마다 붙이는 인수는 [MCP 서버 구성](mcp.md)에 있습니다.
-- 조건부 도구는 서버가 넘기는 환경변수로 켜집니다. `AGENT_CHAT_SETTINGS=1`이면 `settings`, `AGENT_CHAT_TURN_CONTEXT=1`이면 `turn_context`, `WORK_BRANCH_KEY`가 있으면 `work_branch`, `WORK_CONTEXT_INDEX=1`이면 `context_index`, `WORK_CAP`이 있으면 `work_version`이 목록에 들어갑니다.
+- 조건부 도구는 서버가 넘기는 환경변수로 켜집니다. `AGENT_CHAT_SETTINGS=1`이면 `settings`, `AGENT_CHAT_TERMINAL=1`이면 `terminal`, `AGENT_CHAT_BROWSER=1`이면 `browser`, `AGENT_CHAT_TURN_CONTEXT=1`이면 `turn_context`, `WORK_BRANCH_KEY`가 있으면 `work_branch`, `WORK_CONTEXT_INDEX=1`이면 `context_index`, `WORK_CAP`이 있으면 `work_version`이 목록에 들어갑니다.
 - 대화를 가리키는 `conversation` 인수에는 대화 이름, 역할 이름, 대화 id(앞 6자 이상), 또는 그 대화에 속한 아무 세션의 전체 id를 넣습니다. 카드 「⋯」 메뉴의 「세션 ID 복사」가 복사하는 `Claude 세션 <id>` 꼴의 글을 사용자가 붙이면 모델은 그 id로 대화를 찾습니다. 찾는 범위는 목록과 같은 최근 200개 대화입니다. 이름이 정확히 하나와 맞거나, 일부만 넣었을 때 한 대화와만 맞으면 그 대화로 정합니다. 여러 개가 맞으면 후보(이름·id 앞 8자·역할·폴더)를 돌려주며 id로 다시 지정하라고 답합니다. 숨긴 대화는 `list_conversations`에 나오지 않습니다(자기 대화는 예외). 사용자가 지운 대화는 어느 도구로도 찾을 수 없고, 모델이 대화를 지우는 도구는 없습니다.
 - `send_to_conversation`·`leave_note`·`stop_conversation`에 자기 대화를 넣으면 거절됩니다. 예외는 두 가지입니다. 같은 대화에 다른 모델이 함께 있을 때는 `send_to_conversation`에 `agent`를 정해 그 모델에게 보낼 수 있고(`agent`를 비우거나 자기 자신을 정하면 거절), 여러 모델이 함께 쓰는 대화이면 `leave_note`로 자기 대화에 메모를 남길 수 있습니다.
 - 결과는 JSON 글로 돌아옵니다. 실패하면 `error`에 한국어 이유가 들어 있고, 모델이 사용자에게 그대로 알리도록 문장이 짜여 있습니다.
@@ -257,6 +261,73 @@
 
 기다리는 시간: 카드는 최대 10분 기다립니다. Antigravity 턴은 도구 호출이 3분에 끊기므로 카드도 약 140초만 기다립니다.
 
+### terminal
+
+창 [옆 패널](side-pane.md#터미널-탭)의 터미널에서 명령을 실행합니다. 사용자는 그 출력을 실시간으로 보고, 필요하면 직접 입력합니다. 오래 걸리거나 로그인·비밀번호처럼 사람이 쳐야 하는 입력이 있을 수 있는 명령에 쓰라고 도구 설명이 안내합니다.
+
+| 인수 | 뜻 | 기본값 |
+|---|---|---|
+| `op` | `run`·`read`·`wait`·`write`·`kill`·`ask_user`·`list` | `list` |
+| `command` | `run`: 실행할 명령(8,000자 이하). Windows에서는 PowerShell 명령으로 실행 | 없음 |
+| `cwd` | `run`: 실행할 폴더(있는 폴더여야 함) | 그 턴의 작업 폴더 |
+| `id` | `read`·`wait`·`write`·`kill`·`ask_user`: 터미널 id(`run`·`list`가 돌려줌) | 없음 |
+| `text` | `write`: 넣을 글. `\n`은 Enter | 없음 |
+| `message` | `ask_user`: 사용자에게 보일 안내(500자까지) | 「터미널에 입력이 필요합니다」 |
+| `timeout_sec` | 기다리는 시간. `run` 기본 10초(최대 120초), `wait` 기본 60초(최대 600초), `ask_user` 기본 300초(최대 1,500초) | op마다 다름 |
+
+op별 동작:
+- `run`: 옆 패널에 새 터미널을 띄워 명령을 실행합니다. 턴 카드에 「⌨ 터미널에서 실행: <명령>」이 남고, 그 대화를 보고 있는 창에 ⌨ 탭이 생깁니다. `timeout_sec` 동안 기다려 끝나면 출력과 종료 코드를, 아직 돌면 그때까지의 출력과 `status: "running"`, "wait로 기다리고, 사용자가 직접 입력해야 하면 ask_user" 안내를 돌려줍니다.
+- `read`: 모델이 아직 읽지 않은 새 출력을 돌려줍니다.
+- `wait`: 명령이 끝나거나 `timeout_sec`이 지날 때까지 기다린 뒤 새 출력을 돌려줍니다.
+- `write`: 실행 중인 터미널에 글을 넣고 1.5초 뒤의 출력을 돌려줍니다(예: 확인 질문에 `y\n`).
+- `kill`: 그 터미널의 프로그램을 끝냅니다.
+- `ask_user`: 옆 패널을 열고 그 탭을 앞으로 가져와 「⌨ 입력이 필요합니다」와 `message`를 보입니다. 사용자가 입력해 명령이 끝나거나, 「입력 끝」을 누르거나, Enter를 친 뒤 4초간 출력이 조용하면 돌아옵니다(`user`에 어느 쪽이었는지). 시간이 지나면 `waiting: true`로 돌아오고, 안내는 화면에 남으므로 다시 `ask_user`로 기다리거나 `read`로 확인합니다.
+- `list`: 이 대화의 터미널 목록(id, 누가 열었는지, 제목, 상태, 종료 코드, 폴더).
+
+돌려주는 것(`run`·`read`·`wait`·`write`·`kill`·`ask_user`): `id`, `status`(`running`·`exited`), 끝났으면 `exit_code`(와 `error`), `output`(색·커서 이동 같은 제어 문자를 뺀 글, 아직 읽지 않은 부분의 끝 12,000자까지, 잘렸으면 `output_cut`), `title`, `cwd`. 모델은 자기 대화의 터미널만 다룹니다(사용자가 이 대화에서 연 셸 포함, Codex의 실행 출력 제외).
+
+제공 조건: `settings`와 같은 턴(사용자가 직접 보낸 턴)에만, 그리고 이 PC에 터미널을 띄울 방법이 있을 때만 붙습니다(서버가 `AGENT_CHAT_TERMINAL=1`을 넘김). 터미널 기능이 꺼져 있으면 도구가 없습니다.
+
+권한 제한:
+- 읽기만·계획만: `read`·`list`만 됩니다. 나머지는 "읽기 전용 권한이라 실행·입력할 수 없다"는 오류로 돌아옵니다.
+- 안전: `run`·`write`·`kill`마다 「터미널 실행」 승인 카드가 뜹니다. 카드에는 명령과 폴더(`write`면 넣을 글, `kill`이면 끝낼 터미널)가 적힙니다. 「이 작업에서 같은 도구 계속 허용」을 누르면 그 턴의 나머지는 묻지 않습니다. `wait`·`ask_user`·`read`·`list`는 묻지 않습니다.
+- 자동: 바로 실행합니다.
+- 거부하면 "실행하지 않았다고 그대로 보고하라"는 오류로 돌아옵니다.
+
+기다리는 시간: `run`·`wait`·`ask_user`는 위 `timeout_sec`만큼, 승인 카드는 최대 10분 기다립니다. Antigravity 턴은 모든 대기가 약 140초 안에서 끝납니다.
+
+예: 「이 저장소를 푸시해 줘」 → `terminal(op="run", command="git push")` → 출력이 `Password for 'https://…':`에서 멈춰 있으면 `terminal(op="ask_user", id="t3-…", message="GitHub 토큰(비밀번호)을 입력해 주세요")` → 사용자가 옆 패널에서 입력 → 돌아온 출력과 종료 코드로 결과를 보고합니다.
+
+### browser
+
+창 [옆 패널](side-pane.md#브라우저-탭)의 브라우저(이 PC의 Edge, 없으면 Chrome, 전용 프로필이라 로그인이 남음)를 씁니다. 모델은 페이지를 열고 읽고 찍기만 하고, 클릭과 입력은 하지 못합니다. 로그인처럼 사람이 할 일은 `wait_user`로 사용자에게 맡깁니다.
+
+| 인수 | 뜻 | 기본값 |
+|---|---|---|
+| `op` | `open`·`read`·`screenshot`·`wait_user` | 필수 |
+| `url` | `open`: 열 주소. `https://`를 빼면 붙임. `http`·`https`만 | 없음 |
+| `tab` | 탭 id(앞부분만 넣어도 됨). `open`에 주면 그 탭에서 엽니다 | 이 대화가 마지막으로 연 탭, 없으면 최근에 쓴 탭 |
+| `message` | `wait_user`: 사용자에게 보일 안내(300자까지) | 「이 탭에서 할 일을 마치면 「계속」을 눌러 주세요.」 |
+
+op별 동작:
+- `open`: 새 탭(또는 `tab`)에 주소를 열고, 화면에 「모델이 옆 패널에 페이지를 열었습니다: <호스트>」 알림을 띄웁니다. 페이지가 다 열릴 때까지(최대 15초) 기다린 뒤 `tab`, `url`, `title`(불러오지 못했으면 `load_error`)을 돌려줍니다. 탭이 6개로 차 있으면 기존 탭을 정하라는 오류와 탭 목록을 돌려줍니다.
+- `read`: 주소, 제목, 보이는 글(`document.body.innerText`, 20,000자까지, 넘으면 `truncated: true`와 전체 글자 수 `chars`). 탭이 여럿이면 탭 목록도 붙습니다.
+- `screenshot`: 보이는 화면을 PNG로 저장하고 `file`(경로), `width`, `height`를 돌려줍니다. 파일은 임시 폴더의 `acc-studio-browser`에 저장되고 1시간 뒤 지워집니다. 모델은 이 파일을 읽어서 봅니다.
+- `wait_user`: 옆 패널을 열고 그 탭에 「🤖 모델이 기다립니다: <message>」와 「계속」을 보인 뒤, 사용자가 「계속」을 누르면 `continued: true`로 돌아옵니다. 한 번에 최대 600초 기다리고, 그 안에 누르지 않으면 `waiting: true`로 돌아옵니다(안내는 탭에 남음). 사용자가 탭을 닫거나 턴이 끝나면 오류로 돌아옵니다.
+
+열지 않는 주소: `http`·`https`가 아닌 주소, 이 대화창 서버 자신의 주소. 내려받기, 파일 올리기, 소리도 안 됩니다([옆 패널](side-pane.md#열지-않는-주소와-안-되는-일)).
+
+제공 조건: `settings`와 같은 턴(사용자가 직접 보낸 턴)에만, 그리고 이 PC에 Edge나 Chrome이 있을 때만 붙습니다(서버가 `AGENT_CHAT_BROWSER=1`을 넘김).
+
+권한 제한:
+- 읽기만·계획만: `read`·`screenshot`만 됩니다. `open`·`wait_user`는 "안전·자동 권한으로 다시 요청해 달라고 말하라"는 오류로 돌아옵니다.
+- 안전: `open`이 그 턴에 처음 여는 사이트(출처, 예: `https://example.com`)마다 「브라우저 열기」 승인 카드가 뜹니다. 카드에는 사이트와 주소가 적힙니다. 같은 사이트의 다른 주소는 다시 묻지 않고, 「이 작업에서 같은 도구 계속 허용」을 누르면 그 턴의 나머지 사이트도 묻지 않습니다.
+- 자동: 바로 엽니다.
+
+기다리는 시간: `open`과 `wait_user`는 최대 11분(카드나 사용자를 기다림), `read`·`screenshot`은 1분까지 기다립니다. Antigravity 턴은 약 140초 안에서 끝납니다.
+
+예: 「대시보드에 로그인해서 오늘 주문 수를 읽어 줘」 → `browser(op="open", url="https://dashboard.example.com")` → 로그인 화면이면 `browser(op="wait_user", message="로그인한 뒤 「계속」을 눌러 주세요")` → 사용자가 옆 패널에서 로그인하고 「계속」 → `browser(op="read")`로 글을 읽어 답합니다.
+
 ### turn_context
 
 지난 턴의 기록을 필요한 만큼만 엽니다. 창은 턴마다 요청, 실제로 보낸 프롬프트, 도구 호출 하나하나의 입력과 결과, 답을 "버전"으로 저장해 둡니다. 이 도구는 그 기록의 목차를 보고 골라 여는 용도입니다. 버전 하나는 턴 하나이고 `v<8자리>`로 부르며, 그 안의 항목은 `v<8자리>#<번호>`입니다(`#0`은 요청). 저장 방식은 [작업 기록](version-control.md)에 있습니다.
@@ -355,11 +426,11 @@ op별 동작:
 
 | 모델 | 처리 |
 |---|---|
-| Claude | 자동 권한은 `--allowedTools mcp__agentchat`으로 묻지 않습니다. 안전·읽기만 권한에서 CLI가 물으면, `list_conversations`·`conversation_status`·`read_conversation`·`settings`는 서버가 카드 없이 허용합니다. 나머지(`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `turn_context`, `work_branch`, `context_index`)는 일반 승인 카드(「허용」「이 작업에서 같은 도구 계속 허용」「거부」)로 갑니다. 계획만 권한에서 어떻게 되는지는 확인하지 못했습니다. |
+| Claude | 자동 권한은 `--allowedTools mcp__agentchat`으로 묻지 않습니다. 안전·읽기만 권한에서 CLI가 물으면, `list_conversations`·`conversation_status`·`read_conversation`·`settings`는 서버가 카드 없이 허용합니다. 나머지(`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`)는 일반 승인 카드(「허용」「이 작업에서 같은 도구 계속 허용」「거부」)로 갑니다. 계획만 권한에서 어떻게 되는지는 확인하지 못했습니다. |
 | Codex | 이 MCP 서버를 `default_tools_approval_mode="approve"`로 붙이므로 Codex는 이 도구들에 대해 묻지 않습니다. 서버 규칙만 적용됩니다. |
-| Antigravity | `list_conversations`·`conversation_status`·`read_conversation`·`delegate_status`는 항상 허용합니다. `send_to_conversation`·`leave_note`·`stop_conversation`·`delegate`는 안전에서만 카드가 뜹니다. 그 밖의 도구(`reply`, `settings`, `turn_context`, `work_branch`, `context_index`)는 이 목록에 없어 일반 요청처럼 처리됩니다. 즉 자동은 허용, 안전은 카드입니다. |
+| Antigravity | `list_conversations`·`conversation_status`·`read_conversation`·`delegate_status`는 항상 허용합니다. `send_to_conversation`·`leave_note`·`stop_conversation`·`delegate`는 안전에서만 카드가 뜹니다. 그 밖의 도구(`reply`, `settings`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`)는 이 목록에 없어 일반 요청처럼 처리됩니다. 즉 자동은 허용, 안전은 카드입니다. |
 
-주의: Antigravity 안전 턴에서 `settings set`을 부르면 도구 호출 카드가 먼저 뜨고, 허용하면 「설정 변경」 카드가 한 번 더 뜰 수 있습니다(코드상 그렇게 됩니다. 실제 턴으로는 확인하지 못했습니다). 권한 전반은 [권한과 승인 카드](permissions.md)를 보세요.
+주의: Antigravity 안전 턴에서 `settings set`을 부르면 도구 호출 카드가 먼저 뜨고, 허용하면 「설정 변경」 카드가 한 번 더 뜰 수 있습니다(코드상 그렇게 됩니다. 실제 턴으로는 확인하지 못했습니다). `terminal`과 `browser`도 Claude·Antigravity의 안전 턴에서는 도구 호출 카드가 먼저 뜰 수 있고, `run`·`write`·`kill`과 처음 여는 사이트의 `open`에서는 그 뒤에 「터미널 실행」·「브라우저 열기」 카드가 한 번 더 뜹니다(코드상 그렇게 됩니다. 실제 턴으로는 확인하지 못했습니다). 권한 전반은 [권한과 승인 카드](permissions.md)를 보세요.
 
 ## 기다리는 시간 정리
 
@@ -370,6 +441,8 @@ op별 동작:
 | `send_to_conversation` 답 대기(새 턴이 됐을 때) | 최대 300초 |
 | 질문에 답이 없을 때 만료 | 20분(그 뒤 묻는 쪽에 알림) |
 | `delegate`, `work_branch run` | 기본 600초, 30~1,500초 |
+| `terminal` | `run` 기본 10초(최대 120초, 그 뒤 `running`으로 돌아옴), `wait` 기본 60초(최대 600초), `ask_user` 기본 300초(최대 1,500초) |
+| `browser` | `open`은 페이지가 열릴 때까지 최대 15초(카드를 기다리면 더), `wait_user`는 한 번에 최대 600초 |
 | 승인 카드(설정 변경·분기 합치기 포함) | 10분, 지나면 거부 |
 | Codex가 이 도구 호출 하나를 기다리는 한도 | 1,560초(`tool_timeout_sec`) |
 | Claude·Codex 프로세스의 MCP 도구 시간 한도 | 30분(`MCP_TOOL_TIMEOUT=1800000`, 서버 환경변수로 바꿀 수 있음) |
@@ -436,6 +509,8 @@ op별 동작:
 - `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP 세션, `composePrompt`, `TOOLS_HEAD`, `settingsToolOn`, `tcToolOn`, `maybeStartFresh`, `prepareCross`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
 - `src/server/agent-messages.js` — 실행 중인 턴으로의 메시지 순서와 형식
 - `src/server/agent-settings.js` — `settings` 키와 규칙
+- `src/server/terminals.js` — `terminal` 도구(`tool`), 출력 정리(`plainText`), 「터미널 실행」 카드
+- `src/server/browser-pane.js` — `browser` 도구(`tool`), 주소 검사(`checkUrl`), 「브라우저 열기」 카드
 - `src/studio/core/studio-branch.js` — 분기 만들기·합치기
 - `src/studio/core/studio-agent.js` — `work_version` 권한
 - `src/studio/ops/turn-context.js` — `turn_context` 조회

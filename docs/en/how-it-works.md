@@ -227,6 +227,11 @@ The server reads the lines the CLI emits one at a time and interprets them (`han
 | `job.done` | Turn ended: success, how it ended (`end`, section 5 below), final answer, usage, changed files, work record number |
 | `usage.turn` | One usage entry |
 | `ctx.usage` | A running turn's context size changed (at most once every 1.5 seconds per turn), or a Claude model's window was read. The page calls `/api/context-usage` again |
+| `term.open` / `term.update` / `term.close` | A side pane terminal appeared (a user's shell, a model's `terminal` command, the output of a Codex command), its state, size or input request changed, it left the list |
+| `term.out` | A piece of terminal output (`seq` is the number of characters written so far). Batched, at most once every 30 ms per terminal |
+| `term.ask` | A model asked for input with `ask_user`. The page opens the side pane with that tab in front |
+| `browser.tabs` / `browser.state` | The side pane browser's tab list changed; one tab's address, title, loading state, page question or notice changed |
+| `browser.attention` | A model opened a page (`open`) or is waiting for the user (`wait`) |
 
 When a newly opened browser connects to SSE, the server first resends the running turns, the waiting turns and the open approval cards. That is why a running turn and its cards show up even if you open the window on your phone later. An empty line (`: ping`) is sent every 15 seconds to keep the connection alive.
 
@@ -323,7 +328,7 @@ There is one thing to watch out for. Without the `AGENTS_HANDOFF_DIR` environmen
 
 The details are in [mcp.md](mcp.md), [agent-tools.md](agent-tools.md) and [permissions.md](permissions.md). Only the paths are described here.
 
-- For every turn the server attaches fresh MCP servers to the CLI. One is the window tools `agentchat` (`hooks/agentchat-mcp.js`), attached to all three CLIs. The other is the Claude-only approval bridge `approvals` (`hooks/approval-mcp.js`). Each receives the turn number (`AGENT_CHAT_JOB`) in its environment, so the server knows which turn is calling. Depending on the turn, `WORK_BRANCH_KEY`, `WORK_CONTEXT_INDEX`, `AGENT_CHAT_TURN_CONTEXT` and `AGENT_CHAT_SETTINGS` are added to turn on the matching tools.
+- For every turn the server attaches fresh MCP servers to the CLI. One is the window tools `agentchat` (`hooks/agentchat-mcp.js`), attached to all three CLIs. The other is the Claude-only approval bridge `approvals` (`hooks/approval-mcp.js`). Each receives the turn number (`AGENT_CHAT_JOB`) in its environment, so the server knows which turn is calling. Depending on the turn, `WORK_BRANCH_KEY`, `WORK_CONTEXT_INDEX`, `AGENT_CHAT_TURN_CONTEXT`, `AGENT_CHAT_SETTINGS`, `AGENT_CHAT_TERMINAL` and `AGENT_CHAT_BROWSER` are added to turn on the matching tools.
 - When a model calls a window tool, the MCP server asks the server with `POST /api/agent/<tool>` and returns the server's reply to the model.
 - How an approval card comes up differs by CLI.
   - Claude: when the CLI meets a tool that needs permission, it calls `mcp__approvals__ask`, and the approval bridge passes it on to `/api/approval/ask`. Things the server allows right away by policy, such as file edits in Safe mode, go through without a card.
@@ -379,6 +384,9 @@ The default locations in the table below are for starting with `npm start` (`bin
 | Secret vault | `<state folder>/secrets.enc.json`, master key in `<parent of the state folder>/agentchat-secrets/master.key` | Server |
 | Backup settings | `<state folder>/backup-settings.json` | Server |
 | Context window per model (what context usage divides by) | `<state folder>/context-windows.json` | Server |
+| The side pane browser's own profile (sign-ins, cookies) | `<state folder>/browser-profile` | The Edge or Chrome the server starts |
+| Screenshots taken by the models' `browser` tool | `acc-studio-browser\` in the temp folder (deleted after an hour) | Server |
+| Side pane terminal output | Server memory only (the last 256K characters per terminal, up to 30 finished ones). Gone after a server restart | Server |
 | Other state | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | Server |
 | Work record DB | `<work state folder>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, by default the state folder). The turn context and the project registry use the same DB. When the DB is off, `turn-context.sqlite` and `projects.sqlite` are made separately in the state folder | Server |
 | Workspace folders | `<work state folder>/projects` (`WORK_VERSION_AREA`) | Server |
@@ -387,7 +395,7 @@ The default locations in the table below are for starting with `npm start` (`bin
 | Daily digests | `<record folder>/digests/<date>.md` | Server |
 | Working folder for helper runs | `<record folder>/helper/` | Server |
 | Access password (token mode) | `<program folder>/access/password.txt` (`LIVE_VIEW_TOKEN_DIR`) | Server, user |
-| Browser storage | localStorage: `agentchat.model.<model>`, `agentchat.effort.<model>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`, `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap`. sessionStorage: `agentchat.keep`, draft attachments | Page |
+| Browser storage | localStorage: `agentchat.model.<model>`, `agentchat.effort.<model>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`, `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap`, `agentchat.sidePane.tabs` (the file tabs left open per conversation). sessionStorage: `agentchat.keep`, draft attachments | Page |
 
 Each CLI's own files (the server only reads them):
 
@@ -423,7 +431,9 @@ API groups (not a complete list).
 | Approvals | `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list` | Open a card, answer, list |
 | Conversation management | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open`, `/api/delete`, `/api/deleted` | New conversation (forget the folder's last session), name, pin and hide, role, join and split conversations, assign a project, export, open a session in a terminal or app (this PC only), delete a conversation, whether a session's conversation was deleted (used by the work record screen) |
 | Settings | `/api/setting`, `/api/instructions`, `/api/projects`, `/api/project-folder` | Settings, fixed instructions, project registry |
-| Models only | `/api/agent/*` | Window tools called by the MCP servers |
+| Side pane terminal | `GET /api/terms[?conv=]`, `GET /api/term?id=`, `POST /api/term/open`, `input`, `resize`, `kill`, `done`, `close` | The terminal list and feature state, the kept output, opening, typing, resizing, ending, **Input done**, closing. POST only from a window on this PC (or a device ⚙ allows) |
+| Side pane browser | `GET /api/browser/tabs`, `GET /api/browser/stream?tab=`, `frame?tab=`, `POST /api/browser/open`, `nav`, `input`, `resize`, `close`, `dialog`, `continue`, `copy` | Tab list, the picture (JPEG stream or one frame), opening an address, back, forward and reload, clicks and keys, size, closing, answering the page's questions, **Continue**, copying the selected text. POST only from a window on this PC (or a device ⚙ allows) |
+| Models only | `/api/agent/*` | Window tools called by the MCP servers (the side pane's `terminal` and `browser` included) |
 | Work record | `/api/work-versions/*` | Work record, project registration, backup, auto-push status, vault status |
 | Cluster | `/api/cluster/status`, `/api/cluster/dispatch`, `/api/cluster/fanout`, `/api/cluster/dispatch-agent`, and for workers `register`, `heartbeat`, `poll`, `stream`, `approval`, `complete`, `unregister` | [cluster.md](cluster.md) |
 | Access | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
@@ -438,6 +448,8 @@ The shape of a few lookup APIs:
   - `view=ended&sessions=a,b,…&since=<ISO time>`: only the stopped and failed turns of several sessions (up to 300) in one answer. The all-conversations view uses it to fetch the ended cards of every conversation it shows with one request.
 - `GET /api/context-usage?root=<conversation>`: `{root, resetTokens, models: [{agent, session, model, used, window, percent, estimated, windowSource, at, running}]}`. One entry per company; `resetTokens` is the new-session threshold (0 means off), and `used` is `null` when there is no value yet. How it is computed is in [settings.md](settings.md#2-2-context-usage).
 - `GET /api/file?conv=<conversation>&path=<file>[&cwd=…][&reveal=1]` and `GET /api/file/raw`: how the side pane reads one file. The answer is JSON whose `kind` is `text`, `image` or `binary`; a refusal has a `code` of `bad`, `missing`, `folder`, `outside`, `blocked`, `secret` or `cross-site`. The scope and the refusal rules are in [security.md](security.md#side-pane-file-view).
+- `terminal` in `GET /api/meta`: `{on, provider, canInput, remoteInput, max}`. `on` says whether the terminal feature is on, `provider` is `node-pty` or `codex`, `canInput` whether this window may type (a window on this PC, or allowed in ⚙), and `max` how many can run at once (8). `GET /api/terms` gives the same values plus `terms` (for each terminal `id`, `kind` (`shell`, `run`, `exec`), `by`, `conv`, `cwd`, `title`, `command`, `status`, `exitCode`, `ask` and so on).
+- `browser` in `GET /api/meta`: `{available, name, control, remote}`. `available` says whether Edge or Chrome is there, `name` is `Edge` or `Chrome`, `control` whether this window may drive it, and `remote` whether ⚙ **Allow driving the browser from other devices** is on.
 
 What to keep in mind when calling it directly on this PC:
 

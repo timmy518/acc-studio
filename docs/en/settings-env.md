@@ -286,6 +286,26 @@ For auto-push and the GitHub list, see [projects.md](projects.md).
 
 The code reads these, but you never need to set them: `HOME`, `USERPROFILE`, `LOCALAPPDATA`, `APPDATA`, `ProgramFiles`, `PATH` (finding executables), `USERNAME` (on Windows, restricting the vault file so only that user can read it).
 
+### 5-11. The side pane's terminal and browser
+
+Values for the terminal and browser tabs of the [side pane](side-pane.md). The server reads them all, and they take effect after a server restart.
+
+| Name | Default | Meaning | Read by | When it overlaps |
+|---|---|---|---|---|
+| `AGENT_CHAT_TERMINAL_PROVIDER` | None (automatic) | How terminals are started: `node-pty`, `codex`, `off`, or the path of a module that exports a provider (a fake PTY for tests, such as `tests/terminal/fake-pty.js`). Unset: node-pty when it is installed, else the Codex CLI (`CODEX_BIN`), else off | Server | None |
+| `AGENT_CHAT_TERM_MAX` | 8 | How many terminals (your shells and models' commands together) may run at once | Server | None |
+| `AGENT_CHAT_TERM_BUFFER` | 262144 | Recent output kept per terminal (characters) | Server | None |
+| `AGENTCHAT_BROWSER` | None (on) | `off`, `0`, `false` or `no` turns off browser tabs and the models' `browser` tool | Server | When this turns it off, `AGENTCHAT_BROWSER_BIN` is ignored |
+| `AGENTCHAT_BROWSER_BIN` | None (found automatically) | The browser program to use (Edge, Chrome, Chromium). If set to a file that does not exist, the feature is off. Unset: Edge's usual install places are tried, then Chrome's | Server | None |
+| `AGENTCHAT_BROWSER_MAX_TABS` | 6 | How many browser tabs may be open | Server | None |
+| `AGENTCHAT_BROWSER_FPS` | 25 | At most how many pictures a second are sent (2 to 60) | Server | None |
+| `AGENTCHAT_BROWSER_QUALITY` | 60 | JPEG quality of the pictures (20 to 95) | Server | None |
+| `AGENTCHAT_BROWSER_IDLE_MS` | 180000 (3 minutes) | How long with no tab before the browser is closed | Server | None |
+| `AGENTCHAT_BROWSER_SLEEP_MS` | 1800000 (30 minutes) | How long tabs may go unwatched and unused before the browser is closed and the tabs sleep | Server | None |
+
+- Allowing terminal input and browser control from other devices is not an environment variable but a ⚙ **Side pane** setting (`sidePane.remoteTerminal`, `sidePane.remoteBrowser`) ([settings.md](settings.md#1-6-side-pane)).
+- What is in use now shows in `terminal.provider` and `browser.name` of `GET /api/meta`.
+
 ## 6. Environment variables: internal values the server passes to turns
 
 The server sets these when it starts a model CLI and the MCP servers and hooks inside it. They are not for you to set. When you use a CLI directly outside the server, they are empty.
@@ -304,6 +324,8 @@ The server sets these when it starts a model CLI and the MCP servers and hooks i
 | `AGENT_CHAT_COMMIT_CREDIT` | `0` if model credit is turned off, otherwise empty | git commit-msg hook | To leave out the model line |
 | `AGENTS_HANDOFF_SKIP` | `1` | Hooks | Stops recording for helper calls such as titles, summaries and limit checks, and for worker runs |
 | `AGENT_CHAT_SETTINGS` | `1` | MCP | Shows the `settings` tool to the model (only in turns the user sent) |
+| `AGENT_CHAT_TERMINAL` | `1` | MCP | Shows the `terminal` tool to the model (in the same turns as `settings`, only when this PC can start a terminal) |
+| `AGENT_CHAT_BROWSER` | `1` | MCP | Shows the `browser` tool to the model (in the same turns as `settings`, only when this PC has Edge or Chrome) |
 | `AGENT_CHAT_TURN_CONTEXT` | `1` | MCP | Shows the `turn_context` tool |
 | `WORK_CONTEXT_INDEX` | `1` | MCP | Shows the `context_index` tool in folders with the work record on |
 | `WORK_BRANCH_KEY` | Random key | MCP | Opens the `work_branch` tool and is attached to server requests |
@@ -387,6 +409,7 @@ Folder names are for `npm start`. For the locations in other ways of running, se
 | `records-migration-report.md` | Result of the past work record correction | Included |
 | `turn-context.sqlite`, `projects.sqlite` | Turn context and project stores created only when the work record feature is off | Excluded (automatic backup is off then too) |
 | `isolated-imports/` | Empty session folders used instead when `WORK_ISOLATE_IMPORTS=1` | Excluded |
+| `browser-profile/` | The side pane browser's own profile (sign-ins, cookies), used by the Edge or Chrome the server starts | Excluded |
 
 The "Backup" column says whether automatic backup includes the file as a conversation record. The rule in the code: it takes the `.json`, `.jsonl`, `.md` and `.txt` files directly under the state folder plus `steps/`, and leaves out files named `webchat-logins.json`, `login-auth.json`, `secrets.enc.json`, `master.key`, `webchat-token.txt`, `password.txt` and `비밀번호.txt` (its name up to 1.3.0). From the record folder it takes `handoff.jsonl`, `uploads/`, `digests/` and `imported/` (not `turn-files.jsonl`, `skipped.log` or `helper/`). The work record DB is included separately. For details, see [backup.md](backup.md).
 

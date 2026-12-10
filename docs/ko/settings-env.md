@@ -287,6 +287,26 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 
 코드가 읽지만 사용자가 따로 정할 일은 없는 값입니다: `HOME`, `USERPROFILE`, `LOCALAPPDATA`, `APPDATA`, `ProgramFiles`, `PATH`(실행 파일 찾기), `USERNAME`(Windows에서 금고 파일 권한을 그 사용자만 읽게 제한).
 
+### 5-11. 옆 패널의 터미널과 브라우저
+
+[옆 패널](side-pane.md)의 터미널 탭과 브라우저 탭에 쓰는 값입니다. 모두 서버가 읽고, 서버를 다시 시작해야 반영됩니다.
+
+| 이름 | 기본값 | 뜻 | 읽는 곳 | 겹칠 때 |
+|---|---|---|---|---|
+| `AGENT_CHAT_TERMINAL_PROVIDER` | 없음(자동) | 터미널을 띄우는 방법을 정합니다. `node-pty`, `codex`, `off`(끔), 또는 공급자를 내보내는 모듈 파일 경로(시험용 가짜 PTY, 예: `tests/terminal/fake-pty.js`). 없으면 node-pty가 설치되어 있으면 그것, 아니면 Codex CLI(`CODEX_BIN`), 둘 다 없으면 꺼짐 | 서버 | 없음 |
+| `AGENT_CHAT_TERM_MAX` | 8 | 사용자 셸과 모델 명령을 합쳐 동시에 돌 수 있는 터미널 수 | 서버 | 없음 |
+| `AGENT_CHAT_TERM_BUFFER` | 262144 | 터미널마다 기억하는 최근 출력(글자 수) | 서버 | 없음 |
+| `AGENTCHAT_BROWSER` | 없음(켬) | `off`·`0`·`false`·`no`이면 브라우저 탭과 모델의 `browser` 도구를 끕니다 | 서버 | 이 값이 끄면 `AGENTCHAT_BROWSER_BIN`도 무시 |
+| `AGENTCHAT_BROWSER_BIN` | 없음(자동으로 찾음) | 쓸 브라우저 실행 파일 경로(Edge·Chrome·Chromium). 정했는데 파일이 없으면 기능이 꺼집니다. 없으면 Edge, 그다음 Chrome의 흔한 설치 위치를 찾습니다 | 서버 | 없음 |
+| `AGENTCHAT_BROWSER_MAX_TABS` | 6 | 브라우저 탭을 몇 개까지 열지 | 서버 | 없음 |
+| `AGENTCHAT_BROWSER_FPS` | 25 | 화면 그림을 초당 최대 몇 장 보낼지(2~60) | 서버 | 없음 |
+| `AGENTCHAT_BROWSER_QUALITY` | 60 | 화면 그림의 JPEG 품질(20~95) | 서버 | 없음 |
+| `AGENTCHAT_BROWSER_IDLE_MS` | 180000 (3분) | 탭이 하나도 없을 때 브라우저를 끄기까지 | 서버 | 없음 |
+| `AGENTCHAT_BROWSER_SLEEP_MS` | 1800000 (30분) | 탭이 있어도 아무도 보거나 쓰지 않을 때 브라우저를 끄고 탭을 재우기까지 | 서버 | 없음 |
+
+- 다른 기기에서 터미널 입력·브라우저 조작을 허용하는 것은 환경변수가 아니라 ⚙ 「옆 패널」의 설정(`sidePane.remoteTerminal`, `sidePane.remoteBrowser`)입니다([settings.md](settings.md#1-6-옆-패널)).
+- 지금 무엇을 쓰고 있는지는 `GET /api/meta`의 `terminal.provider`와 `browser.name`으로 봅니다.
+
 ## 6. 환경변수: 서버가 턴에 넣어 주는 내부용
 
 서버가 모델 CLI와 그 안의 MCP 서버·훅을 띄울 때 넣는 값입니다. 사용자가 정할 값이 아닙니다. 서버 밖에서 CLI를 직접 쓸 때는 비어 있습니다.
@@ -305,6 +325,8 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | `AGENT_CHAT_COMMIT_CREDIT` | 모델 표기를 껐으면 `0`, 아니면 빈 값 | git commit-msg 훅 | 모델 줄을 붙이지 않기 위해 |
 | `AGENTS_HANDOFF_SKIP` | `1` | 훅 | 제목·요약·한도 확인 같은 보조 호출과 워커 실행에서는 기록하지 않게 합니다 |
 | `AGENT_CHAT_SETTINGS` | `1` | MCP | 모델에게 `settings` 도구를 보여 줍니다(사용자가 보낸 턴만) |
+| `AGENT_CHAT_TERMINAL` | `1` | MCP | 모델에게 `terminal` 도구를 보여 줍니다(`settings`와 같은 턴, 이 PC에 터미널을 띄울 방법이 있을 때만) |
+| `AGENT_CHAT_BROWSER` | `1` | MCP | 모델에게 `browser` 도구를 보여 줍니다(`settings`와 같은 턴, 이 PC에 Edge나 Chrome이 있을 때만) |
 | `AGENT_CHAT_TURN_CONTEXT` | `1` | MCP | `turn_context` 도구를 보여 줍니다 |
 | `WORK_CONTEXT_INDEX` | `1` | MCP | 작업 기록이 켜진 폴더에서 `context_index` 도구를 보여 줍니다 |
 | `WORK_BRANCH_KEY` | 무작위 키 | MCP | `work_branch` 도구를 열고 서버 요청에 붙입니다 |
@@ -388,6 +410,7 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | `records-migration-report.md` | 지난 작업 기록 정정 결과 | 포함 |
 | `turn-context.sqlite`, `projects.sqlite` | 작업 기록 기능이 꺼져 있을 때만 생기는 턴 문맥·프로젝트 저장소 | 제외(그때는 자동 백업도 꺼짐) |
 | `isolated-imports/` | `WORK_ISOLATE_IMPORTS=1`일 때 대신 쓰는 빈 세션 폴더 | 제외 |
+| `browser-profile/` | 옆 패널 브라우저의 전용 프로필(로그인·쿠키). 서버가 띄우는 Edge·Chrome이 씁니다 | 제외 |
 
 "백업" 칸은 자동 백업이 대화 기록으로 담는지입니다. 코드 규칙: 상태 폴더 바로 아래의 `.json`·`.jsonl`·`.md`·`.txt` 파일과 `steps/`를 담고, 이름이 `webchat-logins.json`, `login-auth.json`, `secrets.enc.json`, `master.key`, `webchat-token.txt`, `password.txt`, `비밀번호.txt`(1.3.0까지의 이름)인 파일은 뺍니다. 기록 폴더에서는 `handoff.jsonl`, `uploads/`, `digests/`, `imported/`를 담습니다(`turn-files.jsonl`, `skipped.log`, `helper/`는 담지 않습니다). 작업 기록 DB는 따로 담깁니다. 자세한 내용은 [backup.md](backup.md)를 보세요.
 

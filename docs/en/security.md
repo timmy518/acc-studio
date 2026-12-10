@@ -19,6 +19,7 @@ A window opened on this PC opens without signing in; other devices must sign in 
 - [--lan and --proxy](#--lan-and---proxy)
 - [Request forgery protection](#request-forgery-protection)
 - [Side pane file view](#side-pane-file-view)
+- [Side pane terminal and browser](#side-pane-terminal-and-browser)
 - [Secret vault](#secret-vault)
 - [Model turns running on the same PC](#model-turns-running-on-the-same-pc)
 - [Files you must not commit](#files-you-must-not-commit)
@@ -208,7 +209,7 @@ Cautions:
 
 ## Side pane file view
 
-The side pane on the right of the chat window opens file links in an answer and the files under **📝 Changed files** as tabs. The server hands out file contents one file at a time with `GET /api/file?conv=<conversation>&path=<file>[&cwd=<base folder>][&reveal=1]`, and pictures with `GET /api/file/raw`. Only requests that passed the sign-in check (the sections above) get this far. The server never lists a folder.
+The side pane on the right of the chat window opens file links in an answer and the files under **📝 Changed files** as tabs (the screen and how to use it are in [Side pane](side-pane.md)). The server hands out file contents one file at a time with `GET /api/file?conv=<conversation>&path=<file>[&cwd=<base folder>][&reveal=1]`, and pictures with `GET /api/file/raw`. Only requests that passed the sign-in check (the sections above) get this far. The server never lists a folder.
 
 **Files that can be opened.** Judged on the real path: shortcuts and links, `..`, letter case and 8.3 short names are all resolved before comparing.
 
@@ -235,6 +236,30 @@ The side pane on the right of the chat window opens file links in an answer and 
 - Pictures (png, jpg, gif, webp, svg) are sent up to 10 MB through `/api/file/raw`, with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an svg opened by itself in a tab runs none of its scripts.
 - The answer of `/api/file` is always JSON. The browser has no way to run a file's content as a page.
 - Only GET is accepted. When the browser says the request comes from elsewhere (`Sec-Fetch-Site` is `cross-site` or `same-site`), it is refused with **Requests from another site are not accepted.** This keeps another web page from borrowing this browser's sign-in cookie to read files.
+
+## Side pane terminal and browser
+
+The side pane's terminal tabs run a shell on this PC, and its browser tabs run this PC's Edge without a window ([Side pane](side-pane.md#terminal-tabs)). Both act on this PC directly, so viewing and control are handled apart.
+
+**Terminal.**
+
+- Typing into a terminal is running commands on this PC. Commands run with the rights of the user who started the server and no sandbox (`dangerFullAccess` when running through the Codex CLI too).
+- Watching output (`GET /api/terms`, `GET /api/term`, the `term.*` events) is open to every signed-in device.
+- Opening a terminal, typing, resizing, ending and **Input done** (`POST /api/term/*`) are accepted only with the `X-Agent-Chat: 1` header and from this PC. Another device is refused with **Terminals can be used only from a window opened on this PC (other devices can be allowed in ⚙ Settings → Side pane).** (403).
+- With ⚙ **Side pane → Allow terminal input from other devices** (`sidePane.remoteTerminal`, off by default) on, every signed-in device can control terminals. The switch can be turned on only in a window on this PC (an `/api/setting` request from another device gets 403), and changing it with a model's `settings` tool goes through an approval card even under Auto. While it is on, anyone who knows the password can run commands on this PC, so keep it on only while you need it from outside.
+- The shell's environment drops the server-only variables (`AGENT_CHAT_*`, `AGENTCHAT_*`, `LIVE_VIEW_*`, `CLAUDE*`, `ANTHROPIC*` and so on) and the API billing variables. Only `CLAUDE_CONFIG_DIR` is kept.
+- Requests from another site (`Sec-Fetch-Site` `cross-site` or `same-site`) are refused, GET included.
+
+**Browser.**
+
+- The browser uses its own profile (`<state folder>/browser-profile`). Sign-ins and cookies made there stay, so whoever can control this browser uses those sign-ins as they are. The profile is inside the state folder, so the side pane's file view cannot open it, and it is kept out of the work record and the backups.
+- It is driven through a pipe with no debugging port open. No other program on this PC can attach to it.
+- **Address limits.** Only `http` and `https` open. Other schemes such as `file:` are refused because they could step around the side pane file view's limits. This server's own address (its server and tunnel ports on any of this PC's names) is refused too: the browser runs on this PC, so the server would let it in without a password. The check covers the address bar, redirects, frames, popups and requests from page scripts.
+- Downloads are refused, file choosers are not opened, and sound is muted.
+- The picture stream (`GET /api/browser/stream`, `/api/browser/frame`) and the tab list go only to signed-in devices. Requests from another site are refused, GET included.
+- Control (`POST /api/browser/*`: going to an address, clicks and keys, opening and closing tabs, answering the page's questions, **Continue**) is accepted only with the `X-Agent-Chat: 1` header and from this PC. With ⚙ **Side pane → Allow driving the browser from other devices** (`sidePane.remoteBrowser`, off by default) on, every signed-in device controls it. This switch too is turned on only in a window on this PC, and a model changing it is asked for approval even under Auto.
+
+**Models.** The models' `terminal` and `browser` tools are attached only to turns you sent yourself, and depending on the permission they are blocked or go through an approval card ([permissions.md](permissions.md)). Still, as in "Model turns running on the same PC" below, an Auto turn can run commands on this PC without these tools.
 
 ## Secret vault
 
@@ -330,6 +355,8 @@ This check looks only for set patterns. It cannot find things like people's name
 - `src/server/live-view.js` — the access password file (`loadToken`, `currentToken`, `rotateToken`), the hash method (`HASH_AUTH`, `syncAuthHash`), `TRUST_PROXY`, `TUNNEL_PORT` and listening on the tunnel port, cookies and sign-in sessions (`LOGIN_TTL`, `loginOk`, `authed`), the failure limits (`loginLimit`, `LOGIN_GLOBAL_LIMIT`), the sign-in screen (`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, access information in `/api/meta`, `sameOrigin`, response headers
 - `src/server/token-files.js` — the password folder and file names and the move from the names up to 1.3.0 (`settle`), the explanation file `README.txt`
 - `src/server/file-view.js` — the side pane's file reader (`/api/file`, `/api/file/raw`): scope, blocked paths, secret names
+- `src/server/terminals.js` — terminal control limited to this PC (`canInput`), the shell's environment (`shellEnv`)
+- `src/server/browser-pane.js` — browser control limits (`canControl`), the address check (`checkUrl`, `loopHost`), blocked downloads, file choosers and sound, its own profile
 - `src/server/request-trust.js` — what counts as this PC (`isLocal`), trusted proxies, the client address (`clientIp`), `isHttps`
 - `src/server/login-limit.js` — per-address and overall failure limits, IPv6 per /64
 - `src/auth/login-auth.js` — scrypt hashing, recovery codes

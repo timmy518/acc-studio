@@ -143,7 +143,21 @@ Sets the order in which you and the model that did the work are written in a com
 - Even with **Model**, a commit that several models changed together or whose origin is unknown has you as the author. If you turn off **Credit the model as co-author**, the author is always you.
 - To make commits the model creates itself follow the same order, install the commit-msg hook in the repository (`node scripts/install-git-hooks.js`, section 7.6 of [projects.md](projects.md)). The hook blocks a commit made in a different order from the one you chose and shows the command to redo it.
 
-### 1-6. This device
+### 1-6. Side pane
+
+Whether other devices (a phone, for example) may control the [side pane](side-pane.md)'s terminal and browser tabs too. Each row shows only when this PC has the feature (terminal: node-pty or the Codex CLI; browser: Edge or Chrome).
+
+| Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
+|---|---|---|---|---|---|---|
+| Allow terminal input from other devices | On: any signed-in device can open side pane terminals, type, resize and end them. Off: other devices only watch | Off | On, off | Right away | Server | `sidePane.remoteTerminal` (approval) |
+| Allow driving the browser from other devices | On: every signed-in device can go to addresses, click, type, and open and close tabs in the side pane browser. Off: other devices only see the screen | Off | On, off | Right away | Server | `sidePane.remoteBrowser` (approval) |
+
+- Both can be changed only in a window opened on this PC. On another device the checkbox is dimmed, and the server refuses a change sent from another device as well.
+- Turning one on asks once. Terminal: **Let other devices (a phone, for example) type into this PC's terminals too? Any signed-in device could then run commands on this PC.** Browser: **Let other devices click and type in the side pane browser too? That browser uses this PC's sign-ins as they are.** It turns on only after **Allow**.
+- Typing into a terminal is running commands on this PC, and the side pane browser uses the sign-ins kept in its own profile. That is why both are off by default ([security.md](security.md)).
+- On the server they are saved as `settings.sidePane.remoteTerminal` and `settings.sidePane.remoteBrowser` in `webchat-sessions.json` (absent when off).
+
+### 1-7. This device
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
 |---|---|---|---|---|---|---|
@@ -161,7 +175,7 @@ The choices around the input box at the bottom of the screen apply only to that 
   <img src="../images/en/dark/chat-composer.png" alt="Composer: model tabs, permission, Options ▾, model, effort, ⚡ Ultracode, context usage, 📁 working folder, Continue, 📌 Instructions" width="100%">
 </p>
 
-*On a wide screen every box is spread out. How it looks on a phone-width screen when expanded with **Permission · folder ▾** is in the [screen guide](screens.md#phone-width-and-the-dark-theme).*
+*On a wide screen every box is spread out. How it looks on a phone-width screen when expanded with **Permission · folder ▾** is in the [screen guide](screens.md#phone-width).*
 
 | Name (on screen) | What it does | Default | Values | Remembered | Agent |
 |---|---|---|---|---|---|
@@ -499,6 +513,7 @@ The values below live only in the browser's localStorage (sessionStorage for att
 | `agentchat.lastConv` | The conversation last chosen | When choosing a conversation | None |
 | `agentchat.diff-layout` | Code diff view | Code diff screen | Unified view |
 | `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap` | The side pane's width, wide view, and line wrapping in file tabs | Dragging the side pane's edge (double-click for the default width), **⤢**, **Wrap** | Default width, off, off |
+| `agentchat.sidePane.tabs` | The file tabs left open in the side pane per conversation (path, line, view), the picked tab, and whether the pane was open (the last 30 conversations). After a reload, picking the conversation opens these tabs again | Automatic when tabs are opened, closed or picked | None |
 
 Some screen choices are not saved at all. **Search records** in the top bar, the **Filter** menu (the **Claude answers**, **Codex answers**, **Antigravity answers** and **User input** checkboxes, the folder and computer selectors), **Find a conversation** and the **Hidden conversations** checkbox in the list on the left, and the usage period go back to their initial values when you reload.
 
@@ -517,9 +532,9 @@ The following kinds of values are not on screen. Their names, defaults and which
 
 ## 11. Every settings key an agent can change
 
-These are all 37 keys in `src/server/agent-settings.js`. A model cannot change any other value with the `settings` tool. "Approval" marks keys that ask the user first even in an Auto permission turn. How to use them and the permission rules are in [agent-settings.md](agent-settings.md).
+These are all 42 keys in `src/server/agent-settings.js`. A model cannot change any other value with the `settings` tool. "Approval" marks keys that ask the user first even in an Auto permission turn. How to use them and the permission rules are in [agent-settings.md](agent-settings.md).
 
-**Settings for the whole window (25)**
+**Settings for the whole window (27)**
 
 | Key | Where on screen | Approval | Takes effect (as the tool reports it) |
 |---|---|---|---|
@@ -545,6 +560,8 @@ These are all 37 keys in `src/server/agent-settings.js`. A model cannot change a
 | `agentLimits.perTurn` | ⚙ Forwarding and delegation between models · Times per turn | Approval | From the next request |
 | `agentLimits.reserve5h` | ⚙ Forwarding and delegation between models · 5-hour limit % to keep | Approval | From the next request |
 | `agentLimits.reserveWeek` | ⚙ Forwarding and delegation between models · Weekly limit % to keep | Approval | From the next request |
+| `sidePane.remoteTerminal` | ⚙ Side pane · Allow terminal input from other devices | Approval | Right away |
+| `sidePane.remoteBrowser` | ⚙ Side pane · Allow driving the browser from other devices | Approval | (no wording; in fact right away) |
 | `instructions.global` | 📌 Fixed instructions · global text | Approval | From the next turn |
 | `instructions.global.on` | 📌 Fixed instructions · global On | Approval | From the next turn |
 | `instructions.global.apply` | 📌 Fixed instructions · global Applies to | Approval | From the next turn |
@@ -661,6 +678,8 @@ These are differences confirmed in the code.
 ## Source code
 
 - `src/server/agent-settings.js` — agent settings key list, allowed values, approval marks
+- `web/side-terminal.js`, `web/side-browser.js` — the two switches of ⚙ **Side pane** (`spRemoteTerm`, `spRemoteBrowser`)
+- `web/side-pane.js` — the browser values `agentchat.sidePane.*`
 - `src/server/live-view.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvName`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, delegation handling, sign-in constants, fixed constants
 - `web/chat.html` — ⚙ Settings panel, composer, conversation menu, each panel, localStorage keys
 - `web/chat-ui.css` — the colour and font variables every screen shares (`:root`)

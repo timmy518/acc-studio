@@ -227,6 +227,11 @@ CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLi
 | `job.done` | 턴 끝: 성공 여부, 끝난 종류(`end`, 아래 5절), 최종 답, 사용량, 바뀐 파일, 작업 기록 번호 |
 | `usage.turn` | 사용량 한 건 |
 | `ctx.usage` | 실행 중인 턴의 컨텍스트 크기가 바뀌었거나(턴마다 1.5초에 한 번까지) Claude 모델의 창 크기를 새로 읽음. 화면은 `/api/context-usage`를 다시 부릅니다 |
+| `term.open` / `term.update` / `term.close` | 옆 패널 터미널이 생김(사용자 셸, 모델의 `terminal` 명령, Codex 명령의 실행 출력), 상태·크기·입력 요청이 바뀜, 목록에서 빠짐 |
+| `term.out` | 터미널 출력 조각(`seq`는 지금까지 쓴 글자 수). 터미널마다 30ms에 한 번까지 묶어 보냅니다 |
+| `term.ask` | 모델이 `ask_user`로 입력을 부탁함. 화면은 옆 패널을 열고 그 탭을 앞으로 가져옵니다 |
+| `browser.tabs` / `browser.state` | 옆 패널 브라우저의 탭 목록이 바뀜, 탭 하나의 주소·제목·불러오는 중·페이지 질문·안내가 바뀜 |
+| `browser.attention` | 모델이 페이지를 열었거나(`open`) 사용자를 기다림(`wait`) |
 
 새로 연 브라우저가 SSE에 붙으면 서버는 실행 중인 턴, 대기 중인 턴, 열린 승인 카드를 먼저 다시 보내 줍니다. 그래서 휴대폰에서 나중에 열어도 진행 중인 턴과 카드가 보입니다. 15초마다 빈 줄(`: ping`)을 보내 연결을 유지합니다.
 
@@ -323,7 +328,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 자세한 내용은 [mcp.md](mcp.md), [agent-tools.md](agent-tools.md), [permissions.md](permissions.md)에 있습니다. 여기서는 길만 적습니다.
 
-- 서버는 턴마다 CLI에 MCP 서버를 새로 붙입니다. 하나는 창 도구 `agentchat`(`hooks/agentchat-mcp.js`)로, 세 CLI 모두에 붙습니다. 다른 하나는 Claude 전용 승인 다리 `approvals`(`hooks/approval-mcp.js`)입니다. 턴 번호(`AGENT_CHAT_JOB`)를 환경으로 받으므로 서버는 어느 턴이 부른 것인지 압니다. 턴에 따라 `WORK_BRANCH_KEY`, `WORK_CONTEXT_INDEX`, `AGENT_CHAT_TURN_CONTEXT`, `AGENT_CHAT_SETTINGS`를 더 넣어 해당 도구를 켭니다.
+- 서버는 턴마다 CLI에 MCP 서버를 새로 붙입니다. 하나는 창 도구 `agentchat`(`hooks/agentchat-mcp.js`)로, 세 CLI 모두에 붙습니다. 다른 하나는 Claude 전용 승인 다리 `approvals`(`hooks/approval-mcp.js`)입니다. 턴 번호(`AGENT_CHAT_JOB`)를 환경으로 받으므로 서버는 어느 턴이 부른 것인지 압니다. 턴에 따라 `WORK_BRANCH_KEY`, `WORK_CONTEXT_INDEX`, `AGENT_CHAT_TURN_CONTEXT`, `AGENT_CHAT_SETTINGS`, `AGENT_CHAT_TERMINAL`, `AGENT_CHAT_BROWSER`를 더 넣어 해당 도구를 켭니다.
 - 모델이 창 도구를 부르면 MCP 서버가 `POST /api/agent/<도구>`로 서버에 묻고, 서버가 답한 내용을 모델에게 돌려줍니다.
 - 승인 카드가 뜨는 길은 CLI마다 다릅니다.
   - Claude: CLI가 권한이 필요한 도구를 만나면 `mcp__approvals__ask`를 부르고, 승인 다리가 `/api/approval/ask`로 넘깁니다. 안전 모드의 파일 편집처럼 서버가 정책으로 바로 허용하는 것은 카드 없이 돌아갑니다.
@@ -379,6 +384,9 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | 암호 금고 | `<상태 폴더>/secrets.enc.json`, 마스터 키 `<상태 폴더의 부모>/agentchat-secrets/master.key` | 서버 |
 | 백업 설정 | `<상태 폴더>/backup-settings.json` | 서버 |
 | 모델별 컨텍스트 창 크기(컨텍스트 사용률의 분모) | `<상태 폴더>/context-windows.json` | 서버 |
+| 옆 패널 브라우저의 전용 프로필(로그인·쿠키) | `<상태 폴더>/browser-profile` | 서버가 띄운 Edge·Chrome |
+| 모델의 `browser` 도구가 찍은 화면 | 임시 폴더의 `acc-studio-browser\` (1시간 뒤 지움) | 서버 |
+| 옆 패널 터미널의 출력 | 서버 메모리만(터미널마다 최근 256K자, 끝난 것은 30개까지). 서버를 다시 시작하면 사라짐 | 서버 |
 | 그 밖의 상태 | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | 서버 |
 | 작업 기록 DB | `<작업 상태 폴더>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, 기본은 상태 폴더). 턴 컨텍스트와 프로젝트 등록부도 같은 DB를 씁니다. DB가 꺼져 있으면 `turn-context.sqlite`, `projects.sqlite`를 상태 폴더에 따로 만듭니다 | 서버 |
 | 작업공간 폴더 | `<작업 상태 폴더>/projects` (`WORK_VERSION_AREA`) | 서버 |
@@ -387,7 +395,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | 하루 요약 | `<기록 폴더>/digests/<날짜>.md` | 서버 |
 | 도움 실행 작업 폴더 | `<기록 폴더>/helper/` | 서버 |
 | 접속 비밀번호(토큰 모드) | `<프로그램 폴더>/access/password.txt` (`LIVE_VIEW_TOKEN_DIR`) | 서버, 사용자 |
-| 브라우저 저장값 | localStorage: `agentchat.model.<모델>`, `agentchat.effort.<모델>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`, `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap`. sessionStorage: `agentchat.keep`, 초안 첨부 | 화면 |
+| 브라우저 저장값 | localStorage: `agentchat.model.<모델>`, `agentchat.effort.<모델>`, `agentchat.multi`, `agentchat.ultracode`, `agentchat.notify`, `agentchat.draft.*`, `agentchat.seen`, `agentchat.history`, `agentchat.cmp`, `agentchat.lastConv`, `agentchat.debate.tools`, `agentchat.diff-layout`, `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap`, `agentchat.sidePane.tabs`(대화마다 열어 둔 파일 탭). sessionStorage: `agentchat.keep`, 초안 첨부 | 화면 |
 
 각 CLI 자신의 파일(서버는 읽기만 합니다):
 
@@ -423,7 +431,9 @@ API 묶음입니다(전부 나열하지 않았습니다).
 | 승인 | `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list` | 카드 열기, 답하기, 목록 |
 | 대화 관리 | `/api/reset`, `/api/name`, `/api/flag`, `/api/role`, `/api/link`, `/api/split-sends`, `/api/conv-project`, `/api/export`, `/api/open`, `/api/delete`, `/api/deleted` | 새 대화(폴더의 마지막 세션 잊기), 이름, 고정·숨김, 역할, 대화 합치기·떼기, 프로젝트 지정, 내보내기, 세션을 터미널이나 앱에서 열기(이 PC에서만), 대화 삭제, 그 세션의 대화가 지워졌는지(작업 기록 화면이 씀) |
 | 설정 | `/api/setting`, `/api/instructions`, `/api/projects`, `/api/project-folder` | 설정, 고정 지시문, 프로젝트 등록부 |
-| 모델 전용 | `/api/agent/*` | MCP 서버가 부르는 창 도구 |
+| 옆 패널 터미널 | `GET /api/terms[?conv=]`, `GET /api/term?id=`, `POST /api/term/open`·`input`·`resize`·`kill`·`done`·`close` | 터미널 목록과 기능 상태, 기억한 출력, 열기·입력·크기·끝내기·「입력 끝」·닫기. POST는 이 PC의 창(또는 ⚙에서 허용한 기기)만 |
+| 옆 패널 브라우저 | `GET /api/browser/tabs`, `GET /api/browser/stream?tab=`·`frame?tab=`, `POST /api/browser/open`·`nav`·`input`·`resize`·`close`·`dialog`·`continue`·`copy` | 탭 목록, 화면 그림(JPEG 스트림·한 장), 주소 열기, 뒤로·앞으로·새로 고침, 클릭·키, 크기, 닫기, 페이지 질문에 답하기, 「계속」, 고른 글 복사. POST는 이 PC의 창(또는 ⚙에서 허용한 기기)만 |
+| 모델 전용 | `/api/agent/*` | MCP 서버가 부르는 창 도구(옆 패널의 `terminal`·`browser` 포함) |
 | 작업 기록 | `/api/work-versions/*` | 작업 기록, 프로젝트 등록, 백업, 자동 푸시 상태, 금고 상태 |
 | 클러스터 | `/api/cluster/status`, `/api/cluster/dispatch`, `/api/cluster/fanout`, `/api/cluster/dispatch-agent`, 워커용 `register`·`heartbeat`·`poll`·`stream`·`approval`·`complete`·`unregister` | [cluster.md](cluster.md) |
 | 접속 | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
@@ -438,6 +448,8 @@ API 묶음입니다(전부 나열하지 않았습니다).
   - `view=ended&sessions=a,b,…&since=<ISO 시각>`: 여러 세션(300개까지)의 중지·실패한 턴만 한 번에 줍니다. 전체 보기가 보이는 모든 대화의 끝난 카드를 요청 하나로 가져올 때 씁니다.
 - `GET /api/context-usage?root=<대화>`: `{root, resetTokens, models: [{agent, session, model, used, window, percent, estimated, windowSource, at, running}]}`. 회사마다 한 줄이고, `resetTokens`는 새 세션 기준(0이면 끔), `used`가 `null`이면 아직 값이 없습니다. 계산은 [settings.md](settings.md#2-2-컨텍스트-사용률)에 있습니다.
 - `GET /api/file?conv=<대화>&path=<파일>[&cwd=…][&reveal=1]`과 `GET /api/file/raw`: 옆 패널이 파일 하나를 읽는 길입니다. 답은 `kind`가 `text`·`image`·`binary`인 JSON이고, 거절하면 `code`가 `bad`·`missing`·`folder`·`outside`·`blocked`·`secret`·`cross-site` 중 하나입니다. 범위와 거절 규칙은 [security.md](security.md#옆-패널의-파일-보기)에 있습니다.
+- `GET /api/meta`의 `terminal`: `{on, provider, canInput, remoteInput, max}`. `on`은 터미널 기능이 켜졌는지, `provider`는 `node-pty`·`codex`, `canInput`은 이 창이 입력할 수 있는지(이 PC의 창이거나 ⚙에서 허용), `max`는 동시에 돌 수 있는 수(8)입니다. `GET /api/terms`는 같은 값에 `terms`(터미널마다 `id`, `kind`(`shell`·`run`·`exec`), `by`, `conv`, `cwd`, `title`, `command`, `status`, `exitCode`, `ask` 등)를 더해 줍니다.
+- `GET /api/meta`의 `browser`: `{available, name, control, remote}`. `available`은 Edge·Chrome이 있는지, `name`은 `Edge`·`Chrome`, `control`은 이 창이 조작할 수 있는지, `remote`는 ⚙ 「다른 기기에서 브라우저 조작 허용」이 켜졌는지입니다.
 
 로컬에서 직접 부를 때 지켜야 할 것:
 

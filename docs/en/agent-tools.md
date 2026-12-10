@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-10 · v1.2.1
+> As of 2026-12-10 · v1.4.0
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -22,6 +22,8 @@ Apart from the buttons people press, the model in a turn sent from this window (
   - [reply](#reply)
 - [Tools attached only when conditions are met](#tools-attached-only-when-conditions-are-met)
   - [settings](#settings)
+  - [terminal](#terminal)
+  - [browser](#browser)
   - [turn_context](#turn_context)
   - [work_branch](#work_branch)
   - [context_index](#context_index)
@@ -36,7 +38,7 @@ Apart from the buttons people press, the model in a turn sent from this window (
 
 ## At a glance
 
-All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js`). The first 9 are attached to almost every turn that runs in the window; the last 5 are attached only when conditions are met.
+All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js`). The first 9 are attached to almost every turn that runs in the window; the last 7 are attached only when conditions are met.
 
 | Tool | What it does | When it is provided |
 |---|---|---|
@@ -50,6 +52,8 @@ All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js
 | `delegate_status` | Checks the progress and result of delegated work | Always |
 | `reply` | Answers a question received while working | Always |
 | `settings` | Reads and changes this window's settings | Turns the user sent directly |
+| `terminal` | Runs commands in a side pane terminal, asks the user to type | Turns the user sent directly, when this PC can start a terminal (node-pty or the Codex CLI) |
+| `browser` | Opens, reads and screenshots pages in the side pane browser, hands things over to the user | Turns the user sent directly, when this PC has Edge or Chrome |
 | `turn_context` | Opens selected parts of past turn records | Sessions newly started with a context pack, and the turns after them |
 | `work_branch` | Creates, assigns and merges per-model work branches | Turns in a project folder registered with the work record |
 | `context_index` | Finds and pins context lost to compaction | Turns in folders where the work record is on |
@@ -60,7 +64,7 @@ All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js
 ## How the tools are attached, and common rules
 
 - Each time a turn starts, the server launches `agentchat-mcp.js` for that turn alone and passes the turn ID (`AGENT_CHAT_JOB`) and the server port (`AGENT_CHAT_PORT`) as environment variables. Every tool is a thin passage to this PC's server at `/api/agent/*` (branches use `/api/work-branch`). The server uses the turn ID to know "which model in which conversation is calling". The arguments added for each CLI are in [MCP server setup](mcp.md).
-- The conditional tools are turned on by environment variables the server passes. `settings` is listed when `AGENT_CHAT_SETTINGS=1`, `turn_context` when `AGENT_CHAT_TURN_CONTEXT=1`, `work_branch` when `WORK_BRANCH_KEY` is set, `context_index` when `WORK_CONTEXT_INDEX=1`, and `work_version` when `WORK_CAP` is set.
+- The conditional tools are turned on by environment variables the server passes. `settings` is listed when `AGENT_CHAT_SETTINGS=1`, `terminal` when `AGENT_CHAT_TERMINAL=1`, `browser` when `AGENT_CHAT_BROWSER=1`, `turn_context` when `AGENT_CHAT_TURN_CONTEXT=1`, `work_branch` when `WORK_BRANCH_KEY` is set, `context_index` when `WORK_CONTEXT_INDEX=1`, and `work_version` when `WORK_CAP` is set.
 - The `conversation` argument, which points to a conversation, takes a conversation name, a role name, a conversation ID (6 or more leading characters), or the full ID of any session of that conversation. When the user pastes the text **Copy session ID** in a card's **⋯** menu copies (`Claude session <id>` and the like), the model finds the conversation by that ID. The search covers the same latest 200 conversations as the list. If the name matches exactly one conversation, or a partial name matches only one, that conversation is chosen. If several match, the tool returns the candidates (name, first 8 characters of the ID, role, folder) and asks for the ID instead. Hidden conversations do not appear in `list_conversations` (except your own). A conversation the user deleted cannot be found by any tool, and there is no tool for a model to delete a conversation.
 - Passing your own conversation to `send_to_conversation`, `leave_note` or `stop_conversation` is refused, with two exceptions. When another model is in the same conversation, `send_to_conversation` can send to that model by setting `agent` (an empty `agent`, or the sender itself, is refused); and in a conversation several models share, `leave_note` can leave a note in your own conversation.
 - Results come back as JSON text. On failure, `error` holds a reason in Korean, worded so the model passes it on to the user as is.
@@ -257,6 +261,73 @@ Permission limits:
 
 Wait time: the card waits up to 10 minutes. Antigravity turns cut tool calls off at 3 minutes, so there the card waits only about 140 seconds.
 
+### terminal
+
+Runs commands in a terminal of the window's [side pane](side-pane.md#terminal-tabs). The user watches the output live and types when needed. The tool's description tells models to use it for commands that take long or may need a person to type, such as a sign-in or a password.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `op` | `run`, `read`, `wait`, `write`, `kill`, `ask_user`, `list` | `list` |
+| `command` | `run`: the command (8,000 characters or fewer). On Windows it runs as a PowerShell command | none |
+| `cwd` | `run`: the folder to run in (must exist) | the turn's working folder |
+| `id` | `read`, `wait`, `write`, `kill`, `ask_user`: the terminal id (returned by `run` and `list`) | none |
+| `text` | `write`: the text to type. `\n` is Enter | none |
+| `message` | `ask_user`: the note shown to the user (up to 500 characters) | "터미널에 입력이 필요합니다" |
+| `timeout_sec` | How long to wait. `run` 10 seconds by default (up to 120), `wait` 60 (up to 600), `ask_user` 300 (up to 1,500) | per op |
+
+What each op does:
+- `run`: starts a new terminal in the side pane and runs the command. The turn card keeps **⌨ Ran in a terminal: <command>**, and a window showing that conversation gets a ⌨ tab. It waits `timeout_sec`; if the command has ended it returns the output and exit code, otherwise the output so far with `status: "running"` and a note to `wait`, or to `ask_user` when the user must type.
+- `read`: returns the output the model has not read yet.
+- `wait`: waits until the command ends or `timeout_sec` passes, then returns the new output.
+- `write`: types text into a running terminal and returns the output 1.5 seconds later (for example `y\n` to a confirmation).
+- `kill`: ends the program in that terminal.
+- `ask_user`: opens the side pane with that tab in front, showing **⌨ Input needed** and the `message`. It returns when the command ends after the user typed, when the user presses **Input done**, or when the output has been quiet for 4 seconds after an Enter (`user` says which). When time runs out it returns `waiting: true`; the note stays on screen, so call `ask_user` again or check with `read`.
+- `list`: this conversation's terminals (id, who opened it, title, state, exit code, folder).
+
+What comes back (`run`, `read`, `wait`, `write`, `kill`, `ask_user`): `id`, `status` (`running` or `exited`), once ended `exit_code` (and `error`), `output` (the text with colour and cursor control sequences removed, the last 12,000 characters of what was not read yet, with `output_cut` when cut), `title` and `cwd`. A model handles only its own conversation's terminals (shells the user opened in that conversation included, Codex's command outputs not).
+
+When it is attached: in the same turns as `settings` (turns the user sent directly), and only when this PC can start a terminal (the server passes `AGENT_CHAT_TERMINAL=1`). With the terminal feature off there is no such tool.
+
+Permission limits:
+- **Read-only** and **Plan only**: only `read` and `list`. The rest return an error saying a read-only turn cannot run or type.
+- **Safe**: every `run`, `write` and `kill` raises an approval card named **터미널 실행** (the card's tool name is not translated yet), showing the command and folder (for `write` the text, for `kill` the terminal). **Keep allowing this tool for this task** stops the questions for the rest of the turn. `wait`, `ask_user`, `read` and `list` are not asked.
+- **Auto**: runs at once.
+- When declined, it returns an error telling the model to report that nothing was run.
+
+Wait time: `run`, `wait` and `ask_user` wait as long as `timeout_sec` above, and the approval card up to 10 minutes. In Antigravity turns every wait ends within about 140 seconds.
+
+Example: "Push this repository" → `terminal(op="run", command="git push")` → when the output stops at `Password for 'https://…':`, `terminal(op="ask_user", id="t3-…", message="Please type your GitHub token (password)")` → the user types in the side pane → the model reports from the output and exit code that come back.
+
+### browser
+
+Uses the browser of the window's [side pane](side-pane.md#browser-tabs) (this PC's Edge, else Chrome, with its own profile so sign-ins stay). The model only opens, reads and screenshots pages; it cannot click or type. Things a person must do, such as signing in, go to the user with `wait_user`.
+
+| Argument | Meaning | Default |
+|---|---|---|
+| `op` | `open`, `read`, `screenshot`, `wait_user` | required |
+| `url` | `open`: the address. `https://` is added when left out. `http` and `https` only | none |
+| `tab` | A tab id (its start is enough). Given to `open`, the page opens in that tab | the tab this conversation opened last, else the tab used most recently |
+| `message` | `wait_user`: the note shown to the user (up to 300 characters) | "이 탭에서 할 일을 마치면 「계속」을 눌러 주세요." |
+
+What each op does:
+- `open`: opens the address in a new tab (or in `tab`) and shows a toast **The model opened a page in the side pane: <host>**. It waits for the page to load (up to 15 seconds) and returns `tab`, `url` and `title` (`load_error` when it did not load). With 6 tabs open already it returns an error asking for an existing tab, with the tab list.
+- `read`: the address, title and visible text (`document.body.innerText`, up to 20,000 characters; beyond that `truncated: true` and the full count `chars`). With several tabs, the tab list comes too.
+- `screenshot`: saves the visible page as a PNG and returns `file` (its path), `width` and `height`. The file is saved in `acc-studio-browser` in the temp folder and deleted after an hour. The model reads that file to see it.
+- `wait_user`: opens the side pane and shows **🤖 The model is waiting: <message>** with **Continue** on that tab, and returns `continued: true` when the user presses **Continue**. One call waits up to 600 seconds; if nobody presses it by then it returns `waiting: true` (the note stays on the tab). If the user closes the tab or the turn ends, it returns an error.
+
+Addresses it refuses: anything that is not `http` or `https`, and this chat window server's own address. Downloads, uploads and sound do not work either ([Side pane](side-pane.md#addresses-it-refuses-and-what-it-cannot-do)).
+
+When it is attached: in the same turns as `settings` (turns the user sent directly), and only when this PC has Edge or Chrome (the server passes `AGENT_CHAT_BROWSER=1`).
+
+Permission limits:
+- **Read-only** and **Plan only**: only `read` and `screenshot`. `open` and `wait_user` return an error telling the model to ask the user to send the request again with **Safe** or **Auto**.
+- **Safe**: `open` raises an **Open browser** approval card for each site (origin, for example `https://example.com`) the turn opens for the first time, showing the site and address. Other addresses of the same site are not asked again, and **Keep allowing this tool for this task** stops the questions for the rest of the turn's sites.
+- **Auto**: opens at once.
+
+Wait time: `open` and `wait_user` wait up to 11 minutes (for the card or the user), `read` and `screenshot` up to a minute. In Antigravity turns it ends within about 140 seconds.
+
+Example: "Sign in to the dashboard and read today's order count" → `browser(op="open", url="https://dashboard.example.com")` → on a sign-in page, `browser(op="wait_user", message="Sign in, then press Continue")` → the user signs in in the side pane and presses **Continue** → `browser(op="read")` reads the text and the model answers.
+
 ### turn_context
 
 Opens only as much of past turn records as needed. For each turn the window saves the request, the prompt actually sent, the input and result of every tool call, and the answer as a "version". This tool is for looking at the table of contents of those records and opening selected parts. One version is one turn, called `v<8 characters>`, and an item within it is `v<8 characters>#<number>` (`#0` is the request). How it is stored is in [Work records](version-control.md).
@@ -355,11 +426,11 @@ Apart from the server's permission rules (the "Permission limits" of each tool a
 
 | Model | Handling |
 |---|---|
-| Claude | Under the **Auto** permission it does not ask, thanks to `--allowedTools mcp__agentchat`. When the CLI asks under **Safe** or **Read-only**, the server allows `list_conversations`, `conversation_status`, `read_conversation` and `settings` without a card. The rest (`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `turn_context`, `work_branch`, `context_index`) go to the regular approval card (**Allow**, **Keep allowing this tool for this task**, **Decline**). What happens under **Plan only** has not been confirmed. |
+| Claude | Under the **Auto** permission it does not ask, thanks to `--allowedTools mcp__agentchat`. When the CLI asks under **Safe** or **Read-only**, the server allows `list_conversations`, `conversation_status`, `read_conversation` and `settings` without a card. The rest (`leave_note`, `send_to_conversation`, `stop_conversation`, `delegate`, `delegate_status`, `reply`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`) go to the regular approval card (**Allow**, **Keep allowing this tool for this task**, **Decline**). What happens under **Plan only** has not been confirmed. |
 | Codex | This MCP server is attached with `default_tools_approval_mode="approve"`, so Codex does not ask about these tools. Only the server's rules apply. |
-| Antigravity | `list_conversations`, `conversation_status`, `read_conversation` and `delegate_status` are always allowed. `send_to_conversation`, `leave_note`, `stop_conversation` and `delegate` show a card only under **Safe**. The other tools (`reply`, `settings`, `turn_context`, `work_branch`, `context_index`) are not in this list and are handled like ordinary requests: allowed under **Auto**, a card under **Safe**. |
+| Antigravity | `list_conversations`, `conversation_status`, `read_conversation` and `delegate_status` are always allowed. `send_to_conversation`, `leave_note`, `stop_conversation` and `delegate` show a card only under **Safe**. The other tools (`reply`, `settings`, `terminal`, `browser`, `turn_context`, `work_branch`, `context_index`) are not in this list and are handled like ordinary requests: allowed under **Auto**, a card under **Safe**. |
 
-Note: when `settings set` is called in an Antigravity **Safe** turn, the tool call card appears first, and after you allow it, the **Change setting** card may appear once more (that is what the code does; it has not been confirmed with a real turn). For permissions in general, see [Permissions and approval cards](permissions.md).
+Note: when `settings set` is called in an Antigravity **Safe** turn, the tool call card appears first, and after you allow it, the **Change setting** card may appear once more (that is what the code does; it has not been confirmed with a real turn). Likewise `terminal` and `browser` may first raise the tool call card in Claude and Antigravity **Safe** turns, and then `run`, `write`, `kill` and the `open` of a new site raise their own card on top (that is what the code does; not confirmed with a real turn). For permissions in general, see [Permissions and approval cards](permissions.md).
 
 ## Wait times at a glance
 
@@ -370,6 +441,8 @@ Note: when `settings set` is called in an Antigravity **Safe** turn, the tool ca
 | `send_to_conversation` waiting for an answer (became a new turn) | Up to 300 seconds |
 | Expiry of an unanswered question | 20 minutes (the asker is notified after that) |
 | `delegate`, `work_branch run` | Default 600 seconds, 30–1,500 seconds |
+| `terminal` | `run` 10 seconds by default (up to 120, then it returns `running`), `wait` 60 by default (up to 600), `ask_user` 300 by default (up to 1,500) |
+| `browser` | `open` up to 15 seconds for the page to load (more while a card waits), `wait_user` up to 600 seconds per call |
 | Approval cards (including change setting and merge branch) | 10 minutes, declined when time is up |
 | How long Codex waits for one call to these tools | 1,560 seconds (`tool_timeout_sec`) |
 | The MCP tool time limit of the Claude and Codex processes | 30 minutes (`MCP_TOOL_TIMEOUT=1800000`, can be changed with a server environment variable) |
@@ -436,6 +509,8 @@ Set these under **Forwarding and delegation between models** in ⚙ Settings. Le
 - `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP sessions, `composePrompt`, `TOOLS_HEAD`, `settingsToolOn`, `tcToolOn`, `maybeStartFresh`, `prepareCross`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
 - `src/server/agent-messages.js` — order and format of messages into running turns
 - `src/server/agent-settings.js` — `settings` keys and rules
+- `src/server/terminals.js` — the `terminal` tool (`tool`), output clean-up (`plainText`), the terminal approval card
+- `src/server/browser-pane.js` — the `browser` tool (`tool`), the address check (`checkUrl`), the **Open browser** card
 - `src/studio/core/studio-branch.js` — creating and merging branches
 - `src/studio/core/studio-agent.js` — `work_version` permissions
 - `src/studio/ops/turn-context.js` — `turn_context` lookups

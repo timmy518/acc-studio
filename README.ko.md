@@ -35,7 +35,7 @@ Node 서버 하나가 이 PC에 설치된 CLI(`claude`, `codex`, `agy`)를 프�
 - **세 CLI를 한 창에서 씁니다.** 입력줄 첫 줄의 탭에서 「Claude」, 「GPT (Codex)」, 「Antigravity」 중 하나를 고르고, 둘째 줄에서 모델과 강도(Claude면 「⚡ 울트라코드」도)를 골라 보냅니다. 「여러 모델」은 같은 글을 여러 모델에 한꺼번에 보내고, 모델마다 「■ 모델 · 강도 ▾」 단추로 모델과 강도를 따로 정합니다. 한 대화 안에서 모델을 바꿔 이어 갈 수 있고, 이 창 밖에서 쓴 CLI 세션도 훅을 거치면 같은 목록에 나타납니다. 이 PC의 브라우저와 휴대폰 브라우저 모두에서 엽니다. → [기능 목록](docs/ko/features.md), [화면 안내](docs/ko/screens.md)
 - **진행 과정을 보고, 명령은 카드로 승인합니다.** 턴이 도는 동안 생각·찾기·읽기·명령·수정 단계가 카드에 한 줄씩 흐릅니다. 권한 「안전」에서 모델이 명령을 실행하려 하면 승인 카드가 뜨고, 「허용」·「이 작업에서 같은 도구 계속 허용」·「거부」 중 하나를 누릅니다. 10분 안에 답하지 않으면 거부됩니다. 권한은 안전·자동·읽기만·계획만 네 가지입니다. 끝난 턴은 완료, 회색 「■ 중지됨」, 빨간 「✕ 실패」로 구분되어 자기 요청 바로 아래에 남고, 새로고침 뒤에도 그대로 보입니다. → [권한과 승인 카드](docs/ko/permissions.md), [끝난 턴의 표시](docs/ko/features.md#57-끝난-턴의-표시-완료중지됨실패)
 - **컨텍스트가 얼마나 찼는지 봅니다.** 입력칸 아래의 퍼센트 단추가 고른 대화에서 그 모델 세션의 컨텍스트 사용률을 보여 주고, 누르면 Claude·Codex·Antigravity마다 「23% 사용 (46k / 200k 토큰)」과 막대가 나옵니다. 막대의 눈금은 ⚙의 「새 세션 기준」이고, 눈금을 넘으면 다음 턴은 맞춤 맥락 묶음을 들고 새 세션으로 시작합니다. Claude는 `claude -p /context`로 읽은 창 크기(모델 호출 없음), Codex는 Codex 앱과 같은 값을 쓰고, Antigravity는 추정치입니다. → [컨텍스트 사용률](docs/ko/features.md#111-컨텍스트-사용률)
-- **파일을 옆 패널에서 봅니다.** 답 안의 파일 링크나 「📝 바뀐 파일」을 누르면 대화 오른쪽 옆 패널에 탭으로 열립니다. 줄 번호와 색 구분이 붙은 원문, 마크다운 미리보기, 그림, 그 턴의 변경(지운 줄·넣은 줄)을 오가며 봅니다. 그 대화의 작업 폴더와 등록된 프로젝트 폴더의 파일만 열고, 비밀번호·상태 폴더는 열지 않으며, `.env` 같은 비밀값 파일은 이 PC에서 확인한 뒤에만 엽니다. → [옆 패널](docs/ko/side-pane.md)
+- **옆 패널에서 파일·터미널·브라우저를 엽니다.** 답 안의 파일 링크나 「📝 바뀐 파일」을 누르면 대화 오른쪽 옆 패널에 탭으로 열립니다. 줄 번호와 색 구분이 붙은 원문, 마크다운 미리보기, 그림, 그 턴의 변경(지운 줄·넣은 줄)을 오가며 봅니다. 그 대화의 작업 폴더와 등록된 프로젝트 폴더의 파일만 열고, 비밀번호·상태 폴더는 열지 않으며, `.env` 같은 비밀값 파일은 이 PC에서 확인한 뒤에만 엽니다. 같은 패널의 「새 터미널」은 그 대화의 폴더에서 셸을 열고, 모델이 실행하는 명령과 Codex 명령의 출력도 실시간으로 보여 줍니다. 모델이 로그인 같은 입력을 부탁하면 「⌨ 입력이 필요합니다」가 뜬 그 탭에서 칩니다. 「새 브라우저 탭」은 이 PC의 Edge를 화면 없이 띄워 웹 페이지를 보고 누르게 하고, 모델은 페이지를 열고 읽으며 로그인 같은 일은 「계속」으로 사람에게 맡깁니다. 다른 기기에서는 터미널과 브라우저를 보기만 합니다(⚙에서 허용 가능). → [옆 패널](docs/ko/side-pane.md)
 - **턴마다 작업 기록을 남깁니다.** 요청, 모델에 실제로 보낸 프롬프트, 도구 호출의 입력과 출력, 답, 파일의 전후 내용을 한 덩어리로 남깁니다. 「작업 기록」 화면(`/versions`)에서 파일 전후 차이를 보고, 지난 턴의 시작 전이나 완료 후 상태로 분기해 다시 작업합니다. git과 따로 돌아가며, git이 없어도 동작합니다. → [작업 기록](docs/ko/version-control.md)
 - **모델끼리 함께 일합니다.** 모델이 다른 대화를 읽고 메시지를 보내고, 다른 회사 모델에 일을 맡깁니다(위임). 사람이 켜는 협업으로 토론 모드, 자동 검토, 팀이 있고, 정한 시각에 지시를 돌리는 예약도 있습니다. → [기능 목록](docs/ko/features.md#4-모델끼리-함께-일하기), [모델이 쓰는 내부 도구](docs/ko/agent-tools.md)
 - **창에 관한 일을 말로 맡깁니다.** "Codex 기본 모델을 바꿔 줘"처럼 말하면 모델이 설정 도구로 창 설정을 바꿉니다. 지난 기록 찾기, 모델별 작업 분기도 맡길 수 있습니다. 권한에 따라 바로 되거나, 승인 카드가 뜨거나, 거절됩니다. → [에이전트에게 맡길 수 있는 일](docs/ko/agent-settings.md), [MCP 서버 구성](docs/ko/mcp.md)
@@ -88,7 +88,7 @@ Node 서버 하나가 이 PC에 설치된 CLI(`claude`, `codex`, `agy`)를 프�
 | Codex CLI (`codex`) | `codex --version` | `codex login status` |
 | Antigravity CLI (`agy`) | `agy --version` | `agy usage` (계정 한도가 나오는지) |
 
-- **선택 도구.** `git`, `jj`, `dolt`, `gh`, `python`, `tailscale`이 있으면 자동으로 찾아 씁니다. 없어도 대화는 됩니다.
+- **선택 도구.** `git`, `jj`, `dolt`, `gh`, `python`, `tailscale`이 있으면 자동으로 찾아 씁니다. 없어도 대화는 됩니다. 옆 패널의 터미널은 `node-pty`(선택 설치, `npm install node-pty`)나 Codex CLI가 있을 때, 브라우저 탭은 Edge나 Chrome이 있을 때 생깁니다.
 
 ### 2. 설치
 
@@ -171,7 +171,7 @@ npm start
 | | 요청 하나가 답과 기록이 되기까지의 순서, 파일이 남는 곳, 주소 목록 | [how-it-works.md](docs/ko/how-it-works.md) 동작 원리 |
 | 화면과 기능 | 화면마다 어디에 무엇이 있는지 (그림) | [screens.md](docs/ko/screens.md) 화면 안내 |
 | | 대화창에서 쓸 수 있는 기능 전부와 사용법 | [features.md](docs/ko/features.md) 기능 목록과 사용법 |
-| | 파일을 탭으로 여는 오른쪽 패널, 열 수 있는 파일의 범위 | [side-pane.md](docs/ko/side-pane.md) 옆 패널 |
+| | 파일·터미널·브라우저를 탭으로 여는 오른쪽 패널, 열 수 있는 범위, 모델이 터미널과 브라우저를 쓰는 법, 다른 기기에서의 제한 | [side-pane.md](docs/ko/side-pane.md) 옆 패널 |
 | | 권한 네 가지가 모델마다 하는 일, 승인 카드, 보안상 한계 | [permissions.md](docs/ko/permissions.md) 권한과 승인 카드 |
 | 작업 기록(버전관리) | 무엇이 언제 기록되는지, `/versions` 보는 법, 지난 시점에서 다시 작업하기 | [version-control.md](docs/ko/version-control.md) 작업 기록 |
 | | 폴더 묶음 프로젝트, 작업 기록 등록 폴더, GitHub 자동 푸시의 조건 | [projects.md](docs/ko/projects.md) 프로젝트 등록과 자동 푸시 |
@@ -232,7 +232,7 @@ npm start
 |---|---|
 | `bin/` | 실행 명령: `server.js`(`npm start`), `option-a.js`(`start:pc`), `lab.js`(`lab`), `worker.js`(`worker`), `backup.js`(`backup`), `ops-health.js`(저장소 정리), `gateway.js`(시험용 게이트웨이) |
 | `hooks/` | CLI 훅 `handoff.js`·`handoff-agy.js`·`handoff-project.js`와 MCP 서버 `agentchat-mcp.js`·`approval-mcp.js`·`claude-mcp.js` |
-| `src/server/` | 메인 서버 `live-view.js`, 시작 점검 `launch-guard.js`(Node 버전 확인, API 과금 환경변수 지우기), 화면 언어 `i18n.js`, Codex app-server 실행기, 모델 간 메시지, 설정 도구, 작업 과정 저장, 턴이 끝난 방식 `turn-end.js`, 컨텍스트 사용률 `context-usage.js`, 옆 패널의 파일 읽기 `file-view.js` |
+| `src/server/` | 메인 서버 `live-view.js`, 시작 점검 `launch-guard.js`(Node 버전 확인, API 과금 환경변수 지우기), 화면 언어 `i18n.js`, Codex app-server 실행기, 모델 간 메시지, 설정 도구, 작업 과정 저장, 턴이 끝난 방식 `turn-end.js`, 컨텍스트 사용률 `context-usage.js`, 옆 패널의 파일 읽기 `file-view.js`·터미널 `terminals.js`·브라우저 `browser-pane.js` |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |
@@ -240,7 +240,7 @@ npm start
 | `src/projects/` | 프로젝트 등록부, 프로젝트 목록 미리 넣기 `local-seed.js`(`projects.local.json` 읽기), 지난 기록 정정 |
 | `src/cluster/` | 조정 서버와 워커 |
 | `src/auth/` | 해시 방식 로그인, 암호 금고 |
-| `web/` | 화면: `chat.html`(대화창), 테마와 공용 모양 `chat-ui.css`, 옆 패널 `side-pane.js`, 컨텍스트 사용률 `context-usage.js`, `versions.html`, `backup.html`, `cluster.html`, 코드 비교, 닫아 둔 `studio.html`, 화면 글자 바꾸기 `i18n.js`와 영어 사전 `i18n/en.json` |
+| `web/` | 화면: `chat.html`(대화창), 테마와 공용 모양 `chat-ui.css`, 옆 패널 `side-pane.js`·`side-terminal.js`·`side-browser.js`(터미널 화면은 `vendor/xterm/`의 xterm.js, MIT), 컨텍스트 사용률 `context-usage.js`, `versions.html`, `backup.html`, `cluster.html`, 코드 비교, 닫아 둔 `studio.html`, 화면 글자 바꾸기 `i18n.js`와 영어 사전 `i18n/en.json` |
 | `deploy/` | NAS Docker(`Dockerfile`, `docker-compose.yml`, `start-nas.js`), 금고 명령 `vault-cli.js`, NAS 설치 안내 `NAS-install-guide.ko.md`(한국어)·`NAS-install-guide.md`(영어) |
 | `scripts/` | 개인정보 점검 `privacy-check.js`, 문서 그림 찍기 `docs-shots/`, 두 언어판 문서 검사·동기화 기록·그림 줄 정리 `docs/`, 화면 글자 번역 도구 `i18n/`, 모든 시험 차례로 돌리기 `run-all-tests.js`, commit-msg 훅 설치 `install-git-hooks.js` |
 | `docs/` | 상세 문서 한국어판 `ko/`와 영어판 `en/`, 심화 설계 문서 `ko/design/`·`en/design/`, 그림 `images/<언어>/dark/`와 언어별 그림 목록 `images/<언어>/catalog.md`, 두 언어판 동기화 기록 `i18n-sync.json`, README 대기 목록 |

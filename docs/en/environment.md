@@ -107,6 +107,8 @@ Note that the state folder of the work record (PC) and the state folder of the c
 | Python | 3.14.2 |
 | Tailscale | 1.104.5 |
 
+The side pane's terminal tabs run through the Codex CLI's `codex app-server`, since `node-pty` is not installed, and its browser tabs use this PC's Microsoft Edge ([Side pane](side-pane.md)).
+
 jj and Dolt are not on the PATH, but the server finds and uses them in user install folders (the WinGet package folder and so on). The versions above were read with the server's tool detection code (`src/studio/ops/studio-bins.js`).
 
 ## The three CLIs and sign-in
@@ -220,6 +222,8 @@ The install steps for a single PC are in [getting-started.md](getting-started.md
 - The hash sign-in method (`login-auth.json`) is not used on this PC server. Only the password file method is used daily.
 - The route by which Antigravity receives another model's question during a running turn was not tested with a real turn.
 - A setup where the server works as a worker of the NAS coordinator (`npm run worker`) is not used in this environment.
+- The `node-pty` path of the side pane terminal was not run, since this PC has no `node-pty`. Only the Codex CLI path was checked for real.
+- Typing by hand with a real Korean input method in the side pane browser, and a phone keyboard and touch, were not checked.
 
 ## Related documents
 

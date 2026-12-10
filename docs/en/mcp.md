@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/mcp.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.4.0
 
 This program has three MCP servers. `agentchat-mcp.js` gives the models conversation tools, and `approval-mcp.js` turns Claude's approval requests into cards on screen. `claude-mcp.js` is used when another program outside the window, such as Codex, calls Claude Code. This document explains what the three servers are and how the window attaches them to each CLI on every turn. It also covers what happens in window turns to the MCP servers you registered in each CLI yourself.
 
@@ -27,7 +27,7 @@ All three are Node.js scripts. They talk over standard input and output (stdio),
 
 | File | Server name | What it does | Who starts it |
 |---|---|---|---|
-| `hooks/agentchat-mcp.js` | `agentchat` | Tools to look at other conversations, send messages, delegate, change settings, read records and branch. Each tool is a passage to `/api/agent/*` of the chat window server on this PC. The tools are described in [Internal tools the models use](agent-tools.md). | The window, on every turn |
+| `hooks/agentchat-mcp.js` | `agentchat` | Tools to look at other conversations, send messages, delegate, change settings, use the side pane's terminal and browser, read records and branch. Each tool is a passage to `/api/agent/*` of the chat window server on this PC. The tools are described in [Internal tools the models use](agent-tools.md). | The window, on every turn |
 | `hooks/approval-mcp.js` | `approvals` | A single `ask` tool. When Claude Code wants to use a tool that needs approval, it calls this tool, which passes the request to the server's `/api/approval/ask`, shows an approval card on screen and returns your answer. If it cannot reach the server, or there is no answer within 11 minutes, it denies. | The window, on every Claude turn |
 | `hooks/claude-mcp.js` | `claude-bridge` | `claude_sessions`, `claude_ask`, `claude_resume`. Runs Claude Code on your PC (`claude -p`) with your Claude subscription. | You, by registering it in another program |
 
@@ -39,6 +39,8 @@ Environment variables they read:
 | `AGENT_CHAT_JOB` | agentchat, approvals | The number of the turn that started this server. With it the server knows which conversation, model and permission the call belongs to |
 | `AGENT_CHAT_MAX_WAIT` | agentchat | Maximum wait (seconds) of tools that wait. Antigravity turns get 150 |
 | `AGENT_CHAT_SETTINGS` | agentchat | `1` turns on the `settings` tool |
+| `AGENT_CHAT_TERMINAL` | agentchat | `1` turns on the `terminal` tool. The server passes it, among the turns that get `settings`, only when this PC can start a terminal (node-pty or the Codex CLI) |
+| `AGENT_CHAT_BROWSER` | agentchat | `1` turns on the `browser` tool. The server passes it, among the turns that get `settings`, only when this PC has Edge or Chrome |
 | `AGENT_CHAT_TURN_CONTEXT` | agentchat | `1` turns on the `turn_context` tool |
 | `WORK_BRANCH_KEY` | agentchat | When present, turns on the `work_branch` tool. A key for that turn only |
 | `WORK_CONTEXT_INDEX` | agentchat | `1` turns on the `context_index` tool |
@@ -162,7 +164,7 @@ This server was made for window turns. From the code, part of it works when regi
 - With `leave_note`, the sender is written as "an unknown conversation".
 - `send_to_conversation` does not put the message into a running turn even if the other side is working; it starts a new turn with the Safe permission.
 - `stop_conversation` also works.
-- `delegate`, `reply`, `settings` and `turn_context` need a running turn and are refused.
+- `delegate`, `reply`, `settings` and `turn_context` need a running turn and are refused. `terminal` and `browser` are listed only when the window passes `AGENT_CHAT_TERMINAL` or `AGENT_CHAT_BROWSER`, so they do not show unless you set those yourself, and even then they are refused for want of a running turn.
 - The chat window server must be running on this PC, and `AGENT_CHAT_PORT` must match the server port.
 
 Example registration (Codex `config.toml`):
@@ -192,7 +194,7 @@ The principle is in [How it works](how-it-works.md), and how to register them is
 
 The descriptions and argument definitions of all tools go into the prompt on every turn. The code comments give this as the reason in several places. So the following was done.
 
-- Conditional tools are attached only to the turns that need them. `turn_context` is attached only to sessions newly started with a context bundle, and `settings` only to turns you sent yourself.
+- Conditional tools are attached only to the turns that need them. `turn_context` is attached only to sessions newly started with a context bundle, `settings` only to turns you sent yourself, and `terminal` and `browser` only to such turns when this PC has the feature.
 - Tool descriptions are kept short. A test (`tests/token-opt/token-opt-test.js`) checks that all the default tool definitions together stay within 3,600 characters, and `tests/agent-settings` checks that the `settings` definition stays within 700 characters. Measured directly for this document: the 9 default tools are 3,589 characters, 4,085 with `settings`, and 7,229 for all 13 when every conditional tool is attached.
 - The `[창 도구]` ("window tools") notice is sent once per session rather than every turn, and again every 20 turns in the same session (in case a long session gets compacted).
 

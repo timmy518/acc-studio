@@ -19,6 +19,7 @@
 - [--lan과 --proxy](#--lan과---proxy)
 - [요청 위조 방지](#요청-위조-방지)
 - [옆 패널의 파일 보기](#옆-패널의-파일-보기)
+- [옆 패널의 터미널과 브라우저](#옆-패널의-터미널과-브라우저)
 - [암호 금고](#암호-금고)
 - [같은 PC에서 도는 모델 턴](#같은-pc에서-도는-모델-턴)
 - [커밋하면 안 되는 파일](#커밋하면-안-되는-파일)
@@ -208,7 +209,7 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 
 ## 옆 패널의 파일 보기
 
-대화창 오른쪽의 옆 패널은 답 안의 파일 링크와 「📝 바뀐 파일」을 탭으로 엽니다. 파일 내용은 서버가 `GET /api/file?conv=<대화>&path=<파일>[&cwd=<기준 폴더>][&reveal=1]`로 하나씩 내주고, 그림은 `GET /api/file/raw`로 보냅니다. 로그인 검사(위 절들)를 통과한 요청만 여기까지 옵니다. 서버는 폴더 목록을 내주지 않습니다.
+대화창 오른쪽의 옆 패널은 답 안의 파일 링크와 「📝 바뀐 파일」을 탭으로 엽니다(화면과 사용법은 [옆 패널](side-pane.md)). 파일 내용은 서버가 `GET /api/file?conv=<대화>&path=<파일>[&cwd=<기준 폴더>][&reveal=1]`로 하나씩 내주고, 그림은 `GET /api/file/raw`로 보냅니다. 로그인 검사(위 절들)를 통과한 요청만 여기까지 옵니다. 서버는 폴더 목록을 내주지 않습니다.
 
 **열 수 있는 파일.** 진짜 경로로 판단합니다. 바로가기·링크, `..`, 대소문자, 8.3 짧은 이름은 모두 풀어서 비교합니다.
 
@@ -235,6 +236,30 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 - 그림(png, jpg, gif, webp, svg)은 10MB까지 `/api/file/raw`로 보냅니다. `X-Content-Type-Options: nosniff`와 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`를 붙이므로, svg를 탭에서 따로 열어도 그 안의 스크립트는 돌지 않습니다.
 - `/api/file`의 답은 늘 JSON입니다. 브라우저가 파일 내용을 페이지로 실행할 길이 없습니다.
 - GET만 받습니다. 브라우저가 알려 주는 출처(`Sec-Fetch-Site`)가 `cross-site`나 `same-site`이면 "다른 사이트에서 온 요청은 받지 않습니다."로 거절합니다. 다른 웹 페이지가 이 브라우저의 로그인 쿠키를 빌려 파일을 읽어 가지 못하게 하려는 것입니다.
+
+## 옆 패널의 터미널과 브라우저
+
+옆 패널의 터미널 탭은 이 PC에서 셸을 돌리고, 브라우저 탭은 이 PC의 Edge를 화면 없이 돌립니다([옆 패널](side-pane.md#터미널-탭)). 둘 다 이 PC를 직접 움직이는 기능이라, 보기와 조작을 나눠 다룹니다.
+
+**터미널.**
+
+- 터미널에 입력하는 것은 이 PC에서 명령을 실행하는 것과 같습니다. 명령은 샌드박스 없이 서버를 띄운 사용자의 권한으로 돕니다(Codex CLI로 돌 때도 `dangerFullAccess`).
+- 출력 보기(`GET /api/terms`, `GET /api/term`, 이벤트 `term.*`)는 로그인한 모든 기기가 합니다.
+- 새 터미널 열기, 입력, 크기 바꾸기, 끝내기, 「입력 끝」(`POST /api/term/*`)은 `X-Agent-Chat: 1` 헤더가 있고 이 PC에서 온 요청만 받습니다. 다른 기기의 요청은 "터미널 조작은 이 PC에서 연 창에서만 할 수 있습니다(⚙ 설정 → 옆 패널에서 다른 기기에도 허용할 수 있습니다)."로 거절합니다(403).
+- ⚙ 「옆 패널 → 다른 기기에서 터미널 입력 허용」(`sidePane.remoteTerminal`, 기본 꺼짐)을 켜면 로그인한 모든 기기가 조작할 수 있습니다. 이 스위치는 이 PC의 창에서만 켤 수 있고(다른 기기의 `/api/setting` 요청은 403), 모델의 `settings` 도구로 바꿀 때는 자동 권한에서도 승인 카드를 거칩니다. 켜 두면 비밀번호를 아는 누구나 이 PC에서 명령을 실행할 수 있게 되므로, 밖에서 접속할 때 필요한 동안만 켜는 것이 좋습니다.
+- 셸 환경에서는 서버 전용 변수(`AGENT_CHAT_*`, `AGENTCHAT_*`, `LIVE_VIEW_*`, `CLAUDE*`, `ANTHROPIC*` 등)와 API 과금 변수를 뺍니다. `CLAUDE_CONFIG_DIR`만 남깁니다.
+- 다른 사이트에서 온 요청(`Sec-Fetch-Site`가 `cross-site`·`same-site`)은 GET도 거절합니다.
+
+**브라우저.**
+
+- 브라우저는 전용 프로필(`<상태 폴더>/browser-profile`)을 씁니다. 여기서 한 로그인과 쿠키가 남으므로, 이 브라우저를 조작할 수 있는 사람은 그 로그인을 그대로 씁니다. 프로필은 상태 폴더 안에 있어 옆 패널의 파일 보기로 열 수 없고, 작업 기록과 백업에 들어가지 않습니다.
+- 디버깅 포트를 열지 않고 파이프로 조종합니다. 이 PC의 다른 프로그램이 이 브라우저에 붙을 수 없습니다.
+- **주소 제한.** `http`·`https`만 엽니다. `file:` 같은 다른 형식은 옆 패널 파일 보기의 범위를 돌아갈 수 있으므로 거절합니다. 이 서버 자신의 주소(이 PC의 이름 어느 것이든 서버 포트·터널 포트)도 거절합니다. 브라우저가 이 PC에서 돌아 서버가 비밀번호 없이 들여보내기 때문입니다. 이 검사는 주소창, 리다이렉트, 틀(frame), 팝업, 페이지 스크립트의 요청 모두에 적용됩니다.
+- 내려받기는 거절하고, 파일 고르는 창은 열지 않으며, 소리는 끕니다.
+- 화면 그림 스트림(`GET /api/browser/stream`, `/api/browser/frame`)과 탭 목록은 로그인한 기기에만 갑니다. 다른 사이트에서 온 요청은 GET도 거절합니다.
+- 조작(`POST /api/browser/*`: 주소 이동, 클릭·키 입력, 탭 열고 닫기, 페이지 질문에 답하기, 「계속」)은 `X-Agent-Chat: 1` 헤더가 있고 이 PC에서 온 요청만 받습니다. ⚙ 「옆 패널 → 다른 기기에서 브라우저 조작 허용」(`sidePane.remoteBrowser`, 기본 꺼짐)을 켜면 로그인한 모든 기기가 조작합니다. 이 스위치도 이 PC의 창에서만 켜고, 모델이 바꿀 때는 자동에서도 승인을 묻습니다.
+
+**모델.** 모델의 `terminal`·`browser` 도구는 사용자가 직접 보낸 턴에만 붙고, 권한에 따라 막히거나 승인 카드를 거칩니다([permissions.md](permissions.md)). 다만 아래 「같은 PC에서 도는 모델 턴」처럼, 자동 권한의 턴은 도구를 거치지 않고도 이 PC에서 명령을 실행할 수 있습니다.
 
 ## 암호 금고
 
@@ -330,6 +355,8 @@ npm run check
 - `src/server/live-view.js` — 접속 비밀번호 파일(`loadToken`, `currentToken`, `rotateToken`), 해시 방식(`HASH_AUTH`, `syncAuthHash`), `TRUST_PROXY`·`TUNNEL_PORT`와 터널 포트 듣기, 쿠키와 로그인 세션(`LOGIN_TTL`, `loginOk`, `authed`), 실패 제한(`loginLimit`, `LOGIN_GLOBAL_LIMIT`), 로그인 화면(`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, `/api/meta`의 접속 정보, `sameOrigin`, 응답 헤더
 - `src/server/token-files.js` — 비밀번호 폴더·파일 이름과 1.3.0까지의 이름에서 옮기기(`settle`), 설명 파일 `README.txt`
 - `src/server/file-view.js` — 옆 패널의 파일 읽기(`/api/file`, `/api/file/raw`), 범위·막는 경로·비밀 이름 판단
+- `src/server/terminals.js` — 터미널 조작을 이 PC로 제한(`canInput`), 셸 환경(`shellEnv`)
+- `src/server/browser-pane.js` — 브라우저 조작 제한(`canControl`), 주소 검사(`checkUrl`, `loopHost`), 내려받기·파일 선택·소리 막기, 전용 프로필
 - `src/server/request-trust.js` — 이 PC 판정(`isLocal`), 믿는 프록시, 접속 주소(`clientIp`), `isHttps`
 - `src/server/login-limit.js` — 주소별·전체 실패 제한, IPv6 /64
 - `src/auth/login-auth.js` — scrypt 해시, 복구 코드

@@ -68,6 +68,8 @@ They are found and used automatically when installed. Conversations work without
 | `gh` (GitHub CLI) | Linking GitHub repositories |
 | `python` | Calculation commands in model work |
 | `tailscale` | Showing Tailscale devices on the cluster screen |
+| `node-pty` (npm package) | Terminal tabs of the [side pane](side-pane.md#what-runs-it). An optional install not listed in `package.json`: run `npm install node-pty` in the program folder, then restart the server. Without it, terminals run through `codex app-server` when the Codex CLI is installed (no model call, no limit used); with neither, terminal tabs do not appear |
+| Microsoft Edge or Google Chrome | Browser tabs of the [side pane](side-pane.md#what-runs-it-browser) and the models' `browser` tool. Edge is looked for first, then Chrome. Windows usually comes with Edge |
 
 Besides PATH, the server also looks in common per-user install folders on Windows (`%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links` and the WinGet package folders, `%LOCALAPPDATA%\Programs\dolt`, `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`, `C:\Program Files\Tailscale` and others). If a tool is somewhere else, put its full path in the environment variable `STUDIO_BIN_<name>` (for example `STUDIO_BIN_JJ`). You can see what the server found on the **Tools ▾** → **Multi-device cluster · NAS · projects** screen (`/cluster`).
 

@@ -107,6 +107,8 @@ flowchart LR
 | Python | 3.14.2 |
 | Tailscale | 1.104.5 |
 
+옆 패널의 터미널 탭은 `node-pty`가 설치되어 있지 않아 Codex CLI의 `codex app-server`로 돌고, 브라우저 탭은 이 PC의 Microsoft Edge를 씁니다([옆 패널](side-pane.md)).
+
 jj와 Dolt는 PATH에 없지만 서버가 사용자 설치 폴더(WinGet 패키지 폴더 등)를 따로 찾아 씁니다. 위 버전은 서버의 도구 탐지 코드(`src/studio/ops/studio-bins.js`)로 읽은 값입니다.
 
 ## 세 CLI와 로그인
@@ -220,6 +222,8 @@ PC 한 대 구성의 설치 순서는 [getting-started.md](getting-started.md)�
 - 해시 방식 로그인(`login-auth.json`)은 이 PC 서버에서 쓰지 않습니다. 비밀번호 파일 방식만 매일 씁니다.
 - Antigravity가 실행 중인 턴에 다른 모델의 질문을 받는 경로는 실제 턴으로 시험하지 않았습니다.
 - 서버가 NAS 조정 서버의 워커로 일하는 구성(`npm run worker`)은 이 환경에서 쓰지 않습니다.
+- 옆 패널 터미널의 `node-pty` 경로는 이 PC에 `node-pty`가 없어 돌려 보지 못했습니다. Codex CLI 경로만 실제로 확인했습니다.
+- 옆 패널 브라우저에 실제 한글 입력기로 손으로 치는 입력, 휴대폰 키보드와 터치 조작은 확인하지 못했습니다.
 
 ## 관련 문서
 

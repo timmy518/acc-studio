@@ -2,7 +2,7 @@
 
 [English](../en/mcp.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.2.0
+> 기준: 2026-12-10 · 1.4.0
 
 이 프로그램에는 MCP 서버가 세 개 있습니다. `agentchat-mcp.js`는 모델에게 대화 도구를 주고, `approval-mcp.js`는 Claude의 승인 요청을 화면 카드로 옮깁니다. `claude-mcp.js`는 창 밖에서 Codex 같은 다른 프로그램이 Claude Code를 부를 때 씁니다. 이 문서는 세 서버가 무엇이고, 창이 턴마다 각 CLI에 어떻게 붙이는지 설명합니다. 사용자가 각 CLI에 등록해 둔 자기 MCP 서버가 창의 턴에서 어떻게 되는지도 다룹니다.
 
@@ -27,7 +27,7 @@
 
 | 파일 | 서버 이름 | 하는 일 | 누가 띄우나 |
 |---|---|---|---|
-| `hooks/agentchat-mcp.js` | `agentchat` | 다른 대화 보기·메시지·위임·설정·기록 열람·분기 도구. 각 도구는 이 PC의 대화창 서버 `/api/agent/*`를 부르는 통로입니다. 도구 설명은 [모델이 쓰는 내부 도구](agent-tools.md)에 있습니다. | 창이 턴마다 |
+| `hooks/agentchat-mcp.js` | `agentchat` | 다른 대화 보기·메시지·위임·설정·옆 패널의 터미널과 브라우저·기록 열람·분기 도구. 각 도구는 이 PC의 대화창 서버 `/api/agent/*`를 부르는 통로입니다. 도구 설명은 [모델이 쓰는 내부 도구](agent-tools.md)에 있습니다. | 창이 턴마다 |
 | `hooks/approval-mcp.js` | `approvals` | `ask` 도구 하나. Claude Code가 승인이 필요한 도구를 쓰려 할 때 이 도구를 부르면, 서버 `/api/approval/ask`로 넘겨 화면에 승인 카드를 띄우고 사용자의 답을 돌려줍니다. 서버에 연결하지 못하거나 11분 안에 답이 없으면 거부합니다. | 창이 Claude 턴마다 |
 | `hooks/claude-mcp.js` | `claude-bridge` | `claude_sessions`·`claude_ask`·`claude_resume`. 사용자 PC의 Claude Code(`claude -p`)를 사용자의 Claude 구독으로 실행합니다. | 사용자가 다른 프로그램에 직접 등록 |
 
@@ -39,6 +39,8 @@
 | `AGENT_CHAT_JOB` | agentchat, approvals | 이 서버를 띄운 턴의 번호. 서버는 이 번호로 어느 대화·모델·권한의 호출인지 압니다 |
 | `AGENT_CHAT_MAX_WAIT` | agentchat | 기다리는 도구의 최대 대기(초). Antigravity 턴에 150이 붙습니다 |
 | `AGENT_CHAT_SETTINGS` | agentchat | `1`이면 `settings` 도구를 켭니다 |
+| `AGENT_CHAT_TERMINAL` | agentchat | `1`이면 `terminal` 도구를 켭니다. 서버는 `settings`를 주는 턴 가운데 이 PC에 터미널을 띄울 방법(node-pty나 Codex CLI)이 있을 때만 넘깁니다 |
+| `AGENT_CHAT_BROWSER` | agentchat | `1`이면 `browser` 도구를 켭니다. 서버는 `settings`를 주는 턴 가운데 이 PC에 Edge나 Chrome이 있을 때만 넘깁니다 |
 | `AGENT_CHAT_TURN_CONTEXT` | agentchat | `1`이면 `turn_context` 도구를 켭니다 |
 | `WORK_BRANCH_KEY` | agentchat | 있으면 `work_branch` 도구를 켭니다. 그 턴만의 열쇠입니다 |
 | `WORK_CONTEXT_INDEX` | agentchat | `1`이면 `context_index` 도구를 켭니다 |
@@ -162,7 +164,7 @@ args = ["<프로그램 폴더>/hooks/claude-mcp.js"]
 - `leave_note`는 보낸 쪽이 "알 수 없는 대화"로 적힙니다.
 - `send_to_conversation`은 상대가 작업 중이어도 실행 중인 턴에 넣지 않고, 안전 권한의 새 턴을 띄웁니다.
 - `stop_conversation`도 됩니다.
-- `delegate`, `reply`, `settings`, `turn_context`는 실행 중인 턴이 필요해 거절됩니다.
+- `delegate`, `reply`, `settings`, `turn_context`는 실행 중인 턴이 필요해 거절됩니다. `terminal`과 `browser`는 창이 `AGENT_CHAT_TERMINAL`·`AGENT_CHAT_BROWSER`를 넘길 때만 목록에 들어가므로, 직접 넣지 않으면 보이지 않고 넣어도 실행 중인 턴이 없어 거절됩니다.
 - 대화창 서버가 이 PC에서 돌고 있어야 하고, `AGENT_CHAT_PORT`를 서버 포트에 맞춰야 합니다.
 
 등록 예(Codex `config.toml`):
@@ -192,7 +194,7 @@ env = { AGENT_CHAT_PORT = "<서버 포트>" }
 
 모든 도구의 설명과 인수 정의는 매 턴 프롬프트에 함께 들어갑니다. 코드 주석이 이 점을 여러 곳에서 이유로 듭니다. 그래서 다음처럼 해 두었습니다.
 
-- 조건부 도구는 필요한 턴에만 붙입니다. `turn_context`는 맥락 묶음으로 새로 시작한 세션에만, `settings`는 사용자가 직접 보낸 턴에만 붙습니다.
+- 조건부 도구는 필요한 턴에만 붙입니다. `turn_context`는 맥락 묶음으로 새로 시작한 세션에만, `settings`는 사용자가 직접 보낸 턴에만, `terminal`·`browser`는 그런 턴 가운데 이 PC에 그 기능이 있을 때만 붙습니다.
 - 도구 설명은 짧게 줄여 두었습니다. 시험(`tests/token-opt/token-opt-test.js`)은 기본 도구 정의 전체가 3,600자를 넘지 않는지 확인하고, `settings` 정의가 700자를 넘지 않는지는 `tests/agent-settings`가 확인합니다. 이 문서 기준으로 직접 재어 보니 기본 9개는 3,589자, `settings`를 더하면 4,085자, 조건부 도구가 모두 붙은 13개는 7,229자였습니다.
 - `[창 도구]` 안내문은 매 턴이 아니라 세션마다 한 번 보내고, 같은 세션에서 20턴마다 다시 보냅니다(긴 세션이 압축될 때를 대비).
 

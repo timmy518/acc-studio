@@ -143,7 +143,21 @@
 - 「모델」로 해도 여러 모델이 함께 고쳤거나 출처를 모르는 커밋은 사용자가 작성자입니다. 「모델을 공동 작성자로 적기」를 끄면 작성자는 늘 사용자입니다.
 - 모델이 직접 만든 커밋에도 같은 순서를 지키게 하려면 저장소에 commit-msg 훅을 설치합니다(`node scripts/install-git-hooks.js`, [projects.md](projects.md) 7.6절). 훅은 고른 순서와 다르게 만든 커밋을 막고 다시 하는 명령을 알려 줍니다.
 
-### 1-6. 이 기기
+### 1-6. 옆 패널
+
+[옆 패널](side-pane.md)의 터미널 탭과 브라우저 탭을 다른 기기(휴대폰 등)에서도 조작하게 할지 정합니다. 각 줄은 이 PC에 그 기능이 있을 때만 보입니다(터미널: node-pty나 Codex CLI, 브라우저: Edge나 Chrome).
+
+| 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |
+|---|---|---|---|---|---|---|
+| 다른 기기에서 터미널 입력 허용 | 켜면 로그인한 어느 기기에서나 옆 패널의 터미널을 열고 입력·크기 변경·끝내기를 할 수 있습니다. 끄면 다른 기기는 보기만 합니다 | 끔 | 켬, 끔 | 바로 | 서버 | `sidePane.remoteTerminal` (승인) |
+| 다른 기기에서 브라우저 조작 허용 | 켜면 로그인한 모든 기기에서 옆 패널 브라우저의 주소 이동·클릭·입력·탭 열고 닫기를 할 수 있습니다. 끄면 다른 기기는 화면만 봅니다 | 끔 | 켬, 끔 | 바로 | 서버 | `sidePane.remoteBrowser` (승인) |
+
+- 두 스위치 모두 이 PC에서 연 창에서만 바꿀 수 있습니다. 다른 기기에서는 체크 상자가 흐리고, 서버도 다른 기기에서 온 변경 요청을 거절합니다.
+- 켤 때 한 번 묻습니다. 터미널: 「다른 기기(휴대폰 등)에서도 이 PC의 터미널에 입력할 수 있게 할까요? 로그인한 기기라면 어디서든 이 PC에서 명령을 실행할 수 있게 됩니다.」 브라우저: 「다른 기기에서도 옆 패널 브라우저를 누르고 입력할 수 있게 할까요? 그 브라우저는 이 PC의 로그인을 그대로 씁니다.」 「허용」을 눌러야 켜집니다.
+- 터미널 입력은 이 PC에서 명령을 실행하는 것과 같고, 옆 패널 브라우저는 전용 프로필에 남은 로그인을 그대로 씁니다. 그래서 기본은 꺼짐입니다([security.md](security.md)).
+- 서버에는 `webchat-sessions.json`의 `settings.sidePane.remoteTerminal`·`settings.sidePane.remoteBrowser`로 저장됩니다(꺼짐이면 항목이 없음).
+
+### 1-7. 이 기기
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |
 |---|---|---|---|---|---|---|
@@ -161,7 +175,7 @@
   <img src="../images/ko/dark/chat-composer.png" alt="입력줄: 모델 탭, 권한, 옵션 ▾, 모델, 강도, ⚡ 울트라코드, 컨텍스트 사용률, 📁 작업 폴더, 이어서, 📌 지시문" width="100%">
 </p>
 
-*넓은 화면에서는 모든 칸이 펼쳐져 있습니다. 휴대폰 폭에서 「권한·폴더 ▾」로 펼친 모습은 [화면 안내](screens.md#휴대폰-폭과-어두운-테마)에 있습니다.*
+*넓은 화면에서는 모든 칸이 펼쳐져 있습니다. 휴대폰 폭에서 「권한·폴더 ▾」로 펼친 모습은 [화면 안내](screens.md#휴대폰-폭)에 있습니다.*
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 기억 | 에이전트 |
 |---|---|---|---|---|---|
@@ -499,6 +513,7 @@
 | `agentchat.lastConv` | 마지막으로 고른 대화 | 대화를 고를 때 | 없음 |
 | `agentchat.diff-layout` | 코드 차이 보기 방식 | 코드 차이 화면 | 통합 보기 |
 | `agentchat.sidePane.width`, `agentchat.sidePane.wide`, `agentchat.sidePane.wrap` | 옆 패널의 폭, 넓게 보기, 파일 탭의 줄 바꿈 | 옆 패널의 경계 끌기(두 번 누르면 기본 폭), 「⤢」, 「줄 바꿈」 | 기본 폭, 끔, 끔 |
+| `agentchat.sidePane.tabs` | 대화마다 옆 패널에 열어 둔 파일 탭(경로·줄·보는 모양), 고른 탭, 패널이 열려 있었는지(최근 30개 대화). 새로고침 뒤 그 대화를 고르면 이 탭들이 다시 열립니다 | 탭을 열고 닫거나 고를 때 자동 | 없음 |
 
 저장되지 않는 화면 선택도 있습니다. 머리글의 「기록 검색」, 「필터」 메뉴(Claude 답변·Codex 답변·Antigravity 답변·사용자 입력 체크, 폴더·컴퓨터 선택), 왼쪽 목록의 「대화 찾기」와 「숨긴 대화」 체크, 사용량 기간은 새로고침하면 처음 값으로 돌아갑니다.
 
@@ -517,9 +532,9 @@
 
 ## 11. 에이전트가 바꿀 수 있는 설정 키 전체
 
-`src/server/agent-settings.js`에 있는 키 37개 전부입니다. 이 밖의 값은 모델이 `settings` 도구로 바꿀 수 없습니다. "승인"은 자동 권한 턴에서도 사용자에게 먼저 묻는 키입니다. 쓰는 법과 권한 규칙은 [agent-settings.md](agent-settings.md)를 보세요.
+`src/server/agent-settings.js`에 있는 키 42개 전부입니다. 이 밖의 값은 모델이 `settings` 도구로 바꿀 수 없습니다. "승인"은 자동 권한 턴에서도 사용자에게 먼저 묻는 키입니다. 쓰는 법과 권한 규칙은 [agent-settings.md](agent-settings.md)를 보세요.
 
-**창 전체 설정 (25개)**
+**창 전체 설정 (27개)**
 
 | 키 | 화면 위치 | 승인 | 적용(도구가 알려 주는 문구) |
 |---|---|---|---|
@@ -545,6 +560,8 @@
 | `agentLimits.perTurn` | ⚙ 모델 간 전달·위임 · 턴당 횟수 | 승인 | 다음 요청부터 |
 | `agentLimits.reserve5h` | ⚙ 모델 간 전달·위임 · 남길 5시간 한도 % | 승인 | 다음 요청부터 |
 | `agentLimits.reserveWeek` | ⚙ 모델 간 전달·위임 · 남길 주간 한도 % | 승인 | 다음 요청부터 |
+| `sidePane.remoteTerminal` | ⚙ 옆 패널 · 다른 기기에서 터미널 입력 허용 | 승인 | 바로 |
+| `sidePane.remoteBrowser` | ⚙ 옆 패널 · 다른 기기에서 브라우저 조작 허용 | 승인 | (문구 없음, 실제로는 바로) |
 | `instructions.global` | 📌 고정 지시문 · 전역 글 | 승인 | 다음 턴부터 |
 | `instructions.global.on` | 📌 고정 지시문 · 전역 사용 | 승인 | 다음 턴부터 |
 | `instructions.global.apply` | 📌 고정 지시문 · 전역 적용 | 승인 | 다음 턴부터 |
@@ -661,6 +678,8 @@
 ## 근거 코드
 
 - `src/server/agent-settings.js` — 에이전트 설정 키 목록, 허용 값, 승인 표시
+- `web/side-terminal.js`, `web/side-browser.js` — ⚙ 「옆 패널」의 두 스위치(`spRemoteTerm`, `spRemoteBrowser`)
+- `web/side-pane.js` — 브라우저 저장값 `agentchat.sidePane.*`
 - `src/server/live-view.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvName`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, 위임 처리, 로그인 상수, 고정 상수들
 - `web/chat.html` — ⚙ 설정 패널, 입력줄, 대화 메뉴, 각 패널, localStorage 키
 - `web/chat-ui.css` — 모든 화면이 함께 쓰는 색·글꼴 변수(`:root`)

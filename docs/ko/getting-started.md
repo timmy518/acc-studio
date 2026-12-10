@@ -68,6 +68,8 @@
 | `gh` (GitHub CLI) | GitHub 저장소 연결 |
 | `python` | 모델 작업의 계산 명령 |
 | `tailscale` | 클러스터 화면의 Tailscale 기기 표시 |
+| `node-pty` (npm 꾸러미) | [옆 패널](side-pane.md#무엇으로-도는가)의 터미널 탭. `package.json`에 없는 선택 설치이고, 프로그램 폴더에서 `npm install node-pty`로 넣은 뒤 서버를 다시 시작합니다. 없어도 Codex CLI가 있으면 `codex app-server`로 터미널이 돌고(모델 호출·한도 사용 없음), 둘 다 없으면 터미널 탭이 나오지 않습니다 |
+| Microsoft Edge 또는 Google Chrome | [옆 패널](side-pane.md#무엇으로-도는가-브라우저)의 브라우저 탭과 모델의 `browser` 도구. Edge를 먼저 찾고, 없으면 Chrome을 씁니다. Windows에는 보통 Edge가 들어 있습니다 |
 
 서버는 PATH 외에 Windows의 흔한 사용자 설치 폴더도 찾습니다(`%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`와 WinGet 패키지 폴더, `%LOCALAPPDATA%\Programs\dolt`, `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`, `C:\Program Files\Tailscale` 등). 다른 곳에 있으면 환경변수 `STUDIO_BIN_<이름>`(예: `STUDIO_BIN_JJ`)에 전체 경로를 넣습니다. 서버가 무엇을 찾았는지는 「도구 ▾」 → 「다기기 클러스터 · NAS · 프로젝트」 화면(`/cluster`)에서 볼 수 있습니다.
 

@@ -144,7 +144,7 @@ Settings are saved in `<data folder>/handoff/state/backup-settings.json` (no sec
 | Included: conversation records | The shared record `handoff.jsonl`, the state files in the state folder (conversation names, ⚙ settings, schedules, usage, session links and other `.json` `.jsonl` `.md` `.txt` files), work step records (`state/steps`), attachments (`uploads`), the `digests` and `imported` folders |
 | Left out: sign-in and secrets | `webchat-logins.json`, `login-auth.json`, `secrets.enc.json` (the secret vault), `master.key`, `webchat-token.txt`, `password.txt` (and `비밀번호.txt`, its name up to 1.3.0), the sign-in password folder `access` |
 | Left out: the project code folders themselves | Working folders and registered folders are not copied whole. But the file contents work history captured (before and after each turn) are inside the database, so they are included |
-| Left out: other | Each company CLI's session files and personal settings, external SQL server originals, the chat window's **Changed files** helper record (`turn-files.jsonl`), values saved in the browser (the finish notification, the model chosen in the composer and so on) |
+| Left out: other | Each company CLI's session files and personal settings, external SQL server originals, the chat window's **Changed files** helper record (`turn-files.jsonl`), values saved in the browser (the finish notification, the model chosen in the composer, the tabs left open in the side pane and so on), the side pane browser's own profile (`<state folder>/browser-profile`, with its sign-ins and cookies) |
 
 ## 5. The three folders inside the backup folder
 

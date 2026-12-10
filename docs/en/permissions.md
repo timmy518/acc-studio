@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/permissions.md)
 
-> As of 2026-12-10 · v1.2.0
+> As of 2026-12-10 · v1.4.0
 
 **Permission** in the composer decides whether a model edits files or runs commands without asking, asks with an approval card, or is blocked. Even under the same permission name, Claude, Codex and Antigravity use different CLIs, so the way the permission is passed on and the details of its behaviour differ. This document describes, based on the code, what each of the four permissions does for each model, how approval cards appear and what happens when you do not answer, and the security limits you must know about.
 
@@ -178,6 +178,8 @@ The card is always visible regardless of the selected conversation. Even when a 
 | **Question from Codex** | Codex Safe and Auto turns | One button per option (up to 6), **Don't answer** |
 | **Change setting** | When a model tries to change a value with the settings tool | **Allow**, **Keep allowing this tool for this task**, **Decline** |
 | **Merge branch** | When a model tries to merge a branch into the folder with `work_branch` | **Allow**, **Keep allowing this tool for this task**, **Decline** |
+| **터미널 실행** (the terminal card; its tool name is not translated yet) | When a model in a Safe turn tries to run a command (`run`), type text (`write`) or end a program (`kill`) in a side pane terminal with `terminal`. The card shows the command and folder (or the text, or the terminal to end) | **Allow**, **Keep allowing this tool for this task**, **Decline** |
+| **Open browser** | When a model in a Safe turn tries to open, with `browser`, a site (origin) the turn has not opened before in the side pane browser. The card shows the site and address | **Allow**, **Keep allowing this tool for this task**, **Decline** |
 | **Change context record** | When a model in a Safe turn tries to pin or supersede a context index entry | **Allow**, **Keep allowing this tool for this task**, **Decline** |
 
 What the buttons mean:
@@ -258,6 +260,9 @@ The detailed rules are covered by other documents. Here only the parts that touc
 - **Window tools (looking up, sending, notes, stopping, delegation)**: Read-only and Plan only turns cannot send to other conversations (`send_to_conversation`) or stop them (`stop_conversation`). Notes (`leave_note`) and lookups are allowed. In Safe turns, Claude asks with a card before sending, leaving notes, stopping and delegating, and Antigravity also asks with a card about window tools other than lookups. Codex does not ask about window tools. Auto turns do not ask. [Internal tools the models use](agent-tools.md).
 - **Settings tool (`settings`)**: Read-only and Plan only turns can only look up. Safe turns ask with a **Change setting** card every time they change something. Auto turns change values right away, but items that affect the prompts or permissions of later turns (first-open permission, Codex approval method, fixed instructions, roles, automatic review prompt, delegation limits) ask even under Auto. The result is left on the turn card as **⚙ Setting changed: …**. [What you can hand to the agents](agent-settings.md).
 - **Work branch tool (`work_branch`)**: Read-only and Plan only turns see only the status and diff. Safe turns ask with a **Merge branch** card before merging, and Auto turns merge right away once the checks pass. If the project setup requires human review, it asks even under Auto. [Internal tools the models use](agent-tools.md).
+- **Terminal tool (`terminal`)**: Read-only and Plan only turns can only read output (`read`) and list terminals (`list`). Safe turns ask with the terminal card before every run, typing and ending, and Auto turns run at once. `ask_user`, which asks the user to type, and `wait` are not asked. Commands run on this PC with your own rights and no sandbox ([Side pane](side-pane.md#terminal-tabs)).
+- **Browser tool (`browser`)**: Read-only and Plan only turns can only read (`read`) and take screenshots (`screenshot`). Safe turns ask with an **Open browser** card for each site the turn opens for the first time, and Auto turns open at once. The model cannot click or type; things a person must do, such as signing in, go to the user with `wait_user` ([Side pane](side-pane.md#browser-tabs)).
+- Both tools are attached only to turns you sent yourself. Delegated, forwarded, team, debate, automatic review, scheduled and branch turns do not have them.
 
 ---
 
@@ -291,5 +296,6 @@ Use Auto permission only for work you trust. A server restart (`/api/restart`) i
 - `src/server/codex-appserver.js`: `policyFor`, `onServerRequest` (cards and auto-allow per request kind), sandbox check
 - `hooks/approval-mcp.js`: Claude approval bridge
 - `src/server/agent-settings.js`: settings keys that ask even under Auto (`ask: true`)
+- `src/server/terminals.js`, `src/server/browser-pane.js`: how the `terminal` and `browser` tools behave per permission, and their approval cards
 - `deploy/vault-cli.js`: `set-password`
 - `web/chat.html`: `approvalCard`, `approvalDone`, `openCodexPanel`, permission select box

@@ -58,7 +58,7 @@ Settings are for the user to decide, so the tool is not given to turns started b
 | Safe | Allowed | Every change brings up the **Change setting** approval card. It changes only if you allow it |
 | Auto | Allowed | Changes right away. But items marked "asks under Auto too" in the table below bring up a card under Auto as well |
 
-- The "asks under Auto too" items are the ones that change the prompts or permissions of later turns: the permission when the window first opens, the Codex approval method, the automatic review prompt, the delegation limits, fixed instructions and conversation roles.
+- The "asks under Auto too" items are the ones that change the prompts or permissions of later turns: the permission when the window first opens, the Codex approval method, the automatic review prompt, the delegation limits, fixed instructions and conversation roles. The side pane's two switches that let other devices control this PC (terminal input, browser control) are among them too.
 - If you press **Keep allowing this tool for this task** on the card, later settings changes in that turn are not asked. The next turn asks again.
 - If you ask to change something to the value it already has, nothing is asked and the model answers that it stays as is.
 - If you decline, nothing changes, and the model is told to report that it did not change anything. If the turn ends while the card is still up, nothing changes either.
@@ -95,6 +95,8 @@ The list below is copied straight from the keys in `src/server/agent-settings.js
 | `agentLimits.perTurn` | ⚙ → Forwarding and delegation between models → Times per turn | 0 to 100 (0 means no limit) | From the next request | Yes |
 | `agentLimits.reserve5h` | ⚙ → Forwarding and delegation between models → 5-hour limit % to keep | 0 to 100 | From the next request | Yes |
 | `agentLimits.reserveWeek` | ⚙ → Forwarding and delegation between models → Weekly limit % to keep | 0 to 100 | From the next request | Yes |
+| `sidePane.remoteTerminal` | ⚙ → Side pane → Allow terminal input from other devices | On or off (off by default). On: any signed-in device can type into (run commands in) this PC's terminals | Right away | Yes |
+| `sidePane.remoteBrowser` | ⚙ → Side pane → Allow driving the browser from other devices | On or off (off by default). On: every signed-in device can click and type in the side pane browser (this PC's Edge, with its sign-ins) | Right away (the tool gives no wording for when) | Yes |
 | `instructions.global` | **📌 Instructions** → Apply to every folder (global) | Text of 4,000 characters or less. Empty deletes it | From the next turn | Yes |
 | `instructions.global.on` | **📌 Instructions** → **On** for global | on, off (refused if the global instructions are empty) | From the next turn | Yes |
 | `instructions.global.apply` | **📌 Instructions** → **Applies to** for global | `both` (all models), `claude`, `codex`, `antigravity` | From the next turn | Yes |
@@ -145,6 +147,8 @@ Under the Auto permission, steps 2 and 3 pass right away without a card. If you 
 **"Turn on Codex automatic review for the 'API design' conversation"** → sets `conversation.review` to `codex`, with the 'API design' conversation as the target. From then on, every time an answer from a model other than Codex finishes in that conversation, Codex runs one more turn to review it. That uses Codex quota accordingly.
 
 **"Let it hand work to other models only up to 2 levels deep, and only 5 times per turn"** → `agentLimits.depth`=2, `agentLimits.perTurn`=5. A card appears even under Auto. It applies from the next request. Say "lift the limits" and they are set to 0.
+
+**"Let me type into the side pane terminal from my phone too"** → turns `sidePane.remoteTerminal` on. A **Change setting** card appears even under Auto. Once allowed it applies at once, and a signed-in phone can type into the side pane's terminals. That is the same as letting it run commands on this PC, so it is wise to say "turn it off again" when you are done ([Side pane](side-pane.md#on-another-device)).
 
 **"What is the new session threshold now?"** (Read-only permission) → reads it with `get` and answers something like "200k tokens". Reading works even under Read-only.
 

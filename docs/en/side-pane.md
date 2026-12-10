@@ -71,7 +71,7 @@ The side pane is a panel on the right of the chat window. Without leaving the co
 | **Tools ▾** → **📄 Side pane** | Opens the pane. With no tab open, the [empty pane](#the-files-menu-and-the-empty-pane) shows. |
 | **Files ▾** → **New tab** → **New terminal** | Opens a shell in the selected conversation's working folder ([Opening a new terminal](#opening-a-new-terminal)). |
 | **Files ▾** → **New tab** → **New browser tab** | Opens an empty browser tab ([Opening a new browser tab](#opening-a-new-browser-tab)). |
-| Click the ▤ button on a Codex command row in a turn's steps | Opens that command's **Output** tab. |
+| Click the ▤ button on a Codex command row in a turn's steps | Opens that command's **Command output** tab (named **Output: <command>**). |
 | A model uses its terminal or browser tool | The tab appears by itself. When the model waits for your input or your go-ahead, the pane opens with that tab in front ([When a model uses the terminal](#when-a-model-uses-the-terminal), [When a model uses the browser](#when-a-model-uses-the-browser)). |
 
 - **File links**: links shown with a dotted underline in an answer. A model that points at a file with a Markdown link such as `[cart.js](src/cart.js#L42)` makes one. A link with only a file name and no folder, such as `app.js:3`, opens too. `http` and `https` addresses are not file links; they open in a new browser tab. Text that is not a link, such as a path in backticks (`src/cart.js`), does not open.

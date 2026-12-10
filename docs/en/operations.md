@@ -108,6 +108,7 @@ The console messages are in Korean only.
 | An immediate backup and verification is running | Backup and verification in progress |
 | A backup or restore job is running | Backup or restore in progress |
 | The Claude CLI is being updated | Updating Claude CLI |
+| A command a model ran in a side pane terminal is still running | A command a model ran in a terminal has not finished (…). Restart once it ends, or end it in the side pane first |
 | The saved server file (`live-view.js`) has a syntax error | The saved live-view.js has a syntax error, so the server was not restarted. … |
 | There is no autostart loop | The auto-start loop is not running, so the server would not come back if stopped now. … |
 
@@ -122,6 +123,7 @@ The same "is there anything that must not be cut off now" also shows in `busy` o
 
 - While the server is down, "Cannot reach the server. It resumes automatically once reconnected." appears at the top of open windows.
 - When the server is back, the window reconnects through the lookup it does about every 2 seconds.
+- Side pane: shells you opened end, and their tab says **This terminal has ended: the server restarted or the terminal was closed.** (open shells do not block a restart). The browser tab list is gone; only the sign-ins in its own profile stay. File tabs come back as they were ([Side pane](side-pane.md#reloading-and-restarting-the-server)).
 - If the page files the server serves changed after the window was opened, **⟳ New version · reload** appears in the header. Pressing it reloads while keeping your draft, the selected conversation and the receiving model. A tab hidden in the background reloads by itself when it has no running turn and no open panel.
 - The button's description says "The autostart loop brings the server back within 10 seconds". The actual time depends on the loop (the author's loop restarts it about 2 seconds later).
 
@@ -243,7 +245,11 @@ When the server starts, it prints the actual paths to the console (the record fi
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Every Claude turn fails at once, and the error has "The Claude CLI sign-in on this PC has expired" added | The Claude CLI sign-in expired. The server adds this hint when the error contains `Failed to authenticate`, `OAuth session expired`, `not logged in`, `Please run /login` or `Invalid API key` | `claude auth login` in a terminal. Check with `claude auth status` |
+| Every Claude turn fails at once, and the error has "The Claude CLI sign-in on this PC has expired" added | The Claude CLI sign-in expired. The server adds this hint when the error contains `Failed to authenticate`, `OAuth session expired`, `not logged in`, `Please run /login` or `Invalid API key` | `claude auth login` in a terminal. Check with `claude auth status`. Typing it in the side pane's **Files ▾** → **New tab** → **New terminal** works too (it uses the server's `CLAUDE_CONFIG_DIR`) |
+| **New terminal** is missing under **New tab** in the side pane's **Files ▾** | This PC has no way to start a terminal (neither `node-pty` nor the Codex CLI), or the window is on another device that may not type | `npm install node-pty` and restart the server, or install the Codex CLI. Check `terminal.on` and `provider` in `/api/meta`. On another device, allow it in ⚙ → **Side pane** in a window on this PC |
+| **New browser tab** is missing | This PC has neither Edge nor Chrome, or `AGENTCHAT_BROWSER=off` | Install Edge or Chrome, or put the program's path in `AGENTCHAT_BROWSER_BIN`, and restart the server. Check `browser.available` in `/api/meta` |
+| On a phone you cannot type into a side pane terminal, and **View only · …** shows | Other devices only watch by default | ⚙ → **Side pane** → **Allow terminal input from other devices** in a window on this PC (for the browser, **Allow driving the browser from other devices**). It is the same as letting that device run commands on this PC, so keep it on only while you need it |
+| The side pane browser refuses an address with **Blocked address: …** | The address is not `http` or `https`, or it is this chat window server's own address | A fixed limit ([Side pane](side-pane.md#addresses-it-refuses-and-what-it-cannot-do)). Open the chat window in another tab of your own browser |
 | A request you sent is refused with "Folder not found: …" | The folder in the 📁 field or in ⚙ **Working folder** does not exist on disk | Put an existing folder in the 📁 field, or fix ⚙ → **When the window first opens** → **Working folder** ([getting-started.md](getting-started.md#1-working-folder-when-the-window-first-opens)) |
 | The server or the worker ends right away and prints `ACC Studio에는 Node.js 24 이상이 필요합니다(지금 …)` followed by "ACC Studio needs Node.js 24 or later (found …)" | The Node version is lower than 24 (it uses the built-in `node:sqlite`) | Install Node.js 24 LTS from https://nodejs.org and run it again |
 | The server stops as soon as it starts, with `이미 <포트> 포트로 서버가 돌고 있어` ("a server is already running on port …") or `다른 프로그램이 쓰고 있어` ("another program is using it") | The port is in use (exit code 3). A server is already running, or `start`, `start:pc` and `lab` were started together | If one is already running, open that address in the browser. To use them together, give them different ports |
