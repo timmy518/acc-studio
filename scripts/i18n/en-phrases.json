@@ -1226,5 +1226,13 @@
  "변경을 불러오지 못했습니다.": "Could not load the change.",
  "새 파일입니다.": "A new file.",
  "표시할 변경이 없습니다.": "No change to show.",
- "작업 기록에서 크게 보기 ↗": "Open large in the work record ↗"
+ "작업 기록에서 크게 보기 ↗": "Open large in the work record ↗",
+ "팀 작업 중단": "Team task stopped",
+ "다른 대화의 요청으로 중단": "Stopped at another conversation's request",
+ "보내기 전에 중단됨": "Stopped before sending",
+ "사용자가 중단": "Stopped by the user",
+ "새 요청으로 전환되어 중단": "Stopped: replaced by a new request",
+ "대기 중 취소": "Cancelled while queued",
+ "시간 초과로 중단": "Stopped: timed out",
+ "권한·폴더": "Permission · folder"
 }
