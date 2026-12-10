@@ -773,6 +773,8 @@ const pageAssets = new Map([
   ['/context-usage.js', 'text/javascript; charset=utf-8'],
   ['/side-pane.css', 'text/css; charset=utf-8'], // the side pane beside the conversation (tabs: files, later terminal and browser)
   ['/side-pane.js', 'text/javascript; charset=utf-8'],
+  ['/side-browser.css', 'text/css; charset=utf-8'], // the side pane's 「브라우저」 tabs (src/server/browser-pane.js)
+  ['/side-browser.js', 'text/javascript; charset=utf-8'],
   ['/code-diff.css', 'text/css; charset=utf-8'], // the side pane draws a turn's change with the work record's diff view
   ['/code-diff.js', 'text/javascript; charset=utf-8'],
   // terminal tabs of the side pane (web/side-terminal.js) and xterm.js, which they load the first time a tab opens (web/vendor/xterm/README.md)
@@ -1014,6 +1016,13 @@ const terminals = require('./terminals').createTerminals({
 });
 // the terminal tool goes to the same turns as the settings tool, and only when this PC can start a terminal
 function termToolOn(job) { return terminals.on && settingsToolOn(job); }
+// The side pane's browser (src/server/browser-pane.js): this PC's Edge (or Chrome) without a window, shown in a 「브라우저」 tab and
+// driven from windows opened on this PC (or every signed-in device with ⚙ sidePane.remoteBrowser). Its profile is <state>/browser-profile.
+const browserPane = require('./browser-pane').createBrowserPane({
+  stateDir: STATE_DIR, port: PORT, tunnelPort: TUNNEL_PORT, isLocal: req => isLoopback(req), lang: () => i18n.current(), log: m => console.log(m),
+  allowRemote: () => !!(sessions.settings.sidePane && sessions.settings.sidePane.remoteBrowser), broadcast: (ev, data) => broadcast(ev, data)
+});
+process.on('exit', () => browserPane.close());
 // ---------- the steps of a turn, for the "작업 과정" list above each answer ----------
 // What the model did on the way to its answer, in order: thoughts (or their summaries, when the tool sends them), tool calls with
 // how they ended, and what it said before going on. Sent live as job.step events and kept per session for finished turns.
@@ -1428,6 +1437,12 @@ function applySetting(b) {
     if (cur.author !== 'model') delete cur.author; // the defaults (the owner authors, credit on) are not stored
     if (cur.credit !== false) delete cur.credit;
     if (Object.keys(cur).length) sessions.settings.commit = cur; else delete sessions.settings.commit;
+  }
+  if (b.sidePane && typeof b.sidePane === 'object' && typeof b.sidePane.remoteBrowser === 'boolean') { // the side pane's browser: driven from other devices too (off: this PC only)
+    const cur = { ...(sessions.settings.sidePane || {}) };
+    if (b.sidePane.remoteBrowser) cur.remoteBrowser = true; else delete cur.remoteBrowser;
+    if (Object.keys(cur).length) sessions.settings.sidePane = cur; else delete sessions.settings.sidePane;
+    browserPane.settingChanged(); broadcast('meta.changed', {});
   }
   saveSessions();
   return { ok: true };
@@ -4321,7 +4336,8 @@ const server = http.createServer(async (req, res) => {
       lan: LAN, proxy: TRUST_PROXY, tunnel: TUNNEL_PORT, local: isLoopback(req), token: !HASH_AUTH && isLoopback(req) && (LAN || TRUST_PROXY || TUNNEL_PORT) ? TOKEN : undefined, logins: Object.keys(logins).length,
       authMode: HASH_AUTH ? 'hash' : 'token', hasRecovery: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).hasRecovery : false, authUpdatedAt: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).updatedAt : null,
       addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], tokenFile: HASH_AUTH ? '' : TOKEN_FILE, settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: REVIEW_DEFAULT,
-      terminal: terminals.info(req) }); // the side pane's terminals: on, how, whether this window may type
+      terminal: terminals.info(req), // the side pane's terminals: on, how, whether this window may type
+      browser: browserPane.meta(req) });
   }
   if (req.method === 'POST' && url.pathname === '/api/logout') {
     const sid = cookies(req).agentchat; if (sid && logins[sid]) { delete logins[sid]; saveLogins(); }
@@ -4362,6 +4378,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/approval/list') return json(res, 200, { pending: [...approvals.values()].map(approvalView) });
   if (fileView.handle(req, res, url)) return; // GET /api/file, /api/file/raw: one file for the side pane, never a folder listing
   if (await terminals.handle(req, res, url)) return; // /api/terms, /api/term[/…]: the side pane's terminals; typing only from this PC unless ⚙ allows it
+  if (await browserPane.handle(req, res, url)) return; // /api/browser/*: the side pane's browser tabs (picture, input, addresses)
   if (url.pathname === '/api/files') {
     const sid = url.searchParams.get('session') || '';
     const ids = new Set([sid]); for (const m of membersOf(rootOf(sid))) ids.add(m);
@@ -5085,6 +5102,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && url.pathname === '/api/setting') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
     if (b && b.sidePane && b.sidePane.remoteTerminal !== undefined && !isLoopback(req)) return json(res, 403, { error: T('이 PC에서 연 창에서만 바꿀 수 있습니다') }); // another device may not let itself type into this PC
+    if (b && b.sidePane && typeof b.sidePane === 'object' && 'remoteBrowser' in b.sidePane && !isLoopback(req)) return json(res, 403, { error: T('이 PC의 창에서만 바꿀 수 있습니다') }); // another device may not give itself the browser
     const r = applySetting(b); if (r.error) return json(res, 400, { error: r.error });
     return json(res, 200, { ok: true, settings: sessions.settings });
   }

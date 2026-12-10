@@ -81,6 +81,10 @@ function createAgentSettings(d) {
     applies: '다음 Codex 턴부터', get: () => (S().codexRunner === 'exec' ? 'exec' : 'appserver'), set: v => d.applySetting({ codexRunner: v }) });
   add({ key: 'reviewPrompt', label: '자동 검토 지시문', type: 'text', max: 2000, ask: true, applies: '다음 자동 검토부터', note: '비우면 기본 지시문. {who}는 검토받는 모델 이름',
     get: () => S().reviewPrompt || '', set: v => d.applySetting({ reviewPrompt: v }) });
+  // ---- the side pane (⚙ 「옆 패널」): the browser tab, driven from other devices or from this PC only ----
+  add({ key: 'sidePane.remoteBrowser', label: '다른 기기에서 브라우저 조작 허용', type: 'bool', ask: true,
+    note: '켜면 로그인한 모든 기기에서 옆 패널 브라우저(이 PC의 Edge, 그 로그인 그대로)를 누르고 입력할 수 있다. 끄면(기본) 다른 기기는 보기만',
+    get: () => !!(S().sidePane && S().sidePane.remoteBrowser), set: v => d.applySetting({ sidePane: { remoteBrowser: v } }) });
   // ---- commits (studio/vcs/coauthors.js): who a commit credits, each user's own choice and the same for every model ----
   const C = () => S().commit || {};
   add({ key: 'commit.author', label: '커밋 작성자', type: 'enum', choices: () => ['owner', 'model'], labels: () => ({ owner: '사용자 (모델은 공동 작성자)', model: '모델 (사용자는 커미터·공동 작성자)' }), ask: true,

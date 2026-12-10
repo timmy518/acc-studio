@@ -7,11 +7,13 @@
 <title>{{CHAT_TITLE}}</title>
 <link rel="stylesheet" href="/chat-ui.css">
 <link rel="stylesheet" href="/side-pane.css">
+<link rel="stylesheet" href="/side-browser.css">
 <script src="/i18n.js"></script>
 <script src="/chat-ui.js"></script>
 <script src="/side-pane.js" defer></script>
 <link rel="stylesheet" href="/side-terminal.css">
 <script src="/side-terminal.js" defer></script>
+<script src="/side-browser.js" defer></script>
 </head>
 <body>
 <header>
@@ -173,6 +175,7 @@
   <div class="row"><label class="f" style="flex-basis:100%">커밋 주인 <input type="text" id="cmOwner" placeholder="이름 &lt;이메일&gt; · 비우면 저장소의 git 설정"></label><span class="is">GitHub 계정으로 보이게 하려면 GitHub가 그 계정과 잇는 주소(예: users.noreply.github.com 주소)를 쓰세요.</span></div>
   <h3>옆 패널</h3>
   <div class="row" id="spTermRow" style="display:none"><label class="f"><input type="checkbox" id="spRemoteTerm"> 다른 기기에서 터미널 입력 허용</label><span class="is">꺼 두면(기본) 휴대폰 같은 다른 기기에서는 옆 패널의 터미널을 보기만 합니다. 켜면 로그인한 어느 기기에서나 이 PC에서 명령을 실행할 수 있습니다. 이 PC에서 연 창에서만 바꿀 수 있습니다.</span></div>
+  <div class="row" id="spBrowserRow" style="display:none"><label class="f"><input type="checkbox" id="spRemoteBrowser"> 다른 기기에서 브라우저 조작 허용</label><span class="is"></span></div>
   <h3>이 기기</h3>
   <div class="row"><label class="f"><input type="checkbox" id="notify"> 턴이 끝나면 소리와 알림으로 알리기</label></div>
 </div>
@@ -1628,7 +1631,7 @@ function connectEvents(reconnecting){
       renderConvs(); liveFilter(); updateGoBtn();
     }
   });
-  for(const t of ['job.start','job.queued','job.session','job.text','job.tool','job.step','job.note','job.done'])es.addEventListener(t,ev=>onEvent(t,JSON.parse(ev.data)));es.addEventListener('approval.ask',ev=>approvalCard(JSON.parse(ev.data)));es.addEventListener('approval.done',ev=>approvalDone(JSON.parse(ev.data)));es.addEventListener('meta.changed',()=>{loadMeta()});es.addEventListener('debate.progress',ev=>onDebate('debate.progress',JSON.parse(ev.data)));es.addEventListener('debate.done',ev=>onDebate('debate.done',JSON.parse(ev.data)));es.addEventListener('conv.renamed',()=>loadConvs());es.addEventListener('conv.review',()=>loadConvs());es.addEventListener('conv.forked',()=>loadConvs());es.addEventListener('conv.role',()=>loadConvs());es.addEventListener('conv.deleted',ev=>{const d=JSON.parse(ev.data);dropConv(d.root,d.members)});es.addEventListener('team.progress',ev=>onTeam('team.progress',JSON.parse(ev.data)));es.addEventListener('team.done',ev=>onTeam('team.done',JSON.parse(ev.data)));es.addEventListener('schedule.ran',()=>{if($('#schedPanel').style.display!=='none')openSched();loadConvs()});es.addEventListener('digest.ready',ev=>{const d=JSON.parse(ev.data);if(!d.empty)viewDigest(d.date);if($('#schedPanel').style.display!=='none')openSched()});es.addEventListener('usage.turn',()=>{if(usageOpen())loadUsage()});es.addEventListener('usage.limits',()=>{loadLimitsBadge();if(usageOpen())loadUsage()});if(window.ctxUsage)ctxUsage.listen(es);window.pageEvents=es;if(window.SideTerminal)SideTerminal.listen(es,reconnecting); /* terminal tabs (web/side-terminal.js) */es.onerror=()=>{es.close();setTimeout(()=>connectEvents(true),3000)}}
+  for(const t of ['job.start','job.queued','job.session','job.text','job.tool','job.step','job.note','job.done'])es.addEventListener(t,ev=>onEvent(t,JSON.parse(ev.data)));es.addEventListener('approval.ask',ev=>approvalCard(JSON.parse(ev.data)));es.addEventListener('approval.done',ev=>approvalDone(JSON.parse(ev.data)));es.addEventListener('meta.changed',()=>{loadMeta()});es.addEventListener('debate.progress',ev=>onDebate('debate.progress',JSON.parse(ev.data)));es.addEventListener('debate.done',ev=>onDebate('debate.done',JSON.parse(ev.data)));es.addEventListener('conv.renamed',()=>loadConvs());es.addEventListener('conv.review',()=>loadConvs());es.addEventListener('conv.forked',()=>loadConvs());es.addEventListener('conv.role',()=>loadConvs());es.addEventListener('conv.deleted',ev=>{const d=JSON.parse(ev.data);dropConv(d.root,d.members)});es.addEventListener('team.progress',ev=>onTeam('team.progress',JSON.parse(ev.data)));es.addEventListener('team.done',ev=>onTeam('team.done',JSON.parse(ev.data)));es.addEventListener('schedule.ran',()=>{if($('#schedPanel').style.display!=='none')openSched();loadConvs()});es.addEventListener('digest.ready',ev=>{const d=JSON.parse(ev.data);if(!d.empty)viewDigest(d.date);if($('#schedPanel').style.display!=='none')openSched()});es.addEventListener('usage.turn',()=>{if(usageOpen())loadUsage()});es.addEventListener('usage.limits',()=>{loadLimitsBadge();if(usageOpen())loadUsage()});if(window.ctxUsage)ctxUsage.listen(es);window.pageEvents=es;if(window.SideTerminal)SideTerminal.listen(es,reconnecting); /* terminal tabs (web/side-terminal.js) */state.es=es;window.dispatchEvent(new CustomEvent('agentchat:events',{detail:es})); /* the side pane's tab kinds (side-browser.js) listen on the same stream */es.onerror=()=>{es.close();setTimeout(()=>connectEvents(true),3000)}}
 $('#scroll').addEventListener('scroll',()=>{const m=$('#scroll'),gap=m.scrollHeight-m.scrollTop-m.clientHeight,jb=$('#jump'),user=scrollIntent();
   if(user)state.atBottom=gap<=60; /* see scrollIntent: nothing but the reader's own scrolling changes whether the view follows */
   const previous = state.previousScrollTop;

@@ -56,6 +56,7 @@ const SUITES = [
   ['login-trust', 'window', s('tests/login-trust/login-trust-test.js')],
   ['file-view', 'window', s('tests/file-view/file-view-test.js')],
   ['terminal', 'window', s('tests/terminal/terminal-test.js')],
+  ['browser-pane', 'window', s('tests/browser-pane/browser-pane-test.js')], // this PC's Edge or Chrome; skips itself without one
   ['token-files', 'window', s('tests/token-files/server-test.js')],
   ['limits/claude', 'window', s('tests/limits/claude-limits-test.js')],
   ['claude-cli', 'window', s('tests/claude-cli/claude-cli-test.js')],
@@ -79,6 +80,7 @@ const SUITES = [
   ['page/context-usage', 'browser', s('tests/page/context-usage-page-test.cjs'), { needs: ['chrome'] }],
   ['page/side-pane', 'browser', s('tests/page/side-pane-test.cjs'), { needs: ['chrome'] }],
   ['page/side-terminal', 'browser', s('tests/page/side-terminal-test.cjs'), { needs: ['chrome'] }],
+  ['page/side-browser', 'browser', s('tests/page/side-browser-test.cjs'), { needs: ['chrome'] }],
   ['backup-hardening', 'tools', t('tests/backup-hardening-test.js')],
   ['backup-jj', 'tools', t('tests/backup-jj-test.js')],
   ['studio-native', 'tools', t('tests/studio-native-test.js')],

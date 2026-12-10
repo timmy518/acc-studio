@@ -1,0 +1,399 @@
+'use strict';
+/* The side pane's 「브라우저」 tabs (a kind of web/side-pane.js). The server runs this PC's Edge without a window
+   (src/server/browser-pane.js); a tab here shows its picture and hands clicks, the wheel, keys, pasted text and finished Korean
+   syllables back to it. The tabs live in the server: every window shows the same ones, a reload finds them again, and a tab the
+   model opened (agentchat `browser`) appears here by itself.
+   - Picture: an <img> on GET /api/browser/stream?tab= (JPEG frames). It is open only while the tab is visible and the window is
+     not hidden, so a tab nobody looks at costs nothing.
+   - Size: the page in Edge is as big as the tab (ResizeObserver -> POST /api/browser/resize), so the picture is never scaled down.
+   - Input goes through a hidden textarea that holds the focus: a key down with text, IME composition only when it ends
+     (Input.insertText), paste as text, Ctrl+C / Ctrl+X copy the page's selection into this window's clipboard.
+   - Control: windows opened on this PC, or every device when ⚙ 「옆 패널 → 다른 기기에서 브라우저 조작 허용」 is on; elsewhere the
+     tab says 보기 전용 (tab.setLocalOnly) and sends nothing.
+   Events read from the page's EventSource (chat.html hands it over in the agentchat:events event): browser.tabs, browser.state,
+   browser.attention. CSS: web/side-browser.css (.sb-*). */
+(() => {
+  if (!window.SidePane) return;
+  const byId = id => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const button = (cls, text, title) => { const b = el('button', cls, text); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); } return b; };
+  const say = (msg, kind) => { if (typeof toast === 'function') toast(msg, kind); };
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  const st = { info: null, map: new Map(), dismissed: new Set(), registered: false, seq: 0 };
+  const control = () => !!(st.info && st.info.control);
+  const remoteOk = () => !!(st.info && st.info.remote);
+  const post = (op, body) => fetch('/api/browser/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: JSON.stringify(body) })
+    .then(r => r.json().catch(() => ({ ok: false, error: T('서버에서 답을 받지 못했습니다. (HTTP {0})', r.status) }))).catch(() => ({ ok: false, error: T('서버에 연결하지 못했습니다.') }));
+  const hostOf = u => { try { return new URL(u).host; } catch { return ''; } };
+
+  // ---- the server's tabs, mirrored ----
+  async function refresh() {
+    let j = null;
+    try { const r = await fetch('/api/browser/tabs', { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch { /* offline */ }
+    if (!j) return;
+    st.info = j;
+    settingRow();
+    if (!j.available) return;
+    register();
+    mirror(j.tabs || []);
+    for (const t of SidePane.tabs()) if (t.type === 'browser') paintControl(t);
+  }
+  function mirror(list) {
+    const ids = new Set(list.map(s => s.id));
+    for (const s of list) one(s);
+    for (const [sid, tab] of [...st.map]) if (!ids.has(sid)) { st.map.delete(sid); tab.data.gone = true; tab.close(); }
+  }
+  function one(s) {
+    let tab = st.map.get(s.id);
+    if (!tab && s.req) { const t = SidePane.tabs().find(x => x.type === 'browser' && x.data.key === s.req && !x.data.sid); if (t) { adopt(t, s.id); tab = t; } }
+    if (!tab) {
+      if (st.dismissed.has(s.id) || !st.registered) return null;
+      tab = SidePane.open('browser', { id: s.id, title: s.title || '' }, { show: false, focus: false });
+    }
+    paint(tab, s);
+    return tab;
+  }
+  function adopt(tab, sid) {
+    const d = tab.data;
+    d.sid = sid; st.map.set(sid, tab);
+    if (tab.visible()) { start(tab); resize(tab, true); }
+  }
+
+  // ---- the kind ----
+  function register() {
+    if (st.registered) return;
+    st.registered = true;
+    SidePane.register({
+      type: 'browser', icon: '🌐',
+      key: a => a.id,
+      title: a => a.title || T('새 탭'),
+      localOnly: !remoteOk(),
+      mount, show: start, hide: stop, unmount,
+      update() { /* the same tab again: nothing to change */ },
+      newTab: { label: T('새 브라우저 탭'), hint: T('이 PC의 {0}로 웹 페이지를 엽니다', (st.info && st.info.name) || 'Edge'), args: () => ({ id: 'new-' + Date.now().toString(36) + (++st.seq) }) }
+    });
+  }
+  function mount(host, tab) {
+    const d = tab.data;
+    d.key = tab.args.id; d.sid = /^new-/.test(d.key) ? '' : d.key; d.queue = []; d.n = 0;
+    if (d.sid) st.map.set(d.sid, tab);
+    host.classList.add('sb-host');
+    const bar = el('div', 'sb-bar');
+    const back = button('sm sb-nav', '←', T('뒤로')), fwd = button('sm sb-nav', '→', T('앞으로')), re = button('sm sb-nav', '⟳', T('새로 고침'));
+    const url = el('input', 'sb-url'); url.type = 'text'; url.setAttribute('inputmode', 'url'); url.setAttribute('autocomplete', 'off'); url.setAttribute('autocapitalize', 'off'); url.spellcheck = false;
+    url.placeholder = T('주소를 넣고 Enter'); url.setAttribute('aria-label', T('주소'));
+    bar.append(back, fwd, re, url);
+    const notes = el('div', 'sb-notes');
+    const screen = el('div', 'sb-screen');
+    const img = new Image(); img.className = 'sb-img'; img.alt = ''; img.draggable = false; img.src = BLANK;
+    const ime = el('textarea', 'sb-ime'); ime.setAttribute('aria-label', T('브라우저에 입력')); ime.setAttribute('autocomplete', 'off'); ime.setAttribute('autocapitalize', 'off'); ime.spellcheck = false; ime.rows = 1;
+    const hint = el('div', 'sb-hint');
+    screen.append(img, ime, hint);
+    host.append(bar, notes, screen);
+    Object.assign(d, { bar, back, fwd, re, url, notes, screen, img, ime, hint });
+    back.onclick = () => nav(tab, 'back');
+    fwd.onclick = () => nav(tab, 'forward');
+    re.onclick = () => nav(tab, d.state && d.state.loading ? 'stop' : 'reload');
+    url.onkeydown = ev => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); go(tab); } else if (ev.key === 'Escape') { url.value = (d.state && d.state.url) || ''; url.blur(); } };
+    url.onfocus = () => url.select();
+    img.onload = () => { if (img.src !== BLANK) { d.drawn = true; paintHint(tab); } };
+    img.onerror = () => { if (d.streaming) { d.streaming = false; setTimeout(() => { if (tab.visible() && !d.streaming) start(tab); }, 2000); } };
+    pointer(tab); keys(tab);
+    d.ro = new ResizeObserver(() => { clearTimeout(d.rt); d.rt = setTimeout(() => resize(tab), 150); });
+    d.ro.observe(screen);
+    paint(tab, d.state || { id: d.sid, url: '', title: tab.args.title || '' });
+    paintControl(tab);
+  }
+  function unmount(host, tab) {
+    const d = tab.data;
+    stop(host, tab);
+    if (d.ro) d.ro.disconnect();
+    if (d.sid && !d.gone) { st.map.delete(d.sid); if (control()) post('close', { tab: d.sid }); else st.dismissed.add(d.sid); }
+  }
+
+  // ---- the picture ----
+  function start(host, tab) {
+    tab = tab || host; const d = tab.data;
+    if (!d.sid || d.streaming || document.hidden) return;
+    d.streaming = true;
+    const s = d.state || {}; d.streamW = s.w; d.streamH = s.h;
+    d.img.src = '/api/browser/stream?tab=' + encodeURIComponent(d.sid) + '&n=' + (++d.n);
+    resize(tab, true);
+  }
+  function stop(host, tab) {
+    tab = tab || host; const d = tab.data;
+    if (!d.streaming) return;
+    d.streaming = false;
+    d.img.src = BLANK; // ends the stream; the server stops the screencast when nobody watches
+  }
+  document.addEventListener('visibilitychange', () => {
+    for (const t of SidePane.tabs()) if (t.type === 'browser') { if (document.hidden) stop(t); else if (t.visible()) start(t); }
+  });
+  function resize(tab, force) {
+    const d = tab.data;
+    if (!d.sid || !control() || !tab.visible()) return;
+    const r = d.screen.getBoundingClientRect();
+    const w = Math.round(r.width), h = Math.round(r.height), dpr = Math.min(2, Math.max(1, Math.round((window.devicePixelRatio || 1) * 100) / 100));
+    if (w < 50 || h < 50) return;
+    const k = w + 'x' + h + '@' + dpr;
+    if (!force && k === d.size) return;
+    if (k === d.size && force && d.sizeSent && Date.now() - d.sizeSent < 1000) return;
+    d.size = k; d.sizeSent = Date.now();
+    post('resize', { tab: d.sid, w, h, dpr });
+  }
+
+  // ---- what the tab shows: the address, the buttons, notes ----
+  function paint(tab, s) {
+    const d = tab.data;
+    d.state = Object.assign({}, d.state || {}, s);
+    s = d.state;
+    tab.setTitle(s.title || hostOf(s.url) || T('새 탭'), s.url || '');
+    if (!d.url) return;
+    if (document.activeElement !== d.url) d.url.value = s.url || '';
+    d.back.disabled = !control() || !s.canBack;
+    d.fwd.disabled = !control() || !s.canForward;
+    d.re.textContent = s.loading ? '✕' : '⟳';
+    d.re.title = s.loading ? T('멈춤') : T('새로 고침'); d.re.setAttribute('aria-label', d.re.title);
+    d.re.disabled = !control() || !d.sid;
+    d.screen.classList.toggle('loading', !!s.loading);
+    paintNotes(tab); paintHint(tab);
+    // the page's size changed (this window or another one resized it): a browser keeps an <img> stream at its first picture's size
+    if (d.streaming && s.w && s.h && (s.w !== d.streamW || s.h !== d.streamH)) { stop(tab); start(tab); }
+  }
+  function paintControl(tab) {
+    const d = tab.data;
+    tab.setLocalOnly(!remoteOk(), T('보기 전용 · 브라우저 조작은 이 PC에서 연 창에서만 할 수 있습니다 (이 PC의 ⚙ 설정 → 옆 패널에서 풀 수 있습니다)'));
+    if (!d.url) return;
+    d.url.readOnly = !control();
+    d.screen.classList.toggle('ro', !control());
+    d.ime.disabled = !control();
+    paint(tab, {});
+  }
+  function paintHint(tab) {
+    const d = tab.data, s = d.state || {};
+    let text = '';
+    if (!d.sid && !s.url) text = control() ? T('위의 칸에 주소를 넣으세요. 이 PC의 {0}로 열리고, 로그인은 이 브라우저에 남습니다.', (st.info && st.info.name) || 'Edge') : T('아직 연 페이지가 없습니다.');
+    else if (s.crashed) text = T('페이지가 멈췄습니다. ⟳로 다시 불러오세요.');
+    else if (s.sleeping && !d.drawn) text = T('브라우저를 깨우는 중…');
+    else if (!d.drawn && d.streaming) text = T('화면을 불러오는 중…');
+    d.hint.textContent = text; d.hint.hidden = !text;
+  }
+  function paintNotes(tab) {
+    const d = tab.data, s = d.state || {};
+    d.notes.textContent = '';
+    if (s.wait) {
+      const n = el('div', 'sb-note wait');
+      n.append(el('span', 'tx', T('🤖 모델이 기다립니다: {0}', s.wait.message)));
+      if (control()) { const b = button('sm sb-go', T('계속'), T('다 했으면 눌러서 모델에게 알립니다')); b.onclick = async () => { b.disabled = true; const r = await post('continue', { tab: d.sid }); if (r.ok === false) { b.disabled = false; say(r.error, 'err'); } }; n.append(b); }
+      d.notes.append(n);
+    }
+    if (s.dialog) {
+      const n = el('div', 'sb-note dlg'), kind = s.dialog.type;
+      n.append(el('span', 'tx', (kind === 'beforeunload' ? T('페이지를 떠날까요?') : T('페이지의 질문: {0}', s.dialog.message))));
+      if (control()) {
+        let inp = null;
+        if (kind === 'prompt') { inp = el('input', 'sb-dlgin'); inp.type = 'text'; inp.value = s.dialog.prompt || ''; inp.setAttribute('aria-label', T('답')); n.append(inp); }
+        const ok = button('sm sb-go', T('확인')); ok.onclick = () => post('dialog', { tab: d.sid, accept: true, text: inp ? inp.value : undefined });
+        n.append(ok);
+        if (kind !== 'alert') { const no = button('sm', T('취소')); no.onclick = () => post('dialog', { tab: d.sid, accept: false }); n.append(no); }
+      }
+      d.notes.append(n);
+    }
+    if (s.notice && s.notice.at !== d.noticeSeen) {
+      const n = el('div', 'sb-note info');
+      n.append(el('span', 'tx', s.notice.text));
+      const x = button('sm sb-x', '×', T('닫기')); x.onclick = () => { d.noticeSeen = s.notice.at; paintNotes(tab); };
+      n.append(x);
+      d.notes.append(n);
+    }
+  }
+
+  // ---- buttons and the address ----
+  async function nav(tab, op) {
+    const d = tab.data;
+    if (!d.sid || !control()) return;
+    const r = await post('nav', { tab: d.sid, op });
+    if (r.ok === false) say(r.error || T('하지 못했습니다'), 'err');
+  }
+  async function go(tab) {
+    const d = tab.data, v = d.url.value.trim();
+    if (!v || !control()) return;
+    const r = await post('open', d.sid ? { tab: d.sid, url: v } : { url: v, req: d.key });
+    if (r.ok === false) { say(r.error || T('열지 못했습니다'), 'err'); return; }
+    if (!d.sid && r.tab && r.tab.id) { adopt(tab, r.tab.id); paint(tab, r.tab); }
+    if (r.error) say(T('페이지를 불러오지 못했습니다: {0}', r.error), 'err');
+    d.url.blur();
+    d.ime.focus({ preventScroll: true });
+  }
+
+  // ---- input ----
+  function send(tab, ev) {
+    const d = tab.data;
+    if (!d.sid || !control()) return;
+    if (d.moveTimer && !(ev.t === 'm' && ev.e === 'move')) { clearTimeout(d.moveTimer); d.moveTimer = null; d.queue.push(d.lastMove); } // a move waiting to go goes first, in order
+    d.queue.push(ev);
+    if (!d.busy) flush(tab);
+  }
+  async function flush(tab) {
+    const d = tab.data;
+    d.busy = true;
+    while (d.queue.length) {
+      const events = d.queue.splice(0, 120);
+      const r = await post('input', { tab: d.sid, events });
+      if (r && r.ok === false) { d.queue.length = 0; if (r.code === 'view-only') refresh(); else if (r.error) say(r.error, 'err'); }
+    }
+    d.busy = false;
+  }
+  const mods = ev => (ev.altKey ? 1 : 0) | (ev.ctrlKey ? 2 : 0) | (ev.metaKey ? 4 : 0) | (ev.shiftKey ? 8 : 0);
+  const BTN = ['left', 'middle', 'right', 'back', 'forward'];
+  // where on the page a point of the picture is (0..1 of the page's width and height); the picture sits at the top left
+  function at(tab, ev) {
+    const d = tab.data, r = d.img.getBoundingClientRect(), s = d.state || {};
+    const nw = d.img.naturalWidth > 1 ? d.img.naturalWidth : s.w || r.width, nh = d.img.naturalHeight > 1 ? d.img.naturalHeight : s.h || r.height;
+    const sc = Math.min(r.width / nw, r.height / nh) || 1, w = nw * sc, h = nh * sc;
+    const x = (ev.clientX - r.left) / w, y = (ev.clientY - r.top) / h;
+    return { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1 };
+  }
+  function move(tab, p, ev, held) {
+    const d = tab.data;
+    d.lastMove = { t: 'm', e: 'move', x: p.x, y: p.y, b: held ? BTN[0] : 'none', bs: ev.buttons | 0, m: mods(ev) };
+    if (!d.moveTimer) d.moveTimer = setTimeout(() => { d.moveTimer = null; if (d.lastMove) { d.queue.push(d.lastMove); if (!d.busy) flush(tab); } }, held ? 16 : 60);
+  }
+  function pointer(tab) {
+    const d = tab.data, sc = d.screen;
+    let touch = null;
+    sc.addEventListener('pointerdown', ev => {
+      if (!control() || !d.sid) return;
+      d.ime.focus({ preventScroll: true });
+      const p = at(tab, ev); if (!p.inside) return;
+      ev.preventDefault();
+      try { sc.setPointerCapture(ev.pointerId); } catch { /* old browser */ }
+      if (ev.pointerType === 'touch') { touch = { x: ev.clientX, y: ev.clientY, p, scroll: false }; return; }
+      const now = Date.now(), last = d.lastDown;
+      const n = last && now - last.t < 450 && Math.abs(last.x - ev.clientX) < 6 && Math.abs(last.y - ev.clientY) < 6 && last.b === ev.button ? Math.min(3, last.n + 1) : 1;
+      d.lastDown = { t: now, x: ev.clientX, y: ev.clientY, n, b: ev.button };
+      send(tab, { t: 'm', e: 'down', x: p.x, y: p.y, b: BTN[ev.button] || 'left', bs: ev.buttons | 0, n, m: mods(ev) });
+    });
+    sc.addEventListener('pointermove', ev => {
+      if (!control() || !d.sid) return;
+      if (touch) { // a finger drags the page like a wheel; a tap clicks
+        const dx = ev.clientX - touch.x, dy = ev.clientY - touch.y;
+        if (!touch.scroll && Math.hypot(dx, dy) > 8) touch.scroll = true;
+        if (touch.scroll) { const p = at(tab, ev); send(tab, { t: 'w', x: p.x, y: p.y, dx: -dx, dy: -dy }); touch.x = ev.clientX; touch.y = ev.clientY; }
+        return;
+      }
+      const p = at(tab, ev); if (!p.inside) return;
+      move(tab, p, ev, (ev.buttons & 1) === 1);
+    });
+    const up = ev => {
+      if (!control() || !d.sid) return;
+      if (touch) { const t = touch; touch = null; if (!t.scroll && ev.type === 'pointerup') { send(tab, { t: 'm', e: 'down', x: t.p.x, y: t.p.y, b: 'left', bs: 1, n: 1 }); send(tab, { t: 'm', e: 'up', x: t.p.x, y: t.p.y, b: 'left', bs: 0, n: 1 }); } return; }
+      if (!d.lastDown) return;
+      const p = at(tab, ev);
+      send(tab, { t: 'm', e: 'up', x: Math.min(1, Math.max(0, p.x)), y: Math.min(1, Math.max(0, p.y)), b: BTN[ev.button] || 'left', bs: ev.buttons | 0, n: d.lastDown.n, m: mods(ev) });
+    };
+    sc.addEventListener('pointerup', up);
+    sc.addEventListener('pointercancel', up);
+    sc.addEventListener('contextmenu', ev => { if (control()) ev.preventDefault(); });
+    sc.addEventListener('wheel', ev => {
+      if (!control() || !d.sid) return;
+      ev.preventDefault();
+      const k = ev.deltaMode === 1 ? 40 : ev.deltaMode === 2 ? sc.clientHeight : 1;
+      const w = d.wheel || (d.wheel = { dx: 0, dy: 0 });
+      w.dx += ev.deltaX * k; w.dy += ev.deltaY * k; w.p = at(tab, ev); w.m = mods(ev);
+      if (!d.wheelTimer) d.wheelTimer = setTimeout(() => { d.wheelTimer = null; const x = d.wheel; d.wheel = null; if (x) send(tab, { t: 'w', x: x.p.x, y: x.p.y, dx: x.dx, dy: x.dy, m: x.m }); }, 30);
+    }, { passive: false });
+  }
+  function keys(tab) {
+    const d = tab.data, ime = d.ime;
+    const key = (e, ev, text) => send(tab, { t: 'k', e, key: ev.key, code: ev.code, kc: ev.keyCode, text: text || '', m: mods(ev), loc: ev.location, rep: !!ev.repeat });
+    const press = (k, code, kc, text) => { send(tab, { t: 'k', e: 'down', key: k, code, kc, text: text || '' }); send(tab, { t: 'k', e: 'up', key: k, code, kc }); };
+    ime.addEventListener('keydown', ev => {
+      if (!control() || ev.isComposing || ev.keyCode === 229) return; // an IME at work: its text comes when the syllable is done
+      const ctl = (ev.ctrlKey || ev.metaKey) && !ev.altKey;
+      if (ctl && /^[vV]$/.test(ev.key)) return; // the paste event brings the text
+      if (ctl && /^[cCxX]$/.test(ev.key)) { ev.preventDefault(); copy(tab, /x/i.test(ev.key)); return; }
+      ev.preventDefault();
+      const printable = ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+      key('down', ev, printable ? ev.key : ev.key === 'Enter' ? '\r' : '');
+    });
+    ime.addEventListener('keyup', ev => {
+      if (!control() || ev.isComposing || ev.keyCode === 229) return;
+      if ((ev.ctrlKey || ev.metaKey) && /^[vVcCxX]$/.test(ev.key)) return;
+      ev.preventDefault();
+      key('up', ev);
+    });
+    ime.addEventListener('compositionstart', () => d.screen.classList.add('composing'));
+    ime.addEventListener('compositionend', ev => { d.screen.classList.remove('composing'); if (ev.data && control()) send(tab, { t: 'x', text: ev.data }); ime.value = ''; });
+    ime.addEventListener('input', ev => { // keys an IME or a phone keyboard let through (keyCode 229)
+      if (ev.isComposing || ev.inputType === 'insertCompositionText' || !control()) return;
+      if (ev.inputType === 'insertText' && ev.data) send(tab, { t: 'x', text: ev.data });
+      else if (ev.inputType === 'insertLineBreak') press('Enter', 'Enter', 13, '\r');
+      else if (ev.inputType === 'deleteContentBackward') press('Backspace', 'Backspace', 8);
+      ime.value = '';
+    });
+    ime.addEventListener('paste', ev => {
+      if (!control()) return;
+      ev.preventDefault();
+      const text = ev.clipboardData ? ev.clipboardData.getData('text/plain') : '';
+      if (text) send(tab, { t: 'x', text });
+    });
+  }
+  async function copy(tab, cut) {
+    const d = tab.data;
+    const r = await post('copy', { tab: d.sid });
+    if (!r.ok || !r.text) return;
+    const ok = typeof copyText === 'function' ? await copyText(r.text) : false;
+    say(ok ? T('복사했습니다') : T('복사하지 못했습니다'), ok ? '' : 'err');
+    if (cut && ok) { send(tab, { t: 'k', e: 'down', key: 'Delete', code: 'Delete', kc: 46 }); send(tab, { t: 'k', e: 'up', key: 'Delete', code: 'Delete', kc: 46 }); }
+  }
+
+  // ---- events from the server ----
+  function listen(es) {
+    if (!es || es.__sideBrowser) return;
+    es.__sideBrowser = true;
+    es.addEventListener('browser.tabs', () => refresh());
+    es.addEventListener('browser.state', ev => { let s; try { s = JSON.parse(ev.data); } catch { return; } if (st.info && st.info.available) one(s); });
+    es.addEventListener('browser.attention', ev => {
+      let a; try { a = JSON.parse(ev.data); } catch { return; }
+      const tab = st.map.get(a.id) || null;
+      if (!tab) { refresh().then(() => { const t = st.map.get(a.id); if (t) attention(t, a); }); return; }
+      attention(tab, a);
+    });
+    refresh();
+  }
+  function attention(tab, a) {
+    if (a.kind === 'wait') { tab.attention(a.message, { open: true }); return; }
+    if (SidePane.isShown()) { tab.activate(); if (a.message) say(a.message); }
+    else tab.attention(a.message);
+  }
+  if (typeof state === 'object' && state && state.es) listen(state.es);
+  window.addEventListener('agentchat:events', ev => listen(ev.detail));
+
+  // ---- ⚙ 「옆 패널」: the switch for other devices ----
+  function settingRow() {
+    const row = byId('spBrowserRow'), box = byId('spRemoteBrowser');
+    if (!row || !box) return;
+    row.style.display = st.info && st.info.available ? '' : 'none';
+    box.checked = remoteOk();
+    const local = SidePane.isLocal();
+    box.disabled = !local;
+    const note = row.querySelector('.is');
+    if (note) note.textContent = local ? T('끄면(기본) 다른 기기에서는 화면만 보입니다. 켜면 로그인한 모든 기기에서 이 PC의 브라우저를 누르고 입력할 수 있고, 그 브라우저의 로그인도 그대로 쓰입니다.') : T('이 PC에서 연 창에서만 바꿀 수 있습니다.');
+    if (!box.dataset.wired) {
+      box.dataset.wired = '1';
+      box.addEventListener('change', async () => {
+        const on = box.checked;
+        if (on && typeof askYes === 'function' && !await askYes(T('다른 기기에서도 옆 패널 브라우저를 누르고 입력할 수 있게 할까요? 그 브라우저는 이 PC의 로그인을 그대로 씁니다.'), { ok: T('허용') })) { box.checked = false; return; }
+        const r = await fetch('/api/setting', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: JSON.stringify({ sidePane: { remoteBrowser: on } }) }).then(x => x.json()).catch(() => ({ error: T('저장하지 못했습니다') }));
+        if (r.error) { say(r.error, 'err'); box.checked = !on; return; }
+        const s = byId('setSaved'); if (s) { s.textContent = T('저장됨'); setTimeout(() => { if (s.textContent === T('저장됨')) s.textContent = ''; }, 1800); }
+        refresh();
+      });
+    }
+  }
+  { const p = byId('settingsPanel'); if (p) new MutationObserver(() => { if (p.style.display !== 'none') settingRow(); }).observe(p, { attributes: true, attributeFilter: ['style'] }); }
+
+  window.SideBrowser = { refresh, listen, state: st };
+  if (!(typeof state === 'object' && state && state.es)) refresh();
+})();
