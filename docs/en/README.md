@@ -2,9 +2,9 @@
 
 **English** | [한국어](../ko/README.md)
 
-> As of 2026-12-10 · v1.3.0
+> As of 2026-12-10 · v1.4.0
 
-These are the 19 detailed docs of ACC Studio. The Korean edition with the same content and structure is in the [Korean detailed docs](../ko/README.md) under the same file names. To go back to the top-level README, open the [English README](../../README.md) or the [Korean README](../../README.ko.md). The list of screenshots used in the docs is in the [screenshot list](../images/en/catalog.md) (screenshots are in the dark theme; the few used where the docs explain the theme also come in light).
+These are the 20 detailed docs of ACC Studio. The Korean edition with the same content and structure is in the [Korean detailed docs](../ko/README.md) under the same file names. To go back to the top-level README, open the [English README](../../README.md) or the [Korean README](../../README.ko.md). The list of screenshots used in the docs is in the [screenshot list](../images/en/catalog.md) (the window has a single theme, so the screenshots have a single look).
 
 ## If you are new, read them in this order
 
@@ -26,7 +26,8 @@ After that, pick the docs you need from the list below.
 ## Screens and features
 
 - [screens.md](screens.md) — Screens. The chat window, login, work history, backup and cluster screens explained with screenshots.
-- [features.md](features.md) — Features and usage. Sending, handling conversations, models working together, schedules, snapshots, usage, the ⚙ Settings panel and more.
+- [features.md](features.md) — Features and usage. Sending, handling conversations, models working together, how finished turns are marked (done, stopped, failed), schedules, snapshots, usage, context usage, the look and colours, the ⚙ Settings panel and more.
+- [side-pane.md](side-pane.md) — Side pane. The panel on the right that opens answers' file links and **📝 Changed files** as tabs, the text, preview, picture and turn-change views, which files it can open, width and phone layout.
 - [permissions.md](permissions.md) — Permissions and approval cards. What Safe, Auto, Read-only and Plan only do for each model, approval cards, security limits.
 
 ## Work records (version control)
