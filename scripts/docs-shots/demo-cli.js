@@ -141,7 +141,7 @@ process.stdin.on('data', d => { input += d; }).on('end', () => { turn().catch(e 
 function post(op, body, timeoutMs = 15 * 60 * 1000) {
   return new Promise(resolve => {
     const data = JSON.stringify({ jobId: process.env.AGENT_CHAT_JOB || '', ...body });
-    const req = http.request({ host: '127.0.0.1', port: Number(process.env.AGENT_CHAT_PORT), path: op, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1' } }, res => {
+    const req = http.request({ host: '127.0.0.1', port: Number(process.env.AGENT_CHAT_PORT), path: op, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
       let s = ''; res.on('data', c => s += c); res.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { resolve({ raw: s }); } });
     });
     req.on('error', e => resolve({ error: e.message }));
