@@ -24,7 +24,8 @@ RUN ARCH=$(dpkg --print-architecture) && \
 
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --omit=dev || npm install --omit=dev
+# --ignore-scripts: jj and Dolt are installed above, and only package.json is here yet (the postinstall would run scripts/install-tools.js)
+RUN npm ci --omit=dev --ignore-scripts || npm install --omit=dev --ignore-scripts
 COPY . .
 
 ENV TZ=Asia/Seoul \

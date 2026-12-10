@@ -1,10 +1,15 @@
 'use strict';
 // Auto-discovers native CLI binaries (jj, dolt, git, gh, python, tailscale) across PATH and user-space install folders.
+// ACC Studio's own copies of jj and Dolt (scripts/install-tools.js, which `npm ci` runs) sit in <program folder>/tools/bin, or in
+// AGENTCHAT_TOOLS_DIR/bin when that is set. That folder is searched first: it is filled only when a tool was missing on this PC or
+// the user asked for ACC Studio's copy (npm run tools -- --force). STUDIO_BIN_<NAME> still beats every folder.
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const cache = new Map();
+const APP_ROOT = path.resolve(__dirname, '..', '..', '..');
+const toolsBin = () => path.join(process.env.AGENTCHAT_TOOLS_DIR ? path.resolve(process.env.AGENTCHAT_TOOLS_DIR) : path.join(APP_ROOT, 'tools'), 'bin');
 const isWin = process.platform === 'win32';
 const candidates = name => (isWin && !/\.(exe|cmd|bat)$/i.test(name) ? [name + '.exe', name + '.cmd', name + '.bat'] : [name]);
 
@@ -62,7 +67,7 @@ function findBin(name) {
   if (cache.has(name)) return cache.get(name);
 
   const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  const allDirs = [...pathDirs, ...extraDirs()];
+  const allDirs = [toolsBin(), ...pathDirs, ...extraDirs()];
   // Prefer native .exe across all dirs before falling back to .cmd/.bat wrappers
   for (const file of candidates(name)) {
     for (const dir of allDirs) {

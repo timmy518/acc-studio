@@ -1,6 +1,8 @@
 # Docker build context exclusions (keep image clean, fast, Linux-only, zero plaintext secrets)
 .git/
 node_modules/
+# jj and Dolt for this PC (scripts/install-tools.js); the image installs its own
+tools/
 lab-data/
 nas-data/
 # what the NAS container writes next to the compose file (./data, ./backups): DB, sign-in hash, vault, backups

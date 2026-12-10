@@ -52,6 +52,9 @@ acc-studio-open-proxy.cmd
 # Registered-project link file written by auto-push (the registry in the state DB is what counts; it names the GitHub repo)
 .agentchat-project.json
 
+# jj and Dolt that npm ci puts into the program folder (scripts/install-tools.js)
+/tools/
+
 # Dependencies & OS noise
 node_modules/
 .DS_Store
