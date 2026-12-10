@@ -93,6 +93,18 @@ try{
  }
  if(tabsN()){for(const t of SidePane.tabs())t.close();SidePane.hide();await tick(250);
    check('closing every tab forgets the conversation\\'s kept tabs',!(JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')||'{}')['pane-chat']),localStorage.getItem('agentchat.sidePane.tabs'));}
+ if(W===390){ /* after a reload the server's terminal and browser tabs may come back before the conversation is picked */
+   SidePane.register({type:'live',icon:'L',title:a=>'live '+a.id,mount(h){h.append(document.createTextNode('live'))}});
+   localStorage.setItem('agentchat.sidePane.tabs',JSON.stringify({'pane-chat':{tabs:[{type:'file',args:{path:'src/app.js',conv:'pane-chat',cwd:'C:/work'},state:{view:'source'}}],active:0,shown:false,at:Date.now()}}));
+   localStorage.setItem('agentchat.sidePane.tabs',JSON.stringify({...JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')),'pane-other':{tabs:[{type:'file',args:{path:'docs/guide.md',conv:'pane-other',cwd:'C:/work'},state:null}],active:0,shown:false,at:Date.now()}}));
+   SidePane.open('live',{id:'x'},{show:false});
+   SidePane.open('live',{id:'y'},{show:false,conv:'pane-other'}); /* a terminal of another conversation that came back after the reload */
+   await selectConv(testConvs[0]);await tick(300);
+   check('a tab of a kind that comes back by itself (no persist: terminal, browser) does not stop the kept tabs from coming back',SidePane.tabs().some(t=>t.type==='file')&&SidePane.tabs().some(t=>t.type==='live'),SidePane.tabs().map(t=>t.type));
+   check('nor does one of another conversation make the page forget that conversation\\'s kept tabs',!!(JSON.parse(localStorage.getItem('agentchat.sidePane.tabs')||'{}')['pane-other']),localStorage.getItem('agentchat.sidePane.tabs'));
+   SidePane.tabs().find(t=>t.args.id==='y').close();
+   for(const t of SidePane.tabs())t.close();SidePane.hide();await tick(250);
+ }
  check('the side pane script is loaded and the panel sits in the right-hand column',window.SidePane&&P()&&P().parentElement.id==='drawer'&&P().classList.contains('panel'));
  check('the tools menu has one entry for it and no new button is in sight',!!document.querySelector('#toolsBtn + .menu #sidePaneBtn')&&!document.querySelector('header > #sidePaneBtn'));
  const web=[...document.querySelectorAll('#list .card .body a')].find(a=>a.textContent==='웹 문서'||a.textContent==='web');

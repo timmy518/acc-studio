@@ -23,7 +23,8 @@
    Keeping tabs over a reload (a refresh, or the page reloading itself for a new server version): the open tabs of each conversation
    are kept in this browser (localStorage agentchat.sidePane.tabs: { <conversation root>: { tabs: [{ type, args, state }], active, shown,
    at } }, the last 30 conversations). A tab belongs to the conversation of args.conv, else to the one selected when it was opened.
-   When a conversation is selected and the pane has no tab open (so also right after a reload), its kept tabs are opened again
+   When a conversation is selected and the pane has no tab of a keeping kind open (so also right after a reload, even when the
+   terminal and browser tabs, which come back from the server by themselves, were opened first), its kept tabs are opened again
    (without focus; the kept picked tab is picked, the pane shown if it was) and each kind builds its tab as usual: it reads its
    content again. Only kinds with persist take part:
      persist: true                       keep tab.args as they are
@@ -270,6 +271,7 @@
   // ---- keeping the tabs of each conversation over a reload (localStorage TABS_KEY; see the head of this file) ----
   const owners = new Set(), pending = new Map(); // conversations whose kept tabs this page writes; kept tabs of kinds not registered yet
   let persistTimer = 0, restoring = false;
+  const keeps = t => { const k = kinds.get(t.type); return !!(k && k.persist); }; // a tab of a kind that takes part in keeping
   function readKept() { try { const j = JSON.parse(store.get(TABS_KEY) || '{}'); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; } catch { return {}; } }
   function keptOf(tab) {
     const k = kinds.get(tab.type);
@@ -283,7 +285,7 @@
     clearTimeout(persistTimer); persistTimer = 0;
     if (restoring) return;
     const all = readKept(), cur = currentConv(), now = Date.now();
-    for (const t of tabs) if (t.conv) owners.add(t.conv);
+    for (const t of tabs) if (t.conv && keeps(t)) owners.add(t.conv); // a terminal or browser tab alone does not make this page forget a conversation's kept tabs
     for (const conv of owners) {
       const list = [], mine = [];
       for (const t of tabs) if (t.conv === conv) { const s = keptOf(t); if (s) { list.push(s); mine.push(t); } }
@@ -315,7 +317,7 @@
     return made.filter(Boolean);
   }
   function restoreConv(conv) {
-    if (!conv || tabs.length) return;
+    if (!conv || tabs.some(keeps)) return;
     const kept = readKept()[conv];
     if (!kept || !Array.isArray(kept.tabs) || !kept.tabs.length) return;
     owners.add(conv);

@@ -203,7 +203,7 @@
     ST.terms.set(m.id, Object.assign({}, ST.terms.get(m.id) || {}, m));
     const have = ST.tabs.get(m.id);
     if (have) { if (opts && opts.focus) have.activate(); return have; }
-    return SP.open(kindOf(m), { id: m.id }, Object.assign({ show: false, focus: false }, opts || {}));
+    return SP.open(kindOf(m), { id: m.id }, Object.assign({ show: false, focus: false, conv: m.conv || '' }, opts || {})); // the tab belongs to the terminal's conversation
   }
 
   // ---- events from the server ----
