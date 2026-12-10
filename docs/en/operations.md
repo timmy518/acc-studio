@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-10 · v1.3.0
+> As of 2026-12-10 · v1.4.0
 
 This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/security.md)
 
-> As of 2026-12-10 · v1.3.0
+> As of 2026-12-10 · v1.4.0
 
 A window opened on this PC opens without signing in; other devices must sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan`, `--proxy` and `--tunnel-port` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing. The routes for reaching the window from a phone or from outside (same network, Tailscale, Funnel, NAS reverse proxy) are in [remote-access.md](remote-access.md).
 

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/version-control.md)
 
-> As of 2026-12-10 · v1.2.1
+> As of 2026-12-10 · v1.4.0
 
 For every turn sent from the chat window, ACC Studio keeps the request, the prompt actually sent to the model, the steps (the input and output of each tool call), the answer, and the before/after contents of files together as one unit. This document calls that unit a "version", and the collection of versions the "work record". It runs separately from git and works even when the folder has no git repository. This document explains, in order, what is recorded and when, what you find where on the `/versions` screen, how to work again from a past point, and what you cannot see.
 

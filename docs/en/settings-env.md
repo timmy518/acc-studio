@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings-env.md)
 
-> As of 2026-12-10 · v1.3.0
+> As of 2026-12-10 · v1.4.0
 
 This document gathers the settings that are not on any screen: the commands and arguments that start the server, every environment variable the code reads, and where the configuration and state files the program creates and reads are kept. Settings you change on screen are in [settings.md](settings.md).
 

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/environment.md)
 
-> As of 2026-12-10 · v1.3.0
+> As of 2026-12-10 · v1.4.0
 
 This document describes, as it is, the setup the person who made ACC Studio uses every day. The server and the three CLIs run on one PC, and a NAS holds a copy of the program, the conversation records, materials and an extra backup. All measurements in the other documents (backup time, size and so on) are from this PC.
 
