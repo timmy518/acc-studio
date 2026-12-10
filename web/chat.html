@@ -1302,7 +1302,7 @@ function drawEnded(){if(!routeViewReady()||(state.fresh&&!state.sel))return;cons
     const older=$('#list .earlier-history')?Date.parse(($('#list .card[data-ts]')||{dataset:{}}).dataset.ts||''):NaN; /* turns before the shown part of a long conversation wait for 「이전 기록 더 보기」 */
     const ref=new Map();if(!root)for(const e of state.entries)if(e.role!=='note'&&e.session_id)ref.set(e.session_id,e); /* the whole view: a record of the turn's session gives its project and host, for the filters and the card */
     for(const r of recs.filter(x=>x&&x.ok===false&&x.jobId).sort((a,b)=>String(a.ts).localeCompare(String(b.ts)))){
-      const at=root?null:ref.get(r.session_id);
+      const at=root?null:ref.get(r.session_id)||(c=>c?{project:c.project||'',cwd:c.cwd||'',host:''}:undefined)(state.convs.find(c=>(c.members||[]).includes(r.session_id))); /* a session with no record (its only turn ended without an answer): its conversation's project */
       if(!passes({role:'assistant',agent:r.agent,session_id:r.session_id,summary:(r.text||'')+' '+(r.request||''),project:root?(state.sel.project||''):(at&&at.project)||'',host:(at&&at.host)||''}))continue;
       if(Date.parse(r.ts)<older)continue;
       const j=state.jobs[r.jobId];

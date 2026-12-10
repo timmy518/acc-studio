@@ -232,6 +232,7 @@ try{
  await until(()=>$('#list [data-endjob="q1"]'),'the stopped first turn of a conversation with no record, in the whole view');await tick();
  const q1=$('#list [data-endjob="q1"]');
  check('whole view: a conversation whose only turn was stopped at once shows its request and 「■ 중지됨」 after a reload',q1.querySelector('.endtag.stopped')&&q1.previousElementSibling&&q1.previousElementSibling.textContent.includes('quiet first request'),order().slice(-4));
+ check('whole view: they name the conversation\\'s project, not 「?」',(q1.querySelector('.meta .ctx')||{}).textContent==='📁 work'&&!q1.previousElementSibling.querySelector('.meta').textContent.includes('📁 ?'),[q1.querySelector('.meta').textContent,q1.previousElementSibling.querySelector('.meta').textContent]);
  await selectConv(testConvs.find(c=>c.root==='sess-q'));await until(()=>$('#list [data-endjob="q1"]'),'the stopped first turn in its conversation');await tick();
  check('the reason of a stop is drawn in the page\\'s language, whatever language the server wrote it in',($('#list [data-endjob="q1"] .endwhy')||{}).textContent==='사용자가 중단',($('#list [data-endjob="q1"] .endwhy')||{}).textContent);
  check('and in its own conversation',$('#list').querySelectorAll('[data-endjob="q1"]').length===1&&$('#list').querySelectorAll('.card.user').length===1,{order:order(),ended:$('#list').querySelectorAll('[data-endjob="q1"]').length,users:[...$('#list').querySelectorAll('.card.user')].map(c=>c.className+' '+c.textContent.slice(0,40))});
