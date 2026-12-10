@@ -121,7 +121,11 @@ try{
  if(W<=640){const nm=btns.map(w=>{const n=w.querySelector('.mn'),me=w.querySelector('.me'),ch=(()=>{const s=document.createElement('span');s.textContent='0000000000';s.style.cssText='position:absolute;visibility:hidden;white-space:pre';n.append(s);const x=s.getBoundingClientRect().width/10;s.remove();return x})();
      return {a:w.dataset.a,name:n.textContent,w:Math.round(n.clientWidth),full:Math.round(n.scrollWidth),chars:+(n.clientWidth/ch).toFixed(1),btn:Math.round(w.getBoundingClientRect().width),effort:shown(me)}});
    check('on a phone the three model names can be read: the effort leaves the button (it is in the menu and the title), each name shows 7 characters or its whole',nm.every(x=>!x.effort&&(x.chars>=7||x.full<=x.w+1)),nm);
-   const tb=btns.map(w=>w.querySelector('button').title);check('the effort is still in each button\\'s title',/high/.test(tb[0])&&/xhigh/.test(tb[1]),tb);}
+   const tb=btns.map(w=>w.querySelector('button').title);check('the effort is still in each button\\'s title',/high/.test(tb[0])&&/xhigh/.test(tb[1]),tb);
+   const c0=$('#multiPick .mpw[data-a="claude"] select[data-k="m"]'),was=c0.value;c0.value='';c0.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+   const n0=$('#multiPick .mpw[data-a="claude"] .mn');
+   check('the default model shows the model it stands for, without 「기본 · 」 (that stays in the title)',n0.innerText.trim()==='Opus 5.5'&&/· Opus 5\\.5/.test($('#multiPick .mpw[data-a="claude"] button').title),[n0.innerText,$('#multiPick .mpw[data-a="claude"] button').title]);
+   c0.value=was;c0.dispatchEvent(new Event('change',{bubbles:true}));await tick();}
  if(W>640)check('with the model row on a line of its own the three model names are whole',btns.every(w=>{const n=w.querySelector('.mn');return n.textContent&&n.scrollWidth<=n.clientWidth+1}),btns.map(w=>{const n=w.querySelector('.mn');return n.clientWidth+'/'+n.scrollWidth}));
  check('a button shows model and effort, the whole of it in the title',btns[0].textContent.includes('Opus 5.5')&&btns[0].textContent.includes('high')&&/Claude · Opus 5\.5 · high/.test(btns[0].querySelector('button').title));
  const cw=btns[1];cw.querySelector('button').click();await tick();

@@ -810,7 +810,9 @@ function pairChange(a,mEl,eEl,isModel){
 /* 여러 모델: one button per model in the list (「■ Opus 5.5 · high ▾」, the square in the model's colour; the company is the tab right above, in the same order and colour); it opens a menu with that model's pair of pickers.
    The buttons share the row's room equally and never wrap it: a long model name is cut with …; the whole choice, company included, is in the title and aria-label. */
 function mpLabel(w,a,mEl,eEl){const tx=el=>{const o=el.selectedOptions&&el.selectedOptions[0];return o?o.textContent:''},m=tx(mEl),e=tx(eEl),all=NAME[a]+' · '+m+(e?' · '+e:'');
-  w.querySelector('.mn').textContent=m;w.querySelector('.me').textContent=e?'· '+e:'';
+  const mn=w.querySelector('.mn'),cut=!mEl.value?m.indexOf(' · '):-1;mn.textContent=cut>0?m.slice(cut+3):m; /* 「기본 · Opus 5.5」: the 「기본 · 」 part is its own span, left out on a phone */
+  if(cut>0){const d=document.createElement('span');d.className='mdf';d.textContent=m.slice(0,cut+3);mn.prepend(d)}
+  w.querySelector('.me').textContent=e?'· '+e:'';
   const b=w.querySelector('.mpb');b.title=all+'\n'+T('눌러서 모델과 강도를 고릅니다');b.setAttribute('aria-label',all)}
 function fillMulti(){const box=$('#multiPick');if(!box)return;const list=multiList();
   if(box.contains($('#ultraBtn')))$('#effortWrap').after($('#ultraBtn')); // keep the 울트라코드 button out of what is rebuilt

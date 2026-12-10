@@ -429,7 +429,7 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
 #crow #model,#crow #effort{flex:1 1 0;width:100%;min-width:0}
 #crow>#multiPick{flex:1 1 auto;min-width:0}
 #multiPick .mpw{flex:1 1 auto;min-width:58px;display:flex} /* from its content up: a short name leaves its room to a long one */
-@media (max-width:640px){#multiPick .mpw{flex:1 1 0}#multiPick .mpb .me{display:none}} /* a phone has room for none of the names: equal shares, so no name shrinks to nothing, and the effort leaves the button for the name (it is in the menu and the title) */
+@media (max-width:640px){#multiPick .mpw{flex:1 1 0}#multiPick .mpb .me,#multiPick .mpb .mdf{display:none}} /* a phone has room for none of the names: equal shares, so no name shrinks to nothing, and the effort leaves the button for the name (it is in the menu and the title) */
 #multiPick .mpb{width:100%;min-width:0;max-width:none;overflow:hidden;gap:4px;padding:0 6px}
 .mpb .mk{flex:none;display:inline-block;width:8px;height:8px;background:var(--muted)}
 .mpb .mk.claude{background:var(--claude)}.mpb .mk.codex{background:var(--codex)}.mpb .mk.antigravity{background:var(--agy)}
