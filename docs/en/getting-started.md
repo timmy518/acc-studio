@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/getting-started.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-10 · v1.4.2
 
 Follow this document from the top and you will get the program, send your first message and look at the work record. It also states plainly what a first-time user has to set up by hand (hook registration) and what you change only if you need to (the default working folder, pre-loading a project list). It then covers the four ways to run the server, connecting from other devices, updating and removing.
 
@@ -10,6 +10,7 @@ Follow this document from the top and you will get the program, send your first 
 
 - [Requirements](#requirements)
 - [Getting and installing](#getting-and-installing)
+  - [jj and Dolt installed together](#jj-and-dolt-installed-together)
 - [First run](#first-run)
 - [What a first-time user must adjust](#what-a-first-time-user-must-adjust)
 - [Registering hooks (shared record)](#registering-hooks-shared-record)
@@ -63,15 +64,15 @@ They are found and used automatically when installed. Conversations work without
 | Tool | Used for |
 |---|---|
 | `git` | The list of changed files in the working folder, snapshots, project auto-push |
-| `jj` (Jujutsu) | The branch store of the work record |
-| `dolt` | Branching table data in the work record |
+| `jj` (Jujutsu) | The branch store of the work record. When it is missing, `npm ci` installs it into the program folder ([jj and Dolt installed together](#jj-and-dolt-installed-together)) |
+| `dolt` | Branching table data in the work record. When it is missing, `npm ci` installs it into the program folder |
 | `gh` (GitHub CLI) | Linking GitHub repositories |
 | `python` | Calculation commands in model work |
 | `tailscale` | Showing Tailscale devices on the cluster screen |
 | `node-pty` (npm package) | Terminal tabs of the [side pane](side-pane.md#what-runs-it). An optional install not listed in `package.json`: run `npm install node-pty` in the program folder, then restart the server. Without it, terminals run through `codex app-server` when the Codex CLI is installed (no model call, no limit used); with neither, terminal tabs do not appear |
 | Microsoft Edge or Google Chrome | Browser tabs of the [side pane](side-pane.md#what-runs-it-browser) and the models' `browser` tool. Edge is looked for first, then Chrome. Windows usually comes with Edge |
 
-Besides PATH, the server also looks in common per-user install folders on Windows (`%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links` and the WinGet package folders, `%LOCALAPPDATA%\Programs\dolt`, `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`, `C:\Program Files\Tailscale` and others). If a tool is somewhere else, put its full path in the environment variable `STUDIO_BIN_<name>` (for example `STUDIO_BIN_JJ`). You can see what the server found on the **Tools ▾** → **Multi-device cluster · NAS · projects** screen (`/cluster`).
+The server looks first in the program folder's `tools\bin`, where `npm ci` installs, then on PATH and in common per-user install folders on Windows (`%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links` and the WinGet package folders, `%LOCALAPPDATA%\Programs\dolt`, `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`, `C:\Program Files\Tailscale` and others). If a tool is somewhere else, put its full path in the environment variable `STUDIO_BIN_<name>` (for example `STUDIO_BIN_JJ`). You can see what the server found on the **Tools ▾** → **Multi-device cluster · NAS · projects** screen (`/cluster`).
 
 ## Getting and installing
 
@@ -81,7 +82,30 @@ cd acc-studio
 npm ci
 ```
 
-`npm ci` installs three pure JavaScript packages (`acorn`, `mysql2`, `pg`). Nothing is compiled natively.
+`npm ci` installs three pure JavaScript packages (`acorn`, `mysql2`, `pg`; nothing is compiled natively) and, at its end, the work record's optional tools jj and Dolt.
+
+### jj and Dolt installed together
+
+When `npm ci` (or `npm install`) ends, `scripts/install-tools.js` runs and puts Jujutsu (`jj`) 0.48.0 and Dolt 2.8.0 into the program folder's `tools\bin`, the same versions as the NAS Docker image. The server looks in that folder first, so there is nothing to set. Chat and the work record work without the two tools; with them, the work record's jj and Dolt features (the branch store, branching table data) work too ([version-control.md](version-control.md)).
+
+- **Where they come from**: the file for this PC (Windows, macOS or Linux, x64 or arm64) from each tool's official GitHub release (`jj-vcs/jj`, `dolthub/dolt`). On Windows x64 that is about 11 MB for jj and 39 MB for Dolt, which unpack to about 32 MB (`jj.exe`) and 123 MB (`dolt.exe`). Dolt has no Windows build for ARM, so Windows on ARM gets the x64 one (Windows 11 runs it through emulation).
+- **Checking**: a download is unpacked and installed only when its SHA-256 equals the value in `scripts/tools.json` (the value GitHub publishes for each release file). Otherwise nothing is installed. After installing, `jj --version` and `dolt version` are run once to check.
+- **Administrator rights and PATH**: not needed, and PATH is not changed. To type `jj` in a terminal yourself, install it separately or add `tools\bin` to your PATH.
+- **When a tool is already there**: a tool already on this PC (PATH, the default install locations above, `STUDIO_BIN_<name>`) is not downloaded; that one is used. Neither is the same version already in `tools\bin`, so from the second `npm ci` on nothing is downloaded.
+- **What the console shows** (example):
+
+  ```
+  ACC Studio tools: Jujutsu (jj) 0.48.0, Dolt 2.8.0 into C:\…\acc-studio\tools\bin
+    jj: downloading jj-v0.48.0-x86_64-pc-windows-msvc.zip (10.9 MB)
+    jj: installed C:\…\acc-studio\tools\bin\jj.exe (jj 0.48.0-…)
+    dolt: found at C:\…\dolt.exe; left alone (npm run tools -- --force installs ACC Studio's own copy)
+  ```
+
+- **When it fails**: if the download is blocked (firewall, proxy, offline), that tool's line says `could not install: …` with a note to try again later with `npm run tools`, and `npm ci` itself still ends successfully.
+- **Skipping it**: with `AGENTCHAT_SKIP_TOOLS=1` nothing is downloaded, nor on CI (when the `CI` environment variable is set). `npm ci --ignore-scripts` does not run this step at all.
+- **Running it again by hand**: `npm run tools` does the same again. To use ACC Studio's copy instead of a tool already on the PC, `npm run tools -- --force`; for one tool, `npm run tools -- --only jj`. Run by hand, a failure ends with exit code 1.
+- **What was installed**: `tools\versions.json` keeps each tool's version, downloaded file, SHA-256 and install time. `tools\` is in `.gitignore`, so it is never committed. To keep it elsewhere, give the same `AGENTCHAT_TOOLS_DIR` (an absolute path) to the install and to the server ([settings-env.md](settings-env.md#5-3-work-record-built-in-version-control)).
+- **When the server uses them**: if `jj.exe` or `dolt.exe` cannot be replaced because the server is using it, a note says to stop ACC Studio and run `npm run tools` again.
 
 ## First run
 
@@ -325,14 +349,14 @@ Keeping the work record DB (SQLite) on a local disk of the PC is recommended. Th
 ## Updating
 
 1. Stop the server while no turn is running (Ctrl+C in the terminal, or **Restart server** if you have an autostart loop).
-2. In the program folder, run `git pull` and then `npm ci`.
+2. In the program folder, run `git pull` and then `npm ci`. When the new version raised the pinned jj or Dolt version, `npm ci` replaces the copy in `tools\bin` with that version (tools you installed yourself stay as they are).
 3. Start the server again. Open windows show **⟳ New version · reload**. Pressing it reloads while keeping your draft and the selected conversation.
 
 The data folders (`handoff\`, `backups\`, `lab-data\`, `access\`) are in `.gitignore`, so `git pull` does not touch them ([security.md](security.md#files-you-must-not-commit)). When you update from 1.3.0 or earlier, the server moves the password folder `접속용 비밀번호\` to `access\` on its first start and keeps the password ([security.md](security.md#password-file-method)).
 
 ## Removing
 
-Stop the server and delete the program folder; the records of `npm start` and `npm run lab` go with it. The following stay outside the program folder, so delete them separately if needed.
+Stop the server and delete the program folder; the records of `npm start` and `npm run lab` and the jj and Dolt that `npm ci` downloaded (`tools\`) go with it. The following stay outside the program folder, so delete them separately if needed.
 
 | What stays | Where |
 |---|---|
@@ -365,7 +389,8 @@ Stop the server and delete the program folder; the records of `npm start` and `n
 - `src/server/launch-guard.js` — Node version check, removing API billing environment variables
 - `src/projects/local-seed.js`, `src/projects/project-registry.js`, `src/projects/records-migration.js` — pre-loaded project list (`projects.local.json`)
 - `src/server/live-view.js` — override file, port and address, default paths, CLI locations (`CLAUDE_BIN`, `CODEX_BIN`, `AGY_BIN`), `hasAgentAvailable`, `defaultCwd`, `/api/entries`, port check (`whenPortFree`), startup log
-- `src/studio/ops/studio-bins.js` — optional tool detection
+- `src/studio/ops/studio-bins.js` — optional tool detection (the program folder's `tools\bin` first)
+- `scripts/install-tools.js`, `scripts/tools.json` — `npm ci` installing jj and Dolt along (versions, files to download, SHA-256)
 - `src/versions/work-versions.js` — folders to record (`isTrackedFolder`)
 - `src/backup/backup-incremental.js` — default backup location
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js` — hooks

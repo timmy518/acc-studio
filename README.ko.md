@@ -88,7 +88,7 @@ Node 서버 하나가 이 PC에 설치된 CLI(`claude`, `codex`, `agy`)를 프�
 | Codex CLI (`codex`) | `codex --version` | `codex login status` |
 | Antigravity CLI (`agy`) | `agy --version` | `agy usage` (계정 한도가 나오는지) |
 
-- **선택 도구.** `git`, `jj`, `dolt`, `gh`, `python`, `tailscale`이 있으면 자동으로 찾아 씁니다. 없어도 대화는 됩니다. 옆 패널의 터미널은 `node-pty`(선택 설치, `npm install node-pty`)나 Codex CLI가 있을 때, 브라우저 탭은 Edge나 Chrome이 있을 때 생깁니다.
+- **선택 도구.** `git`, `jj`, `dolt`, `gh`, `python`, `tailscale`이 있으면 자동으로 찾아 씁니다. 없어도 대화는 됩니다. `jj`와 `dolt`는 없으면 `npm ci`가 프로그램 폴더에 함께 설치합니다. 옆 패널의 터미널은 `node-pty`(선택 설치, `npm install node-pty`)나 Codex CLI가 있을 때, 브라우저 탭은 Edge나 Chrome이 있을 때 생깁니다.
 
 ### 2. 설치
 
@@ -98,7 +98,7 @@ cd acc-studio
 npm ci
 ```
 
-`npm ci`는 순수 JavaScript 패키지 세 개(`acorn`, `mysql2`, `pg`)를 설치합니다. 네이티브 컴파일은 없습니다.
+`npm ci`는 순수 JavaScript 패키지 세 개(`acorn`, `mysql2`, `pg`)를 설치하고(네이티브 컴파일 없음), 끝에 jj 0.48.0과 Dolt 2.8.0을 공식 GitHub 릴리스에서 받아 SHA-256을 확인한 뒤 프로그램 폴더의 `tools\bin`에 넣습니다. 이미 PC에 있는 도구는 받지 않고, 받지 못해도 설치는 끝나며 나중에 `npm run tools`로 다시 합니다. 건너뛰려면 `AGENTCHAT_SKIP_TOOLS=1`을 줍니다. → [jj와 Dolt 함께 설치](docs/ko/getting-started.md#jj와-dolt-함께-설치)
 
 ### 3. 훅 등록
 
@@ -255,7 +255,7 @@ npm start
 - **그림 줄 모양.** 문서의 그림은 한 장을 제 크기대로(쪽 폭을 넘지 않게) `<p align="center">` 블록으로 싣습니다. 그림에는 번호나 테두리를 덧그리지 않고, 각 부분은 글로 설명합니다. `npm run docs:embed`(= `node scripts/docs/embed.js`)가 옛 형식 그림 줄을 이 블록으로 바꾸고, `--relayout`이 폭을 맞춥니다.
 - **두 언어판 검사.** `npm run docs:check`(= `node scripts/docs/check.js`)가 한쪽 언어에만 있는 파일, 제목·그림·코드 블록·표의 구조 차이, 깨진 링크와 앵커, 빠진 그림, 한 언어판만 고친 흔적을 찾습니다. 두 언어판을 함께 고친 뒤 `npm run docs:stamp`로 동기화 기록(`docs/i18n-sync.json`)을 갱신합니다. 한쪽만 바뀐 쌍은 거절합니다.
 - **심화 설계 문서.** [docs/ko/design/work-versions.md](docs/ko/design/work-versions.md)(작업 버전 시험판), [docs/ko/design/context-versions.md](docs/ko/design/context-versions.md)(턴 컨텍스트), [docs/ko/design/records-by-conversation.md](docs/ko/design/records-by-conversation.md)(대화 단위 작업 기록). 영어판은 `docs/en/design/`에 같은 이름으로 있습니다.
-- **시험과 점검.** `npm test`(핵심 시험 17개 파일, 약 30초, 모델 호출 없음), `npm run test:all`(모든 시험 묶음을 하나씩 차례로, 약 7분), `npm run check`(개인정보 점검 + 화면 구문 검사 + 문서 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다. CI(`.github/workflows/ci.yml`)가 push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
+- **시험과 점검.** `npm test`(핵심 시험 21개 파일, 약 30초, 모델 호출 없음), `npm run test:all`(모든 시험 묶음을 하나씩 차례로, 약 7분), `npm run check`(개인정보 점검 + 화면 구문 검사 + 문서 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다. CI(`.github/workflows/ci.yml`)가 push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
 - **README에 아직 넣지 않은 것.** [docs/readme-backlog.md](docs/readme-backlog.md)에 모읍니다(한국어로만 둡니다).
 
 ## 변경 기록과 기여 안내

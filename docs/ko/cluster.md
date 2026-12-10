@@ -2,7 +2,7 @@
 
 [English](../en/cluster.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.2.1
+> 기준: 2026-12-10 · 1.4.2
 
 클러스터는 다른 PC나 노트북을 "워커"로 연결해 서버가 그 기기에서 작업을 돌리게 하는 기능입니다. 주된 쓰임은 NAS에서 Docker로 서버를 24시간 돌리고, 실제 모델 실행은 켜져 있는 PC 워커에 맡기는 구성입니다. PC 한 대에서 쓰는 경우에는 필요 없습니다.
 
@@ -81,7 +81,7 @@ PC 한 대로 쓰는 경우 워커를 띄울 이유가 없습니다. 서버는 �
 
 ## 워커 연결하기
 
-워커로 쓸 기기에는 이 저장소 사본과 Node.js 24 이상, 그리고 그 기기에서 돌릴 CLI(로그인까지)가 있어야 합니다. 워커는 시작할 때 `claude`·`codex`·`agy`와 `git`·`jj`·`dolt`·`gh`·`python`·`node`·`tailscale`이 PATH에 있는지 찾아 조정 서버에 알립니다. Codex 모델 목록은 그 기기의 `.codex\models_cache.json`에서, Antigravity 모델 목록은 `agy models`로 읽어 보냅니다.
+워커로 쓸 기기에는 이 저장소 사본과 Node.js 24 이상, 그리고 그 기기에서 돌릴 CLI(로그인까지)가 있어야 합니다. 워커는 시작할 때 `claude`·`codex`·`agy`와 `git`·`jj`·`dolt`·`gh`·`python`·`node`·`tailscale`을 PATH와 기본 설치 위치(프로그램 폴더의 `tools\bin` 포함)에서 찾아 조정 서버에 알립니다. Codex 모델 목록은 그 기기의 `.codex\models_cache.json`에서, Antigravity 모델 목록은 `agy models`로 읽어 보냅니다.
 
 ```powershell
 # 처음 한 번 — 방법 A: 토큰을 직접 줍니다
@@ -198,7 +198,7 @@ sequenceDiagram
 | NAS 컨테이너 밖(같은 NAS) | 마스터 키 폴더 `agentchat-secrets`(컨테이너에 읽기 전용으로 붙음) |
 | PC | 워커(`bin/worker.js`), Claude·Codex·Antigravity CLI와 그 로그인 |
 
-**이미지(`deploy/Dockerfile`).** `node:24-bookworm-slim` 위에 `git`, `python3`, `sqlite3`, `jj` 0.48.0, `dolt` 2.8.0, `gh` 2.69.0을 설치합니다(amd64·arm64). 모델 CLI는 넣지 않습니다. 포트 47862를 열고, 30초마다 `/api/work-versions/capabilities`로 상태를 확인하며, `node deploy/start-nas.js`로 시작합니다. 기본 환경은 `CLUSTER_ROLE=nas-coordinator`, `NAS_DATA_DIR=/data`, `AGENTCHAT_MASTER_KEY_FILE=/run/secrets/agentchat/master.key`입니다.
+**이미지(`deploy/Dockerfile`).** `node:24-bookworm-slim` 위에 `git`, `python3`, `sqlite3`, `jj` 0.48.0, `dolt` 2.8.0, `gh` 2.69.0을 설치합니다(amd64·arm64). 모델 CLI는 넣지 않습니다. 포트 47862를 열고, 30초마다 `/api/work-versions/capabilities`로 상태를 확인하며, `node deploy/start-nas.js`로 시작합니다. 이미지 안의 `npm ci`는 `--ignore-scripts`로 돌아 jj·Dolt를 다시 받지 않습니다. 기본 환경은 `CLUSTER_ROLE=nas-coordinator`, `NAS_DATA_DIR=/data`, `AGENTCHAT_MASTER_KEY_FILE=/run/secrets/agentchat/master.key`입니다.
 
 **구성 파일(`deploy/docker-compose.yml`).** 서비스 이름 `agentchat-nas`, 컨테이너 이름 `agentchat-vcs`, `restart: always`, 포트 `47862:47862`입니다. 환경에 `LIVE_VIEW_PROXY=1`(역방향 프록시 뒤), `WORK_ALLOW_REMOTE=1`, `NAS_DEFAULT_BACKUP_MOUNT=/backups`를 더합니다. 볼륨은 다음 셋이고, 경로는 구성 파일이 있는 폴더 기준입니다.
 

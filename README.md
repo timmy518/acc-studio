@@ -88,7 +88,7 @@ The full steps and explanations are in [Installation and initial setup](docs/en/
 | Codex CLI (`codex`) | `codex --version` | `codex login status` |
 | Antigravity CLI (`agy`) | `agy --version` | `agy usage` (shows account limits) |
 
-- **Optional tools.** If `git`, `jj`, `dolt`, `gh`, `python` or `tailscale` is installed, it is found and used automatically. Chat works without them. The side pane's terminal needs `node-pty` (an optional install: `npm install node-pty`) or the Codex CLI, and its browser tabs need Edge or Chrome.
+- **Optional tools.** If `git`, `jj`, `dolt`, `gh`, `python` or `tailscale` is installed, it is found and used automatically. Chat works without them. When `jj` or `dolt` is missing, `npm ci` installs it into the program folder. The side pane's terminal needs `node-pty` (an optional install: `npm install node-pty`) or the Codex CLI, and its browser tabs need Edge or Chrome.
 
 ### 2. Install
 
@@ -98,7 +98,7 @@ cd acc-studio
 npm ci
 ```
 
-`npm ci` installs three pure-JavaScript packages (`acorn`, `mysql2`, `pg`). There is no native compilation.
+`npm ci` installs three pure-JavaScript packages (`acorn`, `mysql2`, `pg`; no native compilation) and, at its end, downloads jj 0.48.0 and Dolt 2.8.0 from their official GitHub releases, checks their SHA-256 and puts them into the program folder's `tools\bin`. A tool already on the PC is not downloaded, a failed download still ends the install, and `npm run tools` tries again later. To skip it, set `AGENTCHAT_SKIP_TOOLS=1`. → [jj and Dolt installed together](docs/en/getting-started.md#jj-and-dolt-installed-together)
 
 ### 3. Register the hooks
 
@@ -255,7 +255,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 - **Image line format.** A screenshot in the docs is a `<p align="center">` block with one picture at its own size, never wider than the page. Nothing is drawn on the pictures; the parts are named in the text. `npm run docs:embed` (= `node scripts/docs/embed.js`) turns old-style image lines into these blocks, and `--relayout` fixes the widths.
 - **Checking the two editions.** `npm run docs:check` (= `node scripts/docs/check.js`) finds files that exist in only one language, differences in the structure of headings, images, code blocks and tables, broken links and anchors, missing images, and signs that only one edition was edited. After editing both editions, run `npm run docs:stamp` to update the sync record (`docs/i18n-sync.json`). It refuses a pair where only one side changed.
 - **In-depth design docs.** [docs/en/design/work-versions.md](docs/en/design/work-versions.md) (work version trial), [docs/en/design/context-versions.md](docs/en/design/context-versions.md) (turn context), [docs/en/design/records-by-conversation.md](docs/en/design/records-by-conversation.md) (work records by conversation). The Korean editions are in `docs/ko/design/` under the same names.
-- **Tests and checks.** `npm test` (17 core test files, about 30 seconds, no model calls), `npm run test:all` (every test suite one at a time, about 7 minutes) and `npm run check` (privacy check + screen syntax check + doc check) are described in [operations.md](docs/en/operations.md#running-the-tests). CI (`.github/workflows/ci.yml`) runs `npm ci` → `npm run check` → `npm test` on Windows with Node 24 for every push and PR.
+- **Tests and checks.** `npm test` (21 core test files, about 30 seconds, no model calls), `npm run test:all` (every test suite one at a time, about 7 minutes) and `npm run check` (privacy check + screen syntax check + doc check) are described in [operations.md](docs/en/operations.md#running-the-tests). CI (`.github/workflows/ci.yml`) runs `npm ci` → `npm run check` → `npm test` on Windows with Node 24 for every push and PR.
 - **Things not yet in the README.** They are collected in [docs/readme-backlog.md](docs/readme-backlog.md) (kept in Korean only).
 
 ## Changelog and contributing

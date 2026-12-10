@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings-env.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-10 · v1.4.2
 
 This document gathers the settings that are not on any screen: the commands and arguments that start the server, every environment variable the code reads, and where the configuration and state files the program creates and reads are kept. Settings you change on screen are in [settings.md](settings.md).
 
@@ -194,7 +194,9 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 | `WORK_MAX_ENTRIES` | 50,000 | Number of files to record at once | Server | None |
 | `WORK_DIFF_MAX_BYTES` | 16 MiB | Largest file whose difference and content are shown | Server | None |
 | `WORK_VERSION_CONNECTIONS` | `<work record state folder>/../../native-connections.json` | File defining the agent workspace's external table connections | Server | None |
-| `STUDIO_BIN_<name>` | Found on PATH and in the default install locations | Executable path of `jj`, `dolt`, `git`, `gh`, `python` or `tailscale` (for example `STUDIO_BIN_JJ`). Used only if the file really exists | Server | None |
+| `STUDIO_BIN_<name>` | Found in the program folder's `tools\bin`, then on PATH, then in the default install locations | Executable path of `jj`, `dolt`, `git`, `gh`, `python` or `tailscale` (for example `STUDIO_BIN_JJ`). Used only if the file really exists | Server | Wins over every folder |
+| `AGENTCHAT_TOOLS_DIR` | `<program folder>\tools` | Folder where `npm ci` and `npm run tools` put jj and Dolt (in its `bin`). The server looks in its `bin` first too. An absolute path, given the same to the install and to the server | Install script (`scripts/install-tools.js`), server | None |
+| `AGENTCHAT_SKIP_TOOLS` | None | `1`: `npm ci` and `npm install` do not download jj and Dolt (nor do they when `CI` is set). `npm run tools` runs regardless | Install script | None |
 
 For what the work record feature means, see [version-control.md](version-control.md). The variables above from `WORK_VERSION_STATE_DIR` to `WORK_STUDIO_UI`, and `AGENT_CHAT_LOOP_PID`, are taken out of the environment when the server starts a model CLI.
 

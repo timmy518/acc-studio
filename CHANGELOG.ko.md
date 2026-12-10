@@ -4,6 +4,12 @@
 
 ACC Studio에서 사용자가 알아야 할 변화를 버전별로 적습니다. 가장 새 것이 위에 있습니다. 버전은 `package.json`의 `version`입니다.
 
+## 1.4.2 — 2026-12-10
+
+### 더한 기능
+
+- **`npm ci`가 jj와 Dolt를 함께 설치합니다.** NAS 없이 PC에 설치해도 작업 기록의 jj·Dolt 기능(분기 저장소, 표 데이터 분기)을 바로 쓸 수 있게, `npm ci`(또는 `npm install`)가 끝날 때 `scripts/install-tools.js`가 Jujutsu 0.48.0과 Dolt 2.8.0(NAS 이미지와 같은 버전)을 공식 GitHub 릴리스에서 받아 프로그램 폴더의 `tools\bin`에 넣습니다. 받은 파일은 `scripts/tools.json`의 SHA-256과 같을 때만 풀고, 관리자 권한과 PATH 변경은 없습니다. 이미 이 PC에 있는 도구는 받지 않고, 받지 못해도 설치는 성공으로 끝나며 나중에 `npm run tools`로 다시 합니다(`--force`, `--only`). `AGENTCHAT_SKIP_TOOLS=1`이나 CI에서는 건너뜁니다. 서버의 도구 찾기는 `tools\bin`(또는 `AGENTCHAT_TOOLS_DIR`의 `bin`)을 가장 먼저 봅니다. NAS용 Docker 이미지는 두 도구를 따로 설치하므로 그 안의 `npm ci`는 `--ignore-scripts`로 돕니다([설치와 초기 설정](docs/ko/getting-started.md#jj와-dolt-함께-설치)).
+
 ## 1.4.1 — 2026-12-10
 
 ### 바뀐 동작

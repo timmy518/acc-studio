@@ -2,7 +2,7 @@
 
 [English](../en/settings-env.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.0
+> 기준: 2026-12-10 · 1.4.2
 
 화면에 없는 설정을 모았습니다. 서버를 띄우는 명령과 인수, 코드가 읽는 환경변수 전부, 프로그램이 만들고 읽는 설정 파일과 상태 파일의 위치를 적었습니다. 화면에서 바꾸는 설정은 [settings.md](settings.md)에 있습니다.
 
@@ -194,7 +194,9 @@
 | `WORK_MAX_ENTRIES` | 50,000 | 한 번에 기록할 파일 수 | 서버 | 없음 |
 | `WORK_DIFF_MAX_BYTES` | 16 MiB | 차이·내용을 보여 줄 파일 최대 크기 | 서버 | 없음 |
 | `WORK_VERSION_CONNECTIONS` | `<작업 기록 상태 폴더>/../../native-connections.json` | 에이전트 작업공간의 외부 표 연결 정의 파일 | 서버 | 없음 |
-| `STUDIO_BIN_<이름>` | PATH와 기본 설치 위치에서 찾음 | `jj`, `dolt`, `git`, `gh`, `python`, `tailscale` 실행 파일 경로(예: `STUDIO_BIN_JJ`). 파일이 실제로 있어야 쓰입니다 | 서버 | 없음 |
+| `STUDIO_BIN_<이름>` | 프로그램 폴더의 `tools\bin`, PATH, 기본 설치 위치 순으로 찾음 | `jj`, `dolt`, `git`, `gh`, `python`, `tailscale` 실행 파일 경로(예: `STUDIO_BIN_JJ`). 파일이 실제로 있어야 쓰입니다 | 서버 | 어느 폴더보다 먼저 |
+| `AGENTCHAT_TOOLS_DIR` | `<프로그램 폴더>\tools` | `npm ci`·`npm run tools`가 jj·Dolt를 넣는 폴더(그 안의 `bin`). 서버도 이 폴더의 `bin`을 가장 먼저 찾습니다. 절대 경로로, 설치할 때와 서버에 똑같이 줍니다 | 설치 스크립트(`scripts/install-tools.js`), 서버 | 없음 |
+| `AGENTCHAT_SKIP_TOOLS` | 없음 | `1`이면 `npm ci`·`npm install`이 jj·Dolt를 받지 않습니다(`CI`가 있을 때도 받지 않음). `npm run tools`는 이 값과 상관없이 돕니다 | 설치 스크립트 | 없음 |
 
 작업 기록 기능의 뜻은 [version-control.md](version-control.md)를 보세요. 위의 `WORK_VERSION_STATE_DIR`부터 `WORK_STUDIO_UI`까지와 `AGENT_CHAT_LOOP_PID`는 서버가 모델 CLI를 띄울 때 환경에서 빼서 넘깁니다.
 

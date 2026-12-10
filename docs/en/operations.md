@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-10 · v1.4.2
 
 This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -252,6 +252,7 @@ When the server starts, it prints the actual paths to the console (the record fi
 | The side pane browser refuses an address with **Blocked address: …** | The address is not `http` or `https`, or it is this chat window server's own address | A fixed limit ([Side pane](side-pane.md#addresses-it-refuses-and-what-it-cannot-do)). Open the chat window in another tab of your own browser |
 | A request you sent is refused with "Folder not found: …" | The folder in the 📁 field or in ⚙ **Working folder** does not exist on disk | Put an existing folder in the 📁 field, or fix ⚙ → **When the window first opens** → **Working folder** ([getting-started.md](getting-started.md#1-working-folder-when-the-window-first-opens)) |
 | The server or the worker ends right away and prints `ACC Studio에는 Node.js 24 이상이 필요합니다(지금 …)` followed by "ACC Studio needs Node.js 24 or later (found …)" | The Node version is lower than 24 (it uses the built-in `node:sqlite`) | Install Node.js 24 LTS from https://nodejs.org and run it again |
+| `jj: could not install: …` (or `dolt: …`) at the end of `npm ci` | jj or Dolt could not be downloaded (firewall, proxy, offline), the download's SHA-256 differs from `scripts/tools.json`, or the server is using the file | Chat and the work record work as before. Run `npm run tools` when the network allows; if the note says the file is in use, stop the server first. Installing them yourself works too ([getting-started.md](getting-started.md#jj-and-dolt-installed-together)) |
 | The server stops as soon as it starts, with `이미 <포트> 포트로 서버가 돌고 있어` ("a server is already running on port …") or `다른 프로그램이 쓰고 있어` ("another program is using it") | The port is in use (exit code 3). A server is already running, or `start`, `start:pc` and `lab` were started together | If one is already running, open that address in the browser. To use them together, give them different ports |
 | **🗑 Delete conversation** is refused with a notice that says what to finish first | The conversation has a turn running or waiting, an approval card waiting for an answer, a debate, a team run, an automatic review about to start, a restore or a summary, or a schedule (**Continue the same conversation**) or a team uses it | Delete again after that ends or is stopped, or after removing that schedule or team or pointing it at another conversation ([features.md](features.md#311-deleting-a-conversation)) |
 | The address does not open from another device | The server listens only on `127.0.0.1` (no `--lan`) | Start it again with `--lan`. Use the address on the console line `다른 기기에서 열기` ("open from another device"). Network settings such as the firewall are not handled by this program |
@@ -276,7 +277,7 @@ When the server starts, it prints the actual paths to the console (the record fi
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs the 17 core test files listed in `package.json` with `node --test`. They run in temporary folders and use no model and no network. No optional tools are needed either (without jj, that one item is skipped). One of them, `tests/launch-defaults-test.js`, starts a server with fake CLIs on port 47894 to check the startup defaults (port, default working folder, API key removal, Node version). The tests compare the server's Korean messages, so `tests/setup-env.js` sets `AGENTCHAT_LANG` to `ko` when it is not set (`npm run test:all` does the same); that is why they also pass on an English system. About 30 seconds |
+| `npm test` | Runs the 21 core test files listed in `package.json` with `node --test`. They run in temporary folders and use no model and no network. No optional tools are needed either (without jj, that one item is skipped). One of them, `tests/launch-defaults-test.js`, starts a server with fake CLIs on port 47894 to check the startup defaults (port, default working folder, API key removal, Node version). The tests compare the server's Korean messages, so `tests/setup-env.js` sets `AGENTCHAT_LANG` to `ko` when it is not set (`npm run test:all` does the same); that is why they also pass on an English system. About 30 seconds |
 | `npm run test:all` | `scripts/run-all-tests.js` runs `npm test` and the rest of the tests one suite at a time and prints one line per suite: PASS, FAIL or SKIP, the time taken and the number passed. Exit code 1 if any fails. About 7 minutes |
 | `npm run test:all -- <words…>` | Runs only the suites picked by group name (`unit`, `page`, `window`, `browser`, `tools`) or by part of a suite name. For example `npm run test:all -- window` or `npm run test:all -- permissions` |
 | `npm run test:all -- --list` | Shows the suites and the files left out on purpose (helpers, the measurement script `tests/studio-scale.js`) with the reasons, and runs nothing. It also reports any new test file that is in no list |
@@ -343,7 +344,7 @@ The description next to each test is a shortened version of the comment at the t
 
 ### CI
 
-- `.github/workflows/ci.yml` runs `npm ci` → `npm run check` → `npm test` on GitHub Actions with Windows (`windows-latest`) and Node 24, on every push and pull request and when started by hand.
+- `.github/workflows/ci.yml` runs `npm ci` → `npm run check` → `npm test` on GitHub Actions with Windows (`windows-latest`) and Node 24, on every push and pull request and when started by hand. On CI, `npm ci` does not download jj and Dolt (the `CI` environment variable).
 - Even if `npm run check` fails, `npm test` still runs, so you can see both results separately.
 - When a new push arrives on the same branch, the earlier run is cancelled. A run started by hand is not cancelled by a push.
 - The full test run (`npm run test:all`) is not run on every push. It takes about 7 minutes, several fake CLI tests depend on timing in the range of a few hundred milliseconds, and one backup test has failed once on a Windows file lock. It runs as the `all` job only when started by hand with "Run workflow" in the Actions tab.

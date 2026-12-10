@@ -4,6 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.4.2 — 2026-12-10
+
+### Added
+
+- **`npm ci` installs jj and Dolt along with ACC Studio.** So that an install on a PC without a NAS can use the work record's jj and Dolt features (the branch store, branching table data) right away, `scripts/install-tools.js` runs when `npm ci` (or `npm install`) ends and puts Jujutsu 0.48.0 and Dolt 2.8.0 (the versions of the NAS image) from their official GitHub releases into the program folder's `tools\bin`. A download is unpacked only when it matches the SHA-256 in `scripts/tools.json`; no administrator rights, no PATH change. A tool already on this PC is not downloaded, and a failed download still ends the install successfully, with `npm run tools` to try again later (`--force`, `--only`). It is skipped with `AGENTCHAT_SKIP_TOOLS=1` and on CI. The server's tool search looks in `tools\bin` (or `bin` of `AGENTCHAT_TOOLS_DIR`) first. The NAS Docker image installs both tools itself, so its `npm ci` runs with `--ignore-scripts` ([Installation and initial setup](docs/en/getting-started.md#jj-and-dolt-installed-together)).
+
 ## 1.4.1 — 2026-12-10
 
 ### Changed behaviour

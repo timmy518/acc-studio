@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/version-control.md)
 
-> As of 2026-12-10 · v1.4.0
+> As of 2026-12-10 · v1.4.2
 
 For every turn sent from the chat window, ACC Studio keeps the request, the prompt actually sent to the model, the steps (the input and output of each tool call), the answer, and the before/after contents of files together as one unit. This document calls that unit a "version", and the collection of versions the "work record". It runs separately from git and works even when the folder has no git repository. This document explains, in order, what is recorded and when, what you find where on the `/versions` screen, how to work again from a past point, and what you cannot see.
 
@@ -504,7 +504,7 @@ This is only an overview. The design and details are in [design/work-versions.md
   - Checks before merging: the path, security (secrets) and syntax checks must pass, and if the project has tests, the tests must pass too. A project with no tests merges without them unless its setup has `allowNoTests: false`.
   - By permission: **Read-only** and **Plan only** turns get only `status` and `diff`; **Safe** turns ask with a **Merge branch** approval card before merging; **Auto** turns merge as soon as the checks pass ([permissions.md](permissions.md)).
 - **The closed Studio screen**: the old human workspace screen `/versions/studio` and its API are closed. They open only when the server is started with `WORK_STUDIO_UI=1`, and existing tests use them. Opening it while closed gives the error **The agent workspace is for models only…**.
-- **jj, Dolt and git integration**: the workspace engine connects to Jujutsu (`jj`) repositories, Dolt database branches, and local git export (`/work-git/`). Whether they are installed is shown under **Native engine** on the `/cluster` screen. For usage and limits, see [design/work-versions.md](design/work-versions.md).
+- **jj, Dolt and git integration**: the workspace engine connects to Jujutsu (`jj`) repositories, Dolt database branches, and local git export (`/work-git/`). On a local PC `npm ci` installs jj and Dolt along ([jj and Dolt installed together](getting-started.md#jj-and-dolt-installed-together)), and whether they are installed is shown under **Native engine** on the `/cluster` screen. For usage and limits, see [design/work-versions.md](design/work-versions.md).
 - **Other features the engine has**: the human screen is closed, and models use them through the operations of the `work_version` tool ([agent-tools.md](agent-tools.md)).
   - Undo (`op-undo`, `op-restore`): goes back in a work branch's operation history by the last single operation, several steps (`steps: N`), or to a specified past operation or revision.
   - jj operation history: queries `jj op log` and undoes with `jj undo`. Several steps are handled with `jj op restore`, up to 20 steps at a time. It can also restore to a specified operation.

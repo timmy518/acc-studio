@@ -2,7 +2,7 @@
 
 [English](../en/getting-started.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.0
+> 기준: 2026-12-10 · 1.4.2
 
 이 문서를 처음부터 따라 하면 프로그램을 받아 첫 대화를 보내고 작업 기록을 보는 데까지 갑니다. 처음 쓰는 사람이 직접 손봐야 하는 부분(훅 등록)과 필요하면 바꾸는 것(기본 작업 폴더, 프로젝트 목록 미리 넣기)도 숨기지 않고 적습니다. 실행 방식 네 가지의 차이와 다른 기기에서 접속하는 방법, 업데이트와 삭제도 다룹니다.
 
@@ -10,6 +10,7 @@
 
 - [준비물](#준비물)
 - [받기와 설치](#받기와-설치)
+  - [jj와 Dolt 함께 설치](#jj와-dolt-함께-설치)
 - [첫 실행](#첫-실행)
 - [처음 쓰는 사람이 직접 손봐야 하는 것](#처음-쓰는-사람이-직접-손봐야-하는-것)
 - [훅 등록하기 (공유 기록)](#훅-등록하기-공유-기록)
@@ -63,15 +64,15 @@
 | 도구 | 쓰이는 곳 |
 |---|---|
 | `git` | 작업 폴더의 변경 파일 목록, 스냅샷, 프로젝트 자동 푸시 |
-| `jj` (Jujutsu) | 작업 기록의 분기 저장소 |
-| `dolt` | 작업 기록의 표 데이터 분기 |
+| `jj` (Jujutsu) | 작업 기록의 분기 저장소. 없으면 `npm ci`가 프로그램 폴더에 함께 설치합니다([jj와 Dolt 함께 설치](#jj와-dolt-함께-설치)) |
+| `dolt` | 작업 기록의 표 데이터 분기. 없으면 `npm ci`가 프로그램 폴더에 함께 설치합니다 |
 | `gh` (GitHub CLI) | GitHub 저장소 연결 |
 | `python` | 모델 작업의 계산 명령 |
 | `tailscale` | 클러스터 화면의 Tailscale 기기 표시 |
 | `node-pty` (npm 꾸러미) | [옆 패널](side-pane.md#무엇으로-도는가)의 터미널 탭. `package.json`에 없는 선택 설치이고, 프로그램 폴더에서 `npm install node-pty`로 넣은 뒤 서버를 다시 시작합니다. 없어도 Codex CLI가 있으면 `codex app-server`로 터미널이 돌고(모델 호출·한도 사용 없음), 둘 다 없으면 터미널 탭이 나오지 않습니다 |
 | Microsoft Edge 또는 Google Chrome | [옆 패널](side-pane.md#무엇으로-도는가-브라우저)의 브라우저 탭과 모델의 `browser` 도구. Edge를 먼저 찾고, 없으면 Chrome을 씁니다. Windows에는 보통 Edge가 들어 있습니다 |
 
-서버는 PATH 외에 Windows의 흔한 사용자 설치 폴더도 찾습니다(`%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`와 WinGet 패키지 폴더, `%LOCALAPPDATA%\Programs\dolt`, `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`, `C:\Program Files\Tailscale` 등). 다른 곳에 있으면 환경변수 `STUDIO_BIN_<이름>`(예: `STUDIO_BIN_JJ`)에 전체 경로를 넣습니다. 서버가 무엇을 찾았는지는 「도구 ▾」 → 「다기기 클러스터 · NAS · 프로젝트」 화면(`/cluster`)에서 볼 수 있습니다.
+서버는 `npm ci`가 설치한 프로그램 폴더의 `tools\bin`을 가장 먼저 찾고, 그다음 PATH와 Windows의 흔한 사용자 설치 폴더를 찾습니다(`%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`와 WinGet 패키지 폴더, `%LOCALAPPDATA%\Programs\dolt`, `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`, `C:\Program Files\Tailscale` 등). 다른 곳에 있으면 환경변수 `STUDIO_BIN_<이름>`(예: `STUDIO_BIN_JJ`)에 전체 경로를 넣습니다. 서버가 무엇을 찾았는지는 「도구 ▾」 → 「다기기 클러스터 · NAS · 프로젝트」 화면(`/cluster`)에서 볼 수 있습니다.
 
 ## 받기와 설치
 
@@ -81,7 +82,30 @@ cd acc-studio
 npm ci
 ```
 
-`npm ci`는 순수 JavaScript 패키지 세 개(`acorn`, `mysql2`, `pg`)를 설치합니다. 네이티브 컴파일은 없습니다.
+`npm ci`는 순수 JavaScript 패키지 세 개(`acorn`, `mysql2`, `pg`)를 설치하고(네이티브 컴파일은 없습니다), 끝에 작업 기록의 선택 도구 jj와 Dolt를 함께 설치합니다.
+
+### jj와 Dolt 함께 설치
+
+`npm ci`(또는 `npm install`)가 끝날 때 `scripts/install-tools.js`가 돌아 Jujutsu(`jj`) 0.48.0과 Dolt 2.8.0을 프로그램 폴더의 `tools\bin`에 넣습니다. NAS용 Docker 이미지와 같은 버전입니다. 서버는 이 폴더를 가장 먼저 찾으므로 따로 설정할 것은 없습니다. 두 도구가 없어도 대화와 작업 기록은 되고, 있으면 작업 기록의 jj·Dolt 기능(분기 저장소, 표 데이터 분기)을 씁니다([version-control.md](version-control.md)).
+
+- **어디서 받나**: 각 도구의 공식 GitHub 릴리스(`jj-vcs/jj`, `dolthub/dolt`)에서 이 PC에 맞는 파일(Windows·macOS·Linux, x64·arm64)을 받습니다. Windows x64에서는 jj 약 11MB, Dolt 약 39MB를 받고, 풀면 `jj.exe`가 약 32MB, `dolt.exe`가 약 123MB입니다. Dolt는 Windows용 ARM판이 없어 Windows on ARM에서는 x64판을 받습니다(Windows 11이 에뮬레이션으로 실행합니다).
+- **검증**: 받은 파일의 SHA-256이 `scripts/tools.json`에 적힌 값(GitHub가 릴리스 파일마다 공개하는 값)과 같을 때만 풀어서 설치합니다. 다르면 아무것도 설치하지 않습니다. 설치한 뒤 `jj --version`, `dolt version`을 한 번 실행해 확인합니다.
+- **관리자 권한과 PATH**: 필요 없고, PATH도 바꾸지 않습니다. 그래서 터미널에서 `jj`를 직접 치려면 따로 설치하거나 `tools\bin`을 PATH에 넣습니다.
+- **이미 있으면**: 이 PC에 이미 있는 도구(PATH, 위의 기본 설치 위치, `STUDIO_BIN_<이름>`)는 받지 않고 그것을 씁니다. `tools\bin`에 같은 버전이 있어도 받지 않으므로, 두 번째 `npm ci`부터는 아무것도 받지 않습니다.
+- **콘솔에 찍히는 것** (예):
+
+  ```
+  ACC Studio tools: Jujutsu (jj) 0.48.0, Dolt 2.8.0 into C:\…\acc-studio\tools\bin
+    jj: downloading jj-v0.48.0-x86_64-pc-windows-msvc.zip (10.9 MB)
+    jj: installed C:\…\acc-studio\tools\bin\jj.exe (jj 0.48.0-…)
+    dolt: found at C:\…\dolt.exe; left alone (npm run tools -- --force installs ACC Studio's own copy)
+  ```
+
+- **실패해도**: 내려받기가 막히면(방화벽, 프록시, 오프라인) 그 도구 줄에 `could not install: …`와 나중에 `npm run tools`로 다시 하라는 안내가 찍히고, `npm ci` 자체는 성공으로 끝납니다.
+- **건너뛰기**: `AGENTCHAT_SKIP_TOOLS=1`이면 받지 않습니다. CI(환경변수 `CI`가 있을 때)에서도 받지 않습니다. `npm ci --ignore-scripts`는 이 단계를 아예 돌리지 않습니다.
+- **손으로 다시**: `npm run tools`가 같은 일을 다시 합니다. 이미 있는 도구 대신 ACC Studio의 사본을 쓰려면 `npm run tools -- --force`, 한 도구만이면 `npm run tools -- --only jj`입니다. 손으로 돌렸을 때 실패하면 종료 코드 1로 끝납니다.
+- **설치 기록**: `tools\versions.json`에 도구마다 버전, 받은 파일, SHA-256, 설치 시각이 남습니다. `tools\`는 `.gitignore`에 들어 있어 커밋되지 않습니다. 다른 폴더에 두려면 `AGENTCHAT_TOOLS_DIR`(절대 경로)를 설치할 때와 서버에 똑같이 줍니다([settings-env.md](settings-env.md#5-3-작업-기록자체-버전관리)).
+- **서버가 쓰는 중이면**: 서버가 `jj.exe`·`dolt.exe`를 쓰고 있어 바꾸지 못하면, ACC Studio를 끄고 `npm run tools`를 다시 하라는 안내가 나옵니다.
 
 ## 첫 실행
 
@@ -325,14 +349,14 @@ NAS 공유 폴더를 PC에 드라이브나 경로로 연결한 뒤, 다음을 NA
 ## 업데이트하기
 
 1. 진행 중인 턴이 없을 때 서버를 끕니다(터미널에서 Ctrl+C, 또는 자동 실행 루프가 있으면 「서버 다시 시작」).
-2. 프로그램 폴더에서 `git pull` 후 `npm ci`.
+2. 프로그램 폴더에서 `git pull` 후 `npm ci`. 새 버전이 jj·Dolt의 고정 버전을 올렸으면 `npm ci`가 `tools\bin`의 사본을 그 버전으로 바꿉니다(이 PC에 따로 설치한 도구는 그대로 둡니다).
 3. 서버를 다시 띄웁니다. 열려 있던 창에는 「⟳ 새 버전 · 새로고침」이 뜹니다. 누르면 쓰던 글과 고른 대화를 그대로 두고 새로고침합니다.
 
 데이터 폴더(`handoff\`, `backups\`, `lab-data\`, `access\`)는 `.gitignore`에 들어 있어 `git pull`이 건드리지 않습니다([security.md](security.md#커밋하면-안-되는-파일)). 1.3.0 이하에서 올리면 비밀번호 폴더 `접속용 비밀번호\`는 서버가 처음 시작할 때 `access\`로 옮기고 비밀번호는 그대로 씁니다([security.md](security.md#비밀번호-파일-방식)).
 
 ## 지우기
 
-서버를 끈 뒤 프로그램 폴더를 지우면 `npm start`·`npm run lab`의 기록도 함께 지워집니다. 다음은 프로그램 폴더 밖에 남으니 필요하면 따로 지웁니다.
+서버를 끈 뒤 프로그램 폴더를 지우면 `npm start`·`npm run lab`의 기록과 `npm ci`가 받은 jj·Dolt(`tools\`)도 함께 지워집니다. 다음은 프로그램 폴더 밖에 남으니 필요하면 따로 지웁니다.
 
 | 남는 것 | 위치 |
 |---|---|
@@ -363,7 +387,8 @@ NAS 공유 폴더를 PC에 드라이브나 경로로 연결한 뒤, 다음을 NA
 - `package.json` — `npm` 명령
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js` — 실행 방식
 - `src/server/live-view.js` — 덮어쓰기 파일, 포트·주소, 기본 경로, CLI 위치(`CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`), `hasAgentAvailable`, `defaultCwd`, `/api/entries`, 포트 확인(`whenPortFree`), 시작 로그
-- `src/studio/ops/studio-bins.js` — 선택 도구 탐지
+- `src/studio/ops/studio-bins.js` — 선택 도구 탐지(프로그램 폴더의 `tools\bin`을 먼저)
+- `scripts/install-tools.js`, `scripts/tools.json` — `npm ci`가 jj·Dolt를 함께 설치(버전, 받을 파일, SHA-256)
 - `src/server/launch-guard.js` — Node 버전 확인, API 과금 환경변수 지우기
 - `src/projects/local-seed.js`, `src/projects/project-registry.js`, `src/projects/records-migration.js` — 미리 넣는 프로젝트 목록(`projects.local.json`)
 - `src/versions/work-versions.js` — 기록 대상 폴더(`isTrackedFolder`)

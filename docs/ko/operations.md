@@ -2,7 +2,7 @@
 
 [English](../en/operations.md) | **한국어**
 
-> 기준: 2026-12-10 · 1.4.0
+> 기준: 2026-12-10 · 1.4.2
 
 서버를 늘 켜 두는 방법, 「서버 다시 시작」의 조건, Claude CLI 자동 업데이트와 한도 숫자를 읽는 방식, 과금에 대한 주의, 로그를 보는 곳과 문제 해결 표, 시험을 돌리는 법을 다룹니다. 저장소에는 자동 실행 도구가 없으므로, 작성자가 쓰는 방식을 일반화해 설명합니다.
 
@@ -250,6 +250,7 @@
 | 옆 패널 브라우저가 주소를 「막은 주소: …」로 거절함 | `http`·`https`가 아닌 주소이거나 이 대화창 서버 자신의 주소 | 바꿀 수 없는 제한입니다([옆 패널](side-pane.md#열지-않는-주소와-안-되는-일)). 대화창은 브라우저의 다른 탭에서 엽니다 |
 | 보낸 요청이 「폴더가 없습니다: …」로 거절됨 | 📁 칸이나 ⚙ 「작업 폴더」의 폴더가 디스크에 없음 | 📁 칸에 있는 폴더를 넣거나 ⚙ → 「창을 처음 열었을 때」 → 「작업 폴더」를 고칩니다([getting-started.md](getting-started.md#1-처음-열-때의-작업-폴더)) |
 | 서버나 워커가 바로 끝나고 "ACC Studio에는 Node.js 24 이상이 필요합니다(지금 …)"가 찍힘 | Node 버전이 24보다 낮음(내장 `node:sqlite`를 씀) | https://nodejs.org 에서 Node.js 24 LTS를 설치한 뒤 다시 실행합니다 |
+| `npm ci` 끝에 `jj: could not install: …`(또는 `dolt: …`)이 찍힘 | jj·Dolt를 받지 못함(방화벽·프록시·오프라인), 받은 파일의 SHA-256이 `scripts/tools.json`과 다름, 또는 서버가 그 파일을 쓰고 있음 | 대화와 작업 기록은 그대로 됩니다. 네트워크가 될 때 `npm run tools`를 돌리고, 쓰고 있다는 안내면 서버를 끈 뒤 다시 합니다. 직접 설치해도 됩니다([getting-started.md](getting-started.md#jj와-dolt-함께-설치)) |
 | 서버를 띄우자마자 꺼짐, "이미 <포트> 포트로 서버가 돌고 있어" 또는 "다른 프로그램이 쓰고 있어" | 포트 사용 중(종료 코드 3). 이미 떠 있는 서버이거나 `start`·`start:pc`·`lab`을 함께 띄움 | 이미 떠 있으면 브라우저로 그 주소를 엽니다. 함께 쓰려면 포트를 나눕니다 |
 | 「🗑 대화 삭제」가 「… 삭제하세요」 알림으로 거절됨 | 그 대화에 실행·대기 중인 턴, 답을 기다리는 승인 카드, 토론, 팀 실행, 곧 시작할 자동 검토, 되돌리기·요약이 있거나, 예약(「같은 대화에 이어서」)이나 팀이 그 대화를 씀 | 끝나거나 멈춘 뒤, 또는 그 예약·팀을 지우거나 다른 대화로 바꾼 뒤 다시 지웁니다([features.md](features.md#311-대화-삭제)) |
 | 다른 기기에서 주소가 열리지 않음 | 서버가 `127.0.0.1`에서만 들음(`--lan` 없음) | `--lan`을 붙여 다시 띄웁니다. 콘솔의 "다른 기기에서 열기" 주소를 씁니다. 방화벽 같은 네트워크 설정은 이 프로그램이 다루지 않습니다 |
@@ -274,7 +275,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 17개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. 시험은 서버의 한국어 문구를 비교하므로 `tests/setup-env.js`가 `AGENTCHAT_LANG`이 없을 때 `ko`로 정해 줍니다(`npm run test:all`도 같습니다). 그래서 영어 시스템에서도 통과합니다. 약 30초 |
+| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 21개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. 시험은 서버의 한국어 문구를 비교하므로 `tests/setup-env.js`가 `AGENTCHAT_LANG`이 없을 때 `ko`로 정해 줍니다(`npm run test:all`도 같습니다). 그래서 영어 시스템에서도 통과합니다. 약 30초 |
 | `npm run test:all` | `scripts/run-all-tests.js`가 `npm test`와 나머지 시험을 묶음 하나씩 차례로 돌리고, 묶음마다 PASS·FAIL·SKIP, 걸린 시간, 통과 수를 한 줄로 보여 줍니다. 하나라도 실패하면 종료 코드 1. 약 7분 |
 | `npm run test:all -- <단어…>` | 그룹 이름(`unit`, `page`, `window`, `browser`, `tools`)이나 묶음 이름의 일부로 골라 돌립니다. 예: `npm run test:all -- window`, `npm run test:all -- permissions` |
 | `npm run test:all -- --list` | 묶음 목록과 일부러 뺀 파일(도우미, 측정 스크립트 `tests/studio-scale.js`)을 이유와 함께 보여 주고 아무것도 돌리지 않습니다. 어느 목록에도 없는 새 시험 파일이 있으면 알려 줍니다 |
@@ -341,7 +342,7 @@
 
 ### CI
 
-- `.github/workflows/ci.yml`이 push와 pull request마다, 그리고 손으로 실행할 때 GitHub Actions의 Windows(`windows-latest`)·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
+- `.github/workflows/ci.yml`이 push와 pull request마다, 그리고 손으로 실행할 때 GitHub Actions의 Windows(`windows-latest`)·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다. CI에서는 `npm ci`가 jj·Dolt를 받지 않습니다(환경변수 `CI`).
 - `npm run check`가 실패해도 `npm test`는 돌아 두 결과를 따로 볼 수 있습니다.
 - 같은 가지에 새 push가 오면 앞선 실행은 취소됩니다. 손으로 시작한 실행은 push로 취소되지 않습니다.
 - 모든 시험(`npm run test:all`)은 push마다 돌리지 않습니다. 약 7분 걸리고, 가짜 CLI 시험 여럿이 수백 ms 단위의 시간에 기대며, 백업 시험 하나가 Windows 파일 잠금으로 한 번 실패한 적이 있기 때문입니다. Actions 탭에서 "Run workflow"로 손으로 실행할 때만 `all` 작업으로 돕니다.

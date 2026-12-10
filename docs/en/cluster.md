@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/cluster.md)
 
-> As of 2026-12-10 · v1.2.1
+> As of 2026-12-10 · v1.4.2
 
 The cluster connects other PCs or laptops as "workers" so that the server can run jobs on those devices. Its main use is a setup where a NAS runs the server around the clock in Docker and hands the actual model runs to a PC worker that is switched on. You do not need it when you use a single PC.
 
@@ -81,7 +81,7 @@ Open it with **Tools ▾** → **Multi-device cluster · NAS · projects** in th
 
 ## Connecting a worker
 
-A device used as a worker needs a copy of this repository, Node.js 24 or later, and the CLIs it will run on that device (signed in). At start, the worker looks for `claude`, `codex`, `agy` and `git`, `jj`, `dolt`, `gh`, `python`, `node`, `tailscale` on the PATH and reports them to the coordinator. It reads the Codex model list from that device's `.codex\models_cache.json` and the Antigravity model list with `agy models`, and sends them.
+A device used as a worker needs a copy of this repository, Node.js 24 or later, and the CLIs it will run on that device (signed in). At start, the worker looks for `claude`, `codex`, `agy` and `git`, `jj`, `dolt`, `gh`, `python`, `node`, `tailscale` on the PATH and in the default install locations (the program folder's `tools\bin` included) and reports them to the coordinator. It reads the Codex model list from that device's `.codex\models_cache.json` and the Antigravity model list with `agy models`, and sends them.
 
 ```powershell
 # First time — method A: give the token directly
@@ -198,7 +198,7 @@ It lives in the `deploy/` folder. The server (coordinator) and all records run o
 | Outside the NAS container (same NAS) | The master key folder `agentchat-secrets` (mounted read-only into the container) |
 | PC | The worker (`bin/worker.js`), the Claude, Codex and Antigravity CLIs and their sign-ins |
 
-**Image (`deploy/Dockerfile`).** On top of `node:24-bookworm-slim` it installs `git`, `python3`, `sqlite3`, `jj` 0.48.0, `dolt` 2.8.0 and `gh` 2.69.0 (amd64 and arm64). Model CLIs are not included. It exposes port 47862, checks health every 30 seconds with `/api/work-versions/capabilities`, and starts with `node deploy/start-nas.js`. The default environment is `CLUSTER_ROLE=nas-coordinator`, `NAS_DATA_DIR=/data`, `AGENTCHAT_MASTER_KEY_FILE=/run/secrets/agentchat/master.key`.
+**Image (`deploy/Dockerfile`).** On top of `node:24-bookworm-slim` it installs `git`, `python3`, `sqlite3`, `jj` 0.48.0, `dolt` 2.8.0 and `gh` 2.69.0 (amd64 and arm64). Model CLIs are not included. It exposes port 47862, checks health every 30 seconds with `/api/work-versions/capabilities`, and starts with `node deploy/start-nas.js`. The `npm ci` inside the image runs with `--ignore-scripts`, so it does not download jj and Dolt again. The default environment is `CLUSTER_ROLE=nas-coordinator`, `NAS_DATA_DIR=/data`, `AGENTCHAT_MASTER_KEY_FILE=/run/secrets/agentchat/master.key`.
 
 **Compose file (`deploy/docker-compose.yml`).** Service name `agentchat-nas`, container name `agentchat-vcs`, `restart: always`, port `47862:47862`. It adds `LIVE_VIEW_PROXY=1` (behind a reverse proxy), `WORK_ALLOW_REMOTE=1` and `NAS_DEFAULT_BACKUP_MOUNT=/backups` to the environment. The volumes are the three below, with paths relative to the folder of the compose file.
 
