@@ -33,6 +33,7 @@ const { treeKillOn } = require('./kill-tree');
 const { cliCommand } = require('./cli-command');
 const { createPrompts, CONTEXT_END, byLang, ULTRA_LINES, ultraLine, toolsHeadVer } = require('./prompts');
 const { num, kstDay, createUsage } = require('./usage');
+const { createSnapshots } = require('./snapshots');
 const i18n = require('./i18n'); // the UI language of the pages and of the server's own messages (settings.lang)
 const { T } = i18n;
 const spawnModel = (bin, args, options) => spawn(...cliCommand(bin, args), options);
@@ -134,7 +135,6 @@ if (versions) versions.studio.coordinator = cluster;
 const SESSIONS_FILE = path.join(STATE_DIR, 'webchat-sessions.json');
 const USAGE_FILE = path.join(STATE_DIR, 'usage.jsonl');          // one line per finished turn: tokens, time, model
 const LIMITS_FILE = path.join(STATE_DIR, 'usage-limits.json');   // the latest subscription-limit snapshot each tool reported
-const SNAP_FILE = path.join(STATE_DIR, 'snapshots.json');         // working-folder snapshots taken before turns (git trees + refs/agent-chat/*)
 const HOME = os.homedir();
 const DEFAULT_CWD_ENV = (process.env.AGENTS_DEFAULT_CWD || '').trim(); // see defaultCwd(): ⚙ setting → this → the home folder
 const importHome = (versions && process.env.WORK_ISOLATE_IMPORTS === '1') ? path.join(STATE_DIR, 'isolated-imports') : HOME;
@@ -1160,11 +1160,6 @@ function gitDiff(cwd, file) {
 // Whether a turn that may edit files gets a git snapshot first: off unless chosen when the work record runs (it keeps its own versions),
 // on unless switched off without it. The ⚙ box and the snapshot panel show this value, not the stored one.
 function snapshotsOn() { return versions ? sessions.settings.snapshots === true : sessions.settings.snapshots !== false; }
-// ---------- snapshots: before a turn that may edit files, the working folder (a git work tree) is saved as a commit under refs/agent-chat/*;
-// any turn can later be undone file-wise (commits and branches are left alone; the state right before an undo is saved too) ----------
-let snapshots = [];
-try { snapshots = JSON.parse(fs.readFileSync(SNAP_FILE, 'utf8')); if (!Array.isArray(snapshots)) snapshots = []; } catch (e) { /* none yet */ }
-function saveSnapshots() { try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.writeFileSync(SNAP_FILE, JSON.stringify(snapshots.slice(-2000), null, 1)); } catch (e) { /* ignore */ } }
 function git(args, opts) {
   return new Promise(resolve => {
     let c; try { c = spawn('git', args, { cwd: opts.cwd, env: { ...process.env, ...(opts.env || {}) }, windowsHide: true }); } catch (e) { return resolve({ code: -1, out: Buffer.alloc(0), err: e.message }); }
@@ -1175,71 +1170,11 @@ function git(args, opts) {
     c.on('close', code => { clearTimeout(t); resolve({ code, out: Buffer.concat(out), err: Buffer.concat(err).toString('utf8') }); });
   });
 }
-const GIT_ID = { GIT_AUTHOR_NAME: 'agent-chat', GIT_AUTHOR_EMAIL: 'agent-chat@localhost', GIT_COMMITTER_NAME: 'agent-chat', GIT_COMMITTER_EMAIL: 'agent-chat@localhost' };
-async function takeSnapshot(cwd, meta) {
-  if (!cwd || !fs.existsSync(cwd)) return { skipped: T('폴더가 없습니다') };
-  const top = await git(['rev-parse', '--show-toplevel'], { cwd });
-  if (top.code !== 0) return { skipped: /설치/.test(top.err) ? top.err : T('git 저장소가 아닙니다') };
-  const repo = top.out.toString('utf8').trim().replace(/\\/g, '/');
-  const idx = path.join(os.tmpdir(), `agentchat-idx-${process.pid}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
-  const env = { ...GIT_ID, GIT_INDEX_FILE: idx };
-  try {
-    const add = await git(['add', '-A', '--', '.'], { cwd: repo, env, timeout: 180000 });
-    if (add.code !== 0) return { skipped: T('git add 실패: {0}', add.err.slice(0, 200)) };
-    const wt = await git(['write-tree'], { cwd: repo, env }); if (wt.code !== 0) return { skipped: T('write-tree 실패: {0}', wt.err.slice(0, 200)) };
-    const tree = wt.out.toString('utf8').trim();
-    const head = await git(['rev-parse', '--verify', '-q', 'HEAD'], { cwd: repo });
-    const parent = head.code === 0 ? head.out.toString('utf8').trim() : null;
-    const last = [...snapshots].reverse().find(s => s.repo === repo && s.tree === tree);
-    let commit = last ? last.commit : null;
-    if (!commit) {
-      const ct = await git(['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', `agent-chat snapshot: ${String(meta.text || meta.kind || '').slice(0, 80)}`], { cwd: repo, env });
-      if (ct.code !== 0) return { skipped: T('commit-tree 실패: {0}', ct.err.slice(0, 200)) };
-      commit = ct.out.toString('utf8').trim();
-    }
-    const rec = { id: `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, ts: new Date().toISOString(), repo, cwd: String(cwd).replace(/\\/g, '/'), tree, commit, same: !!last, ...meta };
-    delete rec.noRecord;
-    if (!meta.noRecord) { await git(['update-ref', `refs/agent-chat/${rec.id}`, commit], { cwd: repo }); snapshots.push(rec); saveSnapshots(); }
-    return rec;
-  } finally { try { fs.unlinkSync(idx); } catch (e) { /* none */ } }
-}
 function activeJobs() { return [...jobs.values()].filter(j => j.status === 'running'); }
-// A restart in the middle of a restore would leave the folder half restored, so a restore counts as work under way.
-async function restoreSnapshot(id, dry) {
-  if (dry) return restoreSnapshotNow(id, true);
-  const snap = snapshots.find(x => x.id === id), owner = snap && (snap.root || snap.sessionId);
-  const release = holdWork(T('파일을 되돌리는 중입니다. 끝난 뒤 다시 시작하세요'), owner ? rootOf(owner) : null);
-  try { return await restoreSnapshotNow(id, false); } finally { release(); }
-}
-async function restoreSnapshotNow(id, dry) {
-  const s = snapshots.find(x => x.id === id); if (!s) return { error: T('스냅샷이 없습니다') };
-  if (!fs.existsSync(s.repo)) return { error: T('폴더가 없습니다: {0}', s.repo) };
-  if (activeJobs().some(j => norm(j.cwd).startsWith(norm(s.repo)))) return { error: T('이 폴더에서 작업이 진행 중입니다. 끝난 뒤 되돌리세요.') };
-  const cur = await takeSnapshot(s.repo, dry ? { kind: 'preview', noRecord: true } : { kind: 'before-restore', text: `되돌리기 직전 상태 (${s.commit.slice(0, 7)} 로 되돌리기 전)`, sessionId: s.sessionId || null, root: s.root || null });
-  if (cur.skipped) return { error: cur.skipped };
-  const diff = await git(['diff', '--name-status', '--no-renames', '-z', s.commit, cur.commit], { cwd: s.repo });
-  if (diff.code !== 0) return { error: T('git diff 실패: {0}', diff.err.slice(0, 200)) };
-  const parts = diff.out.toString('utf8').split('\0').filter(Boolean); const changes = [];
-  for (let i = 0; i + 1 < parts.length; i += 2) changes.push({ status: parts[i][0], path: parts[i + 1] });
-  if (dry) return { ok: true, dry: true, snapshot: s, changes: changes.slice(0, 500), total: changes.length };
-  let restored = 0, deleted = 0; const errors = [];
-  for (const c of changes.slice(0, 5000)) {
-    const abs = path.join(s.repo, c.path);
-    try {
-      if (c.status === 'A') { fs.rmSync(abs, { force: true }); deleted++; }
-      else { const blob = await git(['cat-file', 'blob', `${s.commit}:${c.path}`], { cwd: s.repo }); if (blob.code !== 0) { errors.push(c.path); continue; } fs.mkdirSync(path.dirname(abs), { recursive: true }); fs.writeFileSync(abs, blob.out); restored++; }
-    } catch (e) { errors.push(`${c.path}: ${e.message}`); }
-  }
-  s.restoredAt = new Date().toISOString(); saveSnapshots();
-  broadcast('snapshot.restored', { id: s.id, repo: s.repo, restored, deleted, undo: cur.id });
-  return { ok: true, restored, deleted, errors: errors.slice(0, 20), total: changes.length, undo: cur.id };
-}
-// refs older than 45 days are dropped so the repositories do not keep every old tree forever
-setTimeout(async () => {
-  const cutoff = Date.now() - 45 * 86400000; const old = snapshots.filter(s => new Date(s.ts).getTime() < cutoff);
-  for (const s of old) { try { await git(['update-ref', '-d', `refs/agent-chat/${s.id}`], { cwd: s.repo }); } catch (e) { /* ignore */ } }
-  if (old.length) { snapshots = snapshots.filter(s => new Date(s.ts).getTime() >= cutoff); saveSnapshots(); }
-}, 20000);
+const snapshotStore = createSnapshots({ stateDir: STATE_DIR, git, T, activeJobs, norm, holdWork, rootOf, broadcast });
+const { saveSnapshots, takeSnapshot, restoreSnapshot, pruneSnapshots } = snapshotStore;
+// Keep the startup cleanup schedule here; importing the module starts no timers.
+setTimeout(pruneSnapshots, 20000);
 function toolSummary(agent, item) {
   if (agent === 'claude') {
     const i = item.input || {};
@@ -2320,7 +2255,7 @@ function finishJob(job, { ok, error, finalText, usage }) {
       turnCtx.finish(job, { ok: job.ok !== false, error: job.error || null, finalText: finalText || job.text_out || '', usage, ctxTokens: job.ctxTokens || 0, vcsId: job.version || null, files: (job.files || []).map(f => f && f.path).filter(Boolean), convRoot: jobRoot(job) || null });
     } catch (e) { job.tc = null; }
   }
-  if (job.snapshot && job.snapshot.id) { const s = snapshots.find(x => x.id === job.snapshot.id); if (s) { s.sessionId = job.sessionId || s.sessionId || null; s.root = job.root || s.root || job.sessionId || null; saveSnapshots(); } }
+  if (job.snapshot && job.snapshot.id) { const s = snapshotStore.list().find(x => x.id === job.snapshot.id); if (s) { s.sessionId = job.sessionId || s.sessionId || null; s.root = job.root || s.root || job.sessionId || null; saveSnapshots(); } }
   const doneVersions = Array.isArray(job.watchedVersions) ? [...job.watchedVersions] : [];
   if (versions && job.version && !doneVersions.some(v => v.version === job.version)) {
     try {
@@ -3740,7 +3675,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -4285,7 +4220,7 @@ const server = http.createServer(async (req, res) => {
     const root = sid ? rootOf(sid) : '';
     const members = sid ? membersOf(root) : new Set(); if (sid) { const conv = findConversation(root); if (conv) for (const m of conv.members) members.add(m); }
     const mine = s => (s.sessionId && members.has(s.sessionId)) || (root && s.root === root) || (cwd && (norm(s.cwd) === norm(cwd) || norm(s.repo) === norm(cwd) || norm(cwd).startsWith(norm(s.repo) + '/')));
-    const list = snapshots.filter(mine).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+    const list = snapshotStore.list().filter(mine).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
     let match = null;
     if (before) match = list.find(s => s.kind === 'turn' && String(s.ts) <= before && ((s.sessionId && members.has(s.sessionId)) || (root && s.root === root)) && (new Date(before) - new Date(s.ts)) < 3 * 3600 * 1000) || null;
     const isGit = cwd && fs.existsSync(cwd) ? (await git(['rev-parse', '--is-inside-work-tree'], { cwd })).code === 0 : false;

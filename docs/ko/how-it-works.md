@@ -65,7 +65,7 @@ flowchart LR
 구성 요소는 다음과 같습니다.
 
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
-- **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. 사용량 기록 저장, 모델 조회, 구독 한도 갱신은 `live-view.js`에 남고, 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다.
+- **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. 사용량 기록 저장, 모델 조회, 구독 한도 갱신은 `live-view.js`에 남고, 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다. Git 스냅샷 기록 저장·생성·복원·오래된 참조 정리는 `src/server/snapshots.js`가 맡으며, 서버 콜백으로 진행 중인 작업을 확인하고 복원 중 재시작을 막습니다. 스냅샷 설정, HTTP 라우트, 정리 타이머는 서버에 남고, 서버는 모듈을 통해 최신 스냅샷 목록을 읽습니다.
 - **CLI 세 개**: 서버는 각 회사의 CLI 실행 파일을 찾아 자식 프로세스로 띄웁니다. 실행 파일은 `CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`으로 직접 정할 수 있고, 없으면 사용자 홈의 기본 설치 위치와 PATH에서 찾습니다. 서버는 API 키를 따로 넣지 않으므로 CLI는 각자 로그인한 계정(구독)으로 돕니다. 서버는 시작할 때 API 과금 환경변수(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY` 등)를 자기 환경에서 지우므로 자식 프로세스도 물려받지 않습니다(`src/server/launch-guard.js`, `AGENTCHAT_ALLOW_API_KEYS=1`이면 그대로 둠). 목록은 [operations.md](operations.md#과금-주의)에 있습니다.
 - **MCP 서버**: 턴마다 CLI에 붙여 주는 작은 Node 프로그램입니다. 모델이 창의 도구를 부르면 이 프로그램이 서버의 `/api/agent/*`로 요청을 보냅니다.
 - **훅**: 각 CLI 설정에 등록해 두는 스크립트입니다. 창에서 돌린 턴이든 회사 앱이나 터미널에서 돌린 턴이든, 턴이 끝날 때마다 요청과 답을 공유 기록(`handoff.jsonl`)에 적습니다.
@@ -525,6 +525,7 @@ flowchart TB
 ## 근거 코드
 
 - `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/snapshots.js` — `createSnapshots`, `takeSnapshot`, `restoreSnapshot`, `pruneSnapshots`, 스냅샷 목록과 기록 저장
 - `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`
 - `src/server/launch-guard.js` — Node 버전 확인, API 과금 환경변수 지우기

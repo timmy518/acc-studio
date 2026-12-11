@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.4 — 2026-12-12
+
+### Changed
+
+- Moved Git snapshot storage, capture, restore and old-reference cleanup into `src/server/snapshots.js`. Snapshot files and refs, previews, undo snapshots and the startup cleanup schedule keep their existing behavior. Restore guards read the server's current jobs and conversation links.
+- The restart syntax check and language check include `snapshots.js`. Regression tests cover restoring and undoing changes in temporary repositories, preserving HEAD and the staging index, previews, persistence and cleanup.
+
 ## 1.6.3 — 2026-12-12
 
 ### Changed

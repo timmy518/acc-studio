@@ -197,6 +197,8 @@ const brief = list => JSON.stringify(list.slice(0, 60).map(x => `${x.status}:${L
 
   // ---- a restore: stopping in the middle would leave the folder half restored ----
   const snap = await call('POST', '/api/snapshot', { cwd: WORK, label: 'before' }, 120000);
+  const listedBefore = await call('GET', '/api/snapshots?cwd=' + encodeURIComponent(WORK));
+  check('snapshot list reads the newly created module record', listedBefore.status === 200 && (listedBefore.json.snapshots || []).some(s => s.id === (snap.json || {}).id), JSON.stringify(listedBefore).slice(0, 300));
   for (let i = 0; i < FILES; i++) fs.writeFileSync(path.join(WORK, `f${i}.txt`), 'two\n');
   let restoreOver = false;
   const rp = call('POST', '/api/restore', { id: (snap.json || {}).id }, 180000).then(x => { restoreOver = true; return x; });
@@ -210,6 +212,9 @@ const brief = list => JSON.stringify(list.slice(0, 60).map(x => `${x.status}:${L
   check('restore: it completes', !!(rres.json && rres.json.ok) && rres.json.restored === FILES && back, JSON.stringify(rres).slice(0, 300));
   await idle();
   check('restore over: the server is free again', (await meta()).busy === '', JSON.stringify((await meta()).busy));
+  const listedAfter = await call('GET', '/api/snapshots?cwd=' + encodeURIComponent(WORK));
+  const records = (listedAfter.json || {}).snapshots || [];
+  check('snapshot list sees the restore timestamp and undo record', records.some(s => s.id === (snap.json || {}).id && s.restoredAt) && records.some(s => s.id === (rres.json || {}).undo && s.kind === 'before-restore'), JSON.stringify(records).slice(0, 300));
 
   // ---- an accepted restart: nothing new starts in the half second before the exit ----
   // Three requests meet the accepted restart: one whose headers were in before it and whose body ends after it, one that arrives
