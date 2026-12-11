@@ -107,10 +107,10 @@
 | 백업·복원 작업 중 | 백업·복원 진행 중 |
 | Claude CLI를 업데이트하는 중 | Claude CLI를 업데이트하는 중입니다 |
 | 모델이 옆 패널 터미널에서 실행한 명령이 아직 돌고 있음 | 모델이 터미널에서 실행한 명령이 아직 끝나지 않았습니다(…). 끝나거나 옆 패널에서 끝낸 뒤 다시 시작하세요 |
-| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `snapshots.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
+| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `snapshots.js`, `conversations.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`snapshots.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
+같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`snapshots.js`·`conversations.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
 
 ### 루프가 없을 때
 
@@ -278,7 +278,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 24개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. `tests/prompt-module-test.js`는 서버 없이 최신 설정과 기록, 역할, 맥락 전달, 두 언어의 프롬프트 조립을 확인합니다. `tests/usage-module-test.js`는 서버 없이 사용량 형식 통일과 집계를 확인합니다. `tests/snapshot-module-test.js`는 임시 Git 저장소에서 스냅샷 생성·미리보기·복원·복원 취소·오래된 참조 정리와 작업 중 복원 차단·복원 중 재시작 보호를 확인합니다. 시험은 서버의 한국어 문구를 비교하므로 `tests/setup-env.js`가 `AGENTCHAT_LANG`이 없을 때 `ko`로 정해 줍니다(`npm run test:all`도 같습니다). 그래서 영어 시스템에서도 통과합니다. 약 30초 |
+| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 25개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. `tests/prompt-module-test.js`는 서버 없이 최신 설정과 기록, 역할, 맥락 전달, 두 언어의 프롬프트 조립을 확인합니다. `tests/usage-module-test.js`는 서버 없이 사용량 형식 통일과 집계를 확인합니다. `tests/snapshot-module-test.js`는 임시 Git 저장소에서 스냅샷 생성·미리보기·복원·복원 취소·오래된 참조 정리와 작업 중 복원 차단·복원 중 재시작 보호를 확인합니다. `tests/conversation-module-test.js`는 서버 없이 세션 탐색과 대화 묶기를 확인하며, 기록·설정 변경, 제목, 숨긴 세션, 하위 세션을 검사합니다. 시험은 서버의 한국어 문구를 비교하므로 `tests/setup-env.js`가 `AGENTCHAT_LANG`이 없을 때 `ko`로 정해 줍니다(`npm run test:all`도 같습니다). 그래서 영어 시스템에서도 통과합니다. 약 30초 |
 | `npm run test:all` | `scripts/run-all-tests.js`가 `npm test`와 나머지 시험을 묶음 하나씩 차례로 돌리고, 묶음마다 PASS·FAIL·SKIP, 걸린 시간, 통과 수를 한 줄로 보여 줍니다. 하나라도 실패하면 종료 코드 1. 약 7분 |
 | `npm run test:all -- <단어…>` | 그룹 이름(`unit`, `page`, `window`, `browser`, `tools`)이나 묶음 이름의 일부로 골라 돌립니다. 예: `npm run test:all -- window`, `npm run test:all -- permissions` |
 | `npm run test:all -- --list` | 묶음 목록과 일부러 뺀 파일(도우미, 측정 스크립트 `tests/studio-scale.js`)을 이유와 함께 보여 주고 아무것도 돌리지 않습니다. 어느 목록에도 없는 새 시험 파일이 있으면 알려 줍니다 |
@@ -369,6 +369,7 @@
 ## 근거 코드
 
 - `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도(`claudeLimitsRefresh`, `normalizeClaudeLimits`), Codex 한도(`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity 한도(`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할
+- `src/server/conversations.js` — 세션 탐색, 대화 묶기와 목록, 제목 선택, 대화 파일 앞부분 캐시
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원, 복원 중 재시작 보호, 오래된 참조 정리
 - `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `web/chat.html` — 「접속」 패널과 「서버 다시 시작」 버튼, 「⟳ 새 버전 · 새로고침」, 연결 끊김 표시, 한도 표시(`limitsBadge`, `limState`), 사용량 패널 문구, 대기 카드 문구, 승인 카드

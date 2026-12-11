@@ -232,7 +232,7 @@ npm start
 |---|---|
 | `bin/` | 실행 명령: `server.js`(`npm start`), `option-a.js`(`start:pc`), `lab.js`(`lab`), `worker.js`(`worker`), `backup.js`(`backup`), `ops-health.js`(저장소 정리), `gateway.js`(시험용 게이트웨이) |
 | `hooks/` | CLI 훅 `handoff.js`·`handoff-agy.js`·`handoff-project.js`와 MCP 서버 `agentchat-mcp.js`·`approval-mcp.js`·`claude-mcp.js` |
-| `src/server/` | 메인 서버 `live-view.js`, 프롬프트 조립 `prompts.js`, 사용량 집계 `usage.js`, Git 스냅샷 `snapshots.js`, 시작 점검 `launch-guard.js`(Node 버전 확인, API 과금 환경변수 지우기), 화면 언어 `i18n.js`, Codex app-server 실행기, 모델 간 메시지, 설정 도구, 작업 과정 저장, 하위 에이전트 `claude-subagents.js`, 턴이 끝난 방식 `turn-end.js`, 컨텍스트 사용률 `context-usage.js`, 옆 패널의 파일 읽기 `file-view.js`·터미널 `terminals.js`·브라우저 `browser-pane.js` |
+| `src/server/` | 메인 서버 `live-view.js`, 프롬프트 조립 `prompts.js`, 사용량 집계 `usage.js`, Git 스냅샷 `snapshots.js`, 대화 탐색·목록 `conversations.js`, 시작 점검 `launch-guard.js`(Node 버전 확인, API 과금 환경변수 지우기), 화면 언어 `i18n.js`, Codex app-server 실행기, 모델 간 메시지, 설정 도구, 작업 과정 저장, 하위 에이전트 `claude-subagents.js`, 턴이 끝난 방식 `turn-end.js`, 컨텍스트 사용률 `context-usage.js`, 옆 패널의 파일 읽기 `file-view.js`·터미널 `terminals.js`·브라우저 `browser-pane.js` |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |
@@ -255,7 +255,7 @@ npm start
 - **그림 줄 모양.** 문서의 그림은 한 장을 제 크기대로(쪽 폭을 넘지 않게) `<p align="center">` 블록으로 싣습니다. 그림에는 번호나 테두리를 덧그리지 않고, 각 부분은 글로 설명합니다. `npm run docs:embed`(= `node scripts/docs/embed.js`)가 옛 형식 그림 줄을 이 블록으로 바꾸고, `--relayout`이 폭을 맞춥니다.
 - **두 언어판 검사.** `npm run docs:check`(= `node scripts/docs/check.js`)가 한쪽 언어에만 있는 파일, 제목·그림·코드 블록·표의 구조 차이, 깨진 링크와 앵커, 빠진 그림, 한 언어판만 고친 흔적을 찾습니다. 두 언어판을 함께 고친 뒤 `npm run docs:stamp`로 동기화 기록(`docs/i18n-sync.json`)을 갱신합니다. 한쪽만 바뀐 쌍은 거절합니다.
 - **심화 설계 문서.** [docs/ko/design/work-versions.md](docs/ko/design/work-versions.md)(작업 버전 시험판), [docs/ko/design/context-versions.md](docs/ko/design/context-versions.md)(턴 컨텍스트), [docs/ko/design/records-by-conversation.md](docs/ko/design/records-by-conversation.md)(대화 단위 작업 기록). 영어판은 `docs/en/design/`에 같은 이름으로 있습니다.
-- **시험과 점검.** `npm test`(핵심 시험 24개 파일, 약 30초, 모델 호출 없음), `npm run test:all`(모든 시험 묶음을 하나씩 차례로, 약 7분), `npm run check`(개인정보 점검 + 화면 구문 검사 + 문서 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다. CI(`.github/workflows/ci.yml`)가 push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
+- **시험과 점검.** `npm test`(핵심 시험 25개 파일, 약 30초, 모델 호출 없음), `npm run test:all`(모든 시험 묶음을 하나씩 차례로, 약 7분), `npm run check`(개인정보 점검 + 화면 구문 검사 + 문서 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다. CI(`.github/workflows/ci.yml`)가 push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
 - **README에 아직 넣지 않은 것.** [docs/readme-backlog.md](docs/readme-backlog.md)에 모읍니다(한국어로만 둡니다).
 
 ## 변경 기록과 기여 안내

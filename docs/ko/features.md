@@ -791,6 +791,7 @@
 - `web/context-usage.js` (컨텍스트 사용률 단추와 메뉴), `src/server/context-usage.js` (회사별 계산, 창 크기 표, `claude -p /context` 읽기)
 - `web/side-pane.js`, `src/server/file-view.js` (옆 패널, [옆 패널](side-pane.md#근거-코드))
 - `src/server/turn-end.js` (턴이 끝난 방식 `end`)
+- `src/server/conversations.js` — 알려진 세션 탐색, 연결된 대화 목록, 제목, 정렬, 하위 세션 목록.
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원 미리보기·복원·오래된 참조 정리. 설정과 HTTP 라우트는 `live-view.js`에 남습니다.
 - `src/server/live-view.js` (경로 전체: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `prepareCross`, `maybeStartFresh`, `maybeAutoReview`, `maybeAutoName`, `summarize`, `runSchedule`, `runDigest`, `tickSchedules`, `blockedBy`, `preemptJob`, `openElsewhere`, `handOffToClaudeApp`, `restartBlocker`, `busyReason`, `deleteConversation`·`purgeDeleted`, `/api/agent/*`의 `send`·`delegate`·`note`)
 - `src/server/conversation-delete.js` (지울 때 기록 파일을 안전하게 다시 쓰기, 첨부 경로 찾기)

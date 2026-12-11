@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.5 — 2026-12-12
+
+### Changed
+
+- Moved session discovery and conversation lists into `src/server/conversations.js`. Known CLI sessions, shared records and forks whose first turn has not reached the log are combined and grouped as before, with the existing titles, ordering, hidden-session handling and child-session display. The module reads current server state through getters and callbacks.
+- The restart syntax check and language check include `conversations.js`. Added regression coverage for session discovery, conversation grouping and changes to the state read by the module.
+
 ## 1.6.4 — 2026-12-12
 
 ### Changed
