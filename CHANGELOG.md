@@ -4,6 +4,14 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.6 — 2026-12-12
+
+### Changed
+
+- Moved scheduled runs and daily digests into `src/server/schedules.js`. Due times in Korean time, missed-run handling, scheduled-job creation and completion records, and digest generation and listing keep their existing behavior. The module reads current settings, shared history and restart state through getters and callbacks; HTTP routes and timers remain in the server.
+- The restart syntax check and language check include `schedules.js`. Added regression coverage for due-time boundaries, changing settings, duplicate-run prevention, digest results and restart protection.
+- Recorded the unresolved `g2` commit-attribution test failure in the operations guide. Time comparisons within the same millisecond are a suspected cause, not yet confirmed; this extraction includes no fix for it.
+
 ## 1.6.5 — 2026-12-12
 
 ### Changed

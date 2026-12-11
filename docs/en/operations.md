@@ -109,10 +109,10 @@ The console messages are in Korean only.
 | A backup or restore job is running | Backup or restore in progress |
 | The Claude CLI is being updated | Updating Claude CLI |
 | A command a model ran in a side pane terminal is still running | A command a model ran in a terminal has not finished (…). Restart once it ends, or end it in the side pane first |
-| The saved `live-view.js`, `prompts.js`, `usage.js`, `snapshots.js` or `conversations.js` has a syntax error | The saved … has a syntax error, so the server was not restarted. … |
+| The saved `live-view.js`, `prompts.js`, `usage.js`, `snapshots.js`, `conversations.js` or `schedules.js` has a syntax error | The saved … has a syntax error, so the server was not restarted. … |
 | There is no autostart loop | The auto-start loop is not running, so the server would not come back if stopped now. … |
 
-The same "is there anything that must not be cut off now" also shows in `busy` of `GET /api/meta` (an empty string when there is nothing). The syntax check uses `node --check` for `live-view.js` and the extracted `prompts.js`, `usage.js`, `snapshots.js` and `conversations.js`, and the error names the file that failed. It does not check the other modules under `src/` or the page files.
+The same "is there anything that must not be cut off now" also shows in `busy` of `GET /api/meta` (an empty string when there is nothing). The syntax check uses `node --check` for `live-view.js` and the extracted `prompts.js`, `usage.js`, `snapshots.js`, `conversations.js` and `schedules.js`, and the error names the file that failed. It does not check the other modules under `src/` or the page files.
 
 ### When there is no loop
 
@@ -280,7 +280,7 @@ When the server starts, it prints the actual paths to the console (the record fi
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs the 25 core test files listed in `package.json` with `node --test`. They run in temporary folders and use no model and no network. No optional tools are needed either (without jj, that one item is skipped). One of them, `tests/launch-defaults-test.js`, starts a server with fake CLIs on port 47894 to check the startup defaults (port, default working folder, API key removal, Node version). `tests/prompt-module-test.js` checks prompt assembly without a server, including current settings and records, roles, context handover and both languages. `tests/usage-module-test.js` checks usage normalization and accounting without a server. `tests/snapshot-module-test.js` checks snapshot capture, preview, restoration, undo and old-reference cleanup in temporary Git repositories, plus busy-job and restart-lock handling. `tests/conversation-module-test.js` checks session discovery and conversation grouping without a server, including changing records and settings, titles, hidden sessions and child sessions. The tests compare the server's Korean messages, so `tests/setup-env.js` sets `AGENTCHAT_LANG` to `ko` when it is not set (`npm run test:all` does the same); that is why they also pass on an English system. About 30 seconds |
+| `npm test` | Runs the 26 core test files listed in `package.json` with `node --test`. They run in temporary folders and use no model and no network. No optional tools are needed either (without jj, that one item is skipped). One of them, `tests/launch-defaults-test.js`, starts a server with fake CLIs on port 47894 to check the startup defaults (port, default working folder, API key removal, Node version). `tests/prompt-module-test.js` checks prompt assembly without a server, including current settings and records, roles, context handover and both languages. `tests/usage-module-test.js` checks usage normalization and accounting without a server. `tests/snapshot-module-test.js` checks snapshot capture, preview, restoration, undo and old-reference cleanup in temporary Git repositories, plus busy-job and restart-lock handling. `tests/conversation-module-test.js` checks session discovery and conversation grouping without a server, including changing records and settings, titles, hidden sessions and child sessions. `tests/schedule-module-test.js` checks due times in Korean time, missed-run settings, scheduled-job completion, duplicate-run prevention, digest generation and restart protection without a server or model call. The tests compare the server's Korean messages, so `tests/setup-env.js` sets `AGENTCHAT_LANG` to `ko` when it is not set (`npm run test:all` does the same); that is why they also pass on an English system. About 30 seconds |
 | `npm run test:all` | `scripts/run-all-tests.js` runs `npm test` and the rest of the tests one suite at a time and prints one line per suite: PASS, FAIL or SKIP, the time taken and the number passed. Exit code 1 if any fails. About 7 minutes |
 | `npm run test:all -- <words…>` | Runs only the suites picked by group name (`unit`, `page`, `window`, `browser`, `tools`) or by part of a suite name. For example `npm run test:all -- window` or `npm run test:all -- permissions` |
 | `npm run test:all -- --list` | Shows the suites and the files left out on purpose (helpers, the measurement script `tests/studio-scale.js`) with the reasons, and runs nothing. It also reports any new test file that is in no list |
@@ -298,6 +298,12 @@ The groups of `npm run test:all` are as follows. The `browser` suites are shown 
 | `window` | The tests in the table under "Individual tests run with fake CLIs" below |
 | `browser` | Page tests that need headless Chrome (with fake APIs) |
 | `tools` | Tests that use optional tools (jj, dolt, doltgres, python). Most of them skip their own parts when a tool is missing |
+
+### Unresolved test failure — commit attribution `g2`
+
+On 2026-12-12, `g2` in `tests/attribution-test.js` failed both in the full 1.6.5 run and when rerun separately (12 of that suite's 13 tests passed). In a project with auto-push disabled, two overlapping turns both recorded an unclaimed `n.txt` change as their own. The expected number of `unattributed_changes` records was 1; the actual number was 0.
+
+A likely cause is the strict `<` and `>` overlap comparison in `attribute` in `src/versions/work-versions.js`, which can miss starts and ends within the same millisecond. The failure log contains no timestamps for those events, so the cause is not yet confirmed. The schedule-module extraction includes no fix for this issue. A follow-up fix should reproduce it with a controlled clock and test both genuinely overlapping turns and immediately consecutive turns. A passing rerun alone does not establish that it is fixed.
 
 ### Individual tests run with fake CLIs
 
@@ -372,6 +378,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 
 - `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason` and `holdWork`, `/api/restart`, `/api/meta`, Claude limits (`claudeLimitsRefresh`, `normalizeClaudeLimits`), Codex limits (`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity limits (`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `agyCreditsOn`, `authHint`, `sameOrigin`, sign-in lock, record file splitting
 - `src/server/conversations.js` — session discovery, conversation grouping and listing, title selection, transcript-head cache
+- `src/server/schedules.js` — due times and missed-run handling, scheduled jobs, digest generation and listing, restart protection during generation
 - `src/server/snapshots.js` — snapshot persistence, capture and restoration, restart protection during restoration, old-reference cleanup
 - `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `web/chat.html` — the **Access** panel and the **Restart server** button, **⟳ New version · reload**, the disconnected notice, the limit display (`limitsBadge`, `limState`), usage panel text, waiting card text, approval cards
