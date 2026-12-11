@@ -457,7 +457,7 @@ op별 동작:
 
 ## 턴마다 요청 앞에 붙는 안내문
 
-창은 사용자의 요청 앞에 안내문을 붙여 보냅니다. 붙는 것이 있으면 맨 앞에 `[이 창의 안내와 고정 지시문]` 제목이 오고, 그 아래 아래 항목들이 차례로 붙습니다. 맨 끝에는 사용자의 새 요청이 옵니다. 둘 사이에는 `<<<HANDOFF_CONTEXT_END>>>` 표시가 들어가고, 기록 훅은 이 표시 뒤의 글만 사용자의 말로 기록합니다. 그래서 안내문은 대화 기록이나 화면의 요청 글에 남지 않습니다. 모두 `src/server/live-view.js`의 `composePrompt`에서 정해지며, 창의 언어(⚙ 「화면 언어」)를 따릅니다. 한국어 창은 이 문서에 적은 한국어로, 영어 창은 영어(`[Notes from this window and standing instructions]`, `[Window tools]` 등)로 씁니다.
+창은 사용자의 요청 앞에 안내문을 붙여 보냅니다. 붙는 것이 있으면 맨 앞에 `[이 창의 안내와 고정 지시문]` 제목이 오고, 그 아래 아래 항목들이 차례로 붙습니다. 맨 끝에는 사용자의 새 요청이 옵니다. 둘 사이에는 `<<<HANDOFF_CONTEXT_END>>>` 표시가 들어가고, 기록 훅은 이 표시 뒤의 글만 사용자의 말로 기록합니다. 그래서 안내문은 대화 기록이나 화면의 요청 글에 남지 않습니다. 모두 `src/server/prompts.js`의 `composePrompt`에서 정해지며, 창의 언어(⚙ 「화면 언어」)를 따릅니다. 한국어 창은 이 문서에 적은 한국어로, 영어 창은 영어(`[Notes from this window and standing instructions]`, `[Window tools]` 등)로 씁니다.
 
 | 안내문 | 언제 붙나 |
 |---|---|
@@ -513,7 +513,8 @@ op별 동작:
 - `hooks/agentchat-mcp.js` — 도구 정의, 조건부 도구, 대기 시간
 - `hooks/approval-mcp.js` — Claude 승인 통로
 - `hooks/handoff-agy.js` — Antigravity 메시지 받기(`hook_inbox`)
-- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP 세션, `composePrompt`, `TOOLS_HEAD`, `settingsToolOn`, `tcToolOn`, `maybeStartFresh`, `prepareCross`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP 세션, `settingsToolOn`, `tcToolOn`, `maybeStartFresh`, `prepareCross`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/prompts.js` — `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `byLang`
 - `src/server/agent-messages.js` — 실행 중인 턴으로의 메시지 순서와 형식
 - `src/server/agent-settings.js` — `settings` 키와 규칙
 - `src/server/terminals.js` — `terminal` 도구(`tool`), 출력 정리(`plainText`), 「터미널 실행」 카드

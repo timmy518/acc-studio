@@ -131,7 +131,7 @@ sequenceDiagram
 
 ### 2. 프롬프트 조립
 
-턴이 시작되면(`startJob`) 서버는 사용자가 쓴 글 앞에 여러 덩어리를 붙여 CLI에 넘길 프롬프트를 만듭니다. 붙이는 순서는 다음과 같고, 위에 적은 것이 프롬프트의 앞쪽입니다.
+턴이 시작되면(`startJob`) 서버는 사용자가 쓴 글 앞에 여러 덩어리를 붙여 CLI에 넘길 프롬프트를 만듭니다. `src/server/prompts.js`가 창 안내, 고정 지시문, 역할, 대화 맥락을 조립합니다(`composePrompt`, `composeBody`). 세션과 기록은 `live-view.js`가 계속 관리하고 조회 함수를 모듈에 넘겨, 호출할 때마다 최신 설정과 기록을 읽게 합니다. 붙이는 순서는 다음과 같고, 위에 적은 것이 프롬프트의 앞쪽입니다.
 
 | 순서 | 덩어리 | 언제 붙는가 |
 |---|---|---|
@@ -524,7 +524,8 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `composePrompt`·`composeBody`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`
 - `src/server/launch-guard.js` — Node 버전 확인, API 과금 환경변수 지우기
 - `src/server/codex-appserver.js` — Codex app-server 실행, 권한 정책, `turn/steer`
 - `src/server/agent-messages.js`, `src/server/claude-inbox.js` — 실행 중인 턴에 메시지 넣기

@@ -131,7 +131,7 @@ sequenceDiagram
 
 ### 2. Assembling the prompt
 
-When a turn starts (`startJob`), the server builds the prompt it hands to the CLI by putting several blocks in front of what you wrote. The order is as follows; the higher a block is in the table, the earlier it appears in the prompt.
+When a turn starts (`startJob`), the server builds the prompt it hands to the CLI by putting several blocks in front of what you wrote. `src/server/prompts.js` assembles the window guidance, standing instructions, role and conversation context (`composePrompt`, `composeBody`). `live-view.js` keeps ownership of sessions and records, passing getters to the module so it reads current settings and entries on each call. The order is as follows; the higher a block is in the table, the earlier it appears in the prompt.
 
 | Order | Block | When it is added |
 |---|---|---|
@@ -524,7 +524,8 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, authentication, SSE (`broadcast`), queue (`enqueue`, `blockedBy`, `pump`), `startJob`, `buildCommand`, `codexToolArgs`, `composePrompt` and `composeBody`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, authentication, SSE (`broadcast`), queue (`enqueue`, `blockedBy`, `pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`
 - `src/server/launch-guard.js` — Node version check, removing the API billing environment variables
 - `src/server/codex-appserver.js` — running Codex app-server, permission policy, `turn/steer`
 - `src/server/agent-messages.js`, `src/server/claude-inbox.js` — putting messages into running turns

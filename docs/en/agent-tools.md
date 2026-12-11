@@ -457,7 +457,7 @@ Note: when `settings set` is called in an Antigravity **Safe** turn, the tool ca
 
 ## Guidance put in front of each request
 
-The window puts guidance in front of your request before sending it. If anything is added, the heading `[Notes from this window and standing instructions]` comes first, followed in order by the items below. Your new request comes last. A `<<<HANDOFF_CONTEXT_END>>>` marker goes between the two, and the record hook records only the text after this marker as what you said. So the guidance does not remain in the conversation history or in the request text on screen. All of it is decided in `composePrompt` in `src/server/live-view.js`, in the window's language (⚙ **Language**): an English window writes the English forms quoted in this guide, a Korean window writes them in Korean.
+The window puts guidance in front of your request before sending it. If anything is added, the heading `[Notes from this window and standing instructions]` comes first, followed in order by the items below. Your new request comes last. A `<<<HANDOFF_CONTEXT_END>>>` marker goes between the two, and the record hook records only the text after this marker as what you said. So the guidance does not remain in the conversation history or in the request text on screen. All of it is decided in `composePrompt` in `src/server/prompts.js`, in the window's language (⚙ **Language**): an English window writes the English forms quoted in this guide, a Korean window writes them in Korean.
 
 | Guidance | When it is added |
 |---|---|
@@ -513,7 +513,8 @@ Set these under **Forwarding and delegation between models** in ⚙ Settings. Le
 - `hooks/agentchat-mcp.js` — tool definitions, conditional tools, wait times
 - `hooks/approval-mcp.js` — Claude's approval passage
 - `hooks/handoff-agy.js` — receiving messages in Antigravity (`hook_inbox`)
-- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP sessions, `composePrompt`, `TOOLS_HEAD`, `settingsToolOn`, `tcToolOn`, `maybeStartFresh`, `prepareCross`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP sessions, `settingsToolOn`, `tcToolOn`, `maybeStartFresh`, `prepareCross`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/prompts.js` — `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `byLang`
 - `src/server/agent-messages.js` — order and format of messages into running turns
 - `src/server/agent-settings.js` — `settings` keys and rules
 - `src/server/terminals.js` — the `terminal` tool (`tool`), output clean-up (`plainText`), the terminal approval card

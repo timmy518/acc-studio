@@ -454,7 +454,7 @@
  "재시도 중: {0}": "Retrying: {0}",
  "저장 본문 누락": "Stored content is missing",
  "저장 실패: {0}": "Save failed: {0}",
- "저장된 live-view.js 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {0}": "The saved live-view.js has a syntax error, so the server was not restarted. Fix it and press again. {0}",
+ "저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}": "The saved {0} has a syntax error, so the server was not restarted. Fix it and press again. {1}",
  "저장된 자료 해시 불일치: {0}": "Stored material hash mismatch: {0}",
  "저장할 비밀값을 입력하세요.": "Enter the secret value to store.",
  "적용 후 프로젝트 정의가 64 KiB를 초과합니다": "The project definition would exceed 64 KiB once applied",
