@@ -65,7 +65,7 @@ flowchart LR
 The parts are as follows.
 
 - **Browser**: the chat window (`/`) and the secondary screens. It sends requests to the server over HTTP and receives progress through a single SSE stream (`/api/events`). The conversation body is refreshed by re-reading `/api/entries` every 2 seconds, and the conversation list by `/api/sessions` every 15 seconds.
-- **Server**: `bin/server.js` checks the Node version (24 or later) and then only loads `src/server/live-view.js`. This one process handles everything: the HTTP server, the queue, prompt assembly, running the CLIs, approval cards, the work record, scheduled backups and cluster coordination.
+- **Server**: `bin/server.js` checks the Node version (24 or later) and then only loads `src/server/live-view.js`. This one process handles everything: the HTTP server, the queue, prompt assembly, running the CLIs, approval cards, the work record, scheduled backups and cluster coordination. It delegates token normalization, cost estimates and usage reports to `src/server/usage.js`. Usage record storage, model discovery and subscription-limit polling stay in `live-view.js`; the module reads current records and model aliases through getters and requests limit information through a callback.
 - **Three CLIs**: the server finds each vendor's CLI executable and starts it as a child process. You can set the executables directly with `CLAUDE_BIN`, `CODEX_BIN` and `AGY_BIN`; otherwise the server looks in the default install locations under your home folder and on PATH. The server does not supply any API key, so each CLI runs on the account (subscription) it is signed in to. At startup the server removes the API billing environment variables (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY` and others) from its own environment, so the child processes do not inherit them either (`src/server/launch-guard.js`; with `AGENTCHAT_ALLOW_API_KEYS=1` they are kept). The list is in [operations.md](operations.md#billing-cautions).
 - **MCP servers**: small Node programs attached to the CLI for every turn. When a model calls one of the window's tools, this program sends a request to the server's `/api/agent/*`.
 - **Hooks**: scripts registered in each CLI's settings. Whether a turn ran in the window or in a vendor app or terminal, they write the request and the answer to the shared record (`handoff.jsonl`) at the end of every turn.
@@ -525,6 +525,7 @@ flowchart TB
 ## Source code
 
 - `src/server/live-view.js` — startup settings, port, authentication, SSE (`broadcast`), queue (`enqueue`, `blockedBy`, `pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`
 - `src/server/launch-guard.js` — Node version check, removing the API billing environment variables
 - `src/server/codex-appserver.js` — running Codex app-server, permission policy, `turn/steer`

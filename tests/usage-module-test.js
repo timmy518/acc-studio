@@ -1,0 +1,254 @@
+'use strict';
+// Pure module regressions: existing price fixtures, no server, model calls, files or network.
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { createUsage, num, kstDay } = require('../src/server/usage');
+
+const NOW = Date.parse('2026-01-15T15:30:00.000Z'); // January 16 in Seoul
+const TODAY = '2026-01-15T15:00:00.000Z';
+const PREVIOUS = '2026-01-15T14:59:59.999Z';
+const OLD = '2026-01-01T00:00:00.000Z';
+const rec = extra => ({ ts: TODAY, agent: 'claude', model: 'claude-opus-5-5', input: 0, cached: 0, cache_write: 0, output: 0, cost: 0, ms: 10, ...extra });
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual} != ${expected}`);
+function atFixedTime(fn) {
+  const before = Date.now;
+  try { Date.now = () => NOW; return fn(); } finally { Date.now = before; }
+}
+function fixture() {
+  const state = {
+    log: [], ids: { haiku: 'claude-haiku-5-5' }, limits: { claude: null, codex: null, antigravity: null },
+    limitCalls: 0, modelCalls: [], models: { session: 'gpt-6.2-sol' }, subCalls: [], sub: null,
+    lineages: new Map(), childTotals: new Map(), totalCalls: []
+  };
+  const codexChildren = { children: new Map(), lineage: id => state.lineages.get(id) };
+  const names = {
+    'claude-opus-5-5': 'Opus 5.5', 'claude-haiku-5-5': 'Haiku 5.5', 'claude-haiku-4-5': 'Haiku 4.5',
+    haiku: 'Haiku', 'unknown': 'Unknown'
+  };
+  const api = createUsage({
+    getUsageLog: () => state.log,
+    getClaudeIds: () => state.ids,
+    claudeModelName: model => names[model] || '',
+    asAgent: agent => ['claude', 'codex', 'antigravity'].includes(agent) ? agent : 'claude',
+    codexChildren,
+    codexChildTotals: child => { state.totalCalls.push(child.id); return state.childTotals.get(child.id) || null; },
+    claudeSubs: { outsideMain: (job, model) => { state.subCalls.push({ job, model }); return state.sub; } },
+    codexModelOf: id => { state.modelCalls.push(id); return state.models[id] || ''; },
+    getLimitsReport: () => { state.limitCalls++; return state.limits; }
+  });
+  return { api, state, codexChildren };
+}
+
+test('numeric and Seoul calendar helpers retain finite coercion and midnight boundaries', () => {
+  assert.equal(num('12'), 12);
+  for (const input of [undefined, null, '', NaN, Infinity, -Infinity, 'invalid']) assert.equal(num(input), 0);
+  assert.equal(num(-2), -2);
+  assert.equal(kstDay(PREVIOUS), '2026-01-15');
+  assert.equal(kstDay(TODAY), '2026-01-16');
+  assert.equal(kstDay('2025-12-31T15:00:00Z'), '2026-01-01');
+  assert.equal(kstDay('not a date'), 'Invalid Date');
+});
+
+test('Claude single-result normalization preserves model precedence and optional 5-minute cache data', () => {
+  const { api, state } = fixture();
+  const result = {
+    usage: { input_tokens: '12', cache_read_input_tokens: '30', cache_creation_input_tokens: 20, output_tokens: 4, cache_creation: { ephemeral_5m_input_tokens: '5' } },
+    total_cost_usd: '0.2', duration_api_ms: '30', num_turns: 2, modelUsage: { 'claude-opus-5-5': {} }
+  };
+  assert.deepEqual(api.claudeUsage({ model: 'haiku' }, result), {
+    input: 12, cached: 30, cache_write: 20, output: 4, cost: 0.2, api_ms: 30, turns: 2, model: 'claude-opus-5-5', cw5m: 5
+  });
+  assert.equal(api.claudeUsage({ modelSeen: 'observed', model: 'selected' }, result).model, 'observed');
+  const empty = api.claudeUsage({ model: 'selected' }, {});
+  assert.equal(empty.model, 'selected');
+  assert.equal(empty.turns, 1);
+  assert.equal(empty.cost, 0);
+  assert.equal(Object.hasOwn(empty, 'cw5m'), false);
+  assert.equal(state.subCalls.length, 0);
+});
+
+test('Claude accumulated results use the main loop totals and query outside-main usage once', () => {
+  const { api, state } = fixture();
+  state.sub = { n: 2, input: 30, models: { 'claude-haiku-5-5': { input: 30 } } };
+  const job = { modelSeen: 'claude-opus-5-5', resAcc: { n: 2, main: { input: 11, cached: 22, cache_write: 33, output: 44, cw5m: 3 }, cost: 0.4, api_ms: 50, turns: 0, cw5mSeen: true } };
+  const result = api.claudeUsage(job, { usage: { input_tokens: 999 } });
+  assert.deepEqual(result, { input: 11, cached: 22, cache_write: 33, output: 44, cw5m: 3, cost: 0.4, api_ms: 50, turns: 1, model: 'claude-opus-5-5', sub: state.sub });
+  assert.equal(state.subCalls.length, 1);
+  assert.equal(state.subCalls[0].job, job);
+  assert.equal(state.subCalls[0].model, 'claude-opus-5-5');
+  job.resAcc.cw5mSeen = false;
+  state.sub = null;
+  const without = api.claudeUsage(job, {});
+  assert.equal(Object.hasOwn(without, 'cw5m'), false);
+  assert.equal(Object.hasOwn(without, 'sub'), false);
+});
+
+test('Codex subtracts cached input once; Antigravity retains separately reported input', () => {
+  const { api, state } = fixture();
+  assert.equal(api.codexUsage({}, null), null);
+  assert.equal(api.agyUsage({}, undefined), null);
+  assert.deepEqual(api.codexUsage({ sessionId: 'session' }, { input_tokens: '100', cached_input_tokens: 80, cache_write_input_tokens: 4, output_tokens: 7 }), {
+    input: 20, cached: 80, cache_write: 4, output: 7, cost: 0, api_ms: 0, turns: 1, model: 'gpt-6.2-sol'
+  });
+  assert.deepEqual(state.modelCalls, ['session']);
+  const selected = api.codexUsage({ model: 'gpt-6.2-astra', sessionId: 'session' }, { input_tokens: 10, cached_input_tokens: 20 });
+  assert.equal(selected.input, 0);
+  assert.equal(selected.model, 'gpt-6.2-astra');
+  assert.equal(state.modelCalls.length, 1);
+  const agy = api.agyUsage({ modelSeen: 'seen', model: 'selected' }, { input_tokens: 100, cache_read_tokens: 300, output_tokens: 7 });
+  assert.equal(agy.input, 100);
+  assert.equal(agy.cached, 300);
+  assert.equal(agy.model, 'seen');
+});
+
+test('Claude pricing reads current aliases and distinguishes one-hour and five-minute cache writes', () => {
+  const { api, state } = fixture();
+  near(api.claudeTokenCost(rec({ input: 1000000, cached: 1000000, cache_write: 1000000, output: 1000000, cw5m: 400000 })), 31);
+  near(api.claudeTokenCost(rec({ cache_write: 1000000, cw5m: 2000000 })), 5);
+  near(api.claudeTokenCost(rec({ model: 'haiku', input: 1000000 })), 0.1);
+  state.ids = { haiku: 'claude-haiku-4-5' };
+  near(api.claudeTokenCost(rec({ model: 'haiku', input: 1000000 })), 1);
+  state.ids = {};
+  assert.equal(api.claudeTokenCost(rec({ model: 'haiku', input: 1000000 })), null);
+  assert.equal(api.claudeTokenCost(rec({ model: 'unknown', input: 1000000 })), null);
+  assert.equal(api.claudeTokenCost(rec()), null);
+});
+
+test('API estimates preserve known model rates and reject unknown, empty or invalid cache counts', () => {
+  const { api } = fixture();
+  const codex = rec({ agent: 'codex', model: 'gpt-6.2-sol', input: 1000000, cached: 1000000, output: 1000000, cache_write: 200000 });
+  near(api.apiEquivalent(codex), 12.2);
+  const agy = rec({ agent: 'antigravity', model: 'gemini-4-neon-xhigh', input: 1000000, cached: 1000000, output: 1000000 });
+  near(api.apiEquivalent(agy), 18.15);
+  near(api.apiEquivalent({ ...agy, model: 'claude-opus-5-5-high' }), 24.2);
+  for (const extra of [{ model: 'unknown' }, { input: '1000000' }, { output: -1 }, { cached: NaN }, { output: 1.5 }, { cached: Number.MAX_SAFE_INTEGER + 1 }, { cache_write: 1000001 }]) {
+    assert.equal(api.apiEquivalent({ ...codex, ...extra }), null, JSON.stringify(extra));
+  }
+  assert.equal(api.apiEquivalent(rec({ agent: 'codex', model: 'gpt-6.2-sol' })), null);
+  assert.equal(api.apiEquivalent({ ...agy, cache_write: 1 }), null);
+  assert.equal(api.apiEquivalent({ ...agy, agent: 'codex' }), null);
+});
+
+test('Claude cumulative ledger handles imported totals, errors, resets and repeated totals', () => {
+  const { api, state } = fixture();
+  const turn = extra => rec({ session_id: 'session', input: 100000, ...extra }); // $0.40 of Opus input
+  state.log = [turn({ cost: 100 }), turn({ cost: 100.25 }), turn({ cost: 0, input: 0 }), turn({ cost: 100.5 }), turn({ cost: 0.2 }), turn({ cost: 0.2 }), turn({ session_id: 'other', cost: 0.3 })];
+  const costs = api.claudeTurnCosts();
+  const expected = [0.4, 0.25, null, 0.25, 0.2, 0, 0.3];
+  state.log.forEach((r, i) => expected[i] === null ? assert.equal(costs.get(r), null) : near(costs.get(r), expected[i]));
+  const previous = state.log[0];
+  state.log = [turn({ session_id: '', cost: 100 }), turn({ session_id: '', cost: 100.25 })];
+  const replaced = api.claudeTurnCosts();
+  assert.equal(replaced.has(previous), false);
+  state.log.forEach(r => near(replaced.get(r), 0.4));
+});
+
+test('Claude subagent estimates include known models and distinguish missing usage from zero', () => {
+  const { api } = fixture();
+  const sub = { models: { 'claude-haiku-5-5': { input: 2000000 }, unknown: { input: 1000000 } } };
+  near(api.subTokenCost({ sub }), 0.2);
+  near(api.claudeEstimate(rec({ input: 100000, sub })), 0.6);
+  near(api.claudeEstimate(rec({ model: 'unknown', sub })), 0.2);
+  assert.equal(api.subTokenCost(null), null);
+  assert.equal(api.subTokenCost({ sub: { models: {} } }), null);
+  assert.equal(api.claudeEstimate(rec()), null);
+});
+
+test('report reads replacement ledger and latest limits, invoking the limits callback once per report', () => atFixedTime(() => {
+  const { api, state } = fixture();
+  const first = api.usageReport(2);
+  assert.equal(first.records, 0);
+  assert.equal(first.days.length, 2);
+  assert.equal(state.limitCalls, 1);
+  assert.equal(first.limits, state.limits);
+  state.log = [rec({ input: 100000 })];
+  state.limits = { claude: { windows: { five_hour: { pct: 12 } } } };
+  const second = api.usageReport(2);
+  assert.equal(second.records, 1);
+  assert.equal(second.totals.today.claude.turns, 1);
+  near(second.totals.today.claude.cost, 0.4);
+  assert.equal(second.limits, state.limits);
+  assert.equal(state.limitCalls, 2);
+  assert.equal(second.recent[0], state.log[0]);
+  assert.equal(first.records, 0);
+}));
+
+test('daily and model buckets use Seoul dates, selected days and merged Antigravity effort levels', () => atFixedTime(() => {
+  const { api, state } = fixture();
+  state.log = [
+    rec({ agent: 'antigravity', model: 'gemini-4-neon-xhigh', input: 1000, ts: TODAY }),
+    rec({ agent: 'antigravity', model: 'gemini-4-neon-medium', input: 1000, ts: PREVIOUS }),
+    rec({ agent: 'antigravity', model: 'gemini-3.8-flash-low', input: 1000, ts: OLD })
+  ];
+  const report = api.usageReport(2);
+  assert.deepEqual(report.days.map(d => d.day), ['2026-01-15', '2026-01-16']);
+  assert.deepEqual(report.days.map(d => d.antigravity.turns), [1, 1]);
+  assert.equal(report.totals.all.antigravity.turns, 3);
+  assert.equal(report.totals.week.antigravity.turns, 2);
+  assert.equal(report.totals.today.antigravity.turns, 1);
+  assert.equal(report.models.length, 1);
+  assert.equal(report.models[0].model, 'gemini-4-neon');
+  assert.deepEqual(report.models[0].levels, { xhigh: 1, medium: 1 });
+  near(report.models[0].cost, 0.006);
+  assert.equal(api.usageReport(0).days.length, 7);
+  assert.equal(api.usageReport(-1).days.length, 1);
+  assert.equal(api.usageReport(91).days.length, 90);
+}));
+
+test('Claude main and subagent rows split the CLI total without double counting, while helpers stay separate', () => atFixedTime(() => {
+  const { api, state } = fixture();
+  const sub = { n: 2, input: 2000000, cached: 0, cache_write: 0, output: 0, models: { 'claude-haiku-5-5': { n: 2, input: 2000000, cached: 0, cache_write: 0, output: 0 } } };
+  state.log = [
+    rec({ session_id: 'session', input: 100000, cost: 0.6, sub }),
+    rec({ session_id: 'session', input: 50000, cost: 1, sub }),
+    rec({ session_id: 'helper', model: 'claude-haiku-5-5', kind: 'helper', input: 1000000, cost: 0.1 })
+  ];
+  const report = api.usageReport(2), all = report.totals.all;
+  near(all.claude.cost, 0.6);
+  near(all.claude_sub.cost, 0.4);
+  near(all.claude.cost + all.claude_sub.cost, 1);
+  near(all.helper.cost, 0.1);
+  assert.equal(all.claude.input, 150000);
+  assert.equal(all.claude_sub.input, 4000000);
+  assert.equal(all.claude_sub.agents, 4);
+  assert.equal(all.helper.turns, 1);
+  const subModel = report.models.find(m => m.sub);
+  assert.equal(subModel.model, 'claude-haiku-5-5');
+  assert.equal(subModel.agents, 4);
+  near(subModel.cost, 0.4);
+}));
+
+test('Codex subagents count only descendants of sessions in the current ledger, once per child', () => atFixedTime(() => {
+  const { api, state, codexChildren } = fixture();
+  state.log = [rec({ agent: 'codex', model: 'gpt-6.2-sol', session_id: 'parent', input: 100 })];
+  for (const id of ['child', 'grandchild', 'foreign', 'orphan', 'no-tokens']) codexChildren.children.set(id, { id, last_ts: TODAY });
+  for (const id of ['child', 'grandchild', 'no-tokens']) state.lineages.set(id, { ancestor: 'parent' });
+  state.lineages.set('foreign', { ancestor: 'external' });
+  state.childTotals.set('child', { model: 'gpt-6.2-sol', input: 1000000, cached: 0, cache_write: 0, output: 0, at: PREVIOUS });
+  state.childTotals.set('grandchild', { model: 'gpt-6.2-sol', input: 2000000, cached: 0, cache_write: 0, output: 0 });
+  state.childTotals.set('foreign', { model: 'gpt-6.2-sol', input: 99999999, cached: 0, cache_write: 0, output: 0 });
+  const report = api.usageReport(2);
+  assert.deepEqual(state.totalCalls, ['child', 'grandchild', 'no-tokens']);
+  assert.equal(report.totals.all.codex_sub.agents, 2);
+  assert.equal(report.totals.today.codex_sub.agents, 1);
+  assert.equal(report.totals.all.codex_sub.input, 3000000);
+  near(report.totals.all.codex_sub.cost, 6);
+  assert.deepEqual(report.days.map(d => d.codex_sub.agents), [1, 1]);
+  state.log = [];
+  state.totalCalls = [];
+  const empty = api.usageReport(2);
+  assert.equal(empty.totals.all.codex_sub.agents, 0);
+  assert.deepEqual(state.totalCalls, []);
+}));
+
+test('unknown prices stay unpriced and recent records are returned newest first without mutating the ledger', () => atFixedTime(() => {
+  const { api, state } = fixture();
+  state.log = Array.from({ length: 20 }, (_, i) => rec({ agent: 'codex', model: 'unknown', input: i + 1, id: i }));
+  const report = api.usageReport(1);
+  assert.equal(report.totals.all.codex.turns, 20);
+  assert.equal(report.totals.all.codex.priced, 0);
+  assert.equal(report.totals.all.codex.cost, 0);
+  assert.deepEqual(report.recent.map(r => r.id), Array.from({ length: 15 }, (_, i) => 19 - i));
+  assert.equal(state.log[0].id, 0);
+  assert.equal(state.log[19].id, 19);
+}));

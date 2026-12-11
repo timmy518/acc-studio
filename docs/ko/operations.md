@@ -107,10 +107,10 @@
 | 백업·복원 작업 중 | 백업·복원 진행 중 |
 | Claude CLI를 업데이트하는 중 | Claude CLI를 업데이트하는 중입니다 |
 | 모델이 옆 패널 터미널에서 실행한 명령이 아직 돌고 있음 | 모델이 터미널에서 실행한 명령이 아직 끝나지 않았습니다(…). 끝나거나 옆 패널에서 끝낸 뒤 다시 시작하세요 |
-| 저장된 `live-view.js` 또는 `prompts.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
+| 저장된 `live-view.js`, `prompts.js`, `usage.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
+같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
 
 ### 루프가 없을 때
 
@@ -179,7 +179,7 @@
 - 단가표에 없는 모델과 환산할 수 없는 턴은 합계에서 뺍니다.
 - 모델별 표는 패널 위 기간 선택(7·14·30일)을 따릅니다. Antigravity 모델은 강도와 상관없이 한 줄로 묶고 강도별 턴 수를 옆에 적습니다.
 
-단가는 코드에 들어 있습니다(`src/server/live-view.js`의 `apiRates`, `claudeRates`). 단가가 바뀌어도 자동으로 따라가지 않습니다.
+단가는 코드에 들어 있습니다(`src/server/usage.js`의 `apiRates`, `claudeRates`). 단가가 바뀌어도 자동으로 따라가지 않습니다.
 
 ## 과금 주의
 
@@ -278,7 +278,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 22개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. `tests/prompt-module-test.js`는 서버 없이 최신 설정과 기록, 역할, 맥락 전달, 두 언어의 프롬프트 조립을 확인합니다. 시험은 서버의 한국어 문구를 비교하므로 `tests/setup-env.js`가 `AGENTCHAT_LANG`이 없을 때 `ko`로 정해 줍니다(`npm run test:all`도 같습니다). 그래서 영어 시스템에서도 통과합니다. 약 30초 |
+| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 23개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. `tests/prompt-module-test.js`는 서버 없이 최신 설정과 기록, 역할, 맥락 전달, 두 언어의 프롬프트 조립을 확인합니다. `tests/usage-module-test.js`는 서버 없이 사용량 형식 통일과 집계를 확인합니다. 시험은 서버의 한국어 문구를 비교하므로 `tests/setup-env.js`가 `AGENTCHAT_LANG`이 없을 때 `ko`로 정해 줍니다(`npm run test:all`도 같습니다). 그래서 영어 시스템에서도 통과합니다. 약 30초 |
 | `npm run test:all` | `scripts/run-all-tests.js`가 `npm test`와 나머지 시험을 묶음 하나씩 차례로 돌리고, 묶음마다 PASS·FAIL·SKIP, 걸린 시간, 통과 수를 한 줄로 보여 줍니다. 하나라도 실패하면 종료 코드 1. 약 7분 |
 | `npm run test:all -- <단어…>` | 그룹 이름(`unit`, `page`, `window`, `browser`, `tools`)이나 묶음 이름의 일부로 골라 돌립니다. 예: `npm run test:all -- window`, `npm run test:all -- permissions` |
 | `npm run test:all -- --list` | 묶음 목록과 일부러 뺀 파일(도우미, 측정 스크립트 `tests/studio-scale.js`)을 이유와 함께 보여 주고 아무것도 돌리지 않습니다. 어느 목록에도 없는 새 시험 파일이 있으면 알려 줍니다 |
@@ -368,7 +368,8 @@
 
 ## 근거 코드
 
-- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도(`claudeLimitsRefresh`, `normalizeClaudeLimits`), Codex 한도(`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity 한도(`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `claudeTurnCosts`, `apiEquivalent`, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할
+- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도(`claudeLimitsRefresh`, `normalizeClaudeLimits`), Codex 한도(`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity 한도(`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할
+- `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `web/chat.html` — 「접속」 패널과 「서버 다시 시작」 버튼, 「⟳ 새 버전 · 새로고침」, 연결 끊김 표시, 한도 표시(`limitsBadge`, `limState`), 사용량 패널 문구, 대기 카드 문구, 승인 카드
 - `src/server/launch-guard.js` — API 과금 환경변수 지우기(`BILLING_ENV`, `stripApiKeys`), Node 버전 확인(`checkNode`)
 - `package.json` — `npm test`, `npm run test:all`, `npm run check`, `npm run docs:check`, `npm run docs:stamp`, `engines`

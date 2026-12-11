@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.3 — 2026-12-12
+
+### Changed
+
+- Moved token normalization, cost estimates and daily, model and subagent usage totals into `src/server/usage.js`. The existing rates and calculations are preserved. Ledger storage, model discovery and subscription-limit polling stay in the server and are read through callbacks.
+- The restart syntax check and language check include `usage.js`. Added regression coverage for cost deltas, changing aliases and records, cache tokens, Korean date boundaries and subagent totals.
+
 ## 1.6.2 — 2026-12-12
 
 ### Changed

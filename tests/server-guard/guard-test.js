@@ -76,16 +76,18 @@ const exitOf = p => Promise.race([p.exited, sleep(6000).then(() => 'still runnin
   check('…and force does not override that', r.status === 409 && /문법 오류/.test((r.json || {}).error || ''), JSON.stringify(r));
   check('…and the server stays up', (await call('GET', '/api/meta')).status === 200, 'meta failed');
   fs.writeFileSync(file, good);
-  // The extracted prompt module must be checked before stopping the running server too.
-  const promptFile = path.join(DIR, 'src', 'server', 'prompts.js');
-  const goodPrompt = fs.readFileSync(promptFile);
-  fs.appendFileSync(promptFile, '\nthis is not javascript (\n');
-  for (const force of [false, true]) {
-    r = await call('POST', '/api/restart', { force });
-    check(`a broken prompts.js blocks restart (force=${force})`, r.status === 409 && /prompts\.js/.test((r.json || {}).error || '') && /문법 오류/.test((r.json || {}).error || ''), JSON.stringify(r));
+  // Extracted modules are checked before stopping the running server too.
+  for (const moduleName of ['prompts.js', 'usage.js']) {
+    const promptFile = path.join(DIR, 'src', 'server', moduleName);
+    const goodPrompt = fs.readFileSync(promptFile);
+    fs.appendFileSync(promptFile, '\nthis is not javascript (\n');
+    for (const force of [false, true]) {
+      r = await call('POST', '/api/restart', { force });
+      check(`a broken ${moduleName} blocks restart (force=${force})`, r.status === 409 && ((r.json || {}).error || '').includes(moduleName) && /문법 오류/.test((r.json || {}).error || ''), JSON.stringify(r));
+    }
+    check(`the server still answers with a broken ${moduleName} on disk`, (await call('GET', '/api/meta')).status === 200, 'meta failed');
+    fs.writeFileSync(promptFile, goodPrompt);
   }
-  check('the server still answers with a broken prompt file on disk', (await call('GET', '/api/meta')).status === 200, 'meta failed');
-  fs.writeFileSync(promptFile, goodPrompt);
   r = await call('POST', '/api/restart', {}); code = await exitOf(a);
   check('with a live loop and a good file the restart goes through: exit code 0', r.status === 200 && code === 0, JSON.stringify([r, code]));
   await stop(a);

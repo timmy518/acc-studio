@@ -32,6 +32,7 @@ const { spawn } = require('child_process');
 const { treeKillOn } = require('./kill-tree');
 const { cliCommand } = require('./cli-command');
 const { createPrompts, CONTEXT_END, byLang, ULTRA_LINES, ultraLine, toolsHeadVer } = require('./prompts');
+const { num, kstDay, createUsage } = require('./usage');
 const i18n = require('./i18n'); // the UI language of the pages and of the server's own messages (settings.lang)
 const { T } = i18n;
 const spawnModel = (bin, args, options) => spawn(...cliCommand(bin, args), options);
@@ -2519,9 +2520,14 @@ function agyUpdate(job, u) {
   broadcast('job.tool', { jobId: job.id, name, detail: detail + (u.status === 'failed' ? T(' (실패 또는 거부)') : '') });
 }
 // ---------- usage: per-turn token counts for both models + the latest subscription-limit snapshot each tool reported ----------
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 let usageLog = [];
 try { usageLog = fs.readFileSync(USAGE_FILE, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(r => r && r.ts); } catch (e) { /* none yet */ }
+// Getters preserve replacements of the ledger and discovered model aliases.
+const { claudeUsage, codexUsage, agyUsage, usageReport } = createUsage({
+  getUsageLog: () => usageLog, getClaudeIds: () => claudeCli.ids,
+  claudeModelName, asAgent, codexChildren, codexChildTotals, claudeSubs, codexModelOf,
+  getLimitsReport: () => ({ claude: (claudeLimitsRefresh(), limitView(limits.claude, { refresh: claudeLimitState() })), codex: limitView(codexLimitsFromRollouts()), antigravity: (agyLimitsRefresh(), limitView(limits.antigravity)) /* asking agy or claude /usage costs no turn; each at most once in ten minutes */ }),
+});
 const limits = { claude: null, codex: null, antigravity: null };
 try { Object.assign(limits, JSON.parse(fs.readFileSync(LIMITS_FILE, 'utf8'))); } catch (e) { /* none yet */ }
 // Claude's windows are stored under the names its /usage reading uses ("five_hour", "seven_day", "Fable · 주간"). A rate_limit_event names
@@ -2549,31 +2555,6 @@ function claudeNamedWindows(ws, have, at) {
 if (limits.claude && limits.claude.windows) {
   const ws = claudeNamedWindows(limits.claude.windows, limits.claude.windows, limits.claude.at);
   if (Object.keys(ws).join('\n') !== Object.keys(limits.claude.windows).join('\n')) { limits.claude.windows = ws; try { fs.writeFileSync(LIMITS_FILE, JSON.stringify(limits, null, 1)); } catch (e) { /* memory only */ } }
-}
-// cost: total_cost_usd as the CLI reports it, which is the running total of the whole session (a resumed session carries its earlier
-// turns), not this turn's own cost; usageReport charges each turn what that total grew by (claudeTurnCosts).
-// A window turn sums every result line it printed (job.resAcc, claude-subagents.js noteResult) and carries `sub`: what it used outside its
-// main loop, per model (its subagents and any other call the CLI made), which result.usage leaves out. Helper runs pass a result alone.
-function claudeUsage(job, o) {
-  const a = job.resAcc;
-  if (a && a.n) {
-    const m = a.main, sub = claudeSubs.outsideMain(job, job.modelSeen || job.model || '');
-    return { input: m.input, cached: m.cached, cache_write: m.cache_write, output: m.output, cost: a.cost, api_ms: a.api_ms, turns: a.turns || 1, model: job.modelSeen || Object.keys((o && o.modelUsage) || {})[0] || job.model || '', ...(a.cw5mSeen ? { cw5m: m.cw5m } : {}), ...(sub ? { sub } : {}) };
-  }
-  const u = o.usage || {}, cc = u.cache_creation && typeof u.cache_creation === 'object' ? u.cache_creation : null;
-  return { input: num(u.input_tokens), cached: num(u.cache_read_input_tokens), cache_write: num(u.cache_creation_input_tokens), output: num(u.output_tokens), cost: Number(o.total_cost_usd) || 0, api_ms: num(o.duration_api_ms), turns: num(o.num_turns) || 1, model: job.modelSeen || Object.keys(o.modelUsage || {})[0] || job.model || '',
-    ...(cc && cc.ephemeral_5m_input_tokens != null ? { cw5m: num(cc.ephemeral_5m_input_tokens) } : {}) };
-}
-function codexUsage(job, u) {
-  if (!u) return null;
-  // Codex counts cached tokens inside input_tokens; the records keep input without its cached part, like the other models'
-  return { input: Math.max(0, num(u.input_tokens) - num(u.cached_input_tokens)), cached: num(u.cached_input_tokens), cache_write: num(u.cache_write_input_tokens), output: num(u.output_tokens), cost: 0, api_ms: 0, turns: 1, model: job.model || codexModelOf(job.sessionId) || '' };
-}
-// Antigravity reports ordinary input and cache reads apart already (its own records split every step exactly; e.g. one Argon turn:
-// input 206,819, cache reads 1,205,594). Taking the cache off the input again left the input at 0 for 238 of 282 turns until 2026-12-08.
-function agyUsage(job, u) {
-  if (!u) return null;
-  return { input: num(u.input_tokens), cached: num(u.cache_read_tokens), cache_write: 0, output: num(u.output_tokens), cost: 0, api_ms: 0, turns: 1, model: job.modelSeen || job.model || '' };
 }
 // Codex exec does not say which model answered; its session file does (turn_context.model).
 function codexModelOf(sessionId) {
@@ -2951,128 +2932,6 @@ function limitView(lim, extra) {
 // window names in the server's language ("Fable · 주간" → "Fable · Weekly"); the stored names stay Korean
 const winLabel = k => (k === 'five_hour' ? T('5시간') : k === 'seven_day' ? T('주간') : k.replace(/ · (5시간|주간)$/, (m, w) => ' · ' + (w === '5시간' ? T('5시간') : T('주간'))));
 function limitLine(lim) { return lim && lim.windows ? Object.entries(limitView(lim).windows).map(([k, w]) => `${winLabel(k)} ${w.stale ? '—' : Math.round(w.pct || 0) + '%'}`).join(' · ') : '-'; }
-const kstCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
-function kstDay(ts) {
-  const date = new Date(ts);
-  return Number.isNaN(date.getTime()) ? date.toString() : kstCalendar.format(date);
-}
-// USD per million text tokens, Standard short context, 2026-12-06.
-// https://developers.openai.com/api/docs/pricing and https://ai.google.dev/gemini-api/docs/pricing
-// Rates are ordinary input, cached input, output. Historical usage uses the same reference rates.
-const apiRates = new Map(Object.entries({
-  'gpt-6.2-astra': [8, 0.4, 40], 'gpt-6.2-sol': [2, 0.1, 10],
-  'gpt-6-astra': [10, 1, 50], 'gpt-6.1-sol': [2, 0.1, 10],
-  'gpt-6.1-terra': [1, 0.05, 5], 'gpt-6-luna': [0.1, 0.01, 0.5],
-  'gpt-6-sol': [2, 0.2, 10], 'gpt-5.6-sol': [5, 0.5, 30],
-  'gpt-5.6-terra': [2, 0.2, 12], 'gpt-5.6-luna': [0.2, 0.02, 0.5],
-  'gemini-4-carbon': [4, 0.2, 20], 'gemini-4-neon': [3, 0.15, 15],
-  'gemini-4-argon': [4, 0.2, 20], 'gemini-4-hydrogen': [1.5, 0.075, 7.5],
-  'gemini-3.8-flash': [0.75, 0.075, 3.75]
-}));
-// Claude list prices, USD per million tokens, 2026-12-08 (https://platform.claude.com/docs/en/about-claude/pricing): base input,
-// 1-hour cache write, cache read, output. Claude Code writes its cache for one hour (2x input): the session totals it reported grew by
-// exactly that for consecutive Opus 5.5 turns, and the helper's Haiku runs match it to the last digit. A 5-minute write is 1.25x input
-// (used only when the CLI said how many tokens were written that way, `cw5m`). Haiku 5.5 costs more for prompts over 100,000 tokens;
-// a turn's sum cannot tell its calls apart, so the lower rate is used.
-const claudeRates = {
-  'Fable 5.2': [8, 16, 0.2, 40], 'Fable 5.1': [10, 20, 0.25, 50], 'Fable 5': [10, 20, 1, 50],
-  'Opus 5.5': [4, 8, 0.2, 20], 'Opus 5': [5, 10, 0.5, 25], 'Opus 4.8': [5, 10, 0.5, 25], 'Opus 4.7': [5, 10, 0.5, 25], 'Opus 4.6': [5, 10, 0.5, 25], 'Opus 4.5': [5, 10, 0.5, 25], 'Opus 4.1': [15, 30, 1.5, 75], 'Opus 4': [15, 30, 1.5, 75],
-  'Sonnet 5.5': [2, 4, 0.1, 10], 'Sonnet 5': [2, 4, 0.2, 10], 'Sonnet 4.6': [3, 6, 0.3, 15], 'Sonnet 4.5': [3, 6, 0.3, 15], 'Sonnet 4': [3, 6, 0.3, 15],
-  'Haiku 5.5': [0.1, 0.2, 0.01, 0.5], 'Haiku 4.5': [1, 2, 0.1, 5],
-};
-function claudeTokenCost(r) {
-  let name = claudeModelName(r.model);
-  if (name && !/\d/.test(name)) name = claudeModelName(claudeCli.ids[String(r.model || '').toLowerCase()]) || name; // an alias such as "haiku": what it runs now
-  const p = claudeRates[name]; if (!p) return null;
-  const input = num(r.input), cached = num(r.cached), write = num(r.cache_write), output = num(r.output);
-  if (!input && !cached && !write && !output) return null;
-  const w5 = Math.min(num(r.cw5m), write);
-  return (input * p[0] + w5 * p[0] * 1.25 + (write - w5) * p[1] + cached * p[2] + output * p[3]) / 1e6;
-}
-// What each Claude turn cost. The CLI reports the running total of its session, so a turn is charged what that total grew by since the
-// session's previous turn in this ledger (exact: it is the CLI's own figure). The first turn of a session in the ledger may carry turns
-// run elsewhere (a session handed over from the app, a fork): it is charged its tokens at list price when its total is clearly more.
-// Until 2026-12-08 the totals themselves were added up, which showed $9,088 for a week that cost about $85.
-// The list price of what a Claude turn used outside its main loop (subagents and the like), from its per-model figures (`sub`).
-function subTokenCost(r) {
-  const s = r && r.sub; if (!s || !s.models) return null;
-  let c = 0, any = false;
-  for (const [m, t] of Object.entries(s.models)) { const x = claudeTokenCost({ model: m, ...t }); if (x !== null) { c += x; any = true; } }
-  return any ? c : null;
-}
-// a whole Claude turn at list price: its main loop and what it used outside it (the CLI's own total covers both)
-function claudeEstimate(r) { const a = claudeTokenCost(r), b = subTokenCost(r); return a === null && b === null ? null : (a || 0) + (b || 0); }
-function claudeTurnCosts() {
-  const last = new Map(), costs = new Map();
-  for (const r of usageLog) {
-    if (r.agent !== 'claude') continue;
-    const total = Number(r.cost), k = r.session_id || '', prev = k ? last.get(k) : undefined, est = claudeEstimate(r);
-    let c;
-    if (!(total > 0)) c = est; // no total (an error before any call): the tokens, if any
-    else if (prev !== undefined && total >= prev) { c = total - prev; last.set(k, total); }
-    else { c = est !== null && total > est * 1.5 + 0.05 ? est : total; if (k) last.set(k, total); }
-    costs.set(r, c == null ? null : c);
-  }
-  return costs;
-}
-function apiEquivalent(r) {
-  if (r.agent === 'claude') return claudeTokenCost(r); // usageReport uses claudeTurnCosts; this is the fallback for a single record
-  let model = String(r.model || '').toLowerCase();
-  if (r.agent === 'antigravity' && model.startsWith('claude-')) return claudeTokenCost({ ...r, model: model.replace(/-(minimal|low|medium|high|xhigh)$/, '') }); // Claude through Antigravity: Claude's list price
-  if (r.agent === 'antigravity' && model.startsWith('gemini-')) {
-    model = model.replace(/-(minimal|low|medium|high|xhigh)$/, '');
-  } else if (r.agent !== 'codex' || !model.startsWith('gpt-')) return null;
-  const rates = apiRates.get(model);
-  if (!rates) return null;
-  const { input, cached, output, cache_write = 0 } = r;
-  if (![input, cached, output, cache_write].every(n => Number.isSafeInteger(n) && n >= 0)) return null;
-  if (!input && !cached && !output) return null;
-  // Codex input already excludes cached reads, but includes cache writes (default 30 minutes).
-  if (cache_write > input || (cache_write && r.agent !== 'codex')) return null;
-  return ((input - cache_write) * rates[0] + cache_write * rates[0] * 1.25 +
-    cached * rates[1] + output * rates[2]) / 1e6;
-}
-function usageReport(days) {
-  const n = Math.min(Math.max(Number(days) || 7, 1), 90);
-  const dayAgo = k => kstDay(new Date(Date.now() - k * 86400000));
-  const today = dayAgo(0), weekStart = dayAgo(6), firstDay = dayAgo(n - 1);
-  const blank = () => ({ turns: 0, input: 0, cached: 0, cache_write: 0, output: 0, ms: 0, cost: 0, priced: 0 });
-  // claude_sub: what Claude turns used outside their main loop (subagents and any other call the CLI made; agents = subagents started);
-  // codex_sub: the threads Codex started by itself in this window's turns (agents = threads). Both are left out of their turns' own figures.
-  const trio = () => ({ claude: blank(), codex: blank(), antigravity: blank(), helper: blank(), claude_sub: { ...blank(), agents: 0 }, codex_sub: { ...blank(), agents: 0 } });
-  const add = (acc, r, cost) => { acc.turns++; acc.input += num(r.input); acc.cached += num(r.cached); acc.cache_write += num(r.cache_write); acc.output += num(r.output); acc.ms += num(r.ms); if (cost !== null) { acc.cost += cost; acc.priced++; } };
-  const addSub = (acc, agents, t, cost) => { acc.turns++; acc.agents = (acc.agents || 0) + agents; acc.input += num(t.input); acc.cached += num(t.cached); acc.cache_write += num(t.cache_write); acc.output += num(t.output); if (cost !== null) { acc.cost += cost; acc.priced++; } };
-  const totals = { today: trio(), week: trio(), all: trio() };
-  const byDay = new Map(); const models = new Map(); const claudeCosts = claudeTurnCosts();
-  const bucket = (d, key, fn) => { fn(totals.all[key]); if (d >= weekStart) fn(totals.week[key]); if (d === today) fn(totals.today[key]); if (d < firstDay) return; let row = byDay.get(d); if (!row) { row = { day: d, ...trio() }; byDay.set(d, row); } fn(row[key]); };
-  const modelRow = (mk, agent, model, sub) => { let m = models.get(mk); if (!m) { m = { agent, model, ...(sub ? { sub: true, agents: 0 } : {}), ...blank(), levels: {} }; models.set(mk, m); } return m; };
-  for (const r of usageLog) {
-    const d = kstDay(r.ts); const key = r.kind === 'helper' ? 'helper' : asAgent(r.agent);
-    let cost = r.agent === 'claude' ? (claudeCosts.has(r) ? claudeCosts.get(r) : null) : apiEquivalent(r);
-    const sub = r.agent === 'claude' && r.kind !== 'helper' && r.sub ? r.sub : null, subCost = sub ? subTokenCost(r) : null;
-    if (subCost !== null && cost !== null) cost = Math.max(0, cost - subCost); // the CLI's cost of a turn covers its subagents, which have rows of their own
-    bucket(d, key, acc => add(acc, r, cost));
-    if (sub) bucket(d, 'claude_sub', acc => addSub(acc, num(sub.n), sub, subCost));
-    if (d < firstDay) continue;
-    // per model over the same days as the chart; an Antigravity model is one row whatever its level, with the levels counted inside
-    const raw = r.model || T('(기본)'), lv = r.agent === 'antigravity' ? (raw.match(/-(minimal|low|medium|high|xhigh)$/) || [])[1] : '';
-    const name = lv ? raw.slice(0, -lv.length - 1) : raw;
-    const m = modelRow(`${r.agent}|${name}`, r.agent, name); add(m, r, cost);
-    if (lv) m.levels[lv] = (m.levels[lv] || 0) + 1;
-    if (sub && sub.models) for (const [mm, t] of Object.entries(sub.models)) addSub(modelRow(`claude|${mm}|sub`, 'claude', mm, true), num(t.n), t, claudeTokenCost({ model: mm, ...t }));
-  }
-  // The threads Codex started by itself in this window's turns: each one's running total from its rollout, on the day it was last written.
-  const ownCodex = new Set(); for (const r of usageLog) if (r.agent === 'codex' && r.session_id) ownCodex.add(r.session_id);
-  for (const child of codexChildren.children.values()) {
-    const line = codexChildren.lineage(child.id); if (!line || !ownCodex.has(line.ancestor)) continue;
-    const t = codexChildTotals(child); if (!t) continue;
-    const d = kstDay(t.at || child.last_ts), rec = { agent: 'codex', model: t.model || '', input: t.input, cached: t.cached, cache_write: t.cache_write, output: t.output }, c = apiEquivalent(rec);
-    bucket(d, 'codex_sub', acc => addSub(acc, 1, rec, c));
-    if (d >= firstDay) addSub(modelRow(`codex|${rec.model || T('(기본)')}|sub`, 'codex', rec.model || T('(기본)'), true), 1, rec, c);
-  }
-  const dayList = []; for (let i = n - 1; i >= 0; i--) { const d = dayAgo(i); dayList.push(byDay.get(d) || { day: d, ...trio() }); }
-  return { now: new Date().toISOString(), days: dayList, totals, models: [...models.values()].sort((a, b) => (Number(!!a.sub) - Number(!!b.sub)) || (b.turns - a.turns)), limits: { claude: (claudeLimitsRefresh(), limitView(limits.claude, { refresh: claudeLimitState() })), codex: limitView(codexLimitsFromRollouts()), antigravity: (agyLimitsRefresh(), limitView(limits.antigravity)) /* asking agy or claude /usage costs no turn; each at most once in ten minutes */ }, recent: usageLog.slice(-15).reverse(), records: usageLog.length };
-}
 // ---------- small helper calls to Claude (Haiku): conversation names and summaries (counted as 'helper' usage) ----------
 function askHaiku(prompt, timeoutMs, kind) {
   return new Promise(resolve => {
@@ -3881,7 +3740,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
