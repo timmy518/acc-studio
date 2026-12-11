@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.2 — 2026-12-12
+
+### Changed
+
+- Moved standing instructions, roles, conversation context and bilingual prompt guidance from `live-view.js` into `src/server/prompts.js`. The prompt text, ordering and notice version hashes are preserved; settings and records are read from the server's current state.
+- The restart syntax check and language check include the extracted module. Added 12 regression tests for prompt composition and tests that a broken prompt file blocks even a forced restart.
+
 ## 1.6.1 — 2026-12-11
 
 ### Fixed
