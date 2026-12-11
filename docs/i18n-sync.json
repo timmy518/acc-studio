@@ -3,8 +3,8 @@
   "pairs": {
     "CHANGELOG.md": {
       "ko": "CHANGELOG.ko.md",
-      "enSha256": "503d2b45d491be7b574c22fdb069215ac41ebebfeb63bf10da459615fcec92c5",
-      "koSha256": "8d56878ab51003a2288fcee486b23fd207410b43a540b674052bcbbe41f4d78c"
+      "enSha256": "da65864d1ce73dfbee00e033c80854b5d31e9cde01d03d53ca0f926ba4e59334",
+      "koSha256": "e023953b9fdde696a3d4aef87278af92ee4ab97c135b8a1aa28152a9934710a3"
     },
     "CONTRIBUTING.md": {
       "ko": "CONTRIBUTING.ko.md",

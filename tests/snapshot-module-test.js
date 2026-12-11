@@ -115,7 +115,8 @@ test('restore handles added, deleted, binary and spaced paths and preserves an u
 test('active jobs are checked at each restore and failed restores always release their hold', async t => {
   const f = fixture(t); f.init();
   const saved = await f.api.takeSnapshot(f.repo, { root: 'child' });
-  f.state.jobs = [{ cwd: path.join(f.repo, 'nested') }];
+  // Git expands Windows 8.3 temp aliases; use its recorded root for the busy-job fixture.
+  f.state.jobs = [{ cwd: path.join(saved.repo, 'nested') }];
   const result = await f.api.restoreSnapshot(saved.id, false);
   assert.match(result.error, /작업이 진행 중/);
   assert.equal(f.state.releases, 1); assert.equal(f.state.holds[0].root, 'parent');
