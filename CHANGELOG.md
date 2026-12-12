@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.10 — 2026-12-12
+
+### Changed
+
+- Moved shared conversation log reading and rotation into `src/server/shared-log.js`. It combines new lines from `handoff.jsonl` with archived entries in timestamp order and filters out a deleted session’s entries through its deletion time.
+- Added `shared-log.js` to the restart syntax check and language check. The regression tests use temporary files to check incremental reads, archive discovery, deletion cutoffs and the rotation threshold.
+
 ## 1.6.9 — 2026-12-12
 
 ### Changed

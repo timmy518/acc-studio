@@ -66,7 +66,8 @@ flowchart LR
 
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
 - **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. 사용량 기록 저장, 모델 조회, 구독 한도 갱신은 `live-view.js`에 남고, 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다. Git 스냅샷 기록 저장·생성·복원·오래된 참조 정리는 `src/server/snapshots.js`가 맡으며, 서버 콜백으로 진행 중인 작업을 확인하고 복원 중 재시작을 막습니다. 스냅샷 설정, HTTP 라우트, 정리 타이머는 서버에 남고, 서버는 모듈을 통해 최신 스냅샷 목록을 읽습니다.
-- **대화 탐색과 목록**: `src/server/conversations.js`는 알려진 Claude·Codex·Antigravity 세션을 탐색하고 공유 기록 및 아직 첫 턴이 기록되지 않은 분기와 합친 뒤, 연결된 세션을 대화로 묶습니다. 대화 파일 앞부분의 캐시, 제목 선택, 정렬, 하위 세션 목록도 맡습니다. 설정 저장, 공유 기록 갱신, 실행 중인 작업과 하위 세션 탐색기는 서버에 남고, 조회 함수와 콜백으로 최신 세션·기록·작업·사용량·대화 연결을 모듈에 전달합니다.
+- **공유 대화 기록**은 `src/server/shared-log.js`가 읽습니다. 마지막으로 읽은 위치부터 완성된 줄을 모으고, 새로 발견한 보관 파일의 기록과 합쳐 시각순으로 정렬합니다. 세션에 삭제 시각이 있으면 그 시각까지의 기록을 제외합니다. `live-view.js`가 파일 분할 검사를 예약하고 대화 삭제 시 기록 파일을 정리합니다.
+- **대화 탐색과 목록**: `src/server/conversations.js`는 알려진 Claude·Codex·Antigravity 세션을 탐색하고 공유 기록 및 아직 첫 턴이 기록되지 않은 분기와 합친 뒤, 연결된 세션을 대화로 묶습니다. 대화 파일 앞부분의 캐시, 제목 선택, 정렬, 하위 세션 목록도 맡습니다. 설정 저장, 실행 중인 작업과 하위 세션 탐색기는 서버에 남고, 조회 함수와 콜백으로 최신 세션·기록·작업·사용량·대화 연결을 모듈에 전달합니다.
 - **예약 실행과 다이제스트**: `src/server/schedules.js`는 한국 시간 기준 이전·다음 예정 시각과 놓친 실행의 허용 시간을 계산하고, 예약 작업의 등록·완료 기록, 지난 24시간 공유 기록의 다이제스트 생성과 목록을 맡습니다. 세션 설정·공유 기록·재시작 여부는 조회 함수로 읽고, 작업 번호 발급·대기열 등록·저장·알림·모델 호출·재시작 보호는 서버 콜백으로 연결합니다. 예약 HTTP 라우트와 주기 실행 타이머는 `live-view.js`에 남습니다.
 - **작업 과정 기록**: `src/server/turn-steps.js`는 실시간 단계 목록을 조립하고, 텍스트의 용도가 정해질 때까지 모아 두며, 도구 표시 문구·종료 상태와 하위 에이전트 단계를 처리합니다. 기존 `turn-step-store.js`의 기록 캐시를 통해 종료된 턴을 저장하고 서버가 조회할 기록을 읽습니다. 최신 컨텍스트·버전 저장소는 조회 함수로 받고, 알림·도구 결과·모델 이름·대화 루트는 콜백으로 연결합니다. CLI 실행·종료 처리와 HTTP 라우트는 `live-view.js`에 남습니다.
 - **팀 작업 진행**: `src/server/teams.js`는 팀 실행별 상태, 팀원 작업과 프롬프트, 동시·순차 실행, 결과 종합, 완료와 중단을 맡습니다. 세션의 역할·작업·대기열의 최신 상태는 조회 함수로 읽고, 작업 번호 발급·대화 조회·팀원 모델 선택·대기열 등록·알림·실행 종료는 콜백으로 연결합니다. 대기 콜백은 순차 실행의 단계 사이에도 재시작 보호를 유지합니다. HTTP 입력 검사, 저장된 팀 구성과 팀 실행 번호 발급은 `live-view.js`에 남습니다.
@@ -532,6 +533,7 @@ flowchart TB
 - `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
+- `src/server/shared-log.js` — `createSharedLog`, `refresh`, `rebuild`, `isDeleted`, `rotateIfNeeded`
 - `src/server/teams.js` — `createTeams`, `teamMemberJob`, `teamTotal`, `startTeamRun`, `teamPipelineStep`, `teamMerge`, `finishTeam`, `stopTeam`
 - `src/server/debates.js` — `createDebates`, `debatePrompt`, `debateToolPrompt`, `startDebate`, `nextDebateTurn`, `finishDebate`, `stopDebate`
 - `src/server/schedules.js` — `createSchedules`, `missedGraceMs`, `lastDue`, `nextDue`, `runSchedule`, `runDigest`, `digestList`, `tickSchedules`
