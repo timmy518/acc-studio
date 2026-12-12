@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.13 — 2026-12-12
+
+### Changed
+
+- Moved the grouping of requests sent to several models into `src/server/conversation-batches.js`. It also finds earlier sends that ended up in separate conversations and records merges and manual unlinks in `merge-log.jsonl`.
+- Added the module to the restart syntax check and language check. Regression tests cover group reuse, matching earlier sends and saving merge information.
+
 ## 1.6.12 — 2026-12-12
 
 ### Changed

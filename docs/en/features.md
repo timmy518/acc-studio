@@ -792,6 +792,7 @@ The following features have a route on the server but no button in the chat wind
 - `web/side-pane.js`, `src/server/file-view.js` (the side pane; see [Side pane](side-pane.md#source-code))
 - `src/server/turn-end.js` (how a turn ended, `end`)
 - `src/server/turn-steps.js` — live step assembly and updates, tool labels, subagent steps, and finished-turn record storage and lookup; uses the existing `turn-step-store.js` journal cache.
+- `src/server/conversation-batches.js` tracks requests sent together, finds the conversation shared by the selected models and identifies earlier sends that can be merged.
 - `src/server/conversation-helpers.js` generates titles for untitled conversations and summarizes conversation transcripts with Claude Haiku.
 - `src/server/turn-files.js` tracks the files reported by tools during a turn and reads saved file lists for the conversation’s sessions.
 - `src/server/shared-log.js` reads the shared conversation log, caches archived entries, rotates the current file and filters deleted sessions by timestamp.

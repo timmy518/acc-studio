@@ -1059,7 +1059,7 @@ async function deleteConversation(root) {
   for (const [k, v] of Object.entries(sessions.byFolder)) if (v && members.has(v.session_id)) delete sessions.byFolder[k]; // a new message in that folder must not resume a deleted session
   for (const k of [...codexAllowSession.keys()]) if (members.has(k.slice(0, k.indexOf('|')))) codexAllowSession.delete(k);
   for (const [k, j] of jobs) if (j.status === 'done' && [jobRoot(j), j.root, j.sessionId].some(id => id && members.has(id))) jobs.delete(k);
-  for (const [k, g] of sendBatches) if (g.root && members.has(g.root)) sendBatches.delete(k);
+  forgetBatches(members);
   convNameCache.delete(root);
   sessions.deletePending.push({ root, ids, at, uploads: [...uploads] });
   saveSessions(); // the tombstones are on disk before any store is touched
@@ -1599,67 +1599,10 @@ function handleLine(job, line, opts = {}) {
   }
 }
 // ---------- one message sent to several models at once is one conversation ----------
-// The page gives such a batch a token. With no conversation selected the batch goes on with the conversation that holds this
-// folder's last session of every model in it; when there is none (or "이어서" is off) the batch starts a conversation of its own:
-// each model starts a new session, the first session to exist becomes the root and the others are linked to it (linkSession).
-const sendBatches = new Map(); // token -> { id, at, conv (undefined until the batch's first request settles it), root }
-function sendBatch(token) {
-  for (const [k, v] of sendBatches) if (Date.now() - v.at > 6 * 3600 * 1000) sendBatches.delete(k);
-  let g = sendBatches.get(token);
-  if (!g) { g = { id: token, at: Date.now(), conv: undefined, root: null }; sendBatches.set(token, g); }
-  return g;
-}
-function sharedConversationOf(agents, cwd) {
-  const list = [...new Set((Array.isArray(agents) ? agents : []).filter(a => AGENTS.includes(a)))];
-  if (list.length < 2) return null;
-  let root = null;
-  for (const a of list) {
-    const p = sessions.byFolder[skey(a, cwd)]; if (!p || !p.session_id) return null;
-    const r = rootOf(p.session_id); if (root && r !== root) return null;
-    root = r;
-  }
-  return root;
-}
-// Putting one conversation into another (and taking a session back out) is written down, so it can be undone by hand.
-function mergeNote(rec) { try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.appendFileSync(path.join(STATE_DIR, 'merge-log.jsonl'), JSON.stringify({ at: new Date().toISOString(), ...rec }) + '\n'); } catch (e) { /* the note is a convenience */ } }
-function linkConversations(from, into, by) {
-  const a = rootOf(from), b = rootOf(into);
-  if (!a || !b || a === b) return false;
-  sessions.links[a] = b;
-  if (!sessions.names[b] && sessions.names[a]) { sessions.names[b] = sessions.names[a]; if (sessions.autoNamed[a]) sessions.autoNamed[b] = sessions.autoNamed[a]; }
-  if (sessions.pins[a] && !sessions.pins[b]) sessions.pins[b] = sessions.pins[a];
-  saveSessions(); mergeNote({ from: a, into: b, by });
-  return true;
-}
-// Batches that were left as separate conversations before batches shared one: sessions of different models that this window
-// started with the same request, in the same folder, within two minutes. Hidden conversations and forks are left alone.
-const BATCH_WINDOW_MS = 120000;
-// the heads of requests the window or a model wrote (both languages: records keep the language they were written in)
-const AUTOMATED_HEAD = /^\[(위임|자동 검토|토론 모드|다른 대화의 모델이 보냄|사용자가 다른 대화에서 전달함|사용자 지시 전달|포크|알림|Delegated task|Auto review|Debate \d|Sent by a model of another conversation|Passed on by the user from another conversation|User instruction passed on|Fork\]|Note · )/;
-const sendKey = t => stripContext(String(t || '')).replace(/\n\((위 파일을 읽어 참고하라|Read the files above for reference)\.[^\n]*\)\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 500);
-function splitSends() {
-  refresh();
-  const first = new Map(); // session id -> the first entry of its own
-  for (const e of cache.entries) { if (!e.session_id || e.role === 'note') continue; const p = first.get(e.session_id); if (!p || String(e.ts) < String(p.ts)) first.set(e.session_id, e); }
-  const usable = e => { const r = rootOf(e.session_id); return e.role === 'user' && AGENTS.includes(e.agent) && sessions.created[e.session_id] && !sessions.hidden[r] && !sessions.forks[r] && !AUTOMATED_HEAD.test(sendKey(e.summary)) && sendKey(e.summary).length >= 8; };
-  const born = [...first.values()].filter(usable).sort((x, y) => String(x.ts).localeCompare(String(y.ts)));
-  const out = []; const used = new Set();
-  for (let i = 0; i < born.length; i++) {
-    const a = born[i]; if (used.has(a.session_id)) continue;
-    const set = [a];
-    for (let k = i + 1; k < born.length; k++) {
-      const b = born[k]; if (new Date(b.ts) - new Date(a.ts) > BATCH_WINDOW_MS) break;
-      if (used.has(b.session_id) || norm(b.cwd) !== norm(a.cwd) || sendKey(b.summary) !== sendKey(a.summary) || set.some(x => x.agent === b.agent)) continue;
-      set.push(b);
-    }
-    if (set.length < 2) continue;
-    for (const x of set) used.add(x.session_id);
-    const roots = [...new Set(set.map(x => rootOf(x.session_id)))];
-    if (roots.length < 2) continue; // already one conversation
-    out.push({ ts: a.ts, cwd: a.cwd || '', text: sendKey(a.summary).slice(0, 80), sessions: set.map(x => ({ agent: x.agent, session_id: x.session_id, root: rootOf(x.session_id) })), into: roots[0], from: roots.slice(1) });
-  }
-  return out;
-}
+const { sendBatch, forgetBatches, sharedConversationOf, mergeNote, linkConversations, splitSends } =
+  require('./conversation-batches').createConversationBatches({
+    AGENTS, STATE_DIR, sessions, skey, rootOf, saveSessions, refresh, cache, norm, stripContext,
+  });
 function markBranchSession(job) { // a branch turn's session (work_branch run) is shown in its conversation but never resumed by the next message to that model
   if (!job.branchOf || !job.sessionId) return;
   const m = sessions.branchSessions || (sessions.branchSessions = {});
@@ -3012,7 +2955,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
