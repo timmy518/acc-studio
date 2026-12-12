@@ -1,5 +1,5 @@
 'use strict';
-// Token-free test of deleting a conversation (POST /api/delete, live-view.js deleteConversation / purgeDeleted).
+// Token-free test of deleting a conversation (POST /api/delete, conversation-purge.js deleteConversation / purgeDeleted).
 // It starts a live-view.js as a second instance on port 47867 with fake CLIs (tests/shared-conversation: instance.js, fake-cli.js),
 // with its own log, state, uploads and working folder in a temp folder. No model is called and the production server is not touched.
 // Covered: refusals (missing header, unknown id, a queued turn, a running turn, a schedule or a team that names the conversation),

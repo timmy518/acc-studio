@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.30 — 2026-12-13
+
+### Changed
+
+- Moved the checks for deleting a conversation, the deletion markers and record cleanup into `src/server/conversation-purge.js`. The server still removes the same records and retries unfinished cleanup on startup.
+- Added the module to the syntax checks before restart and added regression tests for conversation deletion and cleanup retries.
+
 ## 1.6.29 — 2026-12-13
 
 ### Changed

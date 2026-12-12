@@ -236,6 +236,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - the lines in the **Changed files** record (`turn-files.jsonl`) and the step files (`state/steps/<session>.jsonl`);
   - the turn records in the work record DB (turn context: steps, file references, search index, links to and from other conversations);
   - the per-conversation state: name, pin, hide, automatic title, summary, automatic review settings, role, fork mark, conversation links, project assignment, any **Keep allowing this tool for this task** given to its sessions, and the last session remembered per folder (so a new message in that folder does not continue a deleted session);
+  - terminals attached to that conversation. Terminals in other conversations keep running.
   - the files attached to its requests, only when they are inside the `uploads` folder and no other record uses them;
   - in the browser: the conversation's draft, its unsent attachment list, its read marks and the remembered last conversation, in the windows open at the time.
 - **What stays**: the session files each CLI keeps in its own folder (you can still open the session in a terminal or the CLI's app, but it does not come back to the window's list), the file versions and file journal of the work record (**Timeline per project**), snapshots, the usage records (the totals in Usage), the daily digests, the merge notes (`merge-log.jsonl`) and the backups. Opening a version made by a deleted conversation in the work record shows **(deleted conversation)** instead of **Combined record of this conversation** ([Work record](version-control.md#36-timeline-per-project-and-version-details)).
@@ -244,7 +245,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - an approval card is waiting for your answer;
   - a debate in this conversation, or a team run it takes part in, is going on;
   - an automatic review is about to start, or other work for this conversation such as a restore or a summary is under way;
-  - a schedule uses this conversation with **Continue the same conversation**, or a team has it as a member. Remove that schedule or team, or point it at another conversation, first.
+  - a schedule uses this conversation with **Continue the same conversation**, or a team uses it as a member or for the wrap-up step. Remove that schedule or team, or point it at another conversation, first.
 - **Keep in mind**:
   - It cannot be undone. The backup points made before the delete still hold it, until the backup retention rules delete those points ([Automatic backup and restore](backup.md#11-things-to-know)).
   - Forks stay (a fork is a conversation of its own).
@@ -808,7 +809,8 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/schedules.js` — due-time calculation, missed-run handling, scheduled jobs, and daily digest generation and listing; timers and HTTP routes remain in `live-view.js`.
 - `src/server/snapshots.js` — snapshot storage, capture, restore preview, restoration and old-reference cleanup; settings and HTTP routes remain in `live-view.js`.
 - `src/server/job-queue.js` — queue reasons (`blockedBy`), queueing and starting jobs (`enqueue`, `pump`), Run now (`preemptJob`)
-- `src/server/live-view.js` (all routes: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`, `deleteConversation` and `purgeDeleted`, and `send`, `delegate` and `note` under `/api/agent/*`)
+- `src/server/live-view.js` (all routes: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`, and `send`, `delegate` and `note` under `/api/agent/*`)
+- `src/server/conversation-purge.js` (deleting a conversation with `deleteConversation`, retrying pending cleanup with `purgePending`)
 - `src/server/conversation-delete.js` (rewriting record files safely when deleting, finding attachment paths)
 - `src/server/codex-child-sessions.js` (reading the helper session list and work logs, the helper threads' tokens)
 - `src/server/claude-subagents.js` (Claude subagents: a turn's live record `subEvent`, `subResult`, `subView`, its usage outside the main loop `noteResult`, `outsideMain`, the helper session list and work log `ClaudeSubagentFiles`)

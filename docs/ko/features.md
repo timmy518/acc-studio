@@ -236,6 +236,7 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
   - 「바뀐 파일」 기록(`turn-files.jsonl`)의 줄과 작업 과정 파일(`state/steps/<세션>.jsonl`).
   - 작업 기록 DB의 턴 기록(턴 컨텍스트: 단계, 파일 참조, 검색 색인, 다른 대화와 주고받은 연결).
   - 대화별 상태: 이름, 고정, 숨김, 자동 제목, 요약, 자동 검토 설정, 역할, 포크 표시, 대화 연결, 프로젝트 지정, 이 대화의 세션에 준 「이 작업에서 같은 도구 계속 허용」, 폴더별 마지막 세션 기억(그래서 그 폴더에 새로 보내도 지운 세션을 잇지 않습니다).
+  - 그 대화에 연결된 터미널. 다른 대화의 터미널은 계속 실행됩니다.
   - 그 대화의 요청에 붙인 첨부 파일. `uploads` 폴더 안에 있고 다른 기록이 그 파일을 쓰지 않을 때만 지웁니다.
   - 브라우저: 그때 열려 있던 창의 그 대화 입력 초안, 보내지 않은 첨부 목록, 읽음 표시, 마지막으로 고른 대화 기억.
 - **남는 것**: 각 CLI가 자기 폴더에 보관하는 세션 파일(그 세션은 터미널이나 각 앱에서 계속 열 수 있지만, 창의 목록에는 다시 나오지 않습니다), 작업 기록의 파일 버전과 파일 변경 일지(「프로젝트별 타임라인」), 스냅샷, 사용량 기록(사용량의 합계), 하루 요약(다이제스트), 합치기 기록(`merge-log.jsonl`), 백업. 지운 대화가 만든 버전을 작업 기록에서 열면 「이 대화 통합 기록」 대신 「(삭제된 대화)」가 보입니다([작업 기록](version-control.md#36-프로젝트별-타임라인과-버전-상세)).
@@ -244,7 +245,7 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
   - 답을 기다리는 승인 카드가 있을 때
   - 이 대화의 토론, 또는 이 대화가 맡은 팀 실행이 진행 중일 때
   - 자동 검토가 곧 시작되려 하거나, 되돌리기·요약처럼 이 대화의 다른 작업이 진행 중일 때
-  - 「같은 대화에 이어서」로 이 대화를 쓰는 예약이나, 이 대화를 팀원으로 둔 팀이 있을 때. 그 예약·팀을 먼저 지우거나 다른 대화로 바꿉니다.
+  - 「같은 대화에 이어서」로 이 대화를 쓰는 예약이나, 이 대화를 팀원이나 정리 담당으로 지정한 팀이 있을 때. 그 예약·팀을 먼저 지우거나 다른 대화로 바꿉니다.
 - **알아둘 점**:
   - 되돌릴 수 없습니다. 지우기 전에 만든 백업 시점에는 남아 있고, 백업 보존 규칙이 그 시점을 지울 때 함께 사라집니다([자동 백업과 복원](backup.md#11-알아-둘-점)).
   - 포크한 대화는 따로 남습니다(포크는 그 자체로 한 대화입니다).
@@ -808,7 +809,8 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 - `src/server/schedules.js` — 예약 시각 계산, 놓친 실행 처리, 예약 작업, 하루 다이제스트 생성과 목록. 타이머와 HTTP 라우트는 `live-view.js`에 남습니다.
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원 미리보기·복원·오래된 참조 정리. 설정과 HTTP 라우트는 `live-view.js`에 남습니다.
 - `src/server/job-queue.js` — 대기 이유(`blockedBy`), 대기열 등록과 실행(`enqueue`, `pump`), 바로 실행(`preemptJob`)
-- `src/server/live-view.js` (경로 전체: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`, `deleteConversation`·`purgeDeleted`, `/api/agent/*`의 `send`·`delegate`·`note`)
+- `src/server/live-view.js` (경로 전체: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`, `/api/agent/*`의 `send`·`delegate`·`note`)
+- `src/server/conversation-purge.js` (대화 삭제 `deleteConversation`, 남은 정리 재시도 `purgePending`)
 - `src/server/conversation-delete.js` (지울 때 기록 파일을 안전하게 다시 쓰기, 첨부 경로 찾기)
 - `src/server/codex-child-sessions.js` (보조 세션 목록과 작업 로그 읽기, 하위 스레드의 토큰)
 - `src/server/claude-subagents.js` (Claude 하위 에이전트: 턴의 실시간 기록 `subEvent`·`subResult`·`subView`, 본 대화 밖 사용량 `noteResult`·`outsideMain`, 보조 세션 목록과 작업 로그 `ClaudeSubagentFiles`)

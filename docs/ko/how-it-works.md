@@ -326,12 +326,14 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 **긴 세션을 새 세션으로 바꾸는 기준.** 이어 가려는 세션의 마지막 모델 호출이 실은 컨텍스트가 기준(기본 200,000토큰, 설정 `contextResetTokens`, 0이면 끔)에 도달했거나 이를 넘었으면 그 세션을 이어 가지 않습니다(`maybeStartFresh`). 같은 대화 안에서 같은 모델의 새 세션을 만들고, `[이어받은 맥락 묶음]`을 맨 앞에 넣습니다. 묶음에는 최근 턴, 목차, 관련 파일 메모, 지금까지의 결정이 들어 있고, 그 밖의 것은 모델이 `turn_context` 도구로 엽니다. 화면에는 `이어가던 세션의 컨텍스트가 약 …K 토큰이라 … 새 세션으로 이어갑니다` 알림이 뜹니다. 포크·토론·분기 턴에는 적용하지 않습니다. 묶음을 만드는 방식은 [design/context-versions.md](design/context-versions.md)에 있습니다.
 
-**대화를 지울 때.** 화면의 「대화 삭제」는 `POST /api/delete`(본문 `{root}`)를 부릅니다. 서버는 먼저 그 대화가 바쁜지(실행·대기 중인 턴, 답을 기다리는 승인 카드, 토론, 팀 실행, 곧 시작할 자동 검토, 되돌리기·요약)와 예약·팀이 그 대화를 쓰는지 보고, 하나라도 걸리면 409로 거절합니다. 통과하면 다음 순서로 지웁니다.
+**대화를 지울 때.** 화면의 「대화 삭제」는 `POST /api/delete`(본문 `{root}`)를 부릅니다. `live-view.js`가 요청을 검사하고 대화 번호를 확인한 뒤 `conversation-purge.js`의 `deleteConversation`을 호출합니다. 대화에 실행·대기 중인 턴, 답을 기다리는 승인 카드, 토론, 팀 실행, 자동 검토 대기, 되돌리기나 요약이 있으면 HTTP 409로 거절합니다. 예약이나 팀이 그 대화를 지정한 경우에도 409로 거절합니다.
 
-1. 대화에 속한 세션마다 삭제 표시(`sessions.deleted[세션] = 삭제 시각`)를 두고 대화별 상태(이름·고정·숨김·요약·검토·역할·연결·폴더별 마지막 세션 등)를 지운 뒤, `webchat-sessions.json`을 다른 저장소보다 먼저 저장합니다. 이때부터 그 세션의 기록 가운데 삭제 시각까지의 것은 공유 기록을 읽을 때도, 대화 목록을 만들 때도 빠집니다. 각 CLI의 세션 파일이 남아 있어도 목록에 다시 나오지 않고, 삭제 시각 뒤에 같은 세션에 생긴 기록만 새 대화로 보입니다. 삭제 표시는 지우지 않고 계속 둡니다.
-2. 열린 모든 화면에 SSE `conv.deleted`(대화 번호와 세션 목록)를 보냅니다. 화면은 목록·기록·초안에서 그 대화를 뺍니다.
-3. 할 정리를 `sessions.deletePending`에 적고 하나씩 지웁니다: 공유 기록과 나뉜 예전 기록 파일의 줄, `turn-files.jsonl`의 줄, `steps/<세션>.jsonl`, 작업 기록 DB의 턴 기록(`tc_turns`와 그 단계·파일 참조·검색 색인·연결), 프로젝트 지정(훅용 지도도 다시 씀), 다른 기록이 쓰지 않는 `uploads` 안의 첨부. 공유 기록은 훅이 다른 프로세스에서 언제든 덧붙이고 NAS에 있을 수도 있어서, 한 번 읽은 것을 믿지 않습니다. 읽기 전후의 크기와 수정 시각을 비교하고, 같은 폴더의 임시 파일에 쓴 뒤 그동안 아무것도 덧붙지 않았을 때만 바꿔 끼웁니다(바뀌었으면 처음부터 다시, 5번까지). 정리하는 동안에는 서버 다시 시작을 거절합니다.
-4. 다 끝낸 항목은 `deletePending`에서 뺍니다. 끝내지 못한 항목은 남겨 두었다가 다음 서버 시작 3초 뒤에 다시 합니다.
+1. 세션마다 삭제 표시(`sessions.deleted[세션] = 삭제 시각`)를 두고 이름·고정·숨김·요약·검토·역할·연결·폴더별 마지막 세션 등 대화별 상태를 지웁니다. 삭제 표시와 남은 정리 목록(`sessions.deletePending`)을 함께 `webchat-sessions.json`에 저장합니다. 삭제 표시는 계속 남습니다. 공유 기록과 대화 목록에서 삭제 시각까지의 기록은 빠지고, 같은 세션에 그 뒤로 생긴 기록만 새 대화로 보입니다.
+2. 열린 모든 화면에 SSE `conv.deleted`(대화 번호와 세션 목록)를 보냅니다. 화면은 목록·기록·초안에서 해당 대화를 뺍니다. 서버는 그 대화의 터미널을 종료합니다.
+3. `purgePending`은 한 번에 하나씩 정리합니다. `purgeDeleted`가 공유 기록과 나뉜 예전 기록 파일, `turn-files.jsonl`, `steps/<세션>.jsonl`에서 해당 기록을 지웁니다. 작업 기록 DB의 턴 기록(`tc_turns`와 그 단계·파일 참조·검색 색인·연결)과 프로젝트 지정도 지우고 훅용 지도를 다시 씁니다. 첨부는 `uploads` 안에 있고 다른 기록이나 작업에서 쓰지 않을 때만 지웁니다. 정리하는 동안 서버는 재시작을 거절합니다.
+4. 끝낸 항목은 `deletePending`에서 뺍니다. 남은 항목은 다음 서버 시작 3초 뒤에 `live-view.js`가 다시 정리를 요청합니다.
+
+다른 프로세스가 공유 기록에 줄을 덧붙일 수 있습니다. `conversation-delete.js`의 `guardedRewrite`는 남길 내용을 같은 폴더의 임시 파일에 쓴 뒤 원본의 크기와 수정 시각을 다시 확인합니다. 둘 다 그대로일 때만 파일을 교체합니다. 원본이 바뀌면 다시 읽고 최대 5회까지 시도합니다.
 
 일부러 남기는 것: 각 CLI의 세션 파일, 작업 버전(프로젝트의 파일 기록)과 스냅샷, 사용량 기록, 하루 요약, 백업, `merge-log.jsonl`, 작업 기록 DB의 공용 내용 저장소(`objects` 표). 화면 기준의 설명은 [features.md](features.md#311-대화-삭제)에 있습니다.
 
@@ -586,6 +588,7 @@ flowchart TB
 - `src/server/codex-appserver.js` — Codex app-server 실행, 권한 정책, `turn/steer`
 - `src/server/agent-messages.js`, `src/server/claude-inbox.js` — 실행 중인 턴에 메시지 넣기
 - `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`
+- `src/server/conversation-purge.js` — `createConversationPurge`, `convBusyReason`, `convReferences`, `deleteConversation`, `markDeleted`, `purgePending`, `purgeDeleted`
 - `src/server/conversation-delete.js` — 대화를 지울 때 기록 파일을 안전하게 다시 쓰기(`guardedRewrite`), 삭제 표시 판정, 첨부 경로; `src/studio/ops/turn-context.js`의 `deleteTurns` — 턴 기록 지우기
 - `src/server/codex-child-sessions.js` — 보조 세션 알아보기와 작업 로그 읽기
 - `src/server/claude-subagents.js` — Claude 하위 에이전트: 스트림 이벤트로 단계 묶기, 본 대화 밖 사용량, `subagents\` 기록 읽기
