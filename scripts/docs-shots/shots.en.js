@@ -70,7 +70,7 @@ module.exports = {
   },
   'chat-composer-multi-menu': {
     title: 'Composer · the menu of a model button (multiple models)',
-    desc: 'Claude, Codex and Antigravity under "Multiple models", with the menu of Codex\'s "■ model · effort ▾" button (GPT-6.2-Sol · high) open: the company (Codex) at its head and that model\'s "Model" and "Effort" choices. What is picked becomes the button\'s label.'
+    desc: 'Claude, Codex and Antigravity under "Multiple models", with the menu of Codex\'s "■ model · effort ▾" button (GPT-6.3-Astra · persistent) open: the company (Codex) at its head and that model\'s "Model" and "Effort" choices. What is picked becomes the button\'s label.'
   },
   'chat-context-usage': {
     title: 'Composer · context usage',

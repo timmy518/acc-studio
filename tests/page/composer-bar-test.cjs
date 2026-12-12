@@ -26,7 +26,7 @@ const EN = JSON.parse(fs.readFileSync(path.join(web, 'i18n', 'en.json'), 'utf8')
 const MODELS = {
   claude: [{ slug: '', name: '기본', resolved: 'Opus 5.5' }, { slug: 'fable', name: 'Fable 5.2' }, { slug: 'opus', name: 'Opus 5.5' }, { slug: 'sonnet', name: 'Sonnet 5.5' }],
   claudeEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-  codex: [{ slug: 'gpt-6.2-sol', name: 'GPT-6.2-Sol', levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] }, { slug: 'gpt-6-luna', name: 'GPT-6-Luna', levels: ['low', 'medium', 'high'] }],
+  codex: [{ slug: 'gpt-6.3-astra', name: 'GPT-6.3-Astra', levels: ['high', 'persistent'], isDefault: true }, { slug: 'gpt-6.2-sol', name: 'GPT-6.2-Sol', levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] }, { slug: 'gpt-6-luna', name: 'GPT-6-Luna', levels: ['low', 'medium', 'high'] }],
   codexLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
   antigravity: [
     { slug: 'gemini-4-hydrogen-high', name: 'Gemini 4 Hydrogen (High)' }, { slug: 'gemini-4-hydrogen-xhigh', name: 'Gemini 4 Hydrogen (XHigh)' },
@@ -145,6 +145,16 @@ try{
  ultraSet(false);
  setAgent('codex');await tick();
  check('the single Codex pickers show the same stored choice',$('#model').value==='gpt-6-luna'&&$('#effort').value==='high');
+ state.meta.settings.defaults={...state.meta.settings.defaults,codex:{model:'gpt-6.3-astra',effort:'high'}};
+ const choose=(el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}))};
+ choose($('#model'),'');choose($('#effort'),'persistent');
+ check('persistent is selectable on the configured default',agentBody('codex','task').effort==='persistent');
+ choose($('#model'),'gpt-6.2-sol');
+ check('a model with no persistent hides it and drops the selection',!Array.from($('#effort').options).some(o=>o.value==='persistent')&&agentBody('codex','task').effort!=='persistent');
+ choose($('#model'),'gpt-6.3-astra');choose($('#effort'),'persistent');
+ setAgent('both');await tick();
+ const multiEff=$('#multiPick .mpw[data-a="codex"] select[data-k="e"]');
+ check('the multi-model picker sends persistent for explicit 6.3',multiEff?.value==='persistent'&&agentBody('codex','task').effort==='persistent');
  setAgent('antigravity');await tick();
  check('the single Antigravity pickers show the same stored choice',$('#model').value==='gemini-4-neon'&&$('#effort').value==='low');
  check('a long model name is cut, the whole of it in the title',$('#model').getBoundingClientRect().width<170&&/Gemini 4 Neon/.test($('#model').title));

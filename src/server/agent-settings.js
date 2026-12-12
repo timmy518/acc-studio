@@ -43,13 +43,13 @@ function createAgentSettings(d) {
     for (const x of ((d.models() || {})[a] || [])) if (x && typeof x === 'object' && x.slug) out[x.slug] = x.name || x.slug;
     return out;
   }
-  // Codex levels: those of the default model when one is set (as the ⚙ panel does), else every level any model has
-  function effortChoices(a, union) {
+  // Use the same effective model as the composer and settings panel.
+  function effortChoices(a, model) {
     const m = d.models() || {};
     if (a === 'claude') return ['', ...(m.claudeEfforts || [])];
-    const cur = union ? '' : (d.defaultsOf().codex || {}).model || '';
-    const hit = cur && (m.codex || []).find(y => y && y.slug === cur);
-    return ['', ...((hit && hit.levels && hit.levels.length ? hit.levels : m.codexLevels) || [])];
+    const slug = model || (d.defaultsOf().codex || {}).model;
+    const hit = (m.codex || []).find(row => slug ? row.slug === slug : row.isDefault);
+    return ['', ...(hit?.levels?.length ? hit.levels : (m.codexLevels || []).filter(level => level !== 'persistent'))];
   }
 
   // ---- window settings (⚙) ----
@@ -150,7 +150,7 @@ function createAgentSettings(d) {
     conv({ key: `conversation.review.${a}.model`, label: `자동 검토 ${AGENT_NAME[a]} 모델`, type: 'enum', choices: () => { const l = modelChoices(a); return l && l.filter(v => REVIEW_MODEL_RE.test(v)); }, labels: () => modelLabels(a), free: REVIEW_MODEL_RE, applies: '다음 답부터', note: '비우면 ⚙ 기본 모델',
       get: c => ((review(c) || {}).models || {})[a] || '',
       set: (v, c) => { const r = review(c); if (!r) return { error: '자동 검토가 꺼져 있다. conversation.review부터 켜라' }; return d.setConvReview(c.root, reviewBody(r, { models: { ...(r.models || {}), [a]: v } })); } });
-    if (a !== 'antigravity') conv({ key: `conversation.review.${a}.effort`, label: `자동 검토 ${AGENT_NAME[a]} 강도`, type: 'enum', choices: () => effortChoices(a, true), labels: () => ({ '': '⚙ 기본 강도' }), applies: '다음 답부터',
+    if (a !== 'antigravity') conv({ key: `conversation.review.${a}.effort`, label: `자동 검토 ${AGENT_NAME[a]} 강도`, type: 'enum', choices: c => effortChoices(a, review(c)?.models?.[a]), labels: () => ({ '': '⚙ 기본 강도' }), applies: '다음 답부터',
       get: c => ((review(c) || {}).efforts || {})[a] || '',
       set: (v, c) => { const r = review(c); if (!r) return { error: '자동 검토가 꺼져 있다. conversation.review부터 켜라' }; return d.setConvReview(c.root, reviewBody(r, { efforts: { ...(r.efforts || {}), [a]: v } })); } });
   }
@@ -167,12 +167,12 @@ function createAgentSettings(d) {
     const l = labelOf(k, v);
     return l != null ? (String(v) === '' ? tr(l) : `${tr(l)} (${v})`) : String(v);
   }
-  function allowed(k) {
+  function allowed(k, c) {
     if (k.type === 'bool') return 'true | false';
     if (k.type === 'int') return `${k.min}~${k.max} 정수`;
     if (k.type === 'text') return `${k.max}자 이하 글`;
     if (k.type === 'folder') return '있는 폴더의 절대 경로 또는 빈 값';
-    const list = k.choices();
+    const list = k.choices(c);
     if (!list) return '모델 이름';
     return list.map(v => { const l = labelOf(k, v); return String(v) === '' ? `""(${l || '빈 값'})` : l && l !== String(v) ? `${v}(${l})` : String(v); }).join(' | ');
   }
@@ -184,7 +184,7 @@ function createAgentSettings(d) {
   }
   function describe(k, c, full) {
     const v = k.get(c || {});
-    return { key: k.key, label: k.label, value: v, shown: show(k, v), allowed: allowed(k), applies: k.applies, ...(k.ask ? { ask: true } : {}), ...(full && k.note ? { note: k.note } : {}), ...(full && k.type === 'text' ? { full: v } : {}) };
+    return { key: k.key, label: k.label, value: v, shown: show(k, v), allowed: allowed(k, c), applies: k.applies, ...(k.ask ? { ask: true } : {}), ...(full && k.note ? { note: k.note } : {}), ...(full && k.type === 'text' ? { full: v } : {}) };
   }
   function list({ query = '', conversation = '', myRoot = '', myCwd = '' } = {}) {
     const q = String(query || '').trim().toLowerCase();
@@ -204,7 +204,7 @@ function createAgentSettings(d) {
     const c = convCtx(conversation, { myRoot, myCwd }); if (c.error) return { error: c.error };
     return { conversation: { id: c.root, name: (c.conv && c.conv.name) || '' }, ...describe(k, c, true) };
   }
-  function parse(k, raw) {
+  function parse(k, raw, c) {
     if (k.type === 'bool') {
       if (typeof raw === 'boolean') return { v: raw };
       const s = String(raw == null ? '' : raw).trim().toLowerCase();
@@ -229,12 +229,12 @@ function createAgentSettings(d) {
       if (s && !d.isDir(s)) return { error: `폴더가 없다: ${s}` };
       return { v: s };
     }
-    const s = String(raw == null ? '' : raw).trim(); const list = k.choices();
+    const s = String(raw == null ? '' : raw).trim(); const list = k.choices(c);
     if (!list) return k.free && k.free.test(s) ? { v: s } : { error: `${k.key}: 모델 이름 형식이 아니다` };
     let hit = list.find(v => String(v) === s);
     if (hit === undefined) hit = list.find(v => String(v).toLowerCase() === s.toLowerCase());
     if (hit === undefined && k.labels) { const l = k.labels(); hit = list.find(v => l[v] != null && String(l[v]).toLowerCase() === s.toLowerCase()); }
-    if (hit === undefined) return { error: `${k.key}에 쓸 수 있는 값: ${allowed(k)}` };
+    if (hit === undefined) return { error: `${k.key}에 쓸 수 있는 값: ${allowed(k, c)}` };
     return { v: hit };
   }
   // A change, checked but not applied: the caller asks the user first when it has to, then calls apply().
@@ -242,7 +242,7 @@ function createAgentSettings(d) {
     const k = find(key); if (!k) return { error: `없는 설정: ${key}. list로 키를 확인하라` };
     let c = null;
     if (k.scope === 'conversation') { c = convCtx(conversation, { myRoot, myCwd }); if (c.error) return { error: c.error }; }
-    const p = parse(k, raw); if (p.error) return { error: p.error };
+    const p = parse(k, raw, c); if (p.error) return { error: p.error };
     const before = k.get(c || {}), after = p.v;
     const where = c ? T`대화 '${(c.conv && c.conv.name) || c.root.slice(0, 8)}'의 ` : '';
     const summary = [`${where}${T(k.label)} (${k.key})`, k.type === 'text' ? T`지금: ${show(k, before, T)}` : `${show(k, before, T)} → ${show(k, after, T)}`,

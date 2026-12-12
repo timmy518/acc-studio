@@ -3,6 +3,13 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {execFileSync}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
 const {WorkVersions}=require('../src/versions/work-versions'),{dispatch}=require('../src/studio/core/studio-operations');
 const {setTimeout:wait}=require('node:timers/promises');
+test('Codex project configurations accept persistent effort', () => {
+  const { validate } = require('../src/studio/ops/studio-release');
+  assert.doesNotThrow(() => validate({ agents: { codex: { model: 'gpt-6.3-astra', effort: 'persistent' } } }));
+  for (const agent of ['claude', 'antigravity']) {
+    assert.throws(() => validate({ agents: { [agent]: { effort: 'persistent' } } }), /추론 설정/);
+  }
+});
 async function fixture(fn){
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'agent-vcs-check-')),area=path.join(tmp,'projects'),folder=path.join(area,'demo');
   fs.mkdirSync(folder,{recursive:true});

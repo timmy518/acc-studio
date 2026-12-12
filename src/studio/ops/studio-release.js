@@ -20,13 +20,14 @@ function validate(s){
       for(const k of ['read','write'])if(rv[k]!==undefined&&(!Array.isArray(rv[k])||rv[k].some(p=>typeof p!=='string'||!p.trim())))throw Error('역할 경로 목록을 확인하세요.');
     }
   }
-  if(s.agents){allowKeys(s.agents,owners);for(const a of Object.values(s.agents)){
+  if(s.agents){allowKeys(s.agents,owners);for(const [agent,a] of Object.entries(s.agents)){
     allowKeys(a,['instruction','persona','role','model','effort','mode','tools','params']);
     if(a.instruction!==undefined && !bounded(a.instruction,8000))throw Error('에이전트 지침 한도 초과');
     if(a.persona!==undefined && !bounded(a.persona,4000))throw Error('페르소나 한도 초과');
     if(a.role!==undefined && !/^[a-zA-Z0-9_-]{1,40}$/.test(a.role))throw Error('에이전트 역할 이름을 확인하세요.');
     if(a.model!=null && !/^[a-zA-Z0-9._/-]{1,100}$/.test(a.model))throw Error('모델 이름을 확인하세요.');
-    if(a.effort!=null && !/^(none|minimal|low|medium|high|xhigh|max|ultra)$/.test(a.effort))throw Error('지원하지 않는 추론 설정입니다.');
+    const persistent = agent === 'codex' && a.effort === 'persistent';
+    if(a.effort!=null && !persistent && !/^(none|minimal|low|medium|high|xhigh|max|ultra)$/.test(a.effort))throw Error('지원하지 않는 추론 설정입니다.');
     if(a.mode!=null && !['readonly','plan','safe','auto','bypass'].includes(a.mode))throw Error('권한 설정을 확인하세요.');
     if(a.tools!==undefined && (!Array.isArray(a.tools) || a.tools.some(t=>!tools.includes(t))))throw Error('작업공간 도구 목록을 확인하세요.');
     if(a.params!==undefined && (!a.params || typeof a.params!=='object' || Array.isArray(a.params)))throw Error('params는 객체여야 합니다.');

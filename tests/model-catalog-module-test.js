@@ -6,6 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { createModelCatalog } = require('../src/server/model-catalog');
 
+const { createCodexModelList, queryCodexModels } = require('../src/server/codex-models');
+
 function fixture(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'acc-model-catalog-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -24,29 +26,26 @@ function fixture(t) {
   const localAgy = [{ slug: 'local-agy' }];
   const workers = [];
   const deps = {
-    HOME: home, STATE_DIR: stateDir,
+    HOME: home, STATE_DIR: stateDir, queryCodexModels: async () => [],
     CLAUDE_BIN: path.join(home, 'claude'), CODEX_BIN: path.join(home, 'codex'), AGY_BIN: path.join(home, 'agy'),
     cluster: { mergedModels: () => worker, onlineWorkers: () => workers },
     agyModels: () => localAgy,
     broadcast: (...args) => signals.push(args),
   };
-  function writeLocal(value, second) {
-    fs.writeFileSync(localFile, typeof value === 'string' ? value : JSON.stringify(value));
-    fs.utimesSync(localFile, second, second);
-  }
-  return { deps, stateDir, workerFile, localFile, worker, workers, localAgy, signals, writeLocal };
+  return { deps, stateDir, workerFile, localFile, worker, workers, localAgy, signals };
 }
 
-test('PC and NAS select the available live, persisted and local model lists in priority order', t => {
+test('PC and NAS select the available live, persisted and local model lists in priority order', async t => {
   const f = fixture(t);
   const saved = { codex: [{ slug: 'saved-codex' }], antigravity: [{ slug: 'saved-agy' }] };
   fs.mkdirSync(f.stateDir);
   fs.writeFileSync(f.workerFile, JSON.stringify(saved));
-  f.writeLocal([{ slug: 'local-codex', visibility: 'list' }], 1000);
+  f.deps.queryCodexModels = async () => [{ slug: 'local-codex' }];
   fs.writeFileSync(f.deps.AGY_BIN, '');
   f.worker.codex = [{ slug: 'online-codex' }];
   f.worker.antigravity = [{ slug: 'online-agy' }];
-  const api = createModelCatalog(f.deps);
+  let api = createModelCatalog(f.deps);
+  await api.refreshCodexModels();
   const selected = () => [api.effectiveCodexModels()[0].slug, api.effectiveAgyModels()[0].slug];
   assert.deepEqual(selected(), ['local-codex', 'local-agy']);
   process.env.CLUSTER_ROLE = 'nas-coordinator';
@@ -55,22 +54,27 @@ test('PC and NAS select the available live, persisted and local model lists in p
   assert.deepEqual(selected(), ['saved-codex', 'saved-agy']);
   delete process.env.CLUSTER_ROLE;
   fs.unlinkSync(f.deps.AGY_BIN);
-  f.writeLocal([], 1001);
+  f.deps.queryCodexModels = async () => [];
+  api = createModelCatalog(f.deps);
+  await api.refreshCodexModels();
   assert.deepEqual(selected(), ['saved-codex', 'saved-agy']);
   f.worker.codex = [{ slug: 'new-codex' }];
   f.worker.antigravity = [{ slug: 'new-agy' }];
   assert.deepEqual(selected(), ['new-codex', 'new-agy']);
 });
 
-test('NAS uses local models before its built-in lists when no worker has reported', t => {
+test('NAS uses local models before its built-in lists when no worker has reported', async t => {
   const f = fixture(t);
-  const api = createModelCatalog(f.deps);
   process.env.CLUSTER_ROLE = 'nas-coordinator';
-  f.writeLocal([{ visibility: 'list', slug: 'local' }], 1000);
+  f.deps.queryCodexModels = async () => [{ slug: 'local' }];
+  let api = createModelCatalog(f.deps);
+  await api.refreshCodexModels();
   fs.writeFileSync(f.deps.AGY_BIN, '');
   assert.equal(api.effectiveCodexModels()[0].slug, 'local');
   assert.deepEqual(api.effectiveAgyModels(), f.localAgy);
-  f.writeLocal([], 1001);
+  f.deps.queryCodexModels = async () => [];
+  api = createModelCatalog(f.deps);
+  await api.refreshCodexModels();
   fs.unlinkSync(f.deps.AGY_BIN);
   assert.ok(api.effectiveCodexModels().every(m => m.slug && m.levels.length));
   assert.ok(api.effectiveCodexModels().length > 0);
@@ -80,25 +84,74 @@ test('NAS uses local models before its built-in lists when no worker has reporte
   assert.deepEqual(api.effectiveAgyModels(), []);
 });
 
-test('Codex normalizes visible models, reloads changed files, and retains the last good list on errors', t => {
+test('the CLI list survives another Codex client rewriting its shared cache and a server restart', async t => {
   const f = fixture(t);
+  const models = [{ slug: 'gpt-6.3-astra', levels: ['high', 'persistent'], isDefault: true }];
+  let requests = 0;
+  f.deps.queryCodexModels = async bin => { assert.equal(bin, f.deps.CODEX_BIN); requests++; return models; };
   const api = createModelCatalog(f.deps);
-  f.writeLocal({ models: [
-    { slug: 'hidden', visibility: 'hide' }, { visibility: 'list' },
-    { slug: 'one', visibility: 'list', display_name: 'One', default_reasoning_level: 'high',
-      supported_reasoning_levels: ['low', { effort: 'high' }, {}] },
-  ] }, 1000);
-  const first = [{ slug: 'one', name: 'One', default_level: 'high', levels: ['low', 'high'] }];
-  assert.deepEqual(api.effectiveCodexModels(), first);
-  const next = [{ slug: 'two', visibility: 'list' }];
-  f.writeLocal(next, 1000);
-  assert.deepEqual(api.effectiveCodexModels(), first);
-  f.writeLocal('{', 1001);
-  assert.deepEqual(api.effectiveCodexModels(), first);
-  fs.unlinkSync(f.localFile);
-  assert.deepEqual(api.effectiveCodexModels(), first);
-  f.writeLocal(next, 1001);
-  assert.deepEqual(api.effectiveCodexModels(), [{ slug: 'two', name: 'two', default_level: '', levels: [] }]);
+  await Promise.all([api.refreshCodexModels(), api.refreshCodexModels()]);
+  assert.equal(requests, 1);
+  fs.writeFileSync(f.localFile, JSON.stringify({ client_version: 'other', models: [{ slug: 'older', visibility: 'list' }] }));
+  assert.deepEqual(api.effectiveCodexModels(), models);
+  await api.refreshCodexModels();
+  assert.equal(requests, 1);
+  const restarted = createModelCatalog(f.deps);
+  await restarted.refreshCodexModels();
+  assert.equal(requests, 2);
+  assert.deepEqual(restarted.effectiveCodexModels(), models);
+});
+
+test('catalog refresh retries failures and accepts a changed or empty list from the CLI', async () => {
+  let at = 0, result = [{ slug: 'first' }], calls = 0;
+  const list = createCodexModelList({ bin: 'codex', now: () => at, query: async () => {
+    calls++;
+    if (!result) throw Error('offline');
+    return result;
+  } });
+  assert.deepEqual(await list.refresh(), result);
+  at += 300001;
+  result = null;
+  assert.deepEqual(await list.refresh(), [{ slug: 'first' }]);
+  result = [];
+  at += 2000;
+  assert.deepEqual(await list.refresh(), [{ slug: 'first' }]);
+  at += 30000;
+  assert.deepEqual(await list.refresh(), []);
+  assert.equal(calls, 3);
+});
+
+test('the configured executable serves paginated model/list requests without a model turn', async t => {
+  const f = fixture(t);
+  const runner = process.env.AGENT_CHAT_CLI_RUNNER;
+  process.env.AGENT_CHAT_CLI_RUNNER = process.execPath;
+  t.after(() => {
+    if (runner === undefined) delete process.env.AGENT_CHAT_CLI_RUNNER;
+    else process.env.AGENT_CHAT_CLI_RUNNER = runner;
+  });
+  const fake = path.join(f.deps.HOME, 'catalog.cjs');
+  const program = [
+    "'use strict';",
+    "if (process.argv[2] !== 'app-server') process.exit(2);",
+    "const rl = require('node:readline').createInterface({input:process.stdin});",
+    "rl.on('line', line => {",
+    "  const m = JSON.parse(line);",
+    "  if (m.method === 'initialized') return;",
+    "  let result;",
+    "  if (m.method === 'initialize') result = {};",
+    "  else if (m.method === 'model/list' && !m.params.cursor) result = {data:[{model:'m1',displayName:'First',defaultReasoningEffort:'high',isDefault:true,supportedReasoningEfforts:[{reasoningEffort:'persistent'}]},{model:'private',hidden:true}],nextCursor:'second'};",
+    "  else if (m.method === 'model/list' && m.params.cursor === 'second') result = {data:[{model:'m2'}]};",
+    "  else process.exit(3);",
+    "  console.log(JSON.stringify({id:m.id,result}));",
+    "});",
+  ].join('\n');
+  fs.writeFileSync(fake, program);
+  assert.deepEqual(await queryCodexModels(fake), [
+    {slug:'m1', name:'First', default_level:'high', levels:['persistent'], isDefault:true},
+    {slug:'m2', name:'m2', default_level:'', levels:[]},
+  ]);
+  fs.writeFileSync(fake, program.replace("result = {data:[{model:'m2'}]}", "result = {data:[],nextCursor:'second'}"));
+  await assert.rejects(queryCodexModels(fake), /cursor/);
 });
 
 test('worker sync persists only changed nonempty lists and announces one update for both models', t => {
@@ -146,8 +199,8 @@ test('malformed caches and unavailable storage do not prevent in-memory worker u
 test('Codex effort levels are deduplicated, filtered and ordered with a fallback', t => {
   const f = fixture(t);
   const api = createModelCatalog(f.deps);
-  f.worker.codex = [{ levels: ['ultra', 'minimal', 'max'] }, { levels: ['max', 'unsupported', 'xhigh'] }, {}];
-  assert.deepEqual(api.codexLevelUnion(), ['minimal', 'xhigh', 'max', 'ultra']);
+  f.worker.codex = [{ levels: ['ultra', 'minimal', 'max'] }, { levels: ['max', 'unsupported', 'xhigh', 'persistent'] }, {}];
+  assert.deepEqual(api.codexLevelUnion(), ['minimal', 'xhigh', 'max', 'ultra', 'persistent']);
   f.worker.codex = [{ levels: ['unknown'] }];
   assert.deepEqual(api.codexLevelUnion(), ['low', 'medium', 'high', 'xhigh']);
 });
@@ -169,4 +222,29 @@ test('availability follows local binaries, online workers and the coordinator ro
   fs.unlinkSync(f.deps.CODEX_BIN); fs.unlinkSync(f.deps.AGY_BIN);
   process.env.CLUSTER_ROLE = 'nas-coordinator';
   assert.deepEqual(available(), [true, true, true, false]);
+});
+
+test('a mixed NAS worker pool advertises combined efforts and dispatches to a supporting worker', () => {
+  const { ClusterCoordinator } = require('../src/cluster/cluster-coordinator');
+  const cluster = new ClusterCoordinator();
+  const add = (workerId, cpus, codex) => cluster.registerWorker({ workerId, cpus, agents: ['codex'], models: { codex }, maxJobs: 1 });
+  const old = add('old', 16, [{ slug: 'm', levels: ['high'] }]);
+  const modern = add('modern', 1, [{ slug: 'm', levels: ['high', 'persistent'], isDefault: true }, { slug: 'other', levels: ['low'] }]);
+  const legacy = add('legacy', 2, []);
+  const merged = cluster.mergedModels().codex;
+  assert.deepEqual(merged[0].levels, ['high', 'persistent']);
+  assert.equal(merged[0].isDefault, true);
+  assert.deepEqual(old.models.codex[0].levels, ['high']);
+  const pick = (model, effort) => cluster.pickWorker({ kind: 'agent', requireAgent: 'codex', payload: { model, effort } });
+  assert.equal(pick('m', 'persistent'), modern);
+  assert.equal(pick('', 'persistent'), modern);
+  assert.equal(pick('other', ''), modern);
+  assert.equal(pick('m', 'high'), old);
+  modern.activeJobs = 1;
+  assert.equal(pick('m', 'persistent'), null);
+  assert.equal(pick('private-alias', ''), legacy);
+  assert.equal(pick('', ''), old);
+  cluster.unregisterWorker('modern');
+  cluster.unregisterWorker('legacy');
+  assert.equal(pick('private-alias', ''), old);
 });

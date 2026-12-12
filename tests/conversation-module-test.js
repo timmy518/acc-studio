@@ -122,6 +122,45 @@ test('Codex imports stay optional, agent_chat app-server sessions stay native, a
   assert.deepEqual(new Set(f.api.allSessions(true).map(s => s.session_id)), new Set([imported, parent]));
 });
 
+test('Guardian rollouts are excluded before the scan limit and ordinary conversations keep their titles and children', t => {
+  const f = fixture(t), ordinary = uuid(1), child = uuid(2);
+  const guardian = { subagent: { other: 'guardian' } };
+  f.codex(ordinary, [f.meta(ordinary), event('Guardian review')], 1);
+  f.write(f.paths.CODEX_INDEX, [{ id: ordinary, thread_name: 'Guardian review' }]);
+  f.codex(child, [f.meta(child, { subagent: { thread_spawn: { parent_thread_id: ordinary, agent_path: '/root/guardian' } } })], 2);
+  for (let n = 3; n < 85; n++) f.codex(uuid(n), [f.meta(uuid(n), guardian), event('Internal work')], n);
+  f.state.entries = [record(uuid(3), 'codex', 81), record(uuid(4), 'claude', 82, { role: 'note' })];
+  f.state.sessions.quiet[uuid(5)] = { agent: 'codex', request: 'Stopped review', at: at(5) };
+  f.state.sessions.names[uuid(3)] = 'Renamed review';
+  for (const includeImports of [false, true]) {
+    const list = f.api.conversationList(includeImports);
+    assert.deepEqual(list.map(c => c.root), [ordinary]);
+    assert.equal(list[0].name, 'Guardian review');
+    assert.deepEqual(list[0].childSessions.map(c => c.id), [child]);
+    assert.equal(f.api.allSessions(includeImports).length, 1);
+  }
+  assert.equal(f.api.findConversation(uuid(3)), null);
+});
+
+test('Codex state identifies log-only guardians and follows WAL updates while rollout source takes precedence', t => {
+  const f = fixture(t), normal = uuid(1), review = uuid(2), later = uuid(3), malformed = uuid(4);
+  const db = new (require('node:sqlite').DatabaseSync)(path.join(f.base, 'state_5.sqlite'));
+  try {
+    db.exec('PRAGMA journal_mode=WAL; CREATE TABLE threads(id TEXT PRIMARY KEY, source TEXT)');
+    const write = db.prepare('INSERT INTO threads VALUES(?, ?)');
+    const guardian = JSON.stringify({ subagent: { other: 'guardian' } });
+    write.run(review, guardian);
+    write.run(malformed, 'cli');
+    write.run(normal, guardian);
+    f.codex(normal, [f.meta(normal, 'cli'), event('Real conversation')]);
+    f.state.entries = [normal, review, later, malformed].map((id, i) => record(id, 'codex', i, { summary: 'Guardian review' }));
+    const visible = () => f.api.conversationList(true).map(c => c.root).sort();
+    assert.deepEqual(visible(), [normal, later, malformed]);
+    write.run(later, guardian);
+    assert.deepEqual(visible(), [normal, malformed]);
+  } finally { db.close(); }
+});
+
 test('Codex retains an old parent beyond the ordinary transcript scan limit', t => {
   const f = fixture(t); const parent = uuid(1), child = uuid(2);
   f.codex(parent, [f.meta(parent), event('Old parent')], 1);

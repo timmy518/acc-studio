@@ -43,6 +43,7 @@ function sanitizeModelCatalog(models) {
       slug: m.slug.trim().slice(0, 80),
       name: String(m.name || m.slug).trim().slice(0, 120),
       default_level: String(m.default_level || '').trim().slice(0, 24),
+      ...(m.isDefault === true ? { isDefault: true } : {}),
       levels: Array.isArray(m.levels) ? m.levels.map(x => String(x || '').trim()).filter(Boolean).slice(0, 12) : []
     }))
     : [];
@@ -163,24 +164,46 @@ class ClusterCoordinator {
     const online = this.onlineWorkers();
     const list = online.length ? online : [...this.workers.values()];
     const codex = [], antigravity = [];
-    const seenC = new Set(), seenA = new Set();
+    const byCodexSlug = new Map(), seenA = new Set();
     for (const w of list) {
       const m = w.models || {};
-      for (const x of m.codex || []) if (x.slug && !seenC.has(x.slug)) { seenC.add(x.slug); codex.push(x); }
+      for (const model of m.codex || []) {
+        let item = byCodexSlug.get(model.slug);
+        if (!item) {
+          item = { ...model, levels: [] };
+          byCodexSlug.set(item.slug, item);
+          codex.push(item);
+        }
+        if (model.isDefault) item.isDefault = true;
+        for (const level of model.levels) if (!item.levels.includes(level)) item.levels.push(level);
+      }
       for (const x of m.antigravity || []) if (x.slug && !seenA.has(x.slug)) { seenA.add(x.slug); antigravity.push(x); }
     }
     return { codex, antigravity };
   }
 
   pickWorker(task, excludeIds = new Set()) {
-    const candidates = this.onlineWorkers().filter(w => {
+    let candidates = this.onlineWorkers().filter(w => {
       if (excludeIds.has(w.workerId)) return false;
-      if (w.maxJobs > 0 && w.activeJobs >= w.maxJobs) return false;
       if (task.targetWorker && w.workerId !== task.targetWorker && w.hostname !== task.targetWorker) return false;
       if (task.requireAgent && !w.agents.includes(task.requireAgent)) return false;
       if (Array.isArray(task.requireTools) && task.requireTools.some(rt => !w.tools.includes(rt))) return false;
       return true;
     });
+    const { model, effort } = task.payload || {};
+    if (task.kind === 'agent' && task.requireAgent === 'codex' && (model || effort)) {
+      // Reserve this choice for a worker that advertises it, even when that worker
+      // is busy. Older workers may omit the model list or individual effort levels.
+      const supported = candidates.filter(w => w.models.codex.some(m =>
+        (model ? m.slug === model : m.isDefault) && (!effort || m.levels.includes(effort))));
+      if (supported.length) candidates = supported;
+      else {
+        const unknown = candidates.filter(w => !w.models.codex.length || w.models.codex.some(m =>
+          (model ? m.slug === model : m.isDefault) && !m.levels.length));
+        if (unknown.length) candidates = unknown;
+      }
+    }
+    candidates = candidates.filter(w => w.maxJobs === 0 || w.activeJobs < w.maxJobs);
     if (!candidates.length) return null;
     // Prefer lowest load ratio, then highest CPU * free RAM score
     candidates.sort((a, b) => {

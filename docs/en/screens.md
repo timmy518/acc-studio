@@ -206,10 +206,10 @@ When you choose a file with ＋, paste it, or drag and drop it, an attachment ch
 Press **Multiple models** and the model tabs on the first line become toggles. A tab that is in gets a ✓ and its model's colour, and each press puts the model in or takes it out. At least two are needed, so taking one out of two turns **Multiple models** off and only the remaining model receives. The second line shows one **■ model name · effort ▾** button for each model that is in. The ■ is the model's colour, and the buttons are in the same order as the tabs above. A long model name is cut short; hover to see the company, model and effort in full. With Claude in, **↯ Ultracode** follows Claude's button. The same request goes into one conversation and each model answers.
 
 <p align="center">
-  <img src="../images/en/dark/chat-composer-multi-menu.png" alt="The menu of Claude's button under Multiple models: the Model and Effort pickers" width="100%">
+  <img src="../images/en/dark/chat-composer-multi-menu.png" alt="GPT-6.3-Astra and persistent selected in the Codex menu under Multiple models" width="100%">
 </p>
 
-A model's button opens its menu upward. At the top is the company name (for example **Claude**), below it the **Model** and **Effort** pickers. A choice shows on the button at once, and this browser remembers it per model.
+A model's button opens its menu upward. The picture shows **GPT-6.3-Astra** with **persistent** selected in the Codex menu. A choice shows on the button at once, and this browser remembers it per model.
 
 **Context usage**
 

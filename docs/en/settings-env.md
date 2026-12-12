@@ -450,7 +450,7 @@ Files the server only reads and never changes.
 | `~/.claude/projects/` | Shows Claude sessions made outside the window in the conversation list |
 | `~/.claude.json` (`CLAUDE_CONFIG_DIR`) | The subscription usage cache the Claude CLI leaves (limits display) |
 | `~/.codex/sessions/`, `~/.codex/session_index.jsonl` | Codex session list and Codex limits |
-| `~/.codex/models_cache.json` | Codex model list |
+| Executable selected by `CODEX_BIN` | Reports models and supported efforts through `model/list` |
 | `~/.gemini/antigravity-cli/settings.json` | Antigravity tool pre-approval rules, credit settings |
 | `~/.gemini/config/config.json` | AI credit setting of the Antigravity app |
 

@@ -2,8 +2,9 @@
 
 const fs = require('fs');
 const path = require('path');
+const { createCodexModelList } = require('./codex-models');
 
-const LEVEL_ORDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'];
+const LEVEL_ORDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'];
 const NAS_FALLBACK_CODEX_MODELS = [
   { slug: 'gpt-6.2-sol', name: 'GPT-6.2-Sol', default_level: 'high', levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] },
   { slug: 'gpt-6.2-astra', name: 'GPT-6.2-Astra', default_level: 'high', levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] },
@@ -37,8 +38,8 @@ const NAS_FALLBACK_AGY_MODELS = [
   { slug: 'claude-sonnet-5-5-low', name: 'Claude Sonnet 5.5 (Low)' }
 ];
 
-function createModelCatalog({ HOME, STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster, agyModels, broadcast }) {
-  const CODEX_MODELS_CACHE = path.join(HOME, '.codex', 'models_cache.json');
+function createModelCatalog({ STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster, agyModels, broadcast, queryCodexModels }) {
+  const localCodex = createCodexModelList({ bin: CODEX_BIN, query: queryCodexModels, onChange: () => broadcast('meta.changed', {}) });
   const WORKER_MODELS_FILE = path.join(STATE_DIR, 'worker-models-cache.json');
 
   const workerModelsCache = { codex: [], antigravity: [] };
@@ -73,11 +74,11 @@ function createModelCatalog({ HOME, STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, c
     if (process.env.CLUSTER_ROLE === 'nas-coordinator') {
       if (fromCluster.length) return fromCluster;
       if (workerModelsCache.codex.length) return workerModelsCache.codex;
-      const local = codexModels();
+      const local = localCodex.current();
       if (local.length) return local;
       return NAS_FALLBACK_CODEX_MODELS;
     }
-    const local = codexModels();
+    const local = localCodex.current();
     if (local.length) return local;
     if (fromCluster.length) return fromCluster;
     return workerModelsCache.codex;
@@ -110,22 +111,13 @@ function createModelCatalog({ HOME, STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, c
     const sorted = LEVEL_ORDER.filter(level => levels.has(level));
     return sorted.length ? sorted : ['low', 'medium', 'high', 'xhigh'];
   }
-  let codexModelsCache = { mtime: 0, list: [] };
-  function codexModels() {
-    try {
-      const st = fs.statSync(CODEX_MODELS_CACHE);
-      if (st.mtimeMs !== codexModelsCache.mtime) {
-        const j = JSON.parse(fs.readFileSync(CODEX_MODELS_CACHE, 'utf8'));
-        const arr = Array.isArray(j) ? j : (j.models || []);
-        codexModelsCache = { mtime: st.mtimeMs, list: arr.filter(m => m.visibility === 'list' && m.slug).map(m => ({
-          slug: m.slug, name: m.display_name || m.slug, default_level: m.default_reasoning_level || '',
-          levels: (m.supported_reasoning_levels || []).map(l => (typeof l === 'string' ? l : l.effort)).filter(Boolean) })) };
-      }
-    } catch (e) { /* keep the previous list */ }
-    return codexModelsCache.list;
+  function refreshCodexModels() {
+    if (process.env.CLUSTER_ROLE === 'nas-coordinator' && (cluster.mergedModels().codex.length || workerModelsCache.codex.length)) return;
+    return localCodex.refresh();
   }
 
-  return { syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion };
+  setImmediate(refreshCodexModels);
+  return { refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion };
 }
 
 module.exports = { createModelCatalog };

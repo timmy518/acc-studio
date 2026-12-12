@@ -128,6 +128,14 @@ if (who === 'codex' && args[0] === 'app-server') {
       let m; try { m = JSON.parse(line); } catch (e) { continue; }
       if (m.id === undefined || !m.method) continue; // notifications (initialized) and answers this stand-in never asked for
       if (m.method === 'initialize') reply(m.id, { userAgent: 'codex-cli 9.9.9' });
+      else if (m.method === 'model/list') {
+        const catalog = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.codex', 'models_cache.json'), 'utf8'));
+        reply(m.id, { data: catalog.models.map(model => ({
+          id: model.slug, model: model.slug, displayName: model.display_name,
+          hidden: false, isDefault: model === catalog.models[0], defaultReasoningEffort: model.default_reasoning_level,
+          supportedReasoningEfforts: model.supported_reasoning_levels.map(level => ({ reasoningEffort: level.effort })),
+        })), nextCursor: null });
+      }
       else if (m.method === 'thread/start' || m.method === 'thread/resume') {
         thread = m.method === 'thread/resume' ? String((m.params || {}).threadId || '') || crypto.randomUUID() : crypto.randomUUID();
         reply(m.id, { thread: { id: thread, model: 'gpt-6.2-sol' }, model: 'gpt-6.2-sol', sandbox: { type: 'workspaceWrite' }, approvalPolicy: (m.params || {}).approvalPolicy || 'never', approvalsReviewer: 'user' });

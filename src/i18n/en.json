@@ -488,6 +488,7 @@
  "지원하지 않는 Dolt 백업 항목: {0}": "Unsupported Dolt backup entry: {0}",
  "지원하지 않는 jj 폴더: {0}": "Unsupported jj folder: {0}",
  "지원하지 않는 op: {0} (toc, version, file, search, open, pack, refs)": "Unsupported op: {0} (toc, version, file, search, open, pack, refs)",
+ "선택한 모델은 persistent 강도를 지원하지 않습니다.": "The selected model does not support persistent effort.",
  "지원하지 않는 모델: {0}": "Unsupported model: {0}",
  "지원하지 않는 백업 번들 버전입니다.": "Unsupported backup bundle version.",
  "지원하지 않는 백업 범위": "Unsupported backup scope",

@@ -16,7 +16,11 @@ const PORT = 47865;
 const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-set-')));
 const WORK = path.join(ST, 'work');
 fs.mkdirSync(WORK, { recursive: true });
-const fake = cfg => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify(cfg));
+const codexCatalog = [
+  { model: 'gpt-6.3-astra', isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: 'high' }, { reasoningEffort: 'persistent' }] },
+  { model: 'gpt-6.2-sol', supportedReasoningEfforts: [{ reasoningEffort: 'high' }] },
+];
+const fake = cfg => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify({ ...cfg, codexCatalog }));
 
 let failed = 0; const out = [];
 const check = (name, ok, detail) => { out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '  <- ' + detail}`); if (!ok) failed++; };
@@ -135,6 +139,20 @@ function mcpTools(env) { // the tool list agentchat-mcp.js offers with the given
     const ca = child ? await until(() => argsOf(child), 15000) : null;
     check('a delegated turn does not get the settings tool', !!ca && /AGENT_CHAT_JOB/.test(ca) && !/AGENT_CHAT_SETTINGS/.test(ca), ca ? ca.slice(0, 200) : JSON.stringify(dl.json).slice(0, 200));
 
+    // Resolve the window default before checking model-specific reasoning levels.
+    const setCodex = cfg => call('POST', '/api/setting', { defaults: { codex: cfg } });
+    const codexTurn = cfg => call('POST', '/api/send', { agent: 'codex', cwd: WORK, text: 'effort', resume: false, ...cfg });
+    const def = await setCodex({ model: 'gpt-6.3-astra', effort: 'persistent' });
+    check('the window saves persistent for a model that advertises it', def.status === 200 && (await meta()).defaults.codex.effort === 'persistent', def.text);
+    const useDefault = await codexTurn({});
+    const usedArgs = useDefault.json?.jobId && await until(() => argsOf(useDefault.json.jobId), 15000);
+    check('the default Codex exec receives the configured model and persistent effort', usedArgs?.includes('gpt-6.3-astra') && usedArgs.includes('model_reasoning_effort="persistent"'), usedArgs);
+    const unsupported = await codexTurn({ model: 'gpt-6.2-sol', effort: 'persistent' });
+    check('a model without persistent rejects an explicit request', unsupported.status === 400 && /persistent/.test(unsupported.json?.error || ''), unsupported.text);
+    const incompatible = await setCodex({ model: 'gpt-6.2-sol', effort: 'persistent' });
+    check('an unsupported default is refused', incompatible.status === 400, incompatible.text);
+    await setCodex({ model: 'gpt-6.2-sol' });
+    check('changing to an incompatible default clears persistent', (await meta()).defaults.codex.effort === '', '');
     // ---- the page's routes, now sharing the same functions ----
     check('POST /api/setting still stores (parallel 3)', (await call('POST', '/api/setting', { parallel: 3 })).status === 200 && (await meta()).parallel === 3, '');
     check('POST /api/setting still refuses a missing default folder', (await call('POST', '/api/setting', { defaults: { cwd: path.join(ST, 'nope') } })).status === 400, '');

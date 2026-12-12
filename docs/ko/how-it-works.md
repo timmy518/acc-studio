@@ -68,7 +68,7 @@ flowchart LR
 - **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. 사용량 기록 저장, Claude 모델 조회, 구독 한도 갱신은 `live-view.js`에 남고, 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다. Git 스냅샷 기록 저장·생성·복원·오래된 참조 정리는 `src/server/snapshots.js`가 맡으며, 서버 콜백으로 진행 중인 작업을 확인하고 복원 중 재시작을 막습니다. 스냅샷 설정, HTTP 라우트, 정리 타이머는 서버에 남고, 서버는 모듈을 통해 최신 스냅샷 목록을 읽습니다.
 - `src/server/open-session.js`는 Claude 앱의 세션 목록과 Codex의 로컬 기록을 확인하고, 데스크톱 앱이나 터미널에서 세션을 엽니다. `live-view.js`는 `/api/open` 요청이 이 PC에서 왔는지와 세션 ID 형식을 확인합니다.
 - 모델이 `work_branch`를 호출하면 `live-view.js`가 `/api/work-branch` 요청이 이 PC에서 왔는지, 분기 열쇠가 실행 중인 턴의 것인지 확인합니다. `src/server/work-branch.js`는 다른 모델에 분기 작업을 맡기고 필요할 때 합치기 승인을 요청합니다. 사본 생성과 파일 합치기는 `src/studio/core/studio-branch.js`가 맡습니다.
-- `src/server/model-catalog.js`는 로컬 Codex 모델 캐시를 읽고 Codex·Antigravity 작업자 목록을 `worker-models-cache.json`에 보관합니다. 서버는 로컬 Antigravity 모델 조회 함수를 제공합니다.
+- `src/server/model-catalog.js`는 로컬에서 실행할 Codex CLI의 모델 목록을 조회하고 Codex·Antigravity 작업자 목록을 `worker-models-cache.json`에 보관합니다. 서버는 로컬 Antigravity 모델 조회 함수를 제공합니다.
 - `src/server/conversation-batches.js`는 어떤 요청을 함께 보냈는지 추적합니다. 예전에 따로 저장된 대화에서는 같은 폴더에서 2분 이내에 서로 다른 모델이 같은 첫 요청을 받은 경우를 찾습니다. `live-view.js`는 HTTP 요청을 처리하고 실행 중인 작업의 세션을 대화에 연결합니다.
 - `src/server/context-continuation.js`는 마지막 모델 호출의 컨텍스트 크기를 설정값과 비교해 새 세션에 넘길 맥락 묶음을 준비합니다. 다른 모델이 긴 대화에 합류하면 앞부분을 목차로 정리합니다. `live-view.js`가 턴을 시작하고 알림을 보냅니다.
 - `src/server/conversation-helpers.js`는 첫 요청과 답변으로 제목 없는 대화의 제목을 짓거나, 요약 요청을 받으면 대화 기록을 Claude Haiku로 요약합니다. `live-view.js`가 턴이 끝난 뒤 제목 생성을 요청하고 `/api/summarize` 경로를 처리합니다. `schedules.js`의 일일 다이제스트도 같은 Haiku 호출을 사용하며, 이 호출은 사용량을 기록하고 한도 갱신을 처리합니다.
@@ -419,7 +419,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | CLI | 세션 파일 | 그 밖에 서버가 읽는 것 |
 |---|---|---|
 | Claude Code | `%USERPROFILE%\.claude\projects\<폴더 이름>\<세션>.jsonl` (최근 80개) | `.claude\sessions\<pid>.json`과 키 파일(수신함) |
-| Codex | `%USERPROFILE%\.codex\sessions\**\rollout-*.jsonl` | `.codex\session_index.jsonl`(대화 이름), `.codex\models_cache.json`(모델 목록) |
+| Codex | `%USERPROFILE%\.codex\sessions\**\rollout-*.jsonl` | `.codex\session_index.jsonl`(대화 이름), `codex app-server`의 `model/list`(모델 목록) |
 | Antigravity | `%USERPROFILE%\.gemini\antigravity-cli\brain\<대화 id>\` | `.gemini\antigravity-cli\settings.json`(미리 허용 규칙, 크레딧 설정), `.gemini\config\config.json` |
 
 Antigravity 세션은 회사 앱의 세션 파일을 훑지 않습니다. 이 창이 돌린 대화(사용량 기록과 폴더별 마지막 세션) 가운데 `brain` 폴더에 아직 남아 있는 것만 목록에 올립니다.

@@ -81,7 +81,7 @@ Open it with **Tools ▾** → **Multi-device cluster · NAS · projects** in th
 
 ## Connecting a worker
 
-A device used as a worker needs a copy of this repository, Node.js 24 or later, and the CLIs it will run on that device (signed in). At start, the worker looks for `claude`, `codex`, `agy` and `git`, `jj`, `dolt`, `gh`, `python`, `node`, `tailscale` on the PATH and in the default install locations (the program folder's `tools\bin` included) and reports them to the coordinator. It reads the Codex model list from that device's `.codex\models_cache.json` and the Antigravity model list with `agy models`, and sends them.
+A device used as a worker needs a copy of this repository, Node.js 24 or later, and the CLIs it will run on that device (signed in). At start, the worker looks for `claude`, `codex`, `agy` and `git`, `jj`, `dolt`, `gh`, `python`, `node`, `tailscale` on the PATH and in the default install locations (the program folder's `tools\bin` included) and reports them to the coordinator. It reads the Codex model list from its configured CLI using `model/list` and the Antigravity model list with `agy models`, and sends them. When workers offer the same Codex model, the coordinator combines their supported efforts and gives preference to a worker that offers the requested model and effort.
 
 ```powershell
 # First time — method A: give the token directly

@@ -10,28 +10,12 @@ const http = require('node:http');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { findBin } = require('../studio/ops/studio-bins');
+const { createCodexModelList } = require('../server/codex-models');
 const { probeTailscalePeers } = require('./cluster-coordinator');
 const APPROVAL_MCP = path.resolve(__dirname, '..', '..', 'hooks', 'approval-mcp.js');
 
 const execFileAsync = promisify(execFile);
 const ALLOWED_COMPUTE_BINS = new Set(['node', 'python', 'py', 'pytest', 'git', 'jj', 'dolt']);
-
-function detectCodexModels() {
-  try {
-    const p = path.join(os.homedir(), '.codex', 'models_cache.json');
-    if (!fs.existsSync(p)) return [];
-    const j = JSON.parse(fs.readFileSync(p, 'utf8'));
-    const arr = Array.isArray(j) ? j : (j.models || []);
-    return arr.filter(m => m && m.visibility === 'list' && m.slug).map(m => ({
-      slug: String(m.slug),
-      name: String(m.display_name || m.slug),
-      default_level: String(m.default_reasoning_level || ''),
-      levels: (m.supported_reasoning_levels || []).map(l => (typeof l === 'string' ? l : l && l.effort)).filter(Boolean)
-    }));
-  } catch {
-    return [];
-  }
-}
 
 async function detectAgyModelsAsync() {
   const agy = process.env.AGY_BIN || findBin('agy');
@@ -277,7 +261,7 @@ function runCliWithStdin(bin, args, { cwd, stdinText, timeoutMs, onLine, extraEn
 function detectCapabilities() {
   const agents = [];
   for (const [name, bin] of [['claude', 'claude'], ['codex', 'codex'], ['antigravity', 'agy']]) {
-    if (findBin(bin)) agents.push(name);
+    if ((name === 'codex' && process.env.CODEX_BIN) || findBin(bin)) agents.push(name);
   }
   const tools = [];
   for (const t of ['git', 'jj', 'dolt', 'gh', 'python', 'node', 'tailscale']) {
@@ -319,6 +303,9 @@ function createWorker(opts = {}) {
   let cachedCaps = null;
   let cachedModels = opts.models ? { ...opts.models } : { codex: [], antigravity: [] };
   let agyProbed = !!opts.models;
+  const codexCatalog = opts.models || customAgentExecutor ? null : createCodexModelList({
+    bin: process.env.CODEX_BIN || findBin('codex'),
+  });
 
   async function ensureApprovalBridge() {
     if (approvalBridge && approvalBridgePort) return approvalBridgePort;
@@ -651,10 +638,7 @@ function createWorker(opts = {}) {
 
   async function registerOnce(isReconnect = false) {
     if (!cachedCaps) cachedCaps = detectCapabilities();
-    if (!opts.models && !customAgentExecutor) {
-      const codexNow = detectCodexModels();
-      if (codexNow.length) cachedModels.codex = codexNow;
-    }
+    if (codexCatalog) cachedModels.codex = await codexCatalog.refresh();
     await api('/api/cluster/register', {
       ...cachedCaps,
       hostname: opts.hostname || cachedCaps.hostname,
@@ -734,9 +718,14 @@ function createWorker(opts = {}) {
         try { opts.onWaiting(e); } catch {}
       }
     }
-    hbTimer = setInterval(() => {
+    hbTimer = setInterval(async () => {
       if (!registered) return;
+      const models = codexCatalog ? await codexCatalog.refresh() : cachedModels.codex;
+      if (!running || !registered) return;
+      const changed = models !== cachedModels.codex;
+      if (changed) cachedModels.codex = models;
       api('/api/cluster/heartbeat', {
+        ...(changed ? { models: cachedModels } : {}),
         workerId,
         memFreeMb: Math.round(os.freemem() / 1048576),
         activeJobs

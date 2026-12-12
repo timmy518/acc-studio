@@ -81,7 +81,7 @@ PC 한 대로 쓰는 경우 워커를 띄울 이유가 없습니다. 서버는 �
 
 ## 워커 연결하기
 
-워커로 쓸 기기에는 이 저장소 사본과 Node.js 24 이상, 그리고 그 기기에서 돌릴 CLI(로그인까지)가 있어야 합니다. 워커는 시작할 때 `claude`·`codex`·`agy`와 `git`·`jj`·`dolt`·`gh`·`python`·`node`·`tailscale`을 PATH와 기본 설치 위치(프로그램 폴더의 `tools\bin` 포함)에서 찾아 조정 서버에 알립니다. Codex 모델 목록은 그 기기의 `.codex\models_cache.json`에서, Antigravity 모델 목록은 `agy models`로 읽어 보냅니다.
+워커로 쓸 기기에는 이 저장소 사본과 Node.js 24 이상, 그리고 그 기기에서 돌릴 CLI(로그인까지)가 있어야 합니다. 워커는 시작할 때 `claude`·`codex`·`agy`와 `git`·`jj`·`dolt`·`gh`·`python`·`node`·`tailscale`을 PATH와 기본 설치 위치(프로그램 폴더의 `tools\bin` 포함)에서 찾아 조정 서버에 알립니다. Codex 모델 목록은 워커가 실행하는 CLI의 `model/list`로, Antigravity 모델 목록은 `agy models`로 읽어 보냅니다. 같은 Codex 모델을 여러 워커가 제공하면 지원 강도를 한 목록으로 보여 주고, 요청한 모델과 강도를 제공하는 워커에 우선 배정합니다.
 
 ```powershell
 # 처음 한 번 — 방법 A: 토큰을 직접 줍니다

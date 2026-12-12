@@ -27,10 +27,14 @@ const usageCheck = who === 'claude' && args.includes('/usage');
 const costCheck = who === 'claude' && args.includes('/cost'); // the server reading which model an alias stands for (see below)
 const contextCheck = who === 'claude' && args.includes('/context'); // the server reading a Claude model's context window (see below)
 const updateRun = who === 'claude' && args[0] === 'update'; // the server's daily `claude update` (see below)
-if (cfg.args && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-args.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', args }) + '\n'); } catch (e) { /* the record is a convenience */ } }
-// every turn's key (AGENT_CHAT_KEY, what its MCP helpers send) goes to fake-keys.jsonl beside the log: tests call the model tool routes with it
-if (process.env.AGENT_CHAT_KEY && process.env.AGENT_CHAT_JOB && LOG) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-keys.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB, key: process.env.AGENT_CHAT_KEY }) + '\n'); } catch (e) { /* the record is a convenience */ } }
-if (Array.isArray(cfg.env) && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-env.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', env: Object.fromEntries(cfg.env.map(k => [String(k), process.env[k] === undefined ? null : process.env[k]])) }) + '\n'); } catch (e) { /* the record is a convenience */ } }
+// An app-server process may be a model/list probe. Record its arguments only once it opens a thread.
+function recordInvocation() {
+  if (cfg.args && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-args.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', args }) + '\n'); } catch (e) { /* the record is a convenience */ } }
+  // every turn's key (AGENT_CHAT_KEY, what its MCP helpers send) goes to fake-keys.jsonl beside the log: tests call the model tool routes with it
+  if (process.env.AGENT_CHAT_KEY && process.env.AGENT_CHAT_JOB && LOG) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-keys.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB, key: process.env.AGENT_CHAT_KEY }) + '\n'); } catch (e) { /* the record is a convenience */ } }
+  if (Array.isArray(cfg.env) && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-env.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', env: Object.fromEntries(cfg.env.map(k => [String(k), process.env[k] === undefined ? null : process.env[k]])) }) + '\n'); } catch (e) { /* the record is a convenience */ } }
+}
+if (who !== 'codex' || args[0] !== 'app-server') recordInvocation();
 const ctxOf = a => (cfg.ctxTokens && typeof cfg.ctxTokens === 'object' ? Number(cfg.ctxTokens[a]) || 0 : Number(cfg.ctxTokens) || 0);
 const after = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : null; };
 const resume = who === 'claude' ? after('--resume') : who === 'codex' ? after('resume') : after('--conversation');
@@ -139,7 +143,9 @@ if (who === 'codex' && args[0] === 'app-server') {
       let m; try { m = JSON.parse(line); } catch (e) { continue; }
       if (m.id === undefined) continue; // initialized, and answers this fake never asked for
       if (m.method === 'initialize') reply(m.id, { userAgent: 'fake-codex' });
+      else if (m.method === 'model/list') reply(m.id, { data: cfg.codexCatalog || [], nextCursor: null });
       else if (m.method === 'thread/start' || m.method === 'thread/resume') {
+        recordInvocation();
         resumed = m.method === 'thread/resume'; thread = resumed ? String((m.params || {}).threadId || '') : crypto.randomUUID();
         reply(m.id, { thread: { id: thread, model }, model, sandbox: { type: 'readOnly' }, approvalPolicy: (m.params || {}).approvalPolicy || 'never', approvalsReviewer: 'user' });
       } else if (m.method === 'turn/start') turn(m);

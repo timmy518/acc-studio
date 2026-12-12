@@ -178,6 +178,7 @@ function writeDemoFiles(st, project) {
   // the Codex model list the window offers, as Codex keeps it in its own folder (invented names)
   fs.mkdirSync(path.join(st, 'home', '.codex'), { recursive: true });
   fs.writeFileSync(path.join(st, 'home', '.codex', 'models_cache.json'), JSON.stringify({ models: [
+    { slug: 'gpt-6.3-astra', display_name: 'GPT-6.3-Astra', default_reasoning_level: 'medium', supported_reasoning_levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'].map(effort => ({ effort })), visibility: 'list' },
     { slug: 'gpt-6.2-sol', display_name: 'GPT-6.2-Sol', default_reasoning_level: 'high', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }, { effort: 'high' }, { effort: 'xhigh' }], visibility: 'list' },
     { slug: 'gpt-6-luna', display_name: 'GPT-6-Luna', default_reasoning_level: 'medium', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }, { effort: 'high' }], visibility: 'list' }
   ] }));

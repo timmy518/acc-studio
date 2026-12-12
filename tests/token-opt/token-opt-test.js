@@ -98,6 +98,18 @@ async function runLiveViewTests(port) {
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const [who, ...args] = process.argv.slice(2);
 if (args.includes('/usage') || args.includes('/cost') || args[0] === 'update' || args[0] === 'models') { process.exit(0); }
+// Catalog discovery does not start a turn or consume the next scripted failure.
+if (who === 'codex' && args[0] === 'app-server') {
+  const lines = require('node:readline').createInterface({ input: process.stdin });
+  lines.on('line', line => {
+    const m = JSON.parse(line);
+    if (m.id === undefined) return;
+    if (m.method === 'initialize') console.log(JSON.stringify({ id: m.id, result: {} }));
+    else if (m.method === 'model/list') console.log(JSON.stringify({ id: m.id, result: { data: [], nextCursor: null } }));
+    else throw Error('Unexpected app-server method in token-opt fixture: ' + m.method);
+  });
+  return;
+}
 const LOG = process.env.AGENTS_HANDOFF_LOG;
 const CAP = process.env.CAP_LOG;
 const END = '<<<HANDOFF_CONTEXT_END>>>';

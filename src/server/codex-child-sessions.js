@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const path = require('node:path');
 const { redactSecrets } = require('../studio/ops/studio-context-index');
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const rolloutId = file => file.match(/([0-9a-f-]{36})\.jsonl$/i)?.[1];
@@ -35,10 +36,40 @@ function readMetadata(file) {
   } finally { fs.closeSync(fd); }
 }
 
-class ChildSessions {
-  constructor() { this.headers = new Map(); this.children = new Map(); }
+// A thread's rollout can disappear while its shared log entries remain. Codex's
+// thread database also stores the review source. Watch its WAL for recent rows.
+function guardianThreadsFromState(dir, cache) {
+  if (!dir) return new Set();
+  let db;
+  try {
+    const versions = fs.readdirSync(dir).map(name => /^state_(\d+)\.sqlite$/.exec(name)).filter(Boolean);
+    if (!versions.length) return new Set();
+    versions.sort((a, b) => Number(b[1]) - Number(a[1]));
+    const file = path.join(dir, versions[0][0]);
+    const main = fs.statSync(file);
+    const wal = fs.statSync(file + '-wal', { throwIfNoEntry: false });
+    const stamp = [file, main.ino, main.mtimeMs, main.size, wal?.mtimeMs, wal?.size].join('|');
+    if (cache.stamp !== stamp) {
+      db = new (require('node:sqlite').DatabaseSync)(file, { readOnly: true });
+      const rows = db.prepare("SELECT id FROM threads WHERE CASE WHEN json_valid(source) THEN json_extract(source, '$.subagent.other') END = 'guardian'").all();
+      cache.ids = new Set(rows.map(row => row.id));
+      cache.stamp = stamp;
+    }
+  } catch { /* Missing, busy or older database: rollout headers remain available. */ }
+  finally { if (db) db.close(); }
+  return cache.ids;
+}
 
-  refresh(files) {
+class ChildSessions {
+  constructor() {
+    this.headers = new Map();
+    this.children = new Map();
+    this.guardians = new Set();
+    this.guardianState = { stamp: null, ids: new Set() };
+  }
+
+  refresh(files, stateDir) {
+    const guardians = new Set(guardianThreadsFromState(stateDir, this.guardianState));
     const headers = new Map(), children = new Map(), parents = new Set();
     for (const { f, mtime, size } of files) {
       const id = rolloutId(f);
@@ -47,10 +78,16 @@ class ChildSessions {
       if (!entry || entry.mtime !== mtime || entry.size !== size) {
         try {
           const meta = readMetadata(f);
-          entry = { mtime, size, child: meta?.id === id ? childMetadata(meta) : null };
+          const verified = meta?.id === id;
+          entry = {
+            mtime, size, child: verified ? childMetadata(meta) : null,
+            guardian: verified && meta.source != null ? meta.source?.subagent?.other === 'guardian' : undefined,
+          };
         } catch { continue; } // A new rollout may still be writing its header.
       }
       headers.set(f, entry);
+      if (entry.guardian === true) guardians.add(id);
+      else if (entry.guardian === false) guardians.delete(id);
       if (entry.child && !children.has(id)) {
         entry.child.file = f;
         entry.child.last_ts = new Date(mtime).toISOString();
@@ -60,6 +97,7 @@ class ChildSessions {
     }
     this.headers = headers;
     this.children = children;
+    this.guardians = guardians;
     return parents;
   }
 

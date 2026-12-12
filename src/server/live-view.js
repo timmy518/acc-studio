@@ -280,8 +280,8 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
 // ---------- model choices ----------
 const CLAUDE_MODELS = [{ slug: '', name: '기본' }, { slug: 'fable', name: 'Fable' }, { slug: 'opus', name: 'Opus' }, { slug: 'sonnet', name: 'Sonnet' }, { slug: 'haiku', name: 'Haiku' }];
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const EFFORT_RE = /^(minimal|low|medium|high|xhigh|max|ultra|none)?$/; // Claude: low…max; Codex models list up to max/ultra in models_cache.json
-const { syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion } = require('./model-catalog').createModelCatalog({
+const EFFORT_RE = /^(minimal|low|medium|high|xhigh|max|ultra|persistent|none)?$/; // Model-specific support for persistent is checked after resolving the model.
+const { refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion } = require('./model-catalog').createModelCatalog({
   HOME, STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster, agyModels, broadcast,
 });
 
@@ -694,6 +694,14 @@ try {
 } catch (e) { console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message); }
 
 // ---------- window defaults: what "기본" means in the pickers for each tool, and the composer's starting choices. Stored with the other settings, so every device shares them. ----------
+// Codex advertises persistent per model. Resolve an empty window model using the CLI catalog.
+function codexEffortModel(slug) {
+  const models = effectiveCodexModels();
+  return slug ? models.find(m => m.slug === slug) : models.find(m => m.isDefault);
+}
+function supportsPersistent(agent, model) {
+  return agent === 'codex' && !!codexEffortModel(model)?.levels?.includes('persistent');
+}
 function defaultsOf() { const d = sessions.settings.defaults; return d && typeof d === 'object' ? d : {}; }
 // The default working folder: ⚙ 「창을 처음 열었을 때 → 작업 폴더」 (settings.defaults.cwd) → AGENTS_DEFAULT_CWD → the user's home folder.
 // One that is not a folder (any more) is skipped for the next, so a fresh install's first message is never refused for its folder;
@@ -740,6 +748,10 @@ function applySetting(b) {
       const t = { ...(cur[a] || {}) };
       if (typeof x[a].model === 'string' && /^[a-z0-9._\-]{0,80}$/i.test(x[a].model)) t.model = x[a].model;
       if (typeof x[a].effort === 'string' && EFFORT_RE.test(x[a].effort)) t.effort = a === 'antigravity' ? '' : x[a].effort;
+      if (t.effort === 'persistent' && !supportsPersistent(a, t.model)) {
+        if (x[a].effort === 'persistent') return { error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') };
+        t.effort = '';
+      }
       cur[a] = t;
     }
     if (['claude', 'codex', 'antigravity', 'both'].includes(x.agent)) cur.agent = x.agent;
@@ -941,11 +953,13 @@ function settingsToolOn(job) { return !job.kind && !job.debateId && !job.teamRun
 function ownJob(me, myRoot, j) { return !!(j && me && (j.delegateFrom === me.id || j.id === me.id || (myRoot && jobRoot(j) === myRoot))); }
 // A turn that names no model takes the window's default for its tool; a turn that names no effort takes the default effort when the model in use has that level.
 function applyDefaults(job) {
-  const d = defaultsOf()[job.agent]; if (!d || typeof d !== 'object') return;
+  const d = defaultsOf()[job.agent] || {};
   if (!job.model && d.model) job.model = d.model;
   if (!job.effort && d.effort && job.agent !== 'antigravity') {
-    const m = job.agent === 'codex' ? effectiveCodexModels().find(x => x.slug === job.model) : null;
-    if (!m || !m.levels.length || m.levels.includes(d.effort)) job.effort = d.effort;
+    const m = job.agent === 'codex' ? codexEffortModel(job.model) : null;
+    if (d.effort === 'persistent') {
+      if (m?.levels?.includes('persistent')) job.effort = d.effort;
+    } else if (!m || !m.levels?.length || m.levels.includes(d.effort)) job.effort = d.effort;
   }
 }
 const cliVersions=new Map();
@@ -959,11 +973,23 @@ function labCliVersion(bin){
 }
 async function startJob(job) {
   running[job.agent].add(job);
-  applyDefaults(job);
   job.startedAt = new Date().toISOString();
   job.status = 'running';
+  if (job.agent === 'codex') {
+    // The catalog refresh is shared and cached. A cold start must also handle scheduled jobs.
+    await refreshCodexModels();
+    if (job.status === 'done') return;
+    if (job.stopped) return finishJob(job, { ok: false, error: T('사용자가 중단') });
+  }
+  applyDefaults(job);
   resolveProject(job); // job.project / projectFamily / projectFolders: the baselines, the turn record and the CLIs' env use them
   if(versions)try{job.studio=versions.studio.runtime.prepare(job);}catch(e){return finishJob(job,{ok:false,error:e.message});}
+  if (job.effort === 'persistent') {
+    // The checkout configuration may have supplied a different model or effort.
+    const model = job.agent === 'codex' && codexEffortModel(job.model);
+    if (!model?.levels?.includes('persistent')) return finishJob(job, { ok: false, error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') });
+    if (!job.model) job.model = model.slug; // Pin the resolved model for resumed threads too.
+  }
   // a turn in a tracked project folder may fork, run and merge branches (work_branch); the key goes only to its MCP process
   if (versions && !job.studio && !job.branchKey && shouldVersion(job.cwd)) job.branchKey = crypto.randomBytes(24).toString('hex');
   maybeStartFresh(job); // a session grown past the threshold is not resumed: this turn starts a new one with a pack
@@ -2611,7 +2637,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -3170,6 +3196,7 @@ const server = http.createServer(async (req, res) => {
       effective: cwd ? Object.fromEntries(AGENTS.map(a => [a, instructionsFor(cwd, a)])) : null });
   }
   if (url.pathname === '/api/meta') {
+    await refreshCodexModels();
     refresh();
     return json(res, 200, { log: LOG, logSize: cache.cur.size, archives: cache.archives.size, total: cache.entries.length, host: os.hostname(), lang: { current: i18n.current(), chosen: i18n.chosen(), system: i18n.systemLang() }, defaultCwd: defaultCwd(), folders: folderList(), sessions: sessions.byFolder,
       running: Object.fromEntries(AGENTS.map(a => [a, [...running[a]].map(j => j.id)])), queued: Object.fromEntries(AGENTS.map(a => [a, queues[a].length])), busy: busyReason(), bins: { claude: CLAUDE_BIN, codex: CODEX_BIN, antigravity: AGY_BIN },
@@ -3465,6 +3492,10 @@ const server = http.createServer(async (req, res) => {
     }
     const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
     const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
+    if (effort === 'persistent' && agent === 'codex') await refreshCodexModels();
+    if (effort === 'persistent' && !supportsPersistent(agent, model || defaultsOf()[agent]?.model)) {
+      return json(res, 400, { error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') });
+    }
     // Claude Code's multi-agent workflows ("ultracode") are allowed only when the prompt itself carries the keyword.
     const ultracode = agent === 'claude' && b.ultracode === true;
     if (ultracode && !/\bultracode\b/i.test(text)) text = ultraLine() + '\n' + text;
@@ -3667,6 +3698,8 @@ const server = http.createServer(async (req, res) => {
       if (!settingsToolOn(me)) return json(res, 200, { error: '이 턴에는 settings 도구가 없다(사용자가 직접 보낸 턴에서만 쓴다).' });
       const sub = String(b.op || 'list'), ctx = { conversation: b.conversation ? String(b.conversation) : '', myRoot, myCwd: me.cwd || '' };
       try {
+        if (sub === 'list' || String(b.key || '').includes('.codex.')) await refreshCodexModels();
+        if (me.status !== 'running') return json(res, 200, { error: '실행 중인 턴에서만 쓸 수 있습니다' });
         if (sub === 'list') return json(res, 200, agentSettings.list({ ...ctx, query: b.query || '' }));
         if (sub === 'get') return json(res, 200, agentSettings.get(b.key, ctx));
         if (sub !== 'set') return json(res, 200, { error: 'op는 list·get·set 중 하나다' });
@@ -3978,6 +4011,7 @@ const server = http.createServer(async (req, res) => {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
     if (b && b.sidePane && b.sidePane.remoteTerminal !== undefined && !isLoopback(req)) return json(res, 403, { error: T('이 PC에서 연 창에서만 바꿀 수 있습니다') }); // another device may not let itself type into this PC
     if (b && b.sidePane && typeof b.sidePane === 'object' && 'remoteBrowser' in b.sidePane && !isLoopback(req)) return json(res, 403, { error: T('이 PC에서 연 창에서만 바꿀 수 있습니다') }); // another device may not give itself the browser
+    if (b.defaults?.codex) await refreshCodexModels();
     const r = applySetting(b); if (r.error) return json(res, 400, { error: r.error });
     return json(res, 200, { ok: true, settings: sessions.settings });
   }

@@ -15,7 +15,7 @@ function run(scen, mode, opts = {}) {
   return new Promise(resolve => {
     const t0 = Date.now(); const rec = { asks: [], notes: [], texts: [], tools: [], files: [], cancelled: [], remembered: [], contexts: [], deltas: [], finish: null, finishes: 0, session: null };
     const memo = new Map(Object.entries(opts.memo || {}));
-    const job = { id: 'j-' + scen, agent: 'codex', cwd: FAKE_DIR, mode, model: '', effort: 'low', resumeId: opts.resume || null, attachments: opts.images ? opts.images.map(p => ({ path: p, type: 'image/png' })) : [] };
+    const job = { id: 'j-' + scen, agent: 'codex', cwd: FAKE_DIR, mode, model: opts.model || '', effort: opts.effort || 'low', resumeId: opts.resume || null, attachments: opts.images ? opts.images.map(p => ({ path: p, type: 'image/png' })) : [] };
     const runner = createCodexAppServer({
       bin: process.execPath, timeoutMs: opts.timeoutMs !== undefined ? opts.timeoutMs : 20000, spawnArgs: () => [],
       spawnEnv: () => ({ FAKE: scen, ...(opts.env || {}) }),
@@ -225,6 +225,11 @@ const answer = rec => { const t = rec.texts.find(x => x.startsWith('ANSWER ')); 
   check('finish waits for the process to exit (about 1.2 s here)', r.finish.ok && r.ms >= 1100 && r.ms < 2900, String(r.ms));
   r = await run('plain', 'safe', { env: { FAKE_EXIT_MS: '9000' }, settle: 2600 });
   check('slow shutdown: reported after the 3 s grace, once', r.finish.ok && r.ms >= 2900 && r.ms < 4200 && r.finishes === 1, JSON.stringify([r.ms, r.finishes]));
+  for (const resume of [null, 'T7']) {
+    r = await run('echoEffort', 'safe', { model: 'gpt-6.3-astra', effort: 'persistent', resume });
+    const v = answer(r);
+    check('persistent reaches turn/start on ' + (resume ? 'resume' : 'new thread'), v?.model === 'gpt-6.3-astra' && v.effort === 'persistent' && v.thread === (resume || 'T1'), JSON.stringify(v));
+  }
   r = await run('echoStart', 'safe', {});
   check('start parameters (safe): reviewer user, on-request, workspace-write', answer(r).approvalsReviewer === 'user' && answer(r).approvalPolicy === 'on-request' && answer(r).sandbox === 'workspace-write', JSON.stringify(answer(r)));
   r = await run('echoStart', 'plan', { resume: 'T7' });

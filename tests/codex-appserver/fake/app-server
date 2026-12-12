@@ -3,7 +3,7 @@
 // with bin = node and cwd = this folder, node runs this file. FAKE=<scenario> picks what the "server" does during the turn.
 const scen = process.env.FAKE || 'plain';
 const out = o => process.stdout.write(JSON.stringify(o) + '\n');
-let TID = 'T1'; let buf = ''; let nextReq = 0; const waiting = new Map(); let startParams = null; let initParams = null; let steerClosed = false;
+let TID = 'T1'; let buf = ''; let nextReq = 0; const waiting = new Map(); let startParams = null; let turnParams = null; let initParams = null; let steerClosed = false;
 const ask = (method, params) => new Promise(resolve => { const id = nextReq++; waiting.set(id, resolve); out({ method, id, params }); });
 const say = text => out({ method: 'item/completed', params: { threadId: TID, turnId: 'U1', item: { type: 'agentMessage', id: 'm' + Math.random(), text, phase: 'final_answer' } } });
 const done = (status, error) => out({ method: 'turn/completed', params: { threadId: TID, turn: { id: 'U1', status: status || 'completed', error: error || null, items: [] } } });
@@ -15,6 +15,7 @@ async function turn() {
   out({ method: 'turn/started', params: { threadId: TID, turn: { id: 'U1', status: 'inProgress', items: [] } } });
   if (scen === 'steer') { say('working'); return; } // completes once a turn/steer came in (see below)
   if (scen === 'plain') { usage('OLD', 999); usage('U1', 100); usage('U1', 50); out({ method: 'thread/tokenUsage/updated', params: { threadId: 'SUB', turnId: 'S1', tokenUsage: { last: { inputTokens: 30, cachedInputTokens: 0, outputTokens: 1 } } } }); say('hello'); return done(); }
+  if (scen === 'echoEffort') { say('ANSWER ' + JSON.stringify({ model: startParams.model, effort: turnParams.effort, thread: turnParams.threadId })); return done(); }
   if (scen === 'echoStart') { say('ANSWER ' + JSON.stringify(startParams)); return done(); }
   if (scen === 'echoInit') { say('ANSWER ' + JSON.stringify(initParams)); return done(); }
   if (scen === 'cmdOutput') { // a command whose output comes in pieces before it finishes (the side pane's 「실행 출력」)
@@ -72,7 +73,7 @@ process.stdin.on('data', d => {
       startParams = m.params; TID = m.params.threadId || 'T1';
       if (scen === 'resumeFail') { out({ id: m.id, error: { code: -32600, message: 'no rollout found for thread id' } }); continue; }
       out({ id: m.id, result: { thread: { id: TID }, model: 'fake-model', approvalPolicy: m.params.approvalPolicy, approvalsReviewer: process.env.FAKE_REVIEWER || m.params.approvalsReviewer || 'user', sandbox: { type: process.env.FAKE_SANDBOX || (m.params.sandbox === 'read-only' ? 'readOnly' : 'workspaceWrite') } } });
-    } else if (m.method === 'turn/start') { out({ id: m.id, result: { turn: { id: 'U1', status: 'inProgress' } } }); process.stderr.write('START-PARAMS ' + JSON.stringify(startParams) + ' INPUT ' + JSON.stringify(m.params.input.map(x => x.type)) + '\n'); turn(); }
+    } else if (m.method === 'turn/start') { turnParams = m.params; out({ id: m.id, result: { turn: { id: 'U1', status: 'inProgress' } } }); process.stderr.write('START-PARAMS ' + JSON.stringify(startParams) + ' INPUT ' + JSON.stringify(m.params.input.map(x => x.type)) + '\n'); turn(); }
     else if (m.method === 'turn/interrupt') { out({ id: m.id, result: {} }); if (scen !== 'deaf') done('interrupted'); }
     else if (m.method === 'turn/steer') { // input from another model into the running turn (agent-messages.js): only the active turn takes it
       if (m.params.expectedTurnId !== 'U1' || steerClosed) { out({ id: m.id, error: { code: -32600, message: 'no active turn to steer' } }); continue; }

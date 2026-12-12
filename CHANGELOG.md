@@ -4,6 +4,14 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.19 — 2026-12-12
+
+### Fixed
+
+- Read the Codex model list from the CLI that runs turns. Updates to a shared cache by another Codex version no longer hide available models.
+- Exclude internal Guardian review sessions from the conversation list. Review results remain visible on the corresponding turn.
+- Offer and send the `persistent` effort for GPT-6.3-Astra. The effort picker also resolves the model selected through the window default.
+
 ## 1.6.18 — 2026-12-12
 
 ### Changed

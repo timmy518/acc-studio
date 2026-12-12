@@ -451,7 +451,7 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | `~/.claude/projects/` | 창 밖에서 만든 Claude 세션을 대화 목록에 보여 줍니다 |
 | `~/.claude.json` (`CLAUDE_CONFIG_DIR`) | Claude CLI가 남긴 구독 사용률 캐시(한도 표시) |
 | `~/.codex/sessions/`, `~/.codex/session_index.jsonl` | Codex 세션 목록과 Codex 한도 |
-| `~/.codex/models_cache.json` | Codex 모델 목록 |
+| `CODEX_BIN`이 지정한 실행 파일 | 모델 목록과 지원 강도를 `model/list`로 조회합니다 |
 | `~/.gemini/antigravity-cli/settings.json` | Antigravity 도구 미리 허용 규칙, 크레딧 설정 |
 | `~/.gemini/config/config.json` | Antigravity 앱의 AI 크레딧 설정 |
 

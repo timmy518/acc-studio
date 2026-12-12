@@ -105,11 +105,11 @@ function createConversations({
     walk(CODEX_SESSIONS, 0);
     files.sort((a, b) => b.mtime - a.mtime);
     const names = codexThreadNames();
-    const parents = codexChildren.refresh(files);
+    const parents = codexChildren.refresh(files, path.dirname(CODEX_INDEX));
     let ordinary = 0;
     for (const it of files) {
       const fileId = rolloutId(it.f);
-      if (codexChildren.children.has(fileId)) continue;
+      if (codexChildren.children.has(fileId) || codexChildren.guardians.has(fileId)) continue;
       if (++ordinary > 80 && !parents.has(fileId)) continue;
       const c = headCache.get(it.f);
       if (c && c.mtime === it.mtime) { if (c.info) out.push(c.info); continue; }
@@ -156,6 +156,7 @@ function createConversations({
     for (const e of getEntries()) {
       if (!e.session_id) continue;
       const agent = e.role === 'note' ? owner.get(e.session_id) || e.agent : e.agent;
+      if (e.role === 'note' && !owner.has(e.session_id) && codexChildren.guardians.has(e.session_id)) continue;
       const k = `${agent}|${e.session_id}`;
       let s = byId.get(k);
       if (!s) { s = { agent, session_id: e.session_id, cwd: e.cwd || '', project: e.project || '', title: null, firstAnswer: null, first_ts: e.ts, last_ts: e.ts, count: 0, source: 'log' }; byId.set(k, s); }
@@ -190,7 +191,7 @@ function createConversations({
       if (s.source === 'import' && !includeImports) continue;
       list.push({ ...s, first_ts: s.last_ts });
     }
-    return list.filter(s => !isDeleted(s.session_id, s.last_ts)); // a deleted conversation's sessions (the CLIs keep their own files), unless one went on after the delete: then it counts with its new records only
+    return list.filter(s => !(s.agent === 'codex' && codexChildren.guardians.has(s.session_id)) && !isDeleted(s.session_id, s.last_ts));
   }
   // Conversations = sessions grouped by their root (cross-agent links).
   function conversationList(includeImports, limit=200) {

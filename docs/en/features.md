@@ -67,7 +67,7 @@ At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so s
 - **What happens**: they set the model name and reasoning effort for this request. Choosing **Default** uses **Per-model defaults** in ⚙ Settings, and if that is empty too, the model set in each CLI. The model that will actually be used is shown next to **Default** (for example **Default · Opus …**).
 - **Ultracode**: with Claude picked, a **↯ Ultracode** button sits right after the effort picker (after Claude's button when Claude is among **Multiple models**). Each press turns it on or off. When on, the button has dark text on Claude's colour, and a keyword line (`ultracode`) that allows Claude Code's multi-agent workflow goes in front of the request to Claude. Several agents run, so it uses a lot of the limit. A request card sent with it on carries the **Ultracode** mark. This browser remembers it. When the model row is short of room the button keeps only ↯; hover to see its name.
 - **Antigravity**: the list is grouped into Gemini, "Claude·GPT (separate Antigravity limit)" and others. The **Effort** box shows the levels that model has (some of minimal, low, medium, high, xhigh, max), and the request actually goes out under the combined name (for example `…-high`).
-- **Codex**: only the efforts the chosen model supports are shown.
+- **Codex** uses the model list reported by the CLI that runs the turn. With **Default** selected, the picker shows the efforts for the model set in Settings. For GPT-6.3-Astra, choose `persistent` to request long-running work. If a project sets its own model or effort, ACC Studio checks the final combination before starting the turn.
 - **Keep in mind**: the chosen values are saved per model in this browser (`localStorage`). The server reads the model lists from each CLI.
 
 ### 2.3 Permission
@@ -139,6 +139,8 @@ At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so s
 *Hovering over a conversation row shows the ✎, ⤒, ⊖ and ⋮ buttons (see "The ⋮ menu of a conversation row" in the [screen guide](screens.md#conversation-list)).*
 
 ### 3.1 Conversation list
+
+Codex creates internal sessions to review permission requests. ACC Studio filters those sessions out of the conversation list by their recorded source. You can see review decisions on the turn that requested permission. A conversation you name “Guardian review” yourself stays in the list.
 
 - **Where**: the left side of the screen. On narrow screens (900 px wide or less) it is hidden; open it with **☰** at the left of the header.
 - **What you see**: **All (every model)** at the top, and below it the conversations grouped under **Pinned**, **Today**, **Yesterday**, **Last 7 days**, **Last 30 days** and **Older**. Each row shows tags for the models that took part, the name, the folder, the last time and the number of records, and where it applies, **Cross-conversation** (several models took part), **Made in this window**, **Imported copy**, **Fork ← original** and **role name**. A dot blinks while an answer is being made.
