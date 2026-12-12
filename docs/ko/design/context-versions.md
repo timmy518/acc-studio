@@ -44,7 +44,7 @@
 - 예전에 읽은 파일이 그 뒤에 바뀌었으면 "이후 바뀜"을 붙인다(파일 수정 시각 기준).
 
 ## 새 세션으로 이어가기
-- 이어가려는 세션의 마지막 컨텍스트 크기가 기준을 넘으면, 그 턴은 이어가지 않고 같은 대화 안에서 새 세션으로 시작한다(`maybeStartFresh`).
+- `src/server/context-continuation.js`의 `maybeStartFresh`는 이어가려는 세션의 마지막 컨텍스트 크기가 기준에 도달했거나 이를 넘었으면 같은 대화 안에서 새 세션을 시작한다.
 - 새 세션 프롬프트 앞에는 `[이어받은 맥락 묶음]`이 붙는다. 최근 턴 3개, 대화 목차 25줄, 요청에 나온 파일과 최근에 고친 파일의 기록, 지금까지의 결정·제약이 들어가고, 기본 6,000토큰 안으로 줄인다.
 - 기준은 설정(⚙)의 "새 세션 기준"이다. 끔, 10만, 20만(기본), 40만, 60만 토큰 중에서 고르고, 값은 `settings.contextResetTokens`에 저장된다.
 - 토론 턴, 포크, Studio 작업에는 쓰지 않는다.
@@ -58,6 +58,7 @@
 - `read_conversation`의 `before`(시각)로 목차에 적힌 그 이전 기록을 열 수 있다.
 
 ## 시험(모델 호출 없음)
+- `tests/context-continuation-module-test.js`는 새 세션 기준, 모델 간 인계와 턴 기록 조회를 확인한다.
 - `node --test tests/turn-context-test.js`: 수집, 목차, 코드 지도, 검색, 부분 열람, 중복 저장, 묶음, 컨텍스트 크기, 화면이 작업 id로 한 턴의 도구 호출을 받는 것(6개).
 - `node tests/turn-context/window-test.js`: 가짜 CLI로 띄운 두 번째 서버(47857)에서 버전 기록, 열람 API, 기준 초과 시 새 세션과 묶음, 알림 순서, 도구 노출 범위, 설정 저장, 긴 대화에 다른 모델이 들어올 때의 목차와 도구, `read_conversation`의 `before`(21개).
 - 가짜 CLI(`tests/shared-conversation/fake-cli.js`)는 `fake.json`의 `tools`와 `ctxTokens`로 도구 호출과 컨텍스트 크기를 흉내 낸다.

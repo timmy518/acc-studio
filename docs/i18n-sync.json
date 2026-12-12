@@ -3,8 +3,8 @@
   "pairs": {
     "CHANGELOG.md": {
       "ko": "CHANGELOG.ko.md",
-      "enSha256": "8e57cd2e046ba3029823714fe0863dc65691bd7369e3937fc8e428dd6bbddb5e",
-      "koSha256": "ccd2e5e076163e0c3ba305635a14786972c183d0ba3ae85ec67898c2e1991e40"
+      "enSha256": "c98bb8e16504bdf8a4ccfe7d4150e54b44d439d1a862d9c63c95e7e234bb3815",
+      "koSha256": "e86de2e1f0ee5368d33c54dc28366e5eb3d13b46138cf8212c0d8ca73cbf55b8"
     },
     "CONTRIBUTING.md": {
       "ko": "CONTRIBUTING.ko.md",
@@ -13,8 +13,8 @@
     },
     "README.md": {
       "ko": "README.ko.md",
-      "enSha256": "35b565e17da5527e413a00855bf0de7eda4edc1b867b3a086e8b3f5955969602",
-      "koSha256": "ef64ed76c5e9c8cb1064f7cd413b3f4163e7803c41601e09636a8ee8f738a02b"
+      "enSha256": "e9bc6c93b8be5562158bfed72af9963b87a331a2f9c5c6038f51b7b99982df28",
+      "koSha256": "797d9485a7670ff04594215b8f7dc32fa6ebdfff96d0c434effc6350f5d562db"
     },
     "deploy/NAS-install-guide.md": {
       "ko": "deploy/NAS-install-guide.ko.md",
@@ -28,13 +28,13 @@
     },
     "docs/en/agent-settings.md": {
       "ko": "docs/ko/agent-settings.md",
-      "enSha256": "a8d4dcc3c3faec1db18198e569fefac8a2d756ed93c09fa6fc9373e0d3fab713",
-      "koSha256": "501169d399a1b408fee2ef99aadd216f312adc6dde0490969b2d587bb4ea1f2d"
+      "enSha256": "84b33b42a14754e8b341998789dde80cab0d5872c59d76e868c4b5d5e3b2789d",
+      "koSha256": "0150f6bc235ea5f466bbb32bbbba37723aa9bcc016a0b26a9a885e568435a849"
     },
     "docs/en/agent-tools.md": {
       "ko": "docs/ko/agent-tools.md",
-      "enSha256": "529391ddb8cfb126617f0943184b0cd3252dd085b5f77c6b12a3b202db0639ee",
-      "koSha256": "6a7efd0c2de746226cac086ce5c84a61a6861497585f09bdc5a2e9700630d9e5"
+      "enSha256": "3487bbdce3b323121e9ceea0a966917736b3d63b3d37625cb830cd7b2a101012",
+      "koSha256": "e7895dbcb5b7b110fc5ada839c4a4ea7cef746216620d9d060e29cb1fe7fa699"
     },
     "docs/en/backup.md": {
       "ko": "docs/ko/backup.md",
@@ -48,8 +48,8 @@
     },
     "docs/en/design/context-versions.md": {
       "ko": "docs/ko/design/context-versions.md",
-      "enSha256": "fae24f80c8268df9fd1689eb7e9358ab625b2dfb1cf4aab8f5c611f7b2ecea07",
-      "koSha256": "38b164f60bf7d7c6ea4c6b8a29fc217c9db83df69835a728675df24f3cd0533e"
+      "enSha256": "bcbb326cfa139834583deaa73cee23e41e9a91644df65fd7ae4d17a39c1aca4d",
+      "koSha256": "a53130bcba3b73963339687682e21cfb93fd21a32339e6cd195ca0e43fc6c73c"
     },
     "docs/en/design/records-by-conversation.md": {
       "ko": "docs/ko/design/records-by-conversation.md",
@@ -68,8 +68,8 @@
     },
     "docs/en/features.md": {
       "ko": "docs/ko/features.md",
-      "enSha256": "a164bffc22bc0e1b194774310a4e3ee2b2ef66c29d6cd4ef026a9ecc1aed6741",
-      "koSha256": "2c6b28809db703e5e0db5152dd17fd5888c4bee0e52dc64fe28683947f745b4d"
+      "enSha256": "62ba217bd1351d92d86485f8725563c083e007683e819409d18af2b307c390b9",
+      "koSha256": "d2f44e88a62ad0d6b1d6073d06145b0a227bc1448b3da6ad86b03b02f4e76ad7"
     },
     "docs/en/getting-started.md": {
       "ko": "docs/ko/getting-started.md",
@@ -83,8 +83,8 @@
     },
     "docs/en/how-it-works.md": {
       "ko": "docs/ko/how-it-works.md",
-      "enSha256": "8b848c991fd26e13d8cc649948e7e6a9b347b8dbf068fb103386138ce177c10a",
-      "koSha256": "52b7786fff393dc12017a4bc52018b35d4f39cfea15cafe72708944ca4b0dfb9"
+      "enSha256": "4670611d5cfccaa77856667595bb279da4595b6afae6820f013ee028614f5e79",
+      "koSha256": "f7326a3bde8a556eb319f10a08d339c74f57acfe0dae7b48d1fe636579275e42"
     },
     "docs/en/mcp.md": {
       "ko": "docs/ko/mcp.md",
@@ -93,8 +93,8 @@
     },
     "docs/en/operations.md": {
       "ko": "docs/ko/operations.md",
-      "enSha256": "5ffb10dc0b1aa5a86d86c9eec988e9ecf6a8ca4a846184716cde1834e75cd92e",
-      "koSha256": "367ddc182fdea91c03d8f6fc81c926bf528a32719d1ad6cd229e490da03a90e5"
+      "enSha256": "732b1830ae29e847b86dde2c2bd0f8fccab55762771b15f678b1d451046d81e2",
+      "koSha256": "bd96f9a6bbf9dd035c89cfe497c15ba570f7e8dcb4fdc11897d2e21161cbb04b"
     },
     "docs/en/permissions.md": {
       "ko": "docs/ko/permissions.md",

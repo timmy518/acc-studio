@@ -44,7 +44,7 @@ Four tables are added to the built-in version control DB (`work-versions.sqlite`
 - If a file read earlier changed afterwards, "changed since" is attached (based on the file's modification time).
 
 ## Continuing in a new session
-- If the last context size of the session to be continued is over the threshold, that turn does not continue it and starts a new session within the same conversation (`maybeStartFresh`).
+- `maybeStartFresh` in `src/server/context-continuation.js` starts a fresh session within the same conversation when the last context size of the session being resumed reaches or exceeds the threshold.
 - The pack is put in front of the new session's prompt under `[Context carried over]` (the header follows the window's language; the pack's own lines are written in Korean). It holds the last 3 turns, 25 lines of the conversation table of contents, the records of files mentioned in the request and recently changed files, and the decisions and constraints so far, cut down to 6,000 tokens by default.
 - The threshold is **New session threshold** in settings (⚙). Choose from off, 100K, 200K (default), 400K and 600K tokens; the value is stored in `settings.contextResetTokens`.
 - Not used for debate turns, forks or Studio work.
@@ -58,6 +58,7 @@ Four tables are added to the built-in version control DB (`work-versions.sqlite`
 - `before` (a time) of `read_conversation` opens the records before that point listed in the table of contents.
 
 ## Tests (no model calls)
+- `tests/context-continuation-module-test.js` covers the new-session threshold, cross-model handover and turn-record queries.
 - `node --test tests/turn-context-test.js`: collection, tables of contents, code map, search, partial opening, deduplicated storage, pack, context size, the screen getting one turn's tool calls by job id (6).
 - `node tests/turn-context/window-test.js`: on a second server (47857) started with fake CLIs, version records, the read API, a new session and pack past the threshold, notice order, the scope where the tool is exposed, saving the setting, the table of contents and tool when another model joins a long conversation, and `before` of `read_conversation` (21).
 - The fake CLI (`tests/shared-conversation/fake-cli.js`) imitates tool calls and context size with `tools` and `ctxTokens` in `fake.json`.

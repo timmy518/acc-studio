@@ -513,7 +513,8 @@ op별 동작:
 - `hooks/agentchat-mcp.js` — 도구 정의, 조건부 도구, 대기 시간
 - `hooks/approval-mcp.js` — Claude 승인 통로
 - `hooks/handoff-agy.js` — Antigravity 메시지 받기(`hook_inbox`)
-- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP 세션, `settingsToolOn`, `tcToolOn`, `maybeStartFresh`, `prepareCross`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP 세션, `settingsToolOn`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/context-continuation.js` — `tcToolOn`, `maybeStartFresh`, `prepareCross`
 - `src/server/prompts.js` — `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `byLang`
 - `src/server/agent-messages.js` — 실행 중인 턴으로의 메시지 순서와 형식
 - `src/server/agent-settings.js` — `settings` 키와 규칙

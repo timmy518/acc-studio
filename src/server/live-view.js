@@ -104,7 +104,6 @@ try {
 const PROJECT_MAP = path.resolve(STATE_DIR, 'project-map.json'); // for the hooks (hooks/handoff-project.js): groups, paths, conversation and session → project
 const convNameCache = new Map(); // root → display name, filled by conversationList (turn-context labels other conversations' lines with it)
 if (turnCtx) try { turnCtx.setResolver({ convName: root => sessions.names[root] || convNameCache.get(root) || null, familyOf: p => (registry ? registry.familyOf(p) : [p]) }); } catch (e) { /* labels fall back to ids */ }
-const CONTEXT_RESET_DEFAULT = 200000; // tokens: a session past this is not resumed; the next turn starts fresh with a pack (0 = off)
 const shouldVersion = cwd => !!(versions && (process.env.WORK_TRACK_ONLY !== '1' || (cwd && versions.isTrackedFolder(cwd))));
 const SERVER_ONLY_ENV = ['WORK_VERSION_STATE_DIR', 'WORK_VERSION_AREA', 'WORK_VERSION_LIBRARY', 'NAS_CATALOG_DIR', 'WORK_ALLOW_ANY_FOLDER', 'WORK_ALLOW_REMOTE', 'WORK_TRACK_ONLY', 'WORK_ISOLATE_IMPORTS', 'WORK_ENABLE_FILE_JOURNAL', 'WORK_VERSIONS_DISABLE', 'WORK_ALLOW_TEMP_AUTO', 'WORK_STUDIO_UI', 'AGENT_CHAT_LOOP_PID'];
 // The agent workspace (studio) is for the models only: they reach it through work_branch / work_version. Its page and the page's
@@ -2570,71 +2569,15 @@ function attachToConversation(job, root, direct) {
     if (t0 && lastMine && String(t0) < lastMine) job.interimFrom = String(t0);
   } else job.crossFrom = root; // new session for this model, seeded with the conversation so far
 }
-// ---------- version-based context: the threshold for continuing in a fresh session, and the turn_context queries ----------
-// turn_context is offered to a turn only where it is needed (every tool's description is part of every turn's prompt): a turn that
-// starts a fresh session with a pack, and later turns of such a session.
-function tcToolOn(job) { return !!(turnCtx && (job.contextPack || job.crossTc || (job.resumeId && sessions.tcSessions && sessions.tcSessions[job.resumeId]))); }
-function contextResetLimit() { const v = sessions.settings.contextResetTokens; return v == null ? CONTEXT_RESET_DEFAULT : Math.max(0, Number(v) || 0); }
-// A session whose latest model call already carried more context than the threshold is not resumed. The turn starts a new
-// session of the same model inside the same conversation, seeded with a compact pack (recent turns, the table of contents,
-// notes on the files involved, decisions so far); the model opens anything else with the turn_context tool.
-function maybeStartFresh(job) {
-  if (!turnCtx || !job.resumeId || job.studio || job.debateId || job.fork || job.forkFrom) return;
-  const limit = contextResetLimit(); if (!limit) return;
-  const last = turnCtx.lastCtxTokens(job.agent, job.resumeId); if (!last || last < limit) return;
-  const root = job.root || rootOf(job.resumeId);
-  let pack;
-  try { pack = turnCtx.pack({ conv: root, cwd: job.cwd, project: job.project || null, request: job.text || '', mentions: require('../studio/ops/studio-context-index').extractFileMentions(job.text || '') }); } catch (e) { return; }
-  if (!pack || !pack.text) return;
-  job.freshFrom = job.resumeId; job.root = root;
-  if (!job.members) { const m = membersOf(root); const conv = findConversation(root); if (conv) for (const x of conv.members) m.add(x); job.members = m; }
-  job.resumeId = null; job.fork = false; job.interim = null; job.crossFrom = null; job.contextPack = pack.text;
-  preStartNote(job, T`이어가던 세션의 컨텍스트가 약 ${Math.round(last / 1000)}K 토큰이라(기준 ${Math.round(limit / 1000)}K) 새 세션으로 이어갑니다 · 맞춤 묶음 약 ${(pack.tokens / 1000).toFixed(1)}K 토큰`);
-}
+const { tcToolOn, contextResetLimit, maybeStartFresh, prepareCross, turnQuery } =
+  require('./context-continuation').createContextContinuation({
+    turnCtx, sessions, rootOf, membersOf, findConversation, preStartNote, T, transcriptOf, cache, byLang, NAME,
+    hasAgentChatMcp: () => fs.existsSync(AGENTCHAT_MCP),
+  });
 // A note about a turn still being set up waits for job.start: a page that meets a job first through a note draws its request card
 // without the model or the request ("사용자 → undefined" with an empty body, seen 2026-12-08).
 function preStartNote(job, note) { if (job.startSent) broadcast('job.note', { jobId: job.id, note }); else (job.preNotes || (job.preNotes = [])).push(note); }
 function flushPreNotes(job) { job.startSent = true; const q = job.preNotes; job.preNotes = null; if (q) for (const note of q) broadcast('job.note', { jobId: job.id, note }); }
-// A model joining a conversation it has not spoken in gets the conversation so far (composeBody). When that is longer than the
-// budget, the older part used to be dropped with only "앞부분 N턴 생략"; now it comes as a table of contents (one line per record,
-// with the time read_conversation's `before` takes), plus the version record's table of contents, files and decisions, and the
-// tools to open any of it. A conversation that fits the budget is handed over in full, as before.
-const CROSS_INDEX_MAX = 60;
-function prepareCross(job) {
-  if (!job.crossFrom || !job.members || job.contextPack || job.debateId || job.studio || job.forkFrom) return;
-  const tr = transcriptOf(job.members, null, null); if (!tr.dropped) return;
-  const older = cache.entries.filter(e => job.members.has(e.session_id)).slice(0, tr.dropped);
-  const shown = older.slice(-CROSS_INDEX_MAX);
-  const who = e => e.role === 'user' ? `${byLang('사용자', 'User')} → ${NAME[e.agent] || e.agent}` : e.role === 'note' ? byLang('알림', 'Note') : (NAME[e.agent] || e.agent);
-  const gone = older.length - shown.length;
-  const parts = [byLang(`[앞부분 목차 · ${older.length}개${gone > 0 ? `, 가장 오래된 ${gone}개는 목차에서도 생략` : ''}]`, `[Table of contents of the earlier part · ${older.length}${gone > 0 ? `, the oldest ${gone} left out of it too` : ''}]`) + '\n' + shown.map(e => `${String(e.ts).slice(0, 16)} ${who(e)}: ${String(e.summary || '').replace(/\s+/g, ' ').trim().slice(0, 90)}`).join('\n')];
-  if (turnCtx && fs.existsSync(AGENTCHAT_MCP)) { // job.agentTools is set later, by buildCommand
-    try {
-      const root = job.crossFrom;
-      if (turnCtx.toc({ conv: root, scope: 'conversation', limit: 1 }).lines.length) {
-        const p = turnCtx.pack({ conv: root, cwd: job.cwd, project: job.project || null, request: job.text || '', mentions: require('../studio/ops/studio-context-index').extractFileMentions(job.text || ''), budget: 2500, intro: false, withRecent: false });
-        if (p && p.text) { parts.push(p.text); job.crossTc = true; }
-      }
-    } catch (e) { /* the table of contents alone still goes */ }
-  }
-  job.crossIndex = parts.join('\n\n');
-}
-function turnQuery(p, ctx) {
-  if (!turnCtx) throw Error(T('턴 기록 저장소를 쓸 수 없습니다'));
-  const op = String(p.op || 'toc');
-  const scope = ['conversation', 'project', 'folder', 'all'].includes(p.scope) ? p.scope : undefined;
-  const base = { conv: ctx.conv || '', cwd: ctx.cwd || '', project: ctx.project }; // project undefined: turn-context takes the one the conversation's latest turn ran with
-  if (op === 'toc') return turnCtx.toc({ ...base, scope: scope || 'conversation', limit: p.limit, before: p.before || null });
-  if (op === 'version') return turnCtx.version(String(p.ref || ''));
-  if (op === 'file') return turnCtx.file({ ...base, file: p.file, symbol: p.symbol || '', scope: scope || 'all', limit: p.limit });
-  if (op === 'search') return turnCtx.search({ ...base, query: p.query, scope: scope || 'conversation', kind: p.kind || '', limit: p.limit });
-  if (op === 'open') return turnCtx.open({ ref: p.ref, part: p.part || '', lines: p.lines || '', grep: p.grep || '', context: p.context, head: p.head, tail: p.tail, max_tokens: p.max_tokens });
-  if (op === 'pack') return turnCtx.pack({ ...base, request: String(p.request || ''), mentions: require('../studio/ops/studio-context-index').extractFileMentions(String(p.request || '')) });
-  if (op === 'refs') return turnCtx.refs({ ref: String(p.ref || ''), limit: p.limit });
-  if (op === 'stats') return turnCtx.stats();
-  if (op === 'steps') return turnCtx.jobSteps({ job: p.job, seq: p.seq, clip: p.clip }); // the page's step list (작업 기록), not offered to the models
-  throw Error(T('지원하지 않는 op: {0} (toc, version, file, search, open, pack, refs)', op));
-}
 // The model that spoke last in a conversation (used when a relay or team step does not name one).
 function lastAgentOf(root, conv) {
   const m = membersOf(root); if (conv) for (const x of conv.members) m.add(x);
@@ -2955,7 +2898,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

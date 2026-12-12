@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.14 — 2026-12-12
+
+### Changed
+
+- Moved the decision to continue in a fresh session, the index of older turns handed to another model and `turn_context` query dispatch into `src/server/context-continuation.js`.
+- Added the module to the restart syntax check and language check. Regression tests cover the new-session threshold, cross-model handover and turn-record queries.
+
 ## 1.6.13 — 2026-12-12
 
 ### Changed

@@ -67,6 +67,7 @@ flowchart LR
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
 - **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. 사용량 기록 저장, 모델 조회, 구독 한도 갱신은 `live-view.js`에 남고, 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다. Git 스냅샷 기록 저장·생성·복원·오래된 참조 정리는 `src/server/snapshots.js`가 맡으며, 서버 콜백으로 진행 중인 작업을 확인하고 복원 중 재시작을 막습니다. 스냅샷 설정, HTTP 라우트, 정리 타이머는 서버에 남고, 서버는 모듈을 통해 최신 스냅샷 목록을 읽습니다.
 - `src/server/conversation-batches.js`는 어떤 요청을 함께 보냈는지 추적합니다. 예전에 따로 저장된 대화에서는 같은 폴더에서 2분 이내에 서로 다른 모델이 같은 첫 요청을 받은 경우를 찾습니다. `live-view.js`는 HTTP 요청을 처리하고 실행 중인 작업의 세션을 대화에 연결합니다.
+- `src/server/context-continuation.js`는 마지막 모델 호출의 컨텍스트 크기를 설정값과 비교해 새 세션에 넘길 맥락 묶음을 준비합니다. 다른 모델이 긴 대화에 합류하면 앞부분을 목차로 정리합니다. `live-view.js`가 턴을 시작하고 알림을 보냅니다.
 - `src/server/conversation-helpers.js`는 첫 요청과 답변으로 제목 없는 대화의 제목을 짓거나, 요약 요청을 받으면 대화 기록을 Claude Haiku로 요약합니다. `live-view.js`가 턴이 끝난 뒤 제목 생성을 요청하고 `/api/summarize` 경로를 처리합니다. `schedules.js`의 일일 다이제스트도 같은 Haiku 호출을 사용하며, 이 호출은 사용량을 기록하고 한도 갱신을 처리합니다.
 - `src/server/turn-files.js`는 도구가 보고한 경로를 모으고, 도구 호출 ID로 수정 요청과 실행 결과를 짝짓습니다. 확인된 수정은 작업 기록에 전달하고, 턴에서 다룬 파일 목록에는 경로마다 한 항목만 넣습니다. 턴이 끝날 때 기록할 파일이 있으면 `turn-files.jsonl`에 목록을 추가합니다. 서버가 기록 파일 경로, 제외할 경로, 작업 기록과 파일 저널 연결을 제공합니다.
 - **공유 대화 기록**은 `src/server/shared-log.js`가 읽습니다. 마지막으로 읽은 위치부터 완성된 줄을 모으고, 새로 발견한 보관 파일의 기록과 합쳐 시각순으로 정렬합니다. 세션에 삭제 시각이 있으면 그 시각까지의 기록을 제외합니다. `live-view.js`가 파일 분할 검사를 예약하고 대화 삭제 시 기록 파일을 정리합니다.
@@ -302,7 +303,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 **앱에서 열려 있을 수 있는 Claude 세션.** 창이 만들지 않은 Claude 세션(데스크톱 앱이나 터미널에서 시작한 세션)을 이어 갈 때는 항상 `--fork-session`을 붙여 새 세션으로 갈라서 이어받습니다. 원래 세션 파일에 두 프로그램이 동시에 쓰지 않게 하려는 것입니다. 갈라진 새 세션은 창이 만든 세션으로 기록되므로 그다음 턴부터는 그대로 이어 갑니다. Codex와 Antigravity 세션에는 이 처리가 없습니다.
 
-**긴 세션을 새 세션으로 바꾸는 기준.** 이어 가려는 세션의 마지막 모델 호출이 실은 컨텍스트가 기준(기본 200,000토큰, 설정 `contextResetTokens`, 0이면 끔)을 넘었으면 그 세션을 이어 가지 않습니다(`maybeStartFresh`). 같은 대화 안에서 같은 모델의 새 세션을 만들고, `[이어받은 맥락 묶음]`을 맨 앞에 넣습니다. 묶음에는 최근 턴, 목차, 관련 파일 메모, 지금까지의 결정이 들어 있고, 그 밖의 것은 모델이 `turn_context` 도구로 엽니다. 화면에는 `이어가던 세션의 컨텍스트가 약 …K 토큰이라 … 새 세션으로 이어갑니다` 알림이 뜹니다. 포크·토론·분기 턴에는 적용하지 않습니다. 묶음을 만드는 방식은 [design/context-versions.md](design/context-versions.md)에 있습니다.
+**긴 세션을 새 세션으로 바꾸는 기준.** 이어 가려는 세션의 마지막 모델 호출이 실은 컨텍스트가 기준(기본 200,000토큰, 설정 `contextResetTokens`, 0이면 끔)에 도달했거나 이를 넘었으면 그 세션을 이어 가지 않습니다(`maybeStartFresh`). 같은 대화 안에서 같은 모델의 새 세션을 만들고, `[이어받은 맥락 묶음]`을 맨 앞에 넣습니다. 묶음에는 최근 턴, 목차, 관련 파일 메모, 지금까지의 결정이 들어 있고, 그 밖의 것은 모델이 `turn_context` 도구로 엽니다. 화면에는 `이어가던 세션의 컨텍스트가 약 …K 토큰이라 … 새 세션으로 이어갑니다` 알림이 뜹니다. 포크·토론·분기 턴에는 적용하지 않습니다. 묶음을 만드는 방식은 [design/context-versions.md](design/context-versions.md)에 있습니다.
 
 **대화를 지울 때.** 화면의 「대화 삭제」는 `POST /api/delete`(본문 `{root}`)를 부릅니다. 서버는 먼저 그 대화가 바쁜지(실행·대기 중인 턴, 답을 기다리는 승인 카드, 토론, 팀 실행, 곧 시작할 자동 검토, 되돌리기·요약)와 예약·팀이 그 대화를 쓰는지 보고, 하나라도 걸리면 409로 거절합니다. 통과하면 다음 순서로 지웁니다.
 
@@ -533,10 +534,11 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
 - `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/context-continuation.js` — `tcToolOn`, `contextResetLimit`, `maybeStartFresh`, `prepareCross`, `turnQuery`
 - `src/server/conversation-helpers.js` — `createConversationHelpers`, `askHaiku`, `maybeAutoName`, `summarize`
 - `src/server/turn-files.js` — `createTurnFiles`, `captureTouchedBefore`, `rememberToolFile`, `finishToolFile`, `addFile`, `recordTurnFiles`, `turnFilesFor`
 - `src/server/shared-log.js` — `createSharedLog`, `refresh`, `rebuild`, `isDeleted`, `rotateIfNeeded`
