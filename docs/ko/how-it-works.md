@@ -276,7 +276,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 6. 턴 컨텍스트 기록(`turn-context`)을 닫습니다. 다음 턴의 「이어받은 맥락 묶음」과 `turn_context` 도구가 이 기록을 씁니다.
 7. `job.done`을 보냅니다.
 8. 실행 목록에서 빼고, 이 턴에 오가던 모델 간 메시지를 정리한 뒤(`messenger.jobEnded`), 대기열을 다시 훑습니다.
-9. 대화에 자동 검토가 켜져 있으면 5초 뒤 검토 턴을 대기열에 넣습니다(`maybeAutoReview`).
+9. 대화에 자동 검토가 켜져 있으면 5초 뒤 검토 턴을 대기열에 넣습니다(`src/server/auto-review.js` · `maybeAutoReview`).
 10. 4초 뒤 공유 기록을 다시 읽고(훅이 답을 쓸 시간을 둡니다) 대화 이름 자동 짓기를 시도합니다.
 
 자동 백업은 이 순서 밖에서 돕니다. 작업 기록 DB의 `runs` 표에 성공한 턴의 결과가 적히는 순간 SQLite 트리거가 백업 대기열에 한 줄을 넣고, 백업 모듈이 5초마다 대기열을 보고 별도 프로세스로 백업 지점을 만듭니다. 자세한 내용은 [backup.md](backup.md)에 있습니다.
@@ -538,6 +538,7 @@ flowchart TB
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
 - `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/auto-review.js` — `reviewDefault`, `maybeAutoReview`
 - `src/server/context-continuation.js` — `tcToolOn`, `contextResetLimit`, `maybeStartFresh`, `prepareCross`, `turnQuery`
 - `src/server/conversation-helpers.js` — `createConversationHelpers`, `askHaiku`, `maybeAutoName`, `summarize`
 - `src/server/turn-files.js` — `createTurnFiles`, `captureTouchedBefore`, `rememberToolFile`, `finishToolFile`, `addFile`, `recordTurnFiles`, `turnFilesFor`

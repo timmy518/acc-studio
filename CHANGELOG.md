@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.15 — 2026-12-12
+
+### Changed
+
+- Moved reviewer selection, review prompt assembly and scheduling of the review turn into `src/server/auto-review.js`.
+- Added the module to the restart syntax check and language check. Regression tests cover review eligibility, permissions, Korean and English prompts, and scheduling.
+
 ## 1.6.14 — 2026-12-12
 
 ### Changed

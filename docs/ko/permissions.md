@@ -311,7 +311,8 @@ Codex가 물어 오는 요청과 처리:
 
 ## 근거 코드
 
-- `src/server/live-view.js`: `MODES`·`asMode`, `buildCommand`(Claude·Codex exec·Antigravity 인쇄 모드 인수), `codexToolArgs`, `jobKey`·`keyOk`(턴의 열쇠), `/api/approval/ask`·`/api/approval/decide`·`/api/approval/list`, `approvalAsk`, `approvalDecide`, `approvalSummary`, `approvalView`, `codexAllowed`·`codexAllow`, `APPROVAL_TIMEOUT_MS`, `AGY_ACP_MODE`, `agyPermission`, `agyAsk`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`, `/api/agent/*`의 `settings`·`send`·`delegate`·`stop`·`job`·`context`, `resolveConversation`, `ownJob`, `relayTurn`, `maybeAutoReview`, `nextDebateTurn`, `runSchedule`, `teamMemberJob`, `branchMerge`, `workBranch`, `settingsToolOn`, `applySetting`, `authed`·`isLoopback`, `/api/token/rotate`, `/api/restart`, 클러스터 `op === 'approval'`
+- `src/server/auto-review.js` — `maybeAutoReview`가 대화의 검토 설정에 따라 검토 턴을 읽기 전용 또는 안전 모드로 만듭니다.
+- `src/server/live-view.js`: `MODES`·`asMode`, `buildCommand`(Claude·Codex exec·Antigravity 인쇄 모드 인수), `codexToolArgs`, `jobKey`·`keyOk`(턴의 열쇠), `/api/approval/ask`·`/api/approval/decide`·`/api/approval/list`, `approvalAsk`, `approvalDecide`, `approvalSummary`, `approvalView`, `codexAllowed`·`codexAllow`, `APPROVAL_TIMEOUT_MS`, `AGY_ACP_MODE`, `agyPermission`, `agyAsk`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`, `/api/agent/*`의 `settings`·`send`·`delegate`·`stop`·`job`·`context`, `resolveConversation`, `ownJob`, `relayTurn`, `nextDebateTurn`, `runSchedule`, `teamMemberJob`, `branchMerge`, `workBranch`, `settingsToolOn`, `applySetting`, `authed`·`isLoopback`, `/api/token/rotate`, `/api/restart`, 클러스터 `op === 'approval'`
 - `src/server/prompts.js`: `composePrompt`(읽기만·계획만 안내)
 - `src/server/codex-appserver.js`: `policyFor`, `onServerRequest`(요청 종류별 카드와 권한 무시의 허용), `item/autoApprovalReview/completed` 알림, 샌드박스 확인
 - `hooks/approval-mcp.js`·`hooks/agentchat-mcp.js`: 턴의 열쇠를 붙인 승인·창 도구 호출

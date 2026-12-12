@@ -276,7 +276,7 @@ Then it works in the order below.
 6. Closes the turn context record (`turn-context`). The next turn's carried-over context pack and the `turn_context` tool use this record.
 7. Sends `job.done`.
 8. Removes the turn from the running list, cleans up the messages between models that were in flight in this turn (`messenger.jobEnded`) and scans the queue again.
-9. If auto review is on for the conversation, it queues a review turn 5 seconds later (`maybeAutoReview`).
+9. If auto review is on for the conversation, it queues a review turn 5 seconds later (`src/server/auto-review.js` · `maybeAutoReview`).
 10. 4 seconds later it re-reads the shared record (giving the hook time to write the answer) and tries to name the conversation automatically.
 
 Automatic backup runs outside this sequence. The moment a successful turn's result is written to the `runs` table of the work record DB, an SQLite trigger adds a line to the backup queue; the backup module looks at the queue every 5 seconds and makes a backup point in a separate process. The details are in [backup.md](backup.md).
@@ -538,6 +538,7 @@ flowchart TB
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
 - `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/auto-review.js` — `reviewDefault`, `maybeAutoReview`
 - `src/server/context-continuation.js` — `tcToolOn`, `contextResetLimit`, `maybeStartFresh`, `prepareCross`, `turnQuery`
 - `src/server/conversation-helpers.js` — `createConversationHelpers`, `askHaiku`, `maybeAutoName`, `summarize`
 - `src/server/turn-files.js` — `createTurnFiles`, `captureTouchedBefore`, `rememberToolFile`, `finishToolFile`, `addFile`, `recordTurnFiles`, `turnFilesFor`
