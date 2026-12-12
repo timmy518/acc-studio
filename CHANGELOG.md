@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.26 — 2026-12-13
+
+### Changed
+
+- Moved approval cards, responses and saved Codex permissions into `src/server/approvals.js`. The rules for when to ask and how long permissions last stay the same.
+- Added the module to the syntax checks before restart. Regression tests cover timeouts and the scope of permissions for each conversation and PC.
+
 ## 1.6.25 — 2026-12-13
 
 ### Changed

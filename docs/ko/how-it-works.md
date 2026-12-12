@@ -357,7 +357,9 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
   - Claude: CLI가 권한이 필요한 도구를 만나면 `mcp__approvals__ask`를 부르고, 승인 다리가 `/api/approval/ask`로 넘깁니다. 안전 모드의 파일 편집처럼 서버가 정책으로 바로 허용하는 것은 카드 없이 돌아갑니다.
   - Codex app-server: Codex가 JSON-RPC로 승인을 요청하면 `codex-appserver.js`가 카드로 바꿉니다.
   - Antigravity ACP: `session/request_permission`을 카드로 바꿉니다.
-- 카드는 SSE `approval.ask`로 모든 열린 화면에 뜹니다. 누군가 누르면 화면이 `/api/approval/decide`를 부르고, 서버가 기다리던 쪽에 답을 돌려준 뒤 `approval.done`으로 카드를 닫습니다. 10분 안에 답이 없으면 거부로 끝납니다.
+- `src/server/approvals.js`는 답을 기다리는 카드를 관리합니다. Claude와 Antigravity의 도구 승인 요청은 작업자에서 온 요청까지 `askTool`로 처리합니다. Codex처럼 요청에 선택지가 있으면 `approvalAsk`가 사용자가 고른 답의 키를 돌려줍니다.
+- 카드는 SSE `approval.ask`로 열린 화면마다 뜹니다. 화면이 `/api/approval/decide`로 답을 보내면 서버가 `approval.done`으로 카드를 닫고 요청한 쪽에 답을 돌려줍니다. 대기 시간은 최대 10분이며 그 안에 답이 없으면 거부합니다.
+- Codex의 「이 대화 동안 허용」은 서버 메모리에만 남아 재시작하면 사라집니다. 「항상 허용」은 PC별로 설정에 저장합니다. `live-view.js`가 이 요청이 서버를 실행하는 PC에서 왔는지 확인합니다.
 
 ## 모델끼리 메시지가 오가는 길
 
@@ -547,6 +549,7 @@ flowchart TB
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
 - `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/approvals.js` — `createApprovals`, `askTool`, `approvalAsk`, `approvalSummary`, `approvalDecide`, `pendingApprovals`, `approvalsOf`, `codexAllowed`, `codexAllow`, `revokeCodex`, `forgetCodexSessions`
 - `src/server/auto-review.js` — `reviewDefault`, `maybeAutoReview`
 - `src/server/context-monitor.js` — `createContextMonitor`, `ctxLive`, `ctxCodex`, `ctxFinish`, `claudeCtxProbe`, `ctxView`
 - `src/server/context-continuation.js` — `tcToolOn`, `contextResetLimit`, `maybeStartFresh`, `prepareCross`, `turnQuery`

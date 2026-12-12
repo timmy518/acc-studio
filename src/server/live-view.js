@@ -166,7 +166,6 @@ const asAgent = (v, d) => (AGENTS.includes(v) ? v : (d || 'claude'));
 const other = a => (a === 'claude' ? 'codex' : 'claude'); // the Claude↔Codex counterpart (debate default, "상대" review)
 const othersOf = a => AGENTS.filter(x => x !== a).map(x => NAME[x]).join('·');
 const APPROVAL_MCP = path.join(APP_ROOT, 'hooks', 'approval-mcp.js'); // routes Claude's permission prompts to the page
-const APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 
 // ---------- access from other devices: loopback needs nothing; anything else needs the shared password cookie ----------
 const crypto = require('crypto');
@@ -737,7 +736,7 @@ function applySetting(b) {
     put('depth', 20); put('perTurn', 100); put('reserve5h', 100); put('reserveWeek', 100);
     if (Object.keys(cur).length) sessions.settings.agentLimits = cur; else delete sessions.settings.agentLimits;
   }
-  if (typeof b.codexAllowRemove === 'string') delete codexAllowHere()[b.codexAllowRemove]; // withdraw one of this PC's "always allow" entries
+  if (typeof b.codexAllowRemove === 'string') revokeCodex(b.codexAllowRemove); // withdraw one of this PC's "always allow" entries
   if (b.defaults && typeof b.defaults === 'object') { // the window's defaults: a model and effort per tool, the composer's starting agent and permission, the default folder
     const cur = { ...defaultsOf() }, x = b.defaults;
     for (const a of AGENTS) if (x[a] && typeof x[a] === 'object') {
@@ -833,7 +832,7 @@ const convDelete = require('./conversation-delete');
 function convBusyReason(root, members) {
   const mine = id => !!id && (members.has(id) || rootOf(id) === root);
   for (const j of jobs.values()) if ((j.status === 'running' || j.status === 'queued') && [jobRoot(j), j.root, j.sessionId, j.kind === 'fork' ? '' : j.resumeId, j.teamMember].some(mine)) return T('이 대화에서 진행 중이거나 기다리는 턴이 있습니다. 끝나거나 멈춘 뒤 삭제하세요');
-  for (const a of approvals.values()) { const j = jobs.get(a.jobId); if (j && [jobRoot(j), j.sessionId].some(mine)) return T('이 대화에 답을 기다리는 승인 카드가 있습니다. 답한 뒤 삭제하세요'); }
+  for (const a of pendingApprovals()) { const j = jobs.get(a.jobId); if (j && [jobRoot(j), j.sessionId].some(mine)) return T('이 대화에 답을 기다리는 승인 카드가 있습니다. 답한 뒤 삭제하세요'); }
   for (const d of debates.values()) if (d.status !== 'done' && mine(d.root)) return T('이 대화에서 토론이 진행 중입니다. 끝나거나 중단한 뒤 삭제하세요');
   for (const r of teamRuns.values()) if (r.status !== 'done' && ((r.members || []).some(m => mine(m.root)) || mine(r.mergeRoot))) return T('이 대화가 맡은 팀 작업이 진행 중입니다. 끝나거나 중단한 뒤 삭제하세요');
   for (const r of underWayRoot.values()) if (mine(r)) return T('이 대화에서 진행 중인 작업(자동 검토 대기, 되돌리기, 요약 등)이 있습니다. 끝난 뒤 삭제하세요');
@@ -868,7 +867,7 @@ async function deleteConversation(root) {
   }
   for (const [k, v] of Object.entries(sessions.links)) if (members.has(v)) delete sessions.links[k];
   for (const [k, v] of Object.entries(sessions.byFolder)) if (v && members.has(v.session_id)) delete sessions.byFolder[k]; // a new message in that folder must not resume a deleted session
-  for (const k of [...codexAllowSession.keys()]) if (members.has(k.slice(0, k.indexOf('|')))) codexAllowSession.delete(k);
+  forgetCodexSessions(members);
   for (const [k, j] of jobs) if (j.status === 'done' && [jobRoot(j), j.root, j.sessionId].some(id => id && members.has(id))) jobs.delete(k);
   forgetBatches(members);
   convNameCache.delete(root);
@@ -1755,22 +1754,11 @@ async function agyPermission(job, p) {
   if (job.debateTools === 'read' && /^(read|search|fetch)$/.test(kind)) { broadcast('job.tool', { jobId: job.id, name, detail: T`${target.slice(0, 180)} (토론: 조회 자동 허용)` }); return yes(); } /* a read-level debate turn: looking things up needs no question, as for Claude */
   const input = { ...args }; if (!AGENTCHAT_TOOL.test(name)) input.description = tc.title || ''; // the conversation tools are summarised from their own arguments
   if (args.CommandLine) input.command = args.CommandLine; if (file) input.file_path = file; if (args.Url) input.url = args.Url;
-  const r = await agyAsk(job, name, input);
+  const r = await askTool(job, name, input);
   if (over()) return null; // the card was withdrawn (stop, time limit, turn over), not refused by the user
   if (r && r.behavior === 'allow') return yes();
   const late = /대기 시간/.test(String(r && r.message));
   return refuse(late ? byLang('승인 대기 시간이 지나 방금 요청은 거부되었다', 'the wait for approval ran out, so the request just made was refused') : byLang('사용자가 방금 요청을 거부했다', 'the user refused the request just made'), late ? T('대기 시간이 지나 거부') : T('사용자가 거부'));
-}
-// One approval card for an Antigravity permission request, in the shape the page and approvalDecide already use for Claude's:
-// resolves to { behavior: 'allow' | 'deny', … } when the user answers, the job ends, or ten minutes pass.
-function agyAsk(job, tool, input) {
-  const id = `a${++approvalSeq}-${Date.now().toString(36)}`;
-  return new Promise(resolve => {
-    const a = { id, jobId: job.id, agent: job.agent, tool, input: input || {}, summary: approvalSummary(tool, input), created: new Date().toISOString(), resolve };
-    a.timer = setTimeout(() => approvalDecide(id, false, false, '대기 시간(10분)이 지나 거부되었습니다'), APPROVAL_TIMEOUT_MS);
-    approvals.set(id, a);
-    broadcast('approval.ask', { id, jobId: a.jobId, agent: a.agent, tool, summary: a.summary, input: a.input, created: a.created });
-  });
 }
 // session/update notifications of the running turn: answer text and tool calls.
 function agyUpdate(job, u) {
@@ -1869,66 +1857,13 @@ const { debates, startDebate, stopDebate } = require('./debates').createDebates(
   saveSessions, broadcast, enqueue, later, finishJob,
 });
 let debateSeq = 0;
-// ---------- permission approvals (Claude asks through approval-mcp.js, Codex through app-server; the page answers) ----------
-const approvals = new Map();
-let approvalSeq = 0;
-const approvalView = a => ({ id: a.id, jobId: a.jobId, agent: a.agent, tool: a.tool, summary: a.summary, input: a.input, created: a.created, kind: a.kind || null, choices: a.choices || null });
-// A question that comes with its own answers (Codex through app-server). Resolves with the key of the button the user pressed;
-// 'decline' when refused, not answered in time, withdrawn by Codex, or the job ended.
-function approvalAsk(job, card) {
-  const id = `a${++approvalSeq}-${Date.now().toString(36)}`;
-  return new Promise(resolve => {
-    const a = { id, jobId: job.id, agent: job.agent, tool: String(card.tool || '승인'), input: card.input || {}, summary: String(card.summary || ''), created: new Date().toISOString(), kind: card.kind || 'choice', choices: card.choices, requestId: card.requestId, resolve }; // the asker sizes the summary (head and tail kept, omission stated); cutting it here could hide the end of a command
-    const wait = Math.min(Number(card.timeoutMs) || APPROVAL_TIMEOUT_MS, APPROVAL_TIMEOUT_MS); // some askers give up sooner than the page's ten minutes
-    a.timer = setTimeout(() => approvalDecide(id, false, false, T`대기 시간(${Math.round(wait / 6000) / 10}분)이 지나 거부되었습니다`), wait);
-    approvals.set(id, a);
-    broadcast('approval.ask', approvalView(a));
-  });
-}
-// App / tool approvals the user chose to keep (codex-appserver.js asks through recall / remember). 'session' lives in this
-// server's memory for one conversation. 'always' is saved in the settings under this PC's name — the settings file sits on the
-// NAS and another PC running this server must not inherit a grant nobody pressed there — and is listed in the page's Codex
-// panel, where it can be withdrawn. Codex itself is never told "always".
-const codexAllowSession = new Map(); // `${conversation}|${key}` -> label
-const codexConvOf = job => job.root || (job.sessionId ? rootOf(job.sessionId) : job.id);
-const codexAllowHere = () => (sessions.settings.codexAllow || {})[os.hostname()] || {};
-function codexAllowed(job, key) {
-  if (codexAllowHere()[key]) return 'always';
-  return codexAllowSession.has(`${codexConvOf(job)}|${key}`) ? 'session' : null;
-}
-function codexAllow(job, key, scope, label) {
-  const text = String(label || key).slice(0, 400);
-  if (scope === 'always') { const all = sessions.settings.codexAllow = sessions.settings.codexAllow || {}; (all[os.hostname()] = all[os.hostname()] || {})[key] = { label: text, at: new Date().toISOString() }; saveSessions(); }
-  else codexAllowSession.set(`${codexConvOf(job)}|${key}`, text);
-}
-// What a card asks about, in full up to `max` characters; longer, the head and the tail with the middle left out, because the end of a
-// command line is where an `&& rm -rf …` would sit (as Codex's cards already do).
-function approvalSummary(tool, input, max = 1600) {
-  const i = input || {};
-  const d = String(i.command || i.file_path || i.url || i.pattern || i.query || i.description || i.path || (i.agent && i.instruction ? T`${i.agent}에게 위임: ${i.instruction}` : '') || i.instruction || i.message || '');
-  if (d.length <= max) return d;
-  const head = Math.floor(max * 0.7);
-  return `${d.slice(0, head)}\n… ${T`(가운데 ${d.length - max}자 생략)`} …\n${d.slice(-(max - head))}`;
-}
-function approvalDecide(id, allow, remember, message, choice) {
-  const a = approvals.get(id); if (!a) return false;
-  if (a.choices) { // asked with its own answers (approvalAsk): `choice` is the pressed key; without one, allow = the first answer, otherwise decline
-    // A page loaded before this change still posts a bare allow: that means the least lasting "yes" (the first answer), except on
-    // a question card, where the first answer is just one of the options and nobody chose it.
-    const c = choice != null ? a.choices.find(x => x.key === choice) : (allow ? (a.kind === 'question' ? null : a.choices[0]) : (a.choices.find(x => x.key === 'decline') || { key: 'decline', label: T('거부') }));
-    if (!c) return false;
-    approvals.delete(id); clearTimeout(a.timer);
-    broadcast('approval.done', { id, allow: c.key !== 'decline', jobId: a.jobId, label: (choice == null && message) || c.label });
-    a.resolve(c.key);
-    return true;
-  }
-  approvals.delete(id); clearTimeout(a.timer);
-  if (allow && remember) { const j = jobs.get(a.jobId); if (j) (j.allowTools = j.allowTools || new Set()).add(a.tool); }
-  broadcast('approval.done', { id, allow, jobId: a.jobId });
-  a.resolve(allow ? { behavior: 'allow', updatedInput: a.input } : { behavior: 'deny', message: message || '사용자가 거부했습니다' });
-  return true;
-}
-function approvalsOf(jobId) { return [...approvals.values()].filter(a => a.jobId === jobId); }
+// Tool policy and request validation stay with the callers.
+const {
+  askTool, approvalAsk, approvalSummary, approvalDecide, pendingApprovals, approvalsOf,
+  codexAllowed, codexAllow, revokeCodex, forgetCodexSessions,
+} = require('./approvals').createApprovals({
+  jobs, getSettings: () => sessions.settings, rootOf, saveSessions, broadcast, T,
+});
 // Keep branch jobs on the same ID sequence and queue as other turns.
 const { workBranch } = require('./work-branch').createWorkBranch({
   versions, T, NAME, broadcast, hasAgentAvailable, agentLimitsOf, jobRoot, lastChoiceFor,
@@ -2240,7 +2175,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -2308,10 +2243,10 @@ const server = http.createServer(async (req, res) => {
             broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (자동 허용)', approvalSummary(tool, inp, 300)) });
             return json(res, 200, { behavior: 'allow', updatedInput: inp });
           }
-          const ans = await agyAsk(job, tool, inp);
+          const ans = await askTool(job, tool, inp);
           return json(res, 200, ans || { behavior: 'deny' });
         }
-        const ans = await agyAsk(job, String(b.tool || 'tool'), b.input && typeof b.input === 'object' ? b.input : {});
+        const ans = await askTool(job, String(b.tool || 'tool'), b.input && typeof b.input === 'object' ? b.input : {});
         return json(res, 200, ans || { behavior: 'deny' });
       }
       if (op === 'complete') {
@@ -2843,11 +2778,11 @@ const server = http.createServer(async (req, res) => {
     }
     const active = AGENTS.flatMap(agent => [...running[agent], ...queues[agent]].map(job => job.id));
     res.write('event: jobs.snapshot\ndata: ' + JSON.stringify({active}) + '\n\n');
-    for (const a of approvals.values()) res.write(`event: approval.ask\ndata: ${JSON.stringify(approvalView(a))}\n\n`);
+    for (const a of pendingApprovals()) res.write(`event: approval.ask\ndata: ${JSON.stringify(a)}\n\n`);
     req.on('close', () => clients.delete(res));
     return;
   }
-  if (url.pathname === '/api/approval/list') return json(res, 200, { pending: [...approvals.values()].map(approvalView) });
+  if (url.pathname === '/api/approval/list') return json(res, 200, { pending: pendingApprovals() });
   if (fileView.handle(req, res, url)) return; // GET /api/file, /api/file/raw: one file for the side pane, never a folder listing
   if (await terminals.handle(req, res, url)) return; // /api/terms, /api/term[/…]: the side pane's terminals; typing only from this PC unless ⚙ allows it
   if (await browserPane.handle(req, res, url)) return; // /api/browser/*: the side pane's browser tabs (picture, input, addresses)
@@ -3042,14 +2977,7 @@ const server = http.createServer(async (req, res) => {
     if (job.mode === 'bypass') { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (자동 허용)', approvalSummary(tool, b.input, 300)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
     /* a "read" debate runs unattended between turns and can change nothing here: looking things up on the web needs no question */
     if (job.debateTools === 'read' && (tool === 'WebSearch' || tool === 'WebFetch')) { broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (토론: 조회 자동 허용)', approvalSummary(tool, b.input, 300)) }); return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} }); }
-    const id = `a${++approvalSeq}-${Date.now().toString(36)}`;
-    const result = await new Promise(resolve => {
-      const a = { id, jobId: job.id, agent: job.agent, tool, input: b.input || {}, summary: approvalSummary(tool, b.input), created: new Date().toISOString(), resolve };
-      a.timer = setTimeout(() => approvalDecide(id, false, false, '대기 시간(10분)이 지나 거부되었습니다'), APPROVAL_TIMEOUT_MS);
-      approvals.set(id, a);
-      broadcast('approval.ask', { id, jobId: a.jobId, agent: a.agent, tool, summary: a.summary, input: a.input, created: a.created });
-    });
-    return json(res, 200, result);
+    return json(res, 200, await askTool(job, tool, b.input));
   }
   if (req.method === 'POST' && url.pathname === '/api/approval/decide') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }

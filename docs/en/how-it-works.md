@@ -357,7 +357,9 @@ The details are in [mcp.md](mcp.md), [agent-tools.md](agent-tools.md) and [permi
   - Claude: when the CLI meets a tool that needs permission, it calls `mcp__approvals__ask`, and the approval bridge passes it on to `/api/approval/ask`. Things the server allows right away by policy, such as file edits in Safe mode, go through without a card.
   - Codex app-server: when Codex requests approval over JSON-RPC, `codex-appserver.js` turns it into a card.
   - Antigravity ACP: `session/request_permission` is turned into a card.
-- The card appears on every open screen through SSE `approval.ask`. When someone presses a button, the page calls `/api/approval/decide`; the server returns the answer to whoever was waiting and closes the card with `approval.done`. Without an answer within 10 minutes, it ends as a denial.
+- `src/server/approvals.js` keeps track of cards awaiting a reply. Claude and Antigravity use `askTool` for tool approvals, including requests from workers. For cards with options, such as those from Codex, `approvalAsk` returns the key of the selected answer.
+- SSE `approval.ask` shows the card on every open screen. When the page sends a reply to `/api/approval/decide`, the server closes the card with `approval.done` and returns the answer to the caller. Unanswered requests time out as denials after at most 10 minutes.
+- For Codex, **Allow for this conversation** stays in server memory and expires on restart. **Always allow** is saved in settings for the current PC. `live-view.js` checks that this request came from the PC running the server.
 
 ## How messages travel between models
 
@@ -547,6 +549,7 @@ flowchart TB
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
 - `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/approvals.js` — `createApprovals`, `askTool`, `approvalAsk`, `approvalSummary`, `approvalDecide`, `pendingApprovals`, `approvalsOf`, `codexAllowed`, `codexAllow`, `revokeCodex`, `forgetCodexSessions`
 - `src/server/auto-review.js` — `reviewDefault`, `maybeAutoReview`
 - `src/server/context-monitor.js` — `createContextMonitor`, `ctxLive`, `ctxCodex`, `ctxFinish`, `claudeCtxProbe`, `ctxView`
 - `src/server/context-continuation.js` — `tcToolOn`, `contextResetLimit`, `maybeStartFresh`, `prepareCross`, `turnQuery`
