@@ -69,6 +69,7 @@ flowchart LR
 - **대화 탐색과 목록**: `src/server/conversations.js`는 알려진 Claude·Codex·Antigravity 세션을 탐색하고 공유 기록 및 아직 첫 턴이 기록되지 않은 분기와 합친 뒤, 연결된 세션을 대화로 묶습니다. 대화 파일 앞부분의 캐시, 제목 선택, 정렬, 하위 세션 목록도 맡습니다. 설정 저장, 공유 기록 갱신, 실행 중인 작업과 하위 세션 탐색기는 서버에 남고, 조회 함수와 콜백으로 최신 세션·기록·작업·사용량·대화 연결을 모듈에 전달합니다.
 - **예약 실행과 다이제스트**: `src/server/schedules.js`는 한국 시간 기준 이전·다음 예정 시각과 놓친 실행의 허용 시간을 계산하고, 예약 작업의 등록·완료 기록, 지난 24시간 공유 기록의 다이제스트 생성과 목록을 맡습니다. 세션 설정·공유 기록·재시작 여부는 조회 함수로 읽고, 작업 번호 발급·대기열 등록·저장·알림·모델 호출·재시작 보호는 서버 콜백으로 연결합니다. 예약 HTTP 라우트와 주기 실행 타이머는 `live-view.js`에 남습니다.
 - **작업 과정 기록**: `src/server/turn-steps.js`는 실시간 단계 목록을 조립하고, 텍스트의 용도가 정해질 때까지 모아 두며, 도구 표시 문구·종료 상태와 하위 에이전트 단계를 처리합니다. 기존 `turn-step-store.js`의 기록 캐시를 통해 종료된 턴을 저장하고 서버가 조회할 기록을 읽습니다. 최신 컨텍스트·버전 저장소는 조회 함수로 받고, 알림·도구 결과·모델 이름·대화 루트는 콜백으로 연결합니다. CLI 실행·종료 처리와 HTTP 라우트는 `live-view.js`에 남습니다.
+- **토론 진행**: `src/server/debates.js`는 토론별 상태, 프롬프트와 발언 순서, 세션 이어가기, 발언 사이 대기, 완료와 중단을 맡습니다. 세션·작업·대기열의 최신 상태는 조회 함수로 읽고, 작업 번호 발급·대화 조회·대기열 등록·알림·실행 종료는 콜백으로 연결합니다. 대기 콜백은 발언 사이에도 재시작 보호를 유지합니다. HTTP 입력 검사와 토론 번호 발급은 `live-view.js`에 남습니다.
 - **CLI 세 개**: 서버는 각 회사의 CLI 실행 파일을 찾아 자식 프로세스로 띄웁니다. 실행 파일은 `CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`으로 직접 정할 수 있고, 없으면 사용자 홈의 기본 설치 위치와 PATH에서 찾습니다. 서버는 API 키를 따로 넣지 않으므로 CLI는 각자 로그인한 계정(구독)으로 돕니다. 서버는 시작할 때 API 과금 환경변수(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY` 등)를 자기 환경에서 지우므로 자식 프로세스도 물려받지 않습니다(`src/server/launch-guard.js`, `AGENTCHAT_ALLOW_API_KEYS=1`이면 그대로 둠). 목록은 [operations.md](operations.md#과금-주의)에 있습니다.
 - **MCP 서버**: 턴마다 CLI에 붙여 주는 작은 Node 프로그램입니다. 모델이 창의 도구를 부르면 이 프로그램이 서버의 `/api/agent/*`로 요청을 보냅니다.
 - **훅**: 각 CLI 설정에 등록해 두는 스크립트입니다. 창에서 돌린 턴이든 회사 앱이나 터미널에서 돌린 턴이든, 턴이 끝날 때마다 요청과 답을 공유 기록(`handoff.jsonl`)에 적습니다.
@@ -530,6 +531,7 @@ flowchart TB
 - `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `maybeStartFresh`, `prepareCross`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
+- `src/server/debates.js` — `createDebates`, `debatePrompt`, `debateToolPrompt`, `startDebate`, `nextDebateTurn`, `finishDebate`, `stopDebate`
 - `src/server/schedules.js` — `createSchedules`, `missedGraceMs`, `lastDue`, `nextDue`, `runSchedule`, `runDigest`, `digestList`, `tickSchedules`
 - `src/server/snapshots.js` — `createSnapshots`, `takeSnapshot`, `restoreSnapshot`, `pruneSnapshots`, 스냅샷 목록과 기록 저장
 - `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`

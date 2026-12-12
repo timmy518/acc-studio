@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.8 — 2026-12-12
+
+### Changed
+
+- Moved debate prompts, alternating turns, session reuse, the debate state map, waits between turns, and finish and stop handling into `src/server/debates.js`. Prompt text, turn order, conversation links and restart protection keep their existing behavior. Getters and callbacks connect current server state, job IDs, queueing and lifecycle operations; HTTP validation and debate IDs remain in `live-view.js`.
+- The restart syntax check and language check include `debates.js`. Added regression coverage for bilingual prompts, round progression, session continuation, cancellation and cleanup.
+
 ## 1.6.7 — 2026-12-12
 
 ### Changed
