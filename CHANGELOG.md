@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.28 — 2026-12-13
+
+### Changed
+
+- Moved the code that builds CLI arguments and window tool settings for Claude, Codex and Antigravity into `src/server/agent-command.js`. Permission modes and session resumption work as before.
+- Added the module to the syntax checks before restart. Regression tests check the arguments and window tool settings passed to each CLI.
+
 ## 1.6.27 — 2026-12-13
 
 ### Changed

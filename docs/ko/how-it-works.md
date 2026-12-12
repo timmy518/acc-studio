@@ -179,13 +179,23 @@ sequenceDiagram
 
 ### 3. CLI 실행
 
+`startJob`은 프롬프트를 조립하기 전에 `src/server/agent-command.js`의 `buildCommand`를 호출합니다. 이때 실행 파일과 인수를 정하고 창 도구를 쓸 수 있는지 표시합니다. 세 모델의 창 도구 환경 변수는 `toolEnv`가 구성합니다. Codex의 두 실행 방식은 `codexToolArgs`가 만든 도구 인수를 공유합니다. `codex-appserver.js`는 이 인수만 받아 app-server 명령에 붙입니다. Antigravity는 `live-view.js`의 `startAgyAcp`가 ACP 세션을 열 때 `agyMcpServers`가 만든 설정을 전달합니다.
+
 서버는 모델마다 아래 형태로 프로세스를 띄웁니다. 모든 실행에 공통으로 작업 폴더를 `cwd`로 주고, 환경 변수에 `AGENT_CHAT_PORT`(서버 포트), `AGENT_CHAT_JOB`(턴 번호), `AGENT_CHAT_CONV`(대화 번호), `AGENT_CHAT_PROJECT`(프로젝트 번호), `AGENTS_PROJECT_MAP`(훅이 읽는 프로젝트 지도), `AGENT_CHAT_AGENT`·`AGENT_CHAT_MODEL`(그 턴의 모델, 커밋 공동 작성자 훅용)을 넣습니다. 서버 전용 설정(`WORK_VERSION_*` 등)은 자식 환경에서 지웁니다. `AGENT_CHAT_CLI_RUNNER`가 있으면 그 프로그램에 실행 파일과 인수를 넘겨 실행합니다(시험용).
+
+| 권한 | Claude Code 인수 | Codex `exec` 인수 |
+|---|---|---|
+| 안전 | `--permission-mode manual` | `--sandbox workspace-write` |
+| 자동 | `--permission-mode auto --allowedTools mcp__agentchat` | `--approve-for-me` |
+| 권한 무시 | `--permission-mode bypassPermissions` | `--dangerously-bypass-approvals-and-sandbox` |
+| 읽기 전용 | `--permission-mode manual --disallowedTools Edit Write NotebookEdit Bash PowerShell` | `--sandbox read-only` |
+| 계획 | `--permission-mode plan` | `--sandbox read-only` |
 
 **Claude Code** — 한 가지 방식입니다.
 
 ```text
 claude -p --output-format stream-json --verbose
-       --permission-mode <manual | acceptEdits | plan>   (권한에 따라, 아래 참고)
+       --permission-mode <manual | auto | bypassPermissions | plan>   (위 표 참고)
        [--model <별칭>] [--effort <강도>]
        [--resume <세션 id> [--fork-session]]
        --permission-prompt-tool mcp__approvals__ask
@@ -194,7 +204,6 @@ claude -p --output-format stream-json --verbose
 ```
 
 - 프롬프트는 표준 입력으로 넣습니다. 출력은 한 줄에 JSON 하나(stream-json)입니다.
-- 권한별 인수: 안전 = `--permission-mode manual`, 자동 = `acceptEdits`와 `--allowedTools Bash PowerShell WebFetch WebSearch mcp__agentchat`, 읽기 전용 = `manual`과 `--disallowedTools Edit Write NotebookEdit Bash PowerShell`, 계획 = `plan`.
 - `--settings`의 `crossSessionInbound: accept`는 다른 모델이 보낸 메시지를 사람 확인 없이 받게 하는 설정입니다. 창 도구가 붙은 턴에만 넣습니다.
 
 **Codex** — 두 가지 방식이 있습니다. 기본은 app-server이고, 설정의 `codexRunner`를 `exec`로 바꾸면 exec를 씁니다.
@@ -205,14 +214,14 @@ codex app-server -c mcp_servers.agentchat.command=… -c mcp_servers.agentchat.a
   → thread/start 또는 thread/resume → turn/start
 
 # exec (예전 방식)
-codex exec --json --skip-git-repo-check --sandbox <workspace-write | read-only>
-      [-m <모델>] [-c model_reasoning_effort="<강도>"] -c mcp_servers.agentchat.… [-i <이미지>]
-      -C <폴더> -          (새 세션)
+codex exec --json --skip-git-repo-check <위 표의 권한 인수>
+      [-m <모델>] [-c model_reasoning_effort="<강도>"] -c mcp_servers.agentchat.…
+      [-i <이미지>] -C <폴더> -  (새 세션)
       resume <세션 id> -   (이어 가기)
 ```
 
 - app-server는 Codex가 명령 실행·파일 수정·추가 권한·MCP 앱 사용을 물어 오면 그 질문을 승인 카드로 바꿉니다(`src/server/codex-appserver.js`). 실행 중인 턴에 메시지를 넣는 `turn/steer`도 이 방식에서만 됩니다.
-- exec는 물어볼 길이 없습니다. 안전과 자동이 같은 `workspace-write` 샌드박스로 돌고, 샌드박스를 벗어나는 요청은 Codex가 스스로 거절합니다.
+- `exec`는 승인 카드를 띄울 수 없습니다. 안전 모드에서 샌드박스를 벗어나는 요청은 Codex가 거절하고, 자동 모드에서는 Codex가 직접 검토합니다.
 - 두 방식 모두 창 도구(`agentchat`)를 `-c` 덮어쓰기로 붙이고, 그 도구는 Codex가 묻지 않고 쓰게 합니다(`default_tools_approval_mode="approve"`). 무엇을 허용할지는 서버가 정합니다.
 
 **Antigravity** — 두 가지 방식이 있습니다. 기본은 ACP입니다.
@@ -546,7 +555,8 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), `startJob`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`

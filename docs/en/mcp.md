@@ -212,6 +212,7 @@ The descriptions and argument definitions of all tools go into the prompt on eve
 
 - `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`, `hooks/claude-mcp.js`
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js` (header comment)
-- `src/server/live-view.js` — `buildCommand`, `codexToolArgs`, the `createCodexAppServer` call, Antigravity ACP sessions (`session/new`, `session/resume`), `/api/approval/ask`, `agyPermission`, `PORT`
+- `src/server/live-view.js` — the `createCodexAppServer` call, Antigravity ACP sessions (`session/new`, `session/resume`), `/api/approval/ask`, `agyPermission`, `PORT`
+- `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/codex-appserver.js` — app-server run, policies per permission, handling of MCP confirmation requests
 - `tests/token-opt/token-opt-test.js`, `tests/agent-settings/agent-settings-test.js`

@@ -576,75 +576,6 @@ function toolSummary(agent, item) {
   return { name: item.type || 'item', detail: '' };
 }
 
-function buildCommand(job) {
-  const { agent, cwd, mode, resumeId, fork, model, effort } = job;
-  if (agent === 'claude') {
-    const args = ['-p', '--output-format', 'stream-json', '--verbose'];
-    // The modes are Claude Code's own (the user's decision, 2026-12-10: as the stock programs, plus one mode that asks nothing):
-    // safe: edits are approved automatically by this server, everything else (shell commands, web, MCP) is asked in the page;
-    // auto: Claude Code's auto mode, where its own reviewer lets safe steps run and stops risky ones; what it still asks about is a card.
-    //   Where auto mode is not offered (plan, model, fast mode) the CLI falls back to its default permissions and the page asks as in safe;
-    // bypass (권한 무시): bypassPermissions, nothing is asked, and whatever is asked anyway is allowed here without a card (/api/approval/ask);
-    // readonly: no edits or shell at all; plan: planning only. The window's own tools (mcp__agentchat) decide for themselves by mode.
-    // The shell is two tools: on Windows Claude Code runs commands with PowerShell, not Bash, so both are named in each list.
-    if (mode === 'plan') args.push('--permission-mode', 'plan');
-    else if (mode === 'readonly') args.push('--permission-mode', 'manual', '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell');
-    else if (mode === 'auto') args.push('--permission-mode', 'auto', '--allowedTools', 'mcp__agentchat');
-    else if (mode === 'bypass') args.push('--permission-mode', 'bypassPermissions');
-    else args.push('--permission-mode', 'manual');
-    if (model) args.push('--model', model);
-    if (effort) args.push('--effort', effort);
-    if (resumeId) { args.push('--resume', resumeId); if (fork) args.push('--fork-session'); }
-    const servers = {};
-    if (fs.existsSync(APPROVAL_MCP)) { servers.approvals = { command: process.execPath, args: [APPROVAL_MCP] }; args.push('--permission-prompt-tool', 'mcp__approvals__ask'); }
-    if (fs.existsSync(AGENTCHAT_MCP)) { servers.agentchat = { command: process.execPath, args: [AGENTCHAT_MCP], env: { AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, ...projEnv(job), ...(job.studio?{WORK_CAP:job.studio.cap}:shouldVersion(job.cwd)?{WORK_CONTEXT_INDEX:'1'}:{}), ...(job.branchKey?{WORK_BRANCH_KEY:job.branchKey}:{}), ...(tcToolOn(job)?{AGENT_CHAT_TURN_CONTEXT:'1'}:{}), ...(settingsToolOn(job)?{AGENT_CHAT_SETTINGS:'1'}:{}), ...(termToolOn(job)?{AGENT_CHAT_TERMINAL:'1'}:{}), ...(browserToolOn(job)?{AGENT_CHAT_BROWSER:'1'}:{}) } }; job.agentTools = true; }
-    if (Object.keys(servers).length) args.push('--mcp-config', JSON.stringify({ mcpServers: servers }));
-    // Messages from the other models' turns reach this one through its session inbox (agent-messages.js); a -p session takes them
-    // without a person to approve them only with this setting.
-    if (job.agentTools) args.push('--settings', JSON.stringify({ crossSessionInbound: 'accept' }));
-    return { bin: CLAUDE_BIN, args }; // prompt goes in on stdin
-  }
-  if (agent === 'antigravity') {
-    job.agyPrint = agyPrintFor(job);
-    if (!job.agyPrint) { if (fs.existsSync(AGENTCHAT_MCP)) job.agentTools = true; return { bin: AGY_BIN, args: ['acp'] }; } // the turn runs over ACP: see startAgyAcp
-    // Print-mode fallback (AGY_PRINT=1). One turn per process: the prompt goes in as a stream-json user event on stdin; events come back as NDJSON.
-    // Print mode cannot ask: a command or an out-of-folder file access is refused and the turn ends there. `--mode plan` does nothing while
-    // slash commands are off and `--mode auto` is not offered to every account, so read-only and plan turns are held back by deny rules.
-    const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--disable-slash-commands', '--mode', 'accept-edits'];
-    const only = {}; // settings for this run only (never saved)
-    if (process.env.AGY_ALLOW_CREDITS !== '1') only.useG1Credits = false; // subscription quota only
-    if (mode === 'plan' || mode === 'readonly') only.permissions = { deny: ['write_file(*)', 'command(*)'] };
-    if (Object.keys(only).length) args.push('--settings', JSON.stringify(only));
-    if (model) args.push('--model', model);
-    if (effort && !/-(low|medium|high|max)$/.test(model || '')) args.push('--effort', effort);
-    if (resumeId) args.push('--conversation', resumeId);
-    return { bin: AGY_BIN, args, stdinJson: true };
-  }
-  const args = ['exec', '--json', '--skip-git-repo-check'];
-  // codex exec cannot ask: safe stays in the workspace-write sandbox and Codex turns down what would leave it; auto is Codex's own
-  // automatic review (--approve-for-me); bypass (권한 무시) runs with no sandbox and no approvals at all
-  if (mode === 'safe') args.push('--sandbox', 'workspace-write');
-  else if (mode === 'auto') args.push('--approve-for-me');
-  else if (mode === 'bypass') args.push('--dangerously-bypass-approvals-and-sandbox');
-  else args.push('--sandbox', 'read-only');
-  if (model) args.push('-m', model);
-  if (effort) args.push('-c', `model_reasoning_effort="${effort}"`);
-  args.push(...codexToolArgs(job));
-  if (!resumeId) for (const a of job.attachments || []) if (IMAGE_TYPES.test(a.type)) args.push('-i', a.path); // Codex attaches images to a new thread's first prompt
-  if (resumeId) args.push('resume', resumeId, '-');
-  else args.push('-C', cwd, '-');
-  return { bin: CODEX_BIN, args }; // '-' = prompt from stdin
-}
-
-// The conversation tools for Codex (agentchat-mcp.js), given per run through config overrides (TOML values).
-// Approval mode "approve": Codex does not ask about these tools; the chat server itself decides what a turn may send or stop
-// (a read-only turn may not), the same for both Codex runners.
-function codexToolArgs(job) {
-  if (!fs.existsSync(AGENTCHAT_MCP)) return [];
-  const q = s => JSON.stringify(String(s).replace(/\\/g, '/'));
-  job.agentTools = true;
-  return ['-c', `mcp_servers.agentchat.command=${q(process.execPath)}`, '-c', `mcp_servers.agentchat.args=[${q(AGENTCHAT_MCP)}]`, '-c', `mcp_servers.agentchat.env={AGENT_CHAT_PORT=${q(String(PORT))},AGENT_CHAT_JOB=${q(job.id)},AGENT_CHAT_KEY=${q(jobKey(job))}${job.studio?',WORK_CAP='+q(job.studio.cap):shouldVersion(job.cwd)?',WORK_CONTEXT_INDEX="1"':''}${job.branchKey?',WORK_BRANCH_KEY='+q(job.branchKey):''}${tcToolOn(job)?',AGENT_CHAT_TURN_CONTEXT="1"':''}${settingsToolOn(job)?',AGENT_CHAT_SETTINGS="1"':''}${termToolOn(job)?',AGENT_CHAT_TERMINAL="1"':''}${browserToolOn(job)?',AGENT_CHAT_BROWSER="1"':''}}`, '-c', 'mcp_servers.agentchat.tool_timeout_sec=1560', '-c', 'mcp_servers.agentchat.default_tools_approval_mode="approve"'];
-}
 // ---------- Codex through `codex app-server` (codex-appserver.js) ----------
 // The same turn as `codex exec`, except that Codex can ask and wait for an answer: commands and patches that leave the sandbox,
 // MCP prompts such as "Allow Codex to use <app>?" (computer use). Those questions become approval cards in the page (approvalAsk).
@@ -1681,7 +1612,7 @@ function startAgyAcp(job, prompt) {
   child.on('close', code => { dead = true; for (const w of waiting.values()) w.reject(new Error(T`Antigravity가 끝났습니다(종료 코드 ${code}). ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 300)}`)); waiting.clear(); });
   (async () => {
     await call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'agent-chat', version: '1' } });
-    const mcpServers = job.agentTools ? [{ name: 'agentchat', command: process.execPath, args: [AGENTCHAT_MCP], env: [{ name: 'AGENT_CHAT_PORT', value: String(PORT) }, { name: 'AGENT_CHAT_JOB', value: job.id }, { name: 'AGENT_CHAT_KEY', value: jobKey(job) }, { name: 'AGENT_CHAT_MAX_WAIT', value: '150' }, ...(job.studio?[{name:'WORK_CAP',value:job.studio.cap}]:shouldVersion(job.cwd)?[{name:'WORK_CONTEXT_INDEX',value:'1'}]:[]), ...(job.branchKey?[{name:'WORK_BRANCH_KEY',value:job.branchKey}]:[]), ...(tcToolOn(job)?[{name:'AGENT_CHAT_TURN_CONTEXT',value:'1'}]:[]), ...(settingsToolOn(job)?[{name:'AGENT_CHAT_SETTINGS',value:'1'}]:[]), ...(termToolOn(job)?[{name:'AGENT_CHAT_TERMINAL',value:'1'}]:[]), ...(browserToolOn(job)?[{name:'AGENT_CHAT_BROWSER',value:'1'}]:[])] }] : []; // agy gives up on a tool call after 3 minutes: the tools answer "still running" before that
+    const mcpServers = agyMcpServers(job);
     let s;
     if (job.resumeId) {
       // resume keeps the earlier turns out of the stream; load (older builds) replays them, which `live` keeps off the page
@@ -1927,6 +1858,11 @@ const { teamRuns, teamTotal, startTeamRun, stopTeam } = require('./teams').creat
 });
 // ---------- conversation tools for the models (agentchat-mcp.js): look at other conversations, hand work over, leave notes ----------
 const AGENTCHAT_MCP = path.join(APP_ROOT, 'hooks', 'agentchat-mcp.js');
+const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
+const { buildCommand, codexToolArgs, agyMcpServers } = require('./agent-command').createAgentCommand({
+  CLAUDE_BIN, AGY_BIN, CODEX_BIN, APPROVAL_MCP, AGENTCHAT_MCP, PORT, IMAGE_TYPES,
+  jobKey, projEnv, shouldVersion, tcToolOn, settingsToolOn, termToolOn, browserToolOn, agyPrintFor,
+});
 // Limits on models handing work to each other: none unless the user sets them in ⚙ settings (settings.agentLimits, 0 = none).
 //   depth    how many turns deep a chain of turns started by models may go (A→B→C is 2)
 //   perTurn  how many messages, sends and delegations one turn may make
@@ -2069,7 +2005,6 @@ function sameOrigin(req) { const origin = req.headers.origin; if (!origin) retur
 // can say what the limit is.
 function readBody(req, limit) { const max = limit || 1e6; return new Promise((resolve, reject) => { let s = '', over = false; req.on('data', d => { if (over) return; s += d; if (s.length > max) { over = true; s = ''; const e = new Error(T('요청 내용이 너무 큽니다')); e.status = 413; reject(e); } }); req.on('end', () => { if (over) return; if (restarting && req.refuseLate) return req.refuseLate(); resolve(s); }); req.on('error', reject); }); } // a body that ends after a restart was accepted is answered 503 and its route never goes on: the turn it would start would die at the exit
 const UPLOAD_DIR = path.join(path.dirname(LOG), 'uploads');
-const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
 function saveUpload(name, type, base64) {
   const d = new Date(); const p = n => String(n).padStart(2, '0');
   const day = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
@@ -2121,7 +2056,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

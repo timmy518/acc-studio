@@ -179,13 +179,23 @@ A tracked folder is a folder the work record covers. With the default (`WORK_TRA
 
 ### 3. Running the CLI
 
+Before assembling the prompt, `startJob` calls `buildCommand` in `src/server/agent-command.js` to select the executable, build the arguments and mark whether window tools are available. `toolEnv` builds the environment for the window tools across all three models. Both Codex runners use the tool arguments from `codexToolArgs`. `codex-appserver.js` takes only those arguments from the module and adds them to its own app-server command. For Antigravity, `startAgyAcp` in `live-view.js` passes the settings from `agyMcpServers` when opening the ACP session.
+
 The server starts a process for each model in the forms below. Every run gets the working folder as its `cwd`, and the environment gets `AGENT_CHAT_PORT` (server port), `AGENT_CHAT_JOB` (turn number), `AGENT_CHAT_CONV` (conversation number), `AGENT_CHAT_PROJECT` (project number), `AGENTS_PROJECT_MAP` (the project map the hooks read) and `AGENT_CHAT_AGENT` and `AGENT_CHAT_MODEL` (the turn's model, for the commit co-author hook). Server-only settings (`WORK_VERSION_*` and so on) are removed from the child environment. If `AGENT_CHAT_CLI_RUNNER` is set, the executable and arguments are handed to that program to run (for tests).
+
+| Permission | Claude Code arguments | Codex `exec` arguments |
+|---|---|---|
+| Safe | `--permission-mode manual` | `--sandbox workspace-write` |
+| Auto | `--permission-mode auto --allowedTools mcp__agentchat` | `--approve-for-me` |
+| Bypass | `--permission-mode bypassPermissions` | `--dangerously-bypass-approvals-and-sandbox` |
+| Read-only | `--permission-mode manual --disallowedTools Edit Write NotebookEdit Bash PowerShell` | `--sandbox read-only` |
+| Plan only | `--permission-mode plan` | `--sandbox read-only` |
 
 **Claude Code** — one way.
 
 ```text
 claude -p --output-format stream-json --verbose
-       --permission-mode <manual | acceptEdits | plan>   (depends on the permission, see below)
+       --permission-mode <manual | auto | bypassPermissions | plan>   (see the table above)
        [--model <alias>] [--effort <effort>]
        [--resume <session id> [--fork-session]]
        --permission-prompt-tool mcp__approvals__ask
@@ -194,7 +204,6 @@ claude -p --output-format stream-json --verbose
 ```
 
 - The prompt goes in through standard input. The output is one JSON object per line (stream-json).
-- Arguments by permission: Safe = `--permission-mode manual`; Auto = `acceptEdits` plus `--allowedTools Bash PowerShell WebFetch WebSearch mcp__agentchat`; Read-only = `manual` plus `--disallowedTools Edit Write NotebookEdit Bash PowerShell`; Plan = `plan`.
 - `crossSessionInbound: accept` in `--settings` lets messages sent by other models in without a human confirming them. It is added only to turns that have the window tools attached.
 
 **Codex** — two ways. The default is app-server; set `codexRunner` to `exec` in the settings to use exec.
@@ -205,14 +214,14 @@ codex app-server -c mcp_servers.agentchat.command=… -c mcp_servers.agentchat.a
   → thread/start or thread/resume → turn/start
 
 # exec (the old way)
-codex exec --json --skip-git-repo-check --sandbox <workspace-write | read-only>
-      [-m <model>] [-c model_reasoning_effort="<effort>"] -c mcp_servers.agentchat.… [-i <image>]
-      -C <folder> -          (new session)
+codex exec --json --skip-git-repo-check <permission arguments from the table above>
+      [-m <model>] [-c model_reasoning_effort="<effort>"] -c mcp_servers.agentchat.…
+      [-i <image>] -C <folder> -  (new session)
       resume <session id> -   (continue)
 ```
 
 - With app-server, when Codex asks about running a command, editing a file, extra permissions or using an MCP app, the question is turned into an approval card (`src/server/codex-appserver.js`). `turn/steer`, which puts a message into a running turn, also works only this way.
-- exec has no way to ask. Safe and Auto run in the same `workspace-write` sandbox, and Codex itself refuses requests that go outside the sandbox.
+- `exec` cannot display approval cards. In Safe mode Codex declines requests outside the sandbox. In Auto mode Codex reviews them itself.
 - Both ways attach the window tools (`agentchat`) with `-c` overrides and let Codex use them without asking (`default_tools_approval_mode="approve"`). The server decides what to allow.
 
 **Antigravity** — two ways. The default is ACP.
@@ -546,7 +555,8 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, authentication, SSE (`broadcast`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, authentication, SSE (`broadcast`), `startJob`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
