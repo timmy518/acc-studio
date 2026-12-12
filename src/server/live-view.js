@@ -282,7 +282,7 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const EFFORT_RE = /^(minimal|low|medium|high|xhigh|max|ultra|persistent|none)?$/; // Model-specific support for persistent is checked after resolving the model.
 const { agyModels, noteAgySessionModels, agyLimitsRefresh } = require('./agy-cli').createAgyCli({
-  AGY_BIN, spawnModel, cleanChildEnv, helperDir, broadcast, noteLimits,
+  AGY_BIN, spawnModel, cleanChildEnv, helperDir, broadcast, noteLimits: (...args) => noteLimits(...args),
 });
 const { refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion } = require('./model-catalog').createModelCatalog({
   HOME, STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster, agyModels, broadcast,
@@ -1803,8 +1803,9 @@ const { claudeUsage, codexUsage, agyUsage, usageReport } = createUsage({
   claudeModelName, asAgent, codexChildren, codexChildTotals, claudeSubs, codexModelOf,
   getLimitsReport: () => ({ claude: (claudeLimitsRefresh(), limitView(limits.claude, { refresh: claudeLimitState() })), codex: limitView(codexLimitsFromRollouts()), antigravity: (agyLimitsRefresh(), limitView(limits.antigravity)) /* asking agy or claude /usage costs no turn; each at most once in ten minutes */ }),
 });
-const limits = { claude: null, codex: null, antigravity: null };
-try { Object.assign(limits, JSON.parse(fs.readFileSync(LIMITS_FILE, 'utf8'))); } catch (e) { /* none yet */ }
+const { limits, noteLimits, epochIso, limitView, limitLine, availability, modelsSummary } = require('./subscription-limits').createSubscriptionLimits({
+  STATE_DIR, LIMITS_FILE, broadcast, T, AGENTS, running, getSettings: () => sessions.settings, agentLimitsOf, hasAgentAvailable,
+});
 // Codex exec does not say which model answered; its session file does (turn_context.model).
 function codexModelOf(sessionId) {
   if (!sessionId) return '';
@@ -1824,20 +1825,6 @@ function recordUsage(job, u) {
   try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.appendFileSync(USAGE_FILE, JSON.stringify(rec) + '\n'); } catch (e) { /* memory only */ }
   broadcast('usage.turn', rec);
 }
-function noteLimits(agent, lim, full) {
-  if (!lim) return limits[agent];
-  // Every window carries the time it was recorded. For Claude an event that names some windows updates those and keeps the others
-  // (a rate_limit_event usually carries only the window it is about); full = a complete snapshot (claude /usage) that replaces them.
-  const stamp = (ws, at) => { const o = {}; for (const [k, w] of Object.entries(ws || {})) if (w) o[k] = { ...w, at: w.at || at }; return o; };
-  const old = limits[agent];
-  if (agent === 'claude' && !full && old && old.windows) lim = { ...old, ...lim, windows: { ...stamp(old.windows, old.at), ...stamp(lim.windows, lim.at) } };
-  else lim = { ...lim, windows: stamp(lim.windows, lim.at) };
-  limits[agent] = lim;
-  try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.writeFileSync(LIMITS_FILE, JSON.stringify(limits, null, 1)); } catch (e) { /* ignore */ }
-  broadcast('usage.limits', { agent, ...lim });
-  return lim;
-}
-const epochIso = s => (s ? new Date(Number(s) * (Number(s) < 1e12 ? 1000 : 1)).toISOString() : null);
 const { noteCodexLive, codexLimitsFromRollouts } = require('./codex-limits').createCodexLimits({
   CODEX_SESSIONS, readTail, num, epochIso, limits, noteLimits, T,
 });
@@ -1904,17 +1891,6 @@ function ctxView(root) {
 setTimeout(() => { claudeUpdate(); setInterval(claudeUpdate, CLAUDE_UPDATE_CHECK); }, CLAUDE_UPDATE_START);
 setTimeout(() => { if (fs.existsSync(AGY_BIN)) agyModels(); }, 1500); // prime the list so the first page load after a start usually has it
 setTimeout(() => agyLimitsRefresh(true), 8000);
-// What /api/usage serves: each window with the time it was recorded, and stale = true once its reset time has passed (the figure
-// then belongs to a window that is over and must not look current).
-function limitView(lim, extra) {
-  if (!lim) return lim;
-  const now = Date.now(), windows = {};
-  for (const [k, w] of Object.entries(lim.windows || {})) if (w) windows[k] = { ...w, at: w.at || lim.at, stale: !!(w.resetsAt && Date.parse(w.resetsAt) <= now) };
-  return { ...lim, windows, ...(extra || {}) };
-}
-// window names in the server's language ("Fable · 주간" → "Fable · Weekly"); the stored names stay Korean
-const winLabel = k => (k === 'five_hour' ? T('5시간') : k === 'seven_day' ? T('주간') : k.replace(/ · (5시간|주간)$/, (m, w) => ' · ' + (w === '5시간' ? T('5시간') : T('주간'))));
-function limitLine(lim) { return lim && lim.windows ? Object.entries(limitView(lim).windows).map(([k, w]) => `${winLabel(k)} ${w.stale ? '—' : Math.round(w.pct || 0) + '%'}`).join(' · ') : '-'; }
 const { askHaiku, maybeAutoName, summarize } = require('./conversation-helpers').createConversationHelpers({
   helperDir, spawnModel, CLAUDE_BIN, cleanChildEnv, noteLimits, normalizeClaudeLimits, recordUsage, claudeUsage,
   getSessions: () => sessions, getEntries: () => cache.entries, rootOf, findConversation, refresh, stripContext, byLang, saveSessions, broadcast,
@@ -2121,37 +2097,6 @@ function overTurnLimit(me) {
   const max = agentLimitsOf().perTurn;
   return max && me.agentOut > max ? `한 턴에 다른 모델에게 보내거나 맡기는 일은 사용자가 정한 ${max}번까지다. 사용자에게 알려라.` : '';
 }
-// ---------- which models can take work now: running turns and subscription windows ----------
-// Plans differ (some have a 5-hour window, some only weekly ones, some a window per model), so every window the tool reports counts.
-// Claude: the all-model windows, plus a per-model window ("Fable · 주간") while that model runs; Antigravity: the window family of the
-// model it runs (its Claude and GPT entries draw on "Claude and GPT models"); Codex: all of its windows.
-const isWin5h = k => /five_hour|5시간|5h/i.test(k), isWinWeek = k => /seven_day|주간|week/i.test(k);
-function windowsFor(agent, model) {
-  const lim = limits[agent]; if (!lim || !lim.windows) return [];
-  const m = String(model || '').toLowerCase();
-  return Object.entries(lim.windows).filter(([k, w]) => {
-    if (!w || !(isWin5h(k) || isWinWeek(k))) return false;
-    if (agent === 'antigravity') return /claude and gpt/i.test(k) === /^(claude|gpt)/.test(m);
-    if (agent === 'claude') { if (k === 'five_hour' || k === 'seven_day') return true; const fam = k.split('·')[0].trim().toLowerCase(); return !!(m && fam && m.includes(fam)); }
-    return true;
-  }).map(([k, w]) => ({ k, w, at: w.at || lim.at || null }));
-}
-function availability(agent, model) {
-  const L = agentLimitsOf(), now = Date.now();
-  const windows = windowsFor(agent, model).map(({ k, w, at }) => {
-    const reset = w.resetsAt ? Date.parse(w.resetsAt) : NaN;
-    const passed = Number.isFinite(reset) && reset > 0 && reset < now; // the window has reset since this figure: it says nothing now
-    return { name: k, kind: isWin5h(k) ? '5h' : 'week', left: passed ? null : Math.max(0, Math.round((100 - (Number(w.pct) || 0)) * 10) / 10), resetsAt: w.resetsAt || null, at };
-  });
-  const blocked = windows.filter(w => w.left != null && w.left <= (w.kind === '5h' ? L.reserve5h : L.reserveWeek));
-  const lc = sessions.settings && sessions.settings.defaults && sessions.settings.defaults[agent];
-  return { agent, installed: agent === 'claude' || hasAgentAvailable(agent), working: running[agent] ? running[agent].size : 0, available: !blocked.length, blockedBy: blocked.map(w => w.name), windows, model: model || (lc && lc.model) || '' };
-}
-// What list_conversations shows the models about each tool (kept short: it is part of every answer of that tool).
-function modelsSummary() {
-  return AGENTS.map(a => availability(a, (sessions.settings.defaults && sessions.settings.defaults[a] && sessions.settings.defaults[a].model) || '')).filter(x => x.installed)
-    .map(x => ({ agent: x.agent, working: x.working, available: x.available, left: Object.fromEntries(x.windows.map(w => [w.name, w.left == null ? '초기화됨' : w.left + '%'])), resets: Object.fromEntries(x.windows.filter(w => w.resetsAt).map(w => [w.name, w.resetsAt])) }));
-}
 // ---------- messages into running turns (agent-messages.js) ----------
 const claudeInbox = require('./claude-inbox.js').createClaudeInbox();
 const jobLabel = j => { const c = jobRoot(j) ? findConversation(jobRoot(j)) : null; return byLang(`'${(c && c.name) || NAME[j.agent] + ' 대화'}'의 ${NAME[j.agent]}${j.kind === 'delegate' ? '(위임받은 턴)' : ''}`, `${NAME[j.agent]} in '${(c && c.name) || NAME[j.agent] + ' conversation'}'${j.kind === 'delegate' ? ' (delegated turn)' : ''}`); };
@@ -2330,7 +2275,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

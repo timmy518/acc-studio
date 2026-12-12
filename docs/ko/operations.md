@@ -107,10 +107,10 @@
 | 백업·복원 작업 중 | 백업·복원 진행 중 |
 | Claude CLI를 업데이트하는 중 | Claude CLI를 업데이트하는 중입니다 |
 | 모델이 옆 패널 터미널에서 실행한 명령이 아직 돌고 있음 | 모델이 터미널에서 실행한 명령이 아직 끝나지 않았습니다(…). 끝나거나 옆 패널에서 끝낸 뒤 다시 시작하세요 |
-| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
+| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `subscription-limits.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`claude-limits.js`·`claude-cli.js`·`codex-limits.js`·`agy-cli.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-continuation.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
+같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`subscription-limits.js`·`claude-limits.js`·`claude-cli.js`·`codex-limits.js`·`agy-cli.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-continuation.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
 
 ### 루프가 없을 때
 
@@ -167,6 +167,8 @@
 - **Claude의 창 이름** — 「5시간」 「주간」은 모든 모델을 합친 창이고, 「Fable · 주간」처럼 모델 이름이 붙은 줄은 그 모델만 따로 세는 주간 창입니다(사용량 패널에만 나오고 머리글 배지에는 나오지 않습니다). 턴의 한도 이벤트는 같은 창을 Claude Code의 내부 이름(예: `seven_day_overage_included`, 지금은 Fable의 주간 창)으로 보내지만, 서버가 `/usage`와 같은 이름으로 맞춰 적으므로 한 창은 한 줄로만 보이고 더 새 값이 남습니다. 서버가 모르는 내부 이름의 창은 보이지 않습니다.
 
 한도 값은 상태 폴더의 `usage-limits.json`에 저장되어 서버를 다시 시작해도 남습니다.
+
+다른 모델에 작업을 맡길 때는 대상 모델에 적용되는 한도 중 하나라도 남은 비율이 설정에서 정한 예비 비율 이하이면 위임을 거절합니다. 예를 들어 주간 한도를 10% 남기도록 설정하면 10%가 남은 시점에도 위임을 거절합니다. 초기화 시각이 지난 기록은 위임을 막지 않습니다.
 
 ## 사용량 탭의 환산액
 
@@ -315,6 +317,8 @@
 
 1.6.23 전체 검사와 별도 재검사에서 모두 `g2`(189행)가 실패했습니다(각 12/13 통과). 전체 검사에서는 자동 푸시를 켠 상태에서 첫 턴이 `a.txt`를, 재검사에서는 끈 상태에서 두 턴이 모두 `n.txt`를 자기 변경으로 기록했습니다. 두 경우 모두 미귀속 기록은 기대 1건에 실제 0건이었습니다. 직전 1.6.22 사본에서 시계를 조정하지 않고 각 설정을 8회씩 살폈습니다. 두 번째 턴 시작과 첫 턴 종료가 같은 밀리초였던 2건은 실패했고 1~2ms 겹친 14건은 통과했습니다. 1.6.23의 두 실패 당시 시각은 기록되지 않았습니다. 귀속 문제는 미해결입니다.
 
+1.6.24 전체 검사에서는 `h`(216행)에서 A2가 B2의 `x.js` 변경을 자기 변경으로 기록했습니다. 별도 검사에서는 `h`가 통과했지만 자동 푸시를 끈 `g2`(189행)에서 두 턴 모두 `n.txt`를 자기 변경으로 기록했습니다. 두 검사 모두 13개 중 12개가 통과했습니다. 별도 사본에서 작업 시각을 기록하며 두 시험을 6회씩 실행했을 때는 모두 1~2ms 겹쳤고 실패가 재현되지 않았습니다. 최초 두 검사에는 해당 시각이 없으며 귀속 문제는 미해결입니다.
+
 ### 가짜 CLI로 도는 개별 시험
 
 아래 시험은 서버를 두 번째 인스턴스로 띄우고, 실제 CLI 대신 가짜 CLI(`tests/shared-conversation`의 것)를 씁니다. 모델을 부르지 않고 운영 서버의 상태 파일도 건드리지 않습니다. `node <파일>`로 하나씩 실행하거나, `npm run test:all -- window`로 차례로 모두 돌립니다.
@@ -386,7 +390,7 @@
 
 ## 근거 코드
 
-- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도 확인 예약과 한도 저장(`noteLimits`), Antigravity 초기 조회 예약, Claude 모델 이름 확인과 CLI 업데이트 예약, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할 검사 예약
+- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도 확인 예약, Antigravity 초기 조회 예약, Claude 모델 이름 확인과 CLI 업데이트 예약, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할 검사 예약
 - `src/server/conversations.js` — 세션 탐색, 대화 묶기와 목록, 제목 선택, 대화 파일 앞부분 캐시
 - `src/server/turn-steps.js` — 실시간 단계, 도구 표시 문구, 하위 에이전트 갱신과 종료된 턴의 기록. 기존 단계 기록 캐시를 사용합니다.
 - `src/server/conversation-batches.js` — 여러 모델에 함께 보낸 요청, 합칠 대화 후보, `merge-log.jsonl`에 저장하는 병합 기록
@@ -403,6 +407,7 @@
 - `src/server/schedules.js` — 예약 시각·놓친 실행 처리, 예약 작업, 다이제스트 생성·목록, 생성 중 재시작 보호
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원, 복원 중 재시작 보호, 오래된 참조 정리
 - `src/server/claude-cli.js` — 모델 이름 확인(`claudeProbe`, `claudeNoteModel`), 모델 목록(`claudeModelList`), 자동 업데이트(`claudeUpdate`)와 상태(`claudeCliState`)
+- `src/server/subscription-limits.js` — 한도 저장과 표시(`noteLimits`, `limitView`, `limitLine`), 위임 가능 여부와 모델별 요약(`availability`, `modelsSummary`)
 - `src/server/codex-limits.js` — 서버와 작업자의 한도 이벤트 병합(`noteCodexLive`), 세션 파일 조회(`codexLimitsFromRollouts`)
 - `src/server/agy-cli.js` — 모델 목록과 세션 캐시 갱신(`agyModels`, `noteAgySessionModels`), 한도 조회와 사용률 환산(`agyLimitsRefresh`, `parseAgyUsage`)
 - `src/server/claude-limits.js` — 한도 창 이름 통일(`normalizeClaudeLimits`), 캐시·CLI 조회(`claudeLimitsRefresh`), 마지막 확인 결과와 다음 시도 시각(`claudeLimitState`)

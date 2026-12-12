@@ -109,10 +109,10 @@ The console messages are in Korean only.
 | A backup or restore job is running | Backup or restore in progress |
 | The Claude CLI is being updated | Updating Claude CLI |
 | A command a model ran in a side pane terminal is still running | A command a model ran in a terminal has not finished (…). Restart once it ends, or end it in the side pane first |
-| The saved `live-view.js`, `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js` or `work-branch.js` has a syntax error | The saved … has a syntax error, so the server was not restarted. … |
+| The saved `live-view.js`, `prompts.js`, `usage.js`, `subscription-limits.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js` or `work-branch.js` has a syntax error | The saved … has a syntax error, so the server was not restarted. … |
 | There is no autostart loop | The auto-start loop is not running, so the server would not come back if stopped now. … |
 
-The same "is there anything that must not be cut off now" also shows in `busy` of `GET /api/meta` (an empty string when there is nothing). The syntax check uses `node --check` for `live-view.js` and the extracted `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js` and `work-branch.js`, and the error names the file that failed. It does not check the other modules under `src/` or the page files.
+The same "is there anything that must not be cut off now" also shows in `busy` of `GET /api/meta` (an empty string when there is nothing). The syntax check uses `node --check` for `live-view.js` and the extracted `prompts.js`, `usage.js`, `subscription-limits.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js` and `work-branch.js`, and the error names the file that failed. It does not check the other modules under `src/` or the page files.
 
 ### When there is no loop
 
@@ -169,6 +169,8 @@ What the display means:
 - **Claude's window names** — **5-hour** and **Weekly** count all models together; a row with a model name, such as **Fable · Weekly**, is a weekly window that counts that model on its own (it shows in the usage panel, not in the header badge). A turn's limit event names the same window by Claude Code's internal name (such as `seven_day_overage_included`, at present Fable's weekly window); the server files it under the name `/usage` uses, so one window is one row and the newer value stays. A window under an internal name the server does not know is not shown.
 
 The limit values are saved in `usage-limits.json` in the state folder and survive a server restart.
+
+Delegation is declined if any applicable window has no more quota left than the configured reserve. For example, with a 10% weekly reserve, exactly 10% remaining still blocks delegation. Once the reset time has passed, that reading no longer blocks delegation.
 
 ## Cost estimates in the usage tab
 
@@ -317,6 +319,8 @@ In 1.6.22, both the full run and a separate rerun failed `h` at line 216 (12 of 
 
 In 1.6.23, both the full run and a separate rerun failed `g2` at line 189 (12 of 13 tests passed each time). With auto-push on, the first turn recorded `a.txt` as its own in the full run. With auto-push off, both turns claimed `n.txt` in the rerun. Each case produced zero unattributed records instead of one. On a copy of 1.6.22 we observed eight runs per setting without adjusting the clock. The two cases where the second turn started in the same millisecond the first ended failed. All 14 cases with 1–2 ms of overlap passed. The 1.6.23 failures lack those timestamps. Attribution remains unresolved.
 
+In 1.6.24, the full run failed `h` at line 216 when A2 recorded B2’s edit to `x.js` as its own. In a separate rerun, `h` passed but `g2` failed at line 189 with auto-push off. Both turns recorded `n.txt` as their own. Each run passed 12 of 13 tests. Six additional runs of each test on a separate copy with timestamps logged showed 1–2 ms of overlap and no failures. The first two runs lack those timestamps. Attribution remains unresolved.
+
 ### Individual tests run with fake CLIs
 
 The tests below start the server as a second instance and use fake CLIs (the ones in `tests/shared-conversation`) instead of the real ones. They call no model and do not touch the production server's state files. Run them one at a time with `node <file>`, or all in a row with `npm run test:all -- window`.
@@ -388,7 +392,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 
 ## Source code
 
-- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason` and `holdWork`, `/api/restart`, `/api/meta`, scheduling Claude limit checks and saving readings (`noteLimits`), scheduling initial Antigravity checks, scheduling Claude model checks and CLI updates, `agyCreditsOn`, `authHint`, `sameOrigin`, sign-in lock, scheduling record file rotation checks
+- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason` and `holdWork`, `/api/restart`, `/api/meta`, scheduling Claude limit checks, scheduling initial Antigravity checks, scheduling Claude model checks and CLI updates, `agyCreditsOn`, `authHint`, `sameOrigin`, sign-in lock, scheduling record file rotation checks
 - `src/server/conversations.js` — session discovery, conversation grouping and listing, title selection, transcript-head cache
 - `src/server/turn-steps.js` — live steps, tool labels, subagent updates and finished-turn records; uses the existing step journal cache
 - `src/server/conversation-batches.js` — multi-model sends, merge candidates and the merge history in `merge-log.jsonl`
@@ -405,6 +409,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 - `src/server/schedules.js` — due times and missed-run handling, scheduled jobs, digest generation and listing, restart protection during generation
 - `src/server/snapshots.js` — snapshot persistence, capture and restoration, restart protection during restoration, old-reference cleanup
 - `src/server/claude-cli.js` — model discovery (`claudeProbe`, `claudeNoteModel`), model list (`claudeModelList`), automatic updates (`claudeUpdate`) and status (`claudeCliState`)
+- `src/server/subscription-limits.js` — storage and display (`noteLimits`, `limitView`, `limitLine`), delegation checks and model summaries (`availability`, `modelsSummary`)
 - `src/server/codex-limits.js` — merging server and worker limit events (`noteCodexLive`) and checking session files (`codexLimitsFromRollouts`)
 - `src/server/agy-cli.js` — model list updates from the CLI and sessions (`agyModels`, `noteAgySessionModels`), quota checks and usage conversion (`agyLimitsRefresh`, `parseAgyUsage`)
 - `src/server/claude-limits.js` — matching window names (`normalizeClaudeLimits`), cache and CLI checks (`claudeLimitsRefresh`), last check and next attempt (`claudeLimitState`)

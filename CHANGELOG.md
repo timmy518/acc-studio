@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.24 — 2026-12-13
+
+### Changed
+
+- Moved subscription limit storage, display and quota checks for delegation into `src/server/subscription-limits.js` for Claude, Codex and Antigravity. The module uses the existing `usage-limits.json` file and settings.
+- Added the module to the syntax checks before restart. Regression tests cover per-window timestamps, resets and the quota reserved during delegation.
+
 ## 1.6.23 — 2026-12-13
 
 ### Changed
