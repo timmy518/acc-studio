@@ -3,9 +3,9 @@
 // through POST /api/work-branch in live-view.js. People have no page for it (the studio page is closed unless WORK_STUDIO_UI=1).
 // The folder the calling turn works in is the main line. A branch is a copy of that folder as it is at fork time, owned by
 // one model (a studio task with a checkout folder); the owner works in the copy through branch turns, which have work_version.
-// Merging applies the branch's changes to the folder with a three-way merge against the folder as it is now. live-view.js
-// decides by the turn's permission whether the user is asked, runs the checks, and this module writes the files. The studio's
-// main follows the folder, so it records every fork and merge.
+// Merging applies the branch's changes to the folder with a three-way merge against the folder as it is now.
+// src/server/work-branch.js checks the turn's permissions, asks for approval when needed and runs the checks.
+// This module writes the files. The studio's main follows the folder, so it records every fork and merge.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), crypto = require('node:crypto'), { spawnSync } = require('node:child_process');
 const T = require('./studio-tree'), objects = require('./studio-objects');
 const i18n = require('../../server/i18n'); // a branch's default title is in the window's language

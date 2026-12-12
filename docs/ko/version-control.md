@@ -532,7 +532,8 @@ CLI가 자체로 붙이는 시스템 프롬프트와 도구 정의는 여기에 
 - `src/versions/file-journal.js` (`WORK_ENABLE_FILE_JOURNAL=1`일 때만 쓰는 개별 저장 이력, 기본 꺼짐)
 - `src/studio/ops/turn-context.js` (턴 맥락 기록, 단계 목록, 잘라 보여 주기)
 - `src/studio/core/studio-objects.js` (내용 조각 저장)
-- `src/studio/core/studio-branch.js` (`work_branch`)
+- `src/server/work-branch.js` (`work_branch` 요청 처리와 합치기 승인)
+- `src/studio/core/studio-branch.js` (분기 사본 만들기, 변경 비교, 파일 합치기)
 - `src/server/live-view.js` (턴 시작·끝 처리, `/versions`·`/api/work-versions`·`/api/turns`·`/api/steps`·`/api/files`·`/api/snapshots` 경로, 프롬프트 조립, 이어받은 맥락 묶음)
 - `web/versions.html`, `web/code-diff.js`, `web/chat.html`
 - `docs/ko/design/work-versions.md`, `docs/ko/design/context-versions.md`, 옛 `README.md` 1장 2)·3)

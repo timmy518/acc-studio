@@ -301,7 +301,8 @@ Antigravity에는 강도 키가 따로 없습니다. 화면의 Antigravity 「�
 ## 근거 코드
 
 - `src/server/agent-settings.js` — 설정 키, 받는 값, 적용 시점, 자동에서도 묻는 항목, 대상 아님 목록
-- `src/server/live-view.js` — `/api/agent/settings`·`send`·`note`·`stop`·`delegate` 처리, `settingsToolOn`, `workBranch`·`branchRun`·`branchMerge`, `agentLimitsOf`, `availability`, `/api/approval/ask`
+- `src/server/live-view.js` — `/api/agent/settings`·`send`·`note`·`stop`·`delegate` 처리, `settingsToolOn`, `agentLimitsOf`, `availability`, `/api/approval/ask`
+- `src/server/work-branch.js` — 모델별 분기 작업 배정과 권한 제한
 - `src/server/context-continuation.js` — `tcToolOn`
 - `src/server/prompts.js` — `TOOLS_HEAD`, `needsToolsHead`, `toolsHeadVer`
 - `src/server/agent-messages.js` — 실행 중인 턴으로의 메시지

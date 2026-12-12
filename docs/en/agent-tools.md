@@ -513,7 +513,8 @@ Set these under **Forwarding and delegation between models** in ⚙ Settings. Le
 - `hooks/agentchat-mcp.js` — tool definitions, conditional tools, wait times
 - `hooks/approval-mcp.js` — Claude's approval passage
 - `hooks/handoff-agy.js` — receiving messages in Antigravity (`hook_inbox`)
-- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP sessions, `settingsToolOn`, `workBranch`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `buildCommand`, `codexToolArgs`, Antigravity ACP sessions, `settingsToolOn`, `agyPermission`, `agentLimitsOf`, `availability`
+- `src/server/work-branch.js` — `workBranch`, `branchRun`, `branchMerge`
 - `src/server/context-continuation.js` — `tcToolOn`, `maybeStartFresh`, `prepareCross`
 - `src/server/prompts.js` — `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `byLang`
 - `src/server/agent-messages.js` — order and format of messages into running turns

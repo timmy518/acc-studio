@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.18 — 2026-12-12
+
+### Changed
+
+- Moved the `work_branch` tool handler into `src/server/work-branch.js`. Models use the same commands and approval rules to divide work and merge the results.
+- Added the module to the restart syntax check and language check. Regression tests cover permission limits on branch tasks and merge approval.
+
 ## 1.6.17 — 2026-12-12
 
 ### Changed

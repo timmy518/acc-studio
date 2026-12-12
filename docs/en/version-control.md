@@ -532,7 +532,8 @@ This is only an overview. The design and details are in [design/work-versions.md
 - `src/versions/file-journal.js` (the per-save history used only with `WORK_ENABLE_FILE_JOURNAL=1`, off by default)
 - `src/studio/ops/turn-context.js` (turn context record, step list, trimmed display)
 - `src/studio/core/studio-objects.js` (content chunk storage)
-- `src/studio/core/studio-branch.js` (`work_branch`)
+- `src/server/work-branch.js` (`work_branch` requests and merge approval)
+- `src/studio/core/studio-branch.js` (creating branch copies, comparing changes and merging files)
 - `src/server/live-view.js` (turn start and end handling, the `/versions`, `/api/work-versions`, `/api/turns`, `/api/steps`, `/api/files` and `/api/snapshots` routes, prompt assembly, the carried-over context pack)
 - `web/versions.html`, `web/code-diff.js`, `web/chat.html`
 - `docs/en/design/work-versions.md`, `docs/en/design/context-versions.md`, items 2) and 3) of chapter 1 of the old `README.md`
