@@ -792,6 +792,7 @@
 - `web/side-pane.js`, `src/server/file-view.js` (옆 패널, [옆 패널](side-pane.md#근거-코드))
 - `src/server/turn-end.js` (턴이 끝난 방식 `end`)
 - `src/server/turn-steps.js` — 실시간 단계 조립·갱신, 도구 표시 문구, 하위 에이전트 단계, 종료된 턴의 기록 저장·조회. 기존 `turn-step-store.js`의 기록 캐시를 사용합니다.
+- `src/server/conversation-helpers.js`는 Claude Haiku로 제목 없는 대화의 제목을 짓고 대화 기록을 요약합니다.
 - `src/server/turn-files.js` — 턴에서 도구가 보고한 파일을 기록하고, 대화에 속한 세션들의 파일 목록을 조회합니다.
 - `src/server/shared-log.js` — 공유 대화 기록 읽기, 보관 파일 캐시와 분할, 삭제한 세션의 기록 필터링.
 - `src/server/teams.js` — 팀원 작업과 프롬프트, 동시·순차 실행, 결과 종합, 완료와 중단. HTTP 라우트는 `live-view.js`에 남습니다.
@@ -799,7 +800,7 @@
 - `src/server/conversations.js` — 알려진 세션 탐색, 연결된 대화 목록, 제목, 정렬, 하위 세션 목록.
 - `src/server/schedules.js` — 예약 시각 계산, 놓친 실행 처리, 예약 작업, 하루 다이제스트 생성과 목록. 타이머와 HTTP 라우트는 `live-view.js`에 남습니다.
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원 미리보기·복원·오래된 참조 정리. 설정과 HTTP 라우트는 `live-view.js`에 남습니다.
-- `src/server/live-view.js` (경로 전체: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `prepareCross`, `maybeStartFresh`, `maybeAutoReview`, `maybeAutoName`, `summarize`, `blockedBy`, `preemptJob`, `openElsewhere`, `handOffToClaudeApp`, `restartBlocker`, `busyReason`, `deleteConversation`·`purgeDeleted`, `/api/agent/*`의 `send`·`delegate`·`note`)
+- `src/server/live-view.js` (경로 전체: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `prepareCross`, `maybeStartFresh`, `maybeAutoReview`, `blockedBy`, `preemptJob`, `openElsewhere`, `handOffToClaudeApp`, `restartBlocker`, `busyReason`, `deleteConversation`·`purgeDeleted`, `/api/agent/*`의 `send`·`delegate`·`note`)
 - `src/server/conversation-delete.js` (지울 때 기록 파일을 안전하게 다시 쓰기, 첨부 경로 찾기)
 - `src/server/codex-child-sessions.js` (보조 세션 목록과 작업 로그 읽기, 하위 스레드의 토큰)
 - `src/server/claude-subagents.js` (Claude 하위 에이전트: 턴의 실시간 기록 `subEvent`·`subResult`·`subView`, 본 대화 밖 사용량 `noteResult`·`outsideMain`, 보조 세션 목록과 작업 로그 `ClaudeSubagentFiles`)

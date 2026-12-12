@@ -2450,63 +2450,11 @@ function limitView(lim, extra) {
 // window names in the server's language ("Fable · 주간" → "Fable · Weekly"); the stored names stay Korean
 const winLabel = k => (k === 'five_hour' ? T('5시간') : k === 'seven_day' ? T('주간') : k.replace(/ · (5시간|주간)$/, (m, w) => ' · ' + (w === '5시간' ? T('5시간') : T('주간'))));
 function limitLine(lim) { return lim && lim.windows ? Object.entries(limitView(lim).windows).map(([k, w]) => `${winLabel(k)} ${w.stale ? '—' : Math.round(w.pct || 0) + '%'}`).join(' · ') : '-'; }
-// ---------- small helper calls to Claude (Haiku): conversation names and summaries (counted as 'helper' usage) ----------
-function askHaiku(prompt, timeoutMs, kind) {
-  return new Promise(resolve => {
-    const cwd = helperDir();
-    let child;
-    try {
-      child = spawnModel(CLAUDE_BIN, ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'haiku', '--effort', 'low', '--permission-mode', 'manual', '--max-turns', '1',
-        '--disallowedTools', 'Bash', 'PowerShell', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Read', 'Glob', 'Grep', 'Task'],
-        { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) });
-    } catch (e) { return resolve(null); }
-    const startedAt = new Date().toISOString();
-    let buf = '', result = null;
-    const onLine = line => { let o; try { o = JSON.parse(line); } catch (e) { return; } if (o.type === 'rate_limit_event' && o.rate_limit_info) noteLimits('claude', normalizeClaudeLimits(o.rate_limit_info)); else if (o.type === 'result') result = o; };
-    const timer = setTimeout(() => { try { child.kill(); } catch (e) { /* ignore */ } }, timeoutMs || 90000);
-    child.stdout.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) onLine(line); } });
-    child.stderr.on('data', () => {});
-    child.on('error', () => { clearTimeout(timer); resolve(null); });
-    child.on('close', () => {
-      clearTimeout(timer); if (buf.trim()) onLine(buf.trim());
-      if (result) recordUsage({ agent: 'claude', model: 'haiku', effort: 'low', kind: kind || 'helper', startedAt, finishedAt: new Date().toISOString(), ok: !result.is_error, sessionId: result.session_id || null, cwd }, claudeUsage({ model: 'haiku' }, result));
-      resolve(result && !result.is_error && typeof result.result === 'string' ? result.result.trim() : null);
-    });
-    try { child.stdin.on('error', () => {}); child.stdin.end(prompt); } catch (e) { /* ignore */ }
-  });
-}
-const naming = new Set();
-async function maybeAutoName(job) {
-  if (!sessions.settings.autoName || !job.ok || !job.sessionId || job.debateId) return;
-  const root = rootOf(job.root || job.sessionId);
-  if (sessions.names[root] || naming.has(root)) return;
-  let conv = findConversation(root);
-  for (let i = 0; i < 4 && (!conv || conv.count < 2); i++) { await new Promise(r => setTimeout(r, 5000)); refresh(); conv = findConversation(root); } // the hooks may still be writing this turn
-  if (!conv || conv.count < 2) return;
-  const members = new Set(conv.members);
-  const firstUser = cache.entries.find(e => members.has(e.session_id) && e.role === 'user');
-  const firstAnswer = cache.entries.find(e => members.has(e.session_id) && e.role !== 'user' && e.role !== 'note');
-  if (!firstUser || !firstAnswer) return;
-  naming.add(root);
-  try {
-    // the title is in the window's language: a Korean noun phrase, or a short English one
-    const u = stripContext(String(firstUser.summary)).slice(0, 600), a = String(firstAnswer.summary).slice(0, 600);
-    const name = await askHaiku(byLang(`다음 대화에 붙일 제목을 한국어 명사구로 12자 이내로 지어라. 따옴표나 설명 없이 제목만 한 줄로 출력하라.\n\n사용자: ${u}\n답변: ${a}`,
-      `Give the conversation below a title: an English noun phrase of at most 6 words. Output only the title, on one line, with no quotes or explanation.\n\nUser: ${u}\nAnswer: ${a}`), 60000);
-    const clean = (name || '').split('\n')[0].replace(/^["'「『\[]+|["'」』\]]+$/g, '').trim().slice(0, byLang(30, 60));
-    if (clean && !sessions.names[root] && !sessions.deleted[root]) { sessions.names[root] = clean; sessions.autoNamed[root] = new Date().toISOString(); saveSessions(); broadcast('conv.renamed', { root, name: clean, auto: true }); }
-  } finally { naming.delete(root); }
-}
-async function summarize(root) {
-  const conv = findConversation(root); const members = membersOf(root); if (conv) for (const m of conv.members) members.add(m);
-  const tr = transcriptOf(members);
-  if (!tr.turns) return { error: T('요약할 기록이 없습니다') };
-  const release = holdWork(T('대화 요약을 만드는 중입니다. 끝난 뒤 다시 시작하세요'), root); let text;
-  try { text = await askHaiku(byLang(`다음은 사용자와 AI(${AGENTS.map(a => NAME[a]).join('·')})의 대화 기록이다. 한국어로 5줄 이내로 요약하라. 결정된 것, 만들어진 것, 남은 일을 구분해 적고, 추측은 하지 마라.`, `Below is the record of a conversation between the user and AI (${AGENTS.map(a => NAME[a]).join(', ')}). Summarize it in English in at most 5 lines. Keep what was decided, what was made and what is left apart, and do not guess.`) + `\n\n${tr.text}`, 120000); } finally { release(); }
-  if (!text) return { error: T('요약을 만들지 못했습니다(Claude 호출 실패)') };
-  sessions.summaries[root] = { ts: new Date().toISOString(), text }; saveSessions();
-  return { ok: true, root, summary: sessions.summaries[root] };
-}
+const { askHaiku, maybeAutoName, summarize } = require('./conversation-helpers').createConversationHelpers({
+  helperDir, spawnModel, CLAUDE_BIN, cleanChildEnv, noteLimits, normalizeClaudeLimits, recordUsage, claudeUsage,
+  getSessions: () => sessions, getEntries: () => cache.entries, rootOf, findConversation, refresh, stripContext, byLang, saveSessions, broadcast,
+  membersOf, transcriptOf, holdWork, T, AGENTS, NAME,
+});
 // Debate flow lives in its module; request validation and queue ownership stay here.
 const { debates, startDebate, stopDebate } = require('./debates').createDebates({
   getSessions: () => sessions, getJobs: () => jobs, getQueues: () => queues,
@@ -3064,7 +3012,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

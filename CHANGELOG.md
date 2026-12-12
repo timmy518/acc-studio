@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.12 — 2026-12-12
+
+### Changed
+
+- Moved automatic conversation titles, on-demand summaries and the Claude Haiku call they share into `src/server/conversation-helpers.js`. Daily digests use the same call.
+- Added `conversation-helpers.js` to the restart syntax check and language check. Regression tests cover helper output, usage records, naming and summaries.
+
 ## 1.6.11 — 2026-12-12
 
 ### Changed
