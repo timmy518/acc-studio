@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.11 — 2026-12-12
+
+### Changed
+
+- Moved per-turn file tracking into `src/server/turn-files.js`. It collects paths reported by tools, forwards confirmed edits to the work record and saves the turn’s file list in `turn-files.jsonl`.
+- Added `turn-files.js` to the restart syntax check and language check. Regression tests cover tool results, repeated paths, and saving and reading session records.
+
 ## 1.6.10 — 2026-12-12
 
 ### Changed

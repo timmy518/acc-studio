@@ -636,42 +636,9 @@ const AUTO_EXCLUDES = [
   process.env.NAS_BACKUP_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR),
   fs.existsSync(path.join(APP_ROOT, 'option-a.local.json')) ? APP_ROOT : null
 ].filter(Boolean);
-function captureTouchedBefore(job, file) {
-  if (versions && process.env.WORK_DISABLE_TOUCHED !== '1' && job && file) {
-    try { versions.captureBeforeEdit(job, file, AUTO_EXCLUDES); } catch {}
-  }
-}
-function rememberToolFile(job, toolId, file) {
-  captureTouchedBefore(job, file);
-  if((job.version || job.fileJournal || job.watchedBaselines?.length || job.touchedBefore?.size) && toolId && file) {
-    const pending=(job.pendingFileEdits ||= new Map());
-    if(!pending.has(toolId))fileJournal?.capture(job.fileJournal,file,'before');
-    pending.set(toolId,file);
-  }
-}
-function finishToolFile(job, toolId, ok) {
-  const file=job.pendingFileEdits?.get(toolId);
-  if(!file)return;
-  job.pendingFileEdits.delete(toolId);
-  fileJournal?.capture(job.fileJournal,file,ok?'tool':'finish');
-  if(ok){(job.editedPaths ||= []).push(file);versionEvent(job,'file.edited',{path:file});try{versions?.watchClaim(job,file);}catch{}}
-}
-function addFile(job, file, kind, confirmed=false) {
-  if (!file) return;
-  if(confirmed){fileJournal?.capture(job.fileJournal,file,'tool');(job.editedPaths ||= []).push(file);versionEvent(job,'file.edited',{path:file});try{versions?.watchClaim(job,file);}catch{}}
-  const p = String(file).replace(/\\/g, '/');
-  job.files = job.files || [];
-  const prev = job.files.find(f => f.path.toLowerCase() === p.toLowerCase());
-  if (prev) { if (kind === 'delete') prev.kind = 'delete'; return; }
-  job.files.push({ path: p, kind: kind || 'edit' });
-}
-function recordTurnFiles(job) {
-  if (!job.files || !job.files.length) return;
-  try { fs.appendFileSync(TURN_FILES, JSON.stringify({ ts: job.finishedAt, jobId:job.id, agent: job.agent, session_id: job.sessionId || null, root: job.root || null, cwd: job.cwd, files: job.files }) + '\n'); } catch (e) { /* ignore */ }
-}
-function turnFilesFor(sessionIds) {
-  try { return fs.readFileSync(TURN_FILES, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(r => r && sessionIds.has(r.session_id)); } catch (e) { return []; }
-}
+const { captureTouchedBefore, rememberToolFile, finishToolFile, addFile, recordTurnFiles, turnFilesFor } = require('./turn-files').createTurnFiles({
+  TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent,
+});
 // The side pane's file reader (src/server/file-view.js): a conversation reads the files under its working folders and the registered
 // project folders, and the files its turn records name; the password folder and the state folder are never read.
 // Nor are the vault's files where src/auth/secret-vault.js really keeps them for both state folders it is given (login-auth gets
@@ -3097,7 +3064,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
