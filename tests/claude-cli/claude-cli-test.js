@@ -1,5 +1,5 @@
 'use strict';
-// Token-free test of the Claude model names with versions and the daily Claude CLI update (live-view.js: claudeProbe,
+// Token-free test of the Claude model names with versions and the daily Claude CLI update (claude-cli.js and live-view.js: claudeProbe,
 // claudeNoteModel, claudeModelList, claudeUpdate, blockedBy 'update'). The picker used to show plain "Opus" and "Fable" whatever the
 // CLI ran, and a window that only runs `claude -p` never updated its CLI (it stayed on 2.1.318, where `fable` is Fable 5.1).
 // It starts live-view.js as a test instance on port 47861 with the fake CLIs of tests/shared-conversation (instance.js); CLAUDE_BIN

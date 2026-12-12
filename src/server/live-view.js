@@ -33,6 +33,7 @@ const { treeKillOn } = require('./kill-tree');
 const { cliCommand } = require('./cli-command');
 const { createPrompts, CONTEXT_END, byLang, ultraLine, toolsHeadVer } = require('./prompts');
 const { num, kstDay, createUsage } = require('./usage');
+const { claudeModelName, createClaudeCli } = require('./claude-cli');
 const { createSnapshots } = require('./snapshots');
 const { createConversations, readHead, readTail, stripContext } = require('./conversations');
 const i18n = require('./i18n'); // the UI language of the pages and of the server's own messages (settings.lang)
@@ -278,7 +279,6 @@ rf.onsubmit=async e=>{e.preventDefault();const rm=document.getElementById('rm');
 document.getElementById('copyCode').onclick=()=>{const c=document.getElementById('newCode').textContent;if(navigator.clipboard)navigator.clipboard.writeText(c);document.getElementById('copyCode').textContent=${lpJs('복사됨')}};document.getElementById('goHome').onclick=()=>{location.href='/'};}</script></body></html>`;
 
 // ---------- model choices ----------
-const CLAUDE_MODELS = [{ slug: '', name: '기본' }, { slug: 'fable', name: 'Fable' }, { slug: 'opus', name: 'Opus' }, { slug: 'sonnet', name: 'Sonnet' }, { slug: 'haiku', name: 'Haiku' }];
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const EFFORT_RE = /^(minimal|low|medium|high|xhigh|max|ultra|persistent|none)?$/; // Model-specific support for persistent is checked after resolving the model.
 const { refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion } = require('./model-catalog').createModelCatalog({
@@ -1443,7 +1443,7 @@ function markBranchSession(job) { // a branch turn's session (work_branch run) i
 // brand-new conversation whose session does not exist yet; the hooks then look the session up in the map).
 // AGENT_CHAT_AGENT / AGENT_CHAT_MODEL / AGENT_CHAT_COMMIT_*: who works in this turn and the window's commit settings, read by the commit-msg hook (scripts/install-git-hooks.js) that credits the owner and the turn's model on a commit made by hand
 function projEnv(job) { const cm = sessions.settings.commit || {}; return { AGENT_CHAT_CONV: jobRoot(job) || '', AGENT_CHAT_PROJECT: (job && job.project) || '', AGENTS_PROJECT_MAP: PROJECT_MAP, AGENT_CHAT_AGENT: (job && job.agent) || '', AGENT_CHAT_MODEL: turnModelId(job), AGENT_CHAT_COMMIT_AUTHOR: cm.author === 'model' ? 'model' : 'owner', AGENT_CHAT_COMMIT_OWNER: cm.owner || '', AGENT_CHAT_COMMIT_CREDIT: cm.credit === false ? '0' : '' }; }
-function turnModelId(job) { const m = String((job && job.model) || ''); try { return (job && job.agent === 'claude' && claudeCli.ids[m]) || m; } catch { return m; } }
+function turnModelId(job) { const m = String((job && job.model) || ''); try { return (job && job.agent === 'claude' && getClaudeIds()[m]) || m; } catch { return m; } }
 // The conversation's assignment wins, else the group of the working folder. A brand-new conversation has no root yet: the project
 // the user chose for it (job.chosenProject) is assigned as soon as its first session exists (projectOnLink). A fork starts in the
 // project of the conversation it came from; a delegated sub-task in an unknown folder (a branch copy) in the project of the turn that delegated it.
@@ -1814,7 +1814,7 @@ let usageLog = [];
 try { usageLog = fs.readFileSync(USAGE_FILE, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(r => r && r.ts); } catch (e) { /* none yet */ }
 // Getters preserve replacements of the ledger and discovered model aliases.
 const { claudeUsage, codexUsage, agyUsage, usageReport } = createUsage({
-  getUsageLog: () => usageLog, getClaudeIds: () => claudeCli.ids,
+  getUsageLog: () => usageLog, getClaudeIds: () => getClaudeIds(),
   claudeModelName, asAgent, codexChildren, codexChildTotals, claudeSubs, codexModelOf,
   getLimitsReport: () => ({ claude: (claudeLimitsRefresh(), limitView(limits.claude, { refresh: claudeLimitState() })), codex: limitView(codexLimitsFromRollouts()), antigravity: (agyLimitsRefresh(), limitView(limits.antigravity)) /* asking agy or claude /usage costs no turn; each at most once in ten minutes */ }),
 });
@@ -1861,118 +1861,16 @@ const { normalizeClaudeLimits, claudeLimitsRefresh, claudeLimitState, CLAUDE_LIM
 // Without a page asking, the figure is still kept within about six hours: checked a minute after the start, then every half hour,
 // and refreshed only when older than that. A page asking through /api/usage refreshes a figure older than ten minutes.
 setTimeout(() => { claudeLimitsRefresh(CLAUDE_LIMIT_IDLE); setInterval(() => claudeLimitsRefresh(CLAUDE_LIMIT_IDLE), 30 * 60000); }, 60000);
-// ---- Claude model names with their versions, and a Claude CLI that keeps itself current ----
-// The picker's Claude entries are aliases (fable, opus, …) that each CLI version maps to a model of its own: CLI 2.1.318 ran `fable`
-// as Fable 5.1, 2.1.321 and later run Fable 5.2. Which model an alias stands for is read from the CLI: the init line of
-// `claude -p /cost --model <alias>` names it (num_turns 0, no tokens, about 6 s; checked on 2.1.318 and 2.1.339), and so does the init
-// line of every local Claude turn. Kept per build of the executable (its size and time) in state/claude-models.json.
-// A window that only runs `claude -p` never updates the CLI (the interactive CLI updates itself, -p does not), which kept this window
-// on 2.1.318 from 2026-11-04 to 2026-12-08. So `claude update` runs at most once a day while nothing else is under way; Claude turns that
-// arrive meanwhile wait in the queue (blockedBy 'update') and a restart is refused (holdWork) until it has finished. The update moves
-// the running executable aside (claude.exe.old.*) before it puts the new one in place. CLAUDE_AUTO_UPDATE=0 turns the update off.
-const CLAUDE_MODELS_FILE = path.join(STATE_DIR, 'claude-models.json');
-const CLAUDE_PROBE_RETRY = 30 * 60000, CLAUDE_UPDATE_EVERY = 24 * 3600000;
+// Claude CLI discovery and automatic updates share the live queue and restart state.
+const {
+  claudeModelList, claudeCliState, claudeNoteModel, claudeProbe, claudeUpdate,
+  getClaudeIds, isClaudeUpdating, CLAUDE_PROBE_RETRY,
+} = createClaudeCli({
+  STATE_DIR, CLAUDE_BIN, spawnModel, cleanChildEnv, helperDir, recordUsage, claudeUsage,
+  broadcast, isRestarting: () => restarting, claudeLimitState, busyReason, holdWork, pump, T,
+});
 // the first look 90 s after the start (the first update check after 10 minutes, then every 10 minutes); a test instance shortens these
 const CLAUDE_PROBE_START = Number(process.env.CLAUDE_PROBE_START_MS) || 90000, CLAUDE_UPDATE_CHECK = Number(process.env.CLAUDE_UPDATE_CHECK_MS) || 10 * 60000, CLAUDE_UPDATE_START = Number(process.env.CLAUDE_UPDATE_START_MS) || CLAUDE_UPDATE_CHECK;
-const claudeCli = (() => {
-  let s = {}; try { s = JSON.parse(fs.readFileSync(CLAUDE_MODELS_FILE, 'utf8')) || {}; } catch (e) { /* first run */ }
-  return { stamp: String(s.stamp || ''), version: String(s.version || ''), ids: s.ids && typeof s.ids === 'object' ? s.ids : {}, paidStamp: String(s.paidStamp || ''),
-    updateAt: Number(s.updateAt) || 0, updated: s.updated || null, updateError: String(s.updateError || ''), probing: false, updating: false, failed: {} };
-})();
-function saveClaudeCli() {
-  try {
-    fs.mkdirSync(STATE_DIR, { recursive: true });
-    const tmp = CLAUDE_MODELS_FILE + '.tmp-' + crypto.randomUUID().slice(0, 8);
-    const { stamp, version, ids, paidStamp, updateAt, updated, updateError } = claudeCli;
-    fs.writeFileSync(tmp, JSON.stringify({ stamp, version, ids, paidStamp, updateAt, updated, updateError }, null, 1));
-    fs.renameSync(tmp, CLAUDE_MODELS_FILE);
-  } catch (e) { /* memory only */ }
-}
-function claudeBinStamp() { try { const s = fs.statSync(CLAUDE_BIN); return s.isFile() ? `${s.size}:${Math.round(s.mtimeMs)}` : ''; } catch (e) { return ''; } }
-// a new build of the CLI may map the aliases differently: what was read for the old one is dropped
-function claudeStampCheck() {
-  const stamp = claudeBinStamp(); if (!stamp || stamp === claudeCli.stamp) return false;
-  claudeCli.stamp = stamp; claudeCli.ids = {}; claudeCli.version = ''; claudeCli.failed = {}; saveClaudeCli(); return true;
-}
-// "claude-opus-5-5" → "Opus 5.5", "claude-fable-5-2" → "Fable 5.2", "claude-opus-4-1-20250805" → "Opus 4.1",
-// "claude-sonnet-4-5@20250929" → "Sonnet 4.5", "us.anthropic.claude-3-5-sonnet-20241022-v2:0" → "Sonnet 3.5"; '' when no family is named
-function claudeModelName(id) {
-  const s = String(id || '').toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/^.*?anthropic\./, '').replace(/-v\d+(:\d+)?$/, '');
-  const fam = (s.match(/(?:^|[-_.@])(fable|opus|sonnet|haiku)(?=$|[-_.@])/) || [])[1]; if (!fam) return '';
-  const nums = s.split(/[-_.@]/).filter(t => /^\d{1,2}$/.test(t));
-  return fam[0].toUpperCase() + fam.slice(1) + (nums.length ? ' ' + nums.join('.') : '');
-}
-// the picker's list: an alias that has been read shows its model ("Opus 5.5"); "기본" keeps its name and carries the model as `resolved`
-function claudeModelList() {
-  return CLAUDE_MODELS.map(m => { const id = claudeCli.ids[m.slug], nm = claudeModelName(id); if (!nm) return m; return m.slug ? { ...m, name: nm, id } : { ...m, id, resolved: nm }; });
-}
-function claudeCliState() {
-  return { version: claudeCli.version, probing: claudeCli.probing, updating: claudeCli.updating, updateAt: claudeCli.updateAt ? new Date(claudeCli.updateAt).toISOString() : null, updated: claudeCli.updated, updateError: claudeCli.updateError };
-}
-// what the init line of a local Claude turn says the alias it was started with stands for
-function claudeNoteModel(job, model, version) {
-  const slug = String((job && job.model) || '');
-  if (!CLAUDE_MODELS.some(m => m.slug === slug) || !claudeModelName(model)) return;
-  const fresh = claudeStampCheck(); let changed = fresh;
-  if (version && claudeCli.version !== String(version)) { claudeCli.version = String(version); changed = true; }
-  if (claudeCli.ids[slug] !== String(model)) { claudeCli.ids[slug] = String(model); changed = true; }
-  if (changed) { saveClaudeCli(); broadcast('meta.changed', {}); }
-  if (fresh) setTimeout(claudeProbe, 5000); // the other aliases of the new build
-}
-// One alias at a time, each run going on with the next one that has not been read; a failed alias is tried again after 30 minutes.
-function claudeProbe() {
-  if (claudeCli.probing || claudeCli.updating || restarting || !fs.existsSync(CLAUDE_BIN)) return;
-  claudeStampCheck();
-  const stamp = claudeCli.stamp; if (!stamp || claudeCli.paidStamp === stamp) return;
-  const slug = CLAUDE_MODELS.map(m => m.slug).find(s => !claudeCli.ids[s] && !(claudeCli.failed[s] > Date.now()));
-  if (slug === undefined) return;
-  claudeCli.probing = true;
-  const t0 = Date.now(), cwd = helperDir();
-  const args = ['-p', '/cost', '--max-turns', '1', '--no-session-persistence', '--strict-mcp-config', '--output-format', 'stream-json', '--verbose'];
-  if (slug) args.push('--model', slug);
-  let child;
-  try { child = spawnModel(CLAUDE_BIN, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) }); }
-  catch (e) { claudeCli.probing = false; claudeCli.failed[slug] = Date.now() + CLAUDE_PROBE_RETRY; return; }
-  let buf = '', model = '', version = '', result = null, over = false;
-  const onLine = line => { let o; try { o = JSON.parse(line); } catch (e) { return; } if (o.type === 'system' && o.subtype === 'init') { model = String(o.model || ''); version = String(o.claude_code_version || ''); } else if (o.type === 'result') result = o; };
-  const timer = setTimeout(() => { try { child.kill(); } catch (e) { /* ignore */ } }, 60000);
-  child.stdout.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) onLine(line); } });
-  child.stderr.on('data', () => {});
-  const finish = () => {
-    if (over) return; over = true; clearTimeout(timer); if (buf.trim()) onLine(buf.trim()); claudeCli.probing = false;
-    const u = (result && result.usage) || {};
-    // /cost calls no model today; should a future CLI send it to one, what it cost is recorded and this build is not asked again
-    if (result && (num(result.num_turns) || num(u.input_tokens) || num(u.output_tokens) || num(u.cache_read_input_tokens) || num(u.cache_creation_input_tokens))) {
-      claudeCli.paidStamp = stamp; saveClaudeCli();
-      recordUsage({ agent: 'claude', model: slug || 'default', effort: '', kind: 'limits', startedAt: new Date(t0).toISOString(), finishedAt: new Date().toISOString(), ok: !result.is_error, sessionId: result.session_id || null, cwd }, claudeUsage({ model: slug }, result));
-    }
-    if (claudeBinStamp() !== stamp) { setTimeout(claudeProbe, 1000); return; } // the executable changed while it ran
-    if (claudeModelName(model)) { claudeCli.ids[slug] = model; if (version) claudeCli.version = version; saveClaudeCli(); broadcast('meta.changed', {}); setTimeout(claudeProbe, 500); }
-    else claudeCli.failed[slug] = Date.now() + CLAUDE_PROBE_RETRY;
-  };
-  child.on('error', finish); child.on('close', finish);
-  try { child.stdin.on('error', () => {}); child.stdin.end(); } catch (e) { /* ignore */ }
-}
-function claudeUpdate() {
-  if (process.env.CLAUDE_AUTO_UPDATE === '0' || claudeCli.updating || claudeCli.probing || claudeLimitState().busy || restarting || !fs.existsSync(CLAUDE_BIN)) return;
-  if (Date.now() - claudeCli.updateAt < CLAUDE_UPDATE_EVERY || busyReason()) return; // once a day, and only while no turn runs or waits
-  claudeCli.updating = true; claudeCli.updateAt = Date.now(); saveClaudeCli();
-  const release = holdWork(T('Claude CLI를 업데이트하는 중입니다'));
-  let child = null, out = '', over = false;
-  const timer = setTimeout(() => { try { if (child) child.kill(); } catch (e) { /* ignore */ } }, 10 * 60000);
-  const finish = code => {
-    if (over) return; over = true; clearTimeout(timer); claudeCli.updating = false; release();
-    const text = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').trim();
-    const m = text.match(/updated from (\S+) to (?:version )?(\S+)/i);
-    if (m) claudeCli.updated = { from: m[1], to: m[2].replace(/[.,]$/, ''), at: new Date().toISOString() };
-    claudeCli.updateError = code === 0 ? '' : (text.split('\n').filter(Boolean).pop() || T`종료 코드 ${code}`).slice(0, 300);
-    saveClaudeCli(); pump(); if (m) broadcast('meta.changed', {}); setTimeout(claudeProbe, 1000);
-  };
-  try { child = spawnModel(CLAUDE_BIN, ['update'], { cwd: helperDir(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) }); }
-  catch (e) { out = T('Claude CLI를 띄우지 못함'); return finish(-1); }
-  child.stdout.on('data', d => { out += d.toString('utf8'); }); child.stderr.on('data', d => { out += d.toString('utf8'); });
-  child.on('error', () => { out += T('\nClaude CLI를 띄우지 못함'); finish(-1); }); child.on('close', code => finish(code));
-}
 setTimeout(() => { claudeProbe(); setInterval(claudeProbe, CLAUDE_PROBE_RETRY); }, CLAUDE_PROBE_START);
 // ---- context usage per model of a conversation (src/server/context-usage.js; the page's web/context-usage.js shows it) ----
 const ctxUsage = require('./context-usage.js').createContextUsage({ file: path.join(STATE_DIR, 'context-windows.json') });
@@ -2257,7 +2155,7 @@ function sameConversation(a, b) {
   return !!root && root === jobRoot(b);
 }
 function blockedBy(job) {
-  if (job.agent === 'claude' && claudeCli.updating) return 'update'; // the update swaps the executable: Claude turns start once it is done
+  if (job.agent === 'claude' && isClaudeUpdating()) return 'update'; // the update swaps the executable: Claude turns start once it is done
   const active = running[job.agent];
   for (const r of active) if (sameConversation(job, r)) return 'lane';
   const limit = Math.min(Math.max(Number(sessions.settings.parallel) || 3, 1), 4);
@@ -2534,7 +2432,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

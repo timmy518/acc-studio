@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.21 — 2026-12-12
+
+### Changed
+
+- Moved Claude model discovery and automatic CLI updates into `src/server/claude-cli.js`. It saves the model each alias resolves to and the update result in `claude-models.json`.
+- Added the new module to the syntax checks before a restart. Regression tests cover the model name cache and when updates can run.
+
 ## 1.6.20 — 2026-12-12
 
 ### Changed

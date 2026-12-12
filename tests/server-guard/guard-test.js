@@ -77,7 +77,7 @@ const exitOf = p => Promise.race([p.exited, sleep(6000).then(() => 'still runnin
   check('…and the server stays up', (await call('GET', '/api/meta')).status === 200, 'meta failed');
   fs.writeFileSync(file, good);
   // Extracted modules are checked before stopping the running server too.
-  for (const moduleName of ['prompts.js', 'usage.js', 'claude-limits.js', 'snapshots.js', 'conversations.js', 'schedules.js', 'turn-steps.js', 'debates.js', 'teams.js', 'shared-log.js', 'turn-files.js', 'conversation-helpers.js', 'conversation-batches.js', 'context-continuation.js', 'auto-review.js', 'model-catalog.js', 'codex-models.js', 'open-session.js', 'work-branch.js']) {
+  for (const moduleName of ['prompts.js', 'usage.js', 'claude-limits.js', 'claude-cli.js', 'snapshots.js', 'conversations.js', 'schedules.js', 'turn-steps.js', 'debates.js', 'teams.js', 'shared-log.js', 'turn-files.js', 'conversation-helpers.js', 'conversation-batches.js', 'context-continuation.js', 'auto-review.js', 'model-catalog.js', 'codex-models.js', 'open-session.js', 'work-branch.js']) {
     const promptFile = path.join(DIR, 'src', 'server', moduleName);
     const goodPrompt = fs.readFileSync(promptFile);
     fs.appendFileSync(promptFile, '\nthis is not javascript (\n');
