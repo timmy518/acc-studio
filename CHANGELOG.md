@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.9 — 2026-12-12
+
+### Changed
+
+- Moved team member jobs and prompts, parallel and pipeline execution, result merging, the team run state map, and finish and stop handling into `src/server/teams.js`. Roles, model choices, conversation links, progress events and waits between steps keep their existing behavior. Getters and callbacks connect current server state, job IDs, queueing and lifecycle operations; HTTP validation and team run IDs remain in `live-view.js`.
+- The restart syntax check and language check include `teams.js`. Added regression coverage for member selection, parallel and pipeline execution, merging, cancellation and cleanup.
+
 ## 1.6.8 — 2026-12-12
 
 ### Changed

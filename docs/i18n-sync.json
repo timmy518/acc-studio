@@ -3,8 +3,8 @@
   "pairs": {
     "CHANGELOG.md": {
       "ko": "CHANGELOG.ko.md",
-      "enSha256": "b44e26255f352b26e00f64654a278a55f2e1fdb3bbd8bccf3ede47083e199a2d",
-      "koSha256": "2ef8b1593f300e2e260bb4884908215a6e2c0d66fb3594b537654c9a56fccb6c"
+      "enSha256": "1c252a4028c0985b9740c7e154fd4cdc875c75a4412920b4e8b912c6b63c1d2e",
+      "koSha256": "b38703ee6e31cd571edb280cf0c005736856ebb520347d59c90f1c3dd8a0c8c5"
     },
     "CONTRIBUTING.md": {
       "ko": "CONTRIBUTING.ko.md",
@@ -13,8 +13,8 @@
     },
     "README.md": {
       "ko": "README.ko.md",
-      "enSha256": "5f290d35c5beb59d951e821ca219999eecbc8e77880f34e51776b925ecef4cc3",
-      "koSha256": "064050cded8aee2a5b764a964c3bbba047ef4c41ec3665f9c9ac3063c13995f9"
+      "enSha256": "37f29b09b49bb2d64777d317f9a9540c78d6bb54238c19eaad59c3117dfd1ab6",
+      "koSha256": "0da76b93340aedaaa7e7a25bc9ed3f8d483499bf027582c2c3d26384dc42bf64"
     },
     "deploy/NAS-install-guide.md": {
       "ko": "deploy/NAS-install-guide.ko.md",
@@ -68,8 +68,8 @@
     },
     "docs/en/features.md": {
       "ko": "docs/ko/features.md",
-      "enSha256": "35d0db791247e30d708c73fbd0621e672730611ec8db74833cb88d26cc2a26dd",
-      "koSha256": "caf9ead333b47a8be59ebec3c4920d3a450b75ae67addf16a41dcd7138b65e38"
+      "enSha256": "1ba9de761287c49c46164cc0abe86a6aa98f84f3721aeef755fcf065521030b1",
+      "koSha256": "3dce0eb4f9733e1d672852921e84e16c6da32846ddf57804753e6cbbd285b797"
     },
     "docs/en/getting-started.md": {
       "ko": "docs/ko/getting-started.md",
@@ -83,8 +83,8 @@
     },
     "docs/en/how-it-works.md": {
       "ko": "docs/ko/how-it-works.md",
-      "enSha256": "03141c144f2b6e0734fd24b76b27d999fc4481a43ef7ca38f5b990c7ff54c1aa",
-      "koSha256": "0ef87f2007f51d957c19c9cca550715d0828bab79d02c38be05ae088178b41e6"
+      "enSha256": "995dc795250948fa3a42a0fc5817df97a013ca57fdc85a1ce9cef977bc1084e3",
+      "koSha256": "7a83b72536fab14da0569ae9f8dfb793f8f75677801ec5849968fe91ea26220d"
     },
     "docs/en/mcp.md": {
       "ko": "docs/ko/mcp.md",
@@ -93,8 +93,8 @@
     },
     "docs/en/operations.md": {
       "ko": "docs/ko/operations.md",
-      "enSha256": "fe7ff761af279db4f8f71305f79fb667759ac87f143f96cd43e2138335b20733",
-      "koSha256": "209dc38d7f7aceed57326cf316f3265e66c626c6bc960490c61d0b21126c3836"
+      "enSha256": "60b6b40b1ade8fbd90c030b5f50ba38ce7b2fb41cce528479def5b885f62ba4a",
+      "koSha256": "a79983c5c7cd84fdc96955f46f7e1f76064d240b5e7ce875f5857627418dda22"
     },
     "docs/en/permissions.md": {
       "ko": "docs/ko/permissions.md",

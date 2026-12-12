@@ -792,6 +792,7 @@
 - `web/side-pane.js`, `src/server/file-view.js` (옆 패널, [옆 패널](side-pane.md#근거-코드))
 - `src/server/turn-end.js` (턴이 끝난 방식 `end`)
 - `src/server/turn-steps.js` — 실시간 단계 조립·갱신, 도구 표시 문구, 하위 에이전트 단계, 종료된 턴의 기록 저장·조회. 기존 `turn-step-store.js`의 기록 캐시를 사용합니다.
+- `src/server/teams.js` — 팀원 작업과 프롬프트, 동시·순차 실행, 결과 종합, 완료와 중단. HTTP 라우트는 `live-view.js`에 남습니다.
 - `src/server/debates.js` — 토론 프롬프트, 번갈아 발언하기, 세션 이어가기, 발언 사이 대기, 완료와 중단. HTTP 라우트는 `live-view.js`에 남습니다.
 - `src/server/conversations.js` — 알려진 세션 탐색, 연결된 대화 목록, 제목, 정렬, 하위 세션 목록.
 - `src/server/schedules.js` — 예약 시각 계산, 놓친 실행 처리, 예약 작업, 하루 다이제스트 생성과 목록. 타이머와 HTTP 라우트는 `live-view.js`에 남습니다.
