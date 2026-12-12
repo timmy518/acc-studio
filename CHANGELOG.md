@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.23 — 2026-12-13
+
+### Changed
+
+- Moved Antigravity model discovery and subscription limit checks into `src/server/agy-cli.js`. The current list stays available during a refresh. Models reported by an ACP session update the same cache.
+- Added the module to the syntax checks before restart. Regression tests cover model list retries and conversion of remaining quota to usage.
+
 ## 1.6.22 — 2026-12-12
 
 ### Changed

@@ -281,6 +281,9 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
 // ---------- model choices ----------
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const EFFORT_RE = /^(minimal|low|medium|high|xhigh|max|ultra|persistent|none)?$/; // Model-specific support for persistent is checked after resolving the model.
+const { agyModels, noteAgySessionModels, agyLimitsRefresh } = require('./agy-cli').createAgyCli({
+  AGY_BIN, spawnModel, cleanChildEnv, helperDir, broadcast, noteLimits,
+});
 const { refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion } = require('./model-catalog').createModelCatalog({
   HOME, STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster, agyModels, broadcast,
 });
@@ -1687,8 +1690,7 @@ function startAgyAcp(job, prompt) {
       job.sessionId = job.resumeId;
     } else { s = await call('session/new', { cwd: job.cwd, mcpServers }); job.sessionId = s.sessionId; }
     if (!job.sessionId) throw new Error(T('Antigravity 세션을 만들지 못했습니다'));
-    const offered = s.models && Array.isArray(s.models.availableModels) ? s.models.availableModels.filter(m => m && m.modelId).map(m => ({ slug: String(m.modelId), name: String(m.name || m.modelId) })) : [];
-    if (offered.length) { agyModelCache.list = offered; agyModelCache.at = Date.now(); } // the session lists the models: keeps the picker current for free
+    noteAgySessionModels(s);
     linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId });
     if (job.model) await call('session/set_model', { sessionId: job.sessionId, modelId: job.model });
     // 자동 is Antigravity's own auto mode where the account offers it; elsewhere accept-edits, and this window then asks as in safe.
@@ -1900,51 +1902,7 @@ function ctxView(root) {
   return { root: root || null, resetTokens: reset, models };
 }
 setTimeout(() => { claudeUpdate(); setInterval(claudeUpdate, CLAUDE_UPDATE_CHECK); }, CLAUDE_UPDATE_START);
-// ---------- Antigravity: model list and plan quota, both read from the agy binary (cached; helper runs record nothing) ----------
-let agyModelCache = { at: 0, list: [], busy: false };
-// Never blocks the server: returns what is cached and refreshes in the background (hourly; a failed call is tried again after 5 minutes).
-function agyModels() {
-  if (agyModelCache.busy || Date.now() - agyModelCache.at < 3600000) return agyModelCache.list;
-  agyModelCache.busy = true; agyModelCache.at = Date.now();
-  const retrySoon = () => { agyModelCache.at = Date.now() - 3300000; };
-  let out = '', c;
-  try { c = spawnModel(AGY_BIN, ['models'], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) }); } catch (e) { agyModelCache.busy = false; retrySoon(); return agyModelCache.list; }
-  const t = setTimeout(() => { try { c.kill(); } catch (e) { /* ignore */ } }, 20000);
-  c.stdout.on('data', d => out += d);
-  c.on('error', () => { clearTimeout(t); agyModelCache.busy = false; retrySoon(); });
-  c.on('close', () => {
-    clearTimeout(t); agyModelCache.busy = false;
-    const list = String(out).split(/\r?\n/).map(l => l.split('\t')).filter(p => p.length >= 2 && /^[a-z0-9.-]+$/i.test(p[0].trim())).map(p => ({ slug: p[0].trim(), name: p[1].trim() }));
-    if (!list.length) return retrySoon();
-    const first = !agyModelCache.list.length; agyModelCache.list = list;
-    if (first) broadcast('meta.changed', {}); // a page that loaded before the list arrived fills its picker now
-  });
-  return agyModelCache.list;
-}
 setTimeout(() => { if (fs.existsSync(AGY_BIN)) agyModels(); }, 1500); // prime the list so the first page load after a start usually has it
-let agyLimitBusy = false, agyLimitAt = 0;
-function agyLimitsRefresh(force) {
-  if (!fs.existsSync(AGY_BIN) || agyLimitBusy || (!force && Date.now() - agyLimitAt < 10 * 60000)) return;
-  agyLimitBusy = true; agyLimitAt = Date.now();
-  let out = '', c;
-  try { c = spawnModel(AGY_BIN, ['-p', '/usage', '--output-format', 'text', '--print-timeout', '60s'], { cwd: helperDir(), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) }); } catch (e) { agyLimitBusy = false; return; }
-  c.stdout.on('data', d => out += d); c.stderr.on('data', () => {});
-  const t = setTimeout(() => { try { c.kill(); } catch (e) { /* ignore */ } }, 70000);
-  c.on('error', () => { clearTimeout(t); agyLimitBusy = false; });
-  c.on('close', () => { clearTimeout(t); agyLimitBusy = false; const lim = parseAgyUsage(out); if (lim) noteLimits('antigravity', lim); });
-}
-// `agy -p /usage` prints tab-separated lines: family, window label, percent REMAINING, reset time.
-function parseAgyUsage(text) {
-  const windows = {}; let any = false;
-  for (const line of String(text).split(/\r?\n/)) {
-    const p = line.split('\t').map(s => s.trim()); if (p.length < 3) continue;
-    const pct = parseFloat(p[2]); if (!Number.isFinite(pct)) continue; any = true;
-    const win = /five hour/i.test(p[1]) ? 'five_hour' : /weekly/i.test(p[1]) ? 'seven_day' : p[1];
-    const key = /^Gemini Models$/i.test(p[0]) ? win : `${p[0]} · ${win === 'five_hour' ? '5시간' : win === 'seven_day' ? '주간' : win}`;
-    windows[key] = { pct: Math.max(0, Math.round((100 - pct) * 10) / 10), resetsAt: p[3] && /^\d{4}-/.test(p[3]) ? new Date(p[3]).toISOString() : null };
-  }
-  return any ? { at: new Date().toISOString(), windows, source: 'agy /usage (남은 비율을 사용률로 환산)' } : null;
-}
 setTimeout(() => agyLimitsRefresh(true), 8000);
 // What /api/usage serves: each window with the time it was recorded, and stale = true once its reset time has passed (the figure
 // then belongs to a window that is over and must not look current).
@@ -2372,7 +2330,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
