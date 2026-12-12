@@ -677,14 +677,7 @@ try {
     onFileStart: (job,file) => { captureTouchedBefore(job, file); fileJournal?.capture(job.fileJournal,file,'before'); },
     onFile: (job, file, kind) => addFile(job, file, kind, true),
     onContext: (job, c) => { if (c.window) ctxUsage.noteWindow('codex', job.modelSeen || job.model, c.window, 'app-server'); ctxLive(job, c.used, c.window); },
-    onLimits: rl => { // pushed after every model call: keep what a sparse update leaves out, and tell the page only when something moved
-      if (rl.limitId && rl.limitId !== 'codex') return;
-      const lim = normalizeCodexLive(rl); const cur = limits.codex;
-      if (!Object.keys(lim.windows).length) return;
-      if (cur) { lim.windows = { ...(cur.windows || {}), ...lim.windows }; if (!lim.plan) lim.plan = cur.plan || ''; if (lim.credits == null && cur.credits != null) lim.credits = cur.credits; }
-      const same = cur && JSON.stringify(cur.windows) === JSON.stringify(lim.windows) && String(cur.credits || '') === String(lim.credits || '') && (cur.plan || '') === (lim.plan || '');
-      if (!same) noteLimits('codex', lim);
-    },
+    onLimits: rl => noteCodexLive(rl),
     ask: (job, card) => approvalAsk(job, card),
     cancelAsk: (job, requestId) => { for (const a of approvalsOf(job.id)) if (a.requestId === requestId) approvalDecide(a.id, false, false, T('Codex가 요청을 거두었습니다')); },
     recall: (job, key) => codexAllowed(job, key),
@@ -1292,17 +1285,7 @@ function handleLine(job, line, opts = {}) {
     } else if (o._cx === 'file' && o.file) {
       addFile(job, o.file, o.kind || 'update', true);
     } else if (o._cx === 'limits' && o.lim) {
-      try {
-        const rl = o.lim;
-        if (!rl.limitId || rl.limitId === 'codex') {
-          const lim = normalizeCodexLive(rl); const cur = limits.codex;
-          if (Object.keys(lim.windows).length) {
-            if (cur) { lim.windows = { ...(cur.windows || {}), ...lim.windows }; if (!lim.plan) lim.plan = cur.plan || ''; if (lim.credits == null && cur.credits != null) lim.credits = cur.credits; }
-            const same = cur && JSON.stringify(cur.windows) === JSON.stringify(lim.windows) && String(cur.credits || '') === String(lim.credits || '') && (cur.plan || '') === (lim.plan || '');
-            if (!same) noteLimits('codex', lim);
-          }
-        }
-      } catch {}
+      try { noteCodexLive(o.lim); } catch {}
     } else if (o._cx === 'cancelAsk' && o.requestId !== undefined) {
       for (const a of approvalsOf(job.id)) if (a.requestId === o.requestId) approvalDecide(a.id, false, false, T('Codex가 요청을 거두었습니다'));
     } else if (o._cx === 'result') {
@@ -1853,6 +1836,9 @@ function noteLimits(agent, lim, full) {
   return lim;
 }
 const epochIso = s => (s ? new Date(Number(s) * (Number(s) < 1e12 ? 1000 : 1)).toISOString() : null);
+const { noteCodexLive, codexLimitsFromRollouts } = require('./codex-limits').createCodexLimits({
+  CODEX_SESSIONS, readTail, num, epochIso, limits, noteLimits, T,
+});
 const { normalizeClaudeLimits, claudeLimitsRefresh, claudeLimitState, CLAUDE_LIMIT_IDLE } = require('./claude-limits').createClaudeLimits({
   CLAUDE_BIN, CLAUDE_STATE_JSON: path.join(process.env.CLAUDE_CONFIG_DIR || HOME, '.claude.json'),
   LIMITS_FILE, limits, epochIso, isRestarting: () => restarting,
@@ -1914,52 +1900,6 @@ function ctxView(root) {
   return { root: root || null, resetTokens: reset, models };
 }
 setTimeout(() => { claudeUpdate(); setInterval(claudeUpdate, CLAUDE_UPDATE_CHECK); }, CLAUDE_UPDATE_START);
-// Codex writes its ChatGPT limits into its own session files (token_count events: used_percent per 5-hour / weekly window).
-function normalizeCodexLimits(rl, ts) {
-  const windows = {};
-  for (const k of ['primary', 'secondary']) {
-    const w = rl[k]; if (!w) continue;
-    const mins = num(w.window_minutes);
-    const key = mins === 300 ? 'five_hour' : mins === 10080 ? 'seven_day' : (mins ? Math.round(mins / 60) + '시간' : k);
-    windows[key] = { pct: Math.round((Number(w.used_percent) || 0) * 10) / 10, resetsAt: w.resets_at ? epochIso(w.resets_at) : (w.resets_in_seconds != null ? new Date(new Date(ts).getTime() + num(w.resets_in_seconds) * 1000).toISOString() : null) };
-  }
-  const out = { at: ts, windows, source: 'Codex 세션 파일', plan: rl.plan_type || '' };
-  if (rl.credits && rl.credits.balance != null) out.credits = String(rl.credits.balance);
-  return out;
-}
-// The same limits as app-server pushes them during a turn (account/rateLimits/updated: camelCase, resetsAt in epoch seconds).
-function normalizeCodexLive(rl) {
-  const snake = { plan_type: rl.planType || '', credits: rl.credits || null };
-  for (const k of ['primary', 'secondary']) if (rl[k]) snake[k] = { used_percent: rl[k].usedPercent, window_minutes: rl[k].windowDurationMins, resets_at: rl[k].resetsAt };
-  const out = normalizeCodexLimits(snake, new Date().toISOString());
-  out.source = T('이 창의 Codex 턴');
-  return out;
-}
-let codexLimitCache = { at: 0 };
-function codexLimitsFromRollouts() {
-  if (Date.now() - codexLimitCache.at < 60000) return limits.codex;
-  codexLimitCache.at = Date.now();
-  const files = [];
-  const walk = (dir, depth) => { let names = []; try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; } for (const d of names) { const p = path.join(dir, d.name); if (d.isDirectory()) { if (depth < 4) walk(p, depth + 1); } else if (d.name.startsWith('rollout-') && d.name.endsWith('.jsonl')) { try { files.push({ f: p, mtime: fs.statSync(p).mtimeMs }); } catch (e) { /* ignore */ } } } };
-  walk(CODEX_SESSIONS, 0);
-  files.sort((a, b) => b.mtime - a.mtime);
-  let best = null;
-  for (const it of files.slice(0, 8)) {
-    if (best && new Date(best.at).getTime() > it.mtime) break; // an older file cannot hold a newer snapshot
-    let tail = ''; try { tail = readTail(it.f, 400 * 1024); } catch (e) { continue; }
-    const lines = tail.split('\n');
-    for (let i = lines.length - 1; i >= 0; i--) {
-      if (!lines[i].includes('"rate_limits"')) continue;
-      let o; try { o = JSON.parse(lines[i]); } catch (e) { continue; }
-      const rl = o.payload && o.payload.rate_limits; if (!rl || !rl.primary) continue;
-      const lim = normalizeCodexLimits(rl, o.timestamp || new Date(it.mtime).toISOString());
-      if (!best || lim.at > best.at) best = lim;
-      break;
-    }
-  }
-  if (best && (!limits.codex || best.at > limits.codex.at)) noteLimits('codex', best);
-  return limits.codex;
-}
 // ---------- Antigravity: model list and plan quota, both read from the agy binary (cached; helper runs record nothing) ----------
 let agyModelCache = { at: 0, list: [], busy: false };
 // Never blocks the server: returns what is cached and refreshes in the background (hourly; a failed call is tried again after 5 minutes).
@@ -2432,7 +2372,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

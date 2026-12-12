@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.22 — 2026-12-12
+
+### Changed
+
+- Moved Codex limit handling for local and worker turns and session file lookups into `src/server/codex-limits.js`. Live updates still apply immediately and file scans still run at most once a minute.
+- Added the module to the syntax checks before restart. Regression tests cover partial updates and session files with older readings.
+
 ## 1.6.21 — 2026-12-12
 
 ### Changed

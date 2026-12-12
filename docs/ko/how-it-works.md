@@ -67,6 +67,7 @@ flowchart LR
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
 - **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. `live-view.js`가 사용량 기록을 저장합니다. 사용량 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다. Git 스냅샷 기록 저장·생성·복원·오래된 참조 정리는 `src/server/snapshots.js`가 맡으며, 서버 콜백으로 진행 중인 작업을 확인하고 복원 중 재시작을 막습니다. 스냅샷 설정, HTTP 라우트, 정리 타이머는 서버에 남고, 서버는 모듈을 통해 최신 스냅샷 목록을 읽습니다.
 - `src/server/claude-cli.js`는 로컬 Claude 턴의 시작 정보와 `claude -p /cost`의 결과에서 별칭별 모델 이름과 버전을 읽습니다. CLI 실행 파일의 크기나 수정 시각이 바뀌면 캐시를 비우고 모델 이름을 다시 확인합니다. 이 모듈은 `claude update`도 실행합니다. `live-view.js`는 확인 주기를 정하고, 업데이트 중 들어온 Claude 턴을 대기열에 두며, `/api/meta`로 모델 목록과 업데이트 상태를 제공합니다.
+- `src/server/codex-limits.js`는 로컬 서버와 작업자가 보낸 Codex 한도 이벤트를 같은 방식으로 처리합니다. 예를 들어 5시간 사용률만 들어오면 주간 사용률과 그 기록 시각, 요금제, 크레딧 잔액은 그대로 둡니다. 세션 파일에서 읽은 값은 현재 값보다 최신일 때만 반영합니다. 저장과 화면 알림은 `live-view.js`의 `noteLimits`가 맡습니다.
 - `src/server/claude-limits.js`는 Claude 턴의 한도 이벤트를 `/usage`가 쓰는 창 이름에 맞추고 이전 기록에서 중복된 창을 정리합니다. `.claude.json`의 CLI 캐시를 읽고 갱신할 때가 되면 `claude -p /usage`를 실행합니다. `live-view.js`는 백그라운드 확인을 예약하고 `/api/usage` 요청을 처리하며 결과를 저장합니다. 턴 이벤트를 받으면 해당 창만 갱신하고 전체 한도 값을 받으면 Claude의 모든 창을 교체합니다.
 - `src/server/open-session.js`는 Claude 앱의 세션 목록과 Codex의 로컬 기록을 확인하고, 데스크톱 앱이나 터미널에서 세션을 엽니다. `live-view.js`는 `/api/open` 요청이 이 PC에서 왔는지와 세션 ID 형식을 확인합니다.
 - 모델이 `work_branch`를 호출하면 `live-view.js`가 `/api/work-branch` 요청이 이 PC에서 왔는지, 분기 열쇠가 실행 중인 턴의 것인지 확인합니다. `src/server/work-branch.js`는 다른 모델에 분기 작업을 맡기고 필요할 때 합치기 승인을 요청합니다. 사본 생성과 파일 합치기는 `src/studio/core/studio-branch.js`가 맡습니다.
@@ -553,6 +554,7 @@ flowchart TB
 - `src/server/schedules.js` — `createSchedules`, `missedGraceMs`, `lastDue`, `nextDue`, `runSchedule`, `runDigest`, `digestList`, `tickSchedules`
 - `src/server/snapshots.js` — `createSnapshots`, `takeSnapshot`, `restoreSnapshot`, `pruneSnapshots`, 스냅샷 목록과 기록 저장
 - `src/server/claude-cli.js` — `createClaudeCli`, `claudeModelName`, `claudeModelList`, `claudeNoteModel`, `claudeProbe`, `claudeUpdate`, `claudeCliState`
+- `src/server/codex-limits.js` — `createCodexLimits`, `noteCodexLive`, `codexLimitsFromRollouts`
 - `src/server/claude-limits.js` — `createClaudeLimits`, `normalizeClaudeLimits`, `claudeLimitsRefresh`, `claudeLimitState`
 - `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`

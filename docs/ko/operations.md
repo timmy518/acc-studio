@@ -107,10 +107,10 @@
 | 백업·복원 작업 중 | 백업·복원 진행 중 |
 | Claude CLI를 업데이트하는 중 | Claude CLI를 업데이트하는 중입니다 |
 | 모델이 옆 패널 터미널에서 실행한 명령이 아직 돌고 있음 | 모델이 터미널에서 실행한 명령이 아직 끝나지 않았습니다(…). 끝나거나 옆 패널에서 끝낸 뒤 다시 시작하세요 |
-| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
+| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`claude-limits.js`·`claude-cli.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-continuation.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
+같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`claude-limits.js`·`claude-cli.js`·`codex-limits.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-continuation.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
 
 ### 루프가 없을 때
 
@@ -154,7 +154,7 @@
 | 모델 | 어디서 읽는지 | 언제 갱신되는지 | 얼마나 오래된 값일 수 있는지 |
 |---|---|---|---|
 | Claude | ① 창에서 돈 Claude 턴이 보내는 한도 이벤트 ② Claude CLI가 `~/.claude.json`(또는 `CLAUDE_CONFIG_DIR`)에 적어 두는 값(1분에 한 번까지 읽음, 터미널의 Claude Code도 이 값을 갱신) ③ 그 값이 오래됐을 때 `claude -p /usage`(모델 호출 없음) | 사용량 패널을 열면(`/api/usage`) 10분보다 오래된 값을 새로 읽습니다. 패널을 열지 않아도 시작 1분 뒤, 그 뒤 30분마다 6시간보다 오래된 값을 새로 읽습니다. 실패하면 30분 뒤 다시 합니다 | 패널을 보고 있으면 약 10분, 아무도 보지 않으면 6시간 남짓 |
-| Codex | ① 창에서 돈 Codex 턴이 진행 중에 보내는 한도 ② Codex 세션 파일(`~/.codex/sessions`의 최근 `rollout-*.jsonl` 8개)의 마지막 한도 기록(1분에 한 번까지 읽음) | 서버가 따로 묻지 않습니다. Codex를 창이나 다른 곳에서 쓸 때만 바뀝니다 | 마지막으로 Codex를 쓴 때만큼 |
+| Codex | 턴 중 서버나 작업자가 보낸 한도와 `~/.codex/sessions`의 최근 `rollout-*.jsonl` 최대 8개에서 읽은 한도 | 턴 이벤트는 즉시 반영합니다. 사용량을 조회하면 1분에 한 번만 각 파일 끝의 최대 400 KiB를 읽어 더 최신인 기록을 찾습니다 | Codex가 마지막으로 한도를 보고한 뒤 지난 시간 |
 | Antigravity | `agy -p /usage`. 남은 비율을 받아 사용률(100−남은 비율)로 바꿉니다 | 서버 시작 8초 뒤, Antigravity 턴이 끝날 때, 사용량 패널을 열 때. 10분에 한 번까지 | 약 10분, 패널을 열지 않고 Antigravity도 쓰지 않으면 그보다 오래 |
 
 표시의 뜻:
@@ -311,6 +311,8 @@
 
 1.6.17에서도 `g2`(189행)가 전체 검사에서는 자동 푸시를 끈 경우, 별도 재검사에서는 켠 경우에 실패했습니다. 두 번 모두 귀속 시험 13개 중 12개가 통과했습니다. 1.6.16 사본에서 두 번째 작업의 시작 시각과 첫 작업의 종료 시각을 같게 맞추자 두 설정 모두 미귀속 기록이 1건 대신 0건이었습니다. 두 작업을 1ms 겹치게 하자 `g2`가 통과했습니다. 실제 실패 당시 시각은 확인할 수 없으며, 귀속 문제는 아직 해결되지 않았습니다.
 
+1.6.22 전체 검사와 별도 재검사에서 모두 `h`(216행)가 실패했습니다(각 12/13 통과). A2가 B2의 `x.js` 변경을 자기 변경으로 기록했습니다. 직전 1.6.21 사본에서 시계를 조정하지 않고 `h`를 여섯 번 실행해 작업 시각을 기록했습니다. B2의 시작과 A2의 종료가 같은 밀리초였던 한 번은 같은 오류가 났고, 1ms 겹친 다섯 번은 모두 통과했습니다. 두 1.6.22 검사에는 이 시각이 기록되지 않았습니다. 이번 Codex 한도 분리에서 귀속 코드는 변경하지 않았으며 이 문제는 미해결입니다.
+
 ### 가짜 CLI로 도는 개별 시험
 
 아래 시험은 서버를 두 번째 인스턴스로 띄우고, 실제 CLI 대신 가짜 CLI(`tests/shared-conversation`의 것)를 씁니다. 모델을 부르지 않고 운영 서버의 상태 파일도 건드리지 않습니다. `node <파일>`로 하나씩 실행하거나, `npm run test:all -- window`로 차례로 모두 돌립니다.
@@ -382,7 +384,7 @@
 
 ## 근거 코드
 
-- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도 확인 예약과 한도 저장(`noteLimits`), Codex 한도(`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity 한도(`agyLimitsRefresh`, `parseAgyUsage`), Claude 모델 이름 확인과 CLI 업데이트 예약, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할 검사 예약
+- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도 확인 예약과 한도 저장(`noteLimits`), Antigravity 한도(`agyLimitsRefresh`, `parseAgyUsage`), Claude 모델 이름 확인과 CLI 업데이트 예약, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할 검사 예약
 - `src/server/conversations.js` — 세션 탐색, 대화 묶기와 목록, 제목 선택, 대화 파일 앞부분 캐시
 - `src/server/turn-steps.js` — 실시간 단계, 도구 표시 문구, 하위 에이전트 갱신과 종료된 턴의 기록. 기존 단계 기록 캐시를 사용합니다.
 - `src/server/conversation-batches.js` — 여러 모델에 함께 보낸 요청, 합칠 대화 후보, `merge-log.jsonl`에 저장하는 병합 기록
@@ -399,6 +401,7 @@
 - `src/server/schedules.js` — 예약 시각·놓친 실행 처리, 예약 작업, 다이제스트 생성·목록, 생성 중 재시작 보호
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원, 복원 중 재시작 보호, 오래된 참조 정리
 - `src/server/claude-cli.js` — 모델 이름 확인(`claudeProbe`, `claudeNoteModel`), 모델 목록(`claudeModelList`), 자동 업데이트(`claudeUpdate`)와 상태(`claudeCliState`)
+- `src/server/codex-limits.js` — 서버와 작업자의 한도 이벤트 병합(`noteCodexLive`), 세션 파일 조회(`codexLimitsFromRollouts`)
 - `src/server/claude-limits.js` — 한도 창 이름 통일(`normalizeClaudeLimits`), 캐시·CLI 조회(`claudeLimitsRefresh`), 마지막 확인 결과와 다음 시도 시각(`claudeLimitState`)
 - `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `web/chat.html` — 「접속」 패널과 「서버 다시 시작」 버튼, 「⟳ 새 버전 · 새로고침」, 연결 끊김 표시, 한도 표시(`limitsBadge`, `limState`), 사용량 패널 문구, 대기 카드 문구, 승인 카드

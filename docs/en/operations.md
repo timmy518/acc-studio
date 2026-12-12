@@ -109,10 +109,10 @@ The console messages are in Korean only.
 | A backup or restore job is running | Backup or restore in progress |
 | The Claude CLI is being updated | Updating Claude CLI |
 | A command a model ran in a side pane terminal is still running | A command a model ran in a terminal has not finished (…). Restart once it ends, or end it in the side pane first |
-| The saved `live-view.js`, `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js` or `work-branch.js` has a syntax error | The saved … has a syntax error, so the server was not restarted. … |
+| The saved `live-view.js`, `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js` or `work-branch.js` has a syntax error | The saved … has a syntax error, so the server was not restarted. … |
 | There is no autostart loop | The auto-start loop is not running, so the server would not come back if stopped now. … |
 
-The same "is there anything that must not be cut off now" also shows in `busy` of `GET /api/meta` (an empty string when there is nothing). The syntax check uses `node --check` for `live-view.js` and the extracted `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js` and `work-branch.js`, and the error names the file that failed. It does not check the other modules under `src/` or the page files.
+The same "is there anything that must not be cut off now" also shows in `busy` of `GET /api/meta` (an empty string when there is nothing). The syntax check uses `node --check` for `live-view.js` and the extracted `prompts.js`, `usage.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js` and `work-branch.js`, and the error names the file that failed. It does not check the other modules under `src/` or the page files.
 
 ### When there is no loop
 
@@ -156,7 +156,7 @@ The limit display at the right of the header (click it for the **Usage** panel) 
 | Model | Where it is read from | When it is refreshed | How old the value can be |
 |---|---|---|---|
 | Claude | ① limit events sent by Claude turns run in the window ② the values the Claude CLI writes to `~/.claude.json` (or `CLAUDE_CONFIG_DIR`) (read at most once a minute; Claude Code in a terminal also updates these values) ③ `claude -p /usage` (no model call) when those values are old | Opening the usage panel (`/api/usage`) re-reads values older than 10 minutes. Even without opening the panel, it re-reads values older than 6 hours 1 minute after startup and every 30 minutes after that. On failure it tries again 30 minutes later | About 10 minutes while you are watching the panel, a little over 6 hours when nobody is |
-| Codex | ① limits sent while a Codex turn run in the window is in progress ② the last limit entry in the Codex session files (the 8 most recent `rollout-*.jsonl` in `~/.codex/sessions`) (read at most once a minute) | The server does not ask separately. It changes only when you use Codex, in the window or elsewhere | As old as the last time you used Codex |
+| Codex | Live readings from local or worker turns and up to eight recent `rollout-*.jsonl` files in `~/.codex/sessions` | Turn events apply immediately. Usage requests check the last 400 KiB of each file for a newer reading at most once a minute | As old as the last reading Codex reported |
 | Antigravity | `agy -p /usage`. It receives the remaining percentage and turns it into usage (100 − remaining) | 8 seconds after server start, when an Antigravity turn ends, when the usage panel is opened. At most once every 10 minutes | About 10 minutes; longer if you neither open the panel nor use Antigravity |
 
 What the display means:
@@ -313,6 +313,8 @@ In 1.6.14, the full run failed at `h` (line 216): A2 recorded `x.js` after B2 cl
 
 In 1.6.17, `g2` (line 189) failed with auto-push off in the full run and on in a separate rerun. Both runs passed 12 of 13 attribution tests. On a copy of 1.6.16, setting the second turn’s start time equal to the first turn’s end time reproduced the failure with both settings. Each produced zero unattributed records instead of one. With 1 ms of overlap, `g2` passed. The original failure timestamps are unavailable, and the issue remains open.
 
+In 1.6.22, both the full run and a separate rerun failed `h` at line 216 (12 of 13 tests passed each time). A2 recorded B2’s edit to `x.js` as its own. We ran `h` six times on a copy of 1.6.21, logging the turn timestamps without adjusting the clock. The one run in which B2 started in the same millisecond that A2 ended reproduced the error. All five runs with 1 ms of overlap passed. The two 1.6.22 runs did not log those timestamps. The Codex limits extraction leaves attribution code unchanged and the issue remains open.
+
 ### Individual tests run with fake CLIs
 
 The tests below start the server as a second instance and use fake CLIs (the ones in `tests/shared-conversation`) instead of the real ones. They call no model and do not touch the production server's state files. Run them one at a time with `node <file>`, or all in a row with `npm run test:all -- window`.
@@ -384,7 +386,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 
 ## Source code
 
-- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason` and `holdWork`, `/api/restart`, `/api/meta`, scheduling Claude limit checks and saving readings (`noteLimits`), Codex limits (`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity limits (`agyLimitsRefresh`, `parseAgyUsage`), scheduling Claude model checks and CLI updates, `agyCreditsOn`, `authHint`, `sameOrigin`, sign-in lock, scheduling record file rotation checks
+- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason` and `holdWork`, `/api/restart`, `/api/meta`, scheduling Claude limit checks and saving readings (`noteLimits`), Antigravity limits (`agyLimitsRefresh`, `parseAgyUsage`), scheduling Claude model checks and CLI updates, `agyCreditsOn`, `authHint`, `sameOrigin`, sign-in lock, scheduling record file rotation checks
 - `src/server/conversations.js` — session discovery, conversation grouping and listing, title selection, transcript-head cache
 - `src/server/turn-steps.js` — live steps, tool labels, subagent updates and finished-turn records; uses the existing step journal cache
 - `src/server/conversation-batches.js` — multi-model sends, merge candidates and the merge history in `merge-log.jsonl`
@@ -401,6 +403,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 - `src/server/schedules.js` — due times and missed-run handling, scheduled jobs, digest generation and listing, restart protection during generation
 - `src/server/snapshots.js` — snapshot persistence, capture and restoration, restart protection during restoration, old-reference cleanup
 - `src/server/claude-cli.js` — model discovery (`claudeProbe`, `claudeNoteModel`), model list (`claudeModelList`), automatic updates (`claudeUpdate`) and status (`claudeCliState`)
+- `src/server/codex-limits.js` — merging server and worker limit events (`noteCodexLive`) and checking session files (`codexLimitsFromRollouts`)
 - `src/server/claude-limits.js` — matching window names (`normalizeClaudeLimits`), cache and CLI checks (`claudeLimitsRefresh`), last check and next attempt (`claudeLimitState`)
 - `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `web/chat.html` — the **Access** panel and the **Restart server** button, **⟳ New version · reload**, the disconnected notice, the limit display (`limitsBadge`, `limState`), usage panel text, waiting card text, approval cards
