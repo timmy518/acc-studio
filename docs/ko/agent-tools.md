@@ -127,7 +127,7 @@
 | `conversation` | 받을 대화 이름 또는 id | 필수 |
 | `message` | 보낼 글 | 필수 |
 | `as_user_instruction` | 사용자의 지시를 그대로 옮기는 것이면 `true` | `false` |
-| `include_recent_turns` | 보내는 대화의 최근 N턴을 함께 넣기(0~10, 최대 8,000자) | 0 |
+| `include_recent_turns` | 받는 모델에 새 턴을 시작할 때 함께 보낼 최근 기록 수(0~10개, 최대 8,000자). 실행 중인 턴에는 메시지만 전달합니다. | 0 |
 | `wait` | 답을 기다릴지 | `false` |
 | `timeout_sec` | 기다리는 시간(초) | 180 |
 | `agent` | 받을 모델(`claude`·`codex`·`antigravity`). 비우면 그 대화에서 마지막에 말한 모델 | 마지막 모델 |
@@ -519,6 +519,7 @@ op별 동작:
 - `src/server/work-branch.js` — `workBranch`, `branchRun`, `branchMerge`
 - `src/server/context-continuation.js` — `tcToolOn`, `maybeStartFresh`, `prepareCross`
 - `src/server/prompts.js` — `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `byLang`
+- `src/server/conversation-messaging.js` — 대화 찾기와 대상 모델 결정, 실행 중인 턴에 메시지 전달, 최근 기록 인용과 새 턴 연결
 - `src/server/agent-messages.js` — 실행 중인 턴으로의 메시지 순서와 형식
 - `src/server/agent-settings.js` — `settings` 키와 규칙
 - `src/server/terminals.js` — `terminal` 도구(`tool`), 출력 정리(`plainText`), 「터미널 실행」 카드

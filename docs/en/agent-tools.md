@@ -127,7 +127,7 @@ Sends a message to another conversation, or to another model in the same convers
 | `conversation` | Name or ID of the receiving conversation | Required |
 | `message` | The text to send | Required |
 | `as_user_instruction` | `true` if it relays the user's instruction as is | `false` |
-| `include_recent_turns` | Include the sending conversation's last N turns (0–10, up to 8,000 characters) | 0 |
+| `include_recent_turns` | Number of recent records to quote when starting a new turn for the recipient (0–10, up to 8,000 characters). A running turn receives only the message. | 0 |
 | `wait` | Whether to wait for an answer | `false` |
 | `timeout_sec` | How long to wait (seconds) | 180 |
 | `agent` | The receiving model (`claude`, `codex`, `antigravity`). Empty means the model that spoke last in that conversation | Last model |
@@ -519,6 +519,7 @@ Set these under **Forwarding and delegation between models** in ⚙ Settings. Le
 - `src/server/work-branch.js` — `workBranch`, `branchRun`, `branchMerge`
 - `src/server/context-continuation.js` — `tcToolOn`, `maybeStartFresh`, `prepareCross`
 - `src/server/prompts.js` — `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `byLang`
+- `src/server/conversation-messaging.js` — conversation lookup, delivery to running models, recent quotations and new relay turns
 - `src/server/agent-messages.js` — order and format of messages into running turns
 - `src/server/agent-settings.js` — `settings` keys and rules
 - `src/server/terminals.js` — the `terminal` tool (`tool`), output clean-up (`plainText`), the terminal approval card

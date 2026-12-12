@@ -377,6 +377,8 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 ## 모델끼리 메시지가 오가는 길
 
+화면의 전달 기능과 모델의 `send_to_conversation`이 최근 기록을 인용할 때는 `conversation-messaging.js`의 `quoteRecent`가 보낸 대화의 기록만 고릅니다. `prompts.js`의 `fmtTurn`이 각 항목에 발신자와 시각을 붙입니다. 최근 10개까지, 합쳐서 8,000자까지만 인용합니다.
+
 모델이 `send_to_conversation`으로 다른 대화의 모델에게 질문을 보낼 때, 받는 쪽 턴이 **실행 중이면** 새 턴을 띄우지 않고 그 턴 안으로 넣습니다(`src/server/agent-messages.js`). 넣는 방법은 모델마다 다릅니다.
 
 | 받는 모델 | 넣는 방법 |
@@ -559,8 +561,9 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
+- `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

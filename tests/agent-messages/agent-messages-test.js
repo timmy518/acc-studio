@@ -298,6 +298,22 @@ async function partC() {
     check('C35 and is shown the note left while its last turn ran', !!pr && pr.prompt.includes('[그 사이 이 대화에서 오간 내용]') && pr.prompt.includes('이 파일은 건드리지 마') && pr.prompt.includes('지난 턴이 시작된 뒤'), (pr && pr.prompt || '').slice(0, 900));
     const self = await agent('send', { jobId: G5, conversation: sidA, agent: 'antigravity', message: 'x' });
     check('C36 sending to oneself inside one\'s own conversation is refused', !!self.error && /자기 자신/.test(self.error), JSON.stringify(self));
+
+    // Exercise both HTTP paths with a real prompt formatter, not just a stub passed to the module.
+    fake({ prompts: true, delay: { codex: 100 } });
+    const target = await firstTurn('codex', W('quote-target'));
+    const mark = 'quote-from-linked-session';
+    const source = await agent('note', { jobId: G5, conversation: sidA, message: mark });
+    check('C37 a source record and a separate target are ready', !!source.ok && !!target && target !== sidA);
+    const quoted = await agent('send', { jobId: G5, conversation: target, message: 'agent-quote', include_recent_turns: 3 });
+    const toolPrompt = quoted.jobId && await until(() => promptLines().find(x => x.job === quoted.jobId), 10000);
+    check('C38 a send to an idle model quotes recent records from the linked conversation', !!toolPrompt && toolPrompt.prompt.includes(mark) && toolPrompt.prompt.includes('agent-quote'), JSON.stringify(quoted));
+    if (quoted.jobId) await until(async () => (await jobState(quoted.jobId)) === 'done', 10000);
+    const forwarded = await call('POST', '/api/relay', { fromRoot: sidA, toRoot: target, text: 'window-quote', quoteTurns: 3 });
+    const sentId = forwarded.json?.jobId;
+    const windowPrompt = sentId && await until(() => promptLines().find(x => x.job === sentId), 10000);
+    check('C39 forwarding recent records from the window reaches the recipient prompt', !!windowPrompt && windowPrompt.prompt.includes(mark) && windowPrompt.prompt.includes('window-quote'), String(forwarded.status));
+    if (sentId) await until(async () => (await jobState(sentId)) === 'done', 10000);
   } finally {
     try { server.kill(); } catch (e) { /* gone */ }
   }

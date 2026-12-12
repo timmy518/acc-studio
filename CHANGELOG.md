@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.32 — 2026-12-13
+
+### Changed
+
+- Moved conversation messaging into `src/server/conversation-messaging.js`. Fixed a server error when forwarding recent records from the window or using `include_recent_turns` to quote them in a new turn.
+- Added the module to the pre-restart syntax checks and added tests for quotation limits, session resumption and message delivery.
+
 ## 1.6.31 — 2026-12-13
 
 ### Changed

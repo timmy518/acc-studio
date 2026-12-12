@@ -377,6 +377,8 @@ The details are in [mcp.md](mcp.md), [agent-tools.md](agent-tools.md) and [permi
 
 ## How messages travel between models
 
+When the window or `send_to_conversation` quotes recent records, `quoteRecent` in `conversation-messaging.js` selects only the sending conversation’s records. `fmtTurn` in `prompts.js` adds a sender and timestamp to each. The quotation includes at most 10 records and 8,000 characters in total.
+
 When a model sends a question to a model in another conversation with `send_to_conversation` and the receiving turn is **running**, no new turn is started; the message is put into that turn (`src/server/agent-messages.js`). How it is put in differs by model.
 
 | Receiving model | How it is put in |
@@ -559,8 +561,9 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
+- `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
