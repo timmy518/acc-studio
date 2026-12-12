@@ -13,7 +13,7 @@ A feature that saves tokens when fixing code by letting the agent open only the 
 ## Where it is collected
 Collected from the live output of the three CLIs that `src/server/live-view.js` already receives.
 - `startJob`: opens the version right after the prompt is complete (`turnCtx.begin`).
-- `stepAdd`: things said along the way, thoughts, the start of tool calls. All are kept, regardless of the count limit (500) of the step list.
+- `stepAdd` in `src/server/turn-steps.js`: things said along the way, thoughts, the start of tool calls. All are kept, regardless of the count limit (500) of the step list.
 - `versionToolResult`: the tool result in full, success or failure, exit code.
 - `finishJob`: closes the version with the answer, usage, context size and the built-in version control record ID (`vcs_id`).
 - Context size: for Claude, the usage of each model call (input + cache read + cache write, excluding subagents); for the Codex app-server, the input of the last call in `thread/tokenUsage/updated`; for the rest, the per-call average of the turn's usage.

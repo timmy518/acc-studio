@@ -791,6 +791,7 @@ The following features have a route on the server but no button in the chat wind
 - `web/context-usage.js` (the context usage button and menu), `src/server/context-usage.js` (the measurement per company, the table of windows, reading `claude -p /context`)
 - `web/side-pane.js`, `src/server/file-view.js` (the side pane; see [Side pane](side-pane.md#source-code))
 - `src/server/turn-end.js` (how a turn ended, `end`)
+- `src/server/turn-steps.js` — live step assembly and updates, tool labels, subagent steps, and finished-turn record storage and lookup; uses the existing `turn-step-store.js` journal cache.
 - `src/server/conversations.js` — known session discovery, linked conversation lists, titles, sorting and child-session listing.
 - `src/server/schedules.js` — due-time calculation, missed-run handling, scheduled jobs, and daily digest generation and listing; timers and HTTP routes remain in `live-view.js`.
 - `src/server/snapshots.js` — snapshot storage, capture, restore preview, restoration and old-reference cleanup; settings and HTTP routes remain in `live-view.js`.

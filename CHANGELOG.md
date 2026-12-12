@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.7 — 2026-12-12
+
+### Changed
+
+- Moved turn-step assembly, tool labels, subagent steps, live step updates and finished-turn step records into `src/server/turn-steps.js`. Step order, limits, saved record formats and the existing journal cache in `turn-step-store.js` keep their behavior. The module reads current context and version services through getters and uses server callbacks; CLI lifecycle handling and HTTP routes remain in `live-view.js`.
+- The restart syntax check and language check include `turn-steps.js`. Added regression coverage for buffered text, step limits, tool completion, subagent updates and finished-turn persistence.
+
 ## 1.6.6 — 2026-12-12
 
 ### Changed

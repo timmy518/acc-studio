@@ -13,7 +13,7 @@
 ## 어디서 모으나
 `src/server/live-view.js`가 이미 받는 세 CLI의 실시간 출력에서 모은다.
 - `startJob`: 프롬프트가 완성된 직후 버전을 연다(`turnCtx.begin`).
-- `stepAdd`: 중간 발언·생각·도구 호출 시작. 수행 단계 목록의 개수 한도(500)와 상관없이 모두 남긴다.
+- `src/server/turn-steps.js`의 `stepAdd`: 중간 발언·생각·도구 호출 시작. 수행 단계 목록의 개수 한도(500)와 상관없이 모두 남긴다.
 - `versionToolResult`: 도구 결과 원문, 성공 여부, 종료 코드.
 - `finishJob`: 답, 사용량, 컨텍스트 크기, 자체 버전관리 기록 ID(`vcs_id`)를 붙여 버전을 닫는다.
 - 컨텍스트 크기: Claude는 각 모델 호출의 usage(입력+캐시 읽기+캐시 쓰기, 하위 에이전트 제외), Codex app-server는 `thread/tokenUsage/updated`의 마지막 호출 입력, 나머지는 턴 사용량의 호출당 평균.
