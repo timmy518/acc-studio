@@ -410,7 +410,7 @@ When you select a conversation, a banner appears above the records. The banner k
 
 ### 5.4 Replacing with a new request (interrupt and run now)
 
-- **What**: when an earlier turn is running in the same conversation, a new request you send goes into the queue. You can make it stop the earlier turn and start the new request right away.
+- **What**: when you send a new request to a model already working in that conversation, the request enters the queue. You can make it stop the earlier turn and start the new request right away.
 - **Where**: there are three ways.
   - **Run now** on the queued card.
   - **Send** with the input box empty (the button label changes to **Interrupt and run now**) or Enter.
@@ -423,7 +423,7 @@ When you select a conversation, a banner appears above the records. The banner k
   - "starts when the same model's conversation or session finishes": turns of the same model in the same conversation run one at a time.
   - "concurrent job limit": the per-model concurrent run limit was reached.
   - "starts after the Claude CLI update finishes": the server is updating the Claude CLI. Once a day, when no work is running or queued, the server runs `claude update` (turn off with the environment variable `CLAUDE_AUTO_UPDATE=0`).
-- **Number of concurrent runs**: **Concurrent runs** in ⚙ Settings (1 to 4, default 3). Counted separately per model. Different conversations run at the same time within the limit, even with the same model.
+- **Number of concurrent runs**: **Concurrent runs** in ⚙ Settings (1 to 4, default 3). Counted separately per model. Different conversations can run at the same time within the limit, even with the same model and working folder. A job in a separate copy created by `work_branch` runs independently of the original conversation and counts toward the limit.
 - **Keep in mind**: by default a turn has no time limit. ⚙ Settings → **Behaviour** → **Turn time limit** sets one from 30 minutes to 24 hours, and a model can change it when you ask (settings key `turnTimeoutMin`). The stop button always works.
 
 ### 5.6 Approval cards
@@ -807,7 +807,8 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/conversations.js` — known session discovery, linked conversation lists, titles, sorting and child-session listing.
 - `src/server/schedules.js` — due-time calculation, missed-run handling, scheduled jobs, and daily digest generation and listing; timers and HTTP routes remain in `live-view.js`.
 - `src/server/snapshots.js` — snapshot storage, capture, restore preview, restoration and old-reference cleanup; settings and HTTP routes remain in `live-view.js`.
-- `src/server/live-view.js` (all routes: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `blockedBy`, `preemptJob`, `restartBlocker`, `busyReason`, `deleteConversation` and `purgeDeleted`, and `send`, `delegate` and `note` under `/api/agent/*`)
+- `src/server/job-queue.js` — queue reasons (`blockedBy`), queueing and starting jobs (`enqueue`, `pump`), Run now (`preemptJob`)
+- `src/server/live-view.js` (all routes: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`, `deleteConversation` and `purgeDeleted`, and `send`, `delegate` and `note` under `/api/agent/*`)
 - `src/server/conversation-delete.js` (rewriting record files safely when deleting, finding attachment paths)
 - `src/server/codex-child-sessions.js` (reading the helper session list and work logs, the helper threads' tokens)
 - `src/server/claude-subagents.js` (Claude subagents: a turn's live record `subEvent`, `subResult`, `subView`, its usage outside the main loop `noteResult`, `outsideMain`, the helper session list and work log `ClaudeSubagentFiles`)

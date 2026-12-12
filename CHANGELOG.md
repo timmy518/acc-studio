@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.27 — 2026-12-13
+
+### Changed
+
+- Moved per-model queues and **Run now** into `src/server/job-queue.js`. The concurrency limits and rules for interrupting a turn stay the same.
+- Added the module to the syntax checks before restart. Regression tests cover queue order and confirm that turns in other conversations keep running even when they share a working folder.
+
 ## 1.6.26 — 2026-12-13
 
 ### Changed

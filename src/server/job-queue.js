@@ -1,0 +1,95 @@
+'use strict';
+
+// The server owns the job collections. Stop handlers may replace an agent's queue,
+// and startJob registers a running job synchronously before its first await.
+function createJobQueue({
+  AGENTS, jobs, running, queues, jobRoot, getSettings, isClaudeUpdating, startJob,
+  approvalsOf, approvalDecide, broadcast, T,
+}) {
+  function sameConversation(a, b) {
+    // A work_branch turn runs in its own copy and still counts toward the agent limit.
+    if (a.branchOf || b.branchOf) return false;
+    if (a.group && a.group === b.group) return true;
+    const root = jobRoot(a);
+    return !!root && root === jobRoot(b);
+  }
+
+  function blockedBy(job) {
+    if (job.agent === 'claude' && isClaudeUpdating()) return 'update';
+    const active = running[job.agent];
+    for (const r of active) if (sameConversation(job, r)) return 'lane';
+    const limit = Math.min(Math.max(Number(getSettings().parallel) || 3, 1), 4);
+    return active.size >= limit ? 'limit' : null;
+  }
+
+  // When a page reconnects, report the current reason if it has changed since enqueue.
+  function queuedView(job, position, reason = blockedBy(job) || job.queuedWhy || null) {
+    return {
+      jobId: job.id, agent: job.agent, group: job.sendGroup || null, position, reason,
+      cwd: job.cwd, text: job.text, root: jobRoot(job) || null, model: job.model || '', effort: job.effort || '',
+    };
+  }
+
+  function enqueue(job) {
+    jobs.set(job.id, job);
+    const why = blockedBy(job);
+    if (!why) return startJob(job);
+    job.status = 'queued';
+    job.queuedWhy = why;
+    const position = queues[job.agent].push(job);
+    broadcast('job.queued', queuedView(job, position, why));
+  }
+
+  function pump() {
+    for (const agent of AGENTS) {
+      const q = queues[agent];
+      // A blocked conversation must not hold up unrelated work later in the queue.
+      for (let i = 0; i < q.length;) {
+        const job = q[i];
+        if (job.status !== 'queued') { q.splice(i, 1); continue; }
+        if (blockedBy(job)) { i++; continue; }
+        q.splice(i, 1);
+        startJob(job);
+      }
+    }
+  }
+
+  function preemptTargets(job) {
+    return [...running[job.agent]].filter(r => r !== job && sameConversation(job, r));
+  }
+
+  function preemptJob(job) {
+    if (!job) return { ok: false, error: T('작업을 찾을 수 없습니다') };
+    if (job.status !== 'queued') return { ok: true, already: job.status, stopped: [] };
+    const targets = preemptTargets(job);
+    if (!targets.length) {
+      if (!blockedBy(job)) {
+        pump();
+        return { ok: true, stopped: [], started: job.status === 'running' };
+      }
+      return { ok: false, error: T('이 모델의 동시 작업 수 한도에 도달했습니다. 실행 중인 작업이 끝나면 자동으로 시작합니다.') };
+    }
+
+    // Prioritize the selected request. The old turn's exit will run pump again.
+    const q = queues[job.agent];
+    const qi = q.indexOf(job);
+    if (qi > 0) { q.splice(qi, 1); q.unshift(job); }
+    const stopped = targets.map(r => r.id);
+    let requested = false;
+    for (const r of targets) {
+      if (r.preempted) continue;
+      requested = true;
+      r.stopped = true;
+      r.preempted = true;
+      for (const a of approvalsOf(r.id)) approvalDecide(a.id, false, false, T('새 요청으로 전환되어 중단되었습니다'));
+      broadcast('job.note', { jobId: r.id, note: T('새 요청으로 전환하기 위해 이전 작업을 중단합니다') });
+      try { if (r.child) r.child.kill(); } catch (e) { /* already gone */ }
+    }
+    if (requested) broadcast('job.note', { jobId: job.id, note: T('이전 작업을 중단하는 중입니다. 종료되는 대로 바로 시작합니다') });
+    return { ok: true, stopped };
+  }
+
+  return { enqueue, pump, blockedBy, queuedView, preemptJob };
+}
+
+module.exports = { createJobQueue };

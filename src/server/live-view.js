@@ -1824,6 +1824,18 @@ const { normalizeClaudeLimits, claudeLimitsRefresh, claudeLimitState, CLAUDE_LIM
 // Without a page asking, the figure is still kept within about six hours: checked a minute after the start, then every half hour,
 // and refreshed only when older than that. A page asking through /api/usage refreshes a figure older than ten minutes.
 setTimeout(() => { claudeLimitsRefresh(CLAUDE_LIMIT_IDLE); setInterval(() => claudeLimitsRefresh(CLAUDE_LIMIT_IDLE), 30 * 60000); }, 60000);
+// Tool policy and request validation stay with the callers.
+const {
+  askTool, approvalAsk, approvalSummary, approvalDecide, pendingApprovals, approvalsOf,
+  codexAllowed, codexAllow, revokeCodex, forgetCodexSessions,
+} = require('./approvals').createApprovals({
+  jobs, getSettings: () => sessions.settings, rootOf, saveSessions, broadcast, T,
+});
+// The CLI reports update state when a job is checked and calls pump when the update ends.
+const { enqueue, pump, queuedView, preemptJob } = require('./job-queue').createJobQueue({
+  AGENTS, jobs, running, queues, jobRoot, getSettings: () => sessions.settings,
+  isClaudeUpdating: () => isClaudeUpdating(), startJob, approvalsOf, approvalDecide, broadcast, T,
+});
 // Claude CLI discovery and automatic updates share the live queue and restart state.
 const {
   claudeModelList, claudeCliState, claudeNoteModel, claudeProbe, claudeUpdate,
@@ -1857,13 +1869,6 @@ const { debates, startDebate, stopDebate } = require('./debates').createDebates(
   saveSessions, broadcast, enqueue, later, finishJob,
 });
 let debateSeq = 0;
-// Tool policy and request validation stay with the callers.
-const {
-  askTool, approvalAsk, approvalSummary, approvalDecide, pendingApprovals, approvalsOf,
-  codexAllowed, codexAllow, revokeCodex, forgetCodexSessions,
-} = require('./approvals').createApprovals({
-  jobs, getSettings: () => sessions.settings, rootOf, saveSessions, broadcast, T,
-});
 // Keep branch jobs on the same ID sequence and queue as other turns.
 const { workBranch } = require('./work-branch').createWorkBranch({
   versions, T, NAME, broadcast, hasAgentAvailable, agentLimitsOf, jobRoot, lastChoiceFor,
@@ -1920,65 +1925,6 @@ const { teamRuns, teamTotal, startTeamRun, stopTeam } = require('./teams').creat
   T, byLang, NAME, AGENTS, findConversation, lastAgentOf, lastChoiceFor, defaultCwd,
   attachToConversation, broadcast, enqueue, later, finishJob,
 });
-// Several jobs per model may run at once (settings.parallel, default 3). Jobs of the same model are run one after another
-// when they belong to the same conversation, or share a working folder while allowed to edit files; everything else runs in parallel.
-function sameConversation(a, b) {
-  if (a.branchOf || b.branchOf) return false; // a branch turn works in its own copy: it neither waits for nor interrupts the turns of its conversation
-  if (a.group && a.group === b.group) return true;
-  const root = jobRoot(a);
-  return !!root && root === jobRoot(b);
-}
-function blockedBy(job) {
-  if (job.agent === 'claude' && isClaudeUpdating()) return 'update'; // the update swaps the executable: Claude turns start once it is done
-  const active = running[job.agent];
-  for (const r of active) if (sameConversation(job, r)) return 'lane';
-  const limit = Math.min(Math.max(Number(sessions.settings.parallel) || 3, 1), 4);
-  return active.size >= limit ? 'limit' : null;
-}
-function enqueue(job) {
-  jobs.set(job.id, job);
-  const why = blockedBy(job);
-  if (!why) return startJob(job);
-  job.status = 'queued'; job.queuedWhy = why; queues[job.agent].push(job);
-  broadcast('job.queued', { jobId: job.id, agent: job.agent, group: job.sendGroup || null, position: queues[job.agent].length, reason: why, cwd: job.cwd, text: job.text, root: jobRoot(job) || null, model: job.model || '', effort: job.effort || '' });
-}
-function pump() {
-  for (const a of AGENTS) {
-    const q = queues[a];
-    for (let i = 0; i < q.length;) { const j = q[i]; if (j.status !== 'queued') { q.splice(i, 1); continue; } if (!blockedBy(j)) { q.splice(i, 1); startJob(j); } else i++; }
-  }
-}
-// Interrupt only the running turn(s) of the SAME conversation so a queued request can start as soon as the old CLI exits cleanly.
-// Never kills a turn belonging to another conversation (different root in the same folder, or global parallel limit).
-function preemptTargets(job) {
-  return [...running[job.agent]].filter(r => r !== job && sameConversation(job, r));
-}
-function preemptJob(job) {
-  if (!job) return { ok: false, error: T('작업을 찾을 수 없습니다') };
-  if (job.status !== 'queued') return { ok: true, already: job.status, stopped: [] };
-  const targets = preemptTargets(job);
-  if (!targets.length) {
-    const why = blockedBy(job);
-    if (!why) { pump(); return { ok: true, stopped: [], started: job.status === 'running' }; }
-    return { ok: false, error: T('이 모델의 동시 작업 수 한도에 도달했습니다. 실행 중인 작업이 끝나면 자동으로 시작합니다.') };
-  }
-  const q = queues[job.agent];
-  const qi = q.indexOf(job);
-  if (qi > 0) { q.splice(qi, 1); q.unshift(job); } // start this one first when the lane clears
-  const stopped = targets.map(r => r.id);
-  let requested = false;
-  for (const r of targets) {
-    if (r.preempted) continue;
-    requested = true;
-    r.stopped = true; r.preempted = true;
-    for (const a of approvalsOf(r.id)) approvalDecide(a.id, false, false, T('새 요청으로 전환되어 중단되었습니다'));
-    broadcast('job.note', { jobId: r.id, note: T('새 요청으로 전환하기 위해 이전 작업을 중단합니다') });
-    try { if (r.child) r.child.kill(); } catch (e) { /* ignore */ }
-  }
-  if (requested) broadcast('job.note', { jobId: job.id, note: T('이전 작업을 중단하는 중입니다. 종료되는 대로 바로 시작합니다') });
-  return { ok: true, stopped };
-}
-
 // ---------- conversation tools for the models (agentchat-mcp.js): look at other conversations, hand work over, leave notes ----------
 const AGENTCHAT_MCP = path.join(APP_ROOT, 'hooks', 'agentchat-mcp.js');
 // Limits on models handing work to each other: none unless the user sets them in ⚙ settings (settings.agentLimits, 0 = none).
@@ -2175,7 +2121,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -2774,7 +2720,7 @@ const server = http.createServer(async (req, res) => {
     clients.add(res);
     for (const a of AGENTS) {
       for (const j of running[a]) res.write(`event: job.start\ndata: ${JSON.stringify({ jobId: j.id, agent: j.agent, group: j.sendGroup || null, cwd: j.cwd, mode: j.mode, model: j.model || '', effort: j.effort || '', resumeId: j.resumeId, root: jobRoot(j) || null, sessionId: j.sessionId || null, fork: !!j.fork, forkFrom: j.forkFrom || null, cross: !!j.crossFrom, instr: !!j.instr, text: j.text, startedAt: j.startedAt, replay: true, textSoFar: (j.steps && j.steps.length ? (j.sayBuf || '') : (j.text_out || '')), steps: j.steps || [] })}\n\n`);
-      for (const j of queues[a]) res.write(`event: job.queued\ndata: ${JSON.stringify({ jobId: j.id, agent: j.agent, group: j.sendGroup || null, position: queues[a].indexOf(j) + 1, reason: blockedBy(j) || j.queuedWhy || null, cwd: j.cwd, text: j.text, root: jobRoot(j) || null, model: j.model || '', effort: j.effort || '' })}\n\n`);
+      for (const j of queues[a]) res.write(`event: job.queued\ndata: ${JSON.stringify(queuedView(j, queues[a].indexOf(j) + 1))}\n\n`);
     }
     const active = AGENTS.flatMap(agent => [...running[agent], ...queues[agent]].map(job => job.id));
     res.write('event: jobs.snapshot\ndata: ' + JSON.stringify({active}) + '\n\n');

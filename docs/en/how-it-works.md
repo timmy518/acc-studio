@@ -66,7 +66,7 @@ The parts are as follows.
 
 - **Browser**: the chat window (`/`) and the secondary screens. It sends requests to the server over HTTP and receives progress through a single SSE stream (`/api/events`). The conversation body is refreshed by re-reading `/api/entries` every 2 seconds, and the conversation list by `/api/sessions` every 15 seconds.
 - **Server**: `bin/server.js` checks the Node version (24 or later) and then only loads `src/server/live-view.js`. This one process handles everything: the HTTP server, the queue, prompt assembly, running the CLIs, approval cards, the work record, scheduled backups and cluster coordination. It delegates token normalization, cost estimates and usage reports to `src/server/usage.js`. `live-view.js` stores usage records. The usage module reads current records and model aliases through getters and requests limit information through a callback. Git snapshot storage, capture, restoration and old-reference cleanup live in `src/server/snapshots.js`; it checks running jobs and holds the restart lock through server callbacks. The server keeps the snapshot setting, HTTP routes and cleanup timer, and reads the current snapshot list through the module.
-- `src/server/claude-cli.js` reads the model name and version for each alias from local Claude turn startup events and `claude -p /cost`. It refreshes the model cache when the CLI executable changes size or modification time. It also runs `claude update`. `live-view.js` schedules the checks, queues incoming Claude turns during updates and serves the model list and update status through `/api/meta`.
+- `src/server/claude-cli.js` reads the model name and version for each alias from local Claude turn startup events and `claude -p /cost`. It refreshes the model cache when the CLI executable changes size or modification time. It also runs `claude update`. `live-view.js` schedules the checks and serves the model list and update status through `/api/meta`. During an update, `job-queue.js` queues incoming Claude turns.
 - `src/server/subscription-limits.js` stores readings for all three tools in `usage-limits.json` with a timestamp for each window. It marks a reading stale in the usage panel at its reset time. Both `list_conversations` and `delegate` check the five-hour and weekly windows that apply to the target model against the user’s reserves.
 - `src/server/codex-limits.js` handles Codex limit events from the local server and workers. If a turn reports only the five-hour usage, the weekly reading and its timestamp, plan and credit balance stay intact. The module accepts a session file reading only if it is newer than the current one. In `subscription-limits.js`, `noteLimits` saves the result and notifies the page.
 - `src/server/agy-cli.js` runs `agy models` in the background and returns the cached list immediately. The list is reused for an hour. After a failed lookup, another request can retry after five minutes. Opening or resuming an ACP session updates the same cache if the session supplies a nonempty list. The module also converts the remaining percentages from `agy -p /usage` to usage. `live-view.js` schedules the startup checks.
@@ -142,11 +142,12 @@ sequenceDiagram
 2. The server checks that the folder actually exists. If the folder the conversation was using is gone, it moves the run to the most recent folder that conversation used that still exists, and says so.
 3. If there are attachments, it appends an `[Attached files]` list and how to open them to the end of the request.
 4. It decides which conversation the turn attaches to. The rules are in [Conversations and sessions](#conversations-and-sessions).
-5. It runs the queue check (`blockedBy`). In any of the three cases below, the turn waits with a `job.queued` event.
-   - The **same conversation** of the same model is already running (`lane`). Turns of one conversation run in order. Turns running in a branch copy are the exception.
-   - The number of running turns for that model has reached the concurrency limit (`limit`). The limit is the `parallel` setting: 3 by default, between 1 and 6. The limit is counted separately for each model.
-   - A Claude CLI auto-update is in progress (`update`, Claude turns only).
-6. Every time a running turn ends, the server scans the queue again and starts the turns that are no longer blocked (`pump`). Pressing **Run now** on a waiting request card stops only the running turn of the same conversation and starts the waiting turn first (`/api/preempt`). Turns of other conversations are not touched.
+5. In `src/server/job-queue.js`, `enqueue` calls `blockedBy` to check the following conditions in order. The first match gives the reason for waiting.
+   - `update` — Only Claude turns wait for a Claude CLI update to finish.
+   - `lane` — The same model already has a turn running in this conversation. Before the root session is known, turns in the same send group (`group`) count as one conversation. This check excludes turns running in separate copies created by `work_branch` (`branchOf`).
+   - `limit` — The model has reached its concurrent run limit. Each model has its own count. The `parallel` setting ranges from 1 to 4 and defaults to 3.
+6. A turn starts immediately if nothing blocks it. When a turn enters the queue or the page reconnects, `queuedView` builds the `job.queued` event data with the queue position and reason for waiting.
+7. When a turn ends, `pump` scans the queue and starts eligible turns. When you press **Run now** (`/api/preempt`), `preemptJob` interrupts only the same model’s running turns in that conversation and moves the selected request to the front of the queue.
 
 ### 2. Assembling the prompt
 
@@ -545,7 +546,8 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, authentication, SSE (`broadcast`), queue (`enqueue`, `blockedBy`, `pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, authentication, SSE (`broadcast`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
 - `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`

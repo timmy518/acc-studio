@@ -410,7 +410,7 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 
 ### 5.4 새 요청으로 바꾸기(끊고 바로 실행)
 
-- **무엇**: 같은 대화에서 앞 턴이 돌고 있을 때 새 요청을 보내면 그 요청은 대기열에 들어갑니다. 이때 앞 턴을 끊고 새 요청을 바로 시작하게 할 수 있습니다.
+- **무엇**: 같은 대화에서 작업 중인 모델에 새 요청을 보내면 그 요청은 대기열에 들어갑니다. 이때 앞 턴을 끊고 새 요청을 바로 시작하게 할 수 있습니다.
 - **어디서**: 세 가지 방법이 있습니다.
   - 대기 중인 카드의 「바로 실행」.
   - 입력칸이 빈 상태에서 「보내기」(단추 글자가 「끊고 바로 실행」으로 바뀝니다) 또는 Enter.
@@ -423,7 +423,7 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
   - "같은 모델의 대화 또는 세션이 끝나면 시작": 같은 대화의 같은 모델 턴은 하나씩 차례로 돕니다.
   - "동시 작업 수 한도": 모델별 동시 실행 한도에 걸렸습니다.
   - "Claude CLI 업데이트가 끝나면 시작": 서버가 Claude CLI를 업데이트하는 중입니다. 서버는 하루 한 번, 진행·대기 중인 작업이 없을 때 `claude update`를 돌립니다(환경변수 `CLAUDE_AUTO_UPDATE=0`으로 끔).
-- **동시 실행 수**: ⚙ 설정의 「동시 실행」(1~4, 기본 3). 모델마다 따로 셉니다. 다른 대화끼리는 같은 모델이라도 한도 안에서 동시에 돕니다.
+- **동시 실행 수**: ⚙ 설정의 「동시 실행」(1~4, 기본 3). 모델마다 따로 셉니다. 같은 모델과 작업 폴더를 쓰는 다른 대화도 한도 안에서 동시에 실행할 수 있습니다. `work_branch`로 만든 별도 사본의 작업은 원본 대화의 턴을 기다리지 않지만 동시 실행 수에는 포함됩니다.
 - **알아둘 점**: 턴 하나에 정해진 시간 제한은 기본적으로 없습니다. ⚙ 설정 → 「동작」 → 「턴 시간 제한」에서 30분~24시간으로 정할 수 있고, 모델에게 말해 바꿀 수도 있습니다(설정 키 `turnTimeoutMin`). 중단 단추는 늘 동작합니다.
 
 ### 5.6 승인 카드
@@ -807,7 +807,8 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 - `src/server/conversations.js` — 알려진 세션 탐색, 연결된 대화 목록, 제목, 정렬, 하위 세션 목록.
 - `src/server/schedules.js` — 예약 시각 계산, 놓친 실행 처리, 예약 작업, 하루 다이제스트 생성과 목록. 타이머와 HTTP 라우트는 `live-view.js`에 남습니다.
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원 미리보기·복원·오래된 참조 정리. 설정과 HTTP 라우트는 `live-view.js`에 남습니다.
-- `src/server/live-view.js` (경로 전체: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `blockedBy`, `preemptJob`, `restartBlocker`, `busyReason`, `deleteConversation`·`purgeDeleted`, `/api/agent/*`의 `send`·`delegate`·`note`)
+- `src/server/job-queue.js` — 대기 이유(`blockedBy`), 대기열 등록과 실행(`enqueue`, `pump`), 바로 실행(`preemptJob`)
+- `src/server/live-view.js` (경로 전체: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`, `deleteConversation`·`purgeDeleted`, `/api/agent/*`의 `send`·`delegate`·`note`)
 - `src/server/conversation-delete.js` (지울 때 기록 파일을 안전하게 다시 쓰기, 첨부 경로 찾기)
 - `src/server/codex-child-sessions.js` (보조 세션 목록과 작업 로그 읽기, 하위 스레드의 토큰)
 - `src/server/claude-subagents.js` (Claude 하위 에이전트: 턴의 실시간 기록 `subEvent`·`subResult`·`subView`, 본 대화 밖 사용량 `noteResult`·`outsideMain`, 보조 세션 목록과 작업 로그 `ClaudeSubagentFiles`)

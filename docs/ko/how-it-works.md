@@ -66,7 +66,7 @@ flowchart LR
 
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
 - **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. `live-view.js`가 사용량 기록을 저장합니다. 사용량 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다. Git 스냅샷 기록 저장·생성·복원·오래된 참조 정리는 `src/server/snapshots.js`가 맡으며, 서버 콜백으로 진행 중인 작업을 확인하고 복원 중 재시작을 막습니다. 스냅샷 설정, HTTP 라우트, 정리 타이머는 서버에 남고, 서버는 모듈을 통해 최신 스냅샷 목록을 읽습니다.
-- `src/server/claude-cli.js`는 로컬 Claude 턴의 시작 정보와 `claude -p /cost`의 결과에서 별칭별 모델 이름과 버전을 읽습니다. CLI 실행 파일의 크기나 수정 시각이 바뀌면 캐시를 비우고 모델 이름을 다시 확인합니다. 이 모듈은 `claude update`도 실행합니다. `live-view.js`는 확인 주기를 정하고, 업데이트 중 들어온 Claude 턴을 대기열에 두며, `/api/meta`로 모델 목록과 업데이트 상태를 제공합니다.
+- `src/server/claude-cli.js`는 로컬 Claude 턴의 시작 정보와 `claude -p /cost`의 결과에서 별칭별 모델 이름과 버전을 읽습니다. CLI 실행 파일의 크기나 수정 시각이 바뀌면 캐시를 비우고 모델 이름을 다시 확인합니다. 이 모듈은 `claude update`도 실행합니다. `live-view.js`는 확인 주기를 정하고 `/api/meta`로 모델 목록과 업데이트 상태를 제공합니다. 업데이트 중에는 `job-queue.js`가 새 Claude 턴을 대기열에 둡니다.
 - `src/server/subscription-limits.js`는 세 도구의 한도와 각 기간의 기록 시각을 `usage-limits.json`에 저장합니다. 사용량 패널에는 초기화 시각에 도달한 값을 만료로 표시합니다. `list_conversations`와 `delegate`는 대상 모델에 적용되는 5시간·주간 한도와 사용자가 남겨 두기로 한 비율을 함께 확인합니다.
 - `src/server/codex-limits.js`는 로컬 서버와 작업자가 보낸 Codex 한도 이벤트를 같은 방식으로 처리합니다. 예를 들어 5시간 사용률만 들어오면 주간 사용률과 그 기록 시각, 요금제, 크레딧 잔액은 그대로 둡니다. 세션 파일에서 읽은 값은 현재 값보다 최신일 때만 반영합니다. 저장과 화면 알림은 `subscription-limits.js`의 `noteLimits`가 맡습니다.
 - `src/server/agy-cli.js`는 `agy models`를 백그라운드에서 실행하고 그동안 캐시된 목록을 반환합니다. 목록은 한 시간 동안 재사용하며 조회에 실패하면 5분 뒤부터 다시 요청할 수 있습니다. ACP 세션을 열거나 이어갈 때 받은 목록이 비어 있지 않으면 같은 캐시를 갱신합니다. 이 모듈은 `agy -p /usage`가 보고한 남은 비율도 사용률로 바꿉니다. `live-view.js`는 시작 시 조회를 예약합니다.
@@ -142,11 +142,12 @@ sequenceDiagram
 2. 서버는 폴더가 실제로 있는지 확인합니다. 대화가 쓰던 폴더가 없어졌으면 그 대화가 마지막으로 쓴 폴더 중 아직 있는 곳으로 옮겨 실행하고 그렇다고 알립니다.
 3. 첨부가 있으면 요청 끝에 `[첨부 파일]` 목록과 열어 보는 방법을 덧붙입니다.
 4. 어느 대화에 붙을지 정합니다. 규칙은 [대화와 세션](#대화와-세션)에 있습니다.
-5. 대기열 검사(`blockedBy`)를 합니다. 아래 셋 중 하나면 `job.queued` 이벤트와 함께 기다립니다.
-   - 같은 모델의 **같은 대화**가 이미 실행 중일 때(`lane`). 같은 대화의 턴은 차례로 돕니다. 분기 사본에서 도는 턴은 예외입니다.
-   - 그 모델의 실행 중인 턴 수가 동시 실행 한도에 닿았을 때(`limit`). 한도는 설정의 `parallel`이고 기본 3, 1~6 사이입니다. 한도는 모델마다 따로 셉니다.
-   - Claude CLI 자동 업데이트가 도는 중일 때(`update`, Claude 턴만).
-6. 실행 중인 턴이 끝날 때마다 서버가 대기열을 다시 훑어 막히지 않은 턴을 시작합니다(`pump`). 대기 중인 요청 카드의 「바로 실행」을 누르면 같은 대화의 실행 중인 턴만 멈추고 대기 중인 턴을 먼저 시작합니다(`/api/preempt`). 다른 대화의 턴은 건드리지 않습니다.
+5. `src/server/job-queue.js`의 `enqueue`가 `blockedBy`로 다음 조건을 차례로 확인합니다. 처음 맞는 조건이 대기 이유가 됩니다.
+   - `update` — Claude CLI 업데이트가 끝날 때까지 Claude 턴만 기다립니다.
+   - `lane` — 같은 모델이 같은 대화에서 작업 중이면 기다립니다. 대표 세션이 정해지기 전에는 같은 전송 묶음(`group`)도 같은 대화로 봅니다. `work_branch`로 만든 별도 사본에서 실행하는 턴(`branchOf`)은 이 조건에서 제외합니다.
+   - `limit` — 해당 모델이 동시 실행 한도에 도달했습니다. 모델마다 따로 세며 `parallel`의 범위는 1~4, 기본값은 3입니다.
+6. 대기할 이유가 없으면 바로 시작합니다. 대기열에 넣을 때와 화면이 다시 연결될 때는 `queuedView`가 순서와 이유를 담은 `job.queued` 이벤트 데이터를 만듭니다.
+7. 턴이 끝나면 `pump`가 대기열을 훑어 실행 가능한 턴부터 시작합니다. 「바로 실행」(`/api/preempt`)을 누르면 `preemptJob`이 같은 대화에서 같은 모델로 실행 중인 턴만 중단하고 선택한 요청을 대기열 맨 앞으로 옮깁니다.
 
 ### 2. 프롬프트 조립
 
@@ -545,7 +546,8 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), 대기열(`enqueue`·`blockedBy`·`pump`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), `startJob`, `buildCommand`, `codexToolArgs`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
 - `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
 - `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
