@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.16 — 2026-12-12
+
+### Changed
+
+- Moved Codex and Antigravity model list selection, worker list caching and agent availability checks into `src/server/model-catalog.js`.
+- Added the module to the restart syntax check and language check. Regression tests cover list priority on PCs and NAS coordinators and cache updates.
+
 ## 1.6.15 — 2026-12-12
 
 ### Changed

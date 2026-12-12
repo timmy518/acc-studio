@@ -793,6 +793,7 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/turn-end.js` (how a turn ended, `end`)
 - `src/server/turn-steps.js` — live step assembly and updates, tool labels, subagent steps, and finished-turn record storage and lookup; uses the existing `turn-step-store.js` journal cache.
 - `src/server/conversation-batches.js` tracks requests sent together, finds the conversation shared by the selected models and identifies earlier sends that can be merged.
+- `src/server/model-catalog.js` selects the Codex and Antigravity model lists and orders the reasoning effort choices supported by the Codex models.
 - `src/server/auto-review.js` selects a reviewer and its permission mode, builds the review prompt and schedules the review in the same conversation after five seconds.
 - `src/server/context-continuation.js` prepares a context pack for a fresh session, builds an index of older turns for a model joining the conversation, and passes `turn_context` queries to the turn store.
 - `src/server/conversation-helpers.js` generates titles for untitled conversations and summarizes conversation transcripts with Claude Haiku.

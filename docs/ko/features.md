@@ -793,6 +793,7 @@
 - `src/server/turn-end.js` (턴이 끝난 방식 `end`)
 - `src/server/turn-steps.js` — 실시간 단계 조립·갱신, 도구 표시 문구, 하위 에이전트 단계, 종료된 턴의 기록 저장·조회. 기존 `turn-step-store.js`의 기록 캐시를 사용합니다.
 - `src/server/conversation-batches.js`는 함께 보낸 요청을 묶고, 선택한 모델들이 공유하는 대화와 과거 동시 전송 중 합칠 수 있는 대화를 찾습니다.
+- `src/server/model-catalog.js`는 Codex·Antigravity의 모델 목록을 고르고, Codex 모델이 지원하는 추론 강도를 표시 순서로 정리합니다.
 - `src/server/auto-review.js`는 답변을 검토할 모델과 권한을 고르고, 검토 요청을 만들어 5초 뒤 같은 대화에 넣도록 예약합니다.
 - `src/server/context-continuation.js`는 새 세션에 넘길 맥락 묶음과 다른 모델에 넘길 이전 기록의 목차를 준비하고, `turn_context` 요청을 기록 저장소에 전달합니다.
 - `src/server/conversation-helpers.js`는 Claude Haiku로 제목 없는 대화의 제목을 짓고 대화 기록을 요약합니다.
