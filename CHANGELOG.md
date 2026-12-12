@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.25 — 2026-12-13
+
+### Changed
+
+- Moved context usage updates and lookups for each conversation into `src/server/context-monitor.js`. The usage calculation and the threshold for starting a new session stay the same.
+- Added the module to the syntax checks before restart. Regression tests check when to show a running turn’s live reading and when to use a saved value.
+
 ## 1.6.24 — 2026-12-13
 
 ### Changed

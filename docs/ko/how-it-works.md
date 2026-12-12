@@ -75,6 +75,7 @@ flowchart LR
 - 모델이 `work_branch`를 호출하면 `live-view.js`가 `/api/work-branch` 요청이 이 PC에서 왔는지, 분기 열쇠가 실행 중인 턴의 것인지 확인합니다. `src/server/work-branch.js`는 다른 모델에 분기 작업을 맡기고 필요할 때 합치기 승인을 요청합니다. 사본 생성과 파일 합치기는 `src/studio/core/studio-branch.js`가 맡습니다.
 - `src/server/model-catalog.js`는 로컬에서 실행할 Codex CLI의 모델 목록을 조회하고 Codex·Antigravity 작업자 목록을 `worker-models-cache.json`에 보관합니다. 로컬 Antigravity 목록은 `agy-cli.js`의 `agyModels`에서 받습니다.
 - `src/server/conversation-batches.js`는 어떤 요청을 함께 보냈는지 추적합니다. 예전에 따로 저장된 대화에서는 같은 폴더에서 2분 이내에 서로 다른 모델이 같은 첫 요청을 받은 경우를 찾습니다. `live-view.js`는 HTTP 요청을 처리하고 실행 중인 작업의 세션을 대화에 연결합니다.
+- `src/server/context-monitor.js`는 대화별로 각 모델의 컨텍스트 사용량을 갱신합니다. `/api/context-usage`에는 실행 중인 턴의 값을 우선 보냅니다. 실시간 값이 없으면 해당 세션의 턴 기록을 조회하고, 기록을 읽을 수 없거나 값이 없으면 메모리에 남은 마지막 값을 씁니다. `context-usage.js`가 모델별 창 크기를 저장하고 사용률을 계산합니다.
 - `src/server/context-continuation.js`는 마지막 모델 호출의 컨텍스트 크기를 설정값과 비교해 새 세션에 넘길 맥락 묶음을 준비합니다. 다른 모델이 긴 대화에 합류하면 앞부분을 목차로 정리합니다. `live-view.js`가 턴을 시작하고 알림을 보냅니다.
 - `src/server/conversation-helpers.js`는 첫 요청과 답변으로 제목 없는 대화의 제목을 짓거나, 요약 요청을 받으면 대화 기록을 Claude Haiku로 요약합니다. `live-view.js`가 턴이 끝난 뒤 제목 생성을 요청하고 `/api/summarize` 경로를 처리합니다. `schedules.js`의 일일 다이제스트도 같은 Haiku 호출을 사용하며, 이 호출은 사용량을 기록하고 한도 갱신을 처리합니다.
 - `src/server/turn-files.js`는 도구가 보고한 경로를 모으고, 도구 호출 ID로 수정 요청과 실행 결과를 짝짓습니다. 확인된 수정은 작업 기록에 전달하고, 턴에서 다룬 파일 목록에는 경로마다 한 항목만 넣습니다. 턴이 끝날 때 기록할 파일이 있으면 `turn-files.jsonl`에 목록을 추가합니다. 서버가 기록 파일 경로, 제외할 경로, 작업 기록과 파일 저널 연결을 제공합니다.
@@ -547,6 +548,7 @@ flowchart TB
 - `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
 - `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
 - `src/server/auto-review.js` — `reviewDefault`, `maybeAutoReview`
+- `src/server/context-monitor.js` — `createContextMonitor`, `ctxLive`, `ctxCodex`, `ctxFinish`, `claudeCtxProbe`, `ctxView`
 - `src/server/context-continuation.js` — `tcToolOn`, `contextResetLimit`, `maybeStartFresh`, `prepareCross`, `turnQuery`
 - `src/server/conversation-helpers.js` — `createConversationHelpers`, `askHaiku`, `maybeAutoName`, `summarize`
 - `src/server/turn-files.js` — `createTurnFiles`, `captureTouchedBefore`, `rememberToolFile`, `finishToolFile`, `addFile`, `recordTurnFiles`, `turnFilesFor`

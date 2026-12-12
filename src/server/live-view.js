@@ -679,7 +679,7 @@ try {
     },
     onFileStart: (job,file) => { captureTouchedBefore(job, file); fileJournal?.capture(job.fileJournal,file,'before'); },
     onFile: (job, file, kind) => addFile(job, file, kind, true),
-    onContext: (job, c) => { if (c.window) ctxUsage.noteWindow('codex', job.modelSeen || job.model, c.window, 'app-server'); ctxLive(job, c.used, c.window); },
+    onContext: (job, c) => ctxCodex(job, c),
     onLimits: rl => noteCodexLive(rl),
     ask: (job, card) => approvalAsk(job, card),
     cancelAsk: (job, requestId) => { for (const a of approvalsOf(job.id)) if (a.requestId === requestId) approvalDecide(a.id, false, false, T('Codex가 요청을 거두었습니다')); },
@@ -1847,47 +1847,12 @@ const {
 // the first look 90 s after the start (the first update check after 10 minutes, then every 10 minutes); a test instance shortens these
 const CLAUDE_PROBE_START = Number(process.env.CLAUDE_PROBE_START_MS) || 90000, CLAUDE_UPDATE_CHECK = Number(process.env.CLAUDE_UPDATE_CHECK_MS) || 10 * 60000, CLAUDE_UPDATE_START = Number(process.env.CLAUDE_UPDATE_START_MS) || CLAUDE_UPDATE_CHECK;
 setTimeout(() => { claudeProbe(); setInterval(claudeProbe, CLAUDE_PROBE_RETRY); }, CLAUDE_PROBE_START);
-// ---- context usage per model of a conversation (src/server/context-usage.js; the page's web/context-usage.js shows it) ----
-const ctxUsage = require('./context-usage.js').createContextUsage({ file: path.join(STATE_DIR, 'context-windows.json') });
-// a running turn reported the context of a model call: the page asks again (at most every 1.5 s per turn)
-function ctxLive(job, used, window) {
-  if (!ctxUsage.noteLive(job, used, window)) return;
-  const t = Date.now(); if (t - (job.ctxSentAt || 0) < 1500) return; job.ctxSentAt = t;
-  broadcast('ctx.usage', { root: jobRoot(job) || null, agent: job.agent, jobId: job.id });
-}
-// before the turn store records the turn: Antigravity's estimate becomes the turn's context (what maybeStartFresh reads next time)
-function ctxFinish(job, usage) {
-  if (job.agent === 'antigravity' && !job.ctxTokens && usage) job.ctxTokens = require('./context-usage.js').agyEstimate(usage, (job.steps || []).filter(s => s.kind === 'tool').length) || 0;
-  ctxUsage.endLive(job, job.ctxTokens || (usage && usage.ctx) || 0);
-  const model = job.modelSeen || (usage && usage.model) || '';
-  if (job.agent === 'claude' && ctxUsage.needProbe(model)) setTimeout(() => claudeCtxProbe(model), 1000);
-}
-// the context window of a Claude model, read without a session and without a model call (see context-usage.js)
-function claudeCtxProbe(model) {
-  if (restarting || !fs.existsSync(CLAUDE_BIN) || !ctxUsage.needProbe(model)) return;
-  const t0 = Date.now(), cwd = helperDir();
-  ctxUsage.probeClaude(model, args => spawnModel(CLAUDE_BIN, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }) }),
-    result => recordUsage({ agent: 'claude', model, effort: '', kind: 'limits', startedAt: new Date(t0).toISOString(), finishedAt: new Date().toISOString(), ok: !result.is_error, sessionId: result.session_id || null, cwd }, claudeUsage({ model }, result)))
-    .then(w => { if (w) broadcast('ctx.usage', { root: null }); });
-}
-// GET /api/context-usage?root=: one entry per company; the session is the conversation's latest of that model (the one the next turn
-// resumes and maybeStartFresh checks), a running turn's live value first. resetTokens = the new-session threshold (0 = off).
-function ctxView(root) {
-  const reset = turnCtx ? contextResetLimit() : 0;
-  const conv = root ? findConversation(root) : null;
-  const models = ['claude', 'codex', 'antigravity'].map(agent => {
-    let session = conv && conv.latest ? conv.latest[agent] || null : null, lv = null, run = false;
-    if (root) for (const j of jobs.values()) if (j.agent === agent && j.status === 'running' && jobRoot(j) === root) { run = true; lv = ctxUsage.liveOf(j) || lv; if (j.sessionId) session = j.sessionId; }
-    if (lv) return ctxUsage.entry(agent, { session, model: lv.model, used: lv.used, window: lv.window, at: lv.at, running: true });
-    if (!session) return ctxUsage.entry(agent, { running: run });
-    let r = null; try { r = turnCtx ? turnCtx.lastCtxInfo(agent, session) : null; } catch (e) { r = null; }
-    if (!r) r = ctxUsage.lastMem(agent, session);
-    const model = (r && r.model) || '';
-    if (agent === 'claude' && ctxUsage.needProbe(model)) claudeCtxProbe(model);
-    return ctxUsage.entry(agent, { session, model, used: r ? r.tokens : 0, at: r ? r.at : null, running: run });
-  });
-  return { root: root || null, resetTokens: reset, models };
-}
+// The context reset setting is read at request time, after context-continuation is initialized.
+const { ctxLive, ctxCodex, ctxFinish, ctxView } = require('./context-monitor').createContextMonitor({
+  file: path.join(STATE_DIR, 'context-windows.json'), jobs, jobRoot, turnCtx,
+  contextResetLimit: () => contextResetLimit(), findConversation, broadcast,
+  CLAUDE_BIN, isRestarting: () => restarting, helperDir, spawnModel, cleanChildEnv, recordUsage, claudeUsage,
+});
 setTimeout(() => { claudeUpdate(); setInterval(claudeUpdate, CLAUDE_UPDATE_CHECK); }, CLAUDE_UPDATE_START);
 setTimeout(() => { if (fs.existsSync(AGY_BIN)) agyModels(); }, 1500); // prime the list so the first page load after a start usually has it
 setTimeout(() => agyLimitsRefresh(true), 8000);
@@ -2275,7 +2240,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

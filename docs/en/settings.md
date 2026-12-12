@@ -238,7 +238,7 @@ The figure is "the context the session's latest model call carried ÷ the model'
 | Antigravity | When usage comes per step, the latest step's input + cache reads; otherwise the turn's input and cache tokens together divided by the number of model calls (tool calls + 1). Always an **estimate** | Antigravity does not report its window, so a table in the code is used (Gemini 1,048,576, Claude 200,000, gpt-oss 131,072 tokens) |
 
 - A model with no measured window uses the table in the code or a default, marked **estimate**.
-- If a `/context` result ever shows that a model was called (turns or tokens), it is read only once a day from then on. Each read is recorded in the usage record as kind `limits` ([operations.md](operations.md#billing-cautions)).
+- The server logs a `/context` check as `limits` only if the result reports any turns, cost or token use. From then on, the server checks at most once a day ([operations.md](operations.md#billing-cautions)).
 - A server with the work record feature off does not use the new-session threshold, so there is no tick.
 
 ## 3. Fixed instructions
