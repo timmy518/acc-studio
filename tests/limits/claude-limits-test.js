@@ -1,6 +1,6 @@
 'use strict';
 const AK = require('../shared-conversation/agent-key'); // the turn keys the fake CLI records, for the model tool routes
-// Token-free test of how the window keeps Claude's subscription limits current and shows them honestly (live-view.js:
+// Token-free test of how the window keeps Claude's subscription limits current and shows them honestly (claude-limits.js and live-view.js:
 // claudeLimitsRefresh, noteLimits, limitView). The badge used to show a 14-day-old weekly figure whose window had long reset,
 // because Claude limits were only stored when a Claude turn ran through the window.
 // It starts live-view.js as a test instance on port 47853 with the fake CLIs of tests/shared-conversation (instance.js), each run

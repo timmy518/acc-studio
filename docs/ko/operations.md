@@ -107,10 +107,10 @@
 | 백업·복원 작업 중 | 백업·복원 진행 중 |
 | Claude CLI를 업데이트하는 중 | Claude CLI를 업데이트하는 중입니다 |
 | 모델이 옆 패널 터미널에서 실행한 명령이 아직 돌고 있음 | 모델이 터미널에서 실행한 명령이 아직 끝나지 않았습니다(…). 끝나거나 옆 패널에서 끝낸 뒤 다시 시작하세요 |
-| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
+| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `claude-limits.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-continuation.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-continuation.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
+같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`claude-limits.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-continuation.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
 
 ### 루프가 없을 때
 
@@ -197,7 +197,7 @@
 - **Antigravity 유료 크레딧 차단:** Antigravity CLI는 「AI 크레딧 사용(Use AI Credits)」이 켜져 있을 때만 유료 크레딧을 씁니다. 서버는 `~/.gemini/antigravity-cli/settings.json`의 `useG1Credits`나 `~/.gemini/config/config.json`의 `userSettings.useAiCredits`가 켜져 있으면 Antigravity 턴을 실행하지 않고 "Antigravity 설정에 「AI 크레딧 사용(Use AI Credits)」이 켜져 있어 실행하지 않았습니다. …"로 끝냅니다. 또 턴마다 CLI에 `useG1Credits: false`를 넘깁니다.
   - 이 차단을 푸는 환경변수는 `AGY_ALLOW_CREDITS=1`입니다. 켜면 크레딧 설정이 켜진 채로 실행하고, 턴에 "주의: 「AI 크레딧 사용」이 켜진 채로 실행합니다(AGY_ALLOW_CREDITS=1). 구독 한도를 넘기면 유료 크레딧이 쓰일 수 있습니다."라는 알림을 붙입니다.
 - **한도가 바닥난 모델에는 맡기지 않음:** 모델이 다른 모델에게 일을 맡길 때(`delegate`), 5시간·주간 창에 남은 한도가 없거나 ⚙ 설정에서 남겨 두기로 한 비율 이하인 모델은 고르지 않습니다([agent-settings.md](agent-settings.md)).
-- 한도 확인용 명령(`claude -p /usage`, `claude -p /cost`, `agy -p /usage`)이 앞으로 토큰을 쓰게 되면, 서버는 그 사용을 기록하고 Claude 한도 확인을 하루 한 번으로 줄입니다.
+- `claude -p /usage`가 모델 턴이나 토큰 사용을 보고하면 서버는 그 사용을 `limits`로 기록합니다. 이후 서버를 다시 시작할 때까지 이 명령의 실행 간격을 최소 24시간으로 늘립니다. 모델 이름 확인용 명령(`claude -p /cost`)이 턴이나 토큰 사용을 보고하면 그 사용도 기록하고 해당 CLI 빌드에서는 모델 이름 확인을 중단합니다.
 - 컨텍스트 사용률의 창 크기는 `claude -p /context --model <모델>`을 세션 없이 돌려 읽습니다. 모델을 부르지 않는 명령이고 모델마다 한 번만 돌리며, 돌릴 때마다 사용량 기록에 `limits` 종류로 남깁니다. 결과에 모델이 불린 흔적이 보이면 그때부터 하루 한 번으로 줄입니다([settings.md](settings.md#2-2-컨텍스트-사용률)).
 
 ### 사용자가 직접 확인해야 하는 것
@@ -278,7 +278,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 38개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. `tests/prompt-module-test.js`는 서버 없이 최신 설정과 기록, 역할, 맥락 전달, 두 언어의 프롬프트 조립을 확인합니다. `tests/usage-module-test.js`는 서버 없이 사용량 형식 통일과 집계를 확인합니다. `tests/snapshot-module-test.js`는 임시 Git 저장소에서 스냅샷 생성·미리보기·복원·복원 취소·오래된 참조 정리와 작업 중 복원 차단·복원 중 재시작 보호를 확인합니다. `tests/conversation-module-test.js`는 서버 없이 세션 탐색과 대화 묶기를 확인하며, 기록·설정 변경, 제목, 숨긴 세션, 하위 세션을 검사합니다. `tests/schedule-module-test.js`는 서버나 모델 호출 없이 한국 시간 기준 예약 시각, 놓친 실행 설정, 예약 작업 완료, 중복 실행 방지, 다이제스트 생성과 재시작 보호를 확인합니다. `tests/turn-steps-module-test.js`는 서버나 모델 호출 없이 단계 순서·개수 제한, 모아 둔 텍스트, 도구·하위 에이전트 갱신, 두 언어의 표시 문구와 종료된 턴의 저장을 확인합니다. `tests/debate-module-test.js`는 서버나 모델 호출 없이 두 언어의 토론 프롬프트, 발언 순서, 세션 이어가기, 발언 사이 대기, 중단과 정리를 확인합니다. `tests/team-module-test.js`는 서버나 모델 호출 없이 팀원 선택, 동시·순차 실행, 결과 종합, 중단과 정리를 확인합니다. `tests/shared-log-module-test.js`는 임시 파일로 증분 읽기, 보관 파일 탐색, 삭제 시각 필터링과 기록 파일 분할을 확인합니다. `tests/turn-files-module-test.js`는 도구 실행 결과와 수정 파일의 연결, 파일 목록 저장과 세션별 조회를 확인합니다. `tests/conversation-helpers-module-test.js`는 가짜 CLI 프로세스로 보조 호출의 출력과 사용량 기록, 자동 제목과 요약을 확인합니다. `tests/conversation-batches-module-test.js`는 전송 묶음 재사용, 과거 동시 전송 찾기와 병합 기록을 확인합니다. `tests/context-continuation-module-test.js`는 새 세션 기준, 모델 간 인계와 턴 기록 조회를 확인합니다. `tests/auto-review-module-test.js`는 검토 모델과 권한 선택, 요청 문구와 예약 실행을 확인합니다. 시험은 서버의 한국어 문구를 비교하므로 `tests/setup-env.js`가 `AGENTCHAT_LANG`이 없을 때 `ko`로 정해 줍니다(`npm run test:all`도 같습니다). 그래서 영어 시스템에서도 통과합니다. `tests/model-catalog-module-test.js`는 모델 목록 선택 순서와 캐시 갱신을, `tests/open-session-module-test.js`는 앱으로 세션을 넘기는 과정과 터미널 선택을 확인합니다. `tests/work-branch-module-test.js`는 분기 작업의 권한 제한과 합치기 승인을 확인합니다. 약 30초 |
+| `npm test` | `node --test`로 `package.json`에 적힌 핵심 시험 39개 파일. 임시 폴더에서 돌고 모델과 네트워크를 쓰지 않습니다. 선택 도구도 필요 없습니다(jj가 없으면 그 항목 하나만 건너뜀). `tests/launch-defaults-test.js` 하나는 가짜 CLI로 47894 포트에 서버를 띄워 시작 기본값(포트, 기본 작업 폴더, API 키 지우기, Node 버전)을 봅니다. `tests/prompt-module-test.js`는 서버 없이 최신 설정과 기록, 역할, 맥락 전달, 두 언어의 프롬프트 조립을 확인합니다. `tests/usage-module-test.js`는 서버 없이 사용량 형식 통일과 집계를 확인합니다. `tests/claude-limits-module-test.js`는 Claude 한도 창 이름 통일, 캐시 읽기와 재시도 시점을 확인합니다. `tests/snapshot-module-test.js`는 임시 Git 저장소에서 스냅샷 생성·미리보기·복원·복원 취소·오래된 참조 정리와 작업 중 복원 차단·복원 중 재시작 보호를 확인합니다. `tests/conversation-module-test.js`는 서버 없이 세션 탐색과 대화 묶기를 확인하며, 기록·설정 변경, 제목, 숨긴 세션, 하위 세션을 검사합니다. `tests/schedule-module-test.js`는 서버나 모델 호출 없이 한국 시간 기준 예약 시각, 놓친 실행 설정, 예약 작업 완료, 중복 실행 방지, 다이제스트 생성과 재시작 보호를 확인합니다. `tests/turn-steps-module-test.js`는 서버나 모델 호출 없이 단계 순서·개수 제한, 모아 둔 텍스트, 도구·하위 에이전트 갱신, 두 언어의 표시 문구와 종료된 턴의 저장을 확인합니다. `tests/debate-module-test.js`는 서버나 모델 호출 없이 두 언어의 토론 프롬프트, 발언 순서, 세션 이어가기, 발언 사이 대기, 중단과 정리를 확인합니다. `tests/team-module-test.js`는 서버나 모델 호출 없이 팀원 선택, 동시·순차 실행, 결과 종합, 중단과 정리를 확인합니다. `tests/shared-log-module-test.js`는 임시 파일로 증분 읽기, 보관 파일 탐색, 삭제 시각 필터링과 기록 파일 분할을 확인합니다. `tests/turn-files-module-test.js`는 도구 실행 결과와 수정 파일의 연결, 파일 목록 저장과 세션별 조회를 확인합니다. `tests/conversation-helpers-module-test.js`는 가짜 CLI 프로세스로 보조 호출의 출력과 사용량 기록, 자동 제목과 요약을 확인합니다. `tests/conversation-batches-module-test.js`는 전송 묶음 재사용, 과거 동시 전송 찾기와 병합 기록을 확인합니다. `tests/context-continuation-module-test.js`는 새 세션 기준, 모델 간 인계와 턴 기록 조회를 확인합니다. `tests/auto-review-module-test.js`는 검토 모델과 권한 선택, 요청 문구와 예약 실행을 확인합니다. 시험은 서버의 한국어 문구를 비교하므로 `tests/setup-env.js`가 `AGENTCHAT_LANG`이 없을 때 `ko`로 정해 줍니다(`npm run test:all`도 같습니다). 그래서 영어 시스템에서도 통과합니다. `tests/model-catalog-module-test.js`는 모델 목록 선택 순서와 캐시 갱신을, `tests/open-session-module-test.js`는 앱으로 세션을 넘기는 과정과 터미널 선택을 확인합니다. `tests/work-branch-module-test.js`는 분기 작업의 권한 제한과 합치기 승인을 확인합니다. 약 30초 |
 | `npm run test:all` | `scripts/run-all-tests.js`가 `npm test`와 나머지 시험을 묶음 하나씩 차례로 돌리고, 묶음마다 PASS·FAIL·SKIP, 걸린 시간, 통과 수를 한 줄로 보여 줍니다. 하나라도 실패하면 종료 코드 1. 약 7분 |
 | `npm run test:all -- <단어…>` | 그룹 이름(`unit`, `page`, `window`, `browser`, `tools`)이나 묶음 이름의 일부로 골라 돌립니다. 예: `npm run test:all -- window`, `npm run test:all -- permissions` |
 | `npm run test:all -- --list` | 묶음 목록과 일부러 뺀 파일(도우미, 측정 스크립트 `tests/studio-scale.js`)을 이유와 함께 보여 주고 아무것도 돌리지 않습니다. 어느 목록에도 없는 새 시험 파일이 있으면 알려 줍니다 |
@@ -382,7 +382,7 @@
 
 ## 근거 코드
 
-- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도(`claudeLimitsRefresh`, `normalizeClaudeLimits`), Codex 한도(`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity 한도(`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할 검사 예약
+- `src/server/live-view.js` — `whenPortFree`, `restartBlocker`, `busyReason`·`holdWork`, `/api/restart`, `/api/meta`, Claude 한도 확인 예약과 한도 저장(`noteLimits`), Codex 한도(`normalizeCodexLimits`, `codexLimitsFromRollouts`), Antigravity 한도(`agyLimitsRefresh`, `parseAgyUsage`), `claudeProbe`, `claudeUpdate`, `agyCreditsOn`, `authHint`, `sameOrigin`, 로그인 잠금, 기록 파일 분할 검사 예약
 - `src/server/conversations.js` — 세션 탐색, 대화 묶기와 목록, 제목 선택, 대화 파일 앞부분 캐시
 - `src/server/turn-steps.js` — 실시간 단계, 도구 표시 문구, 하위 에이전트 갱신과 종료된 턴의 기록. 기존 단계 기록 캐시를 사용합니다.
 - `src/server/conversation-batches.js` — 여러 모델에 함께 보낸 요청, 합칠 대화 후보, `merge-log.jsonl`에 저장하는 병합 기록
@@ -398,6 +398,7 @@
 - `src/server/debates.js` — 토론 프롬프트와 발언 진행, 세션 이어가기, 완료·중단, 발언 사이 재시작 보호
 - `src/server/schedules.js` — 예약 시각·놓친 실행 처리, 예약 작업, 다이제스트 생성·목록, 생성 중 재시작 보호
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원, 복원 중 재시작 보호, 오래된 참조 정리
+- `src/server/claude-limits.js` — 한도 창 이름 통일(`normalizeClaudeLimits`), 캐시·CLI 조회(`claudeLimitsRefresh`), 마지막 확인 결과와 다음 시도 시각(`claudeLimitState`)
 - `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
 - `web/chat.html` — 「접속」 패널과 「서버 다시 시작」 버튼, 「⟳ 새 버전 · 새로고침」, 연결 끊김 표시, 한도 표시(`limitsBadge`, `limState`), 사용량 패널 문구, 대기 카드 문구, 승인 카드
 - `src/server/launch-guard.js` — API 과금 환경변수 지우기(`BILLING_ENV`, `stripApiKeys`), Node 버전 확인(`checkNode`)

@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.20 — 2026-12-12
+
+### Changed
+
+- Moved Claude subscription limit refreshes into `src/server/claude-limits.js`. It matches window names across turn events and `/usage` and checks the local cache before starting the CLI.
+- Added the module to the restart syntax check. Regression tests cover cache updates and retry timing.
+
 ## 1.6.19 — 2026-12-12
 
 ### Fixed
