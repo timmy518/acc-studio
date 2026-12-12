@@ -316,6 +316,12 @@ const skey = (agent, cwd) => `${agent}|${norm(cwd)}`;
 const rootOf = id => { let r = id, n = 0; while (sessions.links[r] && n++ < 20) r = sessions.links[r]; return r; };
 function membersOf(root) { const m = new Set([root]); for (const [id, r] of Object.entries(sessions.links)) if (rootOf(r) === root) m.add(id); return m; }
 
+// The list and the open action share the same desktop session index.
+const { claudeAppLinks, openElsewhere } = require('./open-session').createOpenSession({
+  importHome, HOME, CLAUDE_PROJECTS, CODEX_SESSIONS, CLAUDE_BIN, CODEX_BIN, AGY_BIN,
+  NAME, T, rootOf, busyOf, spawn, spawnSync: require('child_process').spawnSync, tmpdir: os.tmpdir,
+});
+
 // Conversation discovery shares the existing child-session indexes with usage and file views.
 const { ChildSessions, readWorkPage, tokenTotals: codexChildTotals } = require('./codex-child-sessions');
 const codexChildren = new ChildSessions();
@@ -425,100 +431,6 @@ function busyReason() {
   return '';
 }
 
-// ---------- open a session elsewhere: Claude desktop app link (claude://…) or a terminal window ----------
-const CLAUDE_DATA = path.join(importHome, 'AppData', 'Local', 'Claude-Data');
-let appLinkCache = { at: 0, map: {} };
-function claudeAppLinks() {
-  if (Date.now() - appLinkCache.at < 60000) return appLinkCache.map;
-  const map = {};
-  try {
-    for (const app of fs.readdirSync(CLAUDE_DATA)) {
-      const base = path.join(CLAUDE_DATA, app, 'claude-code-sessions');
-      if (!fs.existsSync(base)) continue;
-      const walk = (dir, depth) => { let names = []; try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; } for (const d of names) { const p = path.join(dir, d.name); if (d.isDirectory()) { if (depth < 3) walk(p, depth + 1); } else if (/^local_.*\.json$/.test(d.name)) { try { const o = JSON.parse(fs.readFileSync(p, 'utf8')); if (o.cliSessionId && o.sessionId) map[o.cliSessionId] = { link: `claude://claude.ai/epitaxy/${o.sessionId}`, title: o.title || '', archived: !!o.isArchived }; } catch (e) { /* skip */ } } } };
-      walk(base, 0);
-    }
-  } catch (e) { /* no app data */ }
-  appLinkCache = { at: Date.now(), map };
-  return map;
-}
-// A session made by this window (or a terminal) is not in the desktop app's list. `claude --desktop --resume <id>` is the documented
-// way to hand one over: the app registers it as local_<same id> on the same transcript file. The CLI refuses to run without a real
-// console, so `start` gives it one (minimized; it closes when the CLI exits). Resolves once the app's own index shows the session.
-const handOffs = new Map(); // session id -> a hand-over still waiting for the app; a second click shares it instead of starting another CLI
-function handOffToClaudeApp(sessionId, dir) {
-  if (handOffs.has(sessionId)) return handOffs.get(sessionId);
-  if (!fs.existsSync(CLAUDE_BIN)) return { ok: false, error: T('Claude CLI를 찾지 못해 앱으로 넘길 수 없습니다. 터미널로 여세요.') };
-  let onDisk = false; // the app can only take over a session whose transcript is on this PC (the shared log also lists other PCs' turns)
-  try { onDisk = fs.readdirSync(CLAUDE_PROJECTS).some(d => fs.existsSync(path.join(CLAUDE_PROJECTS, d, sessionId + '.jsonl'))); } catch (e) { /* no projects folder */ }
-  if (!onDisk) return { ok: false, error: T('이 Claude 세션의 기록 파일이 이 PC에 없어 앱으로 넘길 수 없습니다(다른 PC에서 만든 대화이거나 기록이 지워졌습니다).') };
-  const env = {}; for (const [k, v] of Object.entries(process.env)) if (!/^(CLAUDE|ANTHROPIC)/i.test(k)) env[k] = v; // behave like the user's own terminal
-  try {
-    const line = `start "" /min /d "${dir}" "${CLAUDE_BIN}" --desktop --resume ${sessionId}`;
-    spawn('cmd.exe', ['/c', line], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore', windowsHide: true, env }).unref();
-  } catch (e) { return { ok: false, error: T('Claude CLI를 실행하지 못했습니다: {0}', e.message) }; }
-  const pending = new Promise(resolve => {
-    const t0 = Date.now();
-    const tick = () => {
-      appLinkCache.at = 0; // re-read the app's index now, not the one-minute cache
-      const l = claudeAppLinks()[sessionId];
-      if (l) return resolve({ ok: true, how: T('Claude 앱으로 넘김'), link: l.link, handedOff: true });
-      if (Date.now() - t0 > 20000) return resolve({ ok: false, error: T('Claude 앱에 넘기는 명령은 보냈지만 20초 안에 등록을 확인하지 못했습니다. 앱이 켜지는 중이거나 그 대화가 다른 터미널에서 열려 있을 수 있습니다. 잠시 뒤 다시 누르거나 터미널로 여세요. 작업 표시줄에 최소화된 claude 창이 남아 있으면 그 창에 실제 이유가 적혀 있습니다.') });
-      setTimeout(tick, 700);
-    };
-    setTimeout(tick, 700);
-  });
-  handOffs.set(sessionId, pending); pending.then(() => handOffs.delete(sessionId));
-  return pending;
-}
-let codexLinkOk = false;
-function codexLinkReady() { // is the codex:// scheme (the Codex desktop app) registered on this PC? Only a yes is remembered.
-  if (codexLinkOk) return true;
-  try { codexLinkOk = require('child_process').spawnSync('reg.exe', ['query', 'HKCR\\codex', '/ve'], { windowsHide: true, timeout: 8000 }).status === 0; } catch (e) { codexLinkOk = false; }
-  return codexLinkOk;
-}
-function codexRolloutOnDisk(sessionId) { // is this Codex thread's session file on this PC?
-  let found = false;
-  const walk = (dir, depth) => { if (found) return; let names = []; try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; } for (const d of names) { if (found) return; if (d.isDirectory()) { if (depth < 4) walk(path.join(dir, d.name), depth + 1); } else if (d.name.includes(sessionId) && d.name.endsWith('.jsonl')) found = true; } };
-  walk(CODEX_SESSIONS, 0);
-  return found;
-}
-function openElsewhere({ agent, sessionId, cwd, target }) {
-  let dir = HOME; // path.resolve() leaves the plain name of a folder that really exists, so nothing in it can break out of the quotes below
-  try { if (cwd && fs.statSync(cwd).isDirectory()) dir = path.resolve(cwd); } catch (e) { /* keep HOME */ }
-  let links = claudeAppLinks();
-  if (target === 'app' && agent === 'claude' && !links[sessionId]) { appLinkCache.at = 0; links = claudeAppLinks(); } // a click decides on the app's index as it is now
-  if (target === 'app') {
-    if (agent === 'claude' && links[sessionId]) { spawn('cmd.exe', ['/c', 'start', '', links[sessionId].link], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); return { ok: true, how: T('Claude 앱'), link: links[sessionId].link }; }
-    if (agent === 'antigravity') return { ok: false, error: T('Antigravity는 이 PC에 데스크톱 앱이 없습니다. 터미널로 여세요.') };
-    // the apps take over a conversation as it is on disk: do not hand one over in the middle of a turn
-    const busy = busyOf(rootOf(sessionId));
-    if (busy.running.length || busy.queued.length) return { ok: false, error: T('이 대화는 지금 창에서 실행 중이거나 대기 중입니다. 끝난 뒤에 넘기세요.') };
-    if (agent === 'claude') return handOffToClaudeApp(sessionId, dir);
-    if (!codexLinkReady()) return { ok: false, error: T('Codex 데스크톱 앱이 이 PC에 등록되어 있지 않습니다(codex:// 링크 없음). 터미널로 여세요.') };
-    if (!codexRolloutOnDisk(sessionId)) return { ok: false, error: T('이 Codex 스레드의 기록 파일이 이 PC에 없어 앱에서 열 수 없습니다(다른 PC에서 만든 대화이거나 기록이 지워졌습니다).') };
-    try { spawn('cmd.exe', ['/c', 'start', '', `codex://threads/${sessionId}`], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } // documented link for a local thread
-    catch (e) { return { ok: false, error: T('Codex 앱 링크를 열지 못했습니다: {0}', e.message) }; }
-    return { ok: true, how: T('Codex 앱') };
-  }
-  // A small batch file avoids quoting problems; `start` gives it its own visible console (Windows Terminal when available).
-  const bin = agent === 'claude' ? CLAUDE_BIN : agent === 'antigravity' ? AGY_BIN : CODEX_BIN;
-  const verb = agent === 'claude' ? '--resume' : agent === 'antigravity' ? '--conversation' : 'resume';
-  const tmp = path.join(os.tmpdir(), `agentchat-open-${Date.now().toString(36)}.cmd`);
-  try {
-    fs.writeFileSync(tmp, `@echo off\r\ntitle ${NAME[agent]} ${sessionId.slice(0, 8)}\r\ncd /d "${dir}"\r\n"${bin}" ${verb} ${sessionId}\r\n`);
-    const wt = findWt();
-    const line = wt ? `start "" "${wt}" -d "${dir}" cmd /k "${tmp}"` : `start "" cmd /k "${tmp}"`;
-    spawn('cmd.exe', ['/c', line], { windowsVerbatimArguments: true, detached: true, stdio: 'ignore', windowsHide: true }).unref();
-    return { ok: true, how: wt ? 'Windows Terminal' : T('명령 프롬프트'), cmd: `${path.basename(bin)} ${verb} ${sessionId}` };
-  } catch (e) { return { ok: false, error: T('터미널을 열지 못했습니다: {0}', e.message) }; }
-}
-let wtPath;
-function findWt() {
-  if (wtPath !== undefined) return wtPath;
-  try { const r = require('child_process').spawnSync('where.exe', ['wt.exe'], { encoding: 'utf8', windowsHide: true }); wtPath = (r.stdout || '').split(/\r?\n/).map(s => s.trim()).find(Boolean) || null; } catch (e) { wtPath = null; }
-  return wtPath;
-}
 // ---------- files touched by a turn ----------
 const TURN_FILES = path.join(path.dirname(LOG), 'turn-files.jsonl');
 const AUTO_EXCLUDES = [
@@ -2775,7 +2687,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'open-session.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

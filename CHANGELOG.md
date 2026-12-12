@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.17 — 2026-12-12
+
+### Changed
+
+- Moved the code for opening sessions in the Claude and Codex desktop apps and resuming sessions for all three agents in a terminal into `src/server/open-session.js`.
+- Added the module to the restart syntax check and language check. Regression tests cover desktop handoff and terminal selection.
+
 ## 1.6.16 — 2026-12-12
 
 ### Changed
