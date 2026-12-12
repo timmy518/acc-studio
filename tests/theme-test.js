@@ -15,7 +15,7 @@ const rootBlock = (/:root\{([^}]*)\}/.exec(css) || [])[1] || '';
 const vars = Object.fromEntries([...rootBlock.matchAll(/--([\w-]+):(#[0-9a-f]{6})/gi)].map(m => [m[1], m[2]]));
 const HEX = /(?<![&\w])#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3}(?:[0-9a-fA-F]{2})?)?(?![\w-])/g;
 // the server's sign-in page is the one page built in code
-const loginStyle = (() => { const t = read('src/server/live-view.js'); const i = t.indexOf('const loginPage'); return t.slice(i, t.indexOf('</html>', i) + 7 || undefined); })();
+const loginStyle = (() => { const t = read('src/server/window-access.js'); const i = t.indexOf('const loginPage'); return t.slice(i, t.indexOf('</html>', i) + 7 || undefined); })();
 
 test('one colour block: chat-ui.css :root, dark only, no light or system-following variant', () => {
   assert.equal((css.match(/:root\s*\{/g) || []).length, 2, 'the :root block and the phone header height');
@@ -30,8 +30,8 @@ test('one colour block: chat-ui.css :root, dark only, no light or system-followi
 });
 
 test('no page carries its own colour, rounded corner or font', () => {
-  for (const f of [...pages, 'src/server/live-view.js']) {
-    let t = f === 'src/server/live-view.js' ? loginStyle : read(f);
+  for (const f of [...pages, 'src/server/window-access.js']) {
+    let t = f === 'src/server/window-access.js' ? loginStyle : read(f);
     if (f === 'web/chat-ui.css') t = t.replace(/:root\{[^}]*\}/, '');
     t = t.replace(/<meta name="theme-color" content="#0b0d10">/g, '');
     const hex = t.match(HEX) || [];

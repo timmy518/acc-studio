@@ -559,7 +559,8 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, 인증, SSE(`broadcast`), `startJob`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

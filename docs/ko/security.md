@@ -356,7 +356,8 @@ npm run check
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 접속 비밀번호 파일(`loadToken`, `currentToken`, `rotateToken`), 해시 방식(`HASH_AUTH`, `syncAuthHash`), `TRUST_PROXY`·`TUNNEL_PORT`와 터널 포트 듣기, 쿠키와 로그인 세션(`LOGIN_TTL`, `loginOk`, `authed`), 실패 제한(`loginLimit`, `LOGIN_GLOBAL_LIMIT`), 로그인 화면(`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, `/api/meta`의 접속 정보, `sameOrigin`, 응답 헤더
+- `src/server/live-view.js` — 서버와 터널 포트 설정, 요청 출처 검사(`sameOrigin`), 응답 헤더
+- `src/server/window-access.js` — 파일·해시 방식의 비밀번호 확인, 로그인 화면(`loginPage`), 세션 발급과 만료, 로그인 실패 제한, 비밀번호 변경과 복구, `/api/meta`에 보낼 접속 정보
 - `src/server/token-files.js` — 비밀번호 폴더·파일 이름과 1.3.0까지의 이름에서 옮기기(`settle`), 설명 파일 `README.txt`
 - `src/server/file-view.js` — 옆 패널의 파일 읽기(`/api/file`, `/api/file/raw`), 범위·막는 경로·비밀 이름 판단
 - `src/server/terminals.js` — 터미널 조작을 이 PC로 제한(`canInput`), 셸 환경(`shellEnv`)

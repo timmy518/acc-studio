@@ -559,7 +559,8 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, authentication, SSE (`broadcast`), `startJob`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `attachToConversation`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

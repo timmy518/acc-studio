@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.31 — 2026-12-13
+
+### Changed
+
+- Moved sign-in, password changes and recovery to `src/server/window-access.js`. Session lifetimes and sign-in limits stay the same.
+- Added the module to the pre-restart syntax checks and added tests for session expiry, signing out other devices and replacing recovery codes.
+
 ## 1.6.30 — 2026-12-13
 
 ### Changed

@@ -356,7 +356,8 @@ This check looks only for set patterns. It cannot find things like people's name
 
 ## Source code
 
-- `src/server/live-view.js` — the access password file (`loadToken`, `currentToken`, `rotateToken`), the hash method (`HASH_AUTH`, `syncAuthHash`), `TRUST_PROXY`, `TUNNEL_PORT` and listening on the tunnel port, cookies and sign-in sessions (`LOGIN_TTL`, `loginOk`, `authed`), the failure limits (`loginLimit`, `LOGIN_GLOBAL_LIMIT`), the sign-in screen (`LOGIN_PAGE`), `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate`, access information in `/api/meta`, `sameOrigin`, response headers
+- `src/server/live-view.js` — server and tunnel ports, origin checks (`sameOrigin`), response headers
+- `src/server/window-access.js` — file and hash password verification, the sign-in page (`loginPage`), session creation and expiry, sign-in limits, password changes and recovery, and access information for `/api/meta`
 - `src/server/token-files.js` — the password folder and file names and the move from the names up to 1.3.0 (`settle`), the explanation file `README.txt`
 - `src/server/file-view.js` — the side pane's file reader (`/api/file`, `/api/file/raw`): scope, blocked paths, secret names
 - `src/server/terminals.js` — terminal control limited to this PC (`canInput`), the shell's environment (`shellEnv`)

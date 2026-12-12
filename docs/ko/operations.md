@@ -107,10 +107,10 @@
 | 백업·복원 작업 중 | 백업·복원 진행 중 |
 | Claude CLI를 업데이트하는 중 | Claude CLI를 업데이트하는 중입니다 |
 | 모델이 옆 패널 터미널에서 실행한 명령이 아직 돌고 있음 | 모델이 터미널에서 실행한 명령이 아직 끝나지 않았습니다(…). 끝나거나 옆 패널에서 끝낸 뒤 다시 시작하세요 |
-| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `subscription-limits.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-monitor.js`, `context-continuation.js`, `approvals.js`, `job-queue.js`, `agent-command.js`, `window-settings.js`, `conversation-purge.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
+| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `subscription-limits.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-monitor.js`, `context-continuation.js`, `approvals.js`, `job-queue.js`, `agent-command.js`, `window-settings.js`, `conversation-purge.js`, `window-access.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`subscription-limits.js`·`claude-limits.js`·`claude-cli.js`·`codex-limits.js`·`agy-cli.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-monitor.js`·`context-continuation.js`·`approvals.js`·`job-queue.js`·`agent-command.js`·`window-settings.js`·`conversation-purge.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
+같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`subscription-limits.js`·`claude-limits.js`·`claude-cli.js`·`codex-limits.js`·`agy-cli.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-monitor.js`·`context-continuation.js`·`approvals.js`·`job-queue.js`·`agent-command.js`·`window-settings.js`·`conversation-purge.js`·`window-access.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
 
 ### 루프가 없을 때
 
@@ -323,6 +323,8 @@
 
 1.6.29 전체 검사에서도 자동 푸시를 켠 `g2`(189행)가 실패했습니다. 첫 턴이 `a.txt`를 자기 변경으로 기록해 미귀속 기록은 기대 1건에 실제 0건이었습니다. 별도 재검사에서는 13개 모두 통과했습니다. 직전 1.6.28 사본에서 `g2`와 `h`를 각각 6회 실행했을 때 두 턴은 1~2ms 겹쳤고 모두 통과했습니다. 최초 실패 당시의 두 턴 시각은 기록되지 않아 원인은 확정하지 못했습니다. 귀속 코드는 그대로이며 문제는 미해결입니다.
 
+1.6.31 전체 검사에서도 자동 푸시를 켠 `g2`가 실패했고 별도 재검사에서는 13개 모두 통과했습니다. 같은 귀속 코드에 고정 시각을 넣어 확인하니 두 턴의 시작과 종료가 같은 밀리초에 기록되면 동시에 실행된 턴을 구분하지 못했습니다. 1~2ms 간격을 두면 올바르게 구분했습니다. 전체 검사에서 실패한 시각은 기록되지 않았습니다.
+
 ### 가짜 CLI로 도는 개별 시험
 
 아래 시험은 서버를 두 번째 인스턴스로 띄우고, 실제 CLI 대신 가짜 CLI(`tests/shared-conversation`의 것)를 씁니다. 모델을 부르지 않고 운영 서버의 상태 파일도 건드리지 않습니다. `node <파일>`로 하나씩 실행하거나, `npm run test:all -- window`로 차례로 모두 돌립니다.
@@ -403,6 +405,7 @@
 - `src/server/model-catalog.js` — 모델 목록 선택, 작업자 목록 저장 및 모델별 사용 가능 여부 판정
 - `src/server/approvals.js` — 승인 요청과 응답(`askTool`, `approvalAsk`, `approvalDecide`), 대기 목록(`pendingApprovals`), Codex 허용 기록 조회와 철회(`codexAllowed`, `revokeCodex`)
 - `src/server/agent-command.js` — 모델별 CLI 실행 인수와 창 도구 설정(`buildCommand`), Codex 두 실행 방식의 공통 도구 인수(`codexToolArgs`), Antigravity ACP 도구 설정(`agyMcpServers`)
+- `src/server/window-access.js` — 접속 허용 여부(`authed`), 로그인과 복구 요청(`guest`), 다른 기기 로그아웃(`logoutAll`)
 - `src/server/conversation-purge.js` — 대화 삭제 전 검사와 삭제 표시 저장(`deleteConversation`), 남은 정리 재시도(`purgePending`)
 - `src/server/window-settings.js` — 기본 작업 폴더 선택(`defaultCwd`), 턴 시간 제한 계산(`turnTimeoutMs`), 설정 변경(`applySetting`)
 - `src/server/job-queue.js` — 대기열 등록과 대기 이유(`enqueue`, `blockedBy`), 대기 카드 정보(`queuedView`), 다음 턴 실행과 전환(`pump`, `preemptJob`)
