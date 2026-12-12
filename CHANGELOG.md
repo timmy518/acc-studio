@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.29 — 2026-12-13
+
+### Changed
+
+- Moved the settings code shared by the window and the models’ `settings` tool, along with the logic for applying turn defaults, into `src/server/window-settings.js`. Saved settings and approval rules stay the same.
+- Added the module to the syntax checks before restart. Regression tests cover settings changes and the defaults applied to a turn.
+
 ## 1.6.28 — 2026-12-13
 
 ### Changed

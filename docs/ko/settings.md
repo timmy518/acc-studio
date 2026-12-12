@@ -81,6 +81,7 @@
 - Antigravity는 강도가 모델 식별자 끝에 붙어 있습니다(예: `…-high`). 그래서 화면은 모델과 강도를 따로 보여 주지만 저장되는 값은 식별자 하나이고, 에이전트 키도 `defaults.antigravity.model` 하나뿐입니다.
 - Antigravity 줄은 서버가 Antigravity CLI를 찾지 못하면 숨겨집니다.
 - Codex 모델을 바꿨을 때 지금 강도가 새 모델에 없으면 강도는 「도구 기본값」으로 저장됩니다.
+- `persistent`는 Codex가 지원한다고 알려 준 모델에서만 고를 수 있습니다. 모델을 「도구 기본값」으로 두면 Codex의 기본 모델을 기준으로 확인합니다. 입력줄에서 다른 모델을 골라도 그 모델이 `persistent`를 지원하면 저장한 강도가 적용됩니다.
 
 ### 1-2. 창을 처음 열었을 때
 
@@ -682,7 +683,8 @@
 - `src/server/agent-settings.js` — 에이전트 설정 키 목록, 허용 값, 승인 표시
 - `web/side-terminal.js`, `web/side-browser.js` — ⚙ 「옆 패널」의 두 스위치(`spRemoteTerm`, `spRemoteBrowser`)
 - `web/side-pane.js` — 브라우저 저장값 `agentchat.sidePane.*`
-- `src/server/live-view.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvName`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, 위임 처리, 로그인 상수, 고정 상수들
+- `src/server/live-view.js` — `/api/setting`, `/api/instructions`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, 위임 처리, 로그인 상수, 고정 상수들
+- `src/server/window-settings.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvFlags`, `setConvName`, `defaultsOf`, `applyDefaults`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `web/chat.html` — ⚙ 설정 패널, 입력줄, 대화 메뉴, 각 패널, localStorage 키
 - `web/chat-ui.css` — 모든 화면이 함께 쓰는 색·글꼴 변수(`:root`)
 - `web/code-diff.js` — 코드 차이 보기 방식

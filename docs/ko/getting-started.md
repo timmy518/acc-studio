@@ -386,7 +386,9 @@ NAS 공유 폴더를 PC에 드라이브나 경로로 연결한 뒤, 다음을 NA
 
 - `package.json` — `npm` 명령
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js` — 실행 방식
-- `src/server/live-view.js` — 덮어쓰기 파일, 포트·주소, 기본 경로, CLI 위치(`CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`), `hasAgentAvailable`, `defaultCwd`, `/api/entries`, 포트 확인(`whenPortFree`), 시작 로그
+- `src/server/live-view.js` — 덮어쓰기 파일, 포트·주소, 기본 경로, CLI 위치(`CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`), `/api/entries`, 포트 확인(`whenPortFree`), 시작 로그
+- `src/server/window-settings.js` — 기본 작업 폴더 선택(`defaultCwd`)
+- `src/server/model-catalog.js` — `hasAgentAvailable`
 - `src/studio/ops/studio-bins.js` — 선택 도구 탐지(프로그램 폴더의 `tools\bin`을 먼저)
 - `scripts/install-tools.js`, `scripts/tools.json` — `npm ci`가 jj·Dolt를 함께 설치(버전, 받을 파일, SHA-256)
 - `src/server/launch-guard.js` — Node 버전 확인, API 과금 환경변수 지우기

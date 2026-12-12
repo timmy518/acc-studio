@@ -81,6 +81,7 @@ When you leave the model or effort on **Default** in the composer, the values se
 - For Antigravity the effort is attached to the end of the model identifier (for example `…-high`). So the screen shows model and effort separately, but the saved value is a single identifier, and there is only one agent key, `defaults.antigravity.model`.
 - The Antigravity row is hidden if the server cannot find the Antigravity CLI.
 - If you change the Codex model and the current effort does not exist for the new model, the effort is saved as **Tool default**.
+- You can select `persistent` only for models that Codex lists as supporting it. With **Tool default**, the server checks the default model reported by Codex. If you choose another model for a single turn, the saved `persistent` effort applies only if that model supports it.
 
 ### 1-2. When the window first opens
 
@@ -682,7 +683,8 @@ These are differences confirmed in the code.
 - `src/server/agent-settings.js` — agent settings key list, allowed values, approval marks
 - `web/side-terminal.js`, `web/side-browser.js` — the two switches of ⚙ **Side pane** (`spRemoteTerm`, `spRemoteBrowser`)
 - `web/side-pane.js` — the browser values `agentchat.sidePane.*`
-- `src/server/live-view.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvName`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, delegation handling, sign-in constants, fixed constants
+- `src/server/live-view.js` — `/api/setting`, `/api/instructions`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, delegation handling, sign-in constants, fixed constants
+- `src/server/window-settings.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvFlags`, `setConvName`, `defaultsOf`, `applyDefaults`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `web/chat.html` — ⚙ Settings panel, composer, conversation menu, each panel, localStorage keys
 - `web/chat-ui.css` — the colour and font variables every screen shares (`:root`)
 - `web/code-diff.js` — code diff view

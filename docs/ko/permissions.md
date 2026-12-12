@@ -312,7 +312,8 @@ Codex가 물어 오는 요청과 처리:
 ## 근거 코드
 
 - `src/server/auto-review.js` — `maybeAutoReview`가 대화의 검토 설정에 따라 검토 턴을 읽기 전용 또는 안전 모드로 만듭니다.
-- `src/server/live-view.js` — `MODES`·`asMode`, `jobKey`·`keyOk`(턴의 열쇠), `/api/approval/ask`·`/api/approval/decide`·`/api/approval/list`, `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`, `/api/agent/*`의 `settings`·`send`·`delegate`·`stop`·`job`·`context`, `resolveConversation`, `ownJob`, `relayTurn`, `settingsToolOn`, `applySetting`, `authed`·`isLoopback`, `/api/token/rotate`, `/api/restart`, 클러스터 `op === 'approval'`
+- `src/server/live-view.js` — `MODES`·`asMode`, `jobKey`·`keyOk`(턴의 열쇠), `/api/approval/ask`·`/api/approval/decide`·`/api/approval/list`, `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`, `/api/agent/*`의 `settings`·`send`·`delegate`·`stop`·`job`·`context`, `resolveConversation`, `ownJob`, `relayTurn`, `settingsToolOn`, `authed`·`isLoopback`, `/api/token/rotate`, `/api/restart`, 클러스터 `op === 'approval'`
+- `src/server/window-settings.js` — 화면과 `settings` 도구의 공통 설정 처리(`applySetting`), 대화별 검토 권한(`setConvReview`)
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/approvals.js` — `askTool`, `approvalAsk`, `approvalDecide`, `approvalSummary`, `approvalView`, `codexAllowed`, `codexAllow`, `APPROVAL_TIMEOUT_MS`
 - `src/server/debates.js` — `nextDebateTurn`

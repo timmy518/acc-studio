@@ -145,8 +145,6 @@ const CODEX_INDEX = path.join(importHome, '.codex', 'session_index.jsonl');
 // Turn time limit: ⚙ 「턴 시간 제한」 (settings.turnTimeoutMin, in minutes; off unless chosen, the user's decision 2026-12-10). The stop
 // button always works. AGENT_CHAT_JOB_TIMEOUT_MS is only the starting value of a server where nothing was chosen in ⚙ yet.
 const ENV_TIMEOUT_MS = Math.max(0, Number(process.env.AGENT_CHAT_JOB_TIMEOUT_MS || 0));
-const TURN_LIMITS = [0, 30, 60, 120, 180, 360, 720, 1440];
-function turnTimeoutMs() { const m = sessions.settings.turnTimeoutMin; return m === undefined ? ENV_TIMEOUT_MS : Math.max(0, Number(m) || 0) * 60000; }
 const timeoutLabel = ms => (ms >= 60000 ? T`${Math.round(ms / 60000)}분` : T`${Math.max(1, Math.round((ms || 0) / 1000))}초`);
 // Permission modes (the user's decision, 2026-12-10): safe, auto, read-only and plan follow each program's own modes; bypass (권한 무시)
 // asks nothing at all.
@@ -619,138 +617,22 @@ try {
   });
 } catch (e) { console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message); }
 
-// ---------- window defaults: what "기본" means in the pickers for each tool, and the composer's starting choices. Stored with the other settings, so every device shares them. ----------
-// Codex advertises persistent per model. Resolve an empty window model using the CLI catalog.
-function codexEffortModel(slug) {
-  const models = effectiveCodexModels();
-  return slug ? models.find(m => m.slug === slug) : models.find(m => m.isDefault);
-}
-function supportsPersistent(agent, model) {
-  return agent === 'codex' && !!codexEffortModel(model)?.levels?.includes('persistent');
-}
-function defaultsOf() { const d = sessions.settings.defaults; return d && typeof d === 'object' ? d : {}; }
-// The default working folder: ⚙ 「창을 처음 열었을 때 → 작업 폴더」 (settings.defaults.cwd) → AGENTS_DEFAULT_CWD → the user's home folder.
-// One that is not a folder (any more) is skipped for the next, so a fresh install's first message is never refused for its folder;
-// each skipped value is reported once on the console.
-const cwdSkipped = new Set();
-function defaultCwd() {
-  for (const [from, c] of [['⚙ settings.defaults.cwd', defaultsOf().cwd], ['AGENTS_DEFAULT_CWD', DEFAULT_CWD_ENV]]) {
-    if (!c) continue;
-    try { if (fs.statSync(c).isDirectory()) return c; } catch (e) { /* gone: try the next */ }
-    if (!cwdSkipped.has(from + '\0' + c)) { cwdSkipped.add(from + '\0' + c); console.log(`기본 작업 폴더를 건너뜁니다(폴더가 없음): ${from} = ${c}`); }
-  }
-  return HOME;
-}
+// The page and the settings tool use the same setters. Queues, approvals and schedules
+// are initialized later, so their callbacks resolve the current handler at call time.
+const {
+  turnTimeoutMs, codexEffortModel, supportsPersistent, defaultsOf, defaultCwd, applyDefaults,
+  applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
+} = require('./window-settings').createWindowSettings({
+  getSessions: () => sessions, saveSessions, norm, broadcast, T, i18n,
+  invalidatePageBuild: () => { pageBuildId = ''; },
+  pump: () => pump(), isMissedChoice: value => MISSED_CHOICES.includes(value),
+  revokeCodex: id => revokeCodex(id), onBrowserSettingChanged: () => browserPane.settingChanged(),
+  effectiveCodexModels, AGENTS, MODES, EFFORT_RE, HOME, DEFAULT_CWD_ENV, ENV_TIMEOUT_MS,
+});
 // the window's commit settings for auto-push (studio/vcs/studio-catalog.js runAutoPush reads versions.commitCredit)
 if (versions) versions.commitCredit = () => sessions.settings.commit || {};
 // an auto-push that still failed after its retry is shown in every open window, not only kept in the push log
 if (versions) versions.onAutoPushFail = x => broadcast('autopush.failed', { folder: x.folder || '', project: x.project || '', error: String(x.error || '').slice(0, 300), retried: !!x.retried });
-// ---------- the settings routes' work, shared with the models' settings tool (agent-settings.js) ----------
-// What the page sends and what a model changes are checked and stored the same way. Each returns { error } or { ok, ... }.
-function applySetting(b) {
-  if (typeof b.autoName === 'boolean') sessions.settings.autoName = b.autoName;
-  if (typeof b.snapshots === 'boolean') sessions.settings.snapshots = b.snapshots;
-  if (b.lang !== undefined) { // the UI language of every page and of the server's messages: '' automatic, 'ko', 'en'
-    const l = i18n.SUPPORTED.includes(b.lang) ? b.lang : '';
-    if (l) sessions.settings.lang = l; else delete sessions.settings.lang;
-    i18n.setLang(l); pageBuildId = ''; broadcast('meta.changed', {});
-  }
-  if (b.parallel != null && Number.isFinite(Number(b.parallel))) { sessions.settings.parallel = Math.min(Math.max(Math.round(Number(b.parallel)), 1), 4); pump(); } // 1-4, as the screen offers
-  if (b.turnTimeoutMin != null && TURN_LIMITS.includes(Number(b.turnTimeoutMin))) { if (Number(b.turnTimeoutMin)) sessions.settings.turnTimeoutMin = Number(b.turnTimeoutMin); else sessions.settings.turnTimeoutMin = 0; }
-  if (MISSED_CHOICES.includes(b.missedRuns)) { if (b.missedRuns === 'skip') delete sessions.settings.missedRuns; else sessions.settings.missedRuns = b.missedRuns; }
-  if (b.contextResetTokens != null && Number.isFinite(Number(b.contextResetTokens))) sessions.settings.contextResetTokens = Math.max(0, Math.round(Number(b.contextResetTokens)));
-  if (typeof b.reviewPrompt === 'string') { const t = b.reviewPrompt.trim().slice(0, 2000); if (t) sessions.settings.reviewPrompt = t; else delete sessions.settings.reviewPrompt; }
-  if (b.codexRunner === 'appserver' || b.codexRunner === 'exec') sessions.settings.codexRunner = b.codexRunner; // how Codex turns run: with approval cards, or the old exec runner
-  if (b.agentLimits && typeof b.agentLimits === 'object') { // limits on models handing work to each other: 0 or empty = none (the default)
-    const cur = { ...(sessions.settings.agentLimits || {}) }, x = b.agentLimits;
-    const put = (k, max) => { if (x[k] === undefined) return; const v = Math.round(Number(x[k])); if (x[k] === '' || x[k] === null || !Number.isFinite(v) || v <= 0) delete cur[k]; else cur[k] = Math.min(v, max); };
-    put('depth', 20); put('perTurn', 100); put('reserve5h', 100); put('reserveWeek', 100);
-    if (Object.keys(cur).length) sessions.settings.agentLimits = cur; else delete sessions.settings.agentLimits;
-  }
-  if (typeof b.codexAllowRemove === 'string') revokeCodex(b.codexAllowRemove); // withdraw one of this PC's "always allow" entries
-  if (b.defaults && typeof b.defaults === 'object') { // the window's defaults: a model and effort per tool, the composer's starting agent and permission, the default folder
-    const cur = { ...defaultsOf() }, x = b.defaults;
-    for (const a of AGENTS) if (x[a] && typeof x[a] === 'object') {
-      const t = { ...(cur[a] || {}) };
-      if (typeof x[a].model === 'string' && /^[a-z0-9._\-]{0,80}$/i.test(x[a].model)) t.model = x[a].model;
-      if (typeof x[a].effort === 'string' && EFFORT_RE.test(x[a].effort)) t.effort = a === 'antigravity' ? '' : x[a].effort;
-      if (t.effort === 'persistent' && !supportsPersistent(a, t.model)) {
-        if (x[a].effort === 'persistent') return { error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') };
-        t.effort = '';
-      }
-      cur[a] = t;
-    }
-    if (['claude', 'codex', 'antigravity', 'both'].includes(x.agent)) cur.agent = x.agent;
-    if (MODES.includes(x.mode)) cur.mode = x.mode;
-    if (typeof x.cwd === 'string') {
-      const c = x.cwd.trim();
-      if (!c) delete cur.cwd;
-      else { let ok = false; try { ok = fs.statSync(c).isDirectory(); } catch (e) { /* not there */ } if (!ok) return { error: T`폴더가 없습니다: ${c}` }; cur.cwd = c; }
-    }
-    sessions.settings.defaults = cur; broadcast('meta.changed', {});
-  }
-  if (b.sidePane && typeof b.sidePane === 'object') { // ⚙ 옆 패널: whether another device may type into this PC's terminals (off unless true)
-    const cur = { ...(sessions.settings.sidePane || {}) };
-    if (typeof b.sidePane.remoteTerminal === 'boolean') { if (b.sidePane.remoteTerminal) cur.remoteTerminal = true; else delete cur.remoteTerminal; broadcast('meta.changed', {}); }
-    if (Object.keys(cur).length) sessions.settings.sidePane = cur; else delete sessions.settings.sidePane;
-  }
-  if (b.commit && typeof b.commit === 'object') { // who a commit credits (studio/vcs/coauthors.js): each user's own choice, the same for every model
-    const cur = { ...(sessions.settings.commit || {}) }, x = b.commit;
-    if (x.author === 'model' || x.author === 'owner') cur.author = x.author;
-    if (typeof x.credit === 'boolean') cur.credit = x.credit;
-    if (typeof x.owner === 'string') {
-      const o = x.owner.trim();
-      if (!o) delete cur.owner;
-      else { const p = require('../studio/vcs/coauthors').parseOwner(o); if (!p) return { error: T`커밋 주인은 「이름 <이메일>」 모양이어야 하고, 모델의 주소는 쓸 수 없습니다: ${o}` }; cur.owner = `${p.name} <${p.email}>`; }
-    }
-    if (cur.author !== 'model') delete cur.author; // the defaults (the owner authors, credit on) are not stored
-    if (cur.credit !== false) delete cur.credit;
-    if (Object.keys(cur).length) sessions.settings.commit = cur; else delete sessions.settings.commit;
-  }
-  if (b.sidePane && typeof b.sidePane === 'object' && typeof b.sidePane.remoteBrowser === 'boolean') { // the side pane's browser: driven from other devices too (off: this PC only)
-    const cur = { ...(sessions.settings.sidePane || {}) };
-    if (b.sidePane.remoteBrowser) cur.remoteBrowser = true; else delete cur.remoteBrowser;
-    if (Object.keys(cur).length) sessions.settings.sidePane = cur; else delete sessions.settings.sidePane;
-    browserPane.settingChanged(); broadcast('meta.changed', {});
-  }
-  saveSessions();
-  return { ok: true };
-}
-function setInstructions(b) {
-  const s = sessions.settings.instructions = sessions.settings.instructions || { global: null, folders: {} };
-  s.folders = s.folders || {};
-  const apply = ['both', ...AGENTS].includes(b.apply) ? b.apply : 'both'; // 'both' has always meant every model
-  const text = String(b.text || '').trim().slice(0, 4000);
-  if (b.scope === 'global') s.global = text ? { text, on: b.on !== false, apply } : null;
-  else {
-    const cwd = String(b.cwd || '').trim(); if (!cwd) return { error: 'cwd required' };
-    if (b.remove || !text) delete s.folders[norm(cwd)]; else s.folders[norm(cwd)] = { cwd, text, on: b.on !== false, apply };
-  }
-  saveSessions();
-  return { ok: true };
-}
-function setConvRole(root, b) {
-  const name = String(b.name || '').trim().slice(0, 40), prompt = String(b.prompt || '').trim().slice(0, 2000);
-  if (!name && !prompt) delete sessions.roles[root]; else sessions.roles[root] = { name, prompt };
-  saveSessions(); broadcast('conv.role', { root, role: sessions.roles[root] || null });
-  return { ok: true, role: sessions.roles[root] || null };
-}
-function setConvReview(root, b) {
-  const mode = ['off', 'codex', 'claude', 'antigravity', 'both'].includes(b.mode) ? b.mode : 'off';
-  const okModel = v => (/^[a-z0-9.\-]{0,40}$/i.test(String(v || '')) ? String(v || '') : '');
-  const okEffort = v => (EFFORT_RE.test(String(v || '')) ? String(v || '') : '');
-  if (mode === 'off') delete sessions.review[root];
-  else sessions.review[root] = { mode, perm: b.perm === 'safe' ? 'safe' : 'readonly', models: Object.fromEntries(AGENTS.map(a => [a, okModel(b.models && b.models[a])])), efforts: Object.fromEntries(AGENTS.map(a => [a, okEffort(b.efforts && b.efforts[a])])) };
-  saveSessions();
-  broadcast('conv.review', { root, review: sessions.review[root] || null });
-  return { ok: true, root, review: sessions.review[root] || null };
-}
-function setConvFlags(root, b) {
-  if (typeof b.pinned === 'boolean') { if (b.pinned) sessions.pins[root] = true; else delete sessions.pins[root]; }
-  if (typeof b.hidden === 'boolean') { if (b.hidden) sessions.hidden[root] = new Date().toISOString(); else delete sessions.hidden[root]; }
-  saveSessions();
-  return { ok: true, root, pinned: !!sessions.pins[root], hidden: !!sessions.hidden[root] };
-}
 // ---------- deleting a conversation (POST /api/delete: the page's 「대화 삭제」; not offered to the models) ----------
 // The conversation = its root and every session filed under it (all models of a shared conversation, fresh-session continuations,
 // delegated and branch sessions). Forks are conversations of their own and stay. A tombstone comes first: sessions.deleted[id] = the
@@ -858,12 +740,6 @@ async function purgeDeleted(item) {
   return { complete, removed };
 }
 setTimeout(() => { if (sessions.deletePending.length) purgePending().then(r => { if (!r.complete) console.warn('대화 삭제: 끝내지 못한 정리가 남아 있습니다(다음 시작 때 다시 합니다)'); }).catch(() => {}); }, 3000); // a delete cut short (crash, stop) is finished at the next start
-function setConvName(root, raw) {
-  const name = String(raw || '').trim().slice(0, 80);
-  if (name) sessions.names[root] = name; else delete sessions.names[root];
-  saveSessions();
-  return { ok: true, root, name };
-}
 // The models' settings tool (agentchat `settings`): the keys above, described, checked and applied by agent-settings.js.
 const agentSettings = require('./agent-settings').createAgentSettings({
   get sessions() { return sessions; }, saveSessions: () => saveSessions(), norm, defaultsOf, applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
@@ -877,17 +753,6 @@ const agentSettings = require('./agent-settings').createAgentSettings({
 function settingsToolOn(job) { return !job.kind && !job.debateId && !job.teamRun && !job.branchOf && !job.delegateFrom && !job.review && !job.relayFrom; }
 // A job a model may look at through its job and delegate_status tools: one of its own conversation, or one it handed out
 function ownJob(me, myRoot, j) { return !!(j && me && (j.delegateFrom === me.id || j.id === me.id || (myRoot && jobRoot(j) === myRoot))); }
-// A turn that names no model takes the window's default for its tool; a turn that names no effort takes the default effort when the model in use has that level.
-function applyDefaults(job) {
-  const d = defaultsOf()[job.agent] || {};
-  if (!job.model && d.model) job.model = d.model;
-  if (!job.effort && d.effort && job.agent !== 'antigravity') {
-    const m = job.agent === 'codex' ? codexEffortModel(job.model) : null;
-    if (d.effort === 'persistent') {
-      if (m?.levels?.includes('persistent')) job.effort = d.effort;
-    } else if (!m || !m.levels?.length || m.levels.includes(d.effort)) job.effort = d.effort;
-  }
-}
 const cliVersions=new Map();
 function labCliVersion(bin){
   if(process.env.SHARED_TEST_DIR)return '테스트 CLI';
@@ -2056,7 +1921,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
