@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.35 — 2026-12-13
+
+### Changed
+
+- Moved Antigravity session startup and resume, permission requests, tool and response handling and pre-launch settings to `src/server/agy-acp.js`. Local runs and worker updates share the same handler.
+- Added the module to the pre-restart syntax checks and added tests for session resume, auto mode fallback, approvals, cancellation and work records.
+
 ## 1.6.34 — 2026-12-13
 
 ### Changed

@@ -181,7 +181,7 @@ A tracked folder is a folder the work record covers. With the default (`WORK_TRA
 
 At the start of a turn, `startJob` calls `applyDefaults` in `src/server/window-settings.js`. It fills in the model and effort only where the request left them unspecified. Codex inherits a default effort of `persistent` only if the selected model supports it.
 
-Before assembling the prompt, `startJob` calls `buildCommand` in `src/server/agent-command.js` to select the executable, build the arguments and mark whether window tools are available. `toolEnv` builds the environment for the window tools across all three models. Both Codex runners use the tool arguments from `codexToolArgs`. `codex-appserver.js` takes only those arguments from the module and adds them to its own app-server command. For Antigravity, `startAgyAcp` in `live-view.js` passes the settings from `agyMcpServers` when opening the ACP session.
+Before assembling the prompt, `startJob` calls `buildCommand` in `src/server/agent-command.js` to select the executable, build the arguments and mark whether window tools are available. `toolEnv` builds the environment for the window tools across all three models. Both Codex runners use the tool arguments from `codexToolArgs`. `codex-appserver.js` takes only those arguments from the module and adds them to its own app-server command. For Antigravity, `startAgyAcp` in `agy-acp.js` passes the settings from `agyMcpServers` when opening the ACP session.
 
 The server starts a process for each model in the forms below. Every run gets the working folder as its `cwd`, and the environment gets `AGENT_CHAT_PORT` (server port), `AGENT_CHAT_JOB` (turn number), `AGENT_CHAT_CONV` (conversation number), `AGENT_CHAT_PROJECT` (project number), `AGENTS_PROJECT_MAP` (the project map the hooks read) and `AGENT_CHAT_AGENT` and `AGENT_CHAT_MODEL` (the turn's model, for the commit co-author hook). Server-only settings (`WORK_VERSION_*` and so on) are removed from the child environment. If `AGENT_CHAT_CLI_RUNNER` is set, the executable and arguments are handed to that program to run (for tests).
 
@@ -246,7 +246,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 4. Live delivery
 
-The server reads the lines the CLI emits one at a time and interprets them (`handleLine`; `codex-appserver.js` for Codex app-server; `startAgyAcp` for ACP). The result goes over SSE to every open browser. The event names and contents are as follows.
+The server reads the lines the CLI emits one at a time and interprets them (`handleLine`; `codex-appserver.js` for Codex app-server; `agy-acp.js` for ACP). The result goes over SSE to every open browser. The event names and contents are as follows.
 
 | Event | Contents |
 |---|---|
@@ -561,10 +561,11 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `handleLine`, `startAgyAcp`, `finishJob`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `handleLine`, `finishJob`, storage file paths, routes
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
+- `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

@@ -91,7 +91,7 @@ The agentchat server is attached with Codex config overrides (`-c`). Both ways o
 
 ### Antigravity
 
-The default is ACP mode. The window starts `agy acp` and opens a session over JSON-RPC: `session/new` for a new conversation, `session/resume` (or `session/load` if that fails) for a continuing one. At that point it puts one agentchat entry in `mcpServers`.
+The default is ACP. The window starts `agy acp` and uses `session/new` for a new conversation or `session/resume` to continue one. If the CLI rejects the resume request and is still running, the server retries with `session/load`. Replayed messages during loading stay out of the current turn. The `mcpServers` list contains one agentchat entry when window tools are available and is empty otherwise.
 
 ```
 {"name":"agentchat","command":"<node path>","args":["<program folder>/hooks/agentchat-mcp.js"],
@@ -212,7 +212,8 @@ The descriptions and argument definitions of all tools go into the prompt on eve
 
 - `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`, `hooks/claude-mcp.js`
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js` (header comment)
-- `src/server/live-view.js` — the `createCodexAppServer` call, Antigravity ACP sessions (`session/new`, `session/resume`), `/api/approval/ask`, `agyPermission`, `PORT`
+- `src/server/live-view.js` — the `createCodexAppServer` call, `/api/approval/ask`, `PORT`
+- `src/server/agy-acp.js` — `startAgyAcp`, `agyPermission` (`session/new`, `session/resume`, `session/load`)
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/codex-appserver.js` — app-server run, policies per permission, handling of MCP confirmation requests
 - `tests/token-opt/token-opt-test.js`, `tests/agent-settings/agent-settings-test.js`

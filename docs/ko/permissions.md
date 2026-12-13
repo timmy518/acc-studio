@@ -144,7 +144,7 @@ Codex가 물어 오는 요청과 처리:
 
 기본은 `agy acp`(Agent Client Protocol)입니다. 서버가 세션을 연 뒤 `session/set_mode`로 모드를 정합니다. 자동 모드를 정하지 못하면 `accept-edits`로 내려가 안전처럼 묻고, 그 밖의 모드를 정하는 데 실패하면 요청보다 느슨한 모드로 돌지 않도록 턴을 끝냅니다.
 
-| 권한 | ACP 모드 | 서버의 처리(`agyPermission`) |
+| 권한 | ACP 모드 | 서버의 처리(`agy-acp.js`의 `agyPermission`) |
 |---|---|---|
 | 안전 | `accept-edits` | 폴더 안 편집은 CLI가 묻지 않습니다. 그 밖에 CLI가 허락을 구하는 요청은 카드로 묻습니다. |
 | 자동 | `auto`(계정에 없으면 `accept-edits`) | Antigravity의 자동 모드가 판단합니다. CLI가 그래도 허락을 구하는 요청은 카드로 묻습니다. |
@@ -312,7 +312,8 @@ Codex가 물어 오는 요청과 처리:
 ## 근거 코드
 
 - `src/server/auto-review.js` — `maybeAutoReview`가 대화의 검토 설정에 따라 검토 턴을 읽기 전용 또는 안전 모드로 만듭니다.
-- `src/server/live-view.js` — `MODES`·`asMode`, `jobKey`·`keyOk`(턴의 열쇠), `/api/approval/ask`·`/api/approval/decide`·`/api/approval/list`, `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`, `/api/agent/*`의 `settings`·`send`·`delegate`·`stop`·`job`·`context`, `resolveConversation`, `ownJob`, `relayTurn`, `settingsToolOn`, `authed`·`isLoopback`, `/api/token/rotate`, `/api/restart`, 클러스터 `op === 'approval'`
+- `src/server/live-view.js` — `MODES`·`asMode`, `jobKey`·`keyOk`(턴의 열쇠), `/api/approval/ask`·`/api/approval/decide`·`/api/approval/list`, `/api/agent/*`의 `settings`·`send`·`delegate`·`stop`·`job`·`context`, `resolveConversation`, `ownJob`, `relayTurn`, `settingsToolOn`, `authed`·`isLoopback`, `/api/token/rotate`, `/api/restart`, 클러스터 `op === 'approval'`
+- `src/server/agy-acp.js` — `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`
 - `src/server/window-settings.js` — 화면과 `settings` 도구의 공통 설정 처리(`applySetting`), 대화별 검토 권한(`setConvReview`)
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/approvals.js` — `askTool`, `approvalAsk`, `approvalDecide`, `approvalSummary`, `approvalView`, `codexAllowed`, `codexAllow`, `APPROVAL_TIMEOUT_MS`

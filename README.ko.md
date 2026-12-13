@@ -237,6 +237,7 @@ npm start
 | `src/server/window-access.js` | 로그인 화면, 기기별 접속 세션, 비밀번호 변경과 복구 |
 | `src/server/conversation-messaging.js` | 대화 간 메시지 전달, 인용과 알림 |
 | `src/server/project-records.js` | 대화와 세션의 프로젝트 연결, 기록용 프로젝트 지도 |
+| `src/server/agy-acp.js` | Antigravity ACP 세션과 권한 요청, 실행 전 설정 확인 |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |

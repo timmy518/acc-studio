@@ -144,7 +144,7 @@ Plan only runs in a read-only sandbox under both runners; no argument that turns
 
 The default is `agy acp` (Agent Client Protocol). After opening a session the server sets the mode with `session/set_mode`. If auto mode cannot be set, it falls back to `accept-edits` and asks as Safe; if any other mode cannot be set, the turn ends, so that it never runs in a looser mode than asked.
 
-| Permission | ACP mode | What the server does (`agyPermission`) |
+| Permission | ACP mode | What the server does (`agy-acp.js` / `agyPermission`) |
 |---|---|---|
 | Safe | `accept-edits` | The CLI does not ask about edits inside the folder. Other requests the CLI asks permission for are asked with a card. |
 | Auto | `auto` (`accept-edits` when the account has none) | Antigravity's auto mode judges. Requests the CLI still asks permission for are asked with a card. |
@@ -312,7 +312,8 @@ Use Bypass only for work you trust. A server restart (`/api/restart`) is refused
 ## Source code
 
 - `src/server/auto-review.js` — `maybeAutoReview` uses the conversation’s review settings to create a read-only or safe-mode review turn.
-- `src/server/live-view.js` — `MODES` and `asMode`, `jobKey` and `keyOk` (the turn's key), `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list`, `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`, `settings`, `send`, `delegate`, `stop`, `job` and `context` of `/api/agent/*`, `resolveConversation`, `ownJob`, `relayTurn`, `settingsToolOn`, `authed` and `isLoopback`, `/api/token/rotate`, `/api/restart`, the cluster's `op === 'approval'`
+- `src/server/live-view.js` — `MODES` and `asMode`, `jobKey` and `keyOk` (the turn's key), `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list`, `settings`, `send`, `delegate`, `stop`, `job` and `context` of `/api/agent/*`, `resolveConversation`, `ownJob`, `relayTurn`, `settingsToolOn`, `authed` and `isLoopback`, `/api/token/rotate`, `/api/restart`, the cluster's `op === 'approval'`
+- `src/server/agy-acp.js` — `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`
 - `src/server/window-settings.js` — shared settings handler for the window and the `settings` tool (`applySetting`), per-conversation review permissions (`setConvReview`)
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/approvals.js` — `askTool`, `approvalAsk`, `approvalDecide`, `approvalSummary`, `approvalView`, `codexAllowed`, `codexAllow`, `APPROVAL_TIMEOUT_MS`

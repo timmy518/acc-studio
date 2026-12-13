@@ -181,7 +181,7 @@ sequenceDiagram
 
 턴을 시작할 때 `startJob`은 `src/server/window-settings.js`의 `applyDefaults`를 호출합니다. 요청에서 모델이나 강도를 지정하지 않은 경우에만 창의 기본값을 적용합니다. Codex의 `persistent` 강도는 해당 모델이 지원할 때만 기본값으로 적용합니다.
 
-`startJob`은 프롬프트를 조립하기 전에 `src/server/agent-command.js`의 `buildCommand`를 호출합니다. 이때 실행 파일과 인수를 정하고 창 도구를 쓸 수 있는지 표시합니다. 세 모델의 창 도구 환경 변수는 `toolEnv`가 구성합니다. Codex의 두 실행 방식은 `codexToolArgs`가 만든 도구 인수를 공유합니다. `codex-appserver.js`는 이 인수만 받아 app-server 명령에 붙입니다. Antigravity는 `live-view.js`의 `startAgyAcp`가 ACP 세션을 열 때 `agyMcpServers`가 만든 설정을 전달합니다.
+`startJob`은 프롬프트를 조립하기 전에 `src/server/agent-command.js`의 `buildCommand`를 호출합니다. 이때 실행 파일과 인수를 정하고 창 도구를 쓸 수 있는지 표시합니다. 세 모델의 창 도구 환경 변수는 `toolEnv`가 구성합니다. Codex의 두 실행 방식은 `codexToolArgs`가 만든 도구 인수를 공유합니다. `codex-appserver.js`는 이 인수만 받아 app-server 명령에 붙입니다. Antigravity는 `agy-acp.js`의 `startAgyAcp`가 ACP 세션을 열 때 `agyMcpServers`가 만든 설정을 전달합니다.
 
 서버는 모델마다 아래 형태로 프로세스를 띄웁니다. 모든 실행에 공통으로 작업 폴더를 `cwd`로 주고, 환경 변수에 `AGENT_CHAT_PORT`(서버 포트), `AGENT_CHAT_JOB`(턴 번호), `AGENT_CHAT_CONV`(대화 번호), `AGENT_CHAT_PROJECT`(프로젝트 번호), `AGENTS_PROJECT_MAP`(훅이 읽는 프로젝트 지도), `AGENT_CHAT_AGENT`·`AGENT_CHAT_MODEL`(그 턴의 모델, 커밋 공동 작성자 훅용)을 넣습니다. 서버 전용 설정(`WORK_VERSION_*` 등)은 자식 환경에서 지웁니다. `AGENT_CHAT_CLI_RUNNER`가 있으면 그 프로그램에 실행 파일과 인수를 넘겨 실행합니다(시험용).
 
@@ -246,7 +246,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 4. 실시간 전달
 
-CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLine`, Codex app-server는 `codex-appserver.js`, ACP는 `startAgyAcp`). 해석한 결과는 SSE로 열려 있는 모든 브라우저에 보냅니다. 이벤트 이름과 내용은 다음과 같습니다.
+CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLine`, Codex app-server는 `codex-appserver.js`, ACP는 `agy-acp.js`). 해석한 결과는 SSE로 열려 있는 모든 브라우저에 보냅니다. 이벤트 이름과 내용은 다음과 같습니다.
 
 | 이벤트 | 내용 |
 |---|---|
@@ -561,10 +561,11 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `handleLine`, `startAgyAcp`, `finishJob`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `handleLine`, `finishJob`, 저장 파일 경로, 라우트
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
+- `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

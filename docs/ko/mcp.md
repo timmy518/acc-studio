@@ -91,7 +91,7 @@ agentchat 서버를 Codex 설정 덮어쓰기(`-c`)로 붙입니다. 두 실행 
 
 ### Antigravity
 
-기본은 ACP 방식입니다. 창은 `agy acp`를 띄우고 JSON-RPC로 세션을 엽니다. 새 대화는 `session/new`, 이어가는 대화는 `session/resume`(안 되면 `session/load`)입니다. 이때 `mcpServers`에 agentchat 하나를 넣습니다.
+기본 실행 방식은 ACP입니다. 창은 `agy acp`를 띄우고 새 대화는 `session/new`로 열며 기존 대화는 `session/resume`으로 이어갑니다. CLI가 재개 요청을 거절하고 프로세스가 살아 있으면 `session/load`로 다시 시도합니다. 불러오는 중에 재생되는 과거 답변은 현재 턴에 넣지 않습니다. 창 도구를 사용할 수 있는 턴은 `mcpServers`에 agentchat 하나를, 그 외에는 빈 목록을 보냅니다.
 
 ```
 {"name":"agentchat","command":"<node 경로>","args":["<프로그램 폴더>/hooks/agentchat-mcp.js"],
@@ -212,7 +212,8 @@ env = { AGENT_CHAT_PORT = "<서버 포트>" }
 
 - `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`, `hooks/claude-mcp.js`
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`(머리 주석)
-- `src/server/live-view.js` — `createCodexAppServer` 호출부, Antigravity ACP 세션(`session/new`·`session/resume`), `/api/approval/ask`, `agyPermission`, `PORT`
+- `src/server/live-view.js` — `createCodexAppServer` 호출부, `/api/approval/ask`, `PORT`
+- `src/server/agy-acp.js` — `startAgyAcp`, `agyPermission` (`session/new`·`session/resume`·`session/load`)
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/codex-appserver.js` — app-server 실행, 권한별 정책, MCP 확인 요청 처리
 - `tests/token-opt/token-opt-test.js`, `tests/agent-settings/agent-settings-test.js`
