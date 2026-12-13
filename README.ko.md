@@ -250,6 +250,7 @@ npm start
 | `src/server/conversation-routes.js` | 창 설정과 지시문 변경, 대화 이름·표시·연결·삭제, 새 대화와 외부 앱 열기 |
 | `src/server/window-http.js` | HTTP 요청 분배, 접속·출처 검사 순서와 재시작 중 작업 차단 |
 | `src/server/page-assets.js` | 대화창 파일, 로그인 화면 색상, 번역 스크립트와 화면 버전 |
+| `src/server/usage-log.js` | 턴별 사용량 파일 읽기·추가와 Codex 세션의 모델명 확인 |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |

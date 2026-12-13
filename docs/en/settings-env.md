@@ -399,7 +399,7 @@ Folder names are for `npm start`. For the locations in other ways of running, se
 | `webchat-sessions.json` | Most server-side settings: ⚙ settings, fixed instructions, conversation names, pinning, hiding, roles, auto review, schedules, teams, Codex **Always allow**, summaries and so on | Included |
 | `webchat-logins.json` | Sign-in sessions of other devices | Excluded |
 | `login-auth.json` | Hashes of the hash-method password and recovery codes | Excluded |
-| `usage.jsonl` | Tokens, time and model of each turn | Included |
+| `usage.jsonl` | Tokens, time and model for turns that report usage | Included |
 | `usage-limits.json` | The subscription limits each tool last reported | Included |
 | `snapshots.json` | List of pre-turn snapshots (latest 2,000) | Included |
 | `steps/` | Work step records of turns | Included |

@@ -400,7 +400,7 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 | `webchat-sessions.json` | ⚙ 설정, 고정 지시문, 대화 이름·고정·숨김·역할·자동 검토, 예약, 팀, Codex 「항상 허용」, 요약 등 서버 쪽 설정 대부분 | 포함 |
 | `webchat-logins.json` | 다른 기기의 로그인 세션 | 제외 |
 | `login-auth.json` | 해시 방식의 비밀번호·복구 코드 해시 | 제외 |
-| `usage.jsonl` | 턴마다 토큰·시간·모델 | 포함 |
+| `usage.jsonl` | 사용량이 보고된 턴의 토큰·시간·모델 | 포함 |
 | `usage-limits.json` | 각 도구가 마지막으로 보고한 구독 한도 | 포함 |
 | `snapshots.json` | 턴 전 스냅샷 목록(최근 2,000개) | 포함 |
 | `steps/` | 턴의 작업 단계 기록 | 포함 |

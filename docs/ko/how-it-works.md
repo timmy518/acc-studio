@@ -294,7 +294,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 2. 그 턴에 열려 있던 승인 카드를 "작업이 끝났습니다"로 닫습니다.
 3. 작업 기록 마무리: 추적 폴더 턴은 작업 버전을 닫고(`versions.finish`), 등록 프로젝트의 기준점 비교 결과와 모델이 고친 파일을 기록합니다(`commitWatchedChanges`, `commitTouchedEdits`). 기록이 생기면 `턴별 변경 기록` 알림을 보냅니다.
 4. 자동 푸시 예약: 3번에서 자동 푸시가 켜진 등록 프로젝트의 성공한 턴이면 같은 이벤트 루프가 비는 대로 푸시를 시작합니다(`runAutoPush`). 자세한 조건은 [projects.md](projects.md)에 있습니다.
-5. 바뀐 파일 목록을 `turn-files.jsonl`에, 작업 과정을 `state/steps/<세션>.jsonl`에, 사용량을 `state/usage.jsonl`에 한 줄씩 추가합니다. 중지·실패한 턴의 작업 과정 줄에는 `ok: false`와 `end`, 요청(8,000자까지), 오류(2,000자까지), 그때까지의 답(20,000자까지)도 들어가, 새로고침하거나 서버를 다시 시작한 뒤에도 그 카드를 자기 요청 바로 아래에 같은 모양으로 다시 그립니다.
+5. 바뀐 파일 목록을 `turn-files.jsonl`에, 작업 과정을 `state/steps/<세션>.jsonl`에 한 줄씩 추가합니다. 사용량이 보고되면 `state/usage.jsonl`에도 한 줄을 씁니다. 중지·실패한 턴의 작업 과정 줄에는 `ok: false`와 `end`, 요청(8,000자까지), 오류(2,000자까지), 그때까지의 답(20,000자까지)도 들어가, 새로고침하거나 서버를 다시 시작한 뒤에도 그 카드를 자기 요청 바로 아래에 같은 모양으로 다시 그립니다.
 6. 턴 컨텍스트 기록(`turn-context`)을 닫습니다. 다음 턴의 「이어받은 맥락 묶음」과 `turn_context` 도구가 이 기록을 씁니다.
 7. `job.done`을 보냅니다.
 8. 실행 목록에서 빼고, 이 턴에 오가던 모델 간 메시지를 정리한 뒤(`messenger.jobEnded`), 대기열을 다시 훑습니다.
@@ -579,6 +579,7 @@ flowchart TB
 - `src/server/conversation-routes.js` — `createConversationRoutes`, `instructions`, `settings`, `open`, `flags`, `rename`, `remove`, `batches`, `link`, `reset`
 - `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
 - `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`
+- `src/server/usage-log.js` — `createUsageLog`, `readUsageLog`, `getUsageLog`, `recordUsage`, `codexModelOf`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

@@ -243,9 +243,12 @@ const { ChildSessions, readWorkPage, tokenTotals: codexChildTotals } = require('
 const codexChildren = new ChildSessions();
 const claudeSubs = require('./claude-subagents'); // Claude subagents: a turn's live record of them, its usage outside the main loop, their files
 const claudeSubFiles = new claudeSubs.ClaudeSubagentFiles(CLAUDE_PROJECTS);
+const { getUsageLog, recordUsage, codexModelOf } = require('./usage-log').createUsageLog({
+  STATE_DIR, USAGE_FILE, CODEX_SESSIONS, readHead, num, broadcast,
+});
 const { conversationList, findConversation } = createConversations({
   getSessions: () => sessions, getEntries: () => cache.entries,
-  getRunning: () => running, getUsageLog: () => usageLog,
+  getRunning: () => running, getUsageLog,
   AGENTS, CLAUDE_PROJECTS, CODEX_SESSIONS, CODEX_INDEX,
   AGY_BRAIN: path.join(importHome, '.gemini', 'antigravity-cli', 'brain'),
   LOG, HELPER_FALLBACK, INTERNAL_DIR, norm, refresh, isDeleted, rootOf,
@@ -270,7 +273,7 @@ const running = { claude: new Set(), codex: new Set(), antigravity: new Set() };
 let jobSeq = 0;
 const nextJobId = () => `j${++jobSeq}-${Date.now().toString(36)}`;
 const messaging = require('./conversation-messaging').createConversationMessaging({
-  sessions, jobs, cache, LOG, getUsageLog: () => usageLog, nextJobId,
+  sessions, jobs, cache, LOG, getUsageLog, nextJobId,
   defaultCwd: () => defaultCwd(), enqueue: job => enqueue(job), broadcast, refresh,
   membersOf, rootOf, findConversation, conversationList, asAgent, stripContext, fmtTurn,
   byLang, T, NAME, CONTEXT_END, claudeInbox: require('./claude-inbox').createClaudeInbox(),
@@ -862,37 +865,15 @@ const { createAgyPolicy, createAgyAcp, AGY_CREDITS_MSG } = require('./agy-acp');
 const AGY_PRINT = process.env.AGY_PRINT === '1'; // fall back to print mode: no approval cards, no conversation tools
 const { agyPrintFor, agyCreditsOn } = createAgyPolicy({ HOME, AGY_PRINT });
 
-// ---------- usage: per-turn token counts for both models + the latest subscription-limit snapshot each tool reported ----------
-let usageLog = [];
-try { usageLog = fs.readFileSync(USAGE_FILE, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(r => r && r.ts); } catch (e) { /* none yet */ }
-// Getters preserve replacements of the ledger and discovered model aliases.
+// Usage reports share the same entries as conversation discovery and message forwarding.
 const { claudeUsage, codexUsage, agyUsage, usageReport } = createUsage({
-  getUsageLog: () => usageLog, getClaudeIds: () => getClaudeIds(),
+  getUsageLog, getClaudeIds: () => getClaudeIds(),
   claudeModelName, asAgent, codexChildren, codexChildTotals, claudeSubs, codexModelOf,
   getLimitsReport: () => ({ claude: (claudeLimitsRefresh(), limitView(limits.claude, { refresh: claudeLimitState() })), codex: limitView(codexLimitsFromRollouts()), antigravity: (agyLimitsRefresh(), limitView(limits.antigravity)) /* asking agy or claude /usage costs no turn; each at most once in ten minutes */ }),
 });
 const { limits, noteLimits, epochIso, limitView, limitLine, availability, modelsSummary } = require('./subscription-limits').createSubscriptionLimits({
   STATE_DIR, LIMITS_FILE, broadcast, T, AGENTS, running, getSettings: () => sessions.settings, agentLimitsOf, hasAgentAvailable,
 });
-// Codex exec does not say which model answered; its session file does (turn_context.model).
-function codexModelOf(sessionId) {
-  if (!sessionId) return '';
-  let found = null;
-  const walk = (dir, depth) => { if (found) return; let names = []; try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; } for (const d of names) { if (found) return; const p = path.join(dir, d.name); if (d.isDirectory()) { if (depth < 4) walk(p, depth + 1); } else if (d.name.includes(sessionId) && d.name.endsWith('.jsonl')) found = p; } };
-  walk(CODEX_SESSIONS, 0);
-  if (!found) return '';
-  try { const m = readHead(found, 128 * 1024).match(/"model":"([^"]+)"/); return m ? m[1] : ''; } catch (e) { return ''; }
-}
-function recordUsage(job, u) {
-  if (!u) return;
-  const rec = { ts: job.finishedAt || new Date().toISOString(), agent: job.agent, model: u.model || job.model || '', effort: job.effort || '', kind: job.kind || (job.debateId ? 'debate' : 'chat'),
-    jobId: job.id || null, session_id: job.sessionId || null, root: job.root || null, cwd: job.cwd || '', ok: job.ok !== false,
-    ms: job.startedAt && job.finishedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, api_ms: num(u.api_ms), turns: num(u.turns) || 1,
-    input: num(u.input), cached: num(u.cached), cache_write: num(u.cache_write), output: num(u.output), cost: Number(u.cost) || 0, ...(u.cw5m != null ? { cw5m: num(u.cw5m) } : {}), ...(u.sub ? { sub: u.sub } : {}) };
-  usageLog.push(rec);
-  try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.appendFileSync(USAGE_FILE, JSON.stringify(rec) + '\n'); } catch (e) { /* memory only */ }
-  broadcast('usage.turn', rec);
-}
 const { noteCodexLive, codexLimitsFromRollouts } = require('./codex-limits').createCodexLimits({
   CODEX_SESSIONS, readTail, num, epochIso, limits, noteLimits, T,
 });
@@ -1048,7 +1029,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1075,7 +1056,7 @@ const versionRoutes = require('./version-routes').createVersionRoutes({
 const historyRoutes = require('./history-routes').createHistoryRoutes({
   json, readBody, pageBuild, NAME, norm, workRemoteOk,
   conversations: { sessions, rootOf, membersOf, findConversation, conversationList, summarize },
-  log: { cache, refresh, isDeleted, getUsageLog: () => usageLog, usageReport, turnQuery, ctxView },
+  log: { cache, refresh, isDeleted, getUsageLog, usageReport, turnQuery, ctxView },
   children: { claudeSubFiles, claudeModelName, codexChildren, readWorkPage },
   steps: turnSteps, jobs, jobRoot, versions, fileJournal, turnFilesFor, snapshotStore, snapshotsOn, git,
 });

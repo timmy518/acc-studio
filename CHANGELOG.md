@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.48 — 2026-12-13
+
+### Changed
+
+- Moved reading and appending usage records and looking up model names in Codex sessions to `src/server/usage-log.js`. Token totals, cost calculations and the storage format stay the same.
+- Added the module to the pre-restart syntax checks and added tests for partial records, failed writes, token fields and Codex session search limits.
+
 ## 1.6.47 — 2026-12-13
 
 ### Changed
