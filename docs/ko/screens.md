@@ -822,7 +822,11 @@ Codex 승인: 「Codex가 승인을 물을 때」(이 창의 카드로 받기 / 
 - `web/side-pane.js`, `web/side-terminal.js`, `web/side-browser.js`: 옆 패널과 그 터미널·브라우저 탭(작업 과정의 ▤ 단추는 `SideTerminal.decorate`)
 - `web/chat-ui.js`: 보조 세션 목록과 작업 로그 패널(`childSessionList`·`showChildLog`·`childStep`·`childInfo`)
 - `src/server/claude-subagents.js`, `src/server/codex-child-sessions.js`: 하위 에이전트 줄의 값, 보조 세션 목록과 작업 로그
-- `src/server/live-view.js`: 주소별 접근 규칙(`authed`, `isLoopback`, `workRemoteOk`), 로그인 화면 `LOGIN_PAGE`, 승인 요청 `/api/approval/ask`·`approvalAsk`, 설정 변경·분기 합치기 카드
+- `src/server/live-view.js` — `isLoopback`, `workRemoteOk`
+- `src/server/window-access.js` — `authed`, `loginPage`
+- `src/server/agent-routes.js` — `/api/approval/ask`, `/api/approval/decide`, `settings`
+- `src/server/approvals.js` — `approvalAsk`
+- `src/server/work-branch.js` — `branchMerge`
 - `src/server/version-routes.js` — 백업과 금고 접근 확인 (`backupAdminOk`)
 - `src/server/chat-page.js`: 대화창 제목
 - `src/server/turn-end.js`: 턴이 끝난 방식(`end`: `ok`·`stopped`·`preempted`·`cancelled`·`timeout`·`error`)

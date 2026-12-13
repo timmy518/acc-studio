@@ -312,7 +312,11 @@ Use Bypass only for work you trust. A server restart (`/api/restart`) is refused
 ## Source code
 
 - `src/server/auto-review.js` — `maybeAutoReview` uses the conversation’s review settings to create a read-only or safe-mode review turn.
-- `src/server/live-view.js` — `MODES` and `asMode`, `jobKey` and `keyOk` (the turn's key), `/api/approval/ask`, `/api/approval/decide`, `/api/approval/list`, `settings`, `send`, `delegate`, `stop`, `job` and `context` of `/api/agent/*`, `resolveConversation`, `ownJob`, `relayTurn`, `settingsToolOn`, `authed` and `isLoopback`, `/api/token/rotate`, `/api/restart`
+- `src/server/live-view.js` — `MODES`, `asMode`, `jobKey`, `isLoopback`, `/api/token/rotate`, `/api/restart`
+- `src/server/window-access.js` — `authed`
+- `src/server/agent-routes.js` — `keyOk`, `ownJob`, `settingsToolOn`, `/api/approval/ask`, `/api/approval/decide`, `/api/agent/*`
+- `src/server/window-status.js` — `/api/approval/list`
+- `src/server/conversation-messaging.js` — `resolveConversation`, `relayTurn`
 - `src/server/cluster-routes.js` — `/api/cluster/approval` (`answerApproval`)
 - `src/server/agy-acp.js` — `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`
 - `src/server/window-settings.js` — shared settings handler for the window and the `settings` tool (`applySetting`), per-conversation review permissions (`setConvReview`)

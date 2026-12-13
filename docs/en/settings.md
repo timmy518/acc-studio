@@ -683,7 +683,10 @@ These are differences confirmed in the code.
 - `src/server/agent-settings.js` — agent settings key list, allowed values, approval marks
 - `web/side-terminal.js`, `web/side-browser.js` — the two switches of ⚙ **Side pane** (`spRemoteTerm`, `spRemoteBrowser`)
 - `web/side-pane.js` — the browser values `agentchat.sidePane.*`
-- `src/server/live-view.js` — `/api/setting`, `/api/instructions`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, delegation handling, sign-in constants, fixed constants
+- `src/server/live-view.js` — `/api/setting`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `POST /api/instructions`
+- `src/server/window-status.js` — `GET /api/instructions`
+- `src/server/conversation-messaging.js` — `agentLimitsOf`
+- `src/server/agent-routes.js` — `settings`, `delegate`
 - `src/server/window-settings.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvFlags`, `setConvName`, `defaultsOf`, `applyDefaults`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `web/chat.html` — ⚙ Settings panel, composer, conversation menu, each panel, localStorage keys
 - `web/chat-ui.css` — the colour and font variables every screen shares (`:root`)

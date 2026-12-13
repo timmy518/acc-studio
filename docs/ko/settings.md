@@ -683,7 +683,10 @@
 - `src/server/agent-settings.js` — 에이전트 설정 키 목록, 허용 값, 승인 표시
 - `web/side-terminal.js`, `web/side-browser.js` — ⚙ 「옆 패널」의 두 스위치(`spRemoteTerm`, `spRemoteBrowser`)
 - `web/side-pane.js` — 브라우저 저장값 `agentchat.sidePane.*`
-- `src/server/live-view.js` — `/api/setting`, `/api/instructions`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `agentLimitsOf`, 위임 처리, 로그인 상수, 고정 상수들
+- `src/server/live-view.js` — `/api/setting`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `POST /api/instructions`
+- `src/server/window-status.js` — `GET /api/instructions`
+- `src/server/conversation-messaging.js` — `agentLimitsOf`
+- `src/server/agent-routes.js` — `settings`, `delegate`
 - `src/server/window-settings.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvFlags`, `setConvName`, `defaultsOf`, `applyDefaults`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `web/chat.html` — ⚙ 설정 패널, 입력줄, 대화 메뉴, 각 패널, localStorage 키
 - `web/chat-ui.css` — 모든 화면이 함께 쓰는 색·글꼴 변수(`:root`)

@@ -72,7 +72,7 @@ The parts are as follows.
 - `src/server/agy-cli.js` runs `agy models` in the background and returns the cached list immediately. The list is reused for an hour. After a failed lookup, another request can retry after five minutes. Opening or resuming an ACP session updates the same cache if the session supplies a nonempty list. The module also converts the remaining percentages from `agy -p /usage` to usage. `live-view.js` schedules the startup checks.
 - `src/server/claude-limits.js` matches Claude turn events to the window names used by `/usage` and reconciles duplicate entries in older records. It reads the CLI cache in `.claude.json` and runs `claude -p /usage` when a refresh is due. `live-view.js` schedules background checks and handles `/api/usage`. A turn event updates only the windows it reports. A full snapshot replaces all Claude windows.
 - `src/server/open-session.js` checks the Claude app’s session index and local Codex records and opens sessions in a desktop app or terminal. `live-view.js` checks that `/api/open` requests come from this PC and validates the session ID.
-- When a model calls `work_branch`, `live-view.js` checks that the `/api/work-branch` request came from this PC and carries the running turn’s branch key. `src/server/work-branch.js` assigns branch tasks to other models and asks for merge approval when required. `src/studio/core/studio-branch.js` creates the copies and merges the files.
+- When a model calls `work_branch`, `agent-routes.js` checks that the `/api/work-branch` request came from this PC and carries the running turn’s branch key. `src/server/work-branch.js` assigns branch tasks to other models and asks for merge approval when required. `src/studio/core/studio-branch.js` creates the copies and merges the files.
 - `src/server/model-catalog.js` queries the local Codex CLI for its model list and saves the Codex and Antigravity lists received from workers in `worker-models-cache.json`. It gets the local Antigravity list from `agyModels` in `agy-cli.js`.
 - `src/server/conversation-batches.js` keeps track of which requests were sent together. For older conversations, it finds distinct models that received the same first request in the same folder within two minutes. `live-view.js` handles the HTTP requests and links each running job’s session to its conversation.
 - `src/server/context-monitor.js` tracks context usage for each model in a conversation. For `/api/context-usage`, it prefers a running turn’s live reading. If none is available, it looks up the session’s turn record, then falls back to the last value in memory if the record is missing or unreadable. `context-usage.js` stores model window sizes and calculates usage percentages.
@@ -374,7 +374,7 @@ The details are in [mcp.md](mcp.md), [agent-tools.md](agent-tools.md) and [permi
   - Antigravity ACP: `session/request_permission` is turned into a card.
 - `src/server/approvals.js` keeps track of cards awaiting a reply. Claude and Antigravity use `askTool` for tool approvals, including requests from workers. For cards with options, such as those from Codex, `approvalAsk` returns the key of the selected answer.
 - SSE `approval.ask` shows the card on every open screen. When the page sends a reply to `/api/approval/decide`, the server closes the card with `approval.done` and returns the answer to the caller. Unanswered requests time out as denials after at most 10 minutes.
-- For Codex, **Allow for this conversation** stays in server memory and expires on restart. **Always allow** is saved in settings for the current PC. `live-view.js` checks that this request came from the PC running the server.
+- For Codex, **Allow for this conversation** stays in server memory and expires on restart. **Always allow** is saved in settings for the current PC. `agent-routes.js` checks that this request came from the PC running the server.
 
 ## How messages travel between models
 
@@ -572,6 +572,7 @@ flowchart TB
 - `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
 - `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
 - `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
+- `src/server/agent-routes.js` — `createAgentRoutes`, `settingsToolOn`, `keyOk`, `requestApproval`, `decideApproval`, `agent`, `send`, `delegate`, `ownJob`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

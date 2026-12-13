@@ -72,7 +72,7 @@ flowchart LR
 - `src/server/agy-cli.js`는 `agy models`를 백그라운드에서 실행하고 그동안 캐시된 목록을 반환합니다. 목록은 한 시간 동안 재사용하며 조회에 실패하면 5분 뒤부터 다시 요청할 수 있습니다. ACP 세션을 열거나 이어갈 때 받은 목록이 비어 있지 않으면 같은 캐시를 갱신합니다. 이 모듈은 `agy -p /usage`가 보고한 남은 비율도 사용률로 바꿉니다. `live-view.js`는 시작 시 조회를 예약합니다.
 - `src/server/claude-limits.js`는 Claude 턴의 한도 이벤트를 `/usage`가 쓰는 창 이름에 맞추고 이전 기록에서 중복된 창을 정리합니다. `.claude.json`의 CLI 캐시를 읽고 갱신할 때가 되면 `claude -p /usage`를 실행합니다. `live-view.js`는 백그라운드 확인을 예약하고 `/api/usage` 요청을 처리합니다. 턴 이벤트를 받으면 해당 창만 갱신하고 전체 한도 값을 받으면 Claude의 모든 창을 교체합니다.
 - `src/server/open-session.js`는 Claude 앱의 세션 목록과 Codex의 로컬 기록을 확인하고, 데스크톱 앱이나 터미널에서 세션을 엽니다. `live-view.js`는 `/api/open` 요청이 이 PC에서 왔는지와 세션 ID 형식을 확인합니다.
-- 모델이 `work_branch`를 호출하면 `live-view.js`가 `/api/work-branch` 요청이 이 PC에서 왔는지, 분기 열쇠가 실행 중인 턴의 것인지 확인합니다. `src/server/work-branch.js`는 다른 모델에 분기 작업을 맡기고 필요할 때 합치기 승인을 요청합니다. 사본 생성과 파일 합치기는 `src/studio/core/studio-branch.js`가 맡습니다.
+- 모델이 `work_branch`를 호출하면 `agent-routes.js`가 `/api/work-branch` 요청이 이 PC에서 왔는지, 분기 열쇠가 실행 중인 턴의 것인지 확인합니다. `src/server/work-branch.js`는 다른 모델에 분기 작업을 맡기고 필요할 때 합치기 승인을 요청합니다. 사본 생성과 파일 합치기는 `src/studio/core/studio-branch.js`가 맡습니다.
 - `src/server/model-catalog.js`는 로컬에서 실행할 Codex CLI의 모델 목록을 조회하고 Codex·Antigravity 작업자 목록을 `worker-models-cache.json`에 보관합니다. 로컬 Antigravity 목록은 `agy-cli.js`의 `agyModels`에서 받습니다.
 - `src/server/conversation-batches.js`는 어떤 요청을 함께 보냈는지 추적합니다. 예전에 따로 저장된 대화에서는 같은 폴더에서 2분 이내에 서로 다른 모델이 같은 첫 요청을 받은 경우를 찾습니다. `live-view.js`는 HTTP 요청을 처리하고 실행 중인 작업의 세션을 대화에 연결합니다.
 - `src/server/context-monitor.js`는 대화별로 각 모델의 컨텍스트 사용량을 갱신합니다. `/api/context-usage`에는 실행 중인 턴의 값을 우선 보냅니다. 실시간 값이 없으면 해당 세션의 턴 기록을 조회하고, 기록을 읽을 수 없거나 값이 없으면 메모리에 남은 마지막 값을 씁니다. `context-usage.js`가 모델별 창 크기를 저장하고 사용률을 계산합니다.
@@ -374,7 +374,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
   - Antigravity ACP: `session/request_permission`을 카드로 바꿉니다.
 - `src/server/approvals.js`는 답을 기다리는 카드를 관리합니다. Claude와 Antigravity의 도구 승인 요청은 작업자에서 온 요청까지 `askTool`로 처리합니다. Codex처럼 요청에 선택지가 있으면 `approvalAsk`가 사용자가 고른 답의 키를 돌려줍니다.
 - 카드는 SSE `approval.ask`로 열린 화면마다 뜹니다. 화면이 `/api/approval/decide`로 답을 보내면 서버가 `approval.done`으로 카드를 닫고 요청한 쪽에 답을 돌려줍니다. 대기 시간은 최대 10분이며 그 안에 답이 없으면 거부합니다.
-- Codex의 「이 대화 동안 허용」은 서버 메모리에만 남아 재시작하면 사라집니다. 「항상 허용」은 PC별로 설정에 저장합니다. `live-view.js`가 이 요청이 서버를 실행하는 PC에서 왔는지 확인합니다.
+- Codex의 「이 대화 동안 허용」은 서버 메모리에만 남아 재시작하면 사라집니다. 「항상 허용」은 PC별로 설정에 저장합니다. `agent-routes.js`가 이 요청이 서버를 실행하는 PC에서 왔는지 확인합니다.
 
 ## 모델끼리 메시지가 오가는 길
 
@@ -572,6 +572,7 @@ flowchart TB
 - `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
 - `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
 - `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
+- `src/server/agent-routes.js` — `createAgentRoutes`, `settingsToolOn`, `keyOk`, `requestApproval`, `decideApproval`, `agent`, `send`, `delegate`, `ownJob`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

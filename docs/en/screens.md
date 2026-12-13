@@ -822,7 +822,11 @@ A project row with auto-push turned on and public repository pushes allowed. It 
 - `web/side-pane.js`, `web/side-terminal.js`, `web/side-browser.js`: the side pane and its terminal and browser tabs (the ▤ button in the steps is `SideTerminal.decorate`)
 - `web/chat-ui.js`: helper session list and work log panel (`childSessionList`, `showChildLog`, `childStep`, `childInfo`)
 - `src/server/claude-subagents.js`, `src/server/codex-child-sessions.js`: the figures of a subagent row, the helper session list and work logs
-- `src/server/live-view.js`: access rules per address (`authed`, `isLoopback`, `workRemoteOk`), login screen `LOGIN_PAGE`, approval requests `/api/approval/ask`·`approvalAsk`, settings change and branch merge cards
+- `src/server/live-view.js` — `isLoopback`, `workRemoteOk`
+- `src/server/window-access.js` — `authed`, `loginPage`
+- `src/server/agent-routes.js` — `/api/approval/ask`, `/api/approval/decide`, `settings`
+- `src/server/approvals.js` — `approvalAsk`
+- `src/server/work-branch.js` — `branchMerge`
 - `src/server/version-routes.js` — backup and vault access checks (`backupAdminOk`)
 - `src/server/chat-page.js`: chat window title
 - `src/server/turn-end.js`: how a turn ended (`end`: `ok`, `stopped`, `preempted`, `cancelled`, `timeout`, `error`)

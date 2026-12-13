@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.41 — 2026-12-13
+
+### Changed
+
+- Moved model tool and approval requests to `src/server/agent-routes.js`. Checks on callers and recipients, the scope of approvals and delivery to running turns stay the same.
+- Added the module to the pre-restart syntax checks and added tests for per-turn access, approval scope, messaging and delegation.
+
 ## 1.6.40 — 2026-12-13
 
 ### Changed

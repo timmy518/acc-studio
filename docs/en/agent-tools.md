@@ -513,7 +513,8 @@ Set these under **Forwarding and delegation between models** in ⚙ Settings. Le
 - `hooks/agentchat-mcp.js` — tool definitions, conditional tools, wait times
 - `hooks/approval-mcp.js` — Claude's approval passage
 - `hooks/handoff-agy.js` — receiving messages in Antigravity (`hook_inbox`)
-- `src/server/live-view.js` — `/api/agent/*`, `/api/work-branch`, `/api/approval/ask`, `settingsToolOn`, `agentLimitsOf`
+- `src/server/agent-routes.js` — `/api/agent/*`, `/api/work-branch`, `/api/studio-agent`, `/api/approval/ask`, `settingsToolOn`
+- `src/server/conversation-messaging.js` — `agentLimitsOf`
 - `src/server/agy-acp.js` — `startAgyAcp`, `agyPermission`
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/subscription-limits.js` — `availability`

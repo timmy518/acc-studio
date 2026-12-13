@@ -301,7 +301,9 @@ The permission of a branch work turn cannot exceed that of the turn that handed 
 ## Source code
 
 - `src/server/agent-settings.js` — setting keys, accepted values, when they take effect, items that ask under Auto too, the not-covered list
-- `src/server/live-view.js` — handling of `/api/agent/settings`, `send`, `note`, `stop`, `delegate`, `settingsToolOn`, `agentLimitsOf`, `availability`, `/api/approval/ask`
+- `src/server/agent-routes.js` — `/api/agent/settings`, `send`, `note`, `stop`, `delegate`, `settingsToolOn`, `/api/approval/ask`
+- `src/server/conversation-messaging.js` — `agentLimitsOf`
+- `src/server/subscription-limits.js` — `availability`
 - `src/server/work-branch.js` — assigning branch tasks to models and limiting their permissions
 - `src/server/context-continuation.js` — `tcToolOn`
 - `src/server/prompts.js` — `TOOLS_HEAD`, `needsToolsHead`, `toolsHeadVer`
