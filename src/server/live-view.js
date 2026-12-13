@@ -1158,7 +1158,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1170,6 +1170,12 @@ function restartBlocker() {
   return null;
 }
 
+function workRemoteOk(req) { return isLoopback(req) || process.env.WORK_ALLOW_REMOTE === '1'; }
+const clusterRoutes = require('./cluster-routes').createClusterRoutes({
+  cluster, versions, remoteTaskJobs, WEB_DIR, isLoopback, workRemoteOk, json, readBody,
+  handleLine, broadcast, approvalAsk, approvalSummary, askTool,
+});
+
 const server = http.createServer(async (req, res) => {
   try {
   const url = new URL(req.url, 'http://x');
@@ -1178,70 +1184,8 @@ const server = http.createServer(async (req, res) => {
   // no framing by any site, no <base> that would move relative addresses. A route with a stricter policy of its own (file view) replaces it.
   res.setHeader('Content-Security-Policy', "object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
   if (!sameOrigin(req)) { res.writeHead(403); return res.end('forbidden'); }
-  // Remote Tailscale/LAN worker-agent API authenticated via X-Cluster-Token (or loopback)
-  if (req.method === 'POST' && /^\/api\/cluster\/(register|heartbeat|unregister|poll|complete|stream|approval)$/.test(url.pathname)) {
-    if (!isLoopback(req) && !cluster.checkToken(req)) return json(res, 403, { error: '유효한 클러스터 토큰이 필요합니다.' });
-    try {
-      const b = JSON.parse(await readBody(req) || '{}');
-      const op = url.pathname.slice('/api/cluster/'.length);
-      if (op === 'register') return json(res, 200, { ok: true, worker: cluster.registerWorker(b) });
-      if (op === 'heartbeat') {
-        const w = cluster.heartbeat(String(b.workerId || ''), b);
-        if (!w) return json(res, 404, { error: '미등록 워커입니다. 다시 register 하세요.' });
-        return json(res, 200, { ok: true, worker: w });
-      }
-      if (op === 'unregister') return json(res, 200, cluster.unregisterWorker(String(b.workerId || '')));
-      if (op === 'poll') {
-        const task = await cluster.pollTask(String(b.workerId || ''), b.waitMs);
-        return json(res, 200, { ok: true, task });
-      }
-      if (op === 'stream') {
-        const job = remoteTaskJobs.get(String(b.taskId || ''));
-        if (job && job.status !== 'done' && Array.isArray(b.lines)) {
-          for (const ln of b.lines) {
-            if (typeof ln === 'string' && ln.trim()) handleLine(job, ln.trim(), { deferFinish: true });
-          }
-        }
-        return json(res, 200, { ok: true });
-      }
-      if (op === 'approval') {
-        const job = remoteTaskJobs.get(String(b.taskId || ''));
-        if (!job || job.status === 'done') {
-          return json(res, 200, b.kind === 'codex-card' ? { choice: 'decline' } : { behavior: 'deny', message: '작업이 이미 종료되었습니다' });
-        }
-        if (b.kind === 'codex-card') {
-          const choice = await approvalAsk(job, b.card && typeof b.card === 'object' ? b.card : {});
-          return json(res, 200, { choice: choice || 'decline' });
-        }
-        if (b.kind === 'claude') {
-          const tool = String(b.tool || '도구');
-          const inp = b.input && typeof b.input === 'object' ? b.input : {};
-          const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-          if (job.mode === 'safe' && EDIT_TOOLS.has(tool)) {
-            broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (편집 자동 허용)', approvalSummary(tool, inp, 300)) });
-            return json(res, 200, { behavior: 'allow', updatedInput: inp });
-          }
-          if (job.allowTools && job.allowTools.has(tool)) return json(res, 200, { behavior: 'allow', updatedInput: inp });
-          if (job.mode === 'bypass') {
-            broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (자동 허용)', approvalSummary(tool, inp, 300)) });
-            return json(res, 200, { behavior: 'allow', updatedInput: inp });
-          }
-          const ans = await askTool(job, tool, inp);
-          return json(res, 200, ans || { behavior: 'deny' });
-        }
-        const ans = await askTool(job, String(b.tool || 'tool'), b.input && typeof b.input === 'object' ? b.input : {});
-        return json(res, 200, ans || { behavior: 'deny' });
-      }
-      if (op === 'complete') {
-        const t = cluster.completeTask(String(b.taskId || ''), String(b.workerId || ''), { ok: !!b.ok, result: b.result ?? null, error: b.error ?? null });
-        return json(res, 200, { ok: true, task: t });
-      }
-    } catch (e) { return json(res, 400, { error: e.message }); }
-  }
-  // Smart HTTP Git for remote Tailscale workers authenticated with X-Cluster-Token (Read + Write!)
-  if (url.pathname.startsWith('/work-git/') && !isLoopback(req) && versions && cluster.checkToken(req)) {
-    return require('../studio/vcs/studio-git-http').serve(versions.studio, req, res, url, { allowPush: true });
-  }
+  const workerRoute = clusterRoutes.matchWorker(req, url);
+  if (workerRoute) return await workerRoute(req, res, url);
   if (!authed(req)) return await access.guest(req, res, url);
   if (req.method === 'POST' && !STATE_ONLY.test(url.pathname)) { // once a restart is accepted nothing new starts: neither a request that arrives now, nor one whose body ends only now (readBody)
     const refuse = () => json(res, 503, { error: T('서버를 다시 시작하는 중입니다. 몇 초 뒤 다시 해 주세요') });
@@ -1259,73 +1203,14 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {'Content-Type': asset.type, 'Cache-Control': 'no-cache'});
     return res.end(asset.body);
   }
-  const workRemoteOk = () => isLoopback(req) || process.env.WORK_ALLOW_REMOTE === '1';
-  if(url.pathname.startsWith('/work-git/')){
-    if(!versions || !workRemoteOk())return json(res,403,{error:T('로컬 시험판 전용')});
-    return require('../studio/vcs/studio-git-http').serve(versions.studio,req,res,url,{allowPush:true});
-  }
-  if(url.pathname.startsWith('/work-mount/')){
-    if(!versions || !workRemoteOk())return json(res,403,{error:T('로컬 시험판 전용')});
-    return require('../studio/vcs/studio-dav').serve(versions.studio,req,res,url);
-  }
-  if (url.pathname === '/cluster' && req.method === 'GET') {
-    if(!workRemoteOk())return json(res,403,{error:T('접근 권한이 없습니다')});
-    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
-    return res.end(fs.readFileSync(path.join(WEB_DIR, 'cluster.html')));
-  }
+  const clusterRoute = clusterRoutes.matchWindow(req, url);
+  if (clusterRoute) return await clusterRoute(req, res, url);
   if (url.pathname === '/backup' && req.method === 'GET') { // NAS automatic backup and vault settings, moved out of the closed studio page; the APIs it calls answer this PC only
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
     return res.end(fs.readFileSync(path.join(WEB_DIR, 'backup.html'), 'utf8').replace('</head>', `<meta name="acc-port" content="${PORT}">\n</head>`)); // the page names this server's own port
   }
-  if (url.pathname.startsWith('/api/cluster/')) {
-    if(!workRemoteOk())return json(res,403,{error:T('접근 권한이 없습니다')});
-    try {
-      if (req.method === 'GET' && url.pathname === '/api/cluster/status') {
-        return json(res, 200, {
-          ...cluster.snapshot(),
-          capabilities: require('../studio/ops/studio-bins').capabilities(),
-          clusterTokenConfigured: !!cluster.tokenConfigured,
-          ...(isLoopback(req) ? { clusterTokenHint: cluster.token } : {}) // the join command with the real token, only in a window opened on this PC
-        });
-      }
-      if (req.method === 'POST' && req.headers['x-agent-chat'] !== '1') return json(res, 403, { error: T('요청 헤더가 필요합니다') });
-      const b = JSON.parse(await readBody(req) || '{}');
-      if (req.method === 'POST' && url.pathname === '/api/cluster/dispatch') {
-        const t = cluster.enqueueTask({ ...b, requestedBy: b.requestedBy || 'gui' });
-        if (b.wait !== false) {
-          const done = await cluster.waitTask(t.taskId, Math.min(Number(b.timeoutMs) || 120000, 300000));
-          return json(res, 200, done);
-        }
-        return json(res, 202, t);
-      }
-      if (req.method === 'POST' && url.pathname === '/api/cluster/fanout') {
-        const resFan = await cluster.fanout(b.tasks || [], { timeoutMs: Math.min(Number(b.timeoutMs) || 120000, 300000), requestedBy: b.requestedBy || 'gui' });
-        return json(res, 200, resFan);
-      }
-      if (req.method === 'POST' && url.pathname === '/api/cluster/dispatch-agent') {
-        const agent = String(b.agent || 'codex');
-        if (!['claude', 'codex', 'antigravity'].includes(agent)) return json(res, 400, { error: T('지원하지 않는 모델: {0}', agent) });
-        const t = cluster.enqueueTask({
-          kind: 'agent',
-          label: b.label || ('remote-' + agent),
-          projectId: b.projectId || null,
-          repoUrl: b.repoUrl || null,
-          requireAgent: agent,
-          targetWorker: b.targetWorker || null,
-          payload: { agent, prompt: String(b.prompt || ''), mode: b.mode || 'safe', branch: b.branch || null, pushBranch: b.pushBranch || null, timeoutMs: b.timeoutMs || 240000 },
-          requestedBy: b.requestedBy || 'gui'
-        });
-        if (b.wait !== false) {
-          const done = await cluster.waitTask(t.taskId, Math.min(Number(b.timeoutMs) || 180000, 300000));
-          return json(res, 200, done);
-        }
-        return json(res, 202, t);
-      }
-      return json(res, 404, { error: T('알 수 없는 클러스터 경로') });
-    } catch (e) { return json(res, 400, { error: e.message }); }
-  }
   if (url.pathname === '/versions' || url.pathname === '/versions/studio' || versionAssets.has(url.pathname) || url.pathname.startsWith('/api/work-versions')) {
-    if(!versions || !workRemoteOk())return json(res,403,{error:T('로컬 시험판 전용')});
+    if(!versions || !workRemoteOk(req))return json(res,403,{error:T('로컬 시험판 전용')});
     if(!STUDIO_PAGE && (url.pathname==='/versions/studio' || url.pathname==='/versions/studio.js' || /^\/api\/work-versions\/[a-f0-9-]{36}\/studio$/.test(url.pathname))) /* studio.css stays: the cluster and backup pages use it */return json(res,404,{error:T('에이전트 작업공간은 모델 전용입니다. 여러 모델에게 나눠 맡기면 모델이 work_branch 도구로 분기를 만들고 합칩니다.')});
     const diffAsset = versionAssets.get(url.pathname);
     if(req.method==='GET' && diffAsset){
@@ -1740,7 +1625,7 @@ const server = http.createServer(async (req, res) => {
       const record = ts && sid && turnStepStore.read(sid).find(r => r.session_id === sid && r.ts === ts && String(r.jobId || '') === job);
       return record ? json(res, 200, { steps: record.steps || [] }) : json(res, 404, { error: T('작업 과정 기록을 찾을 수 없습니다.') });
     }
-    if(sid && url.searchParams.get('history')==='1' && versions && workRemoteOk()){
+    if(sid && url.searchParams.get('history')==='1' && versions && workRemoteOk(req)){
       const belongs=r=>ids.has(r.session_id || r.root);
       const records=new Map();
       for(const r of usageLog)if(r.jobId && belongs(r))records.set(r.jobId,{jobId:r.jobId,agent:r.agent,session_id:r.session_id||r.root,started:Number.isFinite(r.ms)&&Number.isFinite(Date.parse(r.ts))?new Date(Date.parse(r.ts)-r.ms).toISOString():null,ts:r.ts,finishedAt:r.ts,ok:r.ok,steps:[]});

@@ -567,6 +567,7 @@ flowchart TB
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
 - `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
 - `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
+- `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

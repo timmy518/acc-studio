@@ -143,7 +143,7 @@ There are four ways to create a job.
 Results come back like this.
 
 - When a job ends, the worker sends success and the result (standard output, answer, changed files, pushed branch) with `POST /api/cluster/complete`.
-- Model jobs that need live display gather CLI output lines and send them with `POST /api/cluster/stream` every 150 ms (or every 10 lines). The coordinator feeds these lines into the same parser (`handleLine`) as a turn run on this PC, so answer pieces and work steps show on screen in exactly the same way. With `deferFinish`, a result line is stored in `job.remoteTerminal`. The coordinator finishes the turn after the worker reports completion.
+- Model jobs that need live display gather CLI output lines and send them with `POST /api/cluster/stream` every 150 ms (or every 10 lines). The coordinator feeds these lines into the same parser (`handleLine`) as a turn run on this PC, so answer pieces and work steps show on screen in exactly the same way. With `deferFinish`, a result line is stored in `job.remoteTerminal`. The coordinator finishes the turn after the worker reports completion. Output arriving after the job has finished is ignored.
 - When an approval is needed, the worker asks with `POST /api/cluster/approval`; the coordinator shows an approval card on screen and sends the answer back. Before asking, the worker sends the output lines it has gathered so the order stays right.
 
 **What is different when a NAS server sends a conversation turn to a worker** (from reading the code):
@@ -243,7 +243,7 @@ Both are part of the agent workspace (branch copy) feature. They are not feature
 **Git Smart HTTP (`/work-git/<64-character hash>.git/…`).** Serves the `project-git/<hash>.git` repository in the work state folder over git's HTTP protocol. It accepts both fetching (`git-upload-pack`) and pushing (`git-receive-pack`).
 
 - Who uses it: remote workers. When a turn or workflow step running in a branch copy is sent to a worker, the coordinator publishes the workspace to this repository (`git.publish`) and puts the address and branch (`tasks/<branch id>`) in the job. The worker fetches shallowly with the `X-Cluster-Token` header (`git clone --depth 1`), runs the CLI, and if anything changed, commits and pushes to an `inbox/<name>` branch. The coordinator brings that branch into the workspace and applies it to the working folder. Read-only and plan turns do not push.
-- Access: other devices need the right cluster token. From this PC or a signed-in screen it opens when `WORK_ALLOW_REMOTE=1` (default).
+- Remote workers use the cluster token to access Git. A signed-in window can access Git on this PC or when `WORK_ALLOW_REMOTE=1`. `/work-mount/` follows the access rules for a signed-in window.
 - The address the coordinator gives workers is `CLUSTER_ADVERTISE_URL` if set, otherwise `http://127.0.0.1:<port>`. If the address a worker receives is 127.0.0.1 and its own coordinator address is not, the worker replaces it with the coordinator address.
 
 **WebDAV (`/work-mount/<token>/`).** Serves one open branch of the workspace as a file tree. It accepts `OPTIONS`, `PROPFIND`, `GET`, `HEAD`, `PUT` and `DELETE`. The token in the address is made separately for each branch and expires after 8 hours.
@@ -291,7 +291,9 @@ These tests use a fake runner instead of real model CLIs, so whether a real CLI 
 - `src/cluster/worker-agent.js` — capability detection, job execution (`compute`, `agent`), stream and approval relay, repository fetch and push, reconnection
 - `bin/worker.js` — run arguments, token lookup order, config file, PID lock, NAS path mapping
 - `bin/option-a.js` — PC + local disk + NAS setup
-- `src/server/live-view.js` — cluster API routes, turn handover on a NAS coordinator (`startJob`), the `/cluster`, `/work-git/` and `/work-mount/` routes, model list fallback
+- `src/server/live-view.js` — turn handover on a NAS coordinator (`startJob`)
+- `src/server/cluster-routes.js` — `/cluster`, `/api/cluster/`, `/work-git/`, `/work-mount/`
+- `src/server/model-catalog.js` — model lists from workers and cache
 - `src/server/cli-events.js` — worker events and deferred turn completion
 - `deploy/Dockerfile`, `deploy/docker-compose.yml`, `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/NAS-install-guide.md`
 - `src/studio/vcs/studio-git-http.js`, `src/studio/vcs/studio-dav.js`, `src/studio/vcs/studio-catalog.js`, `src/studio/core/studio-operations.js`

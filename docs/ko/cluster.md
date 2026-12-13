@@ -143,7 +143,7 @@ npm run worker
 결과가 돌아오는 길은 다음과 같습니다.
 
 - 워커는 작업이 끝나면 `POST /api/cluster/complete`로 성공 여부와 결과(표준 출력, 답, 바뀐 파일, 밀어 올린 분기)를 보냅니다.
-- 실시간 표시가 필요한 모델 작업은 CLI 출력 줄을 모아 150ms마다(또는 10줄마다) `POST /api/cluster/stream`으로 보냅니다. 조정 서버는 이 줄을 이 PC에서 돌린 턴과 같은 해석기(`handleLine`)에 넣으므로, 화면에는 답 조각과 작업 과정이 똑같이 나타납니다. 워커에서 결과가 한 줄 도착하면 `deferFinish` 옵션에 따라 결과를 `job.remoteTerminal`에 보관합니다. 조정 서버는 워커 작업의 완료 보고를 받은 뒤 턴을 종료합니다.
+- 실시간 표시가 필요한 모델 작업은 CLI 출력 줄을 모아 150ms마다(또는 10줄마다) `POST /api/cluster/stream`으로 보냅니다. 조정 서버는 이 줄을 이 PC에서 돌린 턴과 같은 해석기(`handleLine`)에 넣으므로, 화면에는 답 조각과 작업 과정이 똑같이 나타납니다. 워커에서 결과가 한 줄 도착하면 `deferFinish` 옵션에 따라 결과를 `job.remoteTerminal`에 보관합니다. 조정 서버는 워커 작업의 완료 보고를 받은 뒤 턴을 종료합니다. 이미 끝난 작업은 이후에 도착한 출력 줄을 무시합니다.
 - 승인이 필요하면 워커가 `POST /api/cluster/approval`로 묻고, 조정 서버가 화면에 승인 카드를 띄운 뒤 답을 돌려줍니다. 워커는 승인을 묻기 전에 쌓인 출력 줄을 먼저 보내 순서를 맞춥니다.
 
 **NAS 서버에서 대화 턴이 워커로 갈 때 달라지는 점**(코드로 본 결과):
@@ -243,7 +243,7 @@ sequenceDiagram
 **Git Smart HTTP(`/work-git/<64자 해시>.git/…`).** 작업 상태 폴더의 `project-git/<해시>.git` 저장소를 git의 HTTP 방식으로 내보냅니다. 내려받기(`git-upload-pack`)와 밀어 올리기(`git-receive-pack`)를 모두 받습니다.
 
 - 쓰는 쪽: 원격 워커입니다. 분기 사본에서 도는 턴이나 워크플로 단계를 워커에 보낼 때, 조정 서버는 작업공간을 이 저장소로 내보낸 뒤(`git.publish`) 주소와 분기(`tasks/<분기 id>`)를 작업에 넣습니다. 워커는 `X-Cluster-Token` 헤더를 붙여 얕게 받아 오고(`git clone --depth 1`), CLI를 돌린 뒤 바뀐 것이 있으면 커밋해 `inbox/<이름>` 분기로 밀어 올립니다. 조정 서버는 그 분기를 작업공간에 들여와 작업 폴더에 반영합니다. 읽기 전용·계획 턴은 밀어 올리지 않습니다.
-- 접근: 다른 기기는 클러스터 토큰이 맞아야 합니다. 이 PC나 로그인한 화면에서는 `WORK_ALLOW_REMOTE=1`(기본)일 때 열립니다.
+- 다른 기기의 워커는 클러스터 토큰으로 Git에 연결합니다. 로그인한 창에서는 이 PC이거나 `WORK_ALLOW_REMOTE=1`인 경우에 Git에 연결할 수 있습니다. `/work-mount/`는 로그인한 창의 접근 규칙을 따릅니다.
 - 조정 서버가 워커에게 알려 주는 주소는 `CLUSTER_ADVERTISE_URL`이 있으면 그것, 없으면 `http://127.0.0.1:<포트>`입니다. 워커는 받은 주소가 127.0.0.1이고 자기 조정 서버 주소는 그렇지 않으면 조정 서버 주소로 바꿔 씁니다.
 
 **WebDAV(`/work-mount/<토큰>/`).** 작업공간의 열린 분기 하나를 파일 트리로 내보냅니다. `OPTIONS`·`PROPFIND`·`GET`·`HEAD`·`PUT`·`DELETE`를 받습니다. 주소의 토큰은 분기마다 따로 만들고 8시간 뒤 만료됩니다.
@@ -291,7 +291,9 @@ sequenceDiagram
 - `src/cluster/worker-agent.js` — 능력 탐지, 작업 실행(`compute`·`agent`), 스트림·승인 중계, 저장소 받기와 밀어 올리기, 재연결
 - `bin/worker.js` — 실행 인수, 토큰 찾는 순서, 설정 파일, PID 잠금, NAS 경로 매핑
 - `bin/option-a.js` — PC + 로컬 디스크 + NAS 구성
-- `src/server/live-view.js` — 클러스터 API 라우트, NAS 조정 서버의 턴 위임(`startJob`), `/cluster`·`/work-git/`·`/work-mount/` 라우트, 모델 목록 대체
+- `src/server/live-view.js` — NAS 조정 서버의 턴 위임 (`startJob`)
+- `src/server/cluster-routes.js` — `/cluster`, `/api/cluster/`, `/work-git/`, `/work-mount/`
+- `src/server/model-catalog.js` — 워커와 캐시에서 모델 목록 찾기
 - `src/server/cli-events.js` — 워커의 진행 기록 해석과 턴 종료 보류
 - `deploy/Dockerfile`, `deploy/docker-compose.yml`, `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/NAS-install-guide.ko.md`
 - `src/studio/vcs/studio-git-http.js`, `src/studio/vcs/studio-dav.js`, `src/studio/vcs/studio-catalog.js`, `src/studio/core/studio-operations.js`

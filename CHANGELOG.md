@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.37 — 2026-12-13
+
+### Changed
+
+- Moved worker communication, approval relay, cluster administration, Git and WebDAV requests to `src/server/cluster-routes.js`. Worker and signed-in window checks run in their original order.
+- Added the module to the pre-restart syntax checks and added tests for worker registration and results, approval relay, management requests and access to shared paths.
+
 ## 1.6.36 — 2026-12-13
 
 ### Changed
