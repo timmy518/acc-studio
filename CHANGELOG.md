@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.62 — 2026-12-13
+
+### Changed
+
+- Moved address and port selection, the duplicate server check and both listeners to `src/server/server-listeners.js`. Argument and environment precedence, port errors and startup messages are unchanged.
+- Added the module to the pre-restart syntax checks and added tests for defaults and LAN addresses, invalid tunnel options, duplicate servers, probe timeouts and tunnel errors.
+
 ## 1.6.61 — 2026-12-13
 
 ### Changed

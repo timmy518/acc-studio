@@ -151,7 +151,7 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 | `PORT` | 47862 | Server port | Server, launchers, NAS | A number argument wins |
 | `LIVE_VIEW_HOST` | 127.0.0.1 | Listening address. `0.0.0.0` or `::` is the same as `--lan` | Server, launchers, NAS | None |
 | `LIVE_VIEW_PROXY` | None | `1` is the same as `--proxy` | Server | None |
-| `AGENTCHAT_TUNNEL_PORT` | None | The same as `--tunnel-port=<port>`: the `127.0.0.1` port a tunnel on this PC forwards to | Server | The argument wins |
+| `AGENTCHAT_TUNNEL_PORT` | None | Same as `--tunnel-port=<port>`. The local tunnel connects to `127.0.0.1`. Choose an integer from 1 to 65535 different from the main port | Server | The argument wins |
 | `AGENTCHAT_TRUSTED_PROXIES` | None (this PC and every private-network address) | Addresses or ranges of the proxies whose client-address header is trusted, comma separated (for example `192.0.2.10, 198.51.100.0/24`). This PC (loopback) is always trusted | Server | None |
 | `AGENTCHAT_CLIENT_IP_HEADER` | `x-forwarded-for` | The header in which a trusted proxy puts the visitor's address. For `x-forwarded-for` the last value is read; for any other name (for example `cf-connecting-ip`, `x-real-ip`) the first value | Server | None |
 | `AGENTCHAT_LOGIN_GLOBAL_LIMIT` | 30 | When this many wrong passwords from all addresses together fall within 15 minutes, every sign-in from other devices is refused for 15 minutes. `0` turns it off | Server | None |
@@ -508,7 +508,9 @@ The hooks in the `hooks/` folder run when each CLI starts and ends a turn: they 
 - `scripts/run-all-tests.js`, `scripts/docs/check.js`, `scripts/docs/embed.js` — `npm run test:all`, document tools
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js`, `bin/backup.js`, `bin/gateway.js`, `bin/ops-health.js` — launch commands and the values each way of running sets
 - `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/docker-compose.yml`, `deploy/Dockerfile` — NAS launch, vault CLI, container values
-- `src/server/live-view.js` — launch arguments, server environment variables, state file paths, environment variables passed to model CLIs, `cleanChildEnv`
+- `src/server/live-view.js` — Server environment and state file paths
+- `src/server/server-listeners.js` — `PORT`, `LIVE_VIEW_HOST`, `LIVE_VIEW_PROXY`, `AGENTCHAT_TUNNEL_PORT`
+- `src/server/cli-runtime.js` — Environment passed to model CLIs (`cleanChildEnv`)
 - `src/server/cli-runtime.js`, `src/server/cli-command.js`, `src/server/claude-inbox.js`, `src/server/chat-page.js` — `AGENT_CHAT_CLI_RUNNER`, `CLAUDE_SESSIONS_DIR`, `WORK_ISOLATE_IMPORTS`
 - `src/backup/backup-automatic.js`, `src/backup/backup-state.js`, `src/backup/backup-incremental.js` — backup environment variables, backup CLI, default backup location
 - `src/auth/secret-vault.js`, `src/auth/login-auth.js` — locations of the vault, backup settings and sign-in files

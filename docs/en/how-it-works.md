@@ -567,7 +567,7 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, storage file paths, server wiring
+- `src/server/live-view.js` — startup settings, storage file paths, server wiring
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
@@ -596,6 +596,7 @@ flowchart TB
 - `src/server/work-stores.js` — `openWorkStores`, `workFolders`, `openTurnContext`, `shouldVersion`, `autoExcludes`, `checkStudioProjects`
 - `src/server/file-scope.js` — `createFileScope`, `scope`, `never`, `vaultFiles`
 - `src/server/snapshot-git.js` — `createSnapshotGit`, `git`, `snapshotsOn`, `activeJobs`
+- `src/server/server-listeners.js` — `listenAddress`, `proxyOptions`, `startListeners`, `whenPortFree`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

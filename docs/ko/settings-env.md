@@ -151,7 +151,7 @@
 | `PORT` | 47862 | 서버 포트 | 서버, 실행기, NAS | 숫자 인수가 이깁니다 |
 | `LIVE_VIEW_HOST` | 127.0.0.1 | 받는 주소. `0.0.0.0`이나 `::`이면 `--lan`과 같습니다 | 서버, 실행기, NAS | 없음 |
 | `LIVE_VIEW_PROXY` | 없음 | `1`이면 `--proxy`와 같습니다 | 서버 | 없음 |
-| `AGENTCHAT_TUNNEL_PORT` | 없음 | `--tunnel-port=<포트>`와 같습니다. 이 PC의 터널이 보낼 `127.0.0.1` 포트 | 서버 | 인수가 이깁니다 |
+| `AGENTCHAT_TUNNEL_PORT` | 없음 | `--tunnel-port=<포트>`와 같습니다. 이 PC의 터널은 `127.0.0.1`로 연결합니다. 기본 포트와 다른 1~65535 사이의 정수를 지정합니다 | 서버 | 인수가 이깁니다 |
 | `AGENTCHAT_TRUSTED_PROXIES` | 없음(이 PC와 사설망 주소 전부) | 접속 주소 헤더를 믿을 프록시의 주소나 범위, 쉼표로 구분(예: `192.0.2.10, 198.51.100.0/24`). 이 PC(루프백)는 늘 믿습니다 | 서버 | 없음 |
 | `AGENTCHAT_CLIENT_IP_HEADER` | `x-forwarded-for` | 믿는 프록시가 방문자 주소를 넣는 헤더. `x-forwarded-for`는 마지막 값을, 다른 이름(예: `cf-connecting-ip`, `x-real-ip`)은 첫 값을 읽습니다 | 서버 | 없음 |
 | `AGENTCHAT_LOGIN_GLOBAL_LIMIT` | 30 | 모든 주소를 합쳐 15분 안에 이만큼 틀리면 15분 동안 다른 기기의 로그인을 모두 거절합니다. `0`이면 끕니다 | 서버 | 없음 |
@@ -509,7 +509,9 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 - `scripts/run-all-tests.js`, `scripts/docs/check.js`, `scripts/docs/embed.js` — `npm run test:all`, 문서 도구
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js`, `bin/backup.js`, `bin/gateway.js`, `bin/ops-health.js` — 실행 명령과 실행 방식별 값
 - `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/docker-compose.yml`, `deploy/Dockerfile` — NAS 실행, 금고 CLI, 컨테이너 값
-- `src/server/live-view.js` — 실행 인수, 서버 환경변수, 상태 파일 경로, 모델 CLI에 넘기는 환경변수, `cleanChildEnv`
+- `src/server/live-view.js` — 서버 환경변수와 상태 파일 경로
+- `src/server/server-listeners.js` — `PORT`, `LIVE_VIEW_HOST`, `LIVE_VIEW_PROXY`, `AGENTCHAT_TUNNEL_PORT`
+- `src/server/cli-runtime.js` — 모델 CLI에 넘기는 환경변수 (`cleanChildEnv`)
 - `src/server/cli-runtime.js`, `src/server/cli-command.js`, `src/server/claude-inbox.js`, `src/server/chat-page.js` — `AGENT_CHAT_CLI_RUNNER`, `CLAUDE_SESSIONS_DIR`, `WORK_ISOLATE_IMPORTS`
 - `src/backup/backup-automatic.js`, `src/backup/backup-state.js`, `src/backup/backup-incremental.js` — 백업 환경변수, 백업 CLI, 기본 백업 위치
 - `src/auth/secret-vault.js`, `src/auth/login-auth.js` — 금고·백업 설정·로그인 파일 위치

@@ -262,6 +262,7 @@ npm start
 | `src/server/work-stores.js` | 작업 기록·파일 저널·턴 컨텍스트·프로젝트 등록부 열기, `NAS_BACKUP_DIR` 제외 경로와 기동 점검 |
 | `src/server/file-scope.js` | 옆 패널에서 열 수 있는 대화별 폴더와 파일, 항상 차단할 경로 |
 | `src/server/snapshot-git.js` | 스냅샷·폴더 확인·저장소 초기화에 쓰는 Git 실행과 자동 스냅샷 기본값 |
+| `src/server/server-listeners.js` | 접속 주소·포트 선택, 중복 실행 검사, 기본 서버와 터널 포트 열기 |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |

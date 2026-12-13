@@ -23,7 +23,7 @@
 //      AGY_PRINT=1 (run Antigravity in print mode instead of over ACP: no approval cards, no conversation tools).
 //      The full list: docs/en/settings-env.md.
 require('./launch-guard').checkNode(); // before anything that loads node:sqlite
-const http = require('http');
+const { listenAddress, proxyOptions, startListeners } = require('./server-listeners');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -59,9 +59,8 @@ require('./launch-guard').stripApiKeys(); // every launcher comes through here; 
 
 const backupModule = require('../backup/backup-automatic');
 const backupConfig = backupModule.captureBackupConfig();
-const PORT = Number((process.argv.slice(2).find(a => /^\d+$/.test(a))) || process.env.PORT || 47862);
-const LAN = process.argv.includes('--lan') || /^(0\.0\.0\.0|::)$/.test(process.env.LIVE_VIEW_HOST || '');
-const HOSTNAME = LAN ? '0.0.0.0' : (process.env.LIVE_VIEW_HOST || '127.0.0.1');
+const address = listenAddress();
+const { PORT, LAN } = address;
 const LOG = process.env.AGENTS_HANDOFF_LOG || path.join(APP_ROOT, 'handoff', 'handoff.jsonl');
 const STATE_DIR = process.env.AGENTS_STATE_DIR || path.join(path.dirname(LOG), 'state'); // AGENTS_STATE_DIR: a test instance can read the real log while keeping its own state
 const UPLOAD_DIR = path.join(path.dirname(LOG), 'uploads');
@@ -127,9 +126,8 @@ const tokenFiles = require('./token-files');
 // --proxy: a reverse proxy sits in front (NAS reverse proxy, cloudflared, …); the visitor's address is read from the header it
 // writes when the connection comes from a trusted proxy address (AGENTCHAT_TRUSTED_PROXIES), and cookies are marked Secure
 // when it spoke https. --tunnel-port=<n>: a tunnel on this PC forwards to 127.0.0.1:<n>; nothing arriving there is this PC.
-const TRUST_PROXY = process.argv.includes('--proxy') || process.env.LIVE_VIEW_PROXY === '1';
-if (process.argv.includes('--tunnel-port')) { console.error('--tunnel-port 에는 값을 = 로 붙여 주세요. 예: --tunnel-port=47864'); process.exit(2); }
-const TUNNEL_PORT = (() => { const a = process.argv.find(x => x.startsWith('--tunnel-port=')); const v = a ? a.slice('--tunnel-port='.length) : process.env.AGENTCHAT_TUNNEL_PORT; if (v === undefined || v === '') return 0; const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 65535 || n === PORT) { console.error(`터널 포트 값이 맞지 않습니다: ${v} (1~65535, 서버 포트 ${PORT}와 달라야 합니다)`); process.exit(2); } return n; })();
+const proxy = proxyOptions(PORT);
+const { TRUST_PROXY, TUNNEL_PORT } = proxy;
 const reqTrust = require('./request-trust').createRequestTrust({ proxy: TRUST_PROXY, tunnelPort: TUNNEL_PORT, trustedProxies: process.env.AGENTCHAT_TRUSTED_PROXIES, clientIpHeader: process.env.AGENTCHAT_CLIENT_IP_HEADER });
 const isLoopback = reqTrust.isLocal;
 const isHttps = reqTrust.isHttps;
@@ -509,31 +507,10 @@ setTimeout(() => {
   }).catch(() => {});
 }, 3000);
 
-// One server per port on this PC. Windows lets one process hold 0.0.0.0:PORT while another binds 127.0.0.1:PORT; then this
-// PC's browser and the MCP helpers (approval-mcp, agentchat-mcp) reach one server while other devices reach the other, and
-// both write the same state files. So before listening, see whether anything on this PC already answers on the port, and
-// leave with a non-zero exit code if it does. A failed bind ends the same way instead of an unhandled 'error' event.
-function whenPortFree(start) {
-  server.on('error', e => {
-    console.error(e.code === 'EADDRINUSE' ? `포트 ${PORT} 을 이미 다른 프로그램이 쓰고 있어 서버를 띄우지 못했습니다.` : `서버 오류: ${e.message}`);
-    process.exit(e.code === 'EADDRINUSE' ? 3 : 1);
-  });
-  const probe = require('net').connect({ host: '127.0.0.1', port: PORT });
-  let settled = false;
-  const done = busy => {
-    if (settled) return; settled = true; probe.destroy();
-    if (!busy) return start();
-    console.error(`이 PC에서 이미 ${PORT} 포트로 서버가 돌고 있어 새로 띄우지 않습니다. ACC Studio가 떠 있다면 브라우저에서 http://localhost:${PORT} 을 열면 됩니다.`);
-    process.exit(3);
-  };
-  probe.setTimeout(2000, () => done(false));
-  probe.once('connect', () => done(true));
-  probe.once('error', () => done(false));
-}
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'snapshot-git.js'), path.join(__dirname, 'file-scope.js'), path.join(__dirname, 'work-stores.js'), path.join(__dirname, 'codex-adapter.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'server-listeners.js'), path.join(__dirname, 'snapshot-git.js'), path.join(__dirname, 'file-scope.js'), path.join(__dirname, 'work-stores.js'), path.join(__dirname, 'codex-adapter.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -615,23 +592,12 @@ const handleRequest = createHandler({
   clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
   jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
 });
-const server = http.createServer(handleRequest);
 
-server.listening || whenPortFree(() => server.listen(PORT, HOSTNAME, () => {
-  console.log(`ACC Studio: http://${HOSTNAME === '0.0.0.0' ? 'localhost' : HOSTNAME}:${PORT}  (기록: ${LOG})`);
-  console.log(`claude: ${CLAUDE_BIN}\ncodex: ${CODEX_BIN}\nantigravity: ${AGY_BIN} (${AGY_PRINT ? 'print 모드: 승인 카드 없음' : 'ACP'})\n기본 폴더: ${defaultCwd()}`);
-  if (LAN) {
-    console.log('다른 기기에서 열기(같은 네트워크): ' + (lanAddresses().map(a => `http://${a.address}:${PORT}`).join('  ') || '(네트워크 주소 없음)'));
-    console.log(`비밀번호: ${TOKEN_FILE} 파일의 한 줄 (다른 기기에서 처음 열 때 한 번 입력)`);
-  }
-  if (versions) setImmediate(() => checkStudioProjects(versions, cluster));
-  void startProjectRecords();
-  if (TRUST_PROXY) console.log(`외부 프록시 모드(--proxy): ${reqTrust.defaultTrusted ? '이 PC와 사설망 주소' : 'AGENTCHAT_TRUSTED_PROXIES의 주소와 이 PC'}에서 온 요청은 접속 주소를 ${reqTrust.ipHeader === 'x-forwarded-for' ? 'X-Forwarded-For의 마지막 값' : reqTrust.ipHeader}에서 읽고, https로 전달되면 Secure 쿠키를 씁니다.`);
-  if (reqTrust.badTrusted.length) console.warn(`AGENTCHAT_TRUSTED_PROXIES에서 주소로 읽지 못해 뺀 값: ${reqTrust.badTrusted.join(', ')}`);
-  console.log(`로그인 제한: 한 주소에서 15분 안에 10회 틀리면 그 주소를 15분 잠급니다${LOGIN_GLOBAL_LIMIT ? `. 모든 주소를 합쳐 ${LOGIN_GLOBAL_LIMIT}회면 15분 동안 다른 기기의 로그인을 모두 막습니다` : ''}. 전달 헤더가 붙었거나 주소창 이름이 localhost가 아닌 요청은 이 PC에서 왔어도 비밀번호를 요구합니다.`);
-  if (TUNNEL_PORT) {
-    const tunnel = http.createServer(handleRequest);
-    tunnel.on('error', e => console.error(`터널 포트 ${TUNNEL_PORT} 을 열지 못했습니다(${e.code || e.message}). 터널이 이 포트로 보내는 요청은 닿지 않습니다.`));
-    tunnel.listen(TUNNEL_PORT, '127.0.0.1', () => console.log(`터널 포트: 127.0.0.1:${TUNNEL_PORT} — 이 포트로 들어온 요청은 모두 다른 기기로 보고 비밀번호를 요구합니다. 이 PC의 터널(Tailscale Funnel 등)은 이 포트로 보내세요.`));
-  }
-}));
+startListeners({
+  address, proxy, handleRequest, reqTrust, lanAddresses,
+  startup: { LOG, CLAUDE_BIN, CODEX_BIN, AGY_BIN, AGY_PRINT, defaultCwd, TOKEN_FILE, LOGIN_GLOBAL_LIMIT },
+  onReady() {
+    if (versions) setImmediate(() => checkStudioProjects(versions, cluster));
+    void startProjectRecords();
+  },
+});

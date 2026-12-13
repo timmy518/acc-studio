@@ -388,7 +388,10 @@ Stop the server and delete the program folder; the records of `npm start` and `n
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js` — the ways to run
 - `src/server/launch-guard.js` — Node version check, removing API billing environment variables
 - `src/projects/local-seed.js`, `src/projects/project-registry.js`, `src/projects/records-migration.js` — pre-loaded project list (`projects.local.json`)
-- `src/server/live-view.js` — override file, port and address, default paths, CLI locations (`CLAUDE_BIN`, `CODEX_BIN`, `AGY_BIN`), `/api/entries`, port check (`whenPortFree`), startup log
+- `src/server/live-view.js` — Local overrides, default paths and service setup
+- `src/server/server-listeners.js` — Address and ports, duplicate server check and startup log
+- `src/server/cli-runtime.js` — Model CLI locations (`CLAUDE_BIN`, `CODEX_BIN`, `AGY_BIN`)
+- `src/server/history-routes.js` — `/api/entries`
 - `src/server/window-settings.js` — default working folder selection (`defaultCwd`)
 - `src/server/model-catalog.js` — `hasAgentAvailable`
 - `src/studio/ops/studio-bins.js` — optional tool detection (the program folder's `tools\bin` first)

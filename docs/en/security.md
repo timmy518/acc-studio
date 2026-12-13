@@ -357,7 +357,7 @@ This check looks only for set patterns. It cannot find things like people's name
 
 ## Source code
 
-- `src/server/live-view.js` — server and tunnel ports
+- `src/server/server-listeners.js` — Main address and port, proxy mode and loopback-only tunnel listener
 - `src/server/window-http.js` — origin checks (`sameOrigin`), worker and window authentication order and response headers
 - `src/server/window-access.js` — file and hash password verification, the sign-in page (`loginPage`), session creation and expiry, sign-in limits, password changes and recovery, and access information for `/api/meta`
 - `src/server/token-files.js` — the password folder and file names and the move from the names up to 1.3.0 (`settle`), the explanation file `README.txt`

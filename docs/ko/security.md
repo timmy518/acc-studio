@@ -357,7 +357,7 @@ npm run check
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 서버와 터널 포트 설정
+- `src/server/server-listeners.js` — 기본 주소와 포트, 프록시 사용 여부, 이 PC에서만 받는 터널 포트
 - `src/server/window-http.js` — 요청 출처 검사(`sameOrigin`), 워커와 창 인증 순서, 응답 헤더
 - `src/server/window-access.js` — 파일·해시 방식의 비밀번호 확인, 로그인 화면(`loginPage`), 세션 발급과 만료, 로그인 실패 제한, 비밀번호 변경과 복구, `/api/meta`에 보낼 접속 정보
 - `src/server/token-files.js` — 비밀번호 폴더·파일 이름과 1.3.0까지의 이름에서 옮기기(`settle`), 설명 파일 `README.txt`
