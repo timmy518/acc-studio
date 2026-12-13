@@ -133,7 +133,6 @@ const cluster = new (require('../cluster/cluster-coordinator').ClusterCoordinato
 });
 const remoteTaskJobs = new Map(); // cluster taskId -> live-view job (for real-time NDJSON stream relay)
 if (versions) versions.studio.coordinator = cluster;
-const SESSIONS_FILE = path.join(STATE_DIR, 'webchat-sessions.json');
 const USAGE_FILE = path.join(STATE_DIR, 'usage.jsonl');          // one line per finished turn: tokens, time, model
 const LIMITS_FILE = path.join(STATE_DIR, 'usage-limits.json');   // the latest subscription-limit snapshot each tool reported
 const HOME = os.homedir();
@@ -207,29 +206,10 @@ const { LOG_DIR, LOG_BASE, cache, isDeleted, rebuild, refresh, rotateIfNeeded } 
 setInterval(rotateIfNeeded, 3600 * 1000);
 setTimeout(rotateIfNeeded, 10000);
 
-// ---------- persisted state: last session per folder, ids this page created, conversation links ----------
-const norm = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-// tcSessions: sessions started fresh with a context pack (they keep turn_context); branchSessions: sessions that ran in a work-branch copy
-// turnStart: when each session's last window turn started (its next turn is shown what other models said or noted meanwhile)
-// quiet: sessions whose window turn ended without an answer, so the log has nothing of them ({ agent, cwd, at, request }; allSessions)
-let sessions = { byFolder: {}, created: {}, links: {}, names: {}, pins: {}, hidden: {}, autoNamed: {}, summaries: {}, review: {}, schedules: [], forks: {}, roles: {}, teams: {}, toolsSeen: {}, turnStart: {}, tcSessions: {}, branchSessions: {}, deleted: {}, deletePending: [], quiet: {}, settings: { autoName: true } };
-try {
-  const raw = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf8'));
-  if (raw && raw.byFolder) sessions = { byFolder: raw.byFolder || {}, created: raw.created || {}, links: raw.links || {}, names: raw.names || {}, pins: raw.pins || {}, hidden: raw.hidden || {}, autoNamed: raw.autoNamed || {}, summaries: raw.summaries || {}, review: raw.review || {}, schedules: Array.isArray(raw.schedules) ? raw.schedules : [], forks: raw.forks || {}, roles: raw.roles || {}, teams: raw.teams || {}, toolsSeen: raw.toolsSeen || {}, turnStart: raw.turnStart && typeof raw.turnStart === 'object' ? raw.turnStart : {}, tcSessions: raw.tcSessions && typeof raw.tcSessions === 'object' ? raw.tcSessions : {}, branchSessions: raw.branchSessions && typeof raw.branchSessions === 'object' ? raw.branchSessions : {}, deleted: raw.deleted && typeof raw.deleted === 'object' ? raw.deleted : {}, deletePending: Array.isArray(raw.deletePending) ? raw.deletePending : [], quiet: raw.quiet && typeof raw.quiet === 'object' && !Array.isArray(raw.quiet) ? raw.quiet : {}, settings: Object.assign({ autoName: true }, raw.settings || {}) };
-  else if (raw && typeof raw === 'object') { sessions.byFolder = raw; for (const v of Object.values(raw)) if (v && v.session_id) sessions.created[v.session_id] = v.updated || ''; }
-} catch (e) { /* fresh */ }
+// Sessions are shared by all services and determine the window language.
+const { sessions, saveSessions, norm, skey, rootOf, membersOf } =
+  require('./session-state').createSessionState(STATE_DIR);
 i18n.setLang(sessions.settings.lang || ''); // '' = automatic: AGENTCHAT_LANG, else this computer's language
-function saveSessions() {
-  try {
-    fs.mkdirSync(STATE_DIR, { recursive: true });
-    const tmp = SESSIONS_FILE + '.tmp-' + crypto.randomUUID().slice(0, 8);
-    fs.writeFileSync(tmp, JSON.stringify(sessions, null, 1));
-    fs.renameSync(tmp, SESSIONS_FILE);
-  } catch (e) { /* memory only */ }
-}
-const skey = (agent, cwd) => `${agent}|${norm(cwd)}`;
-const rootOf = id => { let r = id, n = 0; while (sessions.links[r] && n++ < 20) r = sessions.links[r]; return r; };
-function membersOf(root) { const m = new Set([root]); for (const [id, r] of Object.entries(sessions.links)) if (rootOf(r) === root) m.add(id); return m; }
 
 // The list and the open action share the same desktop session index.
 const { claudeAppLinks, openElsewhere } = require('./open-session').createOpenSession({
@@ -667,7 +647,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

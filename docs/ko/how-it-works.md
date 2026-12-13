@@ -151,7 +151,7 @@ sequenceDiagram
 
 ### 2. 프롬프트 조립
 
-턴이 시작되면(`src/server/turn-runner.js`, `startJob`) 서버는 사용자가 쓴 글 앞에 여러 덩어리를 붙여 CLI에 넘길 프롬프트를 만듭니다. `src/server/prompts.js`가 창 안내, 고정 지시문, 역할, 대화 맥락을 조립합니다(`composePrompt`, `composeBody`). 세션과 기록은 `live-view.js`가 계속 관리하고 조회 함수를 모듈에 넘겨, 호출할 때마다 최신 설정과 기록을 읽게 합니다. 붙이는 순서는 다음과 같고, 위에 적은 것이 프롬프트의 앞쪽입니다.
+턴이 시작되면(`src/server/turn-runner.js`, `startJob`) 서버는 사용자가 쓴 글 앞에 여러 덩어리를 붙여 CLI에 넘길 프롬프트를 만듭니다. `src/server/prompts.js`가 창 안내, 고정 지시문, 역할, 대화 맥락을 조립합니다(`composePrompt`, `composeBody`). 서버는 세션 상태와 대화 기록을 조회하는 함수를 이 모듈에 넘깁니다. 프롬프트를 만들 때마다 최신 설정과 기록을 읽습니다. 붙이는 순서는 다음과 같고, 위에 적은 것이 프롬프트의 앞쪽입니다.
 
 | 순서 | 덩어리 | 언제 붙는가 |
 |---|---|---|
@@ -309,7 +309,7 @@ CLI가 결과를 보내거나 프로세스가 종료되면 서버는 `src/server
 
 화면의 **대화** 하나는 CLI **세션** 여러 개를 묶은 것입니다. CLI는 회사마다 자기 세션 번호를 따로 매기므로, 한 대화에서 Claude와 Codex가 번갈아 답하면 세션이 최소 두 개 생깁니다.
 
-- 묶음 정보는 `webchat-sessions.json`의 `links`에 있습니다. "세션 → 대화의 첫 세션(뿌리)" 형태입니다. 뿌리 세션의 번호가 곧 대화 번호입니다.
+- 묶음 정보는 `webchat-sessions.json`의 `links`에 있습니다. "세션 → 대화의 첫 세션(뿌리)" 형태입니다. 뿌리 세션의 번호가 곧 대화 번호입니다. `src/server/session-state.js`의 `rootOf`가 연결을 최대 20번 따라가고 `membersOf`가 해당 뿌리와 연결된 세션들을 모읍니다.
 - 대화 목록은 공유 기록(`handoff.jsonl`)에 나온 세션과 각 CLI의 세션 파일을 합쳐 만든 뒤, 같은 뿌리끼리 묶어 보여 줍니다. 그래서 창 밖에서 만든 세션도 목록에 나옵니다. 다만 Claude 세션 파일 가운데 대화가 없는 것(슬래시 명령만 실행한 기록)과, 이 창이 돌리지 않은 `claude -p` 실행(`entrypoint`가 `sdk-cli`인 기록: 스크립트나 시험)은 넣지 않습니다(1.6.0부터). 모델이 스스로 띄운 세션(보조 세션)은 따로 대화가 되지 않고 부모 대화 줄 아래에 접혀 붙습니다. 서버는 Codex 세션 파일 첫 줄의 `source.subagent.thread_spawn`(부모 세션 id와 이름)으로 Codex의 하위 스레드를 알아보고, Claude 하위 에이전트는 Claude Code가 세션 폴더의 `subagents\agent-*.jsonl`과 `agent-*.meta.json`에 남긴 기록에서 찾습니다. 화면은 그 작업 로그를 `/api/child-session-log`로 80건씩 읽습니다.
 
 **같은 모델로 이어 보낼 때.** 대화를 고르고 보내면 서버는 그 대화에서 이 모델이 마지막으로 쓴 세션을 이어 갑니다(Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). CLI가 자기 세션에 앞 대화를 모두 갖고 있으므로 서버는 대화 기록을 다시 보내지 않습니다. 다만 그 모델의 마지막 답 뒤에 다른 모델이 답한 것이 있으면 그 부분만 `[그 사이 이 대화에서 오간 내용]`으로 붙입니다.
@@ -587,6 +587,7 @@ flowchart TB
 - `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
 - `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
 - `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
+- `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

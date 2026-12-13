@@ -151,7 +151,7 @@ sequenceDiagram
 
 ### 2. Assembling the prompt
 
-When a turn starts (`src/server/turn-runner.js`, `startJob`), the server builds the prompt it hands to the CLI by putting several blocks in front of what you wrote. `src/server/prompts.js` assembles the window guidance, standing instructions, role and conversation context (`composePrompt`, `composeBody`). `live-view.js` keeps ownership of sessions and records, passing getters to the module so it reads current settings and entries on each call. The order is as follows; the higher a block is in the table, the earlier it appears in the prompt.
+When a turn starts (`src/server/turn-runner.js`, `startJob`), the server builds the prompt it hands to the CLI by putting several blocks in front of what you wrote. `src/server/prompts.js` assembles the window guidance, standing instructions, role and conversation context (`composePrompt`, `composeBody`). The server supplies functions that read the latest settings and conversation entries when the prompt is built. The table lists the blocks in prompt order.
 
 | Order | Block | When it is added |
 |---|---|---|
@@ -309,7 +309,7 @@ Automatic backup runs outside this sequence. The moment a successful turn's resu
 
 One **conversation** on screen groups several CLI **sessions**. Each vendor's CLI numbers its own sessions, so if Claude and Codex take turns answering in one conversation, there are at least two sessions.
 
-- The grouping is in `links` in `webchat-sessions.json`, in the form "session → the conversation's first session (root)". The root session's ID is the conversation ID.
+- The grouping is in `links` in `webchat-sessions.json`, in the form "session → the conversation's first session (root)". The root session's ID is the conversation ID. In `src/server/session-state.js`, `rootOf` follows up to 20 links and `membersOf` gathers the root and its linked sessions.
 - The conversation list is built by combining the sessions that appear in the shared record (`handoff.jsonl`) with each CLI's session files, then grouping those with the same root. That is why sessions created outside the window also appear in the list. Claude session files with no conversation in them (a run of a slash command alone) and `claude -p` runs this window did not start (records whose `entrypoint` is `sdk-cli`: scripts and tests) are left out since 1.6.0. Sessions a model starts by itself (helper sessions) do not become conversations of their own; they fold under the parent conversation's row. The server recognizes a Codex helper thread by `source.subagent.thread_spawn` (the parent session id and a name) in the first line of the Codex session file, and finds Claude subagents in the records Claude Code leaves in the session folder's `subagents\agent-*.jsonl` and `agent-*.meta.json`. The screen reads a work log 80 records at a time from `/api/child-session-log`.
 
 **Sending to the same model again.** When you pick a conversation and send, the server continues the session this model last used in that conversation (Claude `--resume`, Codex `resume`/`thread/resume`, Antigravity `session/resume`/`--conversation`). The CLI holds the whole earlier conversation in its own session, so the server does not resend the conversation history. However, if another model answered after this model's last answer, only that part is added as `[What was said in this conversation meanwhile]`.
@@ -587,6 +587,7 @@ flowchart TB
 - `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
 - `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
 - `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
+- `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

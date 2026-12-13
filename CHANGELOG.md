@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.55 — 2026-12-13
+
+### Changed
+
+- Moved session loading, saving and conversation membership lookups to `src/server/session-state.js`. Existing files and per-model folder keys remain compatible.
+- Added the module to the pre-restart syntax checks and added tests for legacy files, saving and reopening, failed writes, linked sessions and cycles.
+
 ## 1.6.54 — 2026-12-13
 
 ### Changed
