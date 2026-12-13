@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.50 — 2026-12-13
+
+### Changed
+
+- Moved the NAS coordinator’s choice of worker execution, history forwarding, branch updates and reply storage to `src/server/remote-turn.js`. Model, effort, permissions and the wait limit stay the same.
+- Added the module to the pre-restart syntax checks and added tests for worker selection, follow-up turns, duplicate output and cleanup after errors.
+
 ## 1.6.49 — 2026-12-13
 
 ### Changed

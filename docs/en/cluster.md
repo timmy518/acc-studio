@@ -291,7 +291,7 @@ These tests use a fake runner instead of real model CLIs, so whether a real CLI 
 - `src/cluster/worker-agent.js` — capability detection, job execution (`compute`, `agent`), stream and approval relay, repository fetch and push, reconnection
 - `bin/worker.js` — run arguments, token lookup order, config file, PID lock, NAS path mapping
 - `bin/option-a.js` — PC + local disk + NAS setup
-- `src/server/live-view.js` — turn handover on a NAS coordinator (`startJob`)
+- `src/server/remote-turn.js` — turn handoff and worker results on the NAS coordinator (`shouldUseWorker`, `runRemoteTurn`)
 - `src/server/cluster-routes.js` — `/cluster`, `/api/cluster/`, `/work-git/`, `/work-mount/`
 - `src/server/model-catalog.js` — model lists from workers and cache
 - `src/server/cli-events.js` — worker events and deferred turn completion

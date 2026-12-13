@@ -291,7 +291,7 @@ sequenceDiagram
 - `src/cluster/worker-agent.js` — 능력 탐지, 작업 실행(`compute`·`agent`), 스트림·승인 중계, 저장소 받기와 밀어 올리기, 재연결
 - `bin/worker.js` — 실행 인수, 토큰 찾는 순서, 설정 파일, PID 잠금, NAS 경로 매핑
 - `bin/option-a.js` — PC + 로컬 디스크 + NAS 구성
-- `src/server/live-view.js` — NAS 조정 서버의 턴 위임 (`startJob`)
+- `src/server/remote-turn.js` — NAS 조정 서버의 턴 위임과 워커 결과 처리 (`shouldUseWorker`, `runRemoteTurn`)
 - `src/server/cluster-routes.js` — `/cluster`, `/api/cluster/`, `/work-git/`, `/work-mount/`
 - `src/server/model-catalog.js` — 워커와 캐시에서 모델 목록 찾기
 - `src/server/cli-events.js` — 워커의 진행 기록 해석과 턴 종료 보류

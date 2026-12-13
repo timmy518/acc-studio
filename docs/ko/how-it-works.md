@@ -581,6 +581,7 @@ flowchart TB
 - `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`
 - `src/server/usage-log.js` — `createUsageLog`, `readUsageLog`, `getUsageLog`, `recordUsage`, `codexModelOf`
 - `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
+- `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

@@ -588,122 +588,7 @@ async function startJob(job) {
     } catch (e) { /* snapshots are best effort */ }
     if (job.stopped) return finishJob(job, { ok: false, error: job.preempted ? T('새 요청으로 전환되어 중단') : T('사용자가 중단') });
   }
-  // NAS Docker Coordinator mode: when local CLI binary is not installed in the container,
-  // automatically offload execution to an online PC worker via ClusterCoordinator!
-  const isNasCoordinator = process.env.CLUSTER_ROLE === 'nas-coordinator';
-  const hasLocalCli = !isNasCoordinator || Boolean(require('../studio/ops/studio-bins').findBin(bin) || (path.isAbsolute(bin) && fs.existsSync(bin)));
-  if (isNasCoordinator && (!hasLocalCli || job.preferCluster)) {
-    if(job.fileJournal)fileJournal.gap(job.fileJournal,'','원격 워커 디스크의 개별 쓰기는 확인할 수 없음');
-    const eligible = cluster.onlineWorkers().filter(w => w.agents.includes(job.agent));
-    if (!eligible.length) {
-      return finishJob(job, { ok: false, error: T`현재 '${job.agent}' 모델을 실행할 온라인 PC 워커가 연결되어 있지 않습니다. PC에서 워커(npm run worker 또는 node bin/worker.js)를 실행하면 NAS와 자동 연결됩니다.` });
-    }
-    try {
-      // Assign persistent sessionId so NAS handoff.jsonl, sidebar conversations, and follow-up turns work seamlessly
-      if (!job.sessionId) job.sessionId = job.resumeId || crypto.randomUUID();
-      broadcast('job.session', { jobId: job.id, agent: job.agent, sessionId: job.sessionId, root: jobRoot(job) || job.sessionId });
-
-      // Include recent conversation transcript on multi-turn follow-ups so ephemeral PC workers keep full context
-      let workerPrompt = prompt;
-      if ((job.resumeId || job.root) && !job.crossFrom) {
-        try {
-          refresh();
-          const histRoot = job.root || rootOf(job.resumeId);
-          const tr = transcriptOf(membersOf(histRoot));
-          if (tr.text) {
-            workerPrompt = `${byLang(`[이전 대화 기록 — 이 대화(${histRoot})의 최근 흐름]`, `[Earlier record — the latest exchanges of this conversation (${histRoot})]`)}\n${tr.text}\n${CONTEXT_END}\n${prompt}`;
-          }
-        } catch {}
-      }
-
-      let repoUrl = null, branch = null, pushBranch = null;
-      if (job.studio && versions) {
-        const s = versions.studio;
-        for (let tries = 0; tries < 40 && s.git.busy.has(job.studio.p); tries++) await new Promise(r => setTimeout(r, 100));
-        await s.git.publish(job.studio.p, false);
-        const advBase = (process.env.CLUSTER_ADVERTISE_URL || ('http://127.0.0.1:' + PORT)).replace(/\/+$/, '');
-        repoUrl = advBase + '/work-git/' + path.basename(require('../studio/vcs/studio-git').dir(s, job.studio.p));
-        branch = 'tasks/' + job.studio.task;
-        pushBranch = 'turn-' + String(job.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
-      }
-      broadcast('job.note', { jobId: job.id, note: T`NAS 코디네이터 → 원격 PC 워커로 ${NAME[job.agent] || job.agent} 실행 위임 중…` });
-      const ct = cluster.enqueueTask({
-        kind: 'agent',
-        label: 'chat:' + job.agent,
-        projectId: job.studio?.p || (versions ? (versions.manifest(job.cwd)?.project_id || null) : null),
-        repoUrl,
-        requireAgent: job.agent,
-        payload: { agent: job.agent, prompt: workerPrompt, mode: job.mode, model: job.model || '', effort: job.effort || '', nasCwd: job.cwd, stream: true, branch, pushBranch, timeoutMs: 600000 }
-      });
-      remoteTaskJobs.set(ct.taskId, job);
-      let done;
-      try {
-        done = await cluster.waitTask(ct.taskId, 600000);
-      } finally {
-        remoteTaskJobs.delete(ct.taskId);
-      }
-      if (done.status === 'done' && done.result?.pushedBranch && job.studio && versions) {
-        try {
-          const s = versions.studio;
-          s.v.tx(() => s.git.inbox(s.task(job.studio.p, job.studio.task), done.result.pushedBranch));
-          const updatedTree = s.rev(job.studio.p, s.task(job.studio.p, job.studio.task).tip).tree.files;
-          require('../studio/core/studio-tree').materialize(versions, updatedTree, job.cwd);
-        } catch (e) {
-          broadcast('job.note', { jobId: job.id, note: T('⚠ 원격 워커 변경 반영 중 경고: {0}', e.message) });
-        }
-      }
-      const term = job.remoteTerminal || null;
-      const streamedText = String(job.text_out || '');
-      const answer = String((term && term.finalText) || streamedText || done.result?.answer || done.result?.stdout || '');
-      const ok = done.status === 'done' && (!term || term.ok !== false);
-      const err = !ok ? ((term && term.error) || done.error || T('원격 워커 실행 실패')) : null;
-      const workerTag = 'worker:' + (done.assignedHost || done.assignedTo || 'remote');
-      job.text_out = answer;
-      if (!job.modelSeen) job.modelSeen = workerTag;
-      if (!streamedText && answer) broadcast('job.text', { jobId: job.id, text: answer });
-
-      // Persist turn to NAS handoff.jsonl so conversation history & sidebar update immediately
-      if (ok) {
-        try {
-          const projName = path.basename(job.cwd || '') || 'default';
-          const hostTag = done.assignedHost || done.assignedTo || os.hostname();
-          const userRec = {
-            ts: job.startedAt || new Date().toISOString(),
-            agent: job.agent,
-            role: 'user',
-            session_id: job.sessionId,
-            cwd: job.cwd,
-            project: projName,
-            host: hostTag,
-            summary: String(job.text || '').slice(0, 12000)
-          };
-          const asstRec = {
-            ts: new Date().toISOString(),
-            agent: job.agent,
-            role: 'assistant',
-            session_id: job.sessionId,
-            cwd: job.cwd,
-            project: projName,
-            host: hostTag,
-            model: job.modelSeen || job.model || workerTag,
-            summary: answer.slice(0, 24000)
-          };
-          fs.mkdirSync(path.dirname(LOG), { recursive: true });
-          fs.appendFileSync(LOG, JSON.stringify(userRec) + '\n' + (answer ? JSON.stringify(asstRec) + '\n' : ''), 'utf8');
-          refresh();
-        } catch {}
-      }
-
-      return finishJob(job, {
-        ok,
-        finalText: answer,
-        error: err,
-        usage: term ? term.usage : null
-      });
-    } catch (e) {
-      return finishJob(job, { ok: false, error: T('원격 워커 위임 실패: {0}', e.message) });
-    }
-  }
+  if (shouldUseWorker(job, bin)) return runRemoteTurn(job, prompt);
   if (job.agent === 'codex' && codexRunner && sessions.settings.codexRunner !== 'exec') { job.runner = 'app-server'; return codexRunner.run(job, prompt); }
   if (job.agent === 'antigravity' && agyCreditsOn() && process.env.AGY_ALLOW_CREDITS !== '1') return finishJob(job, { ok: false, error: T(AGY_CREDITS_MSG) }); // subscription quota only
   if (job.agent === 'antigravity' && !job.agyPrint) return startAgyAcp(job, prompt); // asks before commands, so the page can show approval cards
@@ -840,6 +725,11 @@ const { finishJob } = require('./turn-completion').createTurnCompletion({
   maybeAutoReview, refresh, maybeAutoName, jobs,
 });
 
+const { shouldUseWorker, runRemoteTurn } = require('./remote-turn').createRemoteTurn({
+  cluster, remoteTaskJobs, versions, fileJournal, NAME, PORT, LOG,
+  jobRoot, rootOf, membersOf, transcriptOf, byLang, CONTEXT_END, refresh, broadcast, finishJob,
+});
+
 const debateService = require('./debates').createDebates({
   getSessions: () => sessions, getJobs: () => jobs, getQueues: () => queues,
   nextJobId,
@@ -925,7 +815,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
