@@ -54,7 +54,10 @@ test('theme variables are used without a fallback (a fallback is a second, stale
 
 test('the sign-in page takes its colours from chat-ui.css', () => {
   assert.match(loginStyle, /\$\{themeVars\(\)\}/);
-  assert.match(read('src/server/live-view.js'), /const themeVars = \(\) => \(\/:root\\\{\[\^\}\]\*\\\}\/\.exec\(pageAssets\.get\('\/chat-ui\.css'\)/);
+  const { themeVars } = require('../src/server/page-assets').createPageAssets({
+    WEB_DIR: WEB, i18n: require('../src/server/i18n'),
+  });
+  assert.equal(themeVars(), ':root{' + rootBlock + '}');
 });
 
 const lum = hex => {

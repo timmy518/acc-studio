@@ -180,9 +180,11 @@ const TUNNEL_PORT = (() => { const a = process.argv.find(x => x.startsWith('--tu
 const reqTrust = require('./request-trust').createRequestTrust({ proxy: TRUST_PROXY, tunnelPort: TUNNEL_PORT, trustedProxies: process.env.AGENTCHAT_TRUSTED_PROXIES, clientIpHeader: process.env.AGENTCHAT_CLIENT_IP_HEADER });
 const isLoopback = reqTrust.isLocal;
 const isHttps = reqTrust.isHttps;
-const themeVars = () => (/:root\{[^}]*\}/.exec(pageAssets.get('/chat-ui.css').body.toString('utf8')) || [''])[0]; // the window's colours, from web/chat-ui.css
 const { json, readBody, isRestarting, createHandler } = require('./window-http').createWindowHttp();
-const access = createWindowAccess({ APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT, reqTrust, themeVars, json, readBody });
+const access = createWindowAccess({
+  APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT, reqTrust,
+  themeVars: () => themeVars(), json, readBody,
+});
 const { TOKEN_DIR, TOKEN_FILE, LOGIN_GLOBAL_LIMIT, authed } = access;
 
 // A turn's own MCP helpers get a random key of that turn in their environment (AGENT_CHAT_KEY) and send it with every call. The model tool
@@ -256,45 +258,9 @@ const { fmtTurn, transcriptOf, instructionsFor, roleFor, composePrompt } = creat
   norm, rootOf, agentLimitsOf: () => agentLimitsOf(), NAME, AGENTS, othersOf,
 });
 
-// ---------- the page's version: an open page learns from it that this server now serves a newer page ----------
 const WEB_DIR = path.join(APP_ROOT, 'web');
-const pageAssets = new Map([
-  ['/chat-ui.css', 'text/css; charset=utf-8'],
-  ['/chat-ui.js', 'text/javascript; charset=utf-8'],
-  ['/context-usage.js', 'text/javascript; charset=utf-8'],
-  ['/side-pane.css', 'text/css; charset=utf-8'], // the side pane beside the conversation (tabs: files, later terminal and browser)
-  ['/side-pane.js', 'text/javascript; charset=utf-8'],
-  ['/side-browser.css', 'text/css; charset=utf-8'], // the side pane's 「브라우저」 tabs (src/server/browser-pane.js)
-  ['/side-browser.js', 'text/javascript; charset=utf-8'],
-  ['/code-diff.css', 'text/css; charset=utf-8'], // the side pane draws a turn's change with the work record's diff view
-  ['/code-diff.js', 'text/javascript; charset=utf-8'],
-  // terminal tabs of the side pane (web/side-terminal.js) and xterm.js, which they load the first time a tab opens (web/vendor/xterm/README.md)
-  ['/side-terminal.css', 'text/css; charset=utf-8'], ['/side-terminal.js', 'text/javascript; charset=utf-8'],
-  ['/vendor/xterm/xterm.css', 'text/css; charset=utf-8'], ['/vendor/xterm/xterm.js', 'text/javascript; charset=utf-8'], ['/vendor/xterm/addon-fit.js', 'text/javascript; charset=utf-8']
-].map(([url, type]) => [url, {type, body:fs.readFileSync(path.join(WEB_DIR, url.slice(1)))}]));
-// ---------- the pages' language: /i18n.js is web/i18n.js with the chosen language and its dictionary in front ----------
-let i18nCache = null;
-function i18nScript() {
-  const lang = i18n.current(), file = path.join(WEB_DIR, 'i18n.js'), dictFile = path.join(WEB_DIR, 'i18n', `${lang}.json`);
-  let stamp = `${lang}|${i18n.chosen()}`;
-  try { stamp += '|' + fs.statSync(file).mtimeMs + (lang === 'ko' ? '' : '|' + fs.statSync(dictFile).mtimeMs); } catch (e) { /* a missing file: Korean stays */ }
-  if (i18nCache && i18nCache.stamp === stamp) return i18nCache;
-  let dict = null, runtime;
-  if (lang !== 'ko') { try { dict = JSON.parse(fs.readFileSync(dictFile, 'utf8')); } catch (e) { dict = {}; } }
-  try { runtime = fs.readFileSync(file, 'utf8'); } catch (e) { runtime = "window.I18N={lang:'ko',locale:'ko-KR'};window.T=function(s){if(s&&s.raw){var o=s[0];for(var i=1;i<arguments.length;i++)o+=arguments[i]+s[i];return o}return s};"; }
-  const body = `window.__I18N_BOOT=${JSON.stringify({ lang, chosen: i18n.chosen(), dict })};\n${runtime}`;
-  i18nCache = { stamp, body, etag: '"' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 16) + '"' };
-  return i18nCache;
-}
-let pageBuildId = '';
-function pageBuild() {
-  if (!pageBuildId) {
-    const digest = crypto.createHash('sha1').update(PAGE).update(i18nScript().etag); // a language change is a new page for the pages that are open
-    for (const asset of pageAssets.values()) digest.update(asset.body);
-    pageBuildId = digest.digest('hex').slice(0,10);
-  }
-  return pageBuildId;
-}
+const { PAGE, pageAssets, themeVars, i18nScript, pageBuild, invalidatePageBuild } =
+  require('./page-assets').createPageAssets({ WEB_DIR, i18n });
 
 setInterval(windowEvents.ping, 15000);
 
@@ -463,7 +429,7 @@ const {
   applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
 } = require('./window-settings').createWindowSettings({
   getSessions: () => sessions, saveSessions, norm, broadcast, T, i18n,
-  invalidatePageBuild: () => { pageBuildId = ''; },
+  invalidatePageBuild,
   pump: () => pump(), isMissedChoice: value => MISSED_CHOICES.includes(value),
   revokeCodex: id => revokeCodex(id), onBrowserSettingChanged: () => browserPane.settingChanged(),
   effectiveCodexModels, AGENTS, MODES, EFFORT_RE, HOME, DEFAULT_CWD_ENV, ENV_TIMEOUT_MS,
@@ -1082,7 +1048,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1154,7 +1120,6 @@ const conversationRoutes = require('./conversation-routes').createConversationRo
   deleteConversation, openElsewhere, splitSends, linkConversations, mergeNote,
 });
 
-const PAGE = require('./chat-page').loadChatPage(WEB_DIR);
 const handleRequest = createHandler({
   access, isLoopback, busyReason, restartBlocker,
   scheduleExit() {

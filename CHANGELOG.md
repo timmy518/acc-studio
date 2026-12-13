@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.47 — 2026-12-13
+
+### Changed
+
+- Moved chat assets, sign-in colors, language script caching and page build IDs to `src/server/page-assets.js`. The browser receives the same files and the build ID uses the same input order.
+- Added the module to the pre-restart syntax checks and added tests for asset order, language changes, missing translations and cache refresh.
+
 ## 1.6.46 — 2026-12-13
 
 ### Changed

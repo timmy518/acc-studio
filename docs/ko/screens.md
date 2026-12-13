@@ -829,6 +829,7 @@ Codex 승인: 「Codex가 승인을 물을 때」(이 창의 카드로 받기 / 
 - `src/server/work-branch.js` — `branchMerge`
 - `src/server/version-routes.js` — 백업과 금고 접근 확인 (`backupAdminOk`)
 - `src/server/chat-page.js`: 대화창 제목
+- `src/server/page-assets.js` — 창과 로그인 화면이 함께 쓰는 색상, 화면 파일과 번역 스크립트
 - `src/server/turn-end.js`: 턴이 끝난 방식(`end`: `ok`·`stopped`·`preempted`·`cancelled`·`timeout`·`error`)
 - `web/versions.html`: 작업 기록(대화별 통합 기록 `conversationHistory`, 수행 단계 `renderSteps`·`paintTerm`, 타임라인 `load`·`show`, 실행 이력 `timeline`)
 - `web/code-diff.js`: 코드 변경 비교(`mount`)

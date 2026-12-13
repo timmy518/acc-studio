@@ -829,6 +829,7 @@ A project row with auto-push turned on and public repository pushes allowed. It 
 - `src/server/work-branch.js` — `branchMerge`
 - `src/server/version-routes.js` — backup and vault access checks (`backupAdminOk`)
 - `src/server/chat-page.js`: chat window title
+- `src/server/page-assets.js` — shared chat and sign-in colors, page files and the language script
 - `src/server/turn-end.js`: how a turn ended (`end`: `ok`, `stopped`, `preempted`, `cancelled`, `timeout`, `error`)
 - `web/versions.html`: work record (combined record per conversation `conversationHistory`, steps `renderSteps`·`paintTerm`, timeline `load`·`show`, run history `timeline`)
 - `web/code-diff.js`: code change comparison (`mount`)
