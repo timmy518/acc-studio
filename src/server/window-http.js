@@ -1,0 +1,166 @@
+'use strict';
+
+const { T } = require('./i18n');
+
+// These POSTs only save state and cannot start a turn while the server is shutting down.
+const STATE_ONLY = /^\/api\/(logout|setting|flag|name|reset)$/;
+
+function json(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  const host = req.headers.host || '';
+  return origin === `http://${host}` || origin === `https://${host}`;
+}
+
+// Every route, including login, reads the same per-server restart state.
+function createWindowHttp() {
+  let restarting = false;
+  const isRestarting = () => restarting;
+
+  function readBody(req, limit) {
+    const max = limit || 1e6;
+    return new Promise((resolve, reject) => {
+      let s = '', over = false;
+      req.on('data', d => {
+        if (over) return;
+        s += d;
+        if (s.length > max) {
+          // Keep draining the request after reporting the error.
+          over = true;
+          s = '';
+          const e = new Error(T('요청 내용이 너무 큽니다'));
+          e.status = 413;
+          reject(e);
+        }
+      });
+      req.on('end', () => {
+        if (over) return;
+        // A request that overlapped restart gets one 503. Its route must never resume.
+        if (restarting && req.refuseLate) return req.refuseLate();
+        resolve(s);
+      });
+      req.on('error', reject);
+    });
+  }
+
+  function createHandler({
+    access, isLoopback, busyReason, restartBlocker, scheduleExit,
+    pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
+    clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
+    jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
+  }) {
+    const { authed, HASH_AUTH } = access;
+
+    async function restart(req, res) {
+      if (!isLoopback(req)) return json(res, 403, { error: T('이 PC의 창에서만 할 수 있습니다') });
+      let rb = {};
+      try { rb = JSON.parse(await readBody(req) || '{}'); } catch (e) { /* no body */ }
+      // From here to the answer nothing is awaited, so no turn can start between the check and the exit being set up.
+      const busy = busyReason();
+      if (busy) return json(res, 409, { error: busy });
+      const blocker = restartBlocker(); // {"force":true} overrides only the missing loop, never a file that does not parse and never work under way
+      if (blocker && !(rb.force === true && blocker.forceable)) return json(res, 409, { error: blocker.error });
+      restarting = true;
+      json(res, 200, { ok: true, note: blocker ? T('서버를 끕니다. 자동 실행 루프가 없으므로 직접 다시 켜야 합니다.') : T('서버를 끕니다. 자동 실행 루프가 몇 초 안에 새 코드로 다시 띄웁니다.') });
+      scheduleExit();
+    }
+
+    function languageScript(req, res) {
+      const s = i18nScript();
+      if (req.headers['if-none-match'] === s.etag) {
+        res.writeHead(304, { ETag: s.etag, 'Cache-Control': 'no-cache' });
+        return res.end();
+      }
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', ETag: s.etag });
+      return res.end(s.body);
+    }
+
+    return async function handle(req, res) {
+      try {
+        const url = new URL(req.url, 'http://x');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-Frame-Options', 'DENY');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        // The parts of a content security policy that change nothing the pages do (their scripts are inline, so script-src waits): no plugins,
+        // no framing by any site, no <base> that would move relative addresses. A route with a stricter policy of its own (file view) replaces it.
+        res.setHeader('Content-Security-Policy', "object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+        if (!sameOrigin(req)) { res.writeHead(403); return res.end('forbidden'); }
+
+        // Worker requests use their own credentials. The remaining routes use the window session.
+        const workerRoute = clusterRoutes.matchWorker(req, url);
+        if (workerRoute) return await workerRoute(req, res, url);
+        if (!authed(req)) return await access.guest(req, res, url);
+        if (req.method === 'POST' && !STATE_ONLY.test(url.pathname)) {
+          const refuse = () => json(res, 503, { error: T('서버를 다시 시작하는 중입니다. 몇 초 뒤 다시 해 주세요') });
+          if (restarting) return refuse();
+          req.refuseLate = refuse;
+        }
+
+        if (req.method === 'GET' && url.pathname === '/i18n.js') return languageScript(req, res);
+        if (req.method === 'GET' && pageAssets.has(url.pathname)) {
+          const asset = pageAssets.get(url.pathname);
+          res.writeHead(200, { 'Content-Type': asset.type, 'Cache-Control': 'no-cache' });
+          return res.end(asset.body);
+        }
+
+        const clusterRoute = clusterRoutes.matchWindow(req, url);
+        if (clusterRoute) return await clusterRoute(req, res, url);
+        const versionRoute = versionRoutes.match(req, url);
+        if (versionRoute) return await versionRoute(req, res, url);
+        const historyRoute = historyRoutes.match(req, url);
+        if (historyRoute) return await historyRoute(req, res, url);
+        const statusRoute = windowStatus.match(req, url);
+        if (statusRoute) return await statusRoute(req, res, url);
+        if (req.method === 'POST' && url.pathname === '/api/logout') return access.logout(req, res);
+        if (req.method === 'POST' && url.pathname === '/api/restart') return await restart(req, res);
+        if (req.method === 'POST' && url.pathname === '/api/token/rotate') return access.rotate(req, res);
+
+        if (fileView.handle(req, res, url)) return; // GET /api/file, /api/file/raw: one file for the side pane, never a folder listing
+        if (await terminals.handle(req, res, url)) return; // /api/terms, /api/term[/…]: the side pane's terminals; typing only from this PC unless ⚙ allows it
+        if (await browserPane.handle(req, res, url)) return; // /api/browser/*: the side pane's browser tabs (picture, input, addresses)
+        const recordRoute = historyRoutes.matchRecords(url);
+        if (recordRoute) return await recordRoute(req, res, url);
+
+        // Side panes and version routes above check their own requests.
+        if (req.method === 'POST' && req.headers['x-agent-chat'] !== '1') { res.writeHead(403); return res.end('missing header'); }
+        if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/change-password') return await access.changePassword(req, res);
+        if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/recovery-code') return await access.recoveryCode(req, res);
+        if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/logout-all') return access.logoutAll(req, res);
+
+        const agentRoute = agentRoutes.match(req, url);
+        if (agentRoute) return await agentRoute(req, res, url);
+        const jobRoute = jobRoutes.match(req, url);
+        if (jobRoute) return await jobRoute(req, res, url);
+        const exportRoute = historyRoutes.matchExport(req, url);
+        if (exportRoute) return await exportRoute(req, res, url);
+        const collaborationRoute = collaborationRoutes.match(req, url);
+        if (collaborationRoute) return await collaborationRoute(req, res, url);
+        const projectRoute = projectRoutes.match(req, url);
+        if (projectRoute) return await projectRoute(req, res, url);
+        const conversationRoute = conversationRoutes.match(req, url);
+        if (conversationRoute) return await conversationRoute(req, res, url);
+
+        if (url.pathname === '/' || url.pathname === '/index.html') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+          return res.end(PAGE);
+        }
+        res.writeHead(404); res.end('not found');
+      } catch (err) {
+        console.error('HTTP 요청 처리 오류:', req.method, req.url, err && err.stack || err);
+        if (!res.headersSent) {
+          return json(res, 500, { error: T('서버 내부 오류: {0}', err && err.message || String(err)) });
+        }
+        try { res.end(); } catch {}
+      }
+    };
+  }
+
+  return { json, readBody, isRestarting, createHandler };
+}
+
+module.exports = { createWindowHttp };

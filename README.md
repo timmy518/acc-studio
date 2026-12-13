@@ -248,6 +248,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 | `src/server/collaboration-routes.js` | Team, debate, schedule and digest requests, conversation roles and reviews |
 | `src/server/project-routes.js` | Project folders and conversation assignments, Git initialization and manual snapshot requests |
 | `src/server/conversation-routes.js` | Window settings, instructions, conversation names, visibility, links, deletion and opening sessions |
+| `src/server/window-http.js` | HTTP dispatch, origin and session checks, and blocking work during restart |
 | `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
 | `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |

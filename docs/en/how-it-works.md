@@ -562,7 +562,7 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, `startJob`, `finishJob`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, `startJob`, `finishJob`, storage file paths, server wiring
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
@@ -577,6 +577,7 @@ flowchart TB
 - `src/server/collaboration-routes.js` — `createCollaborationRoutes`, `listSchedules`, `saveSchedule`, `digestNow`, `listTeams`, `team`, `runTeam`, `debate`
 - `src/server/project-routes.js` — `createProjectRoutes`, `listProjects`, `realGroup`, `assignConversation`, `createFolder`, `updateProject`, `snapshot`, `restore`, `gitInit`
 - `src/server/conversation-routes.js` — `createConversationRoutes`, `instructions`, `settings`, `open`, `flags`, `rename`, `remove`, `batches`, `link`, `reset`
+- `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

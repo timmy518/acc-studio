@@ -1,0 +1,209 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
+const { createWindowHttp } = require('../src/server/window-http');
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function fixture({ hash = true, busy = '', blocker = null } = {}) {
+  const http = createWindowHttp(), calls = [];
+  const answer = name => (req, res) => {
+    calls.push(name);
+    http.json(res, 200, { name });
+  };
+  const match = name => (req, url) => url.pathname === '/' + name && answer(name);
+  const pane = name => ({
+    handle(req, res, url) {
+      if (url.pathname !== '/' + name) return false;
+      answer(name)(req, res);
+      return true;
+    },
+  });
+  const deps = {
+    access: {
+      HASH_AUTH: hash, authed: req => !req.guest, guest: answer('guest'), logout: answer('logout'),
+      rotate: answer('rotate'), changePassword: answer('change'), recoveryCode: answer('code'), logoutAll: answer('all'),
+    },
+    isLoopback: req => !req.remote, busyReason: () => busy, restartBlocker: () => blocker,
+    scheduleExit: () => calls.push('exit'),
+    pageAssets: new Map([['/a.css', { type: 'text/css', body: 'css' }]]), PAGE: 'page',
+    i18nScript: () => ({ body: 'script', etag: '"a"' }),
+    clusterRoutes: { matchWorker: match('worker'), matchWindow: match('cluster') },
+    fileView: pane('file'), terminals: pane('terminal'), browserPane: pane('browser'),
+    historyRoutes: { match: match('history'), matchRecords: url => match('records')(null, url), matchExport: match('export') },
+    versionRoutes: { match: match('version') }, windowStatus: { match: match('status') },
+    agentRoutes: { match: match('agent') }, projectRoutes: { match: match('project') },
+    collaborationRoutes: { match: match('team') },
+    conversationRoutes: { match: (_, url) => ['/api/setting', '/api/name', '/api/reset', '/api/flag'].includes(url.pathname) && answer('state') },
+    jobRoutes: {
+      match: (_, url) => url.pathname === '/job' && (async (req, res) => {
+        await http.readBody(req);
+        answer('job')(req, res);
+      }),
+    },
+  };
+  const handle = http.createHandler(deps);
+  function start(url, options = {}) {
+    const { method = 'POST', headers, guest, remote } = options;
+    const req = Object.assign(new EventEmitter(), {
+      url, method, guest, remote, headers: { host: 'localhost:80', 'x-agent-chat': '1', ...headers },
+    });
+    const res = {
+      headers: {}, ends: 0,
+      setHeader(k, v) { this.headers[k] = v; },
+      writeHead(code, headers) { this.code = code; this.headersSent = true; Object.assign(this.headers, headers); },
+      end(body) { this.ends++; this.body = body; },
+    };
+    const done = handle(req, res);
+    return { req, res, done };
+  }
+  async function call(url, options = {}) {
+    const { req, res, done } = start(url, options);
+    await tick();
+    req.emit('data', options.body ?? '{}');
+    req.emit('end');
+    await done;
+    return res;
+  }
+  return { http, deps, calls, start, call };
+}
+
+test('origin comes before worker authentication, which is separate from the window session', async () => {
+  const { call, calls } = fixture();
+  const denied = await call('/worker', { guest: true, headers: { origin: 'https://elsewhere' } });
+  assert.equal(denied.code, 403);
+  assert.equal(denied.headers['X-Frame-Options'], 'DENY');
+  assert.equal(denied.headers['X-Content-Type-Options'], 'nosniff');
+  assert.equal(denied.headers['Referrer-Policy'], 'no-referrer');
+  assert.match(denied.headers['Content-Security-Policy'], /frame-ancestors 'none'/);
+  await call('/worker', { guest: true, headers: { origin: 'https://localhost:80' } });
+  await call('/agent', { guest: true });
+  await call('/agent', { headers: { origin: 'http://localhost:80' } });
+  assert.deepEqual(calls, ['worker', 'guest', 'agent']);
+});
+
+test('the shared POST header gate follows the routes with their own checks', async () => {
+  const { call, calls } = fixture();
+  const headers = { 'x-agent-chat': undefined };
+  for (const name of ['cluster', 'version', 'history', 'status', 'file', 'terminal', 'browser', 'records']) {
+    await call('/' + name, { headers });
+    assert.equal(calls.at(-1), name);
+  }
+  for (const name of ['agent', 'job', 'export', 'team', 'project']) {
+    assert.equal((await call('/' + name, { headers })).code, 403);
+    assert.equal((await call('/' + name)).code, 200);
+    assert.equal(calls.at(-1), name);
+  }
+  assert.equal(calls.length, 13);
+});
+
+test('password endpoints need a hash session and the POST header', async () => {
+  const { call, calls } = fixture(), token = fixture({ hash: false });
+  for (const op of ['change-password', 'recovery-code', 'logout-all']) {
+    const url = '/api/auth/' + op;
+    assert.equal((await call(url, { headers: { 'x-agent-chat': '0' } })).code, 403);
+    assert.equal((await token.call(url)).code, 404);
+    await call(url);
+  }
+  await call('/api/token/rotate', { headers: { 'x-agent-chat': undefined } });
+  assert.deepEqual(calls, ['change', 'code', 'all', 'rotate']);
+});
+
+test('page, language and CSS responses keep their distinct cache rules', async () => {
+  const { call } = fixture();
+  const get = (url, headers) => call(url, { method: 'GET', headers });
+  for (const url of ['/', '/index.html?x=1']) {
+    const page = await get(url);
+    assert.equal(page.body, 'page');
+    assert.equal(page.headers['Cache-Control'], 'no-store');
+  }
+  const css = await get('/a.css?v=2');
+  assert.equal(css.headers['Content-Type'], 'text/css');
+  assert.equal(css.headers['Cache-Control'], 'no-cache');
+  const script = await get('/i18n.js');
+  assert.equal(script.body, 'script');
+  const cached = await get('/i18n.js', { 'if-none-match': script.headers.ETag });
+  assert.equal(cached.code, 304);
+  assert.equal(cached.body, undefined);
+  assert.equal(cached.headers.ETag, '"a"');
+  assert.equal((await get('/missing')).code, 404);
+});
+
+test('force only bypasses a missing restart loop on the host', async () => {
+  const body = '{"force":true}', url = '/api/restart';
+  const missing = fixture({ blocker: { error: 'loop', forceable: true } });
+  assert.equal((await missing.call(url, { body, remote: true })).code, 403);
+  assert.equal((await missing.call(url)).code, 409);
+  assert.equal((await missing.call(url, { body })).code, 200);
+  assert.equal(missing.http.isRestarting(), true);
+  assert.deepEqual(missing.calls, ['exit']);
+  for (const item of [fixture({ busy: 'busy' }), fixture({ blocker: { error: 'syntax' } })]) {
+    assert.equal((await item.call(url, { body })).code, 409);
+    assert.equal(item.http.isRestarting(), false);
+    assert.deepEqual(item.calls, []);
+  }
+});
+
+test('a late body gets exactly one 503 and never resumes its job', async () => {
+  const { start, call, calls } = fixture();
+  const { req, res } = start('/job');
+  await tick();
+  req.emit('data', '{');
+  assert.equal((await call('/api/restart')).code, 200);
+  req.emit('data', '}');
+  req.emit('end');
+  await tick();
+  assert.equal(res.code, 503);
+  assert.equal(res.ends, 1);
+  assert.deepEqual(calls, ['exit']);
+});
+
+test('a restart blocks new work, allows state saves and stays local to its server', async () => {
+  const { call, calls } = fixture(), other = fixture();
+  await call('/api/restart');
+  for (const path of ['/api/restart', '/job', '/api/token/rotate', '/api/reset/extra']) {
+    assert.equal((await call(path)).code, 503);
+  }
+  for (const path of ['setting', 'name', 'reset', 'flag', 'logout']) {
+    assert.equal((await call('/api/' + path)).code, 200);
+  }
+  assert.equal((await other.call('/job')).code, 200);
+  assert.deepEqual(calls, ['exit', 'state', 'state', 'state', 'state', 'logout']);
+});
+
+test('body size is inclusive and overflow rejects once while the request drains', async () => {
+  const { readBody } = createWindowHttp();
+  const a = new EventEmitter(), b = new EventEmitter(), c = new EventEmitter();
+  const ok = readBody(a, 3), over = readBody(b, 2), error = readBody(c);
+  for (const req of [a, b]) {
+    req.emit('data', 'ab');
+    req.emit('data', 'c');
+    req.emit('end');
+  }
+  c.emit('error', new Error('lost'));
+  assert.equal(await ok, 'abc');
+  await assert.rejects(over, { status: 413 });
+  await assert.rejects(error, /lost/);
+});
+
+test('an async route error sends one response, even after headers were written', async () => {
+  const { deps, call } = fixture();
+  const saved = console.error;
+  try {
+    console.error = () => {};
+    for (const sent of [false, true]) {
+      deps.agentRoutes.match = () => async (_, res) => {
+        if (sent) res.writeHead(202);
+        throw new Error('route failed');
+      };
+      const response = await call('/agent');
+      assert.equal(response.code, sent ? 202 : 500);
+      assert.equal(response.ends, 1);
+      if (!sent) assert.match(JSON.parse(response.body).error, /route failed/);
+    }
+  } finally {
+    console.error = saved;
+  }
+});

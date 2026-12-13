@@ -181,8 +181,9 @@ const reqTrust = require('./request-trust').createRequestTrust({ proxy: TRUST_PR
 const isLoopback = reqTrust.isLocal;
 const isHttps = reqTrust.isHttps;
 const themeVars = () => (/:root\{[^}]*\}/.exec(pageAssets.get('/chat-ui.css').body.toString('utf8')) || [''])[0]; // the window's colours, from web/chat-ui.css
+const { json, readBody, isRestarting, createHandler } = require('./window-http').createWindowHttp();
 const access = createWindowAccess({ APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT, reqTrust, themeVars, json, readBody });
-const { TOKEN_DIR, TOKEN_FILE, HASH_AUTH, LOGIN_GLOBAL_LIMIT, authed } = access;
+const { TOKEN_DIR, TOKEN_FILE, LOGIN_GLOBAL_LIMIT, authed } = access;
 
 // A turn's own MCP helpers get a random key of that turn in their environment (AGENT_CHAT_KEY) and send it with every call. The model tool
 // routes (/api/agent/*, /api/approval/ask) act for a turn only with its key, so a job id (j<n>-<time>, easy to guess) is not enough.
@@ -318,10 +319,6 @@ const {
 // for a restart is told. /api/meta carries the same answer as "busy" ('' when nothing would be cut off).
 const underWay = new Map();
 let underWaySeq = 0;
-// restarting: a restart was accepted. From then until the exit half a second later no request starts work (the gate at the top of
-// the request handler, and readBody for a request whose body was still on its way) and no schedule fires.
-let restarting = false;
-const STATE_ONLY = /^\/api\/(logout|setting|flag|name|reset)$/; // POSTs that do one synchronous write and start nothing: refusing them would protect nothing, and the page does not read their answer
 const underWayRoot = new Map(); // holdWork key -> the conversation the work is for, when it is for one (deleting that conversation waits for it)
 function holdWork(why, root) { const k = ++underWaySeq; underWay.set(k, why); if (root) underWayRoot.set(k, root); return () => { underWay.delete(k); underWayRoot.delete(k); }; }
 function later(ms, why, fn, root) { const release = holdWork(why, root); setTimeout(() => { release(); fn(); }, ms); return release; } // the timer that starts the next turn of a sequence
@@ -935,7 +932,7 @@ const { noteCodexLive, codexLimitsFromRollouts } = require('./codex-limits').cre
 });
 const { normalizeClaudeLimits, claudeLimitsRefresh, claudeLimitState, CLAUDE_LIMIT_IDLE } = require('./claude-limits').createClaudeLimits({
   CLAUDE_BIN, CLAUDE_STATE_JSON: path.join(process.env.CLAUDE_CONFIG_DIR || HOME, '.claude.json'),
-  LIMITS_FILE, limits, epochIso, isRestarting: () => restarting,
+  LIMITS_FILE, limits, epochIso, isRestarting,
   spawnModel, helperDir, cleanChildEnv, noteLimits, recordUsage, claudeUsage, T,
 });
 // Without a page asking, the figure is still kept within about six hours: checked a minute after the start, then every half hour,
@@ -960,7 +957,7 @@ const {
   getClaudeIds, isClaudeUpdating, CLAUDE_PROBE_RETRY,
 } = createClaudeCli({
   STATE_DIR, CLAUDE_BIN, spawnModel, cleanChildEnv, helperDir, recordUsage, claudeUsage,
-  broadcast, isRestarting: () => restarting, claudeLimitState, busyReason, holdWork, pump, T,
+  broadcast, isRestarting, claudeLimitState, busyReason, holdWork, pump, T,
 });
 // the first look 90 s after the start (the first update check after 10 minutes, then every 10 minutes); a test instance shortens these
 const CLAUDE_PROBE_START = Number(process.env.CLAUDE_PROBE_START_MS) || 90000, CLAUDE_UPDATE_CHECK = Number(process.env.CLAUDE_UPDATE_CHECK_MS) || 10 * 60000, CLAUDE_UPDATE_START = Number(process.env.CLAUDE_UPDATE_START_MS) || CLAUDE_UPDATE_CHECK;
@@ -969,7 +966,7 @@ setTimeout(() => { claudeProbe(); setInterval(claudeProbe, CLAUDE_PROBE_RETRY); 
 const { ctxLive, ctxCodex, ctxFinish, ctxView } = require('./context-monitor').createContextMonitor({
   file: path.join(STATE_DIR, 'context-windows.json'), jobs, jobRoot, turnCtx,
   contextResetLimit: () => contextResetLimit(), findConversation, broadcast,
-  CLAUDE_BIN, isRestarting: () => restarting, helperDir, spawnModel, cleanChildEnv, recordUsage, claudeUsage,
+  CLAUDE_BIN, isRestarting, helperDir, spawnModel, cleanChildEnv, recordUsage, claudeUsage,
 });
 setTimeout(() => { claudeUpdate(); setInterval(claudeUpdate, CLAUDE_UPDATE_CHECK); }, CLAUDE_UPDATE_START);
 setTimeout(() => { if (fs.existsSync(AGY_BIN)) agyModels(); }, 1500); // prime the list so the first page load after a start usually has it
@@ -1037,7 +1034,7 @@ const { handleLine, codexTool, claudeFinal } = createCliEvents({
 });
 // ---------- schedules: run a prompt at set times (Korean time), plus a daily digest of the shared log written by Haiku ----------
 const schedules = require('./schedules').createSchedules({
-  getSessions: () => sessions, getCache: () => cache, isRestarting: () => restarting,
+  getSessions: () => sessions, getCache: () => cache, isRestarting,
   nextJobId,
   LOG, T, byLang, asAgent, asMode, attachToConversation, saveSessions,
   broadcast, enqueue, kstDay, refresh, conversationList, holdWork, askHaiku, AGENTS, NAME,
@@ -1061,12 +1058,6 @@ setTimeout(() => {
   }).catch(() => {});
 }, 3000);
 
-// ---------- http ----------
-function json(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
-function sameOrigin(req) { const origin = req.headers.origin; if (!origin) return true; const host = req.headers.host || ''; return origin === `http://${host}` || origin === `https://${host}`; }
-// A body over the limit is no longer cut off without an answer: the rest is read and dropped, and the route is told (status 413) so it
-// can say what the limit is.
-function readBody(req, limit) { const max = limit || 1e6; return new Promise((resolve, reject) => { let s = '', over = false; req.on('data', d => { if (over) return; s += d; if (s.length > max) { over = true; s = ''; const e = new Error(T('요청 내용이 너무 큽니다')); e.status = 413; reject(e); } }); req.on('end', () => { if (over) return; if (restarting && req.refuseLate) return req.refuseLate(); resolve(s); }); req.on('error', reject); }); } // a body that ends after a restart was accepted is answered 503 and its route never goes on: the turn it would start would die at the exit
 // One server per port on this PC. Windows lets one process hold 0.0.0.0:PORT while another binds 127.0.0.1:PORT; then this
 // PC's browser and the MCP helpers (approval-mcp, agentchat-mcp) reach one server while other devices reach the other, and
 // both write the same state files. So before listening, see whether anything on this PC already answers on the port, and
@@ -1091,7 +1082,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1163,92 +1154,18 @@ const conversationRoutes = require('./conversation-routes').createConversationRo
   deleteConversation, openElsewhere, splitSends, linkConversations, mergeNote,
 });
 
-const server = http.createServer(async (req, res) => {
-  try {
-  const url = new URL(req.url, 'http://x');
-  res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Referrer-Policy', 'no-referrer');
-  // The parts of a content security policy that change nothing the pages do (their scripts are inline, so script-src waits): no plugins,
-  // no framing by any site, no <base> that would move relative addresses. A route with a stricter policy of its own (file view) replaces it.
-  res.setHeader('Content-Security-Policy', "object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
-  if (!sameOrigin(req)) { res.writeHead(403); return res.end('forbidden'); }
-  const workerRoute = clusterRoutes.matchWorker(req, url);
-  if (workerRoute) return await workerRoute(req, res, url);
-  if (!authed(req)) return await access.guest(req, res, url);
-  if (req.method === 'POST' && !STATE_ONLY.test(url.pathname)) { // once a restart is accepted nothing new starts: neither a request that arrives now, nor one whose body ends only now (readBody)
-    const refuse = () => json(res, 503, { error: T('서버를 다시 시작하는 중입니다. 몇 초 뒤 다시 해 주세요') });
-    if (restarting) return refuse();
-    req.refuseLate = refuse;
-  }
-  if (req.method === 'GET' && url.pathname === '/i18n.js') {
-    const s = i18nScript();
-    if (req.headers['if-none-match'] === s.etag) { res.writeHead(304, { ETag: s.etag, 'Cache-Control': 'no-cache' }); return res.end(); }
-    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', ETag: s.etag });
-    return res.end(s.body);
-  }
-  if (req.method === 'GET' && pageAssets.has(url.pathname)) {
-    const asset = pageAssets.get(url.pathname);
-    res.writeHead(200, {'Content-Type': asset.type, 'Cache-Control': 'no-cache'});
-    return res.end(asset.body);
-  }
-  const clusterRoute = clusterRoutes.matchWindow(req, url);
-  if (clusterRoute) return await clusterRoute(req, res, url);
-  const versionRoute = versionRoutes.match(req, url);
-  if (versionRoute) return await versionRoute(req, res, url);
-  const historyRoute = historyRoutes.match(req, url);
-  if (historyRoute) return await historyRoute(req, res, url);
-  const statusRoute = windowStatus.match(req, url);
-  if (statusRoute) return await statusRoute(req, res, url);
-  if (req.method === 'POST' && url.pathname === '/api/logout') return access.logout(req, res);
-  if (req.method === 'POST' && url.pathname === '/api/restart') {
-    if (!isLoopback(req)) return json(res, 403, { error: T('이 PC의 창에서만 할 수 있습니다') });
-    let rb = {}; try { rb = JSON.parse(await readBody(req) || '{}'); } catch (e) { /* no body */ }
-    // From here to the answer nothing is awaited, so no turn can start between the check and the exit being set up.
-    const busy = busyReason(); if (busy) return json(res, 409, { error: busy });
-    const blocker = restartBlocker(); // {"force":true} overrides only the missing loop, never a file that does not parse and never work under way
-    if (blocker && !(rb.force === true && blocker.forceable)) return json(res, 409, { error: blocker.error });
-    restarting = true;
-    json(res, 200, { ok: true, note: blocker ? T('서버를 끕니다. 자동 실행 루프가 없으므로 직접 다시 켜야 합니다.') : T('서버를 끕니다. 자동 실행 루프가 몇 초 안에 새 코드로 다시 띄웁니다.') });
+const PAGE = require('./chat-page').loadChatPage(WEB_DIR);
+const handleRequest = createHandler({
+  access, isLoopback, busyReason, restartBlocker,
+  scheduleExit() {
     console.log('페이지에서 다시 시작을 요청해 서버를 끕니다');
     setTimeout(() => process.exit(0), 500);
-    return;
-  }
-  if (req.method === 'POST' && url.pathname === '/api/token/rotate') return access.rotate(req, res);
-  if (fileView.handle(req, res, url)) return; // GET /api/file, /api/file/raw: one file for the side pane, never a folder listing
-  if (await terminals.handle(req, res, url)) return; // /api/terms, /api/term[/…]: the side pane's terminals; typing only from this PC unless ⚙ allows it
-  if (await browserPane.handle(req, res, url)) return; // /api/browser/*: the side pane's browser tabs (picture, input, addresses)
-  const recordRoute = historyRoutes.matchRecords(url);
-  if (recordRoute) return await recordRoute(req, res, url);
-  if (req.method === 'POST' && req.headers['x-agent-chat'] !== '1') { res.writeHead(403); return res.end('missing header'); }
-  if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/change-password') return await access.changePassword(req, res);
-  if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/recovery-code') return await access.recoveryCode(req, res);
-  if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/logout-all') return access.logoutAll(req, res);
-  const agentRoute = agentRoutes.match(req, url);
-  if (agentRoute) return await agentRoute(req, res, url);
-  const jobRoute = jobRoutes.match(req, url);
-  if (jobRoute) return await jobRoute(req, res, url);
-  const exportRoute = historyRoutes.matchExport(req, url);
-  if (exportRoute) return await exportRoute(req, res, url);
-  const collaborationRoute = collaborationRoutes.match(req, url);
-  if (collaborationRoute) return await collaborationRoute(req, res, url);
-  const projectRoute = projectRoutes.match(req, url);
-  if (projectRoute) return await projectRoute(req, res, url);
-  const conversationRoute = conversationRoutes.match(req, url);
-  if (conversationRoute) return await conversationRoute(req, res, url);
-  if (url.pathname === '/' || url.pathname === '/index.html') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(PAGE);
-  }
-  res.writeHead(404); res.end('not found');
-  } catch (err) {
-    console.error('HTTP 요청 처리 오류:', req.method, req.url, err && err.stack || err);
-    if (!res.headersSent) {
-      return json(res, 500, { error: T('서버 내부 오류: {0}', err && err.message || String(err)) });
-    }
-    try { res.end(); } catch {}
-  }
+  },
+  pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
+  clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
+  jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
 });
-
-const PAGE = require('./chat-page').loadChatPage(WEB_DIR);
+const server = http.createServer(handleRequest);
 
 server.listening || whenPortFree(() => server.listen(PORT, HOSTNAME, () => {
   console.log(`ACC Studio: http://${HOSTNAME === '0.0.0.0' ? 'localhost' : HOSTNAME}:${PORT}  (기록: ${LOG})`);
@@ -1272,7 +1189,7 @@ server.listening || whenPortFree(() => server.listen(PORT, HOSTNAME, () => {
   if (reqTrust.badTrusted.length) console.warn(`AGENTCHAT_TRUSTED_PROXIES에서 주소로 읽지 못해 뺀 값: ${reqTrust.badTrusted.join(', ')}`);
   console.log(`로그인 제한: 한 주소에서 15분 안에 10회 틀리면 그 주소를 15분 잠급니다${LOGIN_GLOBAL_LIMIT ? `. 모든 주소를 합쳐 ${LOGIN_GLOBAL_LIMIT}회면 15분 동안 다른 기기의 로그인을 모두 막습니다` : ''}. 전달 헤더가 붙었거나 주소창 이름이 localhost가 아닌 요청은 이 PC에서 왔어도 비밀번호를 요구합니다.`);
   if (TUNNEL_PORT) {
-    const tunnel = http.createServer(server.listeners('request')[0]);
+    const tunnel = http.createServer(handleRequest);
     tunnel.on('error', e => console.error(`터널 포트 ${TUNNEL_PORT} 을 열지 못했습니다(${e.code || e.message}). 터널이 이 포트로 보내는 요청은 닿지 않습니다.`));
     tunnel.listen(TUNNEL_PORT, '127.0.0.1', () => console.log(`터널 포트: 127.0.0.1:${TUNNEL_PORT} — 이 포트로 들어온 요청은 모두 다른 기기로 보고 비밀번호를 요구합니다. 이 PC의 터널(Tailscale Funnel 등)은 이 포트로 보내세요.`));
   }

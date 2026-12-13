@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.46 — 2026-12-13
+
+### Changed
+
+- Moved HTTP routing, origin and session checks, response headers and the restart gate to `src/server/window-http.js`. Request order and the access rules for sign-in, workers and tunnels stay the same.
+- Added the module to the pre-restart syntax checks and added tests for request order, late request bodies, response caching and restart protection.
+
 ## 1.6.45 — 2026-12-13
 
 ### Changed
