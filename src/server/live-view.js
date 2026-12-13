@@ -979,14 +979,13 @@ const { askHaiku, maybeAutoName, summarize } = require('./conversation-helpers')
   getSessions: () => sessions, getEntries: () => cache.entries, rootOf, findConversation, refresh, stripContext, byLang, saveSessions, broadcast,
   membersOf, transcriptOf, holdWork, T, AGENTS, NAME,
 });
-// Debate flow lives in its module; request validation and queue ownership stay here.
-const { debates, startDebate, stopDebate } = require('./debates').createDebates({
+const debateService = require('./debates').createDebates({
   getSessions: () => sessions, getJobs: () => jobs, getQueues: () => queues,
   nextJobId,
   T, byLang, NAME, other, membersOf, findConversation, attachToConversation,
   saveSessions, broadcast, enqueue, later, finishJob,
 });
-let debateSeq = 0;
+const { debates } = debateService;
 // Keep branch jobs on the same ID sequence and queue as other turns.
 const { workBranch } = require('./work-branch').createWorkBranch({
   versions, T, NAME, broadcast, hasAgentAvailable, agentLimitsOf, jobRoot, lastChoiceFor,
@@ -1008,14 +1007,13 @@ const { reviewDefault, maybeAutoReview } = require('./auto-review').createAutoRe
   nextJobId,
   broadcast, T, later, refresh, attachToConversation, enqueue,
 });
-// Team IDs and HTTP validation stay with the server; the module owns each run.
-let teamSeq = 0;
-const { teamRuns, teamTotal, startTeamRun, stopTeam } = require('./teams').createTeams({
+const teamService = require('./teams').createTeams({
   getSessions: () => sessions, getJobs: () => jobs, getQueues: () => queues,
   nextJobId,
   T, byLang, NAME, AGENTS, findConversation, lastAgentOf, lastChoiceFor, defaultCwd,
   attachToConversation, broadcast, enqueue, later, finishJob,
 });
+const { teamRuns } = teamService;
 // ---------- conversation tools for the models (agentchat-mcp.js): look at other conversations, hand work over, leave notes ----------
 const AGENTCHAT_MCP = path.join(APP_ROOT, 'hooks', 'agentchat-mcp.js');
 const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
@@ -1038,12 +1036,13 @@ const { handleLine, codexTool, claudeFinal } = createCliEvents({
   approvals: { approvalsOf, approvalDecide },
 });
 // ---------- schedules: run a prompt at set times (Korean time), plus a daily digest of the shared log written by Haiku ----------
-const { MISSED_CHOICES, DIGEST_DIR, nextDue, runSchedule, runDigest, digestList, tickSchedules } = require('./schedules').createSchedules({
+const schedules = require('./schedules').createSchedules({
   getSessions: () => sessions, getCache: () => cache, isRestarting: () => restarting,
   nextJobId,
   LOG, T, byLang, asAgent, asMode, attachToConversation, saveSessions,
   broadcast, enqueue, kstDay, refresh, conversationList, holdWork, askHaiku, AGENTS, NAME,
 });
+const { MISSED_CHOICES, tickSchedules } = schedules;
 setInterval(tickSchedules, 30000);
 setTimeout(tickSchedules, 15000);
 
@@ -1092,7 +1091,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1145,6 +1144,12 @@ const jobRoutes = createJobRoutes({
   messaging,
   models: { AGENTS, asAgent, asMode, EFFORT_RE, refreshCodexModels, supportsPersistent, defaultsOf },
   folders: { defaultCwd, norm, versions, shouldVersion, registry },
+});
+
+const collaborationRoutes = require('./collaboration-routes').createCollaborationRoutes({
+  json, readBody, sessions, saveSessions, rootOf, refresh, findConversation, defaultCwd,
+  AGENTS, asAgent, other, asMode, EFFORT_RE, setConvRole, setConvReview,
+  schedules, teams: teamService, debates: debateService,
 });
 
 const server = http.createServer(async (req, res) => {
@@ -1212,76 +1217,8 @@ const server = http.createServer(async (req, res) => {
   if (jobRoute) return await jobRoute(req, res, url);
   const exportRoute = historyRoutes.matchExport(req, url);
   if (exportRoute) return await exportRoute(req, res, url);
-  if (url.pathname === '/api/schedules') { const now = new Date(); return json(res, 200, { now: now.toISOString(), schedules: sessions.schedules.map(s => ({ ...s, next: s.enabled ? nextDue(s, now) : null })), digests: digestList() }); }
-  if (url.pathname === '/api/digest') {
-    const date = String(url.searchParams.get('date') || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json(res, 400, { error: 'date' });
-    try { return json(res, 200, { date, text: fs.readFileSync(path.join(DIGEST_DIR, date + '.md'), 'utf8') }); } catch (e) { return json(res, 404, { error: T('그 날짜의 다이제스트가 없습니다') }); }
-  }
-  if (req.method === 'POST' && url.pathname === '/api/schedule') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const op = String(b.op || ''); const list = sessions.schedules;
-    if (op === 'save') {
-      const s = b.schedule || {}; const kind = s.kind === 'digest' ? 'digest' : 'prompt';
-      const id = kind === 'digest' ? 'digest' : (/^sc[a-z0-9]+$/.test(String(s.id || '')) ? s.id : `sc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`);
-      const prev = list.find(x => x.id === id) || {};
-      const time = /^\d{2}:\d{2}$/.test(String(s.time || '')) ? s.time : '09:00';
-      const days = Array.isArray(s.days) ? [...new Set(s.days.map(Number).filter(n => n >= 0 && n <= 6))] : [];
-      const rec = { ...prev, id, kind, name: String(s.name || (kind === 'digest' ? '일일 다이제스트' : '예약')).slice(0, 60), time, days, enabled: s.enabled !== false, missed: MISSED_CHOICES.includes(s.missed) ? s.missed : '' }; // '' follows ⚙ 「놓친 예약 실행」
-      if (kind === 'prompt') {
-        const cwd = String(s.cwd || '').trim(); if (!cwd || !fs.existsSync(cwd)) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
-        const text = String(s.text || '').trim().slice(0, 4000); if (!text) return json(res, 400, { error: T('실행할 지시가 비어 있습니다') });
-        Object.assign(rec, { agent: asAgent(s.agent), model: /^[a-z0-9.\-]{0,40}$/i.test(String(s.model || '')) ? String(s.model || '') : '', effort: EFFORT_RE.test(String(s.effort || '')) ? String(s.effort || '') : '', mode: asMode(s.mode), conv: s.conv === 'same' ? 'same' : 'new', cwd, text });
-        if (rec.conv !== 'same') delete rec.root;
-      }
-      const i = list.findIndex(x => x.id === id); if (i >= 0) list[i] = rec; else list.push(rec);
-      saveSessions(); return json(res, 200, { ok: true, schedule: rec });
-    }
-    const sch = list.find(x => x.id === String(b.id || '')); if (!sch) return json(res, 404, { error: T('예약이 없습니다') });
-    if (op === 'delete') { sessions.schedules = list.filter(x => x !== sch); saveSessions(); return json(res, 200, { ok: true }); }
-    if (op === 'toggle') { sch.enabled = !sch.enabled; saveSessions(); return json(res, 200, { ok: true, enabled: sch.enabled }); }
-    if (op === 'run') { const r = await runSchedule(sch, '수동 실행'); return json(res, 200, { ok: true, result: r || null }); }
-    return json(res, 400, { error: 'op' });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/digest/run') {
-    const sch = sessions.schedules.find(s => s.kind === 'digest') || { id: 'digest', kind: 'digest' };
-    return json(res, 200, await runDigest(sch, '수동 실행'));
-  }
-  if (url.pathname === '/api/teams') return json(res, 200, { teams: Object.values(sessions.teams), runs: [...teamRuns.values()].map(r => ({ id: r.id, name: r.name, status: r.status, k: r.k, total: teamTotal(r), why: r.why || null, startedAt: r.startedAt })) });
-  if (req.method === 'POST' && url.pathname === '/api/role') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const root = rootOf(String(b.root || '')); if (!root) return json(res, 400, { error: 'root required' });
-    return json(res, 200, setConvRole(root, b));
-  }
-  if (req.method === 'POST' && url.pathname === '/api/team') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const op = String(b.op || '');
-    if (op === 'delete') { delete sessions.teams[String(b.id || '')]; saveSessions(); return json(res, 200, { ok: true }); }
-    if (op !== 'save') return json(res, 400, { error: 'op' });
-    const t = b.team || {}; const id = /^tm[a-z0-9]+$/.test(String(t.id || '')) ? t.id : `tm${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-    const members = (Array.isArray(t.members) ? t.members : []).slice(0, 6).map(m => ({ root: rootOf(String(m.root || '')), role: m.role && (m.role.name || m.role.prompt) ? { name: String(m.role.name || '').slice(0, 40), prompt: String(m.role.prompt || '').slice(0, 2000) } : null, agent: AGENTS.includes(m.agent) ? m.agent : '', model: /^[a-z0-9.\-]{0,40}$/i.test(String(m.model || '')) ? String(m.model || '') : '', effort: EFFORT_RE.test(String(m.effort || '')) ? String(m.effort || '') : '' })).filter(m => m.root);
-    if (members.length < 2) return json(res, 400, { error: T('팀원 대화를 2개 이상 고르세요') });
-    const rec = { id, name: String(t.name || '').trim().slice(0, 60) || '팀', flow: t.flow === 'pipeline' ? 'pipeline' : 'parallel', merge: t.merge !== false, mergeRoot: members.some(m => m.root === t.mergeRoot) ? t.mergeRoot : members[0].root, members, updated: new Date().toISOString() };
-    sessions.teams[id] = rec; saveSessions();
-    return json(res, 200, { ok: true, team: rec });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/team/run') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const t = sessions.teams[String(b.teamId || '')]; if (!t) return json(res, 404, { error: T('팀이 없습니다') });
-    const task = String(b.task || '').trim(); if (!task) return json(res, 400, { error: T('작업 내용이 비어 있습니다') });
-    refresh();
-    const run = { id: `t${++teamSeq}-${Date.now().toString(36)}`, name: t.name, flow: t.flow, merge: t.merge, mergeRoot: t.mergeRoot, members: t.members, task, mode: asMode(b.mode) };
-    startTeamRun(run);
-    return json(res, 200, { teamRun: run.id, total: teamTotal(run) });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/team/stop') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    return json(res, 200, { ok: stopTeam(String(b.id || '')) });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/review') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const root = rootOf(String(b.root || '')); if (!root) return json(res, 400, { error: 'root required' });
-    return json(res, 200, setConvReview(root, b));
-  }
+  const collaborationRoute = collaborationRoutes.match(req, url);
+  if (collaborationRoute) return await collaborationRoute(req, res, url);
   if (req.method === 'POST' && url.pathname === '/api/snapshot') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
     const cwd = String(b.cwd || '').trim(); if (!cwd || !fs.existsSync(cwd)) return json(res, 400, { error: T('폴더가 없습니다') });
@@ -1381,23 +1318,6 @@ const server = http.createServer(async (req, res) => {
     if (b.defaults?.codex) await refreshCodexModels();
     const r = applySetting(b); if (r.error) return json(res, 400, { error: r.error });
     return json(res, 200, { ok: true, settings: sessions.settings });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/debate') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const topic = String(b.topic || '').trim(); if (!topic) return json(res, 400, { error: T('주제가 비어 있습니다') });
-    const rounds = Math.min(Math.max(parseInt(b.rounds, 10) || 1, 1), 5);
-    const cwd = String(b.cwd || defaultCwd()); if (!fs.existsSync(cwd)) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
-    const d = { id: `d${++debateSeq}-${Date.now().toString(36)}`, topic, rounds, first: asAgent(b.first), second: asAgent(b.second, other(asAgent(b.first))), style: b.style === 'coop' ? 'coop' : 'debate', cwd, tools: b.tools === 'work' ? 'work' : b.tools === 'read' ? 'read' : 'none', mode: b.tools === 'work' ? (b.mode === 'auto' || b.mode === 'bypass' ? b.mode : 'safe') : 'readonly',
-      models: Object.fromEntries(AGENTS.map(a => [a, /^[a-z0-9.\-]{0,40}$/i.test(String(b[a + 'Model'] || '')) ? String(b[a + 'Model'] || '') : ''])),   // claudeModel, codexModel, antigravityModel
-      efforts: Object.fromEntries(AGENTS.map(a => [a, EFFORT_RE.test(String(b[a + 'Effort'] || '')) ? String(b[a + 'Effort'] || '') : ''])) };
-    /* with a conversation selected (and "이어서" on) the debate goes on inside it, like any other send; otherwise it starts its own conversation */
-    if (b.sessionId) { const root = rootOf(String(b.sessionId)); if (root && findConversation(root)) { d.root = root; d.attached = true; } }
-    startDebate(d);
-    return json(res, 200, { id: d.id, turns: rounds * 2, tools: d.tools, mode: d.mode, root: d.root || null });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/debate/stop') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    return json(res, 200, { ok: stopDebate(String(b.id || '')) });
   }
   if (req.method === 'POST' && url.pathname === '/api/open') {
     if (!isLoopback(req)) return json(res, 403, { error: T('이 PC의 창에서만 열 수 있습니다') });

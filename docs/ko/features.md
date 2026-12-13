@@ -803,14 +803,15 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 - `src/server/conversation-helpers.js`는 Claude Haiku로 제목 없는 대화의 제목을 짓고 대화 기록을 요약합니다.
 - `src/server/turn-files.js` — 턴에서 도구가 보고한 파일을 기록하고, 대화에 속한 세션들의 파일 목록을 조회합니다.
 - `src/server/shared-log.js` — 공유 대화 기록 읽기, 보관 파일 캐시와 분할, 삭제한 세션의 기록 필터링.
-- `src/server/teams.js` — 팀원 작업과 프롬프트, 동시·순차 실행, 결과 종합, 완료와 중단. HTTP 라우트는 `live-view.js`에 남습니다.
-- `src/server/debates.js` — 토론 프롬프트, 번갈아 발언하기, 세션 이어가기, 발언 사이 대기, 완료와 중단. HTTP 라우트는 `live-view.js`에 남습니다.
+- `src/server/teams.js` — 팀원 작업과 프롬프트, 동시·순차 실행, 결과 종합, 완료와 중단. `collaboration-routes.js`가 HTTP 요청을 처리합니다.
+- `src/server/debates.js` — 토론 프롬프트, 번갈아 발언하기, 세션 이어가기, 발언 사이 대기, 완료와 중단. `collaboration-routes.js`가 HTTP 요청을 처리합니다.
 - `src/server/conversations.js` — 알려진 세션 탐색, 연결된 대화 목록, 제목, 정렬, 하위 세션 목록.
-- `src/server/schedules.js` — 예약 시각 계산, 놓친 실행 처리, 예약 작업, 하루 다이제스트 생성과 목록. 타이머와 HTTP 라우트는 `live-view.js`에 남습니다.
+- `src/server/schedules.js` — 예약 시각 계산, 놓친 실행 처리, 예약 작업, 하루 다이제스트 생성과 목록. `collaboration-routes.js`가 HTTP 요청을 처리하고 서버가 타이머를 시작합니다.
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원 미리보기·복원·오래된 참조 정리. `src/server/history-routes.js`가 조회할 때마다 현재 목록을 읽습니다.
 - `src/server/job-queue.js` — 대기 이유(`blockedBy`), 대기열 등록과 실행(`enqueue`, `pump`), 바로 실행(`preemptJob`)
 - `src/server/history-routes.js` — `/api/entries`, `/api/sessions`, `/api/deleted`, `/api/child-session-log`, `/api/usage`, `/api/context-usage`, `/api/files`, `/api/steps`, `/api/diff`, `/api/export`, `/api/summarize`, `/api/snapshots`
-- `src/server/live-view.js` (`/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/snapshot` `/api/restore` `/api/gitinit` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`)
+- `src/server/live-view.js` (`/api/snapshot` `/api/restore` `/api/gitinit` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`)
+- `src/server/collaboration-routes.js` — `/api/role`, `/api/review`, `/api/team*`, `/api/debate*`, `/api/schedule*`, `/api/digest*`
 - `src/server/job-routes.js` — `/api/send`, `/api/preempt`, `/api/stop`, `/api/upload`, `/api/relay`, `/api/fork`, `/api/job`
 - `src/server/agent-routes.js` — `/api/agent/*`, `/api/approval/ask`, `/api/approval/decide`, `/api/work-branch`, `/api/studio-agent`
 - `src/server/window-status.js` — `/api/meta`, `/api/instructions`, `/api/events`, `/api/approval/list`

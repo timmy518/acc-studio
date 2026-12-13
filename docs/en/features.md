@@ -803,14 +803,15 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/conversation-helpers.js` generates titles for untitled conversations and summarizes conversation transcripts with Claude Haiku.
 - `src/server/turn-files.js` tracks the files reported by tools during a turn and reads saved file lists for the conversation’s sessions.
 - `src/server/shared-log.js` reads the shared conversation log, caches archived entries, rotates the current file and filters deleted sessions by timestamp.
-- `src/server/teams.js` — team member jobs and prompts, parallel and pipeline execution, result merging, completion and cancellation; HTTP routes remain in `live-view.js`.
-- `src/server/debates.js` — debate prompts, alternating turns, session reuse, waits between turns, completion and cancellation; HTTP routes remain in `live-view.js`.
+- `src/server/teams.js` — team member jobs and prompts, parallel and pipeline execution, result merging, completion and cancellation. `collaboration-routes.js` handles HTTP requests.
+- `src/server/debates.js` — debate prompts, alternating turns, session reuse, waits between turns, completion and cancellation. `collaboration-routes.js` handles HTTP requests.
 - `src/server/conversations.js` — known session discovery, linked conversation lists, titles, sorting and child-session listing.
-- `src/server/schedules.js` — due-time calculation, missed-run handling, scheduled jobs, and daily digest generation and listing; timers and HTTP routes remain in `live-view.js`.
+- `src/server/schedules.js` — due-time calculation, missed-run handling, scheduled jobs, and daily digest generation and listing. `collaboration-routes.js` handles HTTP requests and the server starts the timers.
 - `src/server/snapshots.js` — snapshot storage, capture, restore preview, restoration and old-reference cleanup. `src/server/history-routes.js` reads the current list on each request.
 - `src/server/job-queue.js` — queue reasons (`blockedBy`), queueing and starting jobs (`enqueue`, `pump`), Run now (`preemptJob`)
 - `src/server/history-routes.js` — `/api/entries`, `/api/sessions`, `/api/deleted`, `/api/child-session-log`, `/api/usage`, `/api/context-usage`, `/api/files`, `/api/steps`, `/api/diff`, `/api/export`, `/api/summarize`, `/api/snapshots`
-- `src/server/live-view.js` (`/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/snapshot` `/api/restore` `/api/gitinit` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`)
+- `src/server/live-view.js` (`/api/snapshot` `/api/restore` `/api/gitinit` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`)
+- `src/server/collaboration-routes.js` — `/api/role`, `/api/review`, `/api/team*`, `/api/debate*`, `/api/schedule*`, `/api/digest*`
 - `src/server/job-routes.js` — `/api/send`, `/api/preempt`, `/api/stop`, `/api/upload`, `/api/relay`, `/api/fork`, `/api/job`
 - `src/server/agent-routes.js` — `/api/agent/*`, `/api/approval/ask`, `/api/approval/decide`, `/api/work-branch`, `/api/studio-agent`
 - `src/server/window-status.js` — `/api/meta`, `/api/instructions`, `/api/events`, `/api/approval/list`

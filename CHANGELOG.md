@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.43 — 2026-12-13
+
+### Changed
+
+- Moved team, debate, schedule and daily digest requests to `src/server/collaboration-routes.js`. The existing modules track active runs and the server still starts the schedule timers.
+- Added the module to the pre-restart syntax checks and added tests for editing and running schedules, team size, debate permissions, roles and review settings.
+
 ## 1.6.42 — 2026-12-13
 
 ### Changed
