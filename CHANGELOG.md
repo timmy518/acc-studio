@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.58 — 2026-12-13
+
+### Changed
+
+- Moved work store initialization, path exclusions for automatic recording and project startup checks to `src/server/work-stores.js`. Turn context and the project registry remain available in the state folder with work recording off.
+- Added the module to the pre-restart syntax checks and added tests for work folders, tracking defaults, shared and separate databases, conversation labels, path exclusions and startup failures.
+
 ## 1.6.57 — 2026-12-13
 
 ### Changed

@@ -67,36 +67,11 @@ const STATE_DIR = process.env.AGENTS_STATE_DIR || path.join(path.dirname(LOG), '
 const UPLOAD_DIR = path.join(path.dirname(LOG), 'uploads');
 const uploads = createUploads(UPLOAD_DIR);
 const { validAttachment } = uploads;
-const WORK_DISABLED = process.env.WORK_VERSIONS_DISABLE === '1';
-if (!WORK_DISABLED) {
-  if (process.env.WORK_ALLOW_ANY_FOLDER === undefined) process.env.WORK_ALLOW_ANY_FOLDER = '1';
-  if (process.env.WORK_ALLOW_REMOTE === undefined) process.env.WORK_ALLOW_REMOTE = '1';
-  if (process.env.WORK_TRACK_ONLY === undefined && !process.env.WORK_VERSION_AREA) process.env.WORK_TRACK_ONLY = '1';
-}
-const WORK_STATE_DIR = process.env.WORK_VERSION_STATE_DIR || STATE_DIR;
-const WORK_AREA_DIR = WORK_DISABLED ? '' : (process.env.WORK_VERSION_AREA || path.join(WORK_STATE_DIR, 'projects'));
-if (WORK_AREA_DIR) {
-  try { fs.mkdirSync(WORK_STATE_DIR, { recursive: true }); } catch {}
-  try { fs.mkdirSync(WORK_AREA_DIR, { recursive: true }); } catch {}
-  if (process.env.WORK_VERSION_LIBRARY) { try { fs.mkdirSync(process.env.WORK_VERSION_LIBRARY, { recursive: true }); } catch {} }
-}
-const versions = WORK_AREA_DIR ? new (require('../versions/work-versions').WorkVersions)(WORK_STATE_DIR, WORK_AREA_DIR) : null;
-const fileJournal = (versions && process.env.WORK_ENABLE_FILE_JOURNAL === '1') ? new (require('../versions/file-journal').FileJournal)(versions,[path.basename(path.dirname(LOG)).toLowerCase()==='handoff'?path.dirname(LOG):LOG,STATE_DIR,process.env.AGENTCHAT_MASTER_KEY_FILE,process.env.AGENTCHAT_VAULT_FILE,process.env.NAS_BACKUP_DIR,process.env.NAS_CATALOG_DIR,process.env.WORK_VERSION_LIBRARY,process.env.LIVE_VIEW_TOKEN_DIR||path.join(APP_ROOT,'access'),path.join(APP_ROOT,'접속용 비밀번호')]) : null;
-if(versions)versions.fileJournal=fileJournal;
-// Per-turn context ("버전별 컨텍스트", src/studio/ops/turn-context.js): every turn's whole context as one version, its tool calls as
-// numbered entries, tables of contents, a code map and selective reading (turn_context tool). It shares the version store's
-// database when there is one, otherwise it keeps its own file in the state folder.
-let turnCtx = null;
-try {
-  let tcDb = versions && versions.db;
-  if (!tcDb) { fs.mkdirSync(STATE_DIR, { recursive: true }); tcDb = new (require('node:sqlite').DatabaseSync)(path.join(STATE_DIR, 'turn-context.sqlite')); }
-  turnCtx = new (require('../studio/ops/turn-context').TurnContext)({ db: tcDb, objects: require('../studio/core/studio-objects') });
-} catch (e) { console.error('턴 컨텍스트 저장소를 열지 못했습니다:', e.message); turnCtx = null; }
-const { openProjectRegistry, createProjectRecords } = require('./project-records');
-const registry = openProjectRegistry({ versions, STATE_DIR });
-const convNameCache = new Map(); // root → display name, filled by conversationList (turn-context labels other conversations' lines with it)
-if (turnCtx) try { turnCtx.setResolver({ convName: root => sessions.names[root] || convNameCache.get(root) || null, familyOf: p => (registry ? registry.familyOf(p) : [p]) }); } catch (e) { /* labels fall back to ids */ }
-const shouldVersion = cwd => !!(versions && (process.env.WORK_TRACK_ONLY !== '1' || (cwd && versions.isTrackedFolder(cwd))));
+const { openWorkStores, checkStudioProjects } = require('./work-stores');
+const {
+  versions, WORK_STATE_DIR, fileJournal, turnCtx, registry, convNameCache, shouldVersion, autoExcludes,
+} = openWorkStores({ APP_ROOT, STATE_DIR, LOG, getSessions: () => sessions });
+const { createProjectRecords } = require('./project-records');
 // The agent workspace (studio) is for the models only: they reach it through work_branch / work_version. Its page and the page's
 // API stay closed unless the server starts with WORK_STUDIO_UI=1 (the older test suites that drive the studio over HTTP set it).
 const STUDIO_PAGE = process.env.WORK_STUDIO_UI === '1';
@@ -254,12 +229,7 @@ function busyReason() {
 
 // ---------- files touched by a turn ----------
 const TURN_FILES = path.join(path.dirname(LOG), 'turn-files.jsonl');
-const AUTO_EXCLUDES = [
-  path.basename(path.dirname(LOG)).toLowerCase() === 'handoff' ? path.dirname(LOG) : LOG,
-  STATE_DIR, process.env.AGENTCHAT_MASTER_KEY_FILE && path.dirname(process.env.AGENTCHAT_MASTER_KEY_FILE),
-  process.env.NAS_BACKUP_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR),
-  fs.existsSync(path.join(APP_ROOT, 'option-a.local.json')) ? APP_ROOT : null
-].filter(Boolean);
+const AUTO_EXCLUDES = autoExcludes({ TOKEN_DIR, TOKEN_FILE, tokenFiles });
 const { createCliRecords, createCliEvents, toolSummary } = require('./cli-events');
 const cliRecords = createCliRecords({ versions, turnCtx });
 const { versionEvent, versionToolResult } = cliRecords;
@@ -598,7 +568,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'codex-adapter.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'work-stores.js'), path.join(__dirname, 'codex-adapter.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -689,16 +659,7 @@ server.listening || whenPortFree(() => server.listen(PORT, HOSTNAME, () => {
     console.log('다른 기기에서 열기(같은 네트워크): ' + (lanAddresses().map(a => `http://${a.address}:${PORT}`).join('  ') || '(네트워크 주소 없음)'));
     console.log(`비밀번호: ${TOKEN_FILE} 파일의 한 줄 (다른 기기에서 처음 열 때 한 번 입력)`);
   }
-  if (versions) setImmediate(async () => {
-    try {
-      for (const {p} of versions.db.prepare('SELECT p FROM studio_projects').all()) {
-        try {
-          const health = await require('../studio/ops/studio-ops-health').doctor(versions.studio,p,{coordinator:cluster});
-          if (health.status !== 'healthy') console.warn('Studio 기동 점검',p,health.status,health.drifts.length,health.warnings.length);
-        } catch(e) {console.warn('Studio 점검 실패',p,e.message);}
-      }
-    } catch(e) {console.warn('Studio 기동 점검 실패',e.message);}
-  });
+  if (versions) setImmediate(() => checkStudioProjects(versions, cluster));
   void startProjectRecords();
   if (TRUST_PROXY) console.log(`외부 프록시 모드(--proxy): ${reqTrust.defaultTrusted ? '이 PC와 사설망 주소' : 'AGENTCHAT_TRUSTED_PROXIES의 주소와 이 PC'}에서 온 요청은 접속 주소를 ${reqTrust.ipHeader === 'x-forwarded-for' ? 'X-Forwarded-For의 마지막 값' : reqTrust.ipHeader}에서 읽고, https로 전달되면 Secure 쿠키를 씁니다.`);
   if (reqTrust.badTrusted.length) console.warn(`AGENTCHAT_TRUSTED_PROXIES에서 주소로 읽지 못해 뺀 값: ${reqTrust.badTrusted.join(', ')}`);

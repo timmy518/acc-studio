@@ -432,7 +432,7 @@ CLI가 결과를 보내거나 프로세스가 종료되면 서버는 `src/server
 | 모델의 `browser` 도구가 찍은 화면 | 임시 폴더의 `acc-studio-browser\` (1시간 뒤 지움) | 서버 |
 | 옆 패널 터미널의 출력 | 서버 메모리만(터미널마다 최근 256K자, 끝난 것은 30개까지). 서버를 다시 시작하면 사라짐 | 서버 |
 | 그 밖의 상태 | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | 서버 |
-| 작업 기록 DB | `<작업 상태 폴더>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, 기본은 상태 폴더). 턴 컨텍스트와 프로젝트 등록부도 같은 DB를 씁니다. DB가 꺼져 있으면 `turn-context.sqlite`, `projects.sqlite`를 상태 폴더에 따로 만듭니다 | 서버 |
+| 작업 기록 DB | `<작업 상태 폴더>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, 기본은 상태 폴더). 턴 컨텍스트와 프로젝트 등록부도 같은 DB를 씁니다. `WORK_VERSIONS_DISABLE=1`이면 `turn-context.sqlite`, `projects.sqlite`를 상태 폴더에 따로 만듭니다 | `src/server/work-stores.js` |
 | 작업공간 폴더 | `<작업 상태 폴더>/projects` (`WORK_VERSION_AREA`) | 서버 |
 | `/work-git/`용 git 저장소 | `<작업 상태 폴더>/project-git/<해시>.git` | 서버 |
 | 첨부 | `<기록 폴더>/uploads/<YYYYMMDD>/` | 서버 |
@@ -590,6 +590,7 @@ flowchart TB
 - `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
 - `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
 - `src/server/codex-adapter.js` — `createCodexAdapter`, `spawnEnv`, `onSession`, `onTool`, `cancelAsk`
+- `src/server/work-stores.js` — `openWorkStores`, `workFolders`, `openTurnContext`, `shouldVersion`, `autoExcludes`, `checkStudioProjects`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

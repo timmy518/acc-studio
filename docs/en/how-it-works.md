@@ -432,7 +432,7 @@ The default locations in the table below are for starting with `npm start` (`bin
 | Screenshots taken by the models' `browser` tool | `acc-studio-browser\` in the temp folder (deleted after an hour) | Server |
 | Side pane terminal output | Server memory only (the last 256K characters per terminal, up to 30 finished ones). Gone after a server restart | Server |
 | Other state | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | Server |
-| Work record DB | `<work state folder>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, by default the state folder). The turn context and the project registry use the same DB. When the DB is off, `turn-context.sqlite` and `projects.sqlite` are made separately in the state folder | Server |
+| Work record DB | `<work state folder>/work-versions.sqlite` (`WORK_VERSION_STATE_DIR`, by default the state folder). The turn context and the project registry use the same DB. With `WORK_VERSIONS_DISABLE=1`, `turn-context.sqlite` and `projects.sqlite` are made separately in the state folder | `src/server/work-stores.js` |
 | Workspace folders | `<work state folder>/projects` (`WORK_VERSION_AREA`) | Server |
 | git repositories for `/work-git/` | `<work state folder>/project-git/<hash>.git` | Server |
 | Attachments | `<record folder>/uploads/<YYYYMMDD>/` | Server |
@@ -590,6 +590,7 @@ flowchart TB
 - `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
 - `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
 - `src/server/codex-adapter.js` — `createCodexAdapter`, `spawnEnv`, `onSession`, `onTool`, `cancelAsk`
+- `src/server/work-stores.js` — `openWorkStores`, `workFolders`, `openTurnContext`, `shouldVersion`, `autoExcludes`, `checkStudioProjects`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

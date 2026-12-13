@@ -175,7 +175,7 @@
 
 | 이름 | 기본값 | 뜻 | 읽는 곳 | 겹칠 때 |
 |---|---|---|---|---|
-| `WORK_VERSIONS_DISABLE` | 없음(켬) | `1`이면 작업 기록 기능 전체를 끕니다. 자동 백업, /versions, 클러스터의 프로젝트 기능도 함께 꺼집니다 | 서버 | 끄면 자동 스냅샷 기본값이 켬이 됩니다([settings.md](settings.md#4-6-스냅샷)) |
+| `WORK_VERSIONS_DISABLE` | 없음(켬) | `1`이면 작업 기록, 자동 백업, `/versions`, 클러스터의 프로젝트 기능이 꺼집니다. 턴 컨텍스트와 프로젝트 등록부는 상태 폴더의 `turn-context.sqlite`와 `projects.sqlite`를 각각 사용합니다 | `src/server/work-stores.js` | 끄면 자동 스냅샷 기본값이 켬이 됩니다([settings.md](settings.md#4-6-스냅샷)) |
 | `WORK_VERSION_STATE_DIR` | 상태 폴더 | 작업 기록 DB(`work-versions.sqlite`), 백업 설정, 금고가 있는 폴더 | 서버 | 없음 |
 | `WORK_VERSION_AREA` | `<작업 기록 상태 폴더>/projects` | 작업공간·분기 폴더 | 서버, 백업 CLI | 없음 |
 | `WORK_VERSION_LIBRARY` | 없음 | 프로젝트 참고 자료 보관 폴더. 정하면 서버가 만듭니다 | 서버, 백업 CLI | 없음 |

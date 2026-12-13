@@ -175,7 +175,7 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 
 | Name | Default | Meaning | Read by | When it overlaps |
 |---|---|---|---|---|
-| `WORK_VERSIONS_DISABLE` | None (on) | `1` turns off the whole work record feature. Automatic backup, /versions and the cluster's project features turn off with it | Server | When it is off, automatic snapshots default to on ([settings.md](settings.md#4-6-snapshots)) |
+| `WORK_VERSIONS_DISABLE` | None (on) | `1` turns off work recording, automatic backups, `/versions` and cluster project features. Turn context and the project registry use `turn-context.sqlite` and `projects.sqlite` in the state folder, respectively | `src/server/work-stores.js` | When it is off, automatic snapshots default to on ([settings.md](settings.md#4-6-snapshots)) |
 | `WORK_VERSION_STATE_DIR` | The state folder | Folder holding the work record DB (`work-versions.sqlite`), backup settings and the vault | Server | None |
 | `WORK_VERSION_AREA` | `<work record state folder>/projects` | Workspace and branch folders | Server, backup CLI | None |
 | `WORK_VERSION_LIBRARY` | None | Folder for project reference materials. The server creates it when set | Server, backup CLI | None |
