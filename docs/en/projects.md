@@ -206,7 +206,7 @@ Files changed by another turn that ran at the same time are neither saved nor co
 
 ### 6.4 The map file the hooks read
 
-- The server writes the project list, folders, conversation assignments and the conversation and project of each session to `<data folder>/handoff/state/project-map.json`. It rewrites the file at start, when a project or assignment changes and when a new session joins a conversation, at most once every 2 seconds.
+- `src/server/project-records.js` writes project groups, folders, conversation assignments and the conversation and project of each session to `<data folder>/handoff/state/project-map.json`. Startup, project changes, assignments and new sessions schedule an update. The server combines scheduled writes into at most one every two seconds. When deleting a conversation, it rewrites the map immediately after removing the assignment.
 - Model processes get the environment variables `AGENT_CHAT_CONV` (conversation), `AGENT_CHAT_PROJECT` (project) and `AGENTS_PROJECT_MAP` (path of the map file). They also get `AGENT_CHAT_AGENT` and `AGENT_CHAT_MODEL` (that turn's model), which the commit co-author hook (section 7.6) reads.
 - The session start record hooks (`hooks/handoff.js`, `hooks/handoff-agy.js`) read this map through `hooks/handoff-project.js` and choose records like this:
   - If the current project is known, records outside the family are left out, records of other projects in the family get `[project name]`, and records with no known project are included with `(프로젝트 미확인)` ("project unknown") only when they are from the same folder.
@@ -416,6 +416,7 @@ When the server starts, it does the following only once per state folder.
 - `src/studio/vcs/public-scan.js` (public push check rules)
 - `src/studio/vcs/coauthors.js` (repository owner, author and co-authors, model names, body of the commit-msg hook), `scripts/install-git-hooks.js` (hook installation)
 - `src/studio/ops/studio-gate.js` (secret patterns)
-- `src/server/live-view.js` (the `/api/projects`, `/api/conv-project`, `/api/project-folder`, `/api/work-versions/projects` and `/api/work-versions/autopush/status` routes, deciding a turn's project, writing the map, starting the record correction)
+- `src/server/live-view.js` — HTTP requests for projects and auto-push
+- `src/server/project-records.js` — project selection, session links, updates to the project map for hooks and startup record migration
 - `web/chat.html` (projects panel, conversation menu, new conversation folder row), `web/versions.html` (register button), `web/cluster.html`, `web/cluster-ui.js`
 - [design/records-by-conversation.md](design/records-by-conversation.md), section 1 3-1) of the old `README.md`

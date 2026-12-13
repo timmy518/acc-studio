@@ -93,16 +93,8 @@ try {
   if (!tcDb) { fs.mkdirSync(STATE_DIR, { recursive: true }); tcDb = new (require('node:sqlite').DatabaseSync)(path.join(STATE_DIR, 'turn-context.sqlite')); }
   turnCtx = new (require('../studio/ops/turn-context').TurnContext)({ db: tcDb, objects: require('../studio/core/studio-objects') });
 } catch (e) { console.error('턴 컨텍스트 저장소를 열지 못했습니다:', e.message); turnCtx = null; }
-// Project registry (src/projects/project-registry.js, docs/en/design/records-by-conversation.md ②): groups of folders, and the project of each
-// conversation. It shares the version store's database when there is one. If it cannot be opened, everything works as before.
-let registry = null;
-try {
-  if (!versions) fs.mkdirSync(STATE_DIR, { recursive: true });
-  registry = new (require('../projects/project-registry').ProjectRegistry)(versions ? versions.db : path.join(STATE_DIR, 'projects.sqlite'), { listRegisteredProjects: versions ? () => versions.listRegisteredProjects() : undefined });
-  const listRegistered = registry.registered.bind(registry); let registeredMemo = null; // every path lookup reads the registered folders (with realpath): keep them for 5 s
-  registry.registered = () => (registeredMemo && Date.now() - registeredMemo.at < 5000 ? registeredMemo.rows : (registeredMemo = { at: Date.now(), rows: listRegistered() }).rows);
-} catch (e) { console.error('프로젝트 등록부를 열지 못했습니다:', e.message); registry = null; }
-const PROJECT_MAP = path.resolve(STATE_DIR, 'project-map.json'); // for the hooks (hooks/handoff-project.js): groups, paths, conversation and session → project
+const { openProjectRegistry, createProjectRecords } = require('./project-records');
+const registry = openProjectRegistry({ versions, STATE_DIR });
 const convNameCache = new Map(); // root → display name, filled by conversationList (turn-context labels other conversations' lines with it)
 if (turnCtx) try { turnCtx.setResolver({ convName: root => sessions.names[root] || convNameCache.get(root) || null, familyOf: p => (registry ? registry.familyOf(p) : [p]) }); } catch (e) { /* labels fall back to ids */ }
 const shouldVersion = cwd => !!(versions && (process.env.WORK_TRACK_ONLY !== '1' || (cwd && versions.isTrackedFolder(cwd))));
@@ -1030,94 +1022,15 @@ const { sendBatch, forgetBatches, sharedConversationOf, mergeNote, linkConversat
   require('./conversation-batches').createConversationBatches({
     AGENTS, STATE_DIR, sessions, skey, rootOf, saveSessions, refresh, cache, norm, stripContext,
   });
-function markBranchSession(job) { // a branch turn's session (work_branch run) is shown in its conversation but never resumed by the next message to that model
-  if (!job.branchOf || !job.sessionId) return;
-  const m = sessions.branchSessions || (sessions.branchSessions = {});
-  if (m[job.sessionId]) return;
-  m[job.sessionId] = job.branchOf; saveSessions();
-}
-// ---------- projects (docs/en/design/records-by-conversation.md ②): the project of a turn, the env the CLIs and hooks read, the hooks' map ----------
-// Every model process learns its conversation and project: the hooks file their records under them (AGENT_CHAT_CONV is '' for a
-// brand-new conversation whose session does not exist yet; the hooks then look the session up in the map).
-// AGENT_CHAT_AGENT / AGENT_CHAT_MODEL / AGENT_CHAT_COMMIT_*: who works in this turn and the window's commit settings, read by the commit-msg hook (scripts/install-git-hooks.js) that credits the owner and the turn's model on a commit made by hand
-function projEnv(job) { const cm = sessions.settings.commit || {}; return { AGENT_CHAT_CONV: jobRoot(job) || '', AGENT_CHAT_PROJECT: (job && job.project) || '', AGENTS_PROJECT_MAP: PROJECT_MAP, AGENT_CHAT_AGENT: (job && job.agent) || '', AGENT_CHAT_MODEL: turnModelId(job), AGENT_CHAT_COMMIT_AUTHOR: cm.author === 'model' ? 'model' : 'owner', AGENT_CHAT_COMMIT_OWNER: cm.owner || '', AGENT_CHAT_COMMIT_CREDIT: cm.credit === false ? '0' : '' }; }
-function turnModelId(job) { const m = String((job && job.model) || ''); try { return (job && job.agent === 'claude' && getClaudeIds()[m]) || m; } catch { return m; } }
-// The conversation's assignment wins, else the group of the working folder. A brand-new conversation has no root yet: the project
-// the user chose for it (job.chosenProject) is assigned as soon as its first session exists (projectOnLink). A fork starts in the
-// project of the conversation it came from; a delegated sub-task in an unknown folder (a branch copy) in the project of the turn that delegated it.
-function resolveProject(job) {
-  job.project = null; job.projectFamily = []; job.projectFolders = null; job.projectSource = null;
-  if (!registry) return;
-  try {
-    const own = jobRoot(job), root = own || (job.kind === 'fork' && job.forkFrom ? rootOf(job.forkFrom) : '');
-    if (job.chosenProject && own) assignChosenProject(job, own);
-    if (job.kind === 'fork' && !own && root) { const a = registry.convProject(root); job.inheritProject = a ? a.group_id : null; }
-    let r = registry.resolveJob({ convRoot: root || null, cwd: job.cwd });
-    if (job.chosenProject && registry.group(job.chosenProject)) { const id = job.chosenProject; r = { project: id, family: registry.familyOf(id), folders: registry.foldersOf(id, { family: true }), source: 'chosen' }; }
-    if (!r.project && job.delegateFrom) { const p = jobs.get(job.delegateFrom); if (p && p.project) r = { project: p.project, family: p.projectFamily || [p.project], folders: p.projectFolders || null, source: 'delegate' }; }
-    job.project = r.project || null; job.projectFamily = r.family || []; job.projectFolders = r.folders || null; job.projectSource = r.source || null;
-  } catch (e) { job.project = null; job.projectFamily = []; job.projectFolders = null; }
-}
-function assignChosenProject(job, root) {
-  const id = job.chosenProject; job.chosenProject = null;
-  try { registry.setConvProject(root, id, 'user'); if (turnCtx) turnCtx.setProjectForConversation(root, id, { overwrite: true }); } catch (e) { /* the turn still runs in that project */ }
-  scheduleHookMap();
-}
-function projectOnLink(job) {
-  if (!registry || !job.sessionId) return;
-  const root = jobRoot(job); if (!root) return;
-  if (job.tc && !job.tc.conv) job.tc.conv = root; // the first turn of a new conversation: its file references can link to other conversations from now on
-  try {
-    if (job.chosenProject) assignChosenProject(job, root);
-    else if (job.inheritProject) { const id = job.inheritProject; job.inheritProject = null; if (!registry.convProject(root)) { registry.setConvProject(root, id, 'auto'); if (turnCtx) turnCtx.setProjectForConversation(root, id); } }
-  } catch (e) { /* ignore */ }
-  if (!hookMapSessions.has(job.sessionId)) scheduleHookMap();
-}
-// Project of a conversation for display and for the map: its assignment, else the group of its folder (memo: folder → group per call).
-function convProjectOf(root, cwd, memo) {
-  if (!registry) return null;
-  try { const a = root && registry.convProject(root); if (a) return a.group_id; } catch (e) { /* fall through */ }
-  if (!cwd) return null;
-  const k = norm(cwd); if (memo && memo.has(k)) return memo.get(k);
-  let id = null; try { const g = registry.groupOfPath(cwd); id = g ? g.id : null; } catch (e) { id = null; }
-  if (memo) memo.set(k, id);
-  return id;
-}
-// STATE_DIR/project-map.json for the hooks: written at start, after any project or assignment change and when a new session joins a
-// conversation; at most once per 2 s; never throws.
-let hookMapTimer = null, hookMapLast = 0, hookMapSessions = new Set();
-function scheduleHookMap() {
-  if (!registry || hookMapTimer) return;
-  hookMapTimer = setTimeout(() => { hookMapTimer = null; hookMapLast = Date.now(); writeHookMapNow(); }, Math.max(0, 2000 - (Date.now() - hookMapLast)));
-  if (hookMapTimer.unref) hookMapTimer.unref();
-}
-function writeHookMapNow() {
-  try {
-    const out = {}, memo = new Map();
-    for (const c of conversationList(true, 1e9)) { const project = convProjectOf(c.root, c.cwd, memo); for (const m of c.members) out[m] = { conv: c.root, project }; }
-    for (const j of jobs.values()) if (j.sessionId) { const root = jobRoot(j); out[j.sessionId] = { conv: root || null, project: (root && convProjectOf(root, null, memo)) || j.project || (out[j.sessionId] && out[j.sessionId].project) || null }; }
-    registry.writeHookMap(PROJECT_MAP, out);
-    hookMapSessions = new Set(Object.keys(out));
-  } catch (e) { console.error('프로젝트 지도(project-map.json)를 쓰지 못했습니다:', e.message); }
-}
-function linkSession(job) {
-  markBranchSession(job);
-  if(job.fileJournal)fileJournal.bind(job.fileJournal,job.sessionId || jobRoot(job));
-  if (job.kind === 'fork' && !job.root && job.sessionId && job.sessionId !== job.resumeId && job.sessionId !== job.forkFrom) {
-    const id = job.sessionId;
-    job.root = id;
-    sessions.created[id] = job.startedAt;
-    sessions.forks[id] = { from: job.forkFrom, fromName: job.forkSourceName, at: job.startedAt, cutTs: job.cutTs, native: !!job.fork };
-    if (!sessions.names[id]) sessions.names[id] = job.forkName;
-    saveSessions();
-    broadcast('conv.forked', { root: id, from: job.forkFrom, name: sessions.names[id] });
-  }
-  // Tie the session this job runs in to its conversation (so the picker shows one thread).
-  if (job.group && job.sessionId && !job.root) { const g = job.group; if (!g.root) g.root = rootOf(job.sessionId); job.root = g.root; } // a batch of its own: the first session to exist is the root
-  projectOnLink(job);
-  if (!job.sessionId || !job.root || job.sessionId === job.root) return;
-  if (rootOf(job.sessionId) !== job.root) { sessions.links[job.sessionId] = job.root; saveSessions(); }
-}
+
+// The registry opens before conversation discovery. Session links also need the running jobs.
+const {
+  projEnv, resolveProject, markBranchSession, linkSession, convProjectOf, scheduleHookMap, writeHookMapNow, startProjectRecords,
+} = createProjectRecords({
+  registry, versions, STATE_DIR, turnCtx, sessions, jobs, fileJournal, jobRoot, rootOf, norm,
+  getClaudeIds: () => getClaudeIds(), saveSessions, broadcast, conversationList,
+});
+
 function finishJob(job, { ok, error, finalText, usage }) {
   if (job.status === 'done') return;
   if (job.claudeHoldTimer) clearTimeout(job.claudeHoldTimer);
@@ -1601,7 +1514,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -2989,26 +2902,7 @@ server.listening || whenPortFree(() => server.listen(PORT, HOSTNAME, () => {
       }
     } catch(e) {console.warn('Studio 기동 점검 실패',e.message);}
   });
-  // Projects: the hooks' map, then (once per state folder, guarded inside) the seed and the correction of past records
-  // (src/projects/records-migration.js). It never stops the server and does not hold restarts: every write is additive and idempotent, and
-  // 'records-v1' is marked only at the end, so a restart that cuts it short just runs it again at the next start.
-  // The synchronous part (seed, conversation assignments) runs here, before the first request is served; only the rest (git logs) runs later.
-  if (registry) (() => {
-    scheduleHookMap();
-    let mig = null; try { mig = require('../projects/records-migration'); } catch (e) { console.warn('기록 정정 모듈을 읽지 못했습니다:', e.message); return; }
-    if (!mig || typeof mig.runRecordsMigration !== 'function') return;
-    const db = versions ? versions.db : registry.db;
-    let done = false; try { done = !!db.prepare("SELECT 1 FROM migrations WHERE id='records-v1'").get(); } catch (e) { done = false; } // already corrected: skip collecting the conversations
-    (async () => {
-      try {
-        const conversations = done ? [] : conversationList(true, 1e9).map(c => ({ root: c.root, name: c.name, cwd: c.cwd, sessions: c.members.slice() }));
-        const repos = versions ? versions.listRegisteredProjects().filter(r => r.auto_push && r.folder).map(r => ({ projectId: r.project_id, folder: r.folder })) : [];
-        const report = await mig.runRecordsMigration({ db, tc: turnCtx, registry, conversations, repos, stateDir: STATE_DIR, log: (...a) => console.log('[기록 정정]', ...a) });
-        if (report) console.log('지난 작업 기록 정정을 마쳤습니다:', path.join(STATE_DIR, 'records-migration-report.md'));
-      } catch (e) { console.warn('지난 작업 기록 정정 실패:', e && e.message); }
-      finally { scheduleHookMap(); }
-    })();
-  })();
+  void startProjectRecords();
   if (TRUST_PROXY) console.log(`외부 프록시 모드(--proxy): ${reqTrust.defaultTrusted ? '이 PC와 사설망 주소' : 'AGENTCHAT_TRUSTED_PROXIES의 주소와 이 PC'}에서 온 요청은 접속 주소를 ${reqTrust.ipHeader === 'x-forwarded-for' ? 'X-Forwarded-For의 마지막 값' : reqTrust.ipHeader}에서 읽고, https로 전달되면 Secure 쿠키를 씁니다.`);
   if (reqTrust.badTrusted.length) console.warn(`AGENTCHAT_TRUSTED_PROXIES에서 주소로 읽지 못해 뺀 값: ${reqTrust.badTrusted.join(', ')}`);
   console.log(`로그인 제한: 한 주소에서 15분 안에 10회 틀리면 그 주소를 15분 잠급니다${LOGIN_GLOBAL_LIMIT ? `. 모든 주소를 합쳐 ${LOGIN_GLOBAL_LIMIT}회면 15분 동안 다른 기기의 로그인을 모두 막습니다` : ''}. 전달 헤더가 붙었거나 주소창 이름이 localhost가 아닌 요청은 이 PC에서 왔어도 비밀번호를 요구합니다.`);

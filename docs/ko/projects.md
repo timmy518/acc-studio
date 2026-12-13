@@ -206,7 +206,7 @@
 
 ### 6.4 훅이 읽는 지도 파일
 
-- 서버는 `<데이터 폴더>/handoff/state/project-map.json`에 프로젝트 목록, 폴더, 대화 지정, 세션별 대화·프로젝트를 적습니다. 시작할 때, 프로젝트나 지정이 바뀔 때, 새 세션이 대화에 붙을 때 다시 쓰며, 많아야 2초에 한 번입니다.
+- `src/server/project-records.js`가 `<데이터 폴더>/handoff/state/project-map.json`에 프로젝트 목록, 폴더, 대화 지정, 세션별 대화·프로젝트를 적습니다. 시작할 때, 프로젝트나 지정이 바뀔 때, 새 세션이 대화에 붙을 때 갱신을 예약합니다. 예약한 쓰기는 2초에 한 번까지로 모읍니다. 대화 삭제 중에는 서버가 지정을 지운 뒤 곧바로 지도를 다시 씁니다.
 - 모델 프로세스에는 환경변수 `AGENT_CHAT_CONV`(대화), `AGENT_CHAT_PROJECT`(프로젝트), `AGENTS_PROJECT_MAP`(지도 파일 경로)을 넘깁니다. 커밋 공동 작성자 훅(7.6절)이 읽는 `AGENT_CHAT_AGENT`·`AGENT_CHAT_MODEL`(그 턴의 모델)도 함께 넘깁니다.
 - 세션 시작 기록 훅(`hooks/handoff.js`, `hooks/handoff-agy.js`)은 `hooks/handoff-project.js`로 이 지도를 읽어 다음처럼 고릅니다.
   - 지금 프로젝트를 알면, 가족 밖의 기록은 빼고, 가족 안 다른 프로젝트 기록에는 「[프로젝트 이름]」을 붙이고, 프로젝트를 모르는 기록은 같은 폴더일 때만 「(프로젝트 미확인)」을 붙여 넣습니다.
@@ -414,6 +414,7 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
 - `src/studio/vcs/public-scan.js` (공개 푸시 검사 규칙)
 - `src/studio/vcs/coauthors.js` (저장소 주인, 작성자·공동 작성자, 모델 이름, commit-msg 훅 본체), `scripts/install-git-hooks.js` (훅 설치)
 - `src/studio/ops/studio-gate.js` (비밀값 패턴)
-- `src/server/live-view.js` (`/api/projects`·`/api/conv-project`·`/api/project-folder`·`/api/work-versions/projects`·`/api/work-versions/autopush/status` 경로, 턴의 프로젝트 결정, 지도 쓰기, 기록 정정 시작)
+- `src/server/live-view.js` — 프로젝트와 자동 푸시 관련 HTTP 요청
+- `src/server/project-records.js` — 턴의 프로젝트 결정, 세션 연결, 훅이 읽는 프로젝트 지도 갱신과 시작 시 기록 정정
 - `web/chat.html` (프로젝트 패널, 대화 메뉴, 새 대화 폴더 줄), `web/versions.html` (등록 단추), `web/cluster.html`, `web/cluster-ui.js`
 - [design/records-by-conversation.md](design/records-by-conversation.md), 옛 `README.md` 1장 3-1)

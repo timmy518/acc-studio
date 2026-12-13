@@ -355,7 +355,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 **요청을 낼 때(prompt).** 요청에 "이어서", "클로드가 한 것", "codex" 같은 말이 있으면 최근 기록을 최대 12개, 없으면 이 세션이 마지막으로 본 뒤 새로 생긴 기록만 최대 5개 넣습니다(3,600자 안). 새 기록이 없으면 아무것도 넣지 않습니다. 세션마다 "마지막으로 본 시각"을 `state/<에이전트>-<세션>.json`에 적어 둡니다.
 
-**프로젝트 범위.** 서버는 `state/project-map.json`(프로젝트 묶음, 폴더, 대화·세션별 프로젝트)을 많아야 2초에 한 번 다시 씁니다. 훅은 이 지도가 읽히면 현재 프로젝트와 그 상위·하위 프로젝트의 기록만 넣고, 지도가 없거나 깨졌으면 폴더 기준으로 고릅니다. 자세한 규칙은 [design/records-by-conversation.md](design/records-by-conversation.md)에 있습니다.
+**프로젝트 범위.** 서버의 `project-records.js`는 `state/project-map.json`(프로젝트 묶음, 폴더, 대화·세션별 프로젝트)을 예약에 따라 갱신할 때는 쓰기 간격을 2초 이상으로 유지합니다. 대화를 삭제할 때는 바로 다시 씁니다. 훅은 이 지도가 읽히면 현재 프로젝트와 그 상위·하위 프로젝트의 기록만 넣고, 지도가 없거나 깨졌으면 폴더 기준으로 고릅니다. 자세한 규칙은 [design/records-by-conversation.md](design/records-by-conversation.md)에 있습니다.
 
 **창 밖에서 한 작업.** Claude 데스크톱 앱, Codex 앱, 터미널에서 돌린 턴도, 그 프로그램이 같은 CLI 설정에 등록된 훅을 실행한다면 같은 파일에 기록됩니다(앱별로 직접 확인하지는 않았습니다). 서버는 2초마다 그 파일의 늘어난 부분만 읽으므로, 창 밖 턴도 몇 초 안에 해당 대화에 나타납니다. 세션 파일만 있고 훅 기록이 없는 세션(훅 등록 전에 만든 세션 등)은 목록에는 나오지만 본문이 비어 있습니다.
 
@@ -561,9 +561,10 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `handleLine`, `startAgyAcp`, `finishJob`, 저장 파일 경로, 라우트
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
+- `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

@@ -355,7 +355,7 @@ There are three hook files.
 
 **When a request is submitted (prompt).** If the request contains words like "이어서" ("continue"), "클로드가 한 것" ("what Claude did") or "codex", it adds up to 12 recent records; otherwise only up to 5 records that appeared since this session last looked (within 3,600 characters). If there is nothing new, it adds nothing. For each session the "last looked" time is written to `state/<agent>-<session>.json`.
 
-**Project scope.** The server rewrites `state/project-map.json` (project groups, folders, project per conversation and session) at most once every 2 seconds. When the hooks can read this map, they add only records from the current project and its parent and child projects; when the map is missing or broken, they choose by folder. The detailed rules are in [design/records-by-conversation.md](design/records-by-conversation.md).
+**Project scope.** `project-records.js` rewrites `state/project-map.json` (project groups, folders, project per conversation and session) at most once every two seconds for scheduled updates. Conversation deletion triggers an immediate rewrite. When the hooks can read this map, they add only records from the current project and its parent and child projects; when the map is missing or broken, they choose by folder. The detailed rules are in [design/records-by-conversation.md](design/records-by-conversation.md).
 
 **Work done outside the window.** Turns run in the Claude desktop app, the Codex app or a terminal are written to the same file too, as long as that program runs the hooks registered in the same CLI settings (not checked app by app). The server reads only the newly added part of that file every 2 seconds, so outside turns also show up in their conversation within a few seconds. Sessions that have a session file but no hook record (such as sessions created before the hooks were registered) appear in the list but with an empty body.
 
@@ -561,9 +561,10 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `sharedConversationOf`, `handleLine`, `startAgyAcp`, `finishJob`, `linkSession`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `handleLine`, `startAgyAcp`, `finishJob`, storage file paths, routes
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
+- `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

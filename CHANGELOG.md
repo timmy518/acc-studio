@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.34 — 2026-12-13
+
+### Changed
+
+- Moved project associations for conversations and work records to `src/server/project-records.js`. New conversations, forks and delegated work keep their existing project selection and inheritance rules.
+- Added the module to the pre-restart syntax checks and added tests for project selection, session links and updates to the map.
+
 ## 1.6.33 — 2026-12-13
 
 ### Fixed
