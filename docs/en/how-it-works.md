@@ -246,6 +246,8 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 4. Live delivery
 
+The server reads window request bodies and the output and error streams of local CLIs and Antigravity ACP as UTF-8. When a character such as a Korean syllable or emoji spans multiple chunks, the decoder waits for the remaining bytes before returning the character.
+
 `src/server/cli-process.js` collects local CLI output one line at a time. In `src/server/cli-events.js`, `handleLine` parses lines from Claude, Codex exec, Antigravity print mode and workers. Local Codex app-server runs use callbacks from `codex-appserver.js` and share the `codexTool` handler with workers. Local Antigravity ACP runs use `agy-acp.js`. Open browsers receive the following events over SSE.
 
 | Event | Contents |

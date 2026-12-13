@@ -56,8 +56,10 @@ function createCliProcess({
       try { child.kill(); } catch {}
     }, job.limitMs) : null;
 
-    child.stdout.on('data', d => {
-      buf += d.toString('utf8');
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', text => {
+      buf += text;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim();
@@ -65,17 +67,21 @@ function createCliProcess({
         if (line) handleLine(job, line);
       }
     });
-    child.stderr.on('data', d => {
-      const t = d.toString('utf8');
-      stderr = (stderr + t).slice(-20000);
-      // In print mode agy only reports ignored or unavailable modes on stderr.
-      if (job.agent === 'antigravity' && job.status !== 'done') {
-        for (const line of t.split(/\r?\n/)) {
-          if (/^warning:/i.test(line.trim())) {
-            broadcast('job.note', { jobId: job.id, note: '⚠ agy ' + line.trim().slice(0, 300) });
-          }
-        }
+    // In print mode agy only reports ignored or unavailable modes on stderr.
+    // Wait for the line boundary even when the pipe splits the warning prefix.
+    let warning = '';
+    const reportWarning = line => {
+      const text = line.trim();
+      if (job.status !== 'done' && /^warning:/i.test(text)) {
+        broadcast('job.note', { jobId: job.id, note: '⚠ agy ' + text.slice(0, 300) });
       }
+    };
+    child.stderr.on('data', text => {
+      stderr = (stderr + text).slice(-20000);
+      if (job.agent !== 'antigravity' || job.status === 'done') return;
+      const lines = (warning + text).split(/\r?\n/);
+      warning = lines.pop().trimStart().slice(0, 300);
+      for (const line of lines) reportWarning(line);
     });
     child.on('error', e => {
       clearTimeout(timer);
@@ -83,6 +89,7 @@ function createCliProcess({
     });
     child.on('close', code => {
       clearTimeout(timer);
+      if (warning) reportWarning(warning);
       // A final line without a newline can itself finish the job.
       if (buf.trim()) handleLine(job, buf.trim());
       return finishOnClose(job, code, stderr);

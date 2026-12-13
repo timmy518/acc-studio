@@ -26,9 +26,10 @@ function createWindowHttp() {
     const max = limit || 1e6;
     return new Promise((resolve, reject) => {
       let s = '', over = false;
-      req.on('data', d => {
+      req.setEncoding('utf8');
+      req.on('data', text => {
         if (over) return;
-        s += d;
+        s += text;
         if (s.length > max) {
           // Keep draining the request after reporting the error.
           over = true;

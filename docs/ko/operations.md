@@ -425,13 +425,13 @@
 - `src/server/collaboration-routes.js` — 팀 구성과 실행, 토론 시작과 중단, 예약 편집·수동 실행, 다이제스트 조회와 생성 요청을 처리합니다. 대화별 역할과 자동 검토도 같은 경로에서 설정합니다.
 - `src/server/project-routes.js` — 프로젝트 목록과 폴더 등록, 대화별 프로젝트 지정, 작업 폴더 생성, Git 초기화와 스냅샷 생성·복원 요청을 처리합니다.
 - `src/server/conversation-routes.js` — 설정·지시문을 저장하고 대화 이름과 표시 상태, 연결과 분리, 삭제 요청을 처리합니다. 새 대화는 선택한 폴더의 모델별 이어가기 정보만 지웁니다.
-- `src/server/window-http.js` — 일반 포트와 터널 포트가 같은 HTTP 처리 함수를 사용합니다. 재시작을 승인한 뒤에는 새 작업을 요청하는 본문이 늦게 도착해도 HTTP 503으로 거절합니다.
+- `src/server/window-http.js` — 일반 포트와 터널 포트가 같은 HTTP 처리 함수를 사용합니다. 재시작을 승인한 뒤에는 새 작업을 요청하는 본문이 늦게 도착해도 HTTP 503으로 거절합니다. 요청 본문의 길이 제한은 UTF-8을 해석한 뒤의 자바스크립트 문자열 길이로 검사합니다.
 - `src/server/page-assets.js` — 서버 시작 때 읽은 대화창 HTML과 CSS·JavaScript, 현재 번역 스크립트의 ETag로 화면 버전을 계산합니다. 언어 설정을 바꾸면 다음 조회에서 다시 계산합니다.
 - `src/server/usage-log.js` — 기동할 때 `usage.jsonl`에서 읽을 수 있고 시각이 있는 줄을 가져옵니다. 사용량이 보고되면 메모리와 파일에 추가하고 `usage.turn`을 보냅니다. 저장에 실패해도 실행 중인 서버에서는 그 기록을 조회할 수 있습니다.
 - `src/server/turn-completion.js` — CLI 결과와 프로세스 종료가 모두 들어와도 한 번만 마감합니다. 작업 버전과 파일 기록의 마감 결과를 반영한 뒤 종료 사유를 정해 `job.done`에 보냅니다. 중지·실패한 턴의 작업 과정 기록에도 같은 사유를 남깁니다.
 - `src/server/remote-turn.js` — NAS에서 턴을 워커로 보낼 때 대화 세션을 유지합니다. 결과를 기다리는 동안에만 작업 번호로 워커의 실시간 출력과 승인 요청을 해당 턴에 연결합니다.
 - `src/server/turn-recording.js` — 턴에 필요한 자료와 지시문, 이전 기록과 복구 맥락을 추가한 뒤 작업 버전을 엽니다. 일반 폴더는 기록을 열지 못해도 경고 후 계속합니다. 분기 작업은 버전이 필요해 시작을 중단합니다.
-- `src/server/cli-process.js` — Claude 인쇄 모드, Codex `exec`, Antigravity 인쇄 모드는 턴마다 프로세스를 엽니다. 마지막 출력에 줄바꿈이 없어도 해당 줄을 먼저 처리한 뒤 종료 결과를 확인합니다.
+- `src/server/cli-process.js` — Claude 인쇄 모드, Codex `exec`, Antigravity 인쇄 모드는 턴마다 프로세스를 엽니다. 마지막 출력에 줄바꿈이 없어도 해당 줄을 먼저 처리한 뒤 종료 결과를 확인합니다. Antigravity 경고가 나뉘어 들어오면 줄바꿈이나 프로세스 종료까지 모아 한 번 표시합니다.
 - `src/server/conversation-purge.js` — 대화 삭제 전 검사와 삭제 표시 저장(`deleteConversation`), 남은 정리 재시도(`purgePending`)
 - `src/server/window-settings.js` — 기본 작업 폴더 선택(`defaultCwd`), 턴 시간 제한 계산(`turnTimeoutMs`), 설정 변경(`applySetting`)
 - `src/server/job-queue.js` — 대기열 등록과 대기 이유(`enqueue`, `blockedBy`), 대기 카드 정보(`queuedView`), 다음 턴 실행과 전환(`pump`, `preemptJob`)

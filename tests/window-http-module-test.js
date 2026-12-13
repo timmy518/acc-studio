@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
 const { createWindowHttp } = require('../src/server/window-http');
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -47,7 +47,7 @@ function fixture({ hash = true, busy = '', blocker = null } = {}) {
   const handle = http.createHandler(deps);
   function start(url, options = {}) {
     const { method = 'POST', headers, guest, remote } = options;
-    const req = Object.assign(new EventEmitter(), {
+    const req = Object.assign(new PassThrough(), {
       url, method, guest, remote, headers: { host: 'localhost:80', 'x-agent-chat': '1', ...headers },
     });
     const res = {
@@ -62,8 +62,8 @@ function fixture({ hash = true, busy = '', blocker = null } = {}) {
   async function call(url, options = {}) {
     const { req, res, done } = start(url, options);
     await tick();
-    req.emit('data', options.body ?? '{}');
-    req.emit('end');
+    req.write(options.body ?? '{}');
+    req.end();
     await done;
     return res;
   }
@@ -150,10 +150,10 @@ test('a late body gets exactly one 503 and never resumes its job', async () => {
   const { start, call, calls } = fixture();
   const { req, res } = start('/job');
   await tick();
-  req.emit('data', '{');
+  req.write('{');
   assert.equal((await call('/api/restart')).code, 200);
-  req.emit('data', '}');
-  req.emit('end');
+  req.write('}');
+  req.end();
   await tick();
   assert.equal(res.code, 503);
   assert.equal(res.ends, 1);
@@ -175,12 +175,12 @@ test('a restart blocks new work, allows state saves and stays local to its serve
 
 test('body size is inclusive and overflow rejects once while the request drains', async () => {
   const { readBody } = createWindowHttp();
-  const a = new EventEmitter(), b = new EventEmitter(), c = new EventEmitter();
+  const a = new PassThrough(), b = new PassThrough(), c = new PassThrough();
   const ok = readBody(a, 3), over = readBody(b, 2), error = readBody(c);
   for (const req of [a, b]) {
-    req.emit('data', 'ab');
-    req.emit('data', 'c');
-    req.emit('end');
+    req.write('ab');
+    req.write('c');
+    req.end();
   }
   c.emit('error', new Error('lost'));
   assert.equal(await ok, 'abc');
@@ -206,4 +206,29 @@ test('an async route error sends one response, even after headers were written',
   } finally {
     console.error = saved;
   }
+});
+
+test('request limits count decoded text consistently at every UTF-8 split', async () => {
+  const { readBody } = createWindowHttp();
+  const value = '{"text":"봄🔍é"}', bytes = Buffer.from(value);
+  for (let i = 1; i < bytes.length; i++) {
+    const req = new PassThrough();
+    const body = readBody(req, value.length);
+    req.write(bytes.subarray(0, i));
+    req.end(bytes.subarray(i));
+    assert.equal(await body, value);
+  }
+  const req = new PassThrough();
+  const over = readBody(req, value.length - 1);
+  for (const byte of bytes) req.write(Buffer.of(byte));
+  req.end();
+  await assert.rejects(over, { status: 413 });
+});
+
+test('a truncated UTF-8 sequence is replaced once when the request ends', async () => {
+  const req = new PassThrough();
+  const body = createWindowHttp().readBody(req);
+  req.write(Buffer.of(0xe2));
+  req.end(Buffer.of(0x82));
+  assert.equal(await body, '\ufffd');
 });

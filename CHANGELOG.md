@@ -4,6 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.53 — 2026-12-13
+
+### Fixed
+
+- Fixed garbled Korean text and emoji when a window request, local CLI output or Antigravity ACP message split a UTF-8 character across chunks. The fix also covers process errors and keeps split Antigravity warnings together.
+
 ## 1.6.52 — 2026-12-13
 
 ### Changed

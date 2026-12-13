@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
 const { T } = require('../src/server/i18n');
 const { createCliProcess } = require('../src/server/cli-process');
 
@@ -10,7 +11,7 @@ function fixture(fields = {}) {
   const events = [], job = { id: 'j', agent: 'claude', cwd: 'work', status: 'running', ...fields };
   const track = (name, value) => (...args) => { events.push([name, ...args]); return value; };
   const child = Object.assign(new EventEmitter(), {
-    stdin: Object.assign(new EventEmitter(), { end: track('input') }), stdout: new EventEmitter(), stderr: new EventEmitter(),
+    stdin: Object.assign(new EventEmitter(), { end: track('input') }), stdout: new PassThrough(), stderr: new PassThrough(),
     exitCode: null, signalCode: null, kill: track('kill'),
   });
   const deps = {
@@ -58,7 +59,7 @@ test('only Antigravity print wraps the prompt in a JSON line', () => {
 test('partial lines, blank lines, CRLF and the final fragment are processed in order', () => {
   const f = fixture();
   f.run();
-  for (const data of ['  one\r', '\n\nt', 'wo\n three', '\r\n  four  ']) f.child.stdout.emit('data', Buffer.from(data));
+  for (const data of ['  one\r', '\n\nt', 'wo\n three', '\r\n  four  ']) f.child.stdout.write(Buffer.from(data));
   assert.deepEqual(f.all('line'), [['one'], ['two'], ['three']]);
   f.child.emit('close', 0);
   assert.deepEqual(f.all('line'), [['one'], ['two'], ['three'], ['four']]);
@@ -69,7 +70,7 @@ test('an unterminated final result can finish the job before exit code handling'
   const f = fixture();
   f.deps.handleLine = (j, line) => f.deps.finishJob(j, { ok: true, finalText: line });
   f.run();
-  f.child.stdout.emit('data', Buffer.from('done'));
+  f.child.stdout.write(Buffer.from('done'));
   f.child.emit('close', 2);
   assert.deepEqual(f.all('finish'), [[{ ok: true, finalText: 'done' }]]);
 });
@@ -78,9 +79,9 @@ test('only a running Antigravity turn forwards warning lines, capped at 300 char
   for (const agent of ['antigravity', 'codex']) {
     const f = fixture({ agent });
     f.run();
-    f.child.stderr.emit('data', Buffer.from('other\r\n WaRnInG: ' + 'a'.repeat(340) + '\n'));
+    f.child.stderr.write(Buffer.from('other\r\n WaRnInG: ' + 'a'.repeat(340) + '\n'));
     f.job.status = 'done';
-    f.child.stderr.emit('data', Buffer.from('warning: late'));
+    f.child.stderr.write(Buffer.from('warning: late'));
     f.child.emit('close', 0);
     assert.equal(f.all('event').length, agent === 'codex' ? 0 : 1);
     if (agent === 'antigravity') assert.equal(f.all('event')[0][1].note, '⚠ agy WaRnInG: ' + 'a'.repeat(291));
@@ -139,10 +140,37 @@ test('a stopped or superseded Claude turn keeps partial usage instead of the hel
 test('exit failure keeps a bounded tail of stderr, ignoring earlier output', () => {
   const f = fixture();
   f.run();
-  f.child.stderr.emit('data', Buffer.from('old\n' + 'x'.repeat(20100)));
-  f.child.stderr.emit('data', Buffer.from('\nfirst\nsecond\n' + 'z'.repeat(500)));
+  f.child.stderr.write(Buffer.from('old\n' + 'x'.repeat(20100)));
+  f.child.stderr.write(Buffer.from('\nfirst\nsecond\n' + 'z'.repeat(500)));
   f.child.emit('close', 3);
   assert.equal(f.result().ok, false);
   assert.ok(f.result().error.endsWith(('first second ' + 'z'.repeat(500)).slice(0, 400)));
   assert.doesNotMatch(f.result().error, /old|xxxxx/);
+});
+
+test('CLI output and diagnostics preserve every split in a UTF-8 character', () => {
+  const value = '봄🔍é';
+  const bytes = Buffer.from(value);
+  for (let i = 1; i < bytes.length; i++) {
+    const f = fixture();
+    f.run();
+    for (const stream of [f.child.stdout, f.child.stderr]) {
+      stream.write(bytes.subarray(0, i));
+      stream.write(bytes.subarray(i));
+    }
+    f.child.emit('close', 1);
+    assert.deepEqual(f.all('line'), [[value]]);
+    assert.ok(f.result().error.endsWith(value));
+  }
+});
+
+test('Antigravity warnings survive split prefixes, CRLF and a final line without a newline', () => {
+  const f = fixture({ agent: 'antigravity' });
+  f.run();
+  for (const byte of Buffer.from('  warning: 한글🔍\r\nnoise\nWarning: 끝')) {
+    f.child.stderr.write(Buffer.of(byte));
+  }
+  assert.equal(f.all('event').length, 1);
+  f.child.emit('close', 0);
+  assert.deepEqual(f.all('event').map(([, e]) => e.note), ['⚠ agy warning: 한글🔍', '⚠ agy Warning: 끝']);
 });

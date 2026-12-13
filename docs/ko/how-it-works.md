@@ -246,6 +246,8 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 4. 실시간 전달
 
+서버는 창에서 보낸 요청 본문과 로컬 CLI·Antigravity ACP의 출력 및 오류를 UTF-8 스트림으로 읽습니다. 한글이나 이모지 한 글자가 여러 조각으로 나뉘어 도착하면 남은 바이트를 받은 뒤 글자를 복원합니다.
+
 `src/server/cli-process.js`는 로컬 CLI의 표준 출력을 줄 단위로 모아 전달합니다. 서버는 `src/server/cli-events.js`의 `handleLine`으로 Claude, Codex exec, Antigravity 인쇄 모드의 출력과 워커가 보낸 줄을 해석합니다. 로컬 Codex app-server는 `codex-appserver.js`에서 콜백을 보내며, 도구 결과는 워커와 같은 `codexTool`로 기록합니다. 로컬 Antigravity ACP는 `agy-acp.js`에서 처리합니다. 서버가 열려 있는 브라우저에 SSE로 보내는 이벤트는 다음과 같습니다.
 
 | 이벤트 | 내용 |

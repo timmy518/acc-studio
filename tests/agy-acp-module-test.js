@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const { PassThrough } = require('node:stream');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -20,10 +21,10 @@ function fixture(overrides = {}) {
   const child = new EventEmitter();
   let complete;
   const done = new Promise(resolve => { complete = resolve; });
-  const receive = data => child.stdout.emit('data', Buffer.from(JSON.stringify(data) + '\n'));
+  const receive = data => child.stdout.write(Buffer.from(JSON.stringify(data) + '\n'));
   const update = u => receive({ method: 'session/update', params: { update: u } });
   Object.assign(child, {
-    exitCode: null, signalCode: null, stdin: new EventEmitter(), stdout: new EventEmitter(), stderr: new EventEmitter(),
+    exitCode: null, signalCode: null, stdin: new EventEmitter(), stdout: new PassThrough(), stderr: new PassThrough(),
     kill: log('kill'),
   });
   child.stdin.end = log('end');
@@ -228,4 +229,26 @@ test('updates keep streamed text separate from thoughts and record only successf
   assert.equal(f.of('remember').length, 2);
   assert.equal(f.of('confirm').length, 3);
   assert.equal(f.of('toolResult').length, 3);
+});
+
+test('ACP decodes JSON updates and process errors even when each byte arrives separately', async () => {
+  const value = '답장 café 🔍';
+  for (const fail of [false, true]) {
+    const f = fixture({ onCall({ m, child, reply }) {
+      if (m.method !== 'session/prompt') return;
+      if (fail) {
+        for (const byte of Buffer.from(value)) child.stderr.write(Buffer.of(byte));
+        child.emit('close', 2);
+      } else {
+        const line = JSON.stringify({ method: 'session/update', params: { update: text(value) } }) + '\n';
+        for (const byte of Buffer.from(line)) child.stdout.write(Buffer.of(byte));
+        reply({ stopReason: 'end_turn' });
+      }
+      return true;
+    } });
+    const result = await f.run();
+    assert.equal(result.ok, !fail);
+    if (fail) assert.ok(result.error.endsWith(value));
+    else assert.equal(result.finalText, value);
+  }
 });

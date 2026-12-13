@@ -91,9 +91,11 @@ function createAgyAcp({
     const done = (ok, error, usage, finalText) => { clearTimeout(timer); close(); finishJob(job, { ok, error, finalText, usage }); agyLimitsRefresh(); };
     const why = e => (job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : String((e && e.message) || e || T('오류')).slice(0, 400));
     child.stdin.on('error', () => {});
-    child.stderr.on('data', d => { stderr = (stderr + d.toString('utf8')).slice(-20000); });
-    child.stdout.on('data', d => {
-      buf += d.toString('utf8'); let i;
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', text => { stderr = (stderr + text).slice(-20000); });
+    child.stdout.on('data', text => {
+      buf += text; let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
         let m; try { m = JSON.parse(line); } catch (e) { continue; }

@@ -254,7 +254,7 @@ npm start
 | `src/server/turn-completion.js` | 턴 종료, 세션·작업 기록 마감과 완료 알림 |
 | `src/server/remote-turn.js` | NAS 조정 서버의 원격 턴 위임과 워커 결과 기록 |
 | `src/server/turn-recording.js` | 턴 시작 시 작업 지침·복구 맥락 추가, 작업 버전과 변경 전 기준점 기록 |
-| `src/server/cli-process.js` | 로컬 CLI 프로세스 시작, 표준 입출력과 시간 제한·종료 처리 |
+| `src/server/cli-process.js` | 로컬 CLI 실행, UTF-8 출력과 오류 읽기, 시간 제한과 종료 처리 |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |
