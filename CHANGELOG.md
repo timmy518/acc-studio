@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.54 — 2026-12-13
+
+### Changed
+
+- Moved turn preparation, start notifications, snapshots and runner selection into `src/server/turn-runner.js`. The server checks that the final model supports an explicitly selected `persistent` effort before launch.
+- Added the module to the pre-restart syntax checks and added tests for cancellation during model discovery, effort checks, notification order, stops during snapshots and runner selection.
+
 ## 1.6.53 — 2026-12-13
 
 ### Fixed

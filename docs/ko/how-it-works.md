@@ -151,7 +151,7 @@ sequenceDiagram
 
 ### 2. 프롬프트 조립
 
-턴이 시작되면(`startJob`) 서버는 사용자가 쓴 글 앞에 여러 덩어리를 붙여 CLI에 넘길 프롬프트를 만듭니다. `src/server/prompts.js`가 창 안내, 고정 지시문, 역할, 대화 맥락을 조립합니다(`composePrompt`, `composeBody`). 세션과 기록은 `live-view.js`가 계속 관리하고 조회 함수를 모듈에 넘겨, 호출할 때마다 최신 설정과 기록을 읽게 합니다. 붙이는 순서는 다음과 같고, 위에 적은 것이 프롬프트의 앞쪽입니다.
+턴이 시작되면(`src/server/turn-runner.js`, `startJob`) 서버는 사용자가 쓴 글 앞에 여러 덩어리를 붙여 CLI에 넘길 프롬프트를 만듭니다. `src/server/prompts.js`가 창 안내, 고정 지시문, 역할, 대화 맥락을 조립합니다(`composePrompt`, `composeBody`). 세션과 기록은 `live-view.js`가 계속 관리하고 조회 함수를 모듈에 넘겨, 호출할 때마다 최신 설정과 기록을 읽게 합니다. 붙이는 순서는 다음과 같고, 위에 적은 것이 프롬프트의 앞쪽입니다.
 
 | 순서 | 덩어리 | 언제 붙는가 |
 |---|---|---|
@@ -179,7 +179,7 @@ sequenceDiagram
 
 ### 3. CLI 실행
 
-턴을 시작할 때 `startJob`은 `src/server/window-settings.js`의 `applyDefaults`를 호출합니다. 요청에서 모델이나 강도를 지정하지 않은 경우에만 창의 기본값을 적용합니다. Codex의 `persistent` 강도는 해당 모델이 지원할 때만 기본값으로 적용합니다.
+턴을 시작할 때 `startJob`은 `src/server/window-settings.js`의 `applyDefaults`를 호출합니다. 요청에서 모델이나 강도를 지정하지 않은 경우에만 창의 기본값을 적용합니다. Codex의 `persistent` 강도는 해당 모델이 지원할 때만 기본값으로 적용합니다. 작업공간 설정을 반영한 뒤 최종 모델이 요청한 `persistent` 강도를 지원하지 않으면 모델을 실행하기 전에 턴을 끝냅니다.
 
 `startJob`은 프롬프트를 조립하기 전에 `src/server/agent-command.js`의 `buildCommand`를 호출합니다. 이때 실행 파일과 인수를 정하고 창 도구를 쓸 수 있는지 표시합니다. 세 모델의 창 도구 환경 변수는 `toolEnv`가 구성합니다. Codex의 두 실행 방식은 `codexToolArgs`가 만든 도구 인수를 공유합니다. `codex-appserver.js`는 이 인수만 받아 app-server 명령에 붙입니다. Antigravity는 `agy-acp.js`의 `startAgyAcp`가 ACP 세션을 열 때 `agyMcpServers`가 만든 설정을 전달합니다.
 
@@ -564,7 +564,7 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, `startJob`, 저장 파일 경로, 서버 연결
+- `src/server/live-view.js` — 시작 설정, 포트, 저장 파일 경로, 서버 연결
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
@@ -586,6 +586,7 @@ flowchart TB
 - `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
 - `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
 - `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
+- `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

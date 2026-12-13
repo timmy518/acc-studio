@@ -151,7 +151,7 @@ sequenceDiagram
 
 ### 2. Assembling the prompt
 
-When a turn starts (`startJob`), the server builds the prompt it hands to the CLI by putting several blocks in front of what you wrote. `src/server/prompts.js` assembles the window guidance, standing instructions, role and conversation context (`composePrompt`, `composeBody`). `live-view.js` keeps ownership of sessions and records, passing getters to the module so it reads current settings and entries on each call. The order is as follows; the higher a block is in the table, the earlier it appears in the prompt.
+When a turn starts (`src/server/turn-runner.js`, `startJob`), the server builds the prompt it hands to the CLI by putting several blocks in front of what you wrote. `src/server/prompts.js` assembles the window guidance, standing instructions, role and conversation context (`composePrompt`, `composeBody`). `live-view.js` keeps ownership of sessions and records, passing getters to the module so it reads current settings and entries on each call. The order is as follows; the higher a block is in the table, the earlier it appears in the prompt.
 
 | Order | Block | When it is added |
 |---|---|---|
@@ -179,7 +179,7 @@ A tracked folder is a folder the work record covers. With the default (`WORK_TRA
 
 ### 3. Running the CLI
 
-At the start of a turn, `startJob` calls `applyDefaults` in `src/server/window-settings.js`. It fills in the model and effort only where the request left them unspecified. Codex inherits a default effort of `persistent` only if the selected model supports it.
+At the start of a turn, `startJob` calls `applyDefaults` in `src/server/window-settings.js`. It fills in the model and effort only where the request left them unspecified. Codex inherits a default effort of `persistent` only if the selected model supports it. After workspace settings are applied, an explicit request for `persistent` ends before launch if the final model does not support it.
 
 Before assembling the prompt, `startJob` calls `buildCommand` in `src/server/agent-command.js` to select the executable, build the arguments and mark whether window tools are available. `toolEnv` builds the environment for the window tools across all three models. Both Codex runners use the tool arguments from `codexToolArgs`. `codex-appserver.js` takes only those arguments from the module and adds them to its own app-server command. For Antigravity, `startAgyAcp` in `agy-acp.js` passes the settings from `agyMcpServers` when opening the ACP session.
 
@@ -564,7 +564,7 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, `startJob`, storage file paths, server wiring
+- `src/server/live-view.js` — startup settings, port, storage file paths, server wiring
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
@@ -586,6 +586,7 @@ flowchart TB
 - `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
 - `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
 - `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
+- `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

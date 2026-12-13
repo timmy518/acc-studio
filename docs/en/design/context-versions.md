@@ -11,11 +11,11 @@ A feature that saves tokens when fixing code by letting the agent open only the 
 - Text over 4KB goes into the content-addressed store (`studio-objects.js`). The same content is stored only once, and over 256KB it is compressed and stored in chunks.
 
 ## Where it is collected
-Collected from the live output of the three CLIs that `src/server/live-view.js` already receives.
-- `startJob`: opens the version right after the prompt is complete (`turnCtx.begin`).
+The server collects records from the live output of the three CLIs.
+- `startJob` in `turn-runner.js` calls `beginTurnRecords` in `turn-recording.js`. Once the prompt is complete, `turnCtx.begin` opens the version.
 - `stepAdd` in `src/server/turn-steps.js`: things said along the way, thoughts, the start of tool calls. All are kept, regardless of the count limit (500) of the step list.
-- `versionToolResult`: the tool result in full, success or failure, exit code.
-- `finishJob`: closes the version with the answer, usage, context size and the built-in version control record ID (`vcs_id`).
+- `versionToolResult` in `cli-events.js` records the full tool result, success or failure and the exit code.
+- `finishJob` in `turn-completion.js` closes the version with the answer, usage, context size and the built-in version control record ID (`vcs_id`).
 - Context size: for Claude, the usage of each model call (input + cache read + cache write, excluding subagents); for the Codex app-server, the input of the last call in `thread/tokenUsage/updated`; for the rest, the per-call average of the turn's usage.
 
 ## Where it is stored

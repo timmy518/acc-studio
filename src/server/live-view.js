@@ -454,50 +454,6 @@ const agentSettings = require('./agent-settings').createAgentSettings({
   isDir: p => { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } },
   resolveConversation: (ref, mine) => resolveConversation(ref, null, mine), findConversation: root => findConversation(root),
 });
-async function startJob(job) {
-  running[job.agent].add(job);
-  job.startedAt = new Date().toISOString();
-  job.status = 'running';
-  if (job.agent === 'codex') {
-    // The catalog refresh is shared and cached. A cold start must also handle scheduled jobs.
-    await refreshCodexModels();
-    if (job.status === 'done') return;
-    if (job.stopped) return finishJob(job, { ok: false, error: T('사용자가 중단') });
-  }
-  applyDefaults(job);
-  resolveProject(job); // job.project / projectFamily / projectFolders: the baselines, the turn record and the CLIs' env use them
-  if(versions)try{job.studio=versions.studio.runtime.prepare(job);}catch(e){return finishJob(job,{ok:false,error:e.message});}
-  if (job.effort === 'persistent') {
-    // The checkout configuration may have supplied a different model or effort.
-    const model = job.agent === 'codex' && codexEffortModel(job.model);
-    if (!model?.levels?.includes('persistent')) return finishJob(job, { ok: false, error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') });
-    if (!job.model) job.model = model.slug; // Pin the resolved model for resumed threads too.
-  }
-  // a turn in a tracked project folder may fork, run and merge branches (work_branch); the key goes only to its MCP process
-  if (versions && !job.studio && !job.branchKey && shouldVersion(job.cwd)) job.branchKey = crypto.randomBytes(24).toString('hex');
-  maybeStartFresh(job); // a session grown past the threshold is not resumed: this turn starts a new one with a pack
-  prepareCross(job); // a model joining a long conversation: the older part as a table of contents (before buildCommand, which decides the tools)
-  const { bin, args } = buildCommand(job);
-  const { prompt, error } = beginTurnRecords(job, bin, composePrompt(job));
-  if (error) return finishJob(job, { ok: false, error });
-  broadcast('job.start', { jobId: job.id, agent: job.agent, group: job.sendGroup || null, cwd: job.cwd, mode: job.mode, model: job.model || '', effort: job.effort || '', resumeId: job.resumeId, fork: !!job.fork, root: job.root || null, cross: !!job.crossFrom, instr: !!job.instr, review: !!job.review, ultracode: !!job.ultracode, forkFrom: job.forkFrom || null, relayFrom: job.relayFrom || null, relayBy: job.relayBy || null, role: job.roleName || '', team: job.teamRun || null, delegateFrom: job.delegateFromAgent || null, text: job.text, startedAt: job.startedAt });
-  flushPreNotes(job); // notes about the set-up go out once the page knows the job's model and request
-  const useLegacyGitSnap = snapshotsOn();
-  if (!job.studio && useLegacyGitSnap && (!job.debateId || job.debateTools === 'work') && job.mode !== 'readonly' && job.mode !== 'plan') {
-    try {
-      const s = await takeSnapshot(job.cwd, { kind: 'turn', jobId: job.id, agent: job.agent, text: String(job.text).slice(0, 120), root: job.root || null, sessionId: job.resumeId || null });
-      job.snapshot = s;
-      broadcast('job.note', { jobId: job.id, note: s.skipped ? T('스냅샷 없음: {0}', s.skipped) : T`턴 전 스냅샷 저장 ${s.commit.slice(0, 7)}${s.same ? T(' (직전 스냅샷과 같은 내용)') : ''}` });
-    } catch (e) { /* snapshots are best effort */ }
-    if (job.stopped) return finishJob(job, { ok: false, error: job.preempted ? T('새 요청으로 전환되어 중단') : T('사용자가 중단') });
-  }
-  if (shouldUseWorker(job, bin)) return runRemoteTurn(job, prompt);
-  if (job.agent === 'codex' && codexRunner && sessions.settings.codexRunner !== 'exec') { job.runner = 'app-server'; return codexRunner.run(job, prompt); }
-  if (job.agent === 'antigravity' && agyCreditsOn() && process.env.AGY_ALLOW_CREDITS !== '1') return finishJob(job, { ok: false, error: T(AGY_CREDITS_MSG) }); // subscription quota only
-  if (job.agent === 'antigravity' && !job.agyPrint) return startAgyAcp(job, prompt); // asks before commands, so the page can show approval cards
-  if (job.agent === 'antigravity' && !AGY_PRINT) broadcast('job.note', { jobId: job.id, note: T('agy 설정에 미리 허용해 둔 규칙이 있어, 이 읽기만·계획만 턴은 인쇄 모드로 실행합니다(쓰기와 명령은 거부 규칙으로 막고, 승인 카드와 창 도구는 없습니다).') });
-  return startCliProcess(job, bin, args, prompt);
-}
 // ---------- one message sent to several models at once is one conversation ----------
 const { sendBatch, forgetBatches, sharedConversationOf, mergeNote, linkConversations, splitSends } =
   require('./conversation-batches').createConversationBatches({
@@ -547,7 +503,8 @@ const {
 // The CLI reports update state when a job is checked and calls pump when the update ends.
 const { enqueue, pump, queuedView, preemptJob } = require('./job-queue').createJobQueue({
   AGENTS, jobs, running, queues, jobRoot, getSettings: () => sessions.settings,
-  isClaudeUpdating: () => isClaudeUpdating(), startJob, approvalsOf, approvalDecide, broadcast, T,
+  isClaudeUpdating: () => isClaudeUpdating(), startJob: job => startJob(job),
+  approvalsOf, approvalDecide, broadcast, T,
 });
 // Claude CLI discovery and automatic updates share the live queue and restart state.
 const {
@@ -581,15 +538,13 @@ const { workBranch } = require('./work-branch').createWorkBranch({
   nextJobId,
 });
 
+const { createTurnNotes, createTurnRunner } = require('./turn-runner');
+const { preStartNote, flushPreNotes } = createTurnNotes(broadcast);
 const { tcToolOn, contextResetLimit, maybeStartFresh, prepareCross, turnQuery } =
   require('./context-continuation').createContextContinuation({
     turnCtx, sessions, rootOf, membersOf, findConversation, preStartNote, T, transcriptOf, cache, byLang, NAME,
     hasAgentChatMcp: () => fs.existsSync(AGENTCHAT_MCP),
   });
-// A note about a turn still being set up waits for job.start: a page that meets a job first through a note draws its request card
-// without the model or the request ("사용자 → undefined" with an empty body, seen 2026-12-08).
-function preStartNote(job, note) { if (job.startSent) broadcast('job.note', { jobId: job.id, note }); else (job.preNotes || (job.preNotes = [])).push(note); }
-function flushPreNotes(job) { job.startSent = true; const q = job.preNotes; job.preNotes = null; if (q) for (const note of q) broadcast('job.note', { jobId: job.id, note }); }
 const { reviewDefault, maybeAutoReview } = require('./auto-review').createAutoReview({
   sessions, rootOf, AGENTS, NAME, byLang, CONTEXT_END, lastChoiceFor,
   nextJobId,
@@ -654,6 +609,14 @@ const { startCliProcess } = require('./cli-process').createCliProcess({
   spawnModel, cleanChildEnv, PORT, jobKey, projEnv, turnTimeoutMs, timeoutLabel,
   handleLine, broadcast, finishJob, claudeFinal, claudeUsage,
 });
+const { startJob } = createTurnRunner({
+  running, broadcast, finishJob, flushPreNotes, sessions,
+  setup: { refreshCodexModels, applyDefaults, resolveProject, codexEffortModel, maybeStartFresh, prepareCross },
+  records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
+  buildCommand, composePrompt, shouldUseWorker, runRemoteTurn, codexRunner, startCliProcess,
+  antigravity: { agyCreditsOn, AGY_CREDITS_MSG, startAgyAcp, AGY_PRINT },
+});
+
 // ---------- schedules: run a prompt at set times (Korean time), plus a daily digest of the shared log written by Haiku ----------
 const schedules = require('./schedules').createSchedules({
   getSessions: () => sessions, getCache: () => cache, isRestarting,
@@ -704,7 +667,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

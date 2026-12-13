@@ -255,6 +255,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 | `src/server/remote-turn.js` | Remote turn dispatch and worker results on the NAS coordinator |
 | `src/server/turn-recording.js` | Turn instructions, recovery context, work versions and pre-turn baselines |
 | `src/server/cli-process.js` | Local CLI launches, UTF-8 output and diagnostics, time limits and exit handling |
+| `src/server/turn-runner.js` | Turn startup, setup notices and runner selection |
 | `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
 | `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |
