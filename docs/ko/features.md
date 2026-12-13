@@ -810,7 +810,10 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 - `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원 미리보기·복원·오래된 참조 정리. `src/server/history-routes.js`가 조회할 때마다 현재 목록을 읽습니다.
 - `src/server/job-queue.js` — 대기 이유(`blockedBy`), 대기열 등록과 실행(`enqueue`, `pump`), 바로 실행(`preemptJob`)
 - `src/server/history-routes.js` — `/api/entries`, `/api/sessions`, `/api/deleted`, `/api/child-session-log`, `/api/usage`, `/api/context-usage`, `/api/files`, `/api/steps`, `/api/diff`, `/api/export`, `/api/summarize`, `/api/snapshots`
-- `src/server/live-view.js` (`/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`)
+- `src/server/live-view.js` — `/api/restart`, `/api/token/rotate`, `restartBlocker`, `busyReason`
+- `src/server/prompts.js` — `composeBody`, `transcriptOf`
+- `src/server/conversation-messaging.js` — `attachToConversation`
+- `src/server/conversation-routes.js` — `/api/setting`, `POST /api/instructions`, `/api/flag`, `/api/name`, `/api/delete`, `/api/reset`, `/api/open`, `/api/split-sends`, `/api/link`
 - `src/server/project-routes.js` — `/api/projects`, `/api/conv-project`, `/api/project-folder`, `/api/snapshot`, `/api/restore`, `/api/gitinit`
 - `src/server/collaboration-routes.js` — `/api/role`, `/api/review`, `/api/team*`, `/api/debate*`, `/api/schedule*`, `/api/digest*`
 - `src/server/job-routes.js` — `/api/send`, `/api/preempt`, `/api/stop`, `/api/upload`, `/api/relay`, `/api/fork`, `/api/job`

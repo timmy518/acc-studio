@@ -683,7 +683,7 @@
 - `src/server/agent-settings.js` — 에이전트 설정 키 목록, 허용 값, 승인 표시
 - `web/side-terminal.js`, `web/side-browser.js` — ⚙ 「옆 패널」의 두 스위치(`spRemoteTerm`, `spRemoteBrowser`)
 - `web/side-pane.js` — 브라우저 저장값 `agentchat.sidePane.*`
-- `src/server/live-view.js` — `/api/setting`, `POST /api/instructions`
+- `src/server/conversation-routes.js` — `/api/setting`, `POST /api/instructions`, `/api/flag`, `/api/name`, `/api/reset`
 - `src/server/collaboration-routes.js` — `/api/schedule`, `/api/team`, `/api/debate`, `/api/role`, `/api/review`
 - `src/server/job-routes.js` — `/api/send`, `/api/relay`, `/api/fork`
 - `src/server/window-status.js` — `GET /api/instructions`

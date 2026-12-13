@@ -71,7 +71,7 @@ flowchart LR
 - `src/server/codex-limits.js`는 로컬 서버와 작업자가 보낸 Codex 한도 이벤트를 같은 방식으로 처리합니다. 예를 들어 5시간 사용률만 들어오면 주간 사용률과 그 기록 시각, 요금제, 크레딧 잔액은 그대로 둡니다. 세션 파일에서 읽은 값은 현재 값보다 최신일 때만 반영합니다. 저장과 화면 알림은 `subscription-limits.js`의 `noteLimits`가 맡습니다.
 - `src/server/agy-cli.js`는 `agy models`를 백그라운드에서 실행하고 그동안 캐시된 목록을 반환합니다. 목록은 한 시간 동안 재사용하며 조회에 실패하면 5분 뒤부터 다시 요청할 수 있습니다. ACP 세션을 열거나 이어갈 때 받은 목록이 비어 있지 않으면 같은 캐시를 갱신합니다. 이 모듈은 `agy -p /usage`가 보고한 남은 비율도 사용률로 바꿉니다. `live-view.js`는 시작 시 조회를 예약합니다.
 - `src/server/claude-limits.js`는 Claude 턴의 한도 이벤트를 `/usage`가 쓰는 창 이름에 맞추고 이전 기록에서 중복된 창을 정리합니다. `.claude.json`의 CLI 캐시를 읽고 갱신할 때가 되면 `claude -p /usage`를 실행합니다. `live-view.js`는 백그라운드 확인을 예약하고 `/api/usage` 요청을 처리합니다. 턴 이벤트를 받으면 해당 창만 갱신하고 전체 한도 값을 받으면 Claude의 모든 창을 교체합니다.
-- `src/server/open-session.js`는 Claude 앱의 세션 목록과 Codex의 로컬 기록을 확인하고, 데스크톱 앱이나 터미널에서 세션을 엽니다. `live-view.js`는 `/api/open` 요청이 이 PC에서 왔는지와 세션 ID 형식을 확인합니다.
+- `src/server/open-session.js`는 Claude 앱의 세션 목록과 Codex의 로컬 기록을 확인하고, 데스크톱 앱이나 터미널에서 세션을 엽니다. `conversation-routes.js`는 `/api/open` 요청이 이 PC에서 왔는지와 세션 ID 형식을 확인합니다.
 - 모델이 `work_branch`를 호출하면 `agent-routes.js`가 `/api/work-branch` 요청이 이 PC에서 왔는지, 분기 열쇠가 실행 중인 턴의 것인지 확인합니다. `src/server/work-branch.js`는 다른 모델에 분기 작업을 맡기고 필요할 때 합치기 승인을 요청합니다. 사본 생성과 파일 합치기는 `src/studio/core/studio-branch.js`가 맡습니다.
 - `src/server/model-catalog.js`는 로컬에서 실행할 Codex CLI의 모델 목록을 조회하고 Codex·Antigravity 작업자 목록을 `worker-models-cache.json`에 보관합니다. 로컬 Antigravity 목록은 `agy-cli.js`의 `agyModels`에서 받습니다.
 - `src/server/conversation-batches.js`는 어떤 요청을 함께 보냈는지 추적합니다. 예전에 따로 저장된 대화에서는 같은 폴더에서 2분 이내에 서로 다른 모델이 같은 첫 요청을 받은 경우를 찾습니다. `job-routes.js`는 같은 묶음으로 보낸 요청이 이어 갈 대화를 첫 요청에서 정합니다.
@@ -327,7 +327,7 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 
 **긴 세션을 새 세션으로 바꾸는 기준.** 이어 가려는 세션의 마지막 모델 호출이 실은 컨텍스트가 기준(기본 200,000토큰, 설정 `contextResetTokens`, 0이면 끔)에 도달했거나 이를 넘었으면 그 세션을 이어 가지 않습니다(`maybeStartFresh`). 같은 대화 안에서 같은 모델의 새 세션을 만들고, `[이어받은 맥락 묶음]`을 맨 앞에 넣습니다. 묶음에는 최근 턴, 목차, 관련 파일 메모, 지금까지의 결정이 들어 있고, 그 밖의 것은 모델이 `turn_context` 도구로 엽니다. 화면에는 `이어가던 세션의 컨텍스트가 약 …K 토큰이라 … 새 세션으로 이어갑니다` 알림이 뜹니다. 포크·토론·분기 턴에는 적용하지 않습니다. 묶음을 만드는 방식은 [design/context-versions.md](design/context-versions.md)에 있습니다.
 
-**대화를 지울 때.** 화면의 「대화 삭제」는 `POST /api/delete`(본문 `{root}`)를 부릅니다. `live-view.js`가 요청을 검사하고 대화 번호를 확인한 뒤 `conversation-purge.js`의 `deleteConversation`을 호출합니다. 대화에 실행·대기 중인 턴, 답을 기다리는 승인 카드, 토론, 팀 실행, 자동 검토 대기, 되돌리기나 요약이 있으면 HTTP 409로 거절합니다. 예약이나 팀이 그 대화를 지정한 경우에도 409로 거절합니다.
+**대화를 지울 때.** 화면의 「대화 삭제」는 `POST /api/delete`(본문 `{root}`)를 부릅니다. `conversation-routes.js`가 요청을 검사하고 대화 번호를 확인한 뒤 `conversation-purge.js`의 `deleteConversation`을 호출합니다. 대화에 실행·대기 중인 턴, 답을 기다리는 승인 카드, 토론, 팀 실행, 자동 검토 대기, 되돌리기나 요약이 있으면 HTTP 409로 거절합니다. 예약이나 팀이 그 대화를 지정한 경우에도 409로 거절합니다.
 
 1. 세션마다 삭제 표시(`sessions.deleted[세션] = 삭제 시각`)를 두고 이름·고정·숨김·요약·검토·역할·연결·폴더별 마지막 세션 등 대화별 상태를 지웁니다. 삭제 표시와 남은 정리 목록(`sessions.deletePending`)을 함께 `webchat-sessions.json`에 저장합니다. 삭제 표시는 계속 남습니다. 공유 기록과 대화 목록에서 삭제 시각까지의 기록은 빠지고, 같은 세션에 그 뒤로 생긴 기록만 새 대화로 보입니다.
 2. 열린 모든 화면에 SSE `conv.deleted`(대화 번호와 세션 목록)를 보냅니다. 화면은 목록·기록·초안에서 해당 대화를 뺍니다. 서버는 그 대화의 터미널을 종료합니다.
@@ -576,6 +576,7 @@ flowchart TB
 - `src/server/job-routes.js` — `createUploads`, `validAttachment`, `createJobRoutes`, `send`, `lastFolder`, `preempt`, `stop`, `status`, `relay`, `fork`
 - `src/server/collaboration-routes.js` — `createCollaborationRoutes`, `listSchedules`, `saveSchedule`, `digestNow`, `listTeams`, `team`, `runTeam`, `debate`
 - `src/server/project-routes.js` — `createProjectRoutes`, `listProjects`, `realGroup`, `assignConversation`, `createFolder`, `updateProject`, `snapshot`, `restore`, `gitInit`
+- `src/server/conversation-routes.js` — `createConversationRoutes`, `instructions`, `settings`, `open`, `flags`, `rename`, `remove`, `batches`, `link`, `reset`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

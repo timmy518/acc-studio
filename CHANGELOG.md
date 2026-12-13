@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.45 — 2026-12-13
+
+### Changed
+
+- Moved updates to window settings, instructions, conversation management and opening sessions in other apps to `src/server/conversation-routes.js`. Only the host PC may change whether other devices can control its terminal or browser.
+- Added the module to the pre-restart syntax checks and added tests for device permissions, linking and unlinking, deletion conflicts and starting fresh per model.
+
 ## 1.6.44 — 2026-12-13
 
 ### Changed

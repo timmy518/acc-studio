@@ -810,7 +810,10 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/snapshots.js` — snapshot storage, capture, restore preview, restoration and old-reference cleanup. `src/server/history-routes.js` reads the current list on each request.
 - `src/server/job-queue.js` — queue reasons (`blockedBy`), queueing and starting jobs (`enqueue`, `pump`), Run now (`preemptJob`)
 - `src/server/history-routes.js` — `/api/entries`, `/api/sessions`, `/api/deleted`, `/api/child-session-log`, `/api/usage`, `/api/context-usage`, `/api/files`, `/api/steps`, `/api/diff`, `/api/export`, `/api/summarize`, `/api/snapshots`
-- `src/server/live-view.js` (`/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`)
+- `src/server/live-view.js` — `/api/restart`, `/api/token/rotate`, `restartBlocker`, `busyReason`
+- `src/server/prompts.js` — `composeBody`, `transcriptOf`
+- `src/server/conversation-messaging.js` — `attachToConversation`
+- `src/server/conversation-routes.js` — `/api/setting`, `POST /api/instructions`, `/api/flag`, `/api/name`, `/api/delete`, `/api/reset`, `/api/open`, `/api/split-sends`, `/api/link`
 - `src/server/project-routes.js` — `/api/projects`, `/api/conv-project`, `/api/project-folder`, `/api/snapshot`, `/api/restore`, `/api/gitinit`
 - `src/server/collaboration-routes.js` — `/api/role`, `/api/review`, `/api/team*`, `/api/debate*`, `/api/schedule*`, `/api/digest*`
 - `src/server/job-routes.js` — `/api/send`, `/api/preempt`, `/api/stop`, `/api/upload`, `/api/relay`, `/api/fork`, `/api/job`

@@ -320,6 +320,7 @@ Use Bypass only for work you trust. A server restart (`/api/restart`) is refused
 - `src/server/cluster-routes.js` — `/api/cluster/approval` (`answerApproval`)
 - `src/server/agy-acp.js` — `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`
 - `src/server/window-settings.js` — shared settings handler for the window and the `settings` tool (`applySetting`), per-conversation review permissions (`setConvReview`)
+- `src/server/conversation-routes.js` — `/api/open`, `/api/setting`, `remoteTerminal`, `remoteBrowser`
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/approvals.js` — `askTool`, `approvalAsk`, `approvalDecide`, `approvalSummary`, `approvalView`, `codexAllowed`, `codexAllow`, `APPROVAL_TIMEOUT_MS`
 - `src/server/debates.js` — `nextDebateTurn`

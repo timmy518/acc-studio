@@ -1091,7 +1091,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1155,6 +1155,12 @@ const collaborationRoutes = require('./collaboration-routes').createCollaboratio
 const projectRoutes = require('./project-routes').createProjectRoutes({
   json, readBody, APP_ROOT, registry, turnCtx, rootOf, conversationList, convProjectOf, scheduleHookMap,
   versions, shouldVersion, takeSnapshot, restoreSnapshot, git,
+});
+
+const conversationRoutes = require('./conversation-routes').createConversationRoutes({
+  json, readBody, isLoopback, sessions, saveSessions, broadcast, rootOf, findConversation, skey, defaultCwd,
+  AGENTS, asAgent, refreshCodexModels, applySetting, setInstructions, setConvFlags, setConvName,
+  deleteConversation, openElsewhere, splitSends, linkConversations, mergeNote,
 });
 
 const server = http.createServer(async (req, res) => {
@@ -1226,72 +1232,8 @@ const server = http.createServer(async (req, res) => {
   if (collaborationRoute) return await collaborationRoute(req, res, url);
   const projectRoute = projectRoutes.match(req, url);
   if (projectRoute) return await projectRoute(req, res, url);
-  if (req.method === 'POST' && url.pathname === '/api/instructions') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const r = setInstructions(b);
-    return json(res, r.error ? 400 : 200, r);
-  }
-  if (req.method === 'POST' && url.pathname === '/api/setting') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    if (b && b.sidePane && b.sidePane.remoteTerminal !== undefined && !isLoopback(req)) return json(res, 403, { error: T('이 PC에서 연 창에서만 바꿀 수 있습니다') }); // another device may not let itself type into this PC
-    if (b && b.sidePane && typeof b.sidePane === 'object' && 'remoteBrowser' in b.sidePane && !isLoopback(req)) return json(res, 403, { error: T('이 PC에서 연 창에서만 바꿀 수 있습니다') }); // another device may not give itself the browser
-    if (b.defaults?.codex) await refreshCodexModels();
-    const r = applySetting(b); if (r.error) return json(res, 400, { error: r.error });
-    return json(res, 200, { ok: true, settings: sessions.settings });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/open') {
-    if (!isLoopback(req)) return json(res, 403, { error: T('이 PC의 창에서만 열 수 있습니다') });
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const sessionId = String(b.sessionId || ''); if (!/^[0-9a-f][0-9a-f-]{19,63}$/i.test(sessionId)) return json(res, 400, { error: 'session id' }); // a UUID; bounded so it can never overflow a command line
-    return json(res, 200, await openElsewhere({ agent: asAgent(b.agent), sessionId, cwd: String(b.cwd || ''), target: b.target === 'app' ? 'app' : 'terminal' })); // a hand-over to the Claude app answers once the app has registered the session
-  }
-  if (req.method === 'POST' && url.pathname === '/api/flag') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const root = rootOf(String(b.root || ''));
-    if (!root) return json(res, 400, { error: 'root required' });
-    return json(res, 200, setConvFlags(root, b));
-  }
-  if (req.method === 'POST' && url.pathname === '/api/delete') { // deleting a conversation for good (the page asks first); not offered to the models
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const id = String(b.root || ''); if (!/^[\w-]{8,80}$/.test(id)) return json(res, 400, { error: 'root required' });
-    const r = await deleteConversation(rootOf(id));
-    return json(res, r.status || 200, r);
-  }
-  if (req.method === 'POST' && url.pathname === '/api/name') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const root = rootOf(String(b.root || ''));
-    if (!root) return json(res, 400, { error: 'root required' });
-    return json(res, 200, setConvName(root, b.name));
-  }
-  if (url.pathname === '/api/split-sends') { // GET: batches left as separate conversations; POST: put each of them into one conversation
-    const list = splitSends();
-    if (req.method !== 'POST') return json(res, 200, { batches: list });
-    let n = 0; for (const x of list) for (const f of x.from) if (linkConversations(f, x.into, 'split-sends')) n++;
-    if (n) broadcast('conv.renamed', {});
-    return json(res, 200, { ok: true, merged: n, batches: list });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/link') { // put the conversation of `session` into the conversation of `into`; without `into`, take `session` back out
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const id = String(b.session || ''), into = String(b.into || '');
-    if (!/^[\w-]{8,80}$/.test(id) || (into && !/^[\w-]{8,80}$/.test(into))) return json(res, 400, { error: 'session id' });
-    if (!into) {
-      if (!sessions.links[id]) return json(res, 200, { ok: true, changed: false });
-      const was = sessions.links[id]; delete sessions.links[id]; saveSessions(); mergeNote({ from: id, into: null, was, by: 'link' });
-      broadcast('conv.renamed', {});
-      return json(res, 200, { ok: true, changed: true });
-    }
-    if (!findConversation(rootOf(id)) || !findConversation(rootOf(into))) return json(res, 404, { error: T('그런 대화가 없습니다') });
-    const changed = linkConversations(id, into, 'link');
-    if (changed) broadcast('conv.renamed', {});
-    return json(res, 200, { ok: true, changed, root: rootOf(into) });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/reset') { // "새 대화": forget this folder's last session, for one model or for each model of a batch
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const list = Array.isArray(b.agents) && b.agents.length ? b.agents.filter(a => AGENTS.includes(a)) : [asAgent(b.agent)];
-    for (const agent of list) delete sessions.byFolder[skey(agent, String(b.cwd || defaultCwd()))];
-    saveSessions();
-    return json(res, 200, { ok: true });
-  }
+  const conversationRoute = conversationRoutes.match(req, url);
+  if (conversationRoute) return await conversationRoute(req, res, url);
   if (url.pathname === '/' || url.pathname === '/index.html') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(PAGE);

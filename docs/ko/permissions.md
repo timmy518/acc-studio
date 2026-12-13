@@ -320,6 +320,7 @@ Codex가 물어 오는 요청과 처리:
 - `src/server/cluster-routes.js` — `/api/cluster/approval` (`answerApproval`)
 - `src/server/agy-acp.js` — `AGY_ACP_MODE`, `agyPermission`, `agyPreApproved`, `agyCreditsOn`, `startAgyAcp`
 - `src/server/window-settings.js` — 화면과 `settings` 도구의 공통 설정 처리(`applySetting`), 대화별 검토 권한(`setConvReview`)
+- `src/server/conversation-routes.js` — `/api/open`, `/api/setting`, `remoteTerminal`, `remoteBrowser`
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/approvals.js` — `askTool`, `approvalAsk`, `approvalDecide`, `approvalSummary`, `approvalView`, `codexAllowed`, `codexAllow`, `APPROVAL_TIMEOUT_MS`
 - `src/server/debates.js` — `nextDebateTurn`
