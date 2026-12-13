@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.65 — 2026-12-13
+
+### Changed
+
+- Collected the initial checks and recurring server tasks in `src/server/server-timers.js`. Services still register timers in the same order and use the same intervals. The README and implementation guide group server files and their main functions in the same order.
+- Added the module to the pre-restart syntax checks and added tests for early and recurring log and schedule checks, Claude polling intervals, initial Antigravity queries and resuming interrupted conversation cleanup.
+
 ## 1.6.64 — 2026-12-13
 
 ### Changed

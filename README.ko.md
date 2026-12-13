@@ -233,38 +233,7 @@ npm start
 |---|---|
 | `bin/` | 실행 명령: `server.js`(`npm start`), `option-a.js`(`start:pc`), `lab.js`(`lab`), `worker.js`(`worker`), `backup.js`(`backup`), `ops-health.js`(저장소 정리), `gateway.js`(시험용 게이트웨이) |
 | `hooks/` | CLI 훅 `handoff.js`·`handoff-agy.js`·`handoff-project.js`와 MCP 서버 `agentchat-mcp.js`·`approval-mcp.js`·`claude-mcp.js` |
-| `src/server/` | 메인 서버 `live-view.js`, 모델 목록·작업자 캐시 `model-catalog.js`, 앱·터미널에서 세션 열기 `open-session.js`, 모델별 작업 분기 도구 `work-branch.js`, 공유 대화 기록 `shared-log.js`, 프롬프트 조립 `prompts.js`, 사용량 집계 `usage.js`, 구독 한도 저장·표시와 위임 가능 여부 판단 `subscription-limits.js`, Claude 구독 한도 `claude-limits.js`, Claude 모델 이름 확인·CLI 자동 업데이트 `claude-cli.js`, Codex 실시간 한도·세션 기록 조회 `codex-limits.js`, Antigravity 모델 목록·구독 한도 `agy-cli.js`, Git 스냅샷 `snapshots.js`, 대화 탐색·목록 `conversations.js`, 여러 모델에 동시 전송·대화 합치기 `conversation-batches.js`, 자동 대화 제목·요약 `conversation-helpers.js`, 예약 실행·다이제스트 `schedules.js`, 작업 과정 기록 `turn-steps.js`, 턴별 바뀐 파일 기록 `turn-files.js`, 토론 진행 `debates.js`, 팀 작업 진행 `teams.js`, 시작 점검 `launch-guard.js`(Node 버전 확인, API 과금 환경변수 지우기), 화면 언어 `i18n.js`, Codex app-server 실행기, 모델 간 메시지, 설정 도구, 단계 기록 캐시 `turn-step-store.js`, 하위 에이전트 `claude-subagents.js`, 턴이 끝난 방식 `turn-end.js`, 컨텍스트 사용률 계산 `context-usage.js`, 대화별 사용률 갱신·조회 `context-monitor.js`, 새 세션과 모델 간 맥락 인계 `context-continuation.js`, 승인 카드와 Codex 허용 기록 `approvals.js`, 모델별 대기열과 바로 실행 `job-queue.js`, 모델별 CLI 실행 인수와 창 도구 설정 `agent-command.js`, 창 설정과 턴 기본값 `window-settings.js`, 대화 삭제와 남은 기록 정리 `conversation-purge.js`, 답변 자동 검토 `auto-review.js`, 옆 패널의 파일 읽기 `file-view.js`·터미널 `terminals.js`·브라우저 `browser-pane.js` |
-| `src/server/window-access.js` | 로그인 화면, 기기별 접속 세션, 비밀번호 변경과 복구 |
-| `src/server/conversation-messaging.js` | 대화 간 메시지 전달, 인용과 알림 |
-| `src/server/project-records.js` | 대화와 세션의 프로젝트 연결, 기록용 프로젝트 지도 |
-| `src/server/agy-acp.js` | Antigravity ACP 세션과 권한 요청, 실행 전 설정 확인 |
-| `src/server/cli-events.js` | CLI·워커 출력 해석, 도구 결과와 턴 종료 처리 |
-| `src/server/cluster-routes.js` | 워커 통신, 클러스터 관리, Git·WebDAV 요청 |
-| `src/server/version-routes.js` | 작업 버전·파일 이력·백업·Studio 요청 |
-| `src/server/history-routes.js` | 대화·작업 이력과 파일 차이 조회, 내보내기·요약 |
-| `src/server/window-status.js` | 창 상태 조회와 실시간 이벤트, 재접속 시 작업 복원 |
-| `src/server/agent-routes.js` | 모델의 창 도구 요청, 턴별 도구 권한과 승인 응답 |
-| `src/server/job-routes.js` | 첨부 업로드, 요청 전송·전환·취소, 작업 조회, 대화 전달과 포크 |
-| `src/server/collaboration-routes.js` | 팀·토론·예약과 다이제스트 요청, 대화별 역할과 검토 설정 |
-| `src/server/project-routes.js` | 프로젝트·폴더와 대화 연결, Git 초기화, 수동 스냅샷과 복원 요청 |
-| `src/server/conversation-routes.js` | 창 설정과 지시문 변경, 대화 이름·표시·연결·삭제, 새 대화와 외부 앱 열기 |
-| `src/server/window-http.js` | HTTP 요청 분배, 접속·출처 검사 순서와 재시작 중 작업 차단 |
-| `src/server/page-assets.js` | 대화창 파일, 로그인 화면 색상, 번역 스크립트와 화면 버전 |
-| `src/server/usage-log.js` | 턴별 사용량 파일 읽기·추가와 Codex 세션의 모델명 확인 |
-| `src/server/turn-completion.js` | 턴 종료, 세션·작업 기록 마감과 완료 알림 |
-| `src/server/remote-turn.js` | NAS 조정 서버의 원격 턴 위임과 워커 결과 기록 |
-| `src/server/turn-recording.js` | 턴 시작 시 작업 지침·복구 맥락 추가, 작업 버전과 변경 전 기준점 기록 |
-| `src/server/cli-process.js` | 로컬 CLI 실행, UTF-8 출력과 오류 읽기, 시간 제한과 종료 처리 |
-| `src/server/turn-runner.js` | 턴 시작, 준비 알림 순서, 실행 방식 선택 |
-| `src/server/session-state.js` | 창의 세션 파일 읽기·저장, 모델별 폴더 키와 대화 연결 조회 |
-| `src/server/cli-runtime.js` | 모델 CLI 위치 찾기, 보조 작업 폴더 선택, 자식 프로세스 환경과 턴별 도구 키 |
-| `src/server/codex-adapter.js` | Codex app-server와 창의 승인·실행 출력·턴 기록 연결 |
-| `src/server/work-stores.js` | 작업 기록·파일 저널·턴 컨텍스트·프로젝트 등록부 열기, `NAS_BACKUP_DIR` 제외 경로와 기동 점검 |
-| `src/server/file-scope.js` | 옆 패널에서 열 수 있는 대화별 폴더와 파일, 항상 차단할 경로 |
-| `src/server/snapshot-git.js` | 스냅샷·폴더 확인·저장소 초기화에 쓰는 Git 실행과 자동 스냅샷 기본값 |
-| `src/server/server-listeners.js` | 접속 주소·포트 선택, 중복 실행 검사, 기본 서버와 터널 포트 열기 |
-| `src/server/restart-guard.js` | 재시작을 기다려야 하는 작업, 저장된 파일의 문법과 자동 실행 루프 확인 |
-| `src/server/model-choices.js` | 세 모델의 이름, 권한 모드와 강도 입력, 화면·설정 도구에 표시할 선택지 |
+| `src/server/` | 서버 진입점 [`live-view.js`](src/server/live-view.js)는 환경 설정을 읽고 서비스를 연결합니다. [`server-timers.js`](src/server/server-timers.js)가 시작 후 작업을 예약하고 [`server-listeners.js`](src/server/server-listeners.js)가 포트를 엽니다. |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |
@@ -279,6 +248,157 @@ npm start
 | `tests/` | 단위·통합 시험과 가짜 CLI로 도는 서버 시험 |
 | `.github/workflows/` | CI `ci.yml`: push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test` |
 | 맨 위 파일 | `README.md`(영어)·`README.ko.md`(한국어), 변경 기록 `CHANGELOG.md`·`CHANGELOG.ko.md`, 기여 안내 `CONTRIBUTING.md`·`CONTRIBUTING.ko.md`, 에이전트가 따를 저장소 규칙 `AGENTS.md`, `LICENSE`, `NOTICE` |
+
+### 기능별 서버 파일
+
+항목을 펼치면 해당 소스 파일을 열 수 있습니다. [구현 안내](docs/ko/how-it-works.md#근거-코드)에는 같은 순서로 주요 함수가 나옵니다.
+
+<details>
+<summary>서버 시작과 재시작</summary>
+
+| 파일 | 역할 |
+|---|---|
+| [`live-view.js`](src/server/live-view.js) | 환경 설정과 경로 읽기, 서비스 연결과 시작 |
+| [`launch-guard.js`](src/server/launch-guard.js) | Node.js 버전 확인과 API 과금 환경변수 제거 |
+| [`server-listeners.js`](src/server/server-listeners.js) | 접속 주소·포트 선택, 중복 실행 검사, 기본 서버와 터널 포트 열기 |
+| [`server-timers.js`](src/server/server-timers.js) | 공유 기록 분할, 한도 조회, 예약 작업 확인과 시작 후 정리 시점 |
+| [`restart-guard.js`](src/server/restart-guard.js) | 재시작을 기다려야 하는 작업, 저장된 파일의 문법과 자동 실행 루프 확인 |
+| [`window-http.js`](src/server/window-http.js) | HTTP 요청 분배, 접속·출처 검사 순서와 재시작 중 작업 차단 |
+| [`window-status.js`](src/server/window-status.js) | 창 상태 조회와 실시간 이벤트, 재접속 시 작업 복원 |
+| [`page-assets.js`](src/server/page-assets.js) | 대화창 파일, 로그인 화면 색상, 번역 스크립트와 화면 버전 |
+| [`chat-page.js`](src/server/chat-page.js) | 대화창 HTML 조립 |
+| [`i18n.js`](src/server/i18n.js) | 창 언어 선택과 서버 문구 번역 |
+
+</details>
+
+<details>
+<summary>접속과 도구 권한</summary>
+
+| 파일 | 역할 |
+|---|---|
+| [`request-trust.js`](src/server/request-trust.js) | 요청 출처, 이 PC 판정과 프록시 주소 처리 |
+| [`window-access.js`](src/server/window-access.js) | 로그인 화면, 기기별 접속 세션, 비밀번호 변경과 복구 |
+| [`login-limit.js`](src/server/login-limit.js) | 주소별·전체 로그인 시도 제한 |
+| [`token-files.js`](src/server/token-files.js) | 로그인 파일 위치와 이전 이름에서의 이동 |
+| [`approvals.js`](src/server/approvals.js) | 승인 카드, 질문과 응답, Codex 허용 기록 |
+| [`agent-routes.js`](src/server/agent-routes.js) | 모델의 창 도구 요청, 턴별 도구 권한과 승인 응답 |
+| [`agent-settings.js`](src/server/agent-settings.js) | 모델이 읽고 변경할 수 있는 창 설정 |
+| [`window-settings.js`](src/server/window-settings.js) | 창과 도구의 설정 저장, 턴 기본값 적용 |
+
+</details>
+
+<details>
+<summary>대화와 모델 간 협업</summary>
+
+| 파일 | 역할 |
+|---|---|
+| [`session-state.js`](src/server/session-state.js) | 창의 세션 파일 읽기·저장, 모델별 폴더 키와 대화 연결 조회 |
+| [`shared-log.js`](src/server/shared-log.js) | 공유 대화 기록 읽기, 갱신과 파일 분할 |
+| [`conversations.js`](src/server/conversations.js) | 세션 탐색, 대화 묶기와 목록 조회 |
+| [`conversation-routes.js`](src/server/conversation-routes.js) | 창 설정과 지시문 변경, 대화 이름·표시·연결·삭제, 새 대화와 외부 앱 열기 |
+| [`conversation-messaging.js`](src/server/conversation-messaging.js) | 대화 간 메시지 전달, 인용과 알림 |
+| [`conversation-batches.js`](src/server/conversation-batches.js) | 여러 모델에 동시 전송, 대화 연결과 합치기 |
+| [`conversation-helpers.js`](src/server/conversation-helpers.js) | 대화 제목 지정과 요약 |
+| [`conversation-purge.js`](src/server/conversation-purge.js) | 대화 삭제 절차와 중단된 정리 재개 |
+| [`conversation-delete.js`](src/server/conversation-delete.js) | 삭제 표시 판정, 기록 파일 정리와 첨부 경로 확인 |
+| [`open-session.js`](src/server/open-session.js) | 데스크톱 앱이나 터미널에서 세션 열기 |
+| [`agent-messages.js`](src/server/agent-messages.js) | 모델 간 메시지와 응답 관리 |
+| [`claude-inbox.js`](src/server/claude-inbox.js) | 실행 중인 Claude 턴으로 메시지 전달 |
+| [`collaboration-routes.js`](src/server/collaboration-routes.js) | 팀·토론·예약과 다이제스트 요청, 대화별 역할과 검토 설정 |
+| [`debates.js`](src/server/debates.js) | 토론 순서, 발언과 종료 처리 |
+| [`teams.js`](src/server/teams.js) | 여러 모델이 맡은 단계별 팀 작업 |
+| [`auto-review.js`](src/server/auto-review.js) | 자동 검토 모델과 권한 선택, 검토 예약 |
+| [`schedules.js`](src/server/schedules.js) | 예약 작업, 놓친 실행 처리와 하루 다이제스트 |
+
+</details>
+
+<details>
+<summary>모델 선택, 사용량과 한도</summary>
+
+| 파일 | 역할 |
+|---|---|
+| [`model-choices.js`](src/server/model-choices.js) | 세 모델의 이름, 권한 모드와 강도 입력, 화면·설정 도구에 표시할 선택지 |
+| [`model-catalog.js`](src/server/model-catalog.js) | 모델 목록 선택과 작업자별 캐시 |
+| [`codex-models.js`](src/server/codex-models.js) | Codex CLI가 제공하는 모델과 추론 강도 조회 |
+| [`claude-cli.js`](src/server/claude-cli.js) | Claude 모델 이름과 버전 조회, CLI 자동 업데이트 |
+| [`agy-cli.js`](src/server/agy-cli.js) | Antigravity 모델 목록과 구독 한도 조회 |
+| [`usage-log.js`](src/server/usage-log.js) | 턴별 사용량 파일 읽기·추가와 Codex 세션의 모델명 확인 |
+| [`usage.js`](src/server/usage.js) | 토큰 집계, 비용 추정과 사용량 보고서 |
+| [`subscription-limits.js`](src/server/subscription-limits.js) | 구독 한도 표시, 저장과 위임 가능 여부 판단 |
+| [`claude-limits.js`](src/server/claude-limits.js) | Claude 한도와 갱신 상태 확인 |
+| [`codex-limits.js`](src/server/codex-limits.js) | Codex 한도 이벤트와 세션 기록 읽기 |
+
+</details>
+
+<details>
+<summary>턴 실행과 모델 프로세스</summary>
+
+| 파일 | 역할 |
+|---|---|
+| [`job-routes.js`](src/server/job-routes.js) | 첨부 업로드, 요청 전송·전환·취소, 작업 조회, 대화 전달과 포크 |
+| [`job-queue.js`](src/server/job-queue.js) | 모델별 작업 대기열과 바로 실행 |
+| [`prompts.js`](src/server/prompts.js) | 모델로 보낼 지시문과 대화 기록 조립 |
+| [`turn-runner.js`](src/server/turn-runner.js) | 턴 시작, 준비 알림 순서, 실행 방식 선택 |
+| [`agent-command.js`](src/server/agent-command.js) | CLI 실행 인수와 대화 도구 설정 생성 |
+| [`cli-runtime.js`](src/server/cli-runtime.js) | 모델 CLI 위치 찾기, 보조 작업 폴더 선택, 자식 프로세스 환경과 턴별 도구 키 |
+| [`cli-command.js`](src/server/cli-command.js) | 실행 파일 또는 스크립트 실행기로 명령 구성 |
+| [`cli-process.js`](src/server/cli-process.js) | 로컬 CLI 실행, UTF-8 출력과 오류 읽기, 시간 제한과 종료 처리 |
+| [`cli-events.js`](src/server/cli-events.js) | CLI·워커 출력 해석, 도구 결과와 턴 종료 처리 |
+| [`kill-tree.js`](src/server/kill-tree.js) | 턴이나 터미널이 시작한 자식 프로세스 종료 |
+| [`agy-acp.js`](src/server/agy-acp.js) | Antigravity ACP 세션과 권한 요청, 실행 전 설정 확인 |
+| [`codex-adapter.js`](src/server/codex-adapter.js) | Codex app-server와 창의 승인·실행 출력·턴 기록 연결 |
+| [`codex-appserver.js`](src/server/codex-appserver.js) | Codex app-server 실행, 권한 정책과 실행 중 추가 지시 |
+| [`remote-turn.js`](src/server/remote-turn.js) | NAS 조정 서버의 원격 턴 위임과 워커 결과 기록 |
+| [`cluster-routes.js`](src/server/cluster-routes.js) | 워커 통신, 클러스터 관리, Git·WebDAV 요청 |
+| [`turn-completion.js`](src/server/turn-completion.js) | 턴 종료, 세션·작업 기록 마감과 완료 알림 |
+| [`turn-end.js`](src/server/turn-end.js) | 턴이 끝난 이유 분류 |
+
+</details>
+
+<details>
+<summary>작업 기록과 컨텍스트</summary>
+
+| 파일 | 역할 |
+|---|---|
+| [`history-routes.js`](src/server/history-routes.js) | 대화·작업 이력과 파일 차이 조회, 내보내기·요약 |
+| [`turn-recording.js`](src/server/turn-recording.js) | 턴 시작 시 작업 지침·복구 맥락 추가, 작업 버전과 변경 전 기준점 기록 |
+| [`turn-steps.js`](src/server/turn-steps.js) | 실시간 작업 단계와 완료된 턴의 단계 기록 |
+| [`turn-step-store.js`](src/server/turn-step-store.js) | 파일 변경 여부를 확인하는 단계 기록 캐시 |
+| [`turn-files.js`](src/server/turn-files.js) | 턴별로 수정한 파일 기록과 조회 |
+| [`claude-subagents.js`](src/server/claude-subagents.js) | Claude 하위 에이전트 실행 기록과 사용량 |
+| [`codex-child-sessions.js`](src/server/codex-child-sessions.js) | Codex 보조 세션 판정과 작업 로그 읽기 |
+| [`context-usage.js`](src/server/context-usage.js) | 모델별 컨텍스트 크기와 사용률 계산 |
+| [`context-monitor.js`](src/server/context-monitor.js) | 실행 중인 턴과 저장 기록의 컨텍스트 사용량 조회 |
+| [`context-continuation.js`](src/server/context-continuation.js) | 새 세션과 다른 모델로 이전 대화 맥락 전달 |
+
+</details>
+
+<details>
+<summary>프로젝트, 버전과 복원</summary>
+
+| 파일 | 역할 |
+|---|---|
+| [`project-routes.js`](src/server/project-routes.js) | 프로젝트·폴더와 대화 연결, Git 초기화, 수동 스냅샷과 복원 요청 |
+| [`project-records.js`](src/server/project-records.js) | 대화와 세션의 프로젝트 연결, 기록용 프로젝트 지도 |
+| [`work-stores.js`](src/server/work-stores.js) | 작업 기록·파일 저널·턴 컨텍스트·프로젝트 등록부 열기, `NAS_BACKUP_DIR` 제외 경로와 기동 점검 |
+| [`work-branch.js`](src/server/work-branch.js) | 모델별 작업 분기 생성, 확인과 병합 |
+| [`version-routes.js`](src/server/version-routes.js) | 작업 버전·파일 이력·백업·Studio 요청 |
+| [`snapshot-git.js`](src/server/snapshot-git.js) | 스냅샷·폴더 확인·저장소 초기화에 쓰는 Git 실행과 자동 스냅샷 기본값 |
+| [`snapshots.js`](src/server/snapshots.js) | Git 스냅샷 저장, 복원과 오래된 참조 정리 |
+
+</details>
+
+<details>
+<summary>옆 패널</summary>
+
+| 파일 | 역할 |
+|---|---|
+| [`file-scope.js`](src/server/file-scope.js) | 옆 패널에서 열 수 있는 대화별 폴더와 파일, 항상 차단할 경로 |
+| [`file-view.js`](src/server/file-view.js) | 옆 패널에서 텍스트와 이미지 파일 읽기 |
+| [`terminals.js`](src/server/terminals.js) | 대화별 터미널과 모델이 실행한 명령 |
+| [`browser-pane.js`](src/server/browser-pane.js) | 대화별 브라우저 탭과 입력 처리 |
+
+</details>
 
 ## 문서와 그림 고치는 법
 

@@ -9,6 +9,7 @@ This document covers how to keep the server running, the conditions for **Restar
 ## Contents
 
 - [Keeping the server running](#keeping-the-server-running)
+- [Background tasks at startup](#background-tasks-at-startup)
 - [Port check and exit codes](#port-check-and-exit-codes)
 - [Restart server](#restart-server)
 - [Claude CLI auto-update and model names](#claude-cli-auto-update-and-model-names)
@@ -56,6 +57,25 @@ The author keeps a PowerShell script on the PC and starts it from Windows Startu
 - Capture the server's output to a file. The server does not write a log file of its own; it writes only to the console.
 - Do not start the loop from a shell inside another app. According to the comments in the author's script, a loop started inside the Claude desktop app ends together with the app, so when the script notices that case it re-runs the Startup entry through Explorer and bows out. Also, files the app created under `%LOCALAPPDATA%` are sometimes not visible at Windows sign-in, so the loop folder is kept outside `AppData`.
 - Windows PowerShell 5.1 may read a script without a BOM in the ANSI code page, so do not write Korean paths directly in the script (the author assembles them from code points).
+
+## Background tasks at startup
+
+`src/server/server-timers.js` registers timers as each service becomes ready. The table shows the default check times. Each service decides whether to refresh data or run work.
+
+| Task | First run | Subsequent runs |
+|---|---|---|
+| Antigravity models | After 1.5 seconds if the executable exists | No repeats |
+| Interrupted conversation cleanup | After 3 seconds if work remains | No repeats |
+| Antigravity subscription limits | After 8 seconds | No repeats |
+| Check for shared log rotation | After 10 seconds | Hourly from registration |
+| Keep the event stream alive | After 15 seconds | Every 15 seconds |
+| Check for scheduled jobs | After 15 seconds | Every 30 seconds from registration |
+| Prune old snapshot references | After 20 seconds | No repeats |
+| Check Claude subscription limits | After 1 minute | Every 30 minutes after the first check |
+| Check Claude model names | After 90 seconds | Every 30 minutes after the first check |
+| Check for Claude CLI updates | After 10 minutes | Every 10 minutes after the first check |
+
+For example, the server checks for scheduled work at 15, 30 and 60 seconds. It checks Claude limits at 1, 31 and 61 minutes and fetches fresh values only when the previous reading is old enough. `CLAUDE_PROBE_START_MS` sets the initial delay for model discovery. `CLAUDE_UPDATE_CHECK_MS` sets the update check interval. Unless you set `CLAUDE_UPDATE_START_MS`, the first update check uses the same delay.
 
 ## Port check and exit codes
 
@@ -406,7 +426,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 
 ## Source code
 
-- `src/server/live-view.js` — scheduling Claude limit checks, scheduling initial Antigravity checks, scheduling Claude model checks and CLI updates, scheduling record file rotation checks
+- `src/server/live-view.js` — configuration, paths, service initialization and startup
 - `src/server/conversations.js` — session discovery, conversation grouping and listing, title selection, transcript-head cache
 - `src/server/turn-steps.js` — live steps, tool labels, subagent updates and finished-turn records; uses the existing step journal cache
 - `src/server/conversation-batches.js` — multi-model sends, merge candidates and the merge history in `merge-log.jsonl`
@@ -446,6 +466,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 - `src/server/server-listeners.js` — Before binding, the server tries the same port on `127.0.0.1`. It exits with code 3 if another program answers or already holds the main port. If only the tunnel port fails to open, the server logs the error and keeps the primary listener running.
 - `src/server/restart-guard.js` — Checks for running and queued turns and work in progress between steps. It checks saved files and the autostart loop before a restart and schedules exit half a second after the request is accepted.
 - `src/server/model-choices.js` — Defines the accepted agent names and permission modes and their defaults. Each request from the window or the settings tool reads the current model lists and reasoning effort choices.
+- `src/server/server-timers.js` — Schedules initial checks and recurring work as each service becomes ready.
 - `src/server/conversation-purge.js` — checks and deletion markers for a conversation (`deleteConversation`), retries for pending cleanup (`purgePending`)
 - `src/server/window-settings.js` — default working folder selection (`defaultCwd`), turn timeout calculation (`turnTimeoutMs`) and settings changes (`applySetting`)
 - `src/server/job-queue.js` — queueing and wait reasons (`enqueue`, `blockedBy`), queued card data (`queuedView`), starting and switching turns (`pump`, `preemptJob`)

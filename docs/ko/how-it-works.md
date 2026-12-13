@@ -66,13 +66,14 @@ flowchart LR
 
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
 - **서버**는 `bin/server.js`가 Node.js 버전(24 이상)을 확인하고 `src/server/live-view.js`를 불러오면서 시작합니다. 한 프로세스가 HTTP 요청, 작업 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약과 클러스터 조정을 맡습니다.
+- `src/server/server-timers.js`가 서비스별 타이머를 등록합니다. 최초 실행과 반복 간격은 [서버 시작 후 작업 일정](operations.md#서버-시작-후-작업-일정)에서 확인할 수 있습니다.
 - `src/server/usage-log.js`가 사용량 기록을 저장합니다. `src/server/usage.js`는 최신 기록과 모델 별칭을 조회해 토큰 형식을 통일하고 금액 추정치와 사용량 보고서를 만듭니다. 한도 정보는 콜백으로 요청합니다.
-- `src/server/snapshot-git.js`는 자동 스냅샷 설정을 읽고 Git을 실행합니다. `src/server/snapshots.js`가 스냅샷을 저장하고 복원합니다. 복원 전에 실행 중인 작업을 확인하고 복원이 끝날 때까지 재시작을 막습니다. 서버는 시작 20초 뒤에 오래된 참조 정리를 실행하도록 예약합니다. `src/server/history-routes.js`가 요청마다 최신 목록을 읽고 `src/server/project-routes.js`가 수동 스냅샷과 복원 요청을 받습니다. 복원 요청에 `dry`를 설정하면 변경 내용을 미리 볼 수 있습니다.
-- `src/server/claude-cli.js`는 로컬 Claude 턴의 시작 정보와 `claude -p /cost`의 결과에서 별칭별 모델 이름과 버전을 읽습니다. CLI 실행 파일의 크기나 수정 시각이 바뀌면 캐시를 비우고 모델 이름을 다시 확인합니다. 이 모듈은 `claude update`도 실행합니다. `live-view.js`는 확인 주기를 정합니다. `window-status.js`는 `/api/meta`로 모델 목록과 업데이트 상태를 제공합니다. 업데이트 중에는 `job-queue.js`가 새 Claude 턴을 대기열에 둡니다.
+- `src/server/snapshot-git.js`는 자동 스냅샷 설정을 읽고 Git을 실행합니다. `src/server/snapshots.js`가 스냅샷을 저장하고 복원합니다. 복원 전에 실행 중인 작업을 확인하고 복원이 끝날 때까지 재시작을 막습니다. `server-timers.js`는 시작 20초 뒤에 오래된 참조 정리를 실행하도록 예약합니다. `src/server/history-routes.js`가 요청마다 최신 목록을 읽고 `src/server/project-routes.js`가 수동 스냅샷과 복원 요청을 받습니다. 복원 요청에 `dry`를 설정하면 변경 내용을 미리 볼 수 있습니다.
+- `src/server/claude-cli.js`는 로컬 Claude 턴의 시작 정보와 `claude -p /cost`의 결과에서 별칭별 모델 이름과 버전을 읽습니다. CLI 실행 파일의 크기나 수정 시각이 바뀌면 캐시를 비우고 모델 이름을 다시 확인합니다. 이 모듈은 `claude update`도 실행합니다. `server-timers.js`는 확인 주기를 정합니다. `window-status.js`는 `/api/meta`로 모델 목록과 업데이트 상태를 제공합니다. 업데이트 중에는 `job-queue.js`가 새 Claude 턴을 대기열에 둡니다.
 - `src/server/subscription-limits.js`는 세 도구의 한도와 각 기간의 기록 시각을 `usage-limits.json`에 저장합니다. 사용량 패널에는 초기화 시각에 도달한 값을 만료로 표시합니다. `list_conversations`와 `delegate`는 대상 모델에 적용되는 5시간·주간 한도와 사용자가 남겨 두기로 한 비율을 함께 확인합니다.
 - `src/server/codex-limits.js`는 로컬 서버와 작업자가 보낸 Codex 한도 이벤트를 같은 방식으로 처리합니다. 예를 들어 5시간 사용률만 들어오면 주간 사용률과 그 기록 시각, 요금제, 크레딧 잔액은 그대로 둡니다. 세션 파일에서 읽은 값은 현재 값보다 최신일 때만 반영합니다. 저장과 화면 알림은 `subscription-limits.js`의 `noteLimits`가 맡습니다.
-- `src/server/agy-cli.js`는 `agy models`를 백그라운드에서 실행하고 그동안 캐시된 목록을 반환합니다. 목록은 한 시간 동안 재사용하며 조회에 실패하면 5분 뒤부터 다시 요청할 수 있습니다. ACP 세션을 열거나 이어갈 때 받은 목록이 비어 있지 않으면 같은 캐시를 갱신합니다. 이 모듈은 `agy -p /usage`가 보고한 남은 비율도 사용률로 바꿉니다. `live-view.js`는 시작 시 조회를 예약합니다.
-- `src/server/claude-limits.js`는 Claude 턴의 한도 이벤트를 `/usage`가 쓰는 창 이름에 맞추고 이전 기록에서 중복된 창을 정리합니다. `.claude.json`의 CLI 캐시를 읽고 갱신할 때가 되면 `claude -p /usage`를 실행합니다. `live-view.js`는 백그라운드 확인을 예약하고 `history-routes.js`가 `/api/usage` 요청을 처리합니다. 턴 이벤트를 받으면 해당 창만 갱신하고 전체 한도 값을 받으면 Claude의 모든 창을 교체합니다.
+- `src/server/agy-cli.js`는 `agy models`를 백그라운드에서 실행하고 그동안 캐시된 목록을 반환합니다. 목록은 한 시간 동안 재사용하며 조회에 실패하면 5분 뒤부터 다시 요청할 수 있습니다. ACP 세션을 열거나 이어갈 때 받은 목록이 비어 있지 않으면 같은 캐시를 갱신합니다. 이 모듈은 `agy -p /usage`가 보고한 남은 비율도 사용률로 바꿉니다. `server-timers.js`는 시작 시 조회를 예약합니다.
+- `src/server/claude-limits.js`는 Claude 턴의 한도 이벤트를 `/usage`가 쓰는 창 이름에 맞추고 이전 기록에서 중복된 창을 정리합니다. `.claude.json`의 CLI 캐시를 읽고 갱신할 때가 되면 `claude -p /usage`를 실행합니다. `server-timers.js`는 백그라운드 확인을 예약하고 `history-routes.js`가 `/api/usage` 요청을 처리합니다. 턴 이벤트를 받으면 해당 창만 갱신하고 전체 한도 값을 받으면 Claude의 모든 창을 교체합니다.
 - `src/server/open-session.js`는 Claude 앱의 세션 목록과 Codex의 로컬 기록을 확인하고, 데스크톱 앱이나 터미널에서 세션을 엽니다. `conversation-routes.js`는 `/api/open` 요청이 이 PC에서 왔는지와 세션 ID 형식을 확인합니다.
 - 모델이 `work_branch`를 호출하면 `agent-routes.js`가 `/api/work-branch` 요청이 이 PC에서 왔는지, 분기 열쇠가 실행 중인 턴의 것인지 확인합니다. `src/server/work-branch.js`는 다른 모델에 분기 작업을 맡기고 필요할 때 합치기 승인을 요청합니다. 사본 생성과 파일 합치기는 `src/studio/core/studio-branch.js`가 맡습니다.
 - `src/server/model-catalog.js`는 로컬에서 실행할 Codex CLI의 모델 목록을 조회하고 Codex·Antigravity 작업자 목록을 `worker-models-cache.json`에 보관합니다. 로컬 Antigravity 목록은 `agy-cli.js`의 `agyModels`에서 받습니다.
@@ -83,9 +84,9 @@ flowchart LR
 - `src/server/conversation-helpers.js`는 첫 요청과 답변으로 제목 없는 대화의 제목을 짓거나, 요약 요청을 받으면 대화 기록을 Claude Haiku로 요약합니다. 서버가 턴이 끝난 뒤 제목 생성을 요청하고 `src/server/history-routes.js`가 `/api/summarize` 경로를 처리합니다. `schedules.js`의 일일 다이제스트도 같은 Haiku 호출을 사용하며, 이 호출은 사용량을 기록하고 한도 갱신을 처리합니다.
 - `src/server/turn-files.js`는 도구가 보고한 경로를 모으고, 도구 호출 ID로 수정 요청과 실행 결과를 짝짓습니다. 확인된 수정은 작업 기록에 전달하고, 턴에서 다룬 파일 목록에는 경로마다 한 항목만 넣습니다. 턴이 끝날 때 기록할 파일이 있으면 `turn-files.jsonl`에 목록을 추가합니다. 서버가 기록 파일 경로, 제외할 경로, 작업 기록과 파일 저널 연결을 제공합니다.
 - 서버가 시작할 때 `NAS_BACKUP_DIR`로 받은 절대 경로는 `src/server/work-stores.js`에서 파일 저널과 개별 파일 자동 기록의 제외 목록에 넣습니다. 이 폴더나 그 하위 폴더를 작업 폴더로 열면 자동으로 기준 사본을 만들지 않습니다. 등록 프로젝트의 전체 스냅샷 규칙은 그대로입니다.
-- **공유 대화 기록**은 `src/server/shared-log.js`가 읽습니다. 마지막으로 읽은 위치부터 완성된 줄을 모으고, 새로 발견한 보관 파일의 기록과 합쳐 시각순으로 정렬합니다. 세션에 삭제 시각이 있으면 그 시각까지의 기록을 제외합니다. `live-view.js`가 파일 분할 검사를 예약합니다. 대화를 삭제하면 `conversation-purge.js`가 기록 정리를 요청합니다.
+- **공유 대화 기록**은 `src/server/shared-log.js`가 읽습니다. 마지막으로 읽은 위치부터 완성된 줄을 모으고, 새로 발견한 보관 파일의 기록과 합쳐 시각순으로 정렬합니다. 세션에 삭제 시각이 있으면 그 시각까지의 기록을 제외합니다. `server-timers.js`가 파일 분할 검사를 예약합니다. 대화를 삭제하면 `conversation-purge.js`가 기록 정리를 요청합니다.
 - **대화 탐색과 목록**: `src/server/conversations.js`는 알려진 Claude·Codex·Antigravity 세션을 탐색하고 공유 기록 및 아직 첫 턴이 기록되지 않은 분기와 합친 뒤, 연결된 세션을 대화로 묶습니다. 대화 파일 앞부분의 캐시, 제목 선택, 정렬, 하위 세션 목록도 맡습니다. 설정 저장, 실행 중인 작업과 하위 세션 탐색기는 서버에 남고, 조회 함수와 콜백으로 최신 세션·기록·작업·사용량·대화 연결을 모듈에 전달합니다.
-- **예약 실행과 다이제스트**: `src/server/schedules.js`는 한국 시간 기준 이전·다음 예정 시각과 놓친 실행의 허용 시간을 계산하고, 예약 작업의 등록·완료 기록, 지난 24시간 공유 기록의 다이제스트 생성과 목록을 맡습니다. 세션 설정·공유 기록·재시작 여부는 조회 함수로 읽고, 작업 번호 발급·대기열 등록·저장·알림·모델 호출·재시작 보호는 서버 콜백으로 연결합니다. `collaboration-routes.js`가 예약과 다이제스트 요청을 처리하고 `live-view.js`가 주기 실행 타이머를 시작합니다.
+- **예약 실행과 다이제스트**: `src/server/schedules.js`는 한국 시간 기준 이전·다음 예정 시각과 놓친 실행의 허용 시간을 계산하고, 예약 작업의 등록·완료 기록, 지난 24시간 공유 기록의 다이제스트 생성과 목록을 맡습니다. 세션 설정·공유 기록·재시작 여부는 조회 함수로 읽고, 작업 번호 발급·대기열 등록·저장·알림·모델 호출·재시작 보호는 서버 콜백으로 연결합니다. `collaboration-routes.js`가 예약과 다이제스트 요청을 처리하고 `server-timers.js`가 주기 실행 타이머를 시작합니다.
 - **작업 과정 기록**: `src/server/turn-steps.js`는 실시간 단계 목록을 조립하고, 텍스트의 용도가 정해질 때까지 모아 두며, 도구 표시 문구·종료 상태와 하위 에이전트 단계를 처리합니다. 기존 `turn-step-store.js`의 기록 캐시를 통해 종료된 턴을 저장하고 서버가 조회할 기록을 읽습니다. 최신 컨텍스트·버전 저장소는 조회 함수로 받고, 알림·도구 결과·모델 이름·대화 루트는 콜백으로 연결합니다. `src/server/history-routes.js`가 작업 기록을 조회합니다. 한 턴이 여러 프로젝트를 수정했다면 파일 이름 앞에 프로젝트 이름을 붙여 구분합니다. 요약의 단계 수는 하위 에이전트의 중첩 단계를 제외합니다.
 - **팀 작업 진행**: `src/server/teams.js`는 팀 실행별 상태, 팀원 작업과 프롬프트, 동시·순차 실행, 결과 종합, 완료와 중단을 맡습니다. 세션의 역할·작업·대기열의 최신 상태는 조회 함수로 읽고, 작업 번호 발급·대화 조회·팀원 모델 선택·대기열 등록·알림·실행 종료는 콜백으로 연결합니다. 대기 콜백은 순차 실행의 단계 사이에도 재시작 보호를 유지합니다. `collaboration-routes.js`가 입력을 검사하고 팀 구성을 저장하며 실행 번호를 발급합니다.
 - **토론 진행**: `src/server/debates.js`는 토론별 상태, 프롬프트와 발언 순서, 세션 이어가기, 발언 사이 대기, 완료와 중단을 맡습니다. 세션·작업·대기열의 최신 상태는 조회 함수로 읽고, 작업 번호 발급·대화 조회·대기열 등록·알림·실행 종료는 콜백으로 연결합니다. 대기 콜백은 발언 사이에도 재시작 보호를 유지합니다. `collaboration-routes.js`가 입력을 검사하고 토론 번호를 발급합니다.
@@ -338,7 +339,7 @@ CLI가 결과를 보내거나 프로세스가 종료되면 서버는 `src/server
 1. 세션마다 삭제 표시(`sessions.deleted[세션] = 삭제 시각`)를 두고 이름·고정·숨김·요약·검토·역할·연결·폴더별 마지막 세션 등 대화별 상태를 지웁니다. 삭제 표시와 남은 정리 목록(`sessions.deletePending`)을 함께 `webchat-sessions.json`에 저장합니다. 삭제 표시는 계속 남습니다. 공유 기록과 대화 목록에서 삭제 시각까지의 기록은 빠지고, 같은 세션에 그 뒤로 생긴 기록만 새 대화로 보입니다.
 2. 열린 모든 화면에 SSE `conv.deleted`(대화 번호와 세션 목록)를 보냅니다. 화면은 목록·기록·초안에서 해당 대화를 뺍니다. 서버는 그 대화의 터미널을 종료합니다.
 3. `purgePending`은 한 번에 하나씩 정리합니다. `purgeDeleted`가 공유 기록과 나뉜 예전 기록 파일, `turn-files.jsonl`, `steps/<세션>.jsonl`에서 해당 기록을 지웁니다. 작업 기록 DB의 턴 기록(`tc_turns`와 그 단계·파일 참조·검색 색인·연결)과 프로젝트 지정도 지우고 훅용 지도를 다시 씁니다. 첨부는 `uploads` 안에 있고 다른 기록이나 작업에서 쓰지 않을 때만 지웁니다. 정리하는 동안 서버는 재시작을 거절합니다.
-4. 끝낸 항목은 `deletePending`에서 뺍니다. 남은 항목은 다음 서버 시작 3초 뒤에 `live-view.js`가 다시 정리를 요청합니다.
+4. 끝낸 항목은 `deletePending`에서 뺍니다. 남은 항목은 다음 서버 시작 3초 뒤에 `server-timers.js`가 다시 정리를 요청합니다.
 
 다른 프로세스가 공유 기록에 줄을 덧붙일 수 있습니다. `conversation-delete.js`의 `guardedRewrite`는 남길 내용을 같은 폴더의 임시 파일에 쓴 뒤 원본의 크기와 수정 시각을 다시 확인합니다. 둘 다 그대로일 때만 파일을 교체합니다. 원본이 바뀌면 다시 읽고 최대 5회까지 시도합니다.
 
@@ -568,70 +569,116 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 저장 파일 경로, 서버 연결
-- `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
-- `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
-- `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
-- `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
-- `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
-- `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
-- `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
-- `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
-- `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
-- `src/server/agent-routes.js` — `createAgentRoutes`, `settingsToolOn`, `keyOk`, `requestApproval`, `decideApproval`, `agent`, `send`, `delegate`, `ownJob`
-- `src/server/job-routes.js` — `createUploads`, `validAttachment`, `createJobRoutes`, `send`, `lastFolder`, `preempt`, `stop`, `status`, `relay`, `fork`
-- `src/server/collaboration-routes.js` — `createCollaborationRoutes`, `listSchedules`, `saveSchedule`, `digestNow`, `listTeams`, `team`, `runTeam`, `debate`
-- `src/server/project-routes.js` — `createProjectRoutes`, `listProjects`, `realGroup`, `assignConversation`, `createFolder`, `updateProject`, `snapshot`, `restore`, `gitInit`
-- `src/server/conversation-routes.js` — `createConversationRoutes`, `instructions`, `settings`, `open`, `flags`, `rename`, `remove`, `batches`, `link`, `reset`
-- `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
-- `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`
-- `src/server/usage-log.js` — `createUsageLog`, `readUsageLog`, `getUsageLog`, `recordUsage`, `codexModelOf`
-- `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
-- `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
-- `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
-- `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
-- `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
-- `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
-- `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
-- `src/server/codex-adapter.js` — `createCodexAdapter`, `spawnEnv`, `onSession`, `onTool`, `cancelAsk`
-- `src/server/work-stores.js` — `openWorkStores`, `workFolders`, `openTurnContext`, `shouldVersion`, `autoExcludes`, `checkStudioProjects`
-- `src/server/file-scope.js` — `createFileScope`, `scope`, `never`, `vaultFiles`
-- `src/server/snapshot-git.js` — `createSnapshotGit`, `git`, `snapshotsOn`, `activeJobs`
+### 서버 시작과 재시작
+
+- `src/server/live-view.js` — 환경 설정과 경로, 서비스 연결, 서버 시작
+- `src/server/launch-guard.js` — Node 버전 확인, API 과금 환경변수 지우기
 - `src/server/server-listeners.js` — `listenAddress`, `proxyOptions`, `startListeners`, `whenPortFree`
+- `src/server/server-timers.js` — `startLogRotation`, `startWindowPings`, `scheduleSnapshotCleanup`, `startClaudeLimits`, `claudeTiming`, `repeatAfter`, `primeAntigravity`, `startScheduleChecks`, `schedulePendingCleanup`
 - `src/server/restart-guard.js` — `createRestartGuard`, `holdWork`, `later`, `busyReason`, `restartBlocker`, `scheduleExit`, `CHECKED_MODULES`
-- `src/server/model-choices.js` — `createModelChoices`, `asAgent`, `asMode`, `other`, `othersOf`, `NAME`, `AGENTS`, `MODES`, `EFFORT_RE`
-- `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
-- `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
-- `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
-- `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
-- `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
-- `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
+- `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
+- `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`
+- `src/server/chat-page.js` — `loadChatPage`
+- `src/server/i18n.js` — `setLang`, `current`, `T`
+
+### 접속과 도구 권한
+
+- `src/server/request-trust.js` — `createRequestTrust`, `loopbackHost`, `isLoopbackAddr`
+- `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
+- `src/server/login-limit.js` — `createLoginLimiter`, `addressKey`
+- `src/server/token-files.js` — `settle`, `legacyDirFor`
 - `src/server/approvals.js` — `createApprovals`, `askTool`, `approvalAsk`, `approvalSummary`, `approvalDecide`, `pendingApprovals`, `approvalsOf`, `codexAllowed`, `codexAllow`, `revokeCodex`, `forgetCodexSessions`
+- `src/server/agent-routes.js` — `createAgentRoutes`, `settingsToolOn`, `keyOk`, `requestApproval`, `decideApproval`, `agent`, `send`, `delegate`, `ownJob`
+- `src/server/agent-settings.js` — `createAgentSettings`
+- `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
+
+### 대화와 모델 간 협업
+
+- `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
+- `src/server/shared-log.js` — `createSharedLog`, `refresh`, `rebuild`, `isDeleted`, `rotateIfNeeded`
+- `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
+- `src/server/conversation-routes.js` — `createConversationRoutes`, `instructions`, `settings`, `open`, `flags`, `rename`, `remove`, `batches`, `link`, `reset`
+- `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
+- `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/conversation-helpers.js` — `createConversationHelpers`, `askHaiku`, `maybeAutoName`, `summarize`
+- `src/server/conversation-purge.js` — `createConversationPurge`, `convBusyReason`, `convReferences`, `deleteConversation`, `markDeleted`, `purgePending`, `purgeDeleted`
+- `src/server/conversation-delete.js` — `guardedRewrite`, `covered`, `attachmentPaths`, `insideDir`
+- `src/server/open-session.js` — `createOpenSession`
+- `src/server/agent-messages.js` — `createMessenger`, `post`, `reply`, `wait`
+- `src/server/claude-inbox.js` — `createClaudeInbox`
+- `src/server/collaboration-routes.js` — `createCollaborationRoutes`, `listSchedules`, `saveSchedule`, `digestNow`, `listTeams`, `team`, `runTeam`, `debate`
+- `src/server/debates.js` — `createDebates`, `debatePrompt`, `debateToolPrompt`, `startDebate`, `nextDebateTurn`, `finishDebate`, `stopDebate`
+- `src/server/teams.js` — `createTeams`, `teamMemberJob`, `teamTotal`, `startTeamRun`, `teamPipelineStep`, `teamMerge`, `finishTeam`, `stopTeam`
 - `src/server/auto-review.js` — `reviewDefault`, `maybeAutoReview`
+- `src/server/schedules.js` — `createSchedules`, `missedGraceMs`, `lastDue`, `nextDue`, `runSchedule`, `runDigest`, `digestList`, `tickSchedules`
+
+### 모델 선택, 사용량과 한도
+
+- `src/server/model-choices.js` — `createModelChoices`, `asAgent`, `asMode`, `other`, `othersOf`, `NAME`, `AGENTS`, `MODES`, `EFFORT_RE`
+- `src/server/model-catalog.js` — `createModelCatalog`
+- `src/server/codex-models.js` — `createCodexModelList`, `queryCodexModels`
+- `src/server/claude-cli.js` — `createClaudeCli`, `claudeModelName`, `claudeModelList`, `claudeNoteModel`, `claudeProbe`, `claudeUpdate`, `claudeCliState`
+- `src/server/agy-cli.js` — `createAgyCli`, `agyModels`, `noteAgySessionModels`, `agyLimitsRefresh`, `parseAgyUsage`
+- `src/server/usage-log.js` — `createUsageLog`, `readUsageLog`, `getUsageLog`, `recordUsage`, `codexModelOf`
+- `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
+- `src/server/subscription-limits.js` — `createSubscriptionLimits`, `noteLimits`, `limitView`, `limitLine`, `windowsFor`, `availability`, `modelsSummary`
+- `src/server/claude-limits.js` — `createClaudeLimits`, `normalizeClaudeLimits`, `claudeLimitsRefresh`, `claudeLimitState`
+- `src/server/codex-limits.js` — `createCodexLimits`, `noteCodexLive`, `codexLimitsFromRollouts`
+
+### 턴 실행과 모델 프로세스
+
+- `src/server/job-routes.js` — `createUploads`, `validAttachment`, `createJobRoutes`, `send`, `lastFolder`, `preempt`, `stop`, `status`, `relay`, `fork`
+- `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
+- `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`
+- `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
+- `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
+- `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
+- `src/server/cli-command.js` — `cliCommand`
+- `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
+- `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
+- `src/server/kill-tree.js` — `killTree`, `treeKillOn`
+- `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
+- `src/server/codex-adapter.js` — `createCodexAdapter`, `spawnEnv`, `onSession`, `onTool`, `cancelAsk`
+- `src/server/codex-appserver.js` — Codex app-server 실행, 권한 정책, `turn/steer`
+- `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
+- `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
+- `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
+- `src/server/turn-end.js` — `turnEnd`, `END_KINDS`
+
+### 작업 기록과 컨텍스트
+
+- `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
+- `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
+- `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
+- `src/server/turn-step-store.js` — `createTurnStepStore`
+- `src/server/turn-files.js` — `createTurnFiles`, `captureTouchedBefore`, `rememberToolFile`, `finishToolFile`, `addFile`, `recordTurnFiles`, `turnFilesFor`
+- `src/server/claude-subagents.js` — Claude 하위 에이전트: 스트림 이벤트로 단계 묶기, 본 대화 밖 사용량, `subagents\` 기록 읽기
+- `src/server/codex-child-sessions.js` — 보조 세션 알아보기와 작업 로그 읽기
+- `src/server/context-usage.js` — `createContextUsage`, `agyEstimate`
 - `src/server/context-monitor.js` — `createContextMonitor`, `ctxLive`, `ctxCodex`, `ctxFinish`, `claudeCtxProbe`, `ctxView`
 - `src/server/context-continuation.js` — `tcToolOn`, `contextResetLimit`, `maybeStartFresh`, `prepareCross`, `turnQuery`
-- `src/server/conversation-helpers.js` — `createConversationHelpers`, `askHaiku`, `maybeAutoName`, `summarize`
-- `src/server/turn-files.js` — `createTurnFiles`, `captureTouchedBefore`, `rememberToolFile`, `finishToolFile`, `addFile`, `recordTurnFiles`, `turnFilesFor`
-- `src/server/shared-log.js` — `createSharedLog`, `refresh`, `rebuild`, `isDeleted`, `rotateIfNeeded`
-- `src/server/teams.js` — `createTeams`, `teamMemberJob`, `teamTotal`, `startTeamRun`, `teamPipelineStep`, `teamMerge`, `finishTeam`, `stopTeam`
-- `src/server/debates.js` — `createDebates`, `debatePrompt`, `debateToolPrompt`, `startDebate`, `nextDebateTurn`, `finishDebate`, `stopDebate`
-- `src/server/schedules.js` — `createSchedules`, `missedGraceMs`, `lastDue`, `nextDue`, `runSchedule`, `runDigest`, `digestList`, `tickSchedules`
+
+### 프로젝트, 버전과 복원
+
+- `src/server/project-routes.js` — `createProjectRoutes`, `listProjects`, `realGroup`, `assignConversation`, `createFolder`, `updateProject`, `snapshot`, `restore`, `gitInit`
+- `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
+- `src/server/work-stores.js` — `openWorkStores`, `workFolders`, `openTurnContext`, `shouldVersion`, `autoExcludes`, `checkStudioProjects`
+- `src/server/work-branch.js` — `createWorkBranch`
+- `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
+- `src/server/snapshot-git.js` — `createSnapshotGit`, `git`, `snapshotsOn`, `activeJobs`
 - `src/server/snapshots.js` — `createSnapshots`, `takeSnapshot`, `restoreSnapshot`, `pruneSnapshots`, 스냅샷 목록과 기록 저장
-- `src/server/claude-cli.js` — `createClaudeCli`, `claudeModelName`, `claudeModelList`, `claudeNoteModel`, `claudeProbe`, `claudeUpdate`, `claudeCliState`
-- `src/server/subscription-limits.js` — `createSubscriptionLimits`, `noteLimits`, `limitView`, `limitLine`, `windowsFor`, `availability`, `modelsSummary`
-- `src/server/codex-limits.js` — `createCodexLimits`, `noteCodexLive`, `codexLimitsFromRollouts`
-- `src/server/agy-cli.js` — `createAgyCli`, `agyModels`, `noteAgySessionModels`, `agyLimitsRefresh`, `parseAgyUsage`
-- `src/server/claude-limits.js` — `createClaudeLimits`, `normalizeClaudeLimits`, `claudeLimitsRefresh`, `claudeLimitState`
-- `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
-- `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`
-- `src/server/launch-guard.js` — Node 버전 확인, API 과금 환경변수 지우기
-- `src/server/codex-appserver.js` — Codex app-server 실행, 권한 정책, `turn/steer`
-- `src/server/agent-messages.js`, `src/server/claude-inbox.js` — 실행 중인 턴에 메시지 넣기
-- `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`
-- `src/server/conversation-purge.js` — `createConversationPurge`, `convBusyReason`, `convReferences`, `deleteConversation`, `markDeleted`, `purgePending`, `purgeDeleted`
-- `src/server/conversation-delete.js` — 대화를 지울 때 기록 파일을 안전하게 다시 쓰기(`guardedRewrite`), 삭제 표시 판정, 첨부 경로; `src/studio/ops/turn-context.js`의 `deleteTurns` — 턴 기록 지우기
-- `src/server/codex-child-sessions.js` — 보조 세션 알아보기와 작업 로그 읽기
-- `src/server/claude-subagents.js` — Claude 하위 에이전트: 스트림 이벤트로 단계 묶기, 본 대화 밖 사용량, `subagents\` 기록 읽기
+
+### 옆 패널
+
+- `src/server/file-scope.js` — `createFileScope`, `scope`, `never`, `vaultFiles`
+- `src/server/file-view.js` — `createFileView`, `secretName`, `decodeText`
+- `src/server/terminals.js` — `createTerminals`, `pickProvider`, `shellEnv`
+- `src/server/browser-pane.js` — `createBrowserPane`, `findBrowser`, `checkUrl`
+
+### 함께 쓰는 파일
+
+- `src/studio/ops/turn-context.js` — `deleteTurns`로 삭제 표시 시각까지의 턴 기록 정리
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`, `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`
 - `src/versions/work-versions.js` — DB 파일 이름, 자동 푸시 예약
 - `src/backup/backup-automatic.js` — 백업 트리거와 대기열

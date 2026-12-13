@@ -233,38 +233,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 |---|---|
 | `bin/` | Run commands: `server.js` (`npm start`), `option-a.js` (`start:pc`), `lab.js` (`lab`), `worker.js` (`worker`), `backup.js` (`backup`), `ops-health.js` (store cleanup), `gateway.js` (test gateway) |
 | `hooks/` | CLI hooks `handoff.js`, `handoff-agy.js`, `handoff-project.js` and MCP servers `agentchat-mcp.js`, `approval-mcp.js`, `claude-mcp.js` |
-| `src/server/` | Main server `live-view.js`, model lists and worker cache `model-catalog.js`, opening sessions in desktop apps and terminals `open-session.js`, per-model work branches `work-branch.js`, shared conversation log `shared-log.js`, prompt assembly `prompts.js`, usage accounting `usage.js`, subscription limit storage, display and delegation checks `subscription-limits.js`, Claude subscription limits `claude-limits.js`, Claude model discovery and automatic CLI updates `claude-cli.js`, Codex live limits and session file lookup `codex-limits.js`, Antigravity model list and subscription limits `agy-cli.js`, Git snapshots `snapshots.js`, conversation discovery and lists `conversations.js`, multi-model sends and conversation merges `conversation-batches.js`, automatic conversation titles and summaries `conversation-helpers.js`, scheduled runs and digests `schedules.js`, turn steps `turn-steps.js`, files touched by each turn `turn-files.js`, debate coordination `debates.js`, team coordination `teams.js`, start-up checks `launch-guard.js` (Node version check, clearing API billing environment variables), interface language `i18n.js`, Codex app-server runner, messages between models, settings tool, step journal cache `turn-step-store.js`, subagents `claude-subagents.js`, how a turn ended `turn-end.js`, context usage calculations `context-usage.js`, per-conversation context updates and lookups `context-monitor.js`, context handover across sessions and models `context-continuation.js`, approval cards and saved Codex permissions `approvals.js`, per-model queues and Run now `job-queue.js`, CLI arguments and window tool settings for each model `agent-command.js`, window settings and turn defaults `window-settings.js`, conversation deletion and pending cleanup `conversation-purge.js`, automatic answer review `auto-review.js`, the side pane's file reader `file-view.js`, terminals `terminals.js` and browser `browser-pane.js` |
-| `src/server/window-access.js` | Sign-in page, device sessions, password changes and recovery |
-| `src/server/conversation-messaging.js` | Messages, quotations and notes between conversations |
-| `src/server/project-records.js` | Project assignments for conversations and sessions, and the project map for hooks |
-| `src/server/agy-acp.js` | Antigravity ACP sessions, permissions and pre-launch settings |
-| `src/server/cli-events.js` | CLI and worker event parsing, tool results and end-of-turn signals |
-| `src/server/cluster-routes.js` | Worker communication, cluster administration, Git and WebDAV requests |
-| `src/server/version-routes.js` | Work version, file history, backup and Studio requests |
-| `src/server/history-routes.js` | Conversation history, work records, file diffs, exports and summaries |
-| `src/server/window-status.js` | Window status, live events and replay on reconnect |
-| `src/server/agent-routes.js` | Window tool requests from models, per-turn permissions and approval responses |
-| `src/server/job-routes.js` | Uploads, sending and switching requests, cancellation, job status, forwarding and forks |
-| `src/server/collaboration-routes.js` | Team, debate, schedule and digest requests, conversation roles and reviews |
-| `src/server/project-routes.js` | Project folders and conversation assignments, Git initialization and manual snapshot requests |
-| `src/server/conversation-routes.js` | Window settings, instructions, conversation names, visibility, links, deletion and opening sessions |
-| `src/server/window-http.js` | HTTP dispatch, origin and session checks, and blocking work during restart |
-| `src/server/page-assets.js` | Chat assets, sign-in colors, language script and page build ID |
-| `src/server/usage-log.js` | Reading and appending turn usage and looking up Codex session models |
-| `src/server/turn-completion.js` | Turn completion, session updates, work records and completion events |
-| `src/server/remote-turn.js` | Remote turn dispatch and worker results on the NAS coordinator |
-| `src/server/turn-recording.js` | Turn instructions, recovery context, work versions and pre-turn baselines |
-| `src/server/cli-process.js` | Local CLI launches, UTF-8 output and diagnostics, time limits and exit handling |
-| `src/server/turn-runner.js` | Turn startup, setup notices and runner selection |
-| `src/server/session-state.js` | Window session storage, per-model folder keys and conversation links |
-| `src/server/cli-runtime.js` | Model CLI discovery, helper directories, child environments and per-turn tool keys |
-| `src/server/codex-adapter.js` | Codex app-server integration with approvals, terminal output and turn records |
-| `src/server/work-stores.js` | Work stores, file journal, turn context, project registry, `NAS_BACKUP_DIR` exclusions and startup checks |
-| `src/server/file-scope.js` | Conversation folders, individual files and blocked paths for the side pane |
-| `src/server/snapshot-git.js` | Git commands for snapshots, folder checks and repository setup, plus automatic snapshot defaults |
-| `src/server/server-listeners.js` | Listen address and ports, duplicate server check, main and tunnel listeners |
-| `src/server/restart-guard.js` | Work that delays a restart, syntax checks for saved files and autostart loop detection |
-| `src/server/model-choices.js` | Agent names, permission modes, effort input and choices for the window and the settings tool |
+| `src/server/` | The entry point [`live-view.js`](src/server/live-view.js) reads configuration and connects services. [`server-timers.js`](src/server/server-timers.js) schedules startup tasks and [`server-listeners.js`](src/server/server-listeners.js) opens the ports. |
 | `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
 | `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |
@@ -279,6 +248,157 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 | `tests/` | Unit and integration tests, and server tests that run with a fake CLI |
 | `.github/workflows/` | CI `ci.yml`: on every push and PR, `npm ci` → `npm run check` → `npm test` on Windows with Node 24 |
 | Top-level files | `README.md` (English) and `README.ko.md` (Korean), changelog `CHANGELOG.md` and `CHANGELOG.ko.md`, contributing guide `CONTRIBUTING.md` and `CONTRIBUTING.ko.md`, repository rules for agents `AGENTS.md`, `LICENSE`, `NOTICE` |
+
+### Server files by function
+
+Expand a group to open its source files. The [implementation guide](docs/en/how-it-works.md#source-code) lists key functions in the same order.
+
+<details>
+<summary>Startup and restart</summary>
+
+| File | Role |
+|---|---|
+| [`live-view.js`](src/server/live-view.js) | Read configuration and paths, connect services and start the server |
+| [`launch-guard.js`](src/server/launch-guard.js) | Check the Node.js version and remove API billing variables |
+| [`server-listeners.js`](src/server/server-listeners.js) | Listen address and ports, duplicate server check, main and tunnel listeners |
+| [`server-timers.js`](src/server/server-timers.js) | Timing of log rotation, limit checks, scheduled jobs and startup cleanup |
+| [`restart-guard.js`](src/server/restart-guard.js) | Work that delays a restart, syntax checks for saved files and autostart loop detection |
+| [`window-http.js`](src/server/window-http.js) | HTTP dispatch, origin and session checks, and blocking work during restart |
+| [`window-status.js`](src/server/window-status.js) | Window status, live events and replay on reconnect |
+| [`page-assets.js`](src/server/page-assets.js) | Chat assets, sign-in colors, language script and page build ID |
+| [`chat-page.js`](src/server/chat-page.js) | Assemble the chat page HTML |
+| [`i18n.js`](src/server/i18n.js) | Select the window language and translate server messages |
+
+</details>
+
+<details>
+<summary>Access and tool permissions</summary>
+
+| File | Role |
+|---|---|
+| [`request-trust.js`](src/server/request-trust.js) | Identify local requests and interpret trusted proxy addresses |
+| [`window-access.js`](src/server/window-access.js) | Sign-in page, device sessions, password changes and recovery |
+| [`login-limit.js`](src/server/login-limit.js) | Limit sign-in attempts per address and across all addresses |
+| [`token-files.js`](src/server/token-files.js) | Locate sign-in files and migrate legacy filenames |
+| [`approvals.js`](src/server/approvals.js) | Manage approval cards, questions, answers and remembered Codex choices |
+| [`agent-routes.js`](src/server/agent-routes.js) | Window tool requests from models, per-turn permissions and approval responses |
+| [`agent-settings.js`](src/server/agent-settings.js) | Describe and apply the settings that models can read or change |
+| [`window-settings.js`](src/server/window-settings.js) | Save window and tool settings and apply defaults to each turn |
+
+</details>
+
+<details>
+<summary>Conversations and collaboration</summary>
+
+| File | Role |
+|---|---|
+| [`session-state.js`](src/server/session-state.js) | Window session storage, per-model folder keys and conversation links |
+| [`shared-log.js`](src/server/shared-log.js) | Read, refresh and rotate the shared conversation log |
+| [`conversations.js`](src/server/conversations.js) | Discover sessions, group related turns and list conversations |
+| [`conversation-routes.js`](src/server/conversation-routes.js) | Window settings, instructions, conversation names, visibility, links, deletion and opening sessions |
+| [`conversation-messaging.js`](src/server/conversation-messaging.js) | Messages, quotations and notes between conversations |
+| [`conversation-batches.js`](src/server/conversation-batches.js) | Send to multiple models, link conversations and merge them |
+| [`conversation-helpers.js`](src/server/conversation-helpers.js) | Name and summarize conversations |
+| [`conversation-purge.js`](src/server/conversation-purge.js) | Coordinate deletion and resume interrupted cleanup |
+| [`conversation-delete.js`](src/server/conversation-delete.js) | Check deletion markers, rewrite records and locate attachments |
+| [`open-session.js`](src/server/open-session.js) | Open sessions in desktop apps or terminals |
+| [`agent-messages.js`](src/server/agent-messages.js) | Manage messages and replies between agents |
+| [`claude-inbox.js`](src/server/claude-inbox.js) | Deliver messages to a running Claude turn |
+| [`collaboration-routes.js`](src/server/collaboration-routes.js) | Team, debate, schedule and digest requests, conversation roles and reviews |
+| [`debates.js`](src/server/debates.js) | Run debates, advance speakers and finish a debate |
+| [`teams.js`](src/server/teams.js) | Coordinate team workflows across models |
+| [`auto-review.js`](src/server/auto-review.js) | Select a reviewer and permission mode and schedule automatic reviews |
+| [`schedules.js`](src/server/schedules.js) | Run schedules, handle missed runs and generate daily digests |
+
+</details>
+
+<details>
+<summary>Model selection, usage and limits</summary>
+
+| File | Role |
+|---|---|
+| [`model-choices.js`](src/server/model-choices.js) | Agent names, permission modes, effort input and choices for the window and the settings tool |
+| [`model-catalog.js`](src/server/model-catalog.js) | Choose model catalogs and cache worker offerings |
+| [`codex-models.js`](src/server/codex-models.js) | Query the Codex CLI for models and reasoning efforts |
+| [`claude-cli.js`](src/server/claude-cli.js) | Discover Claude model names and versions and update the CLI |
+| [`agy-cli.js`](src/server/agy-cli.js) | Read Antigravity models and subscription limits |
+| [`usage-log.js`](src/server/usage-log.js) | Reading and appending turn usage and looking up Codex session models |
+| [`usage.js`](src/server/usage.js) | Count tokens, estimate costs and build usage reports |
+| [`subscription-limits.js`](src/server/subscription-limits.js) | Store and display subscription limits and check delegation availability |
+| [`claude-limits.js`](src/server/claude-limits.js) | Check Claude limits and refresh status |
+| [`codex-limits.js`](src/server/codex-limits.js) | Read Codex limit events and session logs |
+
+</details>
+
+<details>
+<summary>Turn execution and model processes</summary>
+
+| File | Role |
+|---|---|
+| [`job-routes.js`](src/server/job-routes.js) | Uploads, sending and switching requests, cancellation, job status, forwarding and forks |
+| [`job-queue.js`](src/server/job-queue.js) | Queue requests per model and handle immediate starts |
+| [`prompts.js`](src/server/prompts.js) | Assemble instructions and conversation history for a model |
+| [`turn-runner.js`](src/server/turn-runner.js) | Turn startup, setup notices and runner selection |
+| [`agent-command.js`](src/server/agent-command.js) | Build CLI arguments and chat tool configuration |
+| [`cli-runtime.js`](src/server/cli-runtime.js) | Model CLI discovery, helper directories, child environments and per-turn tool keys |
+| [`cli-command.js`](src/server/cli-command.js) | Prepare a command for a native executable or a script runner |
+| [`cli-process.js`](src/server/cli-process.js) | Local CLI launches, UTF-8 output and diagnostics, time limits and exit handling |
+| [`cli-events.js`](src/server/cli-events.js) | CLI and worker event parsing, tool results and end-of-turn signals |
+| [`kill-tree.js`](src/server/kill-tree.js) | Stop child processes launched by a turn or terminal |
+| [`agy-acp.js`](src/server/agy-acp.js) | Antigravity ACP sessions, permissions and pre-launch settings |
+| [`codex-adapter.js`](src/server/codex-adapter.js) | Codex app-server integration with approvals, terminal output and turn records |
+| [`codex-appserver.js`](src/server/codex-appserver.js) | Run Codex app-server, apply permission policies and steer active turns |
+| [`remote-turn.js`](src/server/remote-turn.js) | Remote turn dispatch and worker results on the NAS coordinator |
+| [`cluster-routes.js`](src/server/cluster-routes.js) | Worker communication, cluster administration, Git and WebDAV requests |
+| [`turn-completion.js`](src/server/turn-completion.js) | Turn completion, session updates, work records and completion events |
+| [`turn-end.js`](src/server/turn-end.js) | Classify how a turn ended |
+
+</details>
+
+<details>
+<summary>Work history and context</summary>
+
+| File | Role |
+|---|---|
+| [`history-routes.js`](src/server/history-routes.js) | Conversation history, work records, file diffs, exports and summaries |
+| [`turn-recording.js`](src/server/turn-recording.js) | Turn instructions, recovery context, work versions and pre-turn baselines |
+| [`turn-steps.js`](src/server/turn-steps.js) | Track live steps and save them when a turn finishes |
+| [`turn-step-store.js`](src/server/turn-step-store.js) | Cache step journals and detect file changes |
+| [`turn-files.js`](src/server/turn-files.js) | Record and retrieve files changed during a turn |
+| [`claude-subagents.js`](src/server/claude-subagents.js) | Read Claude subagent activity and usage |
+| [`codex-child-sessions.js`](src/server/codex-child-sessions.js) | Identify Codex child sessions and read their work logs |
+| [`context-usage.js`](src/server/context-usage.js) | Calculate context capacity and utilization by model |
+| [`context-monitor.js`](src/server/context-monitor.js) | Read context usage from live and saved turns |
+| [`context-continuation.js`](src/server/context-continuation.js) | Carry conversation context into new sessions and across models |
+
+</details>
+
+<details>
+<summary>Projects, versions and recovery</summary>
+
+| File | Role |
+|---|---|
+| [`project-routes.js`](src/server/project-routes.js) | Project folders and conversation assignments, Git initialization and manual snapshot requests |
+| [`project-records.js`](src/server/project-records.js) | Project assignments for conversations and sessions, and the project map for hooks |
+| [`work-stores.js`](src/server/work-stores.js) | Work stores, file journal, turn context, project registry, `NAS_BACKUP_DIR` exclusions and startup checks |
+| [`work-branch.js`](src/server/work-branch.js) | Create, inspect and merge per-model work branches |
+| [`version-routes.js`](src/server/version-routes.js) | Work version, file history, backup and Studio requests |
+| [`snapshot-git.js`](src/server/snapshot-git.js) | Git commands for snapshots, folder checks and repository setup, plus automatic snapshot defaults |
+| [`snapshots.js`](src/server/snapshots.js) | Save and restore Git snapshots and prune old references |
+
+</details>
+
+<details>
+<summary>Side pane</summary>
+
+| File | Role |
+|---|---|
+| [`file-scope.js`](src/server/file-scope.js) | Conversation folders, individual files and blocked paths for the side pane |
+| [`file-view.js`](src/server/file-view.js) | Read text and image files for the side pane |
+| [`terminals.js`](src/server/terminals.js) | Manage terminals per conversation and commands run by models |
+| [`browser-pane.js`](src/server/browser-pane.js) | Manage browser tabs and input per conversation |
+
+</details>
 
 ## Updating the docs and screenshots
 

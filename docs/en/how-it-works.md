@@ -66,13 +66,14 @@ The parts are as follows.
 
 - **Browser**: the chat window (`/`) and the secondary screens. It sends requests to the server over HTTP and receives progress through a single SSE stream (`/api/events`). The conversation body is refreshed by re-reading `/api/entries` every 2 seconds, and the conversation list by `/api/sessions` every 15 seconds.
 - **Server startup** begins when `bin/server.js` checks for Node.js 24 or later and loads `src/server/live-view.js`. One process handles HTTP, queues, prompt assembly, CLI launches, approvals, work records, scheduled backups and cluster coordination.
+- `src/server/server-timers.js` registers each service’s timers. See [background tasks at startup](operations.md#background-tasks-at-startup) for the initial delays and repeat intervals.
 - `src/server/usage-log.js` stores usage records. `src/server/usage.js` reads current records and model aliases, normalizes token counts, estimates costs and builds reports. It requests limit information through a callback.
-- `src/server/snapshot-git.js` reads the automatic snapshot setting and runs Git. `src/server/snapshots.js` saves and restores snapshots. It checks for running jobs before a restore and holds off restarts until the restore finishes. The server schedules old reference cleanup for 20 seconds after startup. `src/server/history-routes.js` reads the latest list on each request. `src/server/project-routes.js` handles manual snapshots and restores. Set `dry` on a restore request to preview the changes.
-- `src/server/claude-cli.js` reads the model name and version for each alias from local Claude turn startup events and `claude -p /cost`. It refreshes the model cache when the CLI executable changes size or modification time. It also runs `claude update`. `live-view.js` schedules the checks. `window-status.js` serves the model list and update status through `/api/meta`. During an update, `job-queue.js` queues incoming Claude turns.
+- `src/server/snapshot-git.js` reads the automatic snapshot setting and runs Git. `src/server/snapshots.js` saves and restores snapshots. It checks for running jobs before a restore and holds off restarts until the restore finishes. `server-timers.js` schedules old reference cleanup for 20 seconds after startup. `src/server/history-routes.js` reads the latest list on each request. `src/server/project-routes.js` handles manual snapshots and restores. Set `dry` on a restore request to preview the changes.
+- `src/server/claude-cli.js` reads the model name and version for each alias from local Claude turn startup events and `claude -p /cost`. It refreshes the model cache when the CLI executable changes size or modification time. It also runs `claude update`. `server-timers.js` schedules the checks. `window-status.js` serves the model list and update status through `/api/meta`. During an update, `job-queue.js` queues incoming Claude turns.
 - `src/server/subscription-limits.js` stores readings for all three tools in `usage-limits.json` with a timestamp for each window. It marks a reading stale in the usage panel at its reset time. Both `list_conversations` and `delegate` check the five-hour and weekly windows that apply to the target model against the user’s reserves.
 - `src/server/codex-limits.js` handles Codex limit events from the local server and workers. If a turn reports only the five-hour usage, the weekly reading and its timestamp, plan and credit balance stay intact. The module accepts a session file reading only if it is newer than the current one. In `subscription-limits.js`, `noteLimits` saves the result and notifies the page.
-- `src/server/agy-cli.js` runs `agy models` in the background and returns the cached list immediately. The list is reused for an hour. After a failed lookup, another request can retry after five minutes. Opening or resuming an ACP session updates the same cache if the session supplies a nonempty list. The module also converts the remaining percentages from `agy -p /usage` to usage. `live-view.js` schedules the startup checks.
-- `src/server/claude-limits.js` matches Claude turn events to the window names used by `/usage` and reconciles duplicate entries in older records. It reads the CLI cache in `.claude.json` and runs `claude -p /usage` when a refresh is due. `live-view.js` schedules background checks. `history-routes.js` handles `/api/usage`. A turn event updates only the windows it reports. A full snapshot replaces all Claude windows.
+- `src/server/agy-cli.js` runs `agy models` in the background and returns the cached list immediately. The list is reused for an hour. After a failed lookup, another request can retry after five minutes. Opening or resuming an ACP session updates the same cache if the session supplies a nonempty list. The module also converts the remaining percentages from `agy -p /usage` to usage. `server-timers.js` schedules the startup checks.
+- `src/server/claude-limits.js` matches Claude turn events to the window names used by `/usage` and reconciles duplicate entries in older records. It reads the CLI cache in `.claude.json` and runs `claude -p /usage` when a refresh is due. `server-timers.js` schedules background checks. `history-routes.js` handles `/api/usage`. A turn event updates only the windows it reports. A full snapshot replaces all Claude windows.
 - `src/server/open-session.js` checks the Claude app’s session index and local Codex records and opens sessions in a desktop app or terminal. `conversation-routes.js` checks that `/api/open` requests come from this PC and validates the session ID.
 - When a model calls `work_branch`, `agent-routes.js` checks that the `/api/work-branch` request came from this PC and carries the running turn’s branch key. `src/server/work-branch.js` assigns branch tasks to other models and asks for merge approval when required. `src/studio/core/studio-branch.js` creates the copies and merges the files.
 - `src/server/model-catalog.js` queries the local Codex CLI for its model list and saves the Codex and Antigravity lists received from workers in `worker-models-cache.json`. It gets the local Antigravity list from `agyModels` in `agy-cli.js`.
@@ -83,9 +84,9 @@ The parts are as follows.
 - `src/server/conversation-helpers.js` calls Claude Haiku to name an untitled conversation from its first request and answer, or to summarize the transcript when requested. The server triggers naming after a turn. `src/server/history-routes.js` handles `/api/summarize`. Daily digests in `schedules.js` share the same Haiku runner, which records usage and processes rate-limit updates.
 - `src/server/turn-files.js` tracks paths reported by tools and matches pending edits to their results by tool call ID. It forwards confirmed edits to the work record and keeps one entry per path in the turn’s file list. When the turn ends with files to record, it appends the list to `turn-files.jsonl`. The server supplies the record path, excluded paths and connections to the work record and file journal.
 - At startup, `src/server/work-stores.js` adds the absolute path from `NAS_BACKUP_DIR` to the exclusions for the file journal and automatic recording of individual edits. Opening that directory or a subdirectory as the working folder skips the automatic baseline. Full snapshots of registered projects keep their existing rules.
-- `src/server/shared-log.js` reads the **shared conversation log** from the last byte offset, collects complete lines and combines them with entries from newly discovered archives in timestamp order. For a session with a deletion timestamp, it filters out entries at or before that time. `live-view.js` schedules rotation checks. `conversation-purge.js` requests log cleanup when a conversation is deleted.
+- `src/server/shared-log.js` reads the **shared conversation log** from the last byte offset, collects complete lines and combines them with entries from newly discovered archives in timestamp order. For a session with a deletion timestamp, it filters out entries at or before that time. `server-timers.js` schedules rotation checks. `conversation-purge.js` requests log cleanup when a conversation is deleted.
 - **Conversation discovery and lists**: `src/server/conversations.js` scans known Claude, Codex and Antigravity sessions, combines them with shared history and forks whose first turn has not reached the log, and groups linked sessions into conversations. It owns the transcript-head cache, title selection, ordering and child-session listing. Persisted settings, running jobs and child-session scanners stay in the server; getters and callbacks give the module the current sessions, entries, jobs, usage and links.
-- **Scheduled runs and digests**: `src/server/schedules.js` calculates previous and next due times in Korean time and the grace period for missed runs. It creates scheduled jobs, records their completion, and generates and lists digests of the last 24 hours of shared history. Getters supply session settings, shared history and restart state; server callbacks supply job IDs, queueing, persistence, notifications, model calls and restart protection. `collaboration-routes.js` handles schedule and digest requests. `live-view.js` starts the timers.
+- **Scheduled runs and digests**: `src/server/schedules.js` calculates previous and next due times in Korean time and the grace period for missed runs. It creates scheduled jobs, records their completion, and generates and lists digests of the last 24 hours of shared history. Getters supply session settings, shared history and restart state; server callbacks supply job IDs, queueing, persistence, notifications, model calls and restart protection. `collaboration-routes.js` handles schedule and digest requests. `server-timers.js` starts the timers.
 - **Turn steps**: `src/server/turn-steps.js` assembles the live step list, buffers text until its role is known, labels tool calls and updates their state, and groups subagent steps. It records finished turns through the existing `turn-step-store.js` journal cache and reads them back for the server. Getters provide the current context and version services; callbacks connect notifications, tool results, model names and conversation roots. `src/server/history-routes.js` serves the history. When a turn changes several projects, the timeline prefixes each file path with its project name. The summary counts top-level steps only.
 - **Teams**: `src/server/teams.js` owns the team run state map, member jobs and prompts, parallel and pipeline execution, result merging, and completion and cancellation. Getters read current session roles, jobs and queues; callbacks connect job IDs, conversation lookup, member model choices, queueing, notifications and lifecycle handling. The wait callback keeps restart protection active between pipeline steps. `collaboration-routes.js` validates input, saves team definitions and assigns run IDs.
 - **Debates**: `src/server/debates.js` owns the debate state map, prompts and alternating turns, session continuation, waits between turns, and completion and cancellation. Getters read current sessions, jobs and queues; callbacks connect job IDs, conversation lookup, queueing, notifications and lifecycle handling. The wait callback keeps restart protection active between speeches. `collaboration-routes.js` validates input and assigns debate IDs.
@@ -338,7 +339,7 @@ One **conversation** on screen groups several CLI **sessions**. Each vendor's CL
 1. The server marks each session as deleted (`sessions.deleted[session] = deletion time`) and clears the conversation's name, pin, hidden status, summary, review, role, links, last session per folder and other state. It saves the markers and the pending cleanup list (`sessions.deletePending`) together in `webchat-sessions.json`. The markers stay in place. The shared record and conversation list omit entries up to the deletion time. Only later entries in the same session appear as a new conversation.
 2. The server sends the SSE event `conv.deleted` with the conversation ID and session list to every open window. The windows remove the conversation from their lists, records and drafts. The server closes that conversation's terminals.
 3. `purgePending` processes one item at a time. `purgeDeleted` removes the matching entries from the shared record, its archives, `turn-files.jsonl` and `steps/<session>.jsonl`. It also removes turn records from the work record DB (`tc_turns` and their entries, file references, search index and links), clears the project assignment and updates the hooks' map. It removes attachments only inside `uploads` and only if no other record or job uses them. The server refuses restarts during cleanup.
-4. Completed items leave `deletePending`. Three seconds after the next server start, `live-view.js` requests another cleanup pass for any remaining items.
+4. Completed items leave `deletePending`. Three seconds after the next server start, `server-timers.js` requests another cleanup pass for any remaining items.
 
 Other processes can append to the shared record. In `conversation-delete.js`, `guardedRewrite` writes the lines to keep to a temporary file in the same folder, then rechecks the original file's size and modification time. It replaces the file only if both are unchanged. If the original changed, it reads it again, making up to five attempts in all.
 
@@ -568,70 +569,116 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, storage file paths, server wiring
-- `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
-- `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
-- `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
-- `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
-- `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
-- `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
-- `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
-- `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
-- `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
-- `src/server/agent-routes.js` — `createAgentRoutes`, `settingsToolOn`, `keyOk`, `requestApproval`, `decideApproval`, `agent`, `send`, `delegate`, `ownJob`
-- `src/server/job-routes.js` — `createUploads`, `validAttachment`, `createJobRoutes`, `send`, `lastFolder`, `preempt`, `stop`, `status`, `relay`, `fork`
-- `src/server/collaboration-routes.js` — `createCollaborationRoutes`, `listSchedules`, `saveSchedule`, `digestNow`, `listTeams`, `team`, `runTeam`, `debate`
-- `src/server/project-routes.js` — `createProjectRoutes`, `listProjects`, `realGroup`, `assignConversation`, `createFolder`, `updateProject`, `snapshot`, `restore`, `gitInit`
-- `src/server/conversation-routes.js` — `createConversationRoutes`, `instructions`, `settings`, `open`, `flags`, `rename`, `remove`, `batches`, `link`, `reset`
-- `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
-- `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`
-- `src/server/usage-log.js` — `createUsageLog`, `readUsageLog`, `getUsageLog`, `recordUsage`, `codexModelOf`
-- `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
-- `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
-- `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
-- `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
-- `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
-- `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
-- `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
-- `src/server/codex-adapter.js` — `createCodexAdapter`, `spawnEnv`, `onSession`, `onTool`, `cancelAsk`
-- `src/server/work-stores.js` — `openWorkStores`, `workFolders`, `openTurnContext`, `shouldVersion`, `autoExcludes`, `checkStudioProjects`
-- `src/server/file-scope.js` — `createFileScope`, `scope`, `never`, `vaultFiles`
-- `src/server/snapshot-git.js` — `createSnapshotGit`, `git`, `snapshotsOn`, `activeJobs`
+### Startup and restart
+
+- `src/server/live-view.js` — configuration, file paths, service wiring and startup
+- `src/server/launch-guard.js` — Node version check, removing the API billing environment variables
 - `src/server/server-listeners.js` — `listenAddress`, `proxyOptions`, `startListeners`, `whenPortFree`
+- `src/server/server-timers.js` — `startLogRotation`, `startWindowPings`, `scheduleSnapshotCleanup`, `startClaudeLimits`, `claudeTiming`, `repeatAfter`, `primeAntigravity`, `startScheduleChecks`, `schedulePendingCleanup`
 - `src/server/restart-guard.js` — `createRestartGuard`, `holdWork`, `later`, `busyReason`, `restartBlocker`, `scheduleExit`, `CHECKED_MODULES`
-- `src/server/model-choices.js` — `createModelChoices`, `asAgent`, `asMode`, `other`, `othersOf`, `NAME`, `AGENTS`, `MODES`, `EFFORT_RE`
-- `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
-- `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
-- `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
-- `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
-- `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
-- `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
+- `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
+- `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`
+- `src/server/chat-page.js` — `loadChatPage`
+- `src/server/i18n.js` — `setLang`, `current`, `T`
+
+### Access and tool permissions
+
+- `src/server/request-trust.js` — `createRequestTrust`, `loopbackHost`, `isLoopbackAddr`
+- `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
+- `src/server/login-limit.js` — `createLoginLimiter`, `addressKey`
+- `src/server/token-files.js` — `settle`, `legacyDirFor`
 - `src/server/approvals.js` — `createApprovals`, `askTool`, `approvalAsk`, `approvalSummary`, `approvalDecide`, `pendingApprovals`, `approvalsOf`, `codexAllowed`, `codexAllow`, `revokeCodex`, `forgetCodexSessions`
+- `src/server/agent-routes.js` — `createAgentRoutes`, `settingsToolOn`, `keyOk`, `requestApproval`, `decideApproval`, `agent`, `send`, `delegate`, `ownJob`
+- `src/server/agent-settings.js` — `createAgentSettings`
+- `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
+
+### Conversations and collaboration
+
+- `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
+- `src/server/shared-log.js` — `createSharedLog`, `refresh`, `rebuild`, `isDeleted`, `rotateIfNeeded`
+- `src/server/conversations.js` — `createConversations`, `allSessions`, `conversationList`, `findConversation`, `readHead`, `readTail`, `stripContext`
+- `src/server/conversation-routes.js` — `createConversationRoutes`, `instructions`, `settings`, `open`, `flags`, `rename`, `remove`, `batches`, `link`, `reset`
+- `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
+- `src/server/conversation-batches.js` — `sendBatch`, `sharedConversationOf`, `splitSends`, `linkConversations`, `mergeNote`
+- `src/server/conversation-helpers.js` — `createConversationHelpers`, `askHaiku`, `maybeAutoName`, `summarize`
+- `src/server/conversation-purge.js` — `createConversationPurge`, `convBusyReason`, `convReferences`, `deleteConversation`, `markDeleted`, `purgePending`, `purgeDeleted`
+- `src/server/conversation-delete.js` — `guardedRewrite`, `covered`, `attachmentPaths`, `insideDir`
+- `src/server/open-session.js` — `createOpenSession`
+- `src/server/agent-messages.js` — `createMessenger`, `post`, `reply`, `wait`
+- `src/server/claude-inbox.js` — `createClaudeInbox`
+- `src/server/collaboration-routes.js` — `createCollaborationRoutes`, `listSchedules`, `saveSchedule`, `digestNow`, `listTeams`, `team`, `runTeam`, `debate`
+- `src/server/debates.js` — `createDebates`, `debatePrompt`, `debateToolPrompt`, `startDebate`, `nextDebateTurn`, `finishDebate`, `stopDebate`
+- `src/server/teams.js` — `createTeams`, `teamMemberJob`, `teamTotal`, `startTeamRun`, `teamPipelineStep`, `teamMerge`, `finishTeam`, `stopTeam`
 - `src/server/auto-review.js` — `reviewDefault`, `maybeAutoReview`
+- `src/server/schedules.js` — `createSchedules`, `missedGraceMs`, `lastDue`, `nextDue`, `runSchedule`, `runDigest`, `digestList`, `tickSchedules`
+
+### Model selection, usage and limits
+
+- `src/server/model-choices.js` — `createModelChoices`, `asAgent`, `asMode`, `other`, `othersOf`, `NAME`, `AGENTS`, `MODES`, `EFFORT_RE`
+- `src/server/model-catalog.js` — `createModelCatalog`
+- `src/server/codex-models.js` — `createCodexModelList`, `queryCodexModels`
+- `src/server/claude-cli.js` — `createClaudeCli`, `claudeModelName`, `claudeModelList`, `claudeNoteModel`, `claudeProbe`, `claudeUpdate`, `claudeCliState`
+- `src/server/agy-cli.js` — `createAgyCli`, `agyModels`, `noteAgySessionModels`, `agyLimitsRefresh`, `parseAgyUsage`
+- `src/server/usage-log.js` — `createUsageLog`, `readUsageLog`, `getUsageLog`, `recordUsage`, `codexModelOf`
+- `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
+- `src/server/subscription-limits.js` — `createSubscriptionLimits`, `noteLimits`, `limitView`, `limitLine`, `windowsFor`, `availability`, `modelsSummary`
+- `src/server/claude-limits.js` — `createClaudeLimits`, `normalizeClaudeLimits`, `claudeLimitsRefresh`, `claudeLimitState`
+- `src/server/codex-limits.js` — `createCodexLimits`, `noteCodexLive`, `codexLimitsFromRollouts`
+
+### Turn execution and model processes
+
+- `src/server/job-routes.js` — `createUploads`, `validAttachment`, `createJobRoutes`, `send`, `lastFolder`, `preempt`, `stop`, `status`, `relay`, `fork`
+- `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
+- `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`
+- `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
+- `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
+- `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
+- `src/server/cli-command.js` — `cliCommand`
+- `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
+- `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
+- `src/server/kill-tree.js` — `killTree`, `treeKillOn`
+- `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
+- `src/server/codex-adapter.js` — `createCodexAdapter`, `spawnEnv`, `onSession`, `onTool`, `cancelAsk`
+- `src/server/codex-appserver.js` — running Codex app-server, permission policy, `turn/steer`
+- `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
+- `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
+- `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
+- `src/server/turn-end.js` — `turnEnd`, `END_KINDS`
+
+### Work history and context
+
+- `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
+- `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
+- `src/server/turn-steps.js` — `createTurnSteps`, `stepAdd`, `stepText`, `stepEnd`, `subStepSync`, `claudeStepOf`, `genericStepOf`, `recordTurnSteps`, `turnStepsFor`
+- `src/server/turn-step-store.js` — `createTurnStepStore`
+- `src/server/turn-files.js` — `createTurnFiles`, `captureTouchedBefore`, `rememberToolFile`, `finishToolFile`, `addFile`, `recordTurnFiles`, `turnFilesFor`
+- `src/server/claude-subagents.js` — Claude subagents: grouping steps from the stream's events, the usage outside the main loop, reading the `subagents\` records
+- `src/server/codex-child-sessions.js` — recognizing helper sessions and reading their work logs
+- `src/server/context-usage.js` — `createContextUsage`, `agyEstimate`
 - `src/server/context-monitor.js` — `createContextMonitor`, `ctxLive`, `ctxCodex`, `ctxFinish`, `claudeCtxProbe`, `ctxView`
 - `src/server/context-continuation.js` — `tcToolOn`, `contextResetLimit`, `maybeStartFresh`, `prepareCross`, `turnQuery`
-- `src/server/conversation-helpers.js` — `createConversationHelpers`, `askHaiku`, `maybeAutoName`, `summarize`
-- `src/server/turn-files.js` — `createTurnFiles`, `captureTouchedBefore`, `rememberToolFile`, `finishToolFile`, `addFile`, `recordTurnFiles`, `turnFilesFor`
-- `src/server/shared-log.js` — `createSharedLog`, `refresh`, `rebuild`, `isDeleted`, `rotateIfNeeded`
-- `src/server/teams.js` — `createTeams`, `teamMemberJob`, `teamTotal`, `startTeamRun`, `teamPipelineStep`, `teamMerge`, `finishTeam`, `stopTeam`
-- `src/server/debates.js` — `createDebates`, `debatePrompt`, `debateToolPrompt`, `startDebate`, `nextDebateTurn`, `finishDebate`, `stopDebate`
-- `src/server/schedules.js` — `createSchedules`, `missedGraceMs`, `lastDue`, `nextDue`, `runSchedule`, `runDigest`, `digestList`, `tickSchedules`
+
+### Projects, versions and recovery
+
+- `src/server/project-routes.js` — `createProjectRoutes`, `listProjects`, `realGroup`, `assignConversation`, `createFolder`, `updateProject`, `snapshot`, `restore`, `gitInit`
+- `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
+- `src/server/work-stores.js` — `openWorkStores`, `workFolders`, `openTurnContext`, `shouldVersion`, `autoExcludes`, `checkStudioProjects`
+- `src/server/work-branch.js` — `createWorkBranch`
+- `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
+- `src/server/snapshot-git.js` — `createSnapshotGit`, `git`, `snapshotsOn`, `activeJobs`
 - `src/server/snapshots.js` — `createSnapshots`, `takeSnapshot`, `restoreSnapshot`, `pruneSnapshots`, snapshot list and persistence
-- `src/server/claude-cli.js` — `createClaudeCli`, `claudeModelName`, `claudeModelList`, `claudeNoteModel`, `claudeProbe`, `claudeUpdate`, `claudeCliState`
-- `src/server/subscription-limits.js` — `createSubscriptionLimits`, `noteLimits`, `limitView`, `limitLine`, `windowsFor`, `availability`, `modelsSummary`
-- `src/server/codex-limits.js` — `createCodexLimits`, `noteCodexLive`, `codexLimitsFromRollouts`
-- `src/server/agy-cli.js` — `createAgyCli`, `agyModels`, `noteAgySessionModels`, `agyLimitsRefresh`, `parseAgyUsage`
-- `src/server/claude-limits.js` — `createClaudeLimits`, `normalizeClaudeLimits`, `claudeLimitsRefresh`, `claudeLimitState`
-- `src/server/usage.js` — `createUsage`, `claudeUsage`, `codexUsage`, `agyUsage`, `claudeTurnCosts`, `apiEquivalent`, `usageReport`, `kstDay`, `apiRates`, `claudeRates`
-- `src/server/prompts.js` — `createPrompts`, `composePrompt`, `composeBody`, `instructionsFor`, `roleFor`, `transcriptOf`, `TOOLS_HEAD`, `toolsHeadVer`, `byLang`
-- `src/server/launch-guard.js` — Node version check, removing the API billing environment variables
-- `src/server/codex-appserver.js` — running Codex app-server, permission policy, `turn/steer`
-- `src/server/agent-messages.js`, `src/server/claude-inbox.js` — putting messages into running turns
-- `src/server/cli-command.js`, `src/server/chat-page.js`, `src/server/turn-step-store.js`
-- `src/server/conversation-purge.js` — `createConversationPurge`, `convBusyReason`, `convReferences`, `deleteConversation`, `markDeleted`, `purgePending`, `purgeDeleted`
-- `src/server/conversation-delete.js` — rewriting record files safely when a conversation is deleted (`guardedRewrite`), the tombstone test, attachment paths; `deleteTurns` in `src/studio/ops/turn-context.js` — removing turn records
-- `src/server/codex-child-sessions.js` — recognizing helper sessions and reading their work logs
-- `src/server/claude-subagents.js` — Claude subagents: grouping steps from the stream's events, the usage outside the main loop, reading the `subagents\` records
+
+### Side pane
+
+- `src/server/file-scope.js` — `createFileScope`, `scope`, `never`, `vaultFiles`
+- `src/server/file-view.js` — `createFileView`, `secretName`, `decodeText`
+- `src/server/terminals.js` — `createTerminals`, `pickProvider`, `shellEnv`
+- `src/server/browser-pane.js` — `createBrowserPane`, `findBrowser`, `checkUrl`
+
+### Related files
+
+- `src/studio/ops/turn-context.js` — `deleteTurns` removes turn records up to each deletion timestamp
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`, `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`
 - `src/versions/work-versions.js` — DB file name, auto-push scheduling
 - `src/backup/backup-automatic.js` — backup trigger and queue

@@ -142,8 +142,8 @@ const { refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effecti
 const { LOG_DIR, LOG_BASE, cache, isDeleted, rebuild, refresh, rotateIfNeeded } = require('./shared-log').createSharedLog({
   LOG, T, getDeleted: () => sessions.deleted,
 });
-setInterval(rotateIfNeeded, 3600 * 1000);
-setTimeout(rotateIfNeeded, 10000);
+const timers = require('./server-timers');
+timers.startLogRotation(rotateIfNeeded);
 
 // Sessions are shared by all services and determine the window language.
 const { sessions, saveSessions, norm, skey, rootOf, membersOf } =
@@ -183,7 +183,7 @@ const WEB_DIR = path.join(APP_ROOT, 'web');
 const { PAGE, pageAssets, themeVars, i18nScript, pageBuild, invalidatePageBuild } =
   require('./page-assets').createPageAssets({ WEB_DIR, i18n });
 
-setInterval(windowEvents.ping, 15000);
+timers.startWindowPings(windowEvents.ping);
 
 // ---------- jobs ----------
 const queues = { claude: [], codex: [], antigravity: [] };
@@ -252,8 +252,7 @@ const { git, snapshotsOn, activeJobs } = require('./snapshot-git').createSnapsho
 });
 const snapshotStore = createSnapshots({ stateDir: STATE_DIR, git, T, activeJobs, norm, holdWork, rootOf, broadcast });
 const { saveSnapshots, takeSnapshot, restoreSnapshot, pruneSnapshots } = snapshotStore;
-// Keep the startup cleanup schedule here; importing the module starts no timers.
-setTimeout(pruneSnapshots, 20000);
+timers.scheduleSnapshotCleanup(pruneSnapshots);
 
 // The page and the settings tool use the same setters. Queues, approvals and schedules
 // are initialized later, so their callbacks resolve the current handler at call time.
@@ -317,9 +316,7 @@ const { normalizeClaudeLimits, claudeLimitsRefresh, claudeLimitState, CLAUDE_LIM
   LIMITS_FILE, limits, epochIso, isRestarting,
   spawnModel, helperDir, cleanChildEnv, noteLimits, recordUsage, claudeUsage, T,
 });
-// Without a page asking, the figure is still kept within about six hours: checked a minute after the start, then every half hour,
-// and refreshed only when older than that. A page asking through /api/usage refreshes a figure older than ten minutes.
-setTimeout(() => { claudeLimitsRefresh(CLAUDE_LIMIT_IDLE); setInterval(() => claudeLimitsRefresh(CLAUDE_LIMIT_IDLE), 30 * 60000); }, 60000);
+timers.startClaudeLimits(claudeLimitsRefresh, CLAUDE_LIMIT_IDLE);
 // Tool policy and request validation stay with the callers.
 const approvals = require('./approvals').createApprovals({
   jobs, getSettings: () => sessions.settings, rootOf, saveSessions, broadcast, T,
@@ -342,18 +339,16 @@ const {
   STATE_DIR, CLAUDE_BIN, spawnModel, cleanChildEnv, helperDir, recordUsage, claudeUsage,
   broadcast, isRestarting, claudeLimitState, busyReason, holdWork, pump, T,
 });
-// the first look 90 s after the start (the first update check after 10 minutes, then every 10 minutes); a test instance shortens these
-const CLAUDE_PROBE_START = Number(process.env.CLAUDE_PROBE_START_MS) || 90000, CLAUDE_UPDATE_CHECK = Number(process.env.CLAUDE_UPDATE_CHECK_MS) || 10 * 60000, CLAUDE_UPDATE_START = Number(process.env.CLAUDE_UPDATE_START_MS) || CLAUDE_UPDATE_CHECK;
-setTimeout(() => { claudeProbe(); setInterval(claudeProbe, CLAUDE_PROBE_RETRY); }, CLAUDE_PROBE_START);
+const { probeStart, updateCheck, updateStart } = timers.claudeTiming();
+timers.repeatAfter(claudeProbe, probeStart, CLAUDE_PROBE_RETRY);
 // The context reset setting is read at request time, after context-continuation is initialized.
 const { ctxLive, ctxCodex, ctxFinish, ctxView } = require('./context-monitor').createContextMonitor({
   file: path.join(STATE_DIR, 'context-windows.json'), jobs, jobRoot, turnCtx,
   contextResetLimit: () => contextResetLimit(), findConversation, broadcast,
   CLAUDE_BIN, isRestarting, helperDir, spawnModel, cleanChildEnv, recordUsage, claudeUsage,
 });
-setTimeout(() => { claudeUpdate(); setInterval(claudeUpdate, CLAUDE_UPDATE_CHECK); }, CLAUDE_UPDATE_START);
-setTimeout(() => { if (fs.existsSync(AGY_BIN)) agyModels(); }, 1500); // prime the list so the first page load after a start usually has it
-setTimeout(() => agyLimitsRefresh(true), 8000);
+timers.repeatAfter(claudeUpdate, updateStart, updateCheck);
+timers.primeAntigravity({ AGY_BIN, agyModels, agyLimitsRefresh });
 const { askHaiku, maybeAutoName, summarize } = require('./conversation-helpers').createConversationHelpers({
   helperDir, spawnModel, CLAUDE_BIN, cleanChildEnv, noteLimits, normalizeClaudeLimits, recordUsage, claudeUsage,
   getSessions: () => sessions, getEntries: () => cache.entries, rootOf, findConversation, refresh, stripContext, byLang, saveSessions, broadcast,
@@ -463,8 +458,7 @@ const schedules = require('./schedules').createSchedules({
   broadcast, enqueue, kstDay, refresh, conversationList, holdWork, askHaiku, AGENTS, NAME,
 });
 const { MISSED_CHOICES, tickSchedules } = schedules;
-setInterval(tickSchedules, 30000);
-setTimeout(tickSchedules, 15000);
+timers.startScheduleChecks(tickSchedules);
 
 // ---------- conversation deletion (POST /api/delete) ----------
 const { deleteConversation, purgePending } = require('./conversation-purge').createConversationPurge({
@@ -473,13 +467,7 @@ const { deleteConversation, purgePending } = require('./conversation-purge').cre
   saveSessions, rebuild, refresh, broadcast, holdWork, isDeleted, stepsFile, writeHookMapNow, T,
   LOG, LOG_DIR, LOG_BASE, TURN_FILES, UPLOAD_DIR,
 });
-// Resume interrupted cleanup after startup. Importing the module starts no timers.
-setTimeout(() => {
-  if (!sessions.deletePending.length) return;
-  purgePending().then(r => {
-    if (!r.complete) console.warn('대화 삭제: 끝내지 못한 정리가 남아 있습니다(다음 시작 때 다시 합니다)');
-  }).catch(() => {});
-}, 3000);
+timers.schedulePendingCleanup(sessions, purgePending);
 
 function workRemoteOk(req) { return isLoopback(req) || process.env.WORK_ALLOW_REMOTE === '1'; }
 const clusterRoutes = require('./cluster-routes').createClusterRoutes({
