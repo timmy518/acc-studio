@@ -277,7 +277,7 @@ When a browser connects to `/api/events`, `src/server/window-status.js` sends th
 
 ### 5. What follows the end of a turn
 
-When the CLI emits its end event or the process exits, the server calls `finishJob`. It first decides once how the turn ended and keeps it in `end` (`src/server/turn-end.js`). The same value goes into the `job.done` event, the turn's step record and the cards on screen.
+When the CLI reports a result or its process exits, the server calls `finishJob` in `src/server/turn-completion.js`. It ignores further completion signals for that turn. Once the work version and file journal close, `src/server/turn-end.js` determines the outcome stored in `end`. The `job.done` event and the cards use this value. Step records for stopped or failed turns also store `end` so the card can show the same reason after a reload. A saved step record for a successful turn carries `ok: true`.
 
 | `end` | Meaning | On screen |
 |---|---|---|
@@ -288,13 +288,13 @@ When the CLI emits its end event or the process exits, the server calls `finishJ
 | `timeout` | Ran past the per-turn time limit | Red **✕ Failed** with a reason line |
 | `error` | Any other failure | Red **✕ Failed** with a reason line |
 
-Then it works in the order below.
+The server finishes each turn in this order.
 
 1. Session bookkeeping: saves the session this model last used in this folder (`byFolder`), the list of sessions the window created (`created`) and the conversation links (`links`) to `webchat-sessions.json`.
 2. Closes the approval cards still open for that turn with "The work has ended".
 3. Closes the work record: for a tracked-folder turn it closes the work version (`versions.finish`), and records the baseline comparison of registered projects and the files the model edited (`commitWatchedChanges`, `commitTouchedEdits`). When a record is made, it sends a **Per-turn change record** note.
 4. Schedules auto-push: if step 3 was a successful turn of a registered project with auto-push on, the push starts as soon as the same event loop is free (`runAutoPush`). The detailed conditions are in [projects.md](projects.md).
-5. Appends the changed files to `turn-files.jsonl` and the steps to `state/steps/<session>.jsonl`. When the turn reports usage, it also appends a line to `state/usage.jsonl`. For a stopped or failed turn the step line also holds `ok: false`, `end`, the request (up to 8,000 characters), the error (up to 2,000) and the answer so far (up to 20,000), so after a reload or a server restart its card is drawn again, looking the same, right under its own request.
+5. Appends the changed files to `turn-files.jsonl` and the steps to `state/steps/<session>.jsonl`. With work versions off, a successful turn with no steps skips the step record. When the turn reports usage, it also appends a line to `state/usage.jsonl`. For a stopped or failed turn the step line also holds `ok: false`, `end`, the request (up to 8,000 characters), the error (up to 2,000) and the answer so far (up to 20,000), so after a reload or a server restart its card is drawn again, looking the same, right under its own request.
 6. Closes the turn context record (`turn-context`). The next turn's carried-over context pack and the `turn_context` tool use this record.
 7. Sends `job.done`.
 8. Removes the turn from the running list, cleans up the messages between models that were in flight in this turn (`messenger.jobEnded`) and scans the queue again.
@@ -562,7 +562,7 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, `startJob`, `finishJob`, storage file paths, server wiring
+- `src/server/live-view.js` — startup settings, port, `startJob`, storage file paths, server wiring
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
@@ -580,6 +580,7 @@ flowchart TB
 - `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
 - `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`
 - `src/server/usage-log.js` — `createUsageLog`, `readUsageLog`, `getUsageLog`, `recordUsage`, `codexModelOf`
+- `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

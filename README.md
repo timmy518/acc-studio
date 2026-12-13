@@ -251,6 +251,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 | `src/server/window-http.js` | HTTP dispatch, origin and session checks, and blocking work during restart |
 | `src/server/page-assets.js` | Chat assets, sign-in colors, language script and page build ID |
 | `src/server/usage-log.js` | Reading and appending turn usage and looking up Codex session models |
+| `src/server/turn-completion.js` | Turn completion, session updates, work records and completion events |
 | `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
 | `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |

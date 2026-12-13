@@ -277,7 +277,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 5. 끝난 뒤 따라오는 일
 
-CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob`을 부릅니다. 먼저 턴이 어떻게 끝났는지를 한 번 정해 `end`에 둡니다(`src/server/turn-end.js`). 같은 값이 `job.done` 이벤트, 턴의 작업 과정 기록, 화면의 카드에 쓰입니다.
+CLI가 결과를 보내거나 프로세스가 종료되면 서버는 `src/server/turn-completion.js`의 `finishJob`을 호출합니다. 같은 턴의 종료 신호가 다시 오면 무시합니다. 작업 버전과 파일 기록을 마친 뒤 `src/server/turn-end.js`에서 종료 사유를 한 번 정해 `end`에 저장합니다. `job.done` 이벤트와 화면 카드가 이 값을 씁니다. 중지·실패한 턴은 다시 열어도 같은 사유를 볼 수 있도록 작업 과정 기록에도 `end`를 남깁니다. 성공한 턴의 작업 과정 기록에는 `ok: true`가 들어갑니다.
 
 | `end` | 뜻 | 화면 |
 |---|---|---|
@@ -288,13 +288,13 @@ CLI가 끝 이벤트를 내거나 프로세스가 끝나면 서버가 `finishJob
 | `timeout` | 턴 시간 제한을 넘김 | 빨간 「✕ 실패」와 이유 줄 |
 | `error` | 그 밖의 실패 | 빨간 「✕ 실패」와 이유 줄 |
 
-이어서 아래 순서로 일합니다.
+턴을 마치는 순서는 다음과 같습니다.
 
 1. 세션 정리: 이 폴더에서 이 모델이 마지막으로 쓴 세션(`byFolder`), 창이 만든 세션 목록(`created`), 대화 연결(`links`)을 `webchat-sessions.json`에 저장합니다.
 2. 그 턴에 열려 있던 승인 카드를 "작업이 끝났습니다"로 닫습니다.
 3. 작업 기록 마무리: 추적 폴더 턴은 작업 버전을 닫고(`versions.finish`), 등록 프로젝트의 기준점 비교 결과와 모델이 고친 파일을 기록합니다(`commitWatchedChanges`, `commitTouchedEdits`). 기록이 생기면 `턴별 변경 기록` 알림을 보냅니다.
 4. 자동 푸시 예약: 3번에서 자동 푸시가 켜진 등록 프로젝트의 성공한 턴이면 같은 이벤트 루프가 비는 대로 푸시를 시작합니다(`runAutoPush`). 자세한 조건은 [projects.md](projects.md)에 있습니다.
-5. 바뀐 파일 목록을 `turn-files.jsonl`에, 작업 과정을 `state/steps/<세션>.jsonl`에 한 줄씩 추가합니다. 사용량이 보고되면 `state/usage.jsonl`에도 한 줄을 씁니다. 중지·실패한 턴의 작업 과정 줄에는 `ok: false`와 `end`, 요청(8,000자까지), 오류(2,000자까지), 그때까지의 답(20,000자까지)도 들어가, 새로고침하거나 서버를 다시 시작한 뒤에도 그 카드를 자기 요청 바로 아래에 같은 모양으로 다시 그립니다.
+5. 바뀐 파일 목록을 `turn-files.jsonl`에, 작업 과정을 `state/steps/<세션>.jsonl`에 한 줄씩 추가합니다. 작업 버전 관리가 꺼져 있고 과정이 없는 성공한 턴은 작업 과정 줄을 생략합니다. 사용량이 보고되면 `state/usage.jsonl`에도 한 줄을 씁니다. 중지·실패한 턴의 작업 과정 줄에는 `ok: false`와 `end`, 요청(8,000자까지), 오류(2,000자까지), 그때까지의 답(20,000자까지)도 들어가, 새로고침하거나 서버를 다시 시작한 뒤에도 그 카드를 자기 요청 바로 아래에 같은 모양으로 다시 그립니다.
 6. 턴 컨텍스트 기록(`turn-context`)을 닫습니다. 다음 턴의 「이어받은 맥락 묶음」과 `turn_context` 도구가 이 기록을 씁니다.
 7. `job.done`을 보냅니다.
 8. 실행 목록에서 빼고, 이 턴에 오가던 모델 간 메시지를 정리한 뒤(`messenger.jobEnded`), 대기열을 다시 훑습니다.
@@ -562,7 +562,7 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, `startJob`, `finishJob`, 저장 파일 경로, 서버 연결
+- `src/server/live-view.js` — 시작 설정, 포트, `startJob`, 저장 파일 경로, 서버 연결
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
@@ -580,6 +580,7 @@ flowchart TB
 - `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
 - `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`
 - `src/server/usage-log.js` — `createUsageLog`, `readUsageLog`, `getUsageLog`, `recordUsage`, `codexModelOf`
+- `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

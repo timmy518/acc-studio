@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.49 — 2026-12-13
+
+### Changed
+
+- Moved session updates, pending approval cleanup, work and context records and queue handoff to `src/server/turn-completion.js`. Turn outcomes and notification order stay the same.
+- Added the module to the pre-restart syntax checks and added tests for duplicate completions, cancellations in the queue, recording failures and follow-up order.
+
 ## 1.6.48 — 2026-12-13
 
 ### Changed

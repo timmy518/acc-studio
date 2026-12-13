@@ -365,7 +365,6 @@ const browserPane = require('./browser-pane').createBrowserPane({
 process.on('exit', () => browserPane.close());
 // the models' browser tool goes where the settings tool goes (turns the user sent), when this PC has a browser
 const browserToolOn = job => browserPane.available && settingsToolOn(job);
-const { turnEnd } = require('./turn-end'); // job.end: ok | stopped | preempted | cancelled | timeout | error
 const turnSteps = require('./turn-steps').createTurnSteps({
   STATE_DIR, getTurnCtx: () => turnCtx, getVersions: () => versions,
   broadcast, claudeSubs, claudeModelName, claudeSubFiles, jobRoot, toolSummary, versionToolResult, T,
@@ -749,118 +748,6 @@ const {
   getClaudeIds: () => getClaudeIds(), saveSessions, broadcast, conversationList,
 });
 
-function finishJob(job, { ok, error, finalText, usage }) {
-  if (job.status === 'done') return;
-  if (job.claudeHoldTimer) clearTimeout(job.claudeHoldTimer);
-  const wasQueued = job.status === 'queued' || job.status === 'new'; // stopped before it ever started: "cancelled while queued"
-  job.status = 'done'; job.ok = ok; job.error = error || null; job.finishedAt = new Date().toISOString();
-  if (job.sessionId) {
-    if (job.kind !== 'delegate') sessions.byFolder[skey(job.agent, job.cwd)] = { session_id: job.sessionId, updated: job.finishedAt, cwd: job.cwd }; // a delegated sub-task is not the folder's "latest conversation"
-    sessions.created[job.sessionId] = job.finishedAt;
-    if (!ok && job.kind !== 'delegate' && !job.studio) { // a turn with no answer leaves nothing in the log: keep its session known (allSessions)
-      if (!sessions.quiet) sessions.quiet = {};
-      if (!sessions.quiet[job.sessionId]) sessions.quiet[job.sessionId] = { agent: job.agent, cwd: job.cwd || '', at: job.startedAt || job.finishedAt, request: stripContext(String(job.text || '')).trim().replace(/\s+/g, ' ').slice(0, 120) };
-      const qs = Object.keys(sessions.quiet);
-      if (qs.length > 1000) { qs.sort((a, b) => String(sessions.quiet[a].at).localeCompare(String(sessions.quiet[b].at))); for (const k of qs.slice(0, qs.length - 500)) delete sessions.quiet[k]; }
-    }
-    markBranchSession(job);
-    if (ok && job.agentTools && !job.debateId) {
-      if (!sessions.toolsSeen) sessions.toolsSeen = {};
-      if (job.toolsHeadSent) sessions.toolsSeen[job.sessionId] = { v: toolsHeadVer(), n: 1, at: job.finishedAt };
-      else {
-        const prev = sessions.toolsSeen[job.sessionId] || (job.resumeId && sessions.toolsSeen[job.resumeId]);
-        if (prev && prev.v === toolsHeadVer()) sessions.toolsSeen[job.sessionId] = { v: toolsHeadVer(), n: (prev.n || 1) + 1, at: job.finishedAt };
-      }
-      const ks = Object.keys(sessions.toolsSeen);
-      if (ks.length > 1000) {
-        ks.sort((a, b) => String((sessions.toolsSeen[a] && sessions.toolsSeen[a].at) || '').localeCompare(String((sessions.toolsSeen[b] && sessions.toolsSeen[b].at) || '')));
-        for (const k of ks.slice(0, ks.length - 500)) delete sessions.toolsSeen[k];
-      }
-    }
-    // when this session's last turn started: what other models said or noted while it ran goes into its next turn (attachToConversation)
-    if (job.startedAt) {
-      if (!sessions.turnStart) sessions.turnStart = {};
-      sessions.turnStart[job.sessionId] = job.startedAt;
-      const ks = Object.keys(sessions.turnStart);
-      if (ks.length > 1000) { ks.sort((a, b) => String(sessions.turnStart[a]).localeCompare(String(sessions.turnStart[b]))); for (const k of ks.slice(0, ks.length - 500)) delete sessions.turnStart[k]; }
-    }
-    linkSession(job);
-    saveSessions();
-  }
-  for (const a of approvalsOf(job.id)) approvalDecide(a.id, false, false, T('작업이 끝났습니다'));
-  if (job.version) {
-    try { versions.finish(job.version,job,{ok,answer:finalText || job.text_out || '',error,
-      model:job.modelSeen || usage?.model || job.model || null,usage:usage||null}); }
-    catch(e){job.versionError=e.message;}
-    if(job.versionError){job.error=T('작업 버전 기록 불완전 · {0}{1}', job.versionError, job.error?' · '+job.error:'');ok=false;job.ok=false;}
-  }
-  if (versions && job.watchedMeta) {
-    const turnResult = {
-      ok, answer: finalText || job.text_out || '', error,
-      model: job.modelSeen || usage?.model || job.model || null, usage: usage || null
-    };
-    const recorded = [];
-    if (job.watchedBaselines?.length) {
-      try {
-        recorded.push(...versions.commitWatchedChanges(job.watchedBaselines, job, job.watchedMeta.config, job.watchedMeta.workflow, job.watchedMeta.prompt, turnResult));
-      } catch (e) { console.error('등록 프로젝트 버전 기록 실패', e.message); }
-    }
-    if (process.env.WORK_DISABLE_TOUCHED !== '1' && (job.touchedBefore?.size || job.editedPaths?.length)) {
-      try {
-        recorded.push(...versions.commitTouchedEdits(job, job.watchedMeta.config, job.watchedMeta.workflow, job.watchedMeta.prompt, turnResult, AUTO_EXCLUDES));
-      } catch (e) { console.error('수정 파일 자동 버전 기록 실패', e.message); }
-    }
-    if (recorded.length) {
-      job.watchedVersions = recorded;
-      if (!job.version) job.version = recorded[0].version;
-      broadcast('job.note', { jobId: job.id, note: T`턴별 변경 기록 · ${recorded.map(r => T`${r.projectName} (${r.changedFiles.length}개 파일)`).join(', ')}` });
-    }
-  }
-  try { versions?.watchEnd(job); } catch {} // the turn leaves the watch registry (every finish: studio turns and early errors too)
-  if(job.fileJournal){try{
-    try{
-      if(job.version){
-        const record=versions.record(job.version);
-        for(const change of record.final?.changes||[])fileJournal.capture(job.fileJournal,change.file,'finish');
-      }
-    }finally{fileJournal.stop(job.fileJournal,job.sessionId||jobRoot(job));}}catch(e){job.error=T('파일 버전 종료 기록 실패 · {0}', e.message);ok=false;job.ok=false;}}
-  job.end = turnEnd(job, ok, wasQueued); // decided once, after everything above that can still turn the turn into a failure
-  recordTurnFiles(job);
-  recordTurnSteps(job);
-  recordUsage(job, usage);
-  ctxFinish(job, usage);
-  if (turnCtx && job.tc) {
-    try {
-      if (tcToolOn(job) && job.sessionId) {
-        const m = sessions.tcSessions || (sessions.tcSessions = {}); m[job.sessionId] = job.finishedAt;
-        const ks = Object.keys(m); if (ks.length > 2000) for (const k of ks.sort((a, b) => String(m[a]).localeCompare(String(m[b]))).slice(0, ks.length - 1000)) delete m[k];
-        saveSessions();
-      }
-      turnCtx.finish(job, { ok: job.ok !== false, error: job.error || null, finalText: finalText || job.text_out || '', usage, ctxTokens: job.ctxTokens || 0, vcsId: job.version || null, files: (job.files || []).map(f => f && f.path).filter(Boolean), convRoot: jobRoot(job) || null });
-    } catch (e) { job.tc = null; }
-  }
-  if (job.snapshot && job.snapshot.id) { const s = snapshotStore.list().find(x => x.id === job.snapshot.id); if (s) { s.sessionId = job.sessionId || s.sessionId || null; s.root = job.root || s.root || job.sessionId || null; saveSnapshots(); } }
-  const doneVersions = Array.isArray(job.watchedVersions) ? [...job.watchedVersions] : [];
-  if (versions && job.version && !doneVersions.some(v => v.version === job.version)) {
-    try {
-      const rec = versions.record(job.version);
-      const ch = (rec.final?.changes || []).map(c => c.file);
-      if (ch.length) {
-        const reg = versions.getRegisteredProject(rec.project);
-        doneVersions.unshift({ version: job.version, project: rec.project, projectName: reg?.name || path.basename(rec.folder || '') || rec.project, folder: rec.folder, changedFiles: ch });
-      }
-    } catch {}
-  }
-  if (job.preNotes) flushPreNotes(job); // a turn that ended before job.start
-  broadcast('job.done', { jobId: job.id, agent: job.agent, ok, end: job.end, error: job.error,sessionId: job.sessionId || null, root: job.root || null, forkedFrom: job.fork ? job.resumeId : null, finalText: finalText || job.text_out || '', usage: usage || null, finishedAt: job.finishedAt, files: job.files || [], cwd: job.cwd, version: job.version || null, versions: doneVersions, snapshot: job.snapshot ? { id: job.snapshot.id || null, commit: job.snapshot.commit || null, skipped: job.snapshot.skipped || null } : null });
-  running[job.agent].delete(job);
-  try { messenger.jobEnded(job, finalText || job.text_out || ''); } catch (e) { /* messages to this turn go the other way */ }
-  pump();
-  try { maybeAutoReview(job); } catch (e) { /* ignore */ }
-  if (job.onDone) { try { job.onDone(job); } catch (e) { /* ignore */ } }
-  setTimeout(() => { refresh(); maybeAutoName(job).catch(() => {}); }, 4000); // after the hooks have written this turn
-  setTimeout(() => jobs.delete(job.id), 10 * 60 * 1000);
-}
 const { createAgyPolicy, createAgyAcp, AGY_CREDITS_MSG } = require('./agy-acp');
 const AGY_PRINT = process.env.AGY_PRINT === '1'; // fall back to print mode: no approval cards, no conversation tools
 const { agyPrintFor, agyCreditsOn } = createAgyPolicy({ HOME, AGY_PRINT });
@@ -923,13 +810,6 @@ const { askHaiku, maybeAutoName, summarize } = require('./conversation-helpers')
   getSessions: () => sessions, getEntries: () => cache.entries, rootOf, findConversation, refresh, stripContext, byLang, saveSessions, broadcast,
   membersOf, transcriptOf, holdWork, T, AGENTS, NAME,
 });
-const debateService = require('./debates').createDebates({
-  getSessions: () => sessions, getJobs: () => jobs, getQueues: () => queues,
-  nextJobId,
-  T, byLang, NAME, other, membersOf, findConversation, attachToConversation,
-  saveSessions, broadcast, enqueue, later, finishJob,
-});
-const { debates } = debateService;
 // Keep branch jobs on the same ID sequence and queue as other turns.
 const { workBranch } = require('./work-branch').createWorkBranch({
   versions, T, NAME, broadcast, hasAgentAvailable, agentLimitsOf, jobRoot, lastChoiceFor,
@@ -951,6 +831,22 @@ const { reviewDefault, maybeAutoReview } = require('./auto-review').createAutoRe
   nextJobId,
   broadcast, T, later, refresh, attachToConversation, enqueue,
 });
+
+const { finishJob } = require('./turn-completion').createTurnCompletion({
+  sessions, skey, stripContext, markBranchSession, toolsHeadVer, linkSession, saveSessions,
+  approvalsOf, approvalDecide, versions, AUTO_EXCLUDES, fileJournal, jobRoot,
+  recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn,
+  snapshotStore, saveSnapshots, flushPreNotes, broadcast, running, messenger, pump,
+  maybeAutoReview, refresh, maybeAutoName, jobs,
+});
+
+const debateService = require('./debates').createDebates({
+  getSessions: () => sessions, getJobs: () => jobs, getQueues: () => queues,
+  nextJobId,
+  T, byLang, NAME, other, membersOf, findConversation, attachToConversation,
+  saveSessions, broadcast, enqueue, later, finishJob,
+});
+const { debates } = debateService;
 const teamService = require('./teams').createTeams({
   getSessions: () => sessions, getJobs: () => jobs, getQueues: () => queues,
   nextJobId,
@@ -1029,7 +925,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
