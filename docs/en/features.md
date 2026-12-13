@@ -807,6 +807,7 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/debates.js` — debate prompts, alternating turns, session reuse, waits between turns, completion and cancellation. `collaboration-routes.js` handles HTTP requests.
 - `src/server/conversations.js` — known session discovery, linked conversation lists, titles, sorting and child-session listing.
 - `src/server/schedules.js` — due-time calculation, missed-run handling, scheduled jobs, and daily digest generation and listing. `collaboration-routes.js` handles HTTP requests and the server starts the timers.
+- `src/server/snapshot-git.js` — Git work tree checks, repository setup, snapshot commands and the effective automatic snapshot setting
 - `src/server/snapshots.js` — snapshot storage, capture, restore preview, restoration and old-reference cleanup. `src/server/history-routes.js` reads the current list on each request.
 - `src/server/job-queue.js` — queue reasons (`blockedBy`), queueing and starting jobs (`enqueue`, `pump`), Run now (`preemptJob`)
 - `src/server/history-routes.js` — `/api/entries`, `/api/sessions`, `/api/deleted`, `/api/child-session-log`, `/api/usage`, `/api/context-usage`, `/api/files`, `/api/steps`, `/api/diff`, `/api/export`, `/api/summarize`, `/api/snapshots`

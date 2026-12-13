@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.61 — 2026-12-13
+
+### Changed
+
+- Moved Git execution, automatic snapshot defaults and running job lookups to `src/server/snapshot-git.js`. Snapshot capture and restoration still use the same steps and temporary Git index.
+- Added the module to the pre-restart syntax checks and added tests for live settings and job state, command arguments and environment, binary output, spawn errors and timeouts.
+
 ## 1.6.60 — 2026-12-13
 
 ### Changed

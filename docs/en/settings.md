@@ -335,6 +335,7 @@ Press **Conversation ▾** → **Snapshots**, or **Options ▾** → **Snapshots
 |---|---|---|---|---|---|---|
 | Automatic snapshot before each turn (when the permission allows file changes) | Saves the working folder as a git tree before a Safe, Auto or Bypass turn starts. The checkbox shows the actual value | Server with work history on: off / server with it off: on | On, off | Next turn | Server | `snapshots` |
 
+- Until you choose a value, `src/server/snapshot-git.js` uses the work history setting to determine the default. An explicit on or off choice takes precedence.
 - If the folder is not a git repository, snapshots cannot be made. **Create a git repository for snapshots** in the panel creates a `.git` in that folder.
 - With work history (built-in version control) on, a change history is kept separately for every turn. The difference between the two features is in [version-control.md](version-control.md).
 
