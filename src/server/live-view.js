@@ -31,8 +31,6 @@ const APP_ROOT = path.resolve(__dirname, '..', '..');
 const { spawn } = require('child_process');
 const { createCliRuntime } = require('./cli-runtime');
 const { createPrompts, CONTEXT_END, byLang, toolsHeadVer } = require('./prompts');
-const { createJobRoutes, createUploads } = require('./job-routes');
-const { createAgentRoutes, settingsToolOn } = require('./agent-routes');
 const { num, kstDay, createUsage } = require('./usage');
 const { claudeModelName, createClaudeCli } = require('./claude-cli');
 const { createSnapshots } = require('./snapshots');
@@ -64,8 +62,6 @@ const { PORT, LAN } = address;
 const LOG = process.env.AGENTS_HANDOFF_LOG || path.join(APP_ROOT, 'handoff', 'handoff.jsonl');
 const STATE_DIR = process.env.AGENTS_STATE_DIR || path.join(path.dirname(LOG), 'state'); // AGENTS_STATE_DIR: a test instance can read the real log while keeping its own state
 const UPLOAD_DIR = path.join(path.dirname(LOG), 'uploads');
-const uploads = createUploads(UPLOAD_DIR);
-const { validAttachment } = uploads;
 const { openWorkStores, checkStudioProjects } = require('./work-stores');
 const {
   versions, WORK_STATE_DIR, fileJournal, turnCtx, registry, convNameCache, shouldVersion, autoExcludes,
@@ -126,7 +122,7 @@ const isHttps = reqTrust.isHttps;
 const { json, readBody, isRestarting, createHandler } = require('./window-http').createWindowHttp();
 const access = createWindowAccess({
   APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT, reqTrust,
-  themeVars: () => themeVars(), json, readBody,
+  themeVars: () => live.current.assets.themeVars(), json, readBody,
 });
 const { TOKEN_DIR, TOKEN_FILE, LOGIN_GLOBAL_LIMIT, authed } = access;
 
@@ -180,9 +176,6 @@ const { fmtTurn, transcriptOf, instructionsFor, roleFor, composePrompt } = creat
 });
 
 const WEB_DIR = path.join(APP_ROOT, 'web');
-const { PAGE, pageAssets, themeVars, i18nScript, pageBuild, invalidatePageBuild } =
-  require('./page-assets').createPageAssets({ WEB_DIR, i18n });
-
 timers.startWindowPings(windowEvents.ping);
 
 // ---------- jobs ----------
@@ -206,19 +199,12 @@ const { holdWork, later, busyReason, underWayRoot, restartBlocker, scheduleExit 
 // ---------- files touched by a turn ----------
 const TURN_FILES = path.join(path.dirname(LOG), 'turn-files.jsonl');
 const AUTO_EXCLUDES = autoExcludes({ TOKEN_DIR, TOKEN_FILE, tokenFiles });
-const { createCliRecords, createCliEvents, toolSummary } = require('./cli-events');
-const cliRecords = createCliRecords({ versions, turnCtx });
-const { versionEvent, versionToolResult } = cliRecords;
-const turnFiles = require('./turn-files').createTurnFiles({
-  TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent,
-});
-const { recordTurnFiles, turnFilesFor } = turnFiles;
 const { createFileScope } = require('./file-scope');
 const fileView = require('./file-view').createFileView({
   isLocal: req => isLoopback(req),
   ...createFileScope({
     paths: { APP_ROOT, STATE_DIR, WORK_STATE_DIR, TOKEN_DIR, TOKEN_FILE, tokenFiles },
-    rootOf, membersOf, refresh, cache, jobs, jobRoot, turnFilesFor, versions, registry,
+    rootOf, membersOf, refresh, cache, jobs, jobRoot, turnFilesFor: (...args) => live.current.turnFilesFor(...args), versions, registry,
   }),
   maxText: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_TEXT) || undefined, // tests make the limits small
   maxImage: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_IMAGE) || undefined
@@ -231,8 +217,6 @@ const terminals = require('./terminals').createTerminals({
   holdWork: why => holdWork(why), defaultCwd: () => defaultCwd(), approve: (job, card) => approvalAsk(job, card), jobRoot: j => jobRoot(j),
   note: (job, note) => broadcast('job.note', { jobId: job.id, note })
 });
-// the terminal tool goes to the same turns as the settings tool, and only when this PC can start a terminal
-function termToolOn(job) { return terminals.on && settingsToolOn(job); }
 // The side pane's browser (src/server/browser-pane.js): this PC's Edge (or Chrome) without a window, shown in a 「브라우저」 tab and
 // driven from windows opened on this PC (or every signed-in device with ⚙ sidePane.remoteBrowser). Its profile is <state>/browser-profile.
 const browserPane = require('./browser-pane').createBrowserPane({
@@ -240,13 +224,6 @@ const browserPane = require('./browser-pane').createBrowserPane({
   allowRemote: () => !!(sessions.settings.sidePane && sessions.settings.sidePane.remoteBrowser), broadcast: (ev, data) => broadcast(ev, data)
 });
 process.on('exit', () => browserPane.close());
-// the models' browser tool goes where the settings tool goes (turns the user sent), when this PC has a browser
-const browserToolOn = job => browserPane.available && settingsToolOn(job);
-const turnSteps = require('./turn-steps').createTurnSteps({
-  STATE_DIR, getTurnCtx: () => turnCtx, getVersions: () => versions,
-  broadcast, claudeSubs, claudeModelName, claudeSubFiles, jobRoot, toolSummary, versionToolResult, T,
-});
-const { stepsFile, recordTurnSteps } = turnSteps;
 const { git, snapshotsOn, activeJobs } = require('./snapshot-git').createSnapshotGit({
   spawn, versions, sessions, jobs,
 });
@@ -261,7 +238,7 @@ const {
   applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
 } = require('./window-settings').createWindowSettings({
   getSessions: () => sessions, saveSessions, norm, broadcast, T, i18n,
-  invalidatePageBuild,
+  invalidatePageBuild: () => live.current.assets.invalidatePageBuild(),
   pump: () => pump(), isMissedChoice: value => MISSED_CHOICES.includes(value),
   revokeCodex: id => revokeCodex(id), onBrowserSettingChanged: () => browserPane.settingChanged(),
   effectiveCodexModels, AGENTS, MODES, EFFORT_RE, HOME, DEFAULT_CWD_ENV, ENV_TIMEOUT_MS,
@@ -277,7 +254,7 @@ const modelChoices = createModelChoices({
 const agentSettings = require('./agent-settings').createAgentSettings({
   get sessions() { return sessions; }, saveSessions: () => saveSessions(), norm, defaultsOf, applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
   models: modelChoices,
-  contextResetLimit: () => contextResetLimit(), snapshotsOn: () => snapshotsOn(), turnTimeoutMin: () => Math.round(turnTimeoutMs() / 60000),
+  contextResetLimit: () => live.current.contextResetLimit(), snapshotsOn: () => snapshotsOn(), turnTimeoutMin: () => Math.round(turnTimeoutMs() / 60000),
   isDir: p => { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } },
   resolveConversation: (ref, mine) => resolveConversation(ref, null, mine), findConversation: root => findConversation(root),
 });
@@ -294,10 +271,6 @@ const {
   registry, versions, STATE_DIR, turnCtx, sessions, jobs, fileJournal, jobRoot, rootOf, norm,
   getClaudeIds: () => getClaudeIds(), saveSessions, broadcast, conversationList,
 });
-
-const { createAgyPolicy, createAgyAcp, AGY_CREDITS_MSG } = require('./agy-acp');
-const AGY_PRINT = process.env.AGY_PRINT === '1'; // fall back to print mode: no approval cards, no conversation tools
-const { agyPrintFor, agyCreditsOn } = createAgyPolicy({ HOME, AGY_PRINT });
 
 // Usage reports share the same entries as conversation discovery and message forwarding.
 const { claudeUsage, codexUsage, agyUsage, usageReport } = createUsage({
@@ -328,7 +301,7 @@ const {
 // The CLI reports update state when a job is checked and calls pump when the update ends.
 const { enqueue, pump, queuedView, preemptJob } = require('./job-queue').createJobQueue({
   AGENTS, jobs, running, queues, jobRoot, getSettings: () => sessions.settings,
-  isClaudeUpdating: () => isClaudeUpdating(), startJob: job => startJob(job),
+  isClaudeUpdating: () => isClaudeUpdating(), startJob: job => live.startJob(job),
   approvalsOf, approvalDecide, broadcast, T,
 });
 // Claude CLI discovery and automatic updates share the live queue and restart state.
@@ -344,7 +317,7 @@ timers.repeatAfter(claudeProbe, probeStart, CLAUDE_PROBE_RETRY);
 // The context reset setting is read at request time, after context-continuation is initialized.
 const { ctxLive, ctxCodex, ctxFinish, ctxView } = require('./context-monitor').createContextMonitor({
   file: path.join(STATE_DIR, 'context-windows.json'), jobs, jobRoot, turnCtx,
-  contextResetLimit: () => contextResetLimit(), findConversation, broadcast,
+  contextResetLimit: () => live.current.contextResetLimit(), findConversation, broadcast,
   CLAUDE_BIN, isRestarting, helperDir, spawnModel, cleanChildEnv, recordUsage, claudeUsage,
 });
 timers.repeatAfter(claudeUpdate, updateStart, updateCheck);
@@ -361,32 +334,14 @@ const { workBranch } = require('./work-branch').createWorkBranch({
   nextJobId,
 });
 
-const { createTurnNotes, createTurnRunner } = require('./turn-runner');
-const { preStartNote, flushPreNotes } = createTurnNotes(broadcast);
-const { tcToolOn, contextResetLimit, maybeStartFresh, prepareCross, turnQuery } =
-  require('./context-continuation').createContextContinuation({
-    turnCtx, sessions, rootOf, membersOf, findConversation, preStartNote, T, transcriptOf, cache, byLang, NAME,
-    hasAgentChatMcp: () => fs.existsSync(AGENTCHAT_MCP),
-  });
 const { reviewDefault, maybeAutoReview } = require('./auto-review').createAutoReview({
   sessions, rootOf, AGENTS, NAME, byLang, CONTEXT_END, lastChoiceFor,
   nextJobId,
   broadcast, T, later, refresh, attachToConversation, enqueue,
 });
 
-const { finishJob } = require('./turn-completion').createTurnCompletion({
-  sessions, skey, stripContext, markBranchSession, toolsHeadVer, linkSession, saveSessions,
-  approvalsOf, approvalDecide, versions, AUTO_EXCLUDES, fileJournal, jobRoot,
-  recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn,
-  snapshotStore, saveSnapshots, flushPreNotes, broadcast, running, messenger, pump,
-  maybeAutoReview, refresh, maybeAutoName, jobs,
-});
-
-const { shouldUseWorker, runRemoteTurn } = require('./remote-turn').createRemoteTurn({
-  cluster, remoteTaskJobs, versions, fileJournal, NAME, PORT, LOG,
-  jobRoot, rootOf, membersOf, transcriptOf, byLang, CONTEXT_END, refresh, broadcast, finishJob,
-});
-
+// These long-lived services can finish a job after a new generation has taken over.
+const finishJob = (job, result) => live.finishJob(job, result);
 const debateService = require('./debates').createDebates({
   getSessions: () => sessions, getJobs: () => jobs, getQueues: () => queues,
   nextJobId,
@@ -402,54 +357,6 @@ const teamService = require('./teams').createTeams({
 });
 const { teamRuns } = teamService;
 
-// ---------- conversation tools for the models (agentchat-mcp.js): look at other conversations, hand work over, leave notes ----------
-const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
-const { buildCommand, codexToolArgs, agyMcpServers } = require('./agent-command').createAgentCommand({
-  CLAUDE_BIN, AGY_BIN, CODEX_BIN, APPROVAL_MCP, AGENTCHAT_MCP, PORT, IMAGE_TYPES,
-  jobKey, projEnv, shouldVersion, tcToolOn, settingsToolOn, termToolOn, browserToolOn, agyPrintFor,
-});
-const { startAgyAcp, agyUpdate } = createAgyAcp({
-  launch: { AGY_BIN, PORT, IMAGE_TYPES, spawnModel, cleanChildEnv, jobKey, projEnv },
-  session: { agyMcpServers, agyCreditsOn, agyLimitsRefresh, noteAgySessionModels, agyUsage, linkSession },
-  turn: { broadcast, finishJob, turnTimeoutMs, timeoutLabel, versionEvent, versionToolResult },
-  approvals: { approvalsOf, approvalDecide, askTool, validAttachment },
-  files: turnFiles, steps: turnSteps,
-});
-const { handleLine, codexTool, claudeFinal } = createCliEvents({
-  broadcast, finishJob, linkSession, timeoutLabel, ctxLive, claudeSubs, claudeNoteModel, agyUpdate,
-  records: cliRecords, steps: turnSteps, files: turnFiles, fileJournal,
-  usage: { claudeUsage, agyUsage, codexUsage },
-  limits: { agyLimitsRefresh, noteCodexLive, noteLimits, normalizeClaudeLimits, limitLine },
-  approvals: { approvalsOf, approvalDecide },
-});
-const { startCliProcess } = require('./cli-process').createCliProcess({
-  spawnModel, cleanChildEnv, PORT, jobKey, projEnv, turnTimeoutMs, timeoutLabel,
-  handleLine, broadcast, finishJob, claudeFinal, claudeUsage,
-});
-
-// App-server is optional. Both turn recording and launch use the actual runner.
-const codexAdapter = require('./codex-adapter').createCodexAdapter({
-  launch: { CODEX_BIN, PORT, IMAGE_TYPES, turnTimeoutMs, codexToolArgs, cleanChildOverrides, jobKey, projEnv },
-  broadcast, linkSession, shouldVersion, codexTool, ctxCodex, noteCodexLive, finishJob,
-  records: cliRecords, steps: turnSteps, files: turnFiles, fileJournal, terminals, approvals,
-});
-let codexRunner = null;
-try {
-  codexRunner = require('./codex-appserver.js').createCodexAppServer(codexAdapter);
-} catch (e) { console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message); }
-
-const { beginTurnRecords } = require('./turn-recording').createTurnRecording({
-  versions, shouldVersion, sessions, teamRuns, debates, codexRunner, fileJournal, turnCtx,
-  APP_ROOT, AUTO_EXCLUDES, roleFor, instructionsFor, toolsHeadVer, byLang, jobRoot, preStartNote,
-});
-const { startJob } = createTurnRunner({
-  running, broadcast, finishJob, flushPreNotes, sessions,
-  setup: { refreshCodexModels, applyDefaults, resolveProject, codexEffortModel, maybeStartFresh, prepareCross },
-  records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
-  buildCommand, composePrompt, shouldUseWorker, runRemoteTurn, codexRunner, startCliProcess,
-  antigravity: { agyCreditsOn, AGY_CREDITS_MSG, startAgyAcp, AGY_PRINT },
-});
-
 // ---------- schedules: run a prompt at set times (Korean time), plus a daily digest of the shared log written by Haiku ----------
 const schedules = require('./schedules').createSchedules({
   getSessions: () => sessions, getCache: () => cache, isRestarting,
@@ -464,30 +371,12 @@ timers.startScheduleChecks(tickSchedules);
 const { deleteConversation, purgePending } = require('./conversation-purge').createConversationPurge({
   sessions, jobs, debates, teamRuns, underWayRoot, cache, convNameCache, terminals, turnCtx, registry,
   rootOf, jobRoot, membersOf, pendingApprovals, conversationList, forgetCodexSessions, forgetBatches,
-  saveSessions, rebuild, refresh, broadcast, holdWork, isDeleted, stepsFile, writeHookMapNow, T,
+  saveSessions, rebuild, refresh, broadcast, holdWork, isDeleted, stepsFile: id => live.current.stepsFile(id), writeHookMapNow, T,
   LOG, LOG_DIR, LOG_BASE, TURN_FILES, UPLOAD_DIR,
 });
 timers.schedulePendingCleanup(sessions, purgePending);
 
 function workRemoteOk(req) { return isLoopback(req) || process.env.WORK_ALLOW_REMOTE === '1'; }
-const clusterRoutes = require('./cluster-routes').createClusterRoutes({
-  cluster, versions, remoteTaskJobs, WEB_DIR, isLoopback, workRemoteOk, json, readBody,
-  handleLine, broadcast, approvalAsk, approvalSummary, askTool,
-});
-
-const versionRoutes = require('./version-routes').createVersionRoutes({
-  WEB_DIR, PORT, STUDIO_PAGE, versions, fileJournal, nasBackups, cluster,
-  workRemoteOk, isLoopback, authed, isHttps, json, readBody, holdWork,
-  membersOf, rootOf, jobs, nextJobId, enqueue,
-});
-
-const historyRoutes = require('./history-routes').createHistoryRoutes({
-  json, readBody, pageBuild, NAME, norm, workRemoteOk,
-  conversations: { sessions, rootOf, membersOf, findConversation, conversationList, summarize },
-  log: { cache, refresh, isDeleted, getUsageLog, usageReport, turnQuery, ctxView },
-  children: { claudeSubFiles, claudeModelName, codexChildren, readWorkPage },
-  steps: turnSteps, jobs, jobRoot, versions, fileJournal, turnFilesFor, snapshotStore, snapshotsOn, git,
-});
 const windowStatus = createWindowStatus({
   json, windowEvents, AGENTS, LOG, LAN, PORT, sessions, norm, defaultCwd, instructionsFor,
   cache, refresh, running, queues, jobRoot, queuedView, pendingApprovals, busyReason,
@@ -496,48 +385,174 @@ const windowStatus = createWindowStatus({
   access, terminals, browserPane, reviewDefault, turnTimeoutMs,
 });
 
-const agentRoutes = createAgentRoutes({
-  json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
-  jobs, queues, nextJobId, enqueue, finishJob, refresh, findConversation, conversationList,
-  approvals, messaging,
-  models: { AGENTS, NAME, EFFORT_RE, availability, modelsSummary, hasAgentAvailable, refreshCodexModels },
-  tools: { termToolOn, terminals, agentSettings, browserToolOn, browserPane },
-});
+const AGY_PRINT = process.env.AGY_PRINT === '1';
+const sequences = { team: 0, debate: 0 };
+const live = require('./live-reload').createLiveReload({ APP_ROOT, buildGeneration, holdWork, isRestarting });
 
-const jobRoutes = createJobRoutes({
-  json, readBody, broadcast, uploads, jobs, queues, nextJobId, enqueue, preemptJob, finishJob,
-  conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
-  messaging,
-  models: { AGENTS, asAgent, asMode, EFFORT_RE, refreshCodexModels, supportsPersistent, defaultsOf },
-  folders: { defaultCwd, norm, versions, shouldVersion, registry },
-});
+// Only per-request and per-turn factories belong here. The host above owns all
+// listeners, timers, mutable collections, credentials and database handles.
+// At startup require is the ordinary loader. A live update uses a private copy
+// of this exact set of modules, without evicting modules held by active work.
+function buildGeneration(require, assets, live, initial) {
+  const { createJobRoutes, createUploads } = require('./job-routes');
+  const { createAgentRoutes, settingsToolOn } = require('./agent-routes');
+  const uploads = createUploads(UPLOAD_DIR);
+  const { validAttachment } = uploads;
+  // the terminal tool goes to the same turns as the settings tool, and only when this PC can start a terminal
+  function termToolOn(job) { return terminals.on && settingsToolOn(job); }
+  const { createCliRecords, createCliEvents, toolSummary } = require('./cli-events');
+  const cliRecords = createCliRecords({ versions, turnCtx });
+  const { versionEvent, versionToolResult } = cliRecords;
+  const turnFiles = require('./turn-files').createTurnFiles({
+    TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent,
+  });
+  const { recordTurnFiles, turnFilesFor } = turnFiles;
+  // the models' browser tool goes where the settings tool goes (turns the user sent), when this PC has a browser
+  const browserToolOn = job => browserPane.available && settingsToolOn(job);
+  const turnSteps = require('./turn-steps').createTurnSteps({
+    STATE_DIR, getTurnCtx: () => turnCtx, getVersions: () => versions,
+    broadcast, claudeSubs, claudeModelName, claudeSubFiles, jobRoot, toolSummary, versionToolResult, T,
+  });
+  const { stepsFile, recordTurnSteps } = turnSteps;
+  const { createAgyPolicy, createAgyAcp, AGY_CREDITS_MSG } = require('./agy-acp');
+  const { agyPrintFor, agyCreditsOn } = createAgyPolicy({ HOME, AGY_PRINT });
 
-const collaborationRoutes = require('./collaboration-routes').createCollaborationRoutes({
-  json, readBody, sessions, saveSessions, rootOf, refresh, findConversation, defaultCwd,
-  AGENTS, asAgent, other, asMode, EFFORT_RE, setConvRole, setConvReview,
-  schedules, teams: teamService, debates: debateService,
-});
+  const { createTurnNotes, createTurnRunner } = require('./turn-runner');
+  const { preStartNote, flushPreNotes } = createTurnNotes(broadcast);
+  const { tcToolOn, contextResetLimit, maybeStartFresh, prepareCross, turnQuery } =
+    require('./context-continuation').createContextContinuation({
+      turnCtx, sessions, rootOf, membersOf, findConversation, preStartNote, T, transcriptOf, cache, byLang, NAME,
+      hasAgentChatMcp: () => fs.existsSync(AGENTCHAT_MCP),
+    });
+  const { finishJob } = require('./turn-completion').createTurnCompletion({
+    sessions, skey, stripContext, markBranchSession, toolsHeadVer, linkSession, saveSessions,
+    approvalsOf, approvalDecide, versions, AUTO_EXCLUDES, fileJournal, jobRoot,
+    recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn,
+    snapshotStore, saveSnapshots, flushPreNotes, broadcast, running, messenger, pump,
+    maybeAutoReview, refresh, maybeAutoName, jobs,
+  });
 
-const projectRoutes = require('./project-routes').createProjectRoutes({
-  json, readBody, APP_ROOT, registry, turnCtx, rootOf, conversationList, convProjectOf, scheduleHookMap,
-  versions, shouldVersion, takeSnapshot, restoreSnapshot, git,
-});
+  const { shouldUseWorker, runRemoteTurn } = require('./remote-turn').createRemoteTurn({
+    cluster, remoteTaskJobs, versions, fileJournal, NAME, PORT, LOG,
+    jobRoot, rootOf, membersOf, transcriptOf, byLang, CONTEXT_END, refresh, broadcast, finishJob,
+  });
 
-const conversationRoutes = require('./conversation-routes').createConversationRoutes({
-  json, readBody, isLoopback, sessions, saveSessions, broadcast, rootOf, findConversation, skey, defaultCwd,
-  AGENTS, asAgent, refreshCodexModels, applySetting, setInstructions, setConvFlags, setConvName,
-  deleteConversation, openElsewhere, splitSends, linkConversations, mergeNote,
-});
+  // ---------- conversation tools for the models (agentchat-mcp.js): look at other conversations, hand work over, leave notes ----------
+  const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
+  const { buildCommand, codexToolArgs, agyMcpServers } = require('./agent-command').createAgentCommand({
+    CLAUDE_BIN, AGY_BIN, CODEX_BIN, APPROVAL_MCP, AGENTCHAT_MCP, PORT, IMAGE_TYPES,
+    jobKey, projEnv, shouldVersion, tcToolOn, settingsToolOn, termToolOn, browserToolOn, agyPrintFor,
+  });
+  const { startAgyAcp, agyUpdate } = createAgyAcp({
+    launch: { AGY_BIN, PORT, IMAGE_TYPES, spawnModel, cleanChildEnv, jobKey, projEnv },
+    session: { agyMcpServers, agyCreditsOn, agyLimitsRefresh, noteAgySessionModels, agyUsage, linkSession },
+    turn: { broadcast, finishJob, turnTimeoutMs, timeoutLabel, versionEvent, versionToolResult },
+    approvals: { approvalsOf, approvalDecide, askTool, validAttachment },
+    files: turnFiles, steps: turnSteps,
+  });
+  const { handleLine, codexTool, claudeFinal } = createCliEvents({
+    broadcast, finishJob, linkSession, timeoutLabel, ctxLive, claudeSubs, claudeNoteModel, agyUpdate,
+    records: cliRecords, steps: turnSteps, files: turnFiles, fileJournal,
+    usage: { claudeUsage, agyUsage, codexUsage },
+    limits: { agyLimitsRefresh, noteCodexLive, noteLimits, normalizeClaudeLimits, limitLine },
+    approvals: { approvalsOf, approvalDecide },
+  });
+  const { startCliProcess } = require('./cli-process').createCliProcess({
+    spawnModel, cleanChildEnv, PORT, jobKey, projEnv, turnTimeoutMs, timeoutLabel,
+    handleLine, broadcast, finishJob, claudeFinal, claudeUsage,
+  });
 
-const handleRequest = createHandler({
-  access, isLoopback, busyReason, restartBlocker, scheduleExit,
-  pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
-  clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
-  jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
-});
+  // App-server is optional. Both turn recording and launch use the actual runner.
+  const codexAdapter = require('./codex-adapter').createCodexAdapter({
+    launch: { CODEX_BIN, PORT, IMAGE_TYPES, turnTimeoutMs, codexToolArgs, cleanChildOverrides, jobKey, projEnv },
+    broadcast, linkSession, shouldVersion, codexTool, ctxCodex, noteCodexLive, finishJob,
+    records: cliRecords, steps: turnSteps, files: turnFiles, fileJournal, terminals, approvals,
+  });
+  let codexRunner = null;
+  try {
+    codexRunner = require('./codex-appserver.js').createCodexAppServer(codexAdapter);
+  } catch (e) {
+    if (!initial) throw e;
+    console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message);
+  }
+
+  const { beginTurnRecords } = require('./turn-recording').createTurnRecording({
+    versions, shouldVersion, sessions, teamRuns, debates, codexRunner, fileJournal, turnCtx,
+    APP_ROOT, AUTO_EXCLUDES, roleFor, instructionsFor, toolsHeadVer, byLang, jobRoot, preStartNote,
+  });
+  const { startJob } = createTurnRunner({
+    running, broadcast, finishJob, flushPreNotes, sessions,
+    setup: { refreshCodexModels, applyDefaults, resolveProject, codexEffortModel, maybeStartFresh, prepareCross },
+    records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
+    buildCommand, composePrompt, shouldUseWorker, runRemoteTurn, codexRunner, startCliProcess,
+    antigravity: { agyCreditsOn, AGY_CREDITS_MSG, startAgyAcp, AGY_PRINT },
+  });
+
+  const { PAGE, pageAssets, i18nScript, pageBuild } = assets;
+  const clusterRoutes = require('./cluster-routes').createClusterRoutes({
+    cluster, versions, remoteTaskJobs, WEB_DIR, isLoopback, workRemoteOk, json, readBody,
+    handleLine: live.handleLine, broadcast, approvalAsk, approvalSummary, askTool,
+  });
+
+  const versionRoutes = require('./version-routes').createVersionRoutes({
+    WEB_DIR, PORT, STUDIO_PAGE, versions, fileJournal, nasBackups, cluster,
+    workRemoteOk, isLoopback, authed, isHttps, json, readBody, holdWork,
+    membersOf, rootOf, jobs, nextJobId, enqueue,
+  });
+
+  const historyRoutes = require('./history-routes').createHistoryRoutes({
+    json, readBody, pageBuild, NAME, norm, workRemoteOk,
+    conversations: { sessions, rootOf, membersOf, findConversation, conversationList, summarize },
+    log: { cache, refresh, isDeleted, getUsageLog, usageReport, turnQuery, ctxView },
+    children: { claudeSubFiles, claudeModelName, codexChildren, readWorkPage },
+    steps: turnSteps, jobs, jobRoot, versions, fileJournal, turnFilesFor, snapshotStore, snapshotsOn, git,
+  });
+  const agentRoutes = createAgentRoutes({
+    json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
+    jobs, queues, nextJobId, enqueue, finishJob: live.finishJob, refresh, findConversation, conversationList,
+    approvals, messaging,
+    models: { AGENTS, NAME, EFFORT_RE, availability, modelsSummary, hasAgentAvailable, refreshCodexModels },
+    tools: { termToolOn, terminals, agentSettings, browserToolOn, browserPane },
+  });
+
+  const jobRoutes = createJobRoutes({
+    json, readBody, broadcast, uploads, jobs, queues, nextJobId, enqueue, preemptJob, finishJob: live.finishJob,
+    conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
+    messaging,
+    models: { AGENTS, asAgent, asMode, EFFORT_RE, refreshCodexModels, supportsPersistent, defaultsOf },
+    folders: { defaultCwd, norm, versions, shouldVersion, registry },
+  });
+
+  const collaborationRoutes = require('./collaboration-routes').createCollaborationRoutes({
+    json, readBody, sessions, saveSessions, rootOf, refresh, findConversation, defaultCwd,
+    AGENTS, asAgent, other, asMode, EFFORT_RE, setConvRole, setConvReview,
+    schedules, teams: teamService, debates: debateService, sequences,
+  });
+
+  const projectRoutes = require('./project-routes').createProjectRoutes({
+    json, readBody, APP_ROOT, registry, turnCtx, rootOf, conversationList, convProjectOf, scheduleHookMap,
+    versions, shouldVersion, takeSnapshot, restoreSnapshot, git,
+  });
+
+  const conversationRoutes = require('./conversation-routes').createConversationRoutes({
+    json, readBody, isLoopback, sessions, saveSessions, broadcast, rootOf, findConversation, skey, defaultCwd,
+    AGENTS, asAgent, refreshCodexModels, applySetting, setInstructions, setConvFlags, setConvName,
+    deleteConversation, openElsewhere, splitSends, linkConversations, mergeNote,
+  });
+
+  const handleRequest = createHandler({
+    access, isLoopback, busyReason, restartBlocker, scheduleExit, live,
+    pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
+    clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
+    jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
+  });
+
+  if (!initial && typeof codexRunner?.run !== 'function') throw new Error('Missing Codex runner');
+  return { startJob, finishJob, handleLine, handleRequest, stepsFile, turnFilesFor, contextResetLimit, assets };
+}
 
 startListeners({
-  address, proxy, handleRequest, reqTrust, lanAddresses,
+  address, proxy, handleRequest: live.handleRequest, reqTrust, lanAddresses,
   startup: { LOG, CLAUDE_BIN, CODEX_BIN, AGY_BIN, AGY_PRINT, defaultCwd, TOKEN_FILE, LOGIN_GLOBAL_LIMIT },
   onReady() {
     if (versions) setImmediate(() => checkStudioProjects(versions, cluster));

@@ -1,6 +1,14 @@
 'use strict';
 
 const fs = require('node:fs');
+
+// Only an explicit choice lifts the per-model limit. Older installations
+// keep their numeric setting and the default of three.
+const PARALLEL_CHOICES = Object.freeze([1, 2, 3, 4, 'unlimited']);
+function parallelSetting(value) {
+  return value === 'unlimited' ? value : Math.min(Math.max(Number(value) || 3, 1), 4);
+}
+
 const TURN_LIMITS = [0, 30, 60, 120, 180, 360, 720, 1440];
 
 function isDirectory(folder) {
@@ -113,7 +121,13 @@ function createWindowSettings({
       if (l) sessions.settings.lang = l; else delete sessions.settings.lang;
       i18n.setLang(l); invalidatePageBuild(); broadcast('meta.changed', {});
     }
-    if (b.parallel != null && Number.isFinite(Number(b.parallel))) { sessions.settings.parallel = Math.min(Math.max(Math.round(Number(b.parallel)), 1), 4); pump(); } // 1-4, as the screen offers
+    if (b.parallel === 'unlimited' || (b.parallel != null && Number.isFinite(Number(b.parallel)))) {
+      const value = b.parallel === 'unlimited' ? b.parallel : Math.min(Math.max(Math.round(Number(b.parallel)), 1), 4);
+      const changed = sessions.settings.parallel !== value;
+      sessions.settings.parallel = value;
+      pump();
+      if (changed) broadcast('meta.changed', {});
+    }
     if (b.turnTimeoutMin != null && TURN_LIMITS.includes(Number(b.turnTimeoutMin))) {
       sessions.settings.turnTimeoutMin = Number(b.turnTimeoutMin) || 0;
     }
@@ -208,4 +222,4 @@ function createWindowSettings({
   };
 }
 
-module.exports = { createWindowSettings };
+module.exports = { createWindowSettings, PARALLEL_CHOICES, parallelSetting };

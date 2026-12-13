@@ -119,9 +119,9 @@ At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so s
 ### 2.9 Send button and shortcuts
 
 - **Send**: the **Send** button or Enter. Shift+Enter is a line break.
-- **Ctrl+Enter**: if an earlier turn is running in the same conversation, it stops that turn and starts this request right away ([5.4](#54-replacing-with-a-new-request-interrupt-and-run-now)).
+- **Ctrl+Enter** interrupts an earlier turn of the same model in this conversation or session and gives the new request priority ([5.4](#54-replacing-with-a-new-request-interrupt-and-run-now)).
 - **↑ / ↓**: with the input box empty, ↑ brings back recent requests sent from this browser (up to 30) one by one.
-- **Keep in mind**: when the server queues the request after you send, a "Queued" note shows briefly.
+- A brief notice appears when a request enters the queue. The card shows its position and the reason for waiting.
 
 ### 2.10 Draft keeping
 
@@ -177,7 +177,7 @@ Codex creates internal sessions to review permission requests. ACC Studio filter
 ### 3.6 Names and automatic titles
 
 - **Renaming**: **✎** on the conversation row, **Rename** in the row's **⋮** menu, or **Rename** in **Conversation ▾**. Clearing the name returns to the automatic title. Up to 80 characters.
-- **Automatic titles**: turn on **Give untitled new conversations a title** in ⚙ Settings, and once an unnamed conversation has its first request and first answer, Haiku gives it a title of about 12 characters. One Haiku call per conversation.
+- **Automatic titles**: turn on **Name untitled chats** in ⚙ Settings, and once an unnamed conversation has its first request and first answer, Haiku gives it a title of about 12 characters. One Haiku call per conversation.
 - **Keep in mind**: names are saved on the server and are the same on every device. Without a name, a title taken from the first request is shown.
 
 ### 3.7 Pinning and hiding
@@ -411,20 +411,25 @@ When you select a conversation, a banner appears above the records. The banner k
 
 ### 5.4 Replacing with a new request (interrupt and run now)
 
-- **What**: when you send a new request to a model already working in that conversation, the request enters the queue. You can make it stop the earlier turn and start the new request right away.
-- **Where**: there are three ways.
-  - **Run now** on the queued card.
-  - **Send** with the input box empty (the button label changes to **Interrupt and run now**) or Enter.
-  - Ctrl+Enter when sending.
-- **What happens**: it stops only the turn running in the same conversation (same model). It does not stop turns in other conversations. If the reason for waiting is the concurrent run limit, there is nothing to stop, so you get the error "This model has reached its limit of concurrent jobs", and the request starts automatically when a slot frees up.
+You can interrupt an earlier turn only when the new request is waiting for the same model in the same conversation or session. The new request gets priority. Work in other conversations continues.
+
+- Press Ctrl+Enter when sending a new request.
+- For a request already in the queue, choose **Run now** on its card. With the composer empty, you can also choose **Interrupt and run now** or press Enter.
 
 ### 5.5 The queue and the number of concurrent runs
 
-- **Queued card**: **Codex · waiting** and "#n in queue", with a reason.
-  - "starts when the same model's conversation or session finishes": turns of the same model in the same conversation run one at a time.
-  - "concurrent job limit": the per-model concurrent run limit was reached.
-  - "starts after the Claude CLI update finishes": the server is updating the Claude CLI. Once a day, when no work is running or queued, the server runs `claude update` (turn off with the environment variable `CLAUDE_AUTO_UPDATE=0`).
-- **Number of concurrent runs**: **Concurrent runs** in ⚙ Settings (1 to 4, default 3). Counted separately per model. Different conversations can run at the same time within the limit, even with the same model and working folder. A job in a separate copy created by `work_branch` runs independently of the original conversation and counts toward the limit.
+The card shows the request’s position in the model’s queue and why it is waiting. It updates when either changes and shows the current state after reconnection.
+
+| Reason for waiting | What you can do |
+|---|---|
+| Same model busy in this conversation or session | Wait for the earlier turn to finish or choose **Run now** to interrupt it. |
+| Model at its concurrency limit | The request starts automatically when a slot opens. **Concurrency settings** takes you to the **Concurrent runs** selector in Settings. |
+| Claude CLI updating | The request starts automatically when the update finishes. Set `CLAUDE_AUTO_UPDATE=0` to disable automatic updates. |
+
+When the composer is empty and all pending requests are waiting for a slot or an update, the send button reads **Waiting** and is disabled. **Stop** on a card cancels only that queued request.
+
+In ⚙ Settings → **Behaviour** → **Concurrent runs**, choose 1, 2, 3 (default), 4 or **Unlimited**. Different conversations can run at the same time within the limit, even in the same folder. **Unlimited** removes only the per-model concurrency limit. Turn order within each conversation, Claude CLI update waits and provider usage limits still apply. A `work_branch` job in a separate copy can run alongside the original conversation and counts toward any numeric limit.
+
 - **Keep in mind**: by default a turn has no time limit. ⚙ Settings → **Behaviour** → **Turn time limit** sets one from 30 minutes to 24 hours, and a model can change it when you ask (settings key `turnTimeoutMin`). The stop button always works.
 
 ### 5.6 Approval cards
@@ -677,7 +682,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 ### 13.3 New version notice and automatic reload
 
-- **What**: when the server starts serving newer screen files after this window was opened (you changed the code and restarted the server), a **⟳ New version · reload** button appears in the header.
+- **What**: when **Apply live** or a server restart makes newer screen files available, a **⟳ New version · reload** button appears in the header.
 - **When clicked**: it reloads while keeping your draft, attachments, selected conversation, receiving model and permission.
 - **Automatic**: when the tab is hidden, no work is running and no right-side panel is open, it reloads by itself (checked every 20 seconds).
 
@@ -731,6 +736,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 - **Where**: **Tools ▾** → **Access**. This item is shown only in a window opened on this PC when the server was started with `--lan`, `--proxy` or `--tunnel-port`, or when the one-way hash sign-in method is used.
 - **Password file method (default)**: the current password and **Copy**, the number of signed-in devices, the password file location, the list of addresses on the same network, **Make a new password (signs out every device)** and **Restart server**. Another device opens the address and enters the password once, and stays signed in for 30 days.
 - **One-way hash method**: the number of signed-in devices, whether a recovery code is registered, **Sign out all other devices**, **Change password** (current and new password, 6 characters or more), **Issue recovery code** / **Issue a new recovery code (the old one stops working)**. This method's panel has no **Restart server** button.
+- Both methods show **Apply live** when you open **Access** on this PC. Other devices cannot see this button, even after signing in.
 - Sign-in methods, lockout rules (10 wrong tries within 15 minutes locks that address for 15 minutes) and recovery are covered by [Sign-in, outside access and secret vault](security.md).
 
 ### 15.2 ⎋ Sign out
@@ -748,6 +754,12 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
   - When the auto-start loop is not running (shutting down would leave the server down). The loop is started by the auto-start script in the startup programs ([Operations and troubleshooting](operations.md)).
   - While the Claude CLI is being updated, or an immediate backup or restore is in progress.
 - **Keep in mind**: it works only in a window opened on this PC. Once a restart is accepted, new requests are refused with the error "The server is restarting".
+
+### 15.4 Apply live
+
+In **Access** on this PC, click **Apply live** and confirm. The server loads compatible changes to the interface, HTTP handlers and turn handlers from the trusted local installation. Running turns and pending approval cards stay in place. New requests and newly started turns use the updated code, including queued turns when they start.
+
+If the interface changed, click **⟳ New version · reload** in the header to update an open window. Changes to server startup, authentication or storage require a normal restart after work finishes. See [Operations and troubleshooting](operations.md) for supported changes and the local API to use when **Access** is hidden.
 
 ---
 
@@ -813,7 +825,7 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/job-queue.js` — queue reasons (`blockedBy`), queueing and starting jobs (`enqueue`, `pump`), Run now (`preemptJob`)
 - `src/server/history-routes.js` — `/api/entries`, `/api/sessions`, `/api/deleted`, `/api/child-session-log`, `/api/usage`, `/api/context-usage`, `/api/files`, `/api/steps`, `/api/diff`, `/api/export`, `/api/summarize`, `/api/snapshots`
 - `src/server/restart-guard.js` — `restartBlocker`, `busyReason`
-- `src/server/window-http.js` — `/api/restart`, `/api/token/rotate`
+- `src/server/window-http.js` — `/api/reload`, `/api/restart`, `/api/token/rotate`
 - `src/server/prompts.js` — `composeBody`, `transcriptOf`
 - `src/server/conversation-messaging.js` — `attachToConversation`
 - `src/server/conversation-routes.js` — `/api/setting`, `POST /api/instructions`, `/api/flag`, `/api/name`, `/api/delete`, `/api/reset`, `/api/open`, `/api/split-sends`, `/api/link`

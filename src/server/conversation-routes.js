@@ -41,6 +41,11 @@ function createConversationRoutes({
       return json(res, 403, { error: T('이 PC에서 연 창에서만 바꿀 수 있습니다') });
     }
     if (b.defaults?.codex) await refreshCodexModels();
+    // Check after any asynchronous work so a stale installer or settings page
+    // cannot replace a newer choice between reading the setting and saving it.
+    if (b.ifParallel !== undefined && b.ifParallel !== (sessions.settings.parallel ?? 3)) {
+      return json(res, 409, { error: T('동시 실행 설정이 변경되었습니다. 현재 값을 확인한 뒤 다시 시도하세요.') });
+    }
     const r = applySetting(b); if (r.error) return json(res, 400, { error: r.error });
     return json(res, 200, { ok: true, settings: sessions.settings });
   }

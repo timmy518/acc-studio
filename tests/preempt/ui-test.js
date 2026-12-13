@@ -44,7 +44,7 @@ vm.runInContext(toast.slice(0, toast.indexOf('\n', toast.indexOf('setTimeout('))
 vm.runInContext(section('function openPendingFork()', '// ---- automatic review chain'), ui);
 async function run() {
   function queue(id, agent, root, sessionId) {
-    state.jobs[id] = { jobId: id, agent, root, sessionId, status: 'queued' };
+    state.jobs[id] = { jobId: id, agent, root, sessionId, status: 'queued', reason: 'lane' };
   }
   const ids = () => Array.from(ui.queuedForView(), item => item.jobId);
   queue('old', 'codex', 'fork');
@@ -55,6 +55,9 @@ async function run() {
   state.agent = 'both';
   assert.deepEqual(ids(), ['latest', 'claude']);
 
+  state.jobs.claude.reason = 'update';
+  assert.deepEqual(ids(), ['latest']);
+  state.jobs.claude.reason = 'lane';
   const reply = deferred();
   let preempts = 0;
   ui.fetch = async (_path, options) => {
@@ -121,6 +124,62 @@ async function run() {
   ui.forkSessionSeen({ jobId: 'my-job' }, 'my-session');
   ui.openPendingFork();
   assert.deepEqual(opened, ['my-session']);
+  // A new chat cannot interrupt a different conversation at the model limit.
+  state.jobs = {};
+  state.sel = null;
+  state.fresh = true;
+  state.freshJobs = new Set();
+  state.agent = 'codex';
+  controls.text.value = 'new conversation';
+  ui.draftUploadTarget = () => state.freshJobs;
+  ui.liveFilter = () => {};
+  ui.agentBody = (agent, text) => ({ agent, text, resume: false });
+  ui.postSend = async body => {
+    assert.equal(body.interrupt, undefined);
+    return { agent: 'codex', jobId: 'new', status: 'queued', reason: 'limit' };
+  };
+  ui.fetch = () => assert.fail('a limit or update cannot preempt');
+  await ui.send(true);
+  assert.equal(controls.text.value, '');
+  assert.equal(controls.go.textContent, '대기 중');
+  assert.equal(controls.go.disabled, true);
+  assert.match(controls.go.title, /자동으로 시작/);
+  assert.deepEqual(ids(), []);
+  for (const reason of ['limit', 'update', undefined]) {
+    state.jobs.new.reason = reason;
+    ui.updateGoBtn();
+    assert.equal(controls.go.disabled, true);
+    await ui.preemptJobs(['new']);
+    await ui.send(false);
+    assert.deepEqual(ids(), []);
+  }
+  controls.text.value = 'another request';
+  ui.updateGoBtn();
+  assert.equal(controls.go.disabled, false);
+  assert.equal(controls.go.textContent, '보내기');
+  const select=controls.parallel={ value: 'unlimited', addEventListener(event, fn) { this[event]=fn; } };
+  vm.runInContext(section("$('#parallel').addEventListener", "$('#ctxReset').addEventListener"), ui);
+  let error, refreshes=0;
+  state.meta={settings:{parallel:4}};
+  ui.loadMeta=async () => { refreshes++; };
+  ui.alert=message => { error=message; };
+  ui.fetch=async () => { throw Error('offline'); };
+  await select.change({target:select});
+  assert.equal(error, 'offline');
+  assert.equal(refreshes, 1);
+  assert.equal(select.disabled, false);
+  assert.equal(select.value, '4');
+  select.value='unlimited';
+  ui.fetch=async (url, opts) => {
+    assert.equal(url, '/api/setting');
+    assert.deepEqual(JSON.parse(opts.body), {parallel:'unlimited', ifParallel:4});
+    return {json:async () => ({ok:true, settings:{parallel:'unlimited'}})};
+  };
+  await select.change({target:select});
+  assert.equal(select.value,'unlimited');
+  assert.equal(state.meta.settings.parallel,'unlimited');
+  console.log('ok: an offline choice reverts and a saved choice stays visible');
+  console.log('ok: fresh conversations and CLI updates wait without offering interruption');
   console.log('ok: fork/model targeting, request deduplication, held Enter, draft preservation, early fork session and navigation isolation');
 }
 run().catch(err => { console.error(err); process.exitCode = 1; });

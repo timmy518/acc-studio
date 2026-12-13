@@ -67,6 +67,7 @@ The parts are as follows.
 - **Browser**: the chat window (`/`) and the secondary screens. It sends requests to the server over HTTP and receives progress through a single SSE stream (`/api/events`). The conversation body is refreshed by re-reading `/api/entries` every 2 seconds, and the conversation list by `/api/sessions` every 15 seconds.
 - **Server startup** begins when `bin/server.js` checks for Node.js 24 or later and loads `src/server/live-view.js`. One process handles HTTP, queues, prompt assembly, CLI launches, approvals, work records, scheduled backups and cluster coordination.
 - `src/server/server-timers.js` registers each service’s timers. See [background tasks at startup](operations.md#background-tasks-at-startup) for the initial delays and repeat intervals.
+- For [Apply live](operations.md#apply-live), `buildGeneration` in `live-view.js` builds a new set of page assets, HTTP routes and turn handlers. After validation, `live-reload.js` switches one reference to publish the set. Each request selects its handler on arrival. Each turn selects its runner when it starts, including turns waiting in the queue. A `WeakMap` routes remote worker events and external completion requests back to the handlers that started the turn. The same server keeps the sessions, stores, queue, approvals, scheduled timers and event streams.
 - `src/server/usage-log.js` stores usage records. `src/server/usage.js` reads current records and model aliases, normalizes token counts, estimates costs and builds reports. It requests limit information through a callback.
 - `src/server/snapshot-git.js` reads the automatic snapshot setting and runs Git. `src/server/snapshots.js` saves and restores snapshots. It checks for running jobs before a restore and holds off restarts until the restore finishes. `server-timers.js` schedules old reference cleanup for 20 seconds after startup. `src/server/history-routes.js` reads the latest list on each request. `src/server/project-routes.js` handles manual snapshots and restores. Set `dry` on a restore request to preview the changes.
 - `src/server/claude-cli.js` reads the model name and version for each alias from local Claude turn startup events and `claude -p /cost`. It refreshes the model cache when the CLI executable changes size or modification time. It also runs `claude update`. `server-timers.js` schedules the checks. `window-status.js` serves the model list and update status through `/api/meta`. During an update, `job-queue.js` queues incoming Claude turns.
@@ -149,10 +150,11 @@ sequenceDiagram
 4. It decides which conversation the turn attaches to. The rules are in [Conversations and sessions](#conversations-and-sessions).
 5. In `src/server/job-queue.js`, `enqueue` calls `blockedBy` to check the following conditions in order. The first match gives the reason for waiting.
    - `update` — Only Claude turns wait for a Claude CLI update to finish.
-   - `lane` — The same model already has a turn running in this conversation. Before the root session is known, turns in the same send group (`group`) count as one conversation. This check excludes turns running in separate copies created by `work_branch` (`branchOf`).
-   - `limit` — The model has reached its concurrent run limit. Each model has its own count. The `parallel` setting ranges from 1 to 4 and defaults to 3.
-6. A turn starts immediately if nothing blocks it. When a turn enters the queue or the page reconnects, `queuedView` builds the `job.queued` event data with the queue position and reason for waiting.
-7. When a turn ends, `pump` scans the queue and starts eligible turns. When you press **Run now** (`/api/preempt`), `preemptJob` interrupts only the same model’s running turns in that conversation and moves the selected request to the front of the queue.
+   - `limit` — Other turns fill the model’s available slots even after excluding the earlier turn in this conversation. For example, lowering the limit to one while two conversations run prevents the window from offering to interrupt either one. Set `parallel` to 1, 2, 3 (default), 4 or the string `"unlimited"`. Unlimited skips only this check. Provider usage limits still apply.
+   - `lane` — The same model already has a turn running in this conversation or session. Before the root session is known, turns in the same send group (`group`) count as one conversation. This check excludes turns running in separate copies created by `work_branch` (`branchOf`).
+6. A turn starts immediately if nothing blocks it. When it enters the queue, `queuedView` builds the `job.queued` event with its position (`position`) and reason for waiting (`reason`). If either changes when `pump` checks the queue, the server sends the event again. Reconnecting pages also receive the current values.
+7. When a turn ends, the concurrency setting changes or a Claude CLI update finishes, `pump` starts eligible turns. A request from another conversation can start ahead of one waiting for its own conversation to finish.
+8. The page offers **Run now** only for `lane`. A call to `/api/preempt` invokes `preemptJob`, which interrupts only the same model’s running turns in this conversation or session and moves the chosen request to the front of the queue. For `limit`, the card offers **Concurrency settings**. For `update`, the request waits for the update to finish.
 
 ### 2. Assembling the prompt
 
@@ -257,9 +259,10 @@ The server reads window request bodies and the output and error streams of local
 
 | Event | Contents |
 |---|---|
-| `job.queued` | Entered the queue, position, why it is blocked |
+| `job.queued` | Queue entry, changes in position or reason, current values on reconnect |
 | `job.start` | Turn started: model, folder, permission, original request, conversation |
 | `jobs.snapshot` | IDs of all running and queued jobs on connection |
+| `meta.changed` | Open windows reload server information after changes such as a new concurrency limit |
 | `job.session` | The CLI reported its session ID. For a new conversation, the conversation ID is fixed at this point |
 | `job.text` | A piece of the answer body |
 | `job.tool` / `job.step` | Tool calls and their results, thinking summaries. They become the **Steps** list above the answer. A Claude subagent's steps carry `parent` (the id of its Agent call), and the step of the Agent call carries `sub` (status, tool uses, tokens, time) |
@@ -487,7 +490,7 @@ API groups (not a complete list).
 | Cluster | `/api/cluster/status`, `/api/cluster/dispatch`, `/api/cluster/fanout`, `/api/cluster/dispatch-agent`, and for workers `register`, `heartbeat`, `poll`, `stream`, `approval`, `complete`, `unregister` | [cluster.md](cluster.md) |
 | Access | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
 | Snapshots | `/api/snapshot`, `/api/snapshots`, `/api/restore`, `/api/gitinit` | The old pre-turn git snapshots and reverting |
-| Operations | `/api/restart`, `/api/upload` | Restart the server, upload attachments. [operations.md](operations.md) |
+| Operations | `/api/reload`, `/api/restart`, `/api/upload` | Apply live updates and check status, restart the server, upload attachments. [operations.md](operations.md) |
 
 The shape of a few lookup APIs:
 
@@ -576,6 +579,7 @@ flowchart TB
 - `src/server/server-listeners.js` — `listenAddress`, `proxyOptions`, `startListeners`, `whenPortFree`
 - `src/server/server-timers.js` — `startLogRotation`, `startWindowPings`, `scheduleSnapshotCleanup`, `startClaudeLimits`, `claudeTiming`, `repeatAfter`, `primeAntigravity`, `startScheduleChecks`, `schedulePendingCleanup`
 - `src/server/restart-guard.js` — `createRestartGuard`, `holdWork`, `later`, `busyReason`, `restartBlocker`, `scheduleExit`, `CHECKED_MODULES`
+- `src/server/live-reload.js` — `createLiveReload`, `readCandidate`, `checkedLoader`, `privateLoader`, `apply`, `status`
 - `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
 - `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
 - `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`

@@ -63,6 +63,9 @@ function T(first, ...vals) {
 }
 // the same text in a given language, whatever the server's language is (for a page that asked for another one)
 function Tin(l, first, ...vals) { const keep = lang; lang = resolve(l); try { return T(first, ...vals); } finally { lang = keep; } }
-function reload() { dicts.clear(); }
+function reload(english) {
+  dicts.clear();
+  if (english) dicts.set('en', english);
+}
 
 module.exports = { T, Tin, setLang, current, chosen, systemLang, reload, fill, bare, SUPPORTED, DICT_FILES };

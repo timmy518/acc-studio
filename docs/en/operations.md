@@ -2,15 +2,16 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.7.0
 
-This document covers how to keep the server running, the conditions for **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
+This document covers how to keep the server running, when to use **Apply live** and **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
 ## Contents
 
 - [Keeping the server running](#keeping-the-server-running)
 - [Background tasks at startup](#background-tasks-at-startup)
 - [Port check and exit codes](#port-check-and-exit-codes)
+- [Apply live](#apply-live)
 - [Restart server](#restart-server)
 - [Claude CLI auto-update and model names](#claude-cli-auto-update-and-model-names)
 - [How the subscription limit numbers are read](#how-the-subscription-limit-numbers-are-read)
@@ -90,6 +91,45 @@ The console messages are in Korean only.
 | Any other listen error | `서버 오류: …` ("server error: …") | 1 |
 | **Restart server** was accepted | `페이지에서 다시 시작을 요청해 서버를 끕니다` ("the page asked for a restart, stopping the server") | 0 |
 
+## Apply live
+
+If a new conversation is waiting for capacity, open **Concurrency settings** on its card and raise the limit or choose **Unlimited**. This takes effect without a restart. Requests still wait for earlier turns in the same session or a Claude CLI update. [Concurrency settings](settings.md)
+
+**Rollout order** — verify the files, restart once, then apply compatible updates live. Copying the new files onto a server older than `1.7.0` leaves the old process in charge of requests. For that first upgrade, wait for all running and queued work to finish, then [restart the server](#restart-server).
+
+### Which changes qualify?
+
+| Change | How to apply it |
+|---|---|
+| Chat HTML, scripts and styles bundled with the chat page, English translations | Apply live, then choose **⟳ New version · reload** in open windows. |
+| Request and turn modules loaded directly by `buildGeneration` in `live-view.js` | Apply live. New requests and newly started turns use the update. |
+| Startup, sign-in, ports, queue, session storage, scheduled timers, database or package dependencies | Restart normally after work finishes. |
+| Launchers, hooks, environment variables, installed packages themselves and local configuration | Outside the live update checks. Update those components separately and restart as needed. |
+
+Running turns finish with the code they started with. Turns already in the queue take the code in effect **when they start**. The port and process ID (PID) stay the same. Approval cards, event streams, terminals and browser tabs stay open. Conversation and model concurrency limits still apply.
+
+### Applying and verifying a change
+
+1. Back up the previous files. Copy the complete, trusted release into the **running installation** before applying it. This code runs with the server’s privileges.
+2. On the server PC, choose **Tools ▾ → Access → Apply live** and confirm. In password file mode with remote access off, **Access** is hidden. Use the local API below. In hash mode the button appears in the local Access panel.
+3. Check that `generation` increased under the same PID. Identical files return `changed: false` without advancing the generation. To switch back, restore the saved files and apply again. Running turns and stored data keep their state.
+
+Run this example in PowerShell on the server PC. Adjust the address if you changed the default port. The first three lines only read status. The last line applies the update.
+
+```powershell
+$uri = 'http://127.0.0.1:47862/api/reload'
+$headers = @{ 'X-Agent-Chat' = '1' }
+Invoke-RestMethod -Uri $uri -Headers $headers
+Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'application/json' -Body '{}'
+```
+
+Both requests require a local, authenticated window request, the origin check and the dedicated header. They accept no file path or URL. In the `GET` response, `version` is the active package version, `generation` starts at 1 per process and `build` identifies the checked files. If `enabled` is false the server could not verify its baseline at startup.
+
+- **409** — Retry if another update or restart is in progress or the files changed during verification. For `restart_required`, restart normally when work has finished. The server never forces an exit or starts an automatic restart on rejection.
+- **422** — Reading files, parsing code, validating translations or building handlers failed. Check the server log, correct the files and apply again.
+
+The server compares JS and JSON under `src`, the [chat page file list](../../src/server/page-assets.js), package metadata and the lockfile. It reads a changed candidate twice, checks that both results agree and builds the request and turn handlers before switching them together. These checks do not verify release provenance or guarantee future behavior. Test each release before deploying it.
+
 ## Restart server
 
 ### Where it is
@@ -97,7 +137,7 @@ The console messages are in Korean only.
 - It is the **Restart server** button at the bottom of the **Tools ▾** → **Access** panel.
 - The button shows only when all of these conditions hold.
   - It is **a window opened on this PC** (other devices do not have this button, and requests from them are refused with 403).
-  - The server runs with `--lan`, `--proxy` or `--tunnel-port`. With none of them, the **Access** menu itself does not show.
+  - The server runs with `--lan`, `--proxy` or `--tunnel-port`. In password file mode, **Access** stays hidden if all three are off.
   - The sign-in method is the **password file method**. The **Access** panel of the hash method has no such button.
 - So if you started `npm start` without arguments, or you use the hash method, you cannot restart from the screen. In that case stop the server in the terminal and start it again.
 
@@ -105,7 +145,7 @@ The console messages are in Korean only.
   <img src="../images/en/dark/chat-panel-access.png" alt="The Access panel in a window on this PC (password file method, server started in proxy mode)" width="464">
 </p>
 
-*It shows the password, the number of signed-in devices, **Make a new password (signs out every device)** and **Restart server**. Started with `--lan`, it also shows a line with the local network addresses.*
+*It shows the password, the number of signed-in devices, **Make a new password (signs out every device)**, **Apply live** and **Restart server**. Started with `--lan`, it also shows a line with the local network addresses.*
 
 ### When you press it
 
@@ -151,7 +191,7 @@ The `busy` field of `GET /api/meta` identifies work that would be interrupted. I
 
 ### Restarting when things are quiet
 
-After deploying code, the author does not press the button right away but starts a restart-waiting script. Every 10 seconds it looks at `busy` from `GET /api/meta` (header `X-Agent-Chat: 1`), and once it has stayed empty for 60 seconds it sends `POST /api/restart` (same header, body `{}`). If refused it waits again, and it gives up after 3 hours. You can build the same thing yourself.
+For a full restart, an external helper can poll `busy` from `GET /api/meta` (header `X-Agent-Chat: 1`) every 10 seconds. After 60 continuously idle seconds it sends `POST /api/restart` (same header, body `{}`). If a new job blocks it, the helper waits again. The helper sets its own timeout. The server does not queue a restart automatically.
 
 ## Claude CLI auto-update and model names
 
@@ -234,7 +274,7 @@ The rates are in the code (`apiRates` and `claudeRates` in `src/server/usage.js`
   - You saved API key authentication in Antigravity. Which environment variables and saved values the Antigravity CLI (`agy`) reads has not been confirmed.
 - **Each CLI's own settings** (Claude's extra usage, Codex credits and so on) are not changed by this program. The usage panel shows the Codex credit balance and Claude's "using extra usage", but does not block anything.
 - **Ultracode:** turning on the composer's ↯ **Ultracode** button makes Claude run several agents and use a lot of the limit. While it is on, the button is filled with Claude's colour.
-- **Automatic titles:** **Give untitled new conversations a title** in ⚙ Settings calls Haiku once per conversation.
+- **Automatic titles:** **Name untitled chats** in ⚙ Settings calls Haiku once per conversation.
 
 ## Logs and state files
 
@@ -367,6 +407,7 @@ The tests below start the server as a second instance and use fake CLIs (the one
 | `tests/permissions/claude-test.js` | 47847 | What a Claude turn can do without asking, per permission |
 | `tests/permissions/antigravity-test.js` | 47849 | What an Antigravity turn can do without asking, per permission |
 | `tests/restart-busy/restart-busy-test.js` | 47851 | That **Restart server** refuses when it would cut off work |
+| `tests/live-reload/live-reload-test.js` | 47896 | Preserve approvals and the queue on one port, reject invalid candidates, switch new turns and restore earlier code |
 | `tests/limits/claude-limits-test.js` | 47853 | Claude limit refresh and display |
 | `tests/token-opt/token-opt-test.js` | 47855 | Two token savings that do not change behavior |
 | `tests/preempt/preempt-test.js` | 47857 | Cutting off a running turn and starting a new request right away |
@@ -465,6 +506,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 - `src/server/snapshot-git.js` — Runs Git in the selected working folder. It requests termination after 60 seconds for ordinary commands and after 180 seconds for a snapshot’s `git add`. File contents stay in bytes and diagnostics use UTF-8. The restore check sees the jobs currently running.
 - `src/server/server-listeners.js` — Before binding, the server tries the same port on `127.0.0.1`. It exits with code 3 if another program answers or already holds the main port. If only the tunnel port fails to open, the server logs the error and keeps the primary listener running.
 - `src/server/restart-guard.js` — Checks for running and queued turns and work in progress between steps. It checks saved files and the autostart loop before a restart and schedules exit half a second after the request is accepted.
+- `src/server/live-reload.js` — Active generation and update status, compatibility checks and switching handlers
 - `src/server/model-choices.js` — Defines the accepted agent names and permission modes and their defaults. Each request from the window or the settings tool reads the current model lists and reasoning effort choices.
 - `src/server/server-timers.js` — Schedules initial checks and recurring work as each service becomes ready.
 - `src/server/conversation-purge.js` — checks and deletion markers for a conversation (`deleteConversation`), retries for pending cleanup (`purgePending`)

@@ -64,7 +64,7 @@ Settings are for the user to decide, so the tool is not given to turns started b
 - If you ask to change something to the value it already has, nothing is asked and the model answers that it stays as is.
 - If you decline, nothing changes, and the model is told to report that it did not change anything. If the turn ends while the card is still up, nothing changes either.
 
-**Values the screen cannot show are not accepted.** For example, the screen list for **Concurrent runs** has only 1 to 4, so asking for 9 is refused. **New session threshold** accepts only the five values on screen (Off, 100k, 200k, 400k, 600k tokens) and refuses 300k. Folders that do not exist are refused too. For items picked from a list, you can use the name shown on screen, for example **Multiple models** or **Show a card in this window**. For on/off items, words like "on" and "off" are accepted too.
+**Values the screen cannot show are not accepted.** For **Concurrent runs**, choose 1, 2, 3, 4 or **Unlimited**. The tool rejects 9. **New session threshold** accepts only the five values on screen (Off, 100k, 200k, 400k, 600k tokens) and refuses 300k. Folders that do not exist are refused too. For items picked from a list, you can use the name shown on screen, for example **Multiple models** or **Show a card in this window**. For on/off items, words like "on" and "off" are accepted too.
 
 ### Full list of settings you can hand over
 
@@ -82,9 +82,9 @@ The list below is copied straight from the keys in `src/server/agent-settings.js
 | `defaults.agent` | ⚙ → When the window first opens → Receiving model | `claude`, `codex`, `antigravity`, `both` (multiple models) | When a window is opened again | |
 | `defaults.mode` | ⚙ → When the window first opens → Permission | `safe`, `auto`, `readonly`, `plan` | When a window is opened again | Yes |
 | `defaults.cwd` | ⚙ → When the window first opens → Working folder | Absolute path of an existing folder, or empty (the folder set on the server) | When a window is opened again | |
-| `autoName` | ⚙ → Behaviour → Give untitled new conversations a title | on, off | From the next new conversation | |
+| `autoName` | ⚙ → Behaviour → Name untitled chats | on, off | From the next new conversation | |
 | `lang` | ⚙ → Language | empty (auto), `ko`, `en` | Right away (open windows show a reload notice) | |
-| `parallel` | ⚙ → Behaviour → Concurrent runs | 1, 2, 3, 4 | Right away | |
+| `parallel` | ⚙ → Behaviour → Concurrent runs | 1, 2, 3, 4, Unlimited (`unlimited`) | Right away | |
 | `contextResetTokens` | ⚙ → Behaviour → New session threshold | 0 (off), 100000, 200000, 400000, 600000 | From the next turn | |
 | `snapshots` | **Snapshots** panel → Automatic snapshot before each turn | on, off | From the next turn | |
 | `codexRunner` | Tools ▾ → Codex approvals → When Codex asks for approval | `appserver` (Show a card in this window), `exec` (Decline without asking, the old behaviour) | From the next Codex turn | Yes |
@@ -139,7 +139,7 @@ The "conversation banner" is the bar that appears at the very top of the records
 
 Under the Auto permission, steps 2 and 3 pass right away without a card. If you name a model that is not in the list, the change is refused with the "values you can use" attached, and the model will show you that list and ask again.
 
-**"Raise concurrent runs to 9"** → refused because the value is not on screen. The model answers that you should choose from 1 to 4.
+**"Set concurrent runs to Unlimited"** → The model sets `parallel` to `"unlimited"` under the usual approval rules. Requests waiting only for a free slot can start immediately. Requests for the same model in the same conversation or session still run in order. To restore the default, ask for **"Set concurrent runs to 3"**.
 
 **"From now on, pin an instruction that all conversations answer in Korean"** → puts that text into `instructions.global`. A card appears even under Auto, and it shows the full text, like "New value: Answer everything in Korean…". If you allow it, it is put before the requests of every conversation from the next turn. Turning the global instructions on and off is `instructions.global.on`.
 

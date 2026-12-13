@@ -204,7 +204,7 @@ Codex가 물어 오는 요청과 처리:
 - 「허용」/「이번만 허용」/「확인」: 이 요청 한 번만 허용합니다.
 - 「이 작업에서 같은 도구 계속 허용」: 이 턴이 끝날 때까지 같은 도구 이름의 요청을 다시 묻지 않습니다. 다음 턴에는 다시 묻습니다.
 - 「이번 턴 동안 …」(Codex): Codex의 "세션 동안" 허용입니다. 이 창에서는 턴마다 Codex 프로세스를 새로 띄우므로 사실상 이 턴 동안입니다.
-- 「이 대화 동안 허용」: 이 대화에서 같은 승인(컴퓨터 사용이면 같은 앱, 그 밖에는 서버·도구·질문·인수가 모두 같은 요청)을 다시 묻지 않습니다. 서버 메모리에만 있어서 서버를 다시 시작하면 사라집니다.
+- 「이 대화 동안 허용」: 이 대화에서 같은 승인(컴퓨터 사용이면 같은 앱, 그 밖에는 서버·도구·질문·인수가 모두 같은 요청)을 다시 묻지 않습니다. 서버 메모리에만 저장됩니다. 「무중단 적용」 후에도 유지되며 서버를 다시 시작하면 사라집니다.
 - 「항상 허용」: 이 PC의 이름 아래 창 설정에 저장되어, 서버를 다시 시작해도 남습니다. 「Codex 승인」 패널에서 취소할 수 있습니다([6장](#6-codex-승인-방식과-항상-허용-목록)). Codex 자체 설정 파일에는 쓰지 않습니다.
 - 「거부」/「답하지 않음」: 거부합니다. Claude는 "사용자가 거부했습니다"를 받고, Antigravity는 거부된 요청을 빼고 이어 갑니다(4장).
 
@@ -297,7 +297,9 @@ Codex가 물어 오는 요청과 처리:
 
 안전 권한에서는 이런 명령도 Claude·Antigravity의 명령 실행 카드로 먼저 묻습니다. Codex 안전 턴은 샌드박스가 막는 요청을 카드로 묻습니다. 카드의 명령 내용을 보고 `/api/`나 `vault-cli`가 들어 있으면 거부하십시오. 읽기만·계획만 턴은 명령 실행이 막혀 있습니다.
 
-권한 무시는 믿을 수 있는 작업에만 쓰십시오. 서버 다시 시작(`/api/restart`)은 실행 중인 작업이 있으면 거절되므로, 턴 자신이 도는 동안에는 서버를 끌 수 없습니다.
+권한 무시는 믿을 수 있는 작업에만 쓰십시오. 서버 다시 시작(`/api/restart`)은 실행·대기 중인 작업이 있으면 거절됩니다.
+
+「무중단 적용」(`/api/reload`)은 진행 중인 작업을 계속 실행하면서 새 요청과 턴에 변경 사항을 적용합니다. 같은 PC에서 명령을 실행할 수 있는 턴도 이 기능을 호출할 수 있습니다. 설치 폴더의 코드를 신뢰할 수 있을 때만 적용하세요. 적용 범위와 일반 재시작이 필요한 경우는 [운영과 문제 해결](operations.md)에 있습니다.
 
 ## 관련 문서
 
@@ -315,7 +317,7 @@ Codex가 물어 오는 요청과 처리:
 - `src/server/model-choices.js` — `MODES`, `asMode`, `asAgent`
 - `src/server/cli-runtime.js` — `jobKey`
 - `src/server/request-trust.js` — `isLocal` (`isLoopback`)
-- `src/server/window-http.js` — `sameOrigin`, `/api/restart`, `/api/token/rotate`
+- `src/server/window-http.js` — `sameOrigin`, `/api/reload`, `/api/restart`, `/api/token/rotate`
 - `src/server/window-access.js` — `authed`
 - `src/server/agent-routes.js` — `keyOk`, `ownJob`, `settingsToolOn`, `/api/approval/ask`, `/api/approval/decide`, `/api/agent/*`
 - `src/server/window-status.js` — `/api/approval/list`

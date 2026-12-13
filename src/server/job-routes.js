@@ -157,7 +157,7 @@ function createJobRoutes({
       catch { /* unknown project: the folder decides */ }
     }
     enqueue(job);
-    const preempt = b.interrupt === true && job.status === 'queued' ? preemptJob(job) : null;
+    const preempt = b.interrupt === true && job.status === 'queued' && job.queuedWhy === 'lane' ? preemptJob(job) : null;
     if (movedFrom) broadcast('job.note', { jobId: job.id, note: T`이 대화가 처음 쓰던 폴더가 없어져, 마지막으로 쓴 폴더(${cwd})에서 실행합니다` });
     return json(res, 200, {
       jobId: job.id,
@@ -170,6 +170,7 @@ function createJobRoutes({
       root: job.root || null,
       cross: !!job.crossFrom,
       status: job.status,
+      ...(job.status === 'queued' ? { reason: job.queuedWhy } : {}),
       ...(preempt ? { preempt } : {})
     });
   }

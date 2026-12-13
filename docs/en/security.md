@@ -30,7 +30,7 @@ A window opened on this PC opens without signing in; other devices must sign in 
 
 ## Who opens it without signing in
 
-- **A browser or helper on this PC:** only a request that meets all of these passes without signing in and may do the things only this PC can do (**Always allow**, **Restart server**, seeing or renewing the password, the automatic backup settings and so on):
+- **A browser or helper on this PC:** only a request that meets all of these passes without signing in and may do the things only this PC can do (**Always allow**, **Apply live**, **Restart server**, seeing or renewing the password, the automatic backup settings and so on):
   - it came from `127.0.0.1` (any 127.x) or `::1`;
   - its `Host` header (the address-bar name) is `localhost`, `127.0.0.1` or `[::1]`. A browser on this PC always sends one of these, while an HTTP proxy or tunnel on the same PC passes on the outside name the visitor typed. This also stops web pages that rebind their own name to 127.0.0.1 (DNS rebinding);
   - it carries no forwarding header at all (`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `Via`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP`, `Tailscale-Funnel-Request` and so on), with or without `--proxy`;
@@ -80,17 +80,18 @@ Open **Tools ▾** → **Access**. When this menu is shown, and what it contains
 
 | | Password file method | Hash method |
 |---|---|---|
-| Where the menu is shown | In the window on this PC, only when the server runs with `--lan` or `--proxy` | On this PC and on other signed-in devices |
+| Where the menu is shown | In the window on this PC, only when the server runs with `--lan`, `--proxy` or `--tunnel-port` | On this PC and on other signed-in devices |
 | What it shows | The current password and **Copy**, the number of signed-in devices, the password file path, the addresses on the same network | Authentication method, number of signed-in devices, whether a recovery code is registered |
 | Signing out every other device | **Make a new password (signs out every device)** | **Sign out all other devices** (the current device stays signed in) |
 | Changing the password | Edit the first line of the password file | **Change password** |
+| Apply live | This PC only | This PC only |
 | Other | **Restart server** ([operations.md](operations.md#restart-server)) | **Issue recovery code** |
 
 - There is no per-device list to view and cut off one by one. Only the **number** of signed-in devices is shown, and they are cut off all at once.
 - On another device, **⎋ Sign out** near the bottom of **Tools ▾** signs out only that device. The window on this PC does not have this button.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access-hash.png" alt="The Access panel for the hash method: number of signed-in devices, Sign out all other devices, change password, issue recovery code" width="464">
+  <img src="../images/en/dark/chat-panel-access-hash.png" alt="The Access panel for the hash method on this PC with the number of signed-in devices, Sign out all other devices, Apply live, change password and issue recovery code" width="464">
 </p>
 
 ## Two password methods
@@ -205,7 +206,9 @@ Cautions:
 - On every request, if there is an `Origin` header, it must equal `http://<Host>` or `https://<Host>`. Otherwise the answer is 403 `forbidden`.
 - POST requests that change state must carry the `X-Agent-Chat: 1` header. The screens send this header.
 - Responses carry `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
-- Some actions, such as **Restart server**, making a new password, and the APIs of the automatic backup and vault screen, accept only requests from this PC.
+- Some actions, such as **Apply live**, **Restart server**, making a new password, and the APIs of the automatic backup and vault screen, accept only requests from this PC.
+- Checking live update status (`GET /api/reload`) and applying changes (`POST /api/reload` with JSON body `{}`) both require window authentication, an origin check and the `X-Agent-Chat: 1` header on this PC. Other devices cannot use either operation, even after signing in.
+- Deploy only trusted changes. The server reads code from its installation folder. Requests cannot specify a file path or URL. Changes to server startup, authentication or storage require a [normal restart](operations.md#restart-server).
 
 ## Side pane file view
 
@@ -352,13 +355,13 @@ This check looks only for set patterns. It cannot find things like people's name
 - [backup.md](backup.md) — the backup passphrase and the vault key
 - [cluster.md](cluster.md) — the cluster token
 - [settings-env.md](settings-env.md) — `LIVE_VIEW_*` and `AGENTCHAT_*` environment variables
-- [operations.md](operations.md) — **Restart server**, troubleshooting
+- [operations.md](operations.md) — **Apply live**, **Restart server**, troubleshooting
 - [environment.md](environment.md) — the author's outside access setup
 
 ## Source code
 
 - `src/server/server-listeners.js` — Main address and port, proxy mode and loopback-only tunnel listener
-- `src/server/window-http.js` — origin checks (`sameOrigin`), worker and window authentication order and response headers
+- `src/server/window-http.js` — origin checks (`sameOrigin`), worker and window authentication order, `/api/reload` and response headers
 - `src/server/window-access.js` — file and hash password verification, the sign-in page (`loginPage`), session creation and expiry, sign-in limits, password changes and recovery, and access information for `/api/meta`
 - `src/server/token-files.js` — the password folder and file names and the move from the names up to 1.3.0 (`settle`), the explanation file `README.txt`
 - `src/server/file-scope.js` — Side pane file scope and blocked paths

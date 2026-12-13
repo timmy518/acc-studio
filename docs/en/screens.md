@@ -47,7 +47,7 @@ All screenshots were taken on a demo server. They use a small made-up project (`
 | Automatic backup | `/backup` | Opens | The screen opens, but reading the backup status and changing settings work only on this PC (except on a server started as the NAS coordinator) |
 
 - By default the server accepts connections only from inside this PC. Other devices can connect only when the server is started with `--lan` or reached through a proxy or tunnel. Details are in [security.md](security.md).
-- A few things in the chat window also work only in a window opened on this PC: **Always allow** on approval cards, **In terminal** and the open-in-app items, **Make a new password**, and **Restart server**.
+- A few things in the chat window also work only in a window opened on this PC: **Always allow** on approval cards, **In terminal** and the open-in-app items, **Make a new password**, **Apply live**, and **Restart server**.
 - The work record screen opens only when the work version store is on (it is off with `WORK_VERSIONS_DISABLE=1`). See [settings-env.md](settings-env.md).
 
 ## Chat window
@@ -90,7 +90,7 @@ What is in **Tools ▾**:
 - **⎋ Sign out**: shown only in windows opened on another device (not in a window opened on this PC). It signs out only that device and goes to the login screen.
 - Bottom line: the connection status with the server (number of records, time of the last update).
 
-Access appears in the menu only in a window opened on this PC, and only when the server was started with `--lan` or in proxy mode, or uses the hashed password method.
+With the password file method, **Access** appears only on this PC when the server starts with `--lan`, `--proxy` or `--tunnel-port`. With the hash method, other signed-in devices also see the menu item.
 
 <p align="center">
   <img src="../images/en/dark/chat-menu-filter.png" alt="The Filter menu" width="554">
@@ -291,7 +291,15 @@ Click a file name in **Changed files** and a tab for that file opens in the [sid
   <img src="../images/en/dark/chat-card-running.png" alt="Running card" width="100%">
 </p>
 
-While an answer is being produced, the card header shows **(model) · Ns in progress**, with marks such as the folder, the model, instructions and role, and a **Stop** button. Expand the **Working · …** row to see the steps so far; what the model is doing now appears at the end of the row. A turn waiting for its turn shows **Waiting**, **#N in queue** and **Run now**.
+While an answer is being produced, the card header shows **(model) · Ns in progress**, with marks such as the folder, the model, instructions and role, and a **Stop** button. Expand the **Working · …** row to see the steps so far; what the model is doing now appears at the end of the row. When a request waits for the same model in the same conversation or session, **Run now** stops that earlier turn and starts the new request.
+
+**New conversation waiting for a slot**
+
+<p align="center">
+  <img src="../images/en/dark/chat-queue-limit.png" alt="Claude card in a new conversation showing the queue position, automatic start message and Concurrency settings button" width="100%">
+</p>
+
+If other conversations are using all slots for the model, the card shows your request’s position in the queue. It starts automatically when a slot opens. The send button reads **Waiting** while the input is empty. Open **Concurrency settings** to choose 1–4 slots or **Unlimited**. **Stop** on the card cancels only this queued request.
 
 **Finished turns: done, stopped, failed**
 
@@ -407,16 +415,18 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 | Helper session work log | A helper session's name below a conversation row | The work steps and token use of a Codex helper thread or a Claude subagent, read again every 5 seconds | [features.md](features.md#31-conversation-list) |
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings" width="464">
+  <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings with Concurrent runs set to Unlimited" width="464">
 </p>
 
-⚙ Settings: **Language** (Auto, 한국어, English), **Per-model defaults** (model and effort for Claude, Codex and Antigravity), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (**Title new untitled conversations**, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, 5-hour and weekly limit % to keep), **Commit credit** (author, credit the model as co-author, commit owner), **Side pane** (**Allow terminal input from other devices**, **Allow driving the browser from other devices**; shown only when this PC has the feature), **This device** (**Notify with a sound and a notification when a turn finishes**). Changes are saved immediately. Only **This device** is saved in this browser; everything else is saved on the server.
+⚙ Settings: **Language** (Auto, 한국어, English), **Per-model defaults** (model and effort for Claude, Codex and Antigravity), **When the window first opens** (receiving model, permission, working folder), **Behaviour** (**Name untitled chats**, concurrent runs, new session threshold), **Forwarding and delegation between models** (depth limit, times per turn, 5-hour and weekly limit % to keep), **Commit credit** (author, credit the model as co-author, commit owner), **Side pane** (**Allow terminal input from other devices**, **Allow driving the browser from other devices**; shown only when this PC has the feature), **This device** (**Notify with a sound and a notification when a turn finishes**). Changes are saved immediately. Only **This device** is saved in this browser; everything else is saved on the server.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings-lang.png" alt="⚙ Settings · language" width="460">
 </p>
 
 The **Language** row at the top of the panel. **Auto** follows the language of the computer the server runs on. The value you choose is saved on the server and applies to every device, and only the screen and the server's messages change. The text sent to the models and the conversation contents stay as they are.
+
+Under **Behaviour** → **Concurrent runs**, choose 1–4 jobs per model or **Unlimited**. The default is 3. Selecting **Unlimited**, as shown above, lets requests waiting for capacity start while other conversations keep running. The same model still handles requests in the same conversation or session one at a time.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings-commit.png" alt="⚙ Settings · commit credit" width="460">
@@ -461,14 +471,16 @@ The warning appears below the panel's guide text and shows the overlapping folde
 Codex approvals: **When Codex asks for approval** (Show a card in this window / Decline without asking (old behaviour)) and the **Always allowed** list.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access.png" alt="Access" width="464">
+  <img src="../images/en/dark/chat-panel-access.png" alt="Access panel with the password file method, Apply live and Restart server" width="464">
 </p>
 
-Access from other devices (plain-text password method): the password and **Copy**, the number of logged-in devices, the location of the password file, the same-network address (with `--lan`), **Make a new password (signs out every device)** and **Restart server**. With the hashed password method you get password change, issuing an emergency recovery code, and **Sign out all other devices** instead.
+The password file method shows the password and **Copy**, the number of signed-in devices, the password file location and the local network address (with `--lan`). **Apply live** and **Restart server** appear next to **Make a new password (signs out every device)**.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access-hash.png" alt="Access · hashed method" width="464">
+  <img src="../images/en/dark/chat-panel-access-hash.png" alt="Apply live in the Access panel on this PC with the hash method" width="464">
 </p>
+
+The hash method lets you change your password, issue an emergency recovery code and **Sign out all other devices**. On this PC, **Apply live** appears next to the sign-out button. With either method, click **Apply live** and confirm to apply compatible changes to new requests and newly started turns while existing jobs continue. See [Operations and troubleshooting](operations.md) for details.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-instructions.png" alt="Fixed instructions" width="464">

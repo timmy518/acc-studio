@@ -42,6 +42,8 @@ Node 서버 하나가 이 PC에 설치된 CLI(`claude`, `codex`, `agy`)를 프�
 - **창에 관한 일을 말로 맡깁니다.** "Codex 기본 모델을 바꿔 줘"처럼 말하면 모델이 설정 도구로 창 설정을 바꿉니다. 지난 기록 찾기, 모델별 작업 분기도 맡길 수 있습니다. 권한에 따라 바로 되거나, 승인 카드가 뜨거나, 거절됩니다. → [에이전트에게 맡길 수 있는 일](docs/ko/agent-settings.md), [MCP 서버 구성](docs/ko/mcp.md)
 - **폴더를 프로젝트로 묶고, 끝난 턴을 자동으로 푸시합니다.** 폴더 여러 개를 한 프로젝트로 묶어 대화마다 정합니다. 작업 기록에 등록한 폴더는 턴이 끝나면 바뀐 파일을 커밋하고 GitHub에 푸시할 수 있습니다. 여러 턴이 같은 밀리초에 시작하거나 끝나도 처리 순서에 따라 각 턴이 고친 파일을 구분합니다. 자동 푸시는 `/cluster`의 등록 목록에서 프로젝트마다 켜고, 공개 저장소에는 그 프로젝트가 허용했을 때만 공개 푸시 검사를 거쳐 푸시합니다. → [프로젝트 등록과 자동 푸시](docs/ko/projects.md)
 - **자동으로 백업하고, 다른 기기에서도 접속합니다.** 아무 설정 없이 이 PC 폴더에 백업하고, NAS나 외장 디스크를 「추가 위치」로 더합니다. 다른 기기는 비밀번호로 로그인합니다. 다른 PC를 워커로 붙이는 클러스터도 있습니다. → [자동 백업과 복원](docs/ko/backup.md), [로그인·외부 접속·암호 금고](docs/ko/security.md), [다기기 클러스터](docs/ko/cluster.md)
+- **작업을 멈추지 않고 코드를 적용합니다.** 이 PC에서 「접속」 → 「무중단 적용」을 누르면 호환되는 대화창·요청·턴 처리 코드가 바뀝니다. 실행 중인 턴과 승인 카드는 유지됩니다. 최초 도입과 서버 시작·인증·저장소 변경에는 일반 재시작이 필요합니다. → [적용 범위와 확인 방법](docs/ko/operations.md#무중단-적용)
+- **새 대화를 동시에 실행합니다.** 「설정 → 동시 실행」에서 모델별로 1~4개 또는 **무제한**을 고릅니다(기본 3개). 한도에 걸리면 대기 이유와 설정 단추가 표시됩니다. 같은 모델이 같은 대화나 세션에서 작업 중일 때만 「끊고 바로 실행」이 나타납니다. → [동시 실행 설정](docs/ko/settings.md)
 
 ## 작성자의 사용 환경
 
@@ -185,7 +187,7 @@ npm start
 | 운영·보안 | 휴대폰 등 밖에서 접속하는 길: 같은 네트워크, Tailscale 앱, Funnel, NAS 역방향 프록시 | [remote-access.md](docs/ko/remote-access.md) 밖에서 접속하기 |
 | | 이 PC 판정, 로그인과 실패 잠금, `--lan`·`--proxy`·`--tunnel-port`, 암호 금고, 커밋하면 안 되는 파일 | [security.md](docs/ko/security.md) 로그인·외부 접속·암호 금고 |
 | | 다른 PC를 워커로 붙이기, NAS Docker 구성, Git Smart HTTP·WebDAV | [cluster.md](docs/ko/cluster.md) 다기기 클러스터와 NAS Docker |
-| | 서버 상시 실행, 「서버 다시 시작」, 과금 주의, 로그, 문제 해결, 시험 | [operations.md](docs/ko/operations.md) 운영과 문제 해결 |
+| | 서버 상시 실행, 「무중단 적용」과 「서버 다시 시작」, 과금 주의, 로그, 문제 해결, 시험 | [operations.md](docs/ko/operations.md) 운영과 문제 해결 |
 
 ## 화면 한눈에
 
@@ -263,6 +265,7 @@ npm start
 | [`server-listeners.js`](src/server/server-listeners.js) | 접속 주소·포트 선택, 중복 실행 검사, 기본 서버와 터널 포트 열기 |
 | [`server-timers.js`](src/server/server-timers.js) | 공유 기록 분할, 한도 조회, 예약 작업 확인과 시작 후 정리 시점 |
 | [`restart-guard.js`](src/server/restart-guard.js) | 재시작을 기다려야 하는 작업, 저장된 파일의 문법과 자동 실행 루프 확인 |
+| [`live-reload.js`](src/server/live-reload.js) | 후보 파일 대조, 요청과 턴 처리 코드 전환, 기존 턴의 실행 코드 유지 |
 | [`window-http.js`](src/server/window-http.js) | HTTP 요청 분배, 접속·출처 검사 순서와 재시작 중 작업 차단 |
 | [`window-status.js`](src/server/window-status.js) | 창 상태 조회와 실시간 이벤트, 재접속 시 작업 복원 |
 | [`page-assets.js`](src/server/page-assets.js) | 대화창 파일, 로그인 화면 색상, 번역 스크립트와 화면 버전 |
@@ -407,7 +410,7 @@ npm start
 - **그림 줄 모양.** 문서의 그림은 한 장을 제 크기대로(쪽 폭을 넘지 않게) `<p align="center">` 블록으로 싣습니다. 그림에는 번호나 테두리를 덧그리지 않고, 각 부분은 글로 설명합니다. `npm run docs:embed`(= `node scripts/docs/embed.js`)가 옛 형식 그림 줄을 이 블록으로 바꾸고, `--relayout`이 폭을 맞춥니다.
 - **두 언어판 검사.** `npm run docs:check`(= `node scripts/docs/check.js`)가 한쪽 언어에만 있는 파일, 제목·그림·코드 블록·표의 구조 차이, 깨진 링크와 앵커, 빠진 그림, 한 언어판만 고친 흔적을 찾습니다. 두 언어판을 함께 고친 뒤 `npm run docs:stamp`로 동기화 기록(`docs/i18n-sync.json`)을 갱신합니다. 한쪽만 바뀐 쌍은 거절합니다.
 - **심화 설계 문서.** [docs/ko/design/work-versions.md](docs/ko/design/work-versions.md)(작업 버전 시험판), [docs/ko/design/context-versions.md](docs/ko/design/context-versions.md)(턴 컨텍스트), [docs/ko/design/records-by-conversation.md](docs/ko/design/records-by-conversation.md)(대화 단위 작업 기록). 영어판은 `docs/en/design/`에 같은 이름으로 있습니다.
-- **시험과 점검.** `npm test`(핵심 시험 28개 파일, 약 30초, 모델 호출 없음), `npm run test:all`(모든 시험 묶음을 하나씩 차례로, 약 7분), `npm run check`(개인정보 점검 + 화면 구문 검사 + 문서 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다. CI(`.github/workflows/ci.yml`)가 push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
+- **시험과 점검.** `npm test`(핵심 시험 83개 파일, 약 30초, 모델 호출 없음), `npm run test:all`(모든 시험 묶음을 하나씩 차례로, 약 7분), `npm run check`(개인정보 점검 + 화면 구문 검사 + 문서 검사)는 [operations.md](docs/ko/operations.md#시험-돌리기)에 있습니다. CI(`.github/workflows/ci.yml`)가 push와 PR마다 Windows·Node 24에서 `npm ci` → `npm run check` → `npm test`를 돌립니다.
 - **README에 아직 넣지 않은 것.** [docs/readme-backlog.md](docs/readme-backlog.md)에 모읍니다(한국어로만 둡니다).
 
 ## 변경 기록과 기여 안내

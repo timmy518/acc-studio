@@ -251,6 +251,7 @@ function finish(code) {
     'first-turn native fork with no issued session cannot preempt its source at the limit');
   const jLim2 = (await req('POST', '/api/send', { agent: 'claude', text: 'different folder workB', cwd: workB, mode: 'safe', resume: false })).json;
   ok(jLim2.status === 'queued', 'workB job queued due to parallel=1');
+  ok(jLim2.reason === 'limit', 'a fresh send reports capacity immediately, independent of event timing');
   const prLim = (await req('POST', '/api/preempt', { jobIds: [jLim2.jobId] })).json;
   ok(!prLim.ok && /동시 작업 수 한도/.test(prLim.error || '') && prLim.stopped.length === 0, 'preempt refuses to kill unrelated job holding parallel limit');
   const jLim1Done = await until(() => events.find(e => e.ev === 'job.done' && e.d.jobId === jLim1.jobId));

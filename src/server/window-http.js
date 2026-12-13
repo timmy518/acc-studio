@@ -50,7 +50,7 @@ function createWindowHttp() {
   }
 
   function createHandler({
-    access, isLoopback, busyReason, restartBlocker, scheduleExit,
+    access, isLoopback, busyReason, restartBlocker, scheduleExit, live,
     pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
     clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
     jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
@@ -102,6 +102,20 @@ function createWindowHttp() {
           req.refuseLate = refuse;
         }
 
+        if (live && url.pathname === '/api/reload') {
+          if (!isLoopback(req) || req.headers['x-agent-chat'] !== '1') {
+            return json(res, 403, { error: T('이 PC의 창에서만 할 수 있습니다') });
+          }
+          if (req.method === 'GET') return json(res, 200, live.status());
+          if (req.method !== 'POST') return json(res, 405, { error: 'GET or POST' });
+          // The caller cannot select code, a URL, a path, or a force option.
+          try {
+            const body = JSON.parse(await readBody(req, 1024) || '{}');
+            if (!body || Array.isArray(body) || typeof body !== 'object' || Object.keys(body).length) throw new Error();
+          } catch { return json(res, 400, { error: 'Expected {}' }); }
+          const result = await live.apply();
+          return json(res, result.status, result.body);
+        }
         if (req.method === 'GET' && url.pathname === '/i18n.js') return languageScript(req, res);
         if (req.method === 'GET' && pageAssets.has(url.pathname)) {
           const asset = pageAssets.get(url.pathname);

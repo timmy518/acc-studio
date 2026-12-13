@@ -67,6 +67,7 @@ flowchart LR
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
 - **서버**는 `bin/server.js`가 Node.js 버전(24 이상)을 확인하고 `src/server/live-view.js`를 불러오면서 시작합니다. 한 프로세스가 HTTP 요청, 작업 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약과 클러스터 조정을 맡습니다.
 - `src/server/server-timers.js`가 서비스별 타이머를 등록합니다. 최초 실행과 반복 간격은 [서버 시작 후 작업 일정](operations.md#서버-시작-후-작업-일정)에서 확인할 수 있습니다.
+- [무중단 적용](operations.md#무중단-적용) 시 `live-view.js`의 `buildGeneration`이 대화창과 HTTP 경로, 턴 실행 함수를 새로 구성합니다. `live-reload.js`가 검사 후 활성 함수 묶음을 한 번에 교체합니다. 요청은 들어올 때, 턴은 대기열에서 실행을 시작할 때 사용할 코드를 정합니다. 원격 워커의 진행 메시지와 외부에서 요청한 턴 종료는 `WeakMap`으로 해당 턴을 시작한 쪽에 전달합니다. 대화 상태·저장소·대기열·승인·예약 타이머·실시간 연결은 계속 같은 서버가 관리합니다.
 - `src/server/usage-log.js`가 사용량 기록을 저장합니다. `src/server/usage.js`는 최신 기록과 모델 별칭을 조회해 토큰 형식을 통일하고 금액 추정치와 사용량 보고서를 만듭니다. 한도 정보는 콜백으로 요청합니다.
 - `src/server/snapshot-git.js`는 자동 스냅샷 설정을 읽고 Git을 실행합니다. `src/server/snapshots.js`가 스냅샷을 저장하고 복원합니다. 복원 전에 실행 중인 작업을 확인하고 복원이 끝날 때까지 재시작을 막습니다. `server-timers.js`는 시작 20초 뒤에 오래된 참조 정리를 실행하도록 예약합니다. `src/server/history-routes.js`가 요청마다 최신 목록을 읽고 `src/server/project-routes.js`가 수동 스냅샷과 복원 요청을 받습니다. 복원 요청에 `dry`를 설정하면 변경 내용을 미리 볼 수 있습니다.
 - `src/server/claude-cli.js`는 로컬 Claude 턴의 시작 정보와 `claude -p /cost`의 결과에서 별칭별 모델 이름과 버전을 읽습니다. CLI 실행 파일의 크기나 수정 시각이 바뀌면 캐시를 비우고 모델 이름을 다시 확인합니다. 이 모듈은 `claude update`도 실행합니다. `server-timers.js`는 확인 주기를 정합니다. `window-status.js`는 `/api/meta`로 모델 목록과 업데이트 상태를 제공합니다. 업데이트 중에는 `job-queue.js`가 새 Claude 턴을 대기열에 둡니다.
@@ -149,10 +150,11 @@ sequenceDiagram
 4. 어느 대화에 붙을지 정합니다. 규칙은 [대화와 세션](#대화와-세션)에 있습니다.
 5. `src/server/job-queue.js`의 `enqueue`가 `blockedBy`로 다음 조건을 차례로 확인합니다. 처음 맞는 조건이 대기 이유가 됩니다.
    - `update` — Claude CLI 업데이트가 끝날 때까지 Claude 턴만 기다립니다.
-   - `lane` — 같은 모델이 같은 대화에서 작업 중이면 기다립니다. 대표 세션이 정해지기 전에는 같은 전송 묶음(`group`)도 같은 대화로 봅니다. `work_branch`로 만든 별도 사본에서 실행하는 턴(`branchOf`)은 이 조건에서 제외합니다.
-   - `limit` — 해당 모델이 동시 실행 한도에 도달했습니다. 모델마다 따로 세며 `parallel`의 범위는 1~4, 기본값은 3입니다.
-6. 대기할 이유가 없으면 바로 시작합니다. 대기열에 넣을 때와 화면이 다시 연결될 때는 `queuedView`가 순서와 이유를 담은 `job.queued` 이벤트 데이터를 만듭니다.
-7. 턴이 끝나면 `pump`가 대기열을 훑어 실행 가능한 턴부터 시작합니다. 「바로 실행」(`/api/preempt`)을 누르면 `preemptJob`이 같은 대화에서 같은 모델로 실행 중인 턴만 중단하고 선택한 요청을 대기열 맨 앞으로 옮깁니다.
+   - `limit` — 같은 대화에서 진행 중인 턴을 제외해도 모델별 동시 실행 한도에 도달합니다. 예를 들어 두 대화가 실행 중일 때 한도를 1개로 낮추면 어느 쪽에도 중단을 제안하지 않습니다. `parallel`은 1, 2, 3(기본값), 4 또는 문자열 `"unlimited"`입니다. 무제한이면 이 검사만 건너뜁니다. 서비스 제공자의 사용량 제한은 그대로입니다.
+   - `lane` — 같은 모델이 같은 대화나 세션에서 작업 중이면 기다립니다. 대표 세션이 정해지기 전에는 같은 전송 묶음(`group`)도 같은 대화로 봅니다. `work_branch`로 만든 별도 사본에서 실행하는 턴(`branchOf`)은 이 조건에서 제외합니다.
+6. 대기 이유가 없으면 바로 시작합니다. 대기열에 들어가면 `queuedView`가 순서(`position`)와 이유(`reason`)를 담은 `job.queued` 이벤트 데이터를 만듭니다. `pump`가 대기열을 다시 확인할 때 순서나 이유가 바뀌면 이벤트를 다시 보냅니다. 화면이 재접속해도 최신 값을 보냅니다.
+7. 턴이 끝나거나 동시 실행 설정이 바뀌거나 Claude CLI 업데이트가 끝나면 `pump`가 실행 가능한 턴부터 시작합니다. 앞선 요청이 같은 대화의 작업을 기다리는 동안 다른 대화의 요청은 먼저 시작할 수 있습니다.
+8. 화면은 `lane`일 때만 「바로 실행」을 보여 줍니다. `/api/preempt`를 호출하면 `preemptJob`이 같은 대화나 세션에서 같은 모델이 실행 중인 턴만 중단하고 선택한 요청을 대기열 맨 앞으로 옮깁니다. `limit`이면 「동시 실행 설정」으로 이동할 수 있고 `update`이면 업데이트가 끝나기를 기다립니다.
 
 ### 2. 프롬프트 조립
 
@@ -257,9 +259,10 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 | 이벤트 | 내용 |
 |---|---|
-| `job.queued` | 대기열에 들어감, 몇 번째인지, 막힌 이유 |
+| `job.queued` | 대기열 등록과 순서·이유 변경, 재접속 시 현재 순서와 이유 |
 | `job.start` | 턴 시작: 모델, 폴더, 권한, 요청 원문, 대화 |
 | `jobs.snapshot` | 재접속 시 실행 중이거나 대기 중인 모든 작업의 ID |
+| `meta.changed` | 동시 실행 한도 등 설정이 바뀌어 열린 창에서 서버 정보를 다시 읽음 |
 | `job.session` | CLI가 세션 번호를 알려 줌. 새 대화는 이때 대화 번호가 정해집니다 |
 | `job.text` | 답 본문 조각 |
 | `job.tool` / `job.step` | 도구 호출과 그 결과, 생각 요약. 답 위의 「작업 과정」 목록이 됩니다. Claude 하위 에이전트의 단계에는 `parent`(그 Agent 호출의 id)가 붙고, Agent 호출의 단계는 `sub`(상태·도구 수·토큰·시간)를 싣습니다 |
@@ -487,7 +490,7 @@ API 묶음입니다(전부 나열하지 않았습니다).
 | 클러스터 | `/api/cluster/status`, `/api/cluster/dispatch`, `/api/cluster/fanout`, `/api/cluster/dispatch-agent`, 워커용 `register`·`heartbeat`·`poll`·`stream`·`approval`·`complete`·`unregister` | [cluster.md](cluster.md) |
 | 접속 | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
 | 스냅샷 | `/api/snapshot`, `/api/snapshots`, `/api/restore`, `/api/gitinit` | 예전 방식의 턴 전 git 스냅샷과 되돌리기 |
-| 운영 | `/api/restart`, `/api/upload` | 서버 다시 시작, 첨부 올리기. [operations.md](operations.md) |
+| 운영 | `/api/reload`, `/api/restart`, `/api/upload` | 무중단 적용과 상태 확인, 서버 다시 시작, 첨부 올리기. [operations.md](operations.md) |
 
 몇 가지 조회 API의 모양:
 
@@ -576,6 +579,7 @@ flowchart TB
 - `src/server/server-listeners.js` — `listenAddress`, `proxyOptions`, `startListeners`, `whenPortFree`
 - `src/server/server-timers.js` — `startLogRotation`, `startWindowPings`, `scheduleSnapshotCleanup`, `startClaudeLimits`, `claudeTiming`, `repeatAfter`, `primeAntigravity`, `startScheduleChecks`, `schedulePendingCleanup`
 - `src/server/restart-guard.js` — `createRestartGuard`, `holdWork`, `later`, `busyReason`, `restartBlocker`, `scheduleExit`, `CHECKED_MODULES`
+- `src/server/live-reload.js` — `createLiveReload`, `readCandidate`, `checkedLoader`, `privateLoader`, `apply`, `status`
 - `src/server/window-http.js` — `createWindowHttp`, `createHandler`, `handle`, `sameOrigin`, `json`, `readBody`, `isRestarting`, `restart`, `languageScript`
 - `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
 - `src/server/page-assets.js` — `createPageAssets`, `pageAssets`, `themeVars`, `i18nScript`, `pageBuild`, `invalidatePageBuild`

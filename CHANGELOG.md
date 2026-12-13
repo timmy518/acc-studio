@@ -4,6 +4,18 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.7.0 — 2026-12-14
+
+### Added
+
+- **Access → Apply live** on the server PC updates compatible chat files and request and turn handlers. Running turns finish with their original code. New requests and turns starting from the queue use the update. The port, approval cards and event connections stay open.
+- Use local-only `GET /api/reload` to check the running version and generation and `POST /api/reload` to apply changes. A startup or storage change or failed validation leaves the current generation active. The initial upgrade and incompatible changes require a normal restart when work finishes. [Operations guide](docs/en/operations.md#apply-live)
+- Under **Settings → Concurrent runs**, select 1–4 or **Unlimited** per model. The default is three. Switching to Unlimited starts requests waiting only for capacity. The same model still processes requests in the same conversation or session in order.
+
+### Fixed
+
+- A new conversation waiting for capacity or a Claude CLI update could display **Interrupt and run now**. The window now updates the reason and queue position, offers a shortcut to concurrency settings at capacity and shows the interrupt action only for requests waiting on the same conversation or session.
+
 ## 1.6.65 — 2026-12-13
 
 ### Changed

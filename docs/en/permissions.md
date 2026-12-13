@@ -204,7 +204,7 @@ What the buttons mean:
 - **Allow** / **Allow once** / **OK**: allows this one request only.
 - **Keep allowing this tool for this task**: requests with the same tool name are not asked again until this turn ends. The next turn asks again.
 - **… this turn** (Codex): Codex's "for the session" allowance. This window starts a new Codex process every turn, so in practice it lasts this turn.
-- **Allow for this conversation**: the same approval (for computer use the same app; otherwise a request with the same server, tool, question and arguments) is not asked again in this conversation. It lives in the server's memory only and is gone after a server restart.
+- **Allow for this conversation**: the same approval (for computer use the same app; otherwise a request with the same server, tool, question and arguments) is not asked again in this conversation. It stays in server memory through **Apply live**. A server restart clears it.
 - **Always allow**: saved in the window settings under this PC's name, so it survives a server restart. It can be withdrawn in the **Codex approvals** panel ([section 6](#6-the-codex-approval-method-and-the-always-allow-list)). Nothing is written to Codex's own settings files.
 - **Decline** / **Don't answer**: declines. Claude receives "the user declined"; Antigravity carries on without the declined request (section 4).
 
@@ -297,7 +297,9 @@ As a result, **a turn that runs commands without asking** (a Bypass turn, and in
 
 Under Safe permission such commands are asked first with the command card of Claude and Antigravity. Codex Safe turns ask with a card for what the sandbox blocks. Look at the command on the card and decline it if it contains `/api/` or `vault-cli`. Read-only and Plan only turns cannot run commands.
 
-Use Bypass only for work you trust. A server restart (`/api/restart`) is refused while work is running, so a turn cannot shut the server down while it runs itself.
+Use Bypass only for work you trust. The server refuses a restart (`/api/restart`) while jobs are running or queued.
+
+**Apply live** (`/api/reload`) updates new requests and turns while running jobs continue. A turn that can run commands on this PC can also request a live update. Use it only when you trust the code in the installation folder. See [Operations and troubleshooting](operations.md) for supported changes and when to restart.
 
 ## Related documents
 
@@ -315,7 +317,7 @@ Use Bypass only for work you trust. A server restart (`/api/restart`) is refused
 - `src/server/model-choices.js` — `MODES`, `asMode`, `asAgent`
 - `src/server/cli-runtime.js` — `jobKey`
 - `src/server/request-trust.js` — `isLocal` (`isLoopback`)
-- `src/server/window-http.js` — `sameOrigin`, `/api/restart`, `/api/token/rotate`
+- `src/server/window-http.js` — `sameOrigin`, `/api/reload`, `/api/restart`, `/api/token/rotate`
 - `src/server/window-access.js` — `authed`
 - `src/server/agent-routes.js` — `keyOk`, `ownJob`, `settingsToolOn`, `/api/approval/ask`, `/api/approval/decide`, `/api/agent/*`
 - `src/server/window-status.js` — `/api/approval/list`

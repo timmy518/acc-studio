@@ -53,6 +53,16 @@ test('only the host can change remote terminal and browser access, even when tur
   assert.equal((await call('setting', { parallel: 2 }, false)).status, 200);
 });
 
+test('a conditional parallel change cannot overwrite a more recent setting', async () => {
+  const { call, deps, seen, sessions } = fixture();
+  deps.refreshCodexModels = async () => { sessions.settings.parallel = 1; };
+  const change = { parallel: 'unlimited', ifParallel: 2 };
+  assert.equal((await call('setting', { ...change, defaults: { codex: {} } })).status, 409);
+  assert.equal(seen('settings').length, 0);
+  assert.equal((await call('setting', { ...change, ifParallel: 1 })).status, 200);
+  assert.equal(seen('settings').length, 1);
+});
+
 test('the Codex catalog refresh finishes before defaults are applied and errors pass through', async () => {
   const { call, deps, events } = fixture();
   deps.refreshCodexModels = async () => { await Promise.resolve(); events.push(['catalog']); };

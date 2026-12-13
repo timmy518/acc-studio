@@ -10,6 +10,7 @@
 // - Changes go through the same functions as the page's routes, so a value set here is exactly what the page would have stored.
 
 const { T } = require('./i18n');
+const { PARALLEL_CHOICES, parallelSetting } = require('./window-settings');
 const { parseOwner } = require('../studio/vcs/coauthors');
 const AGENTS = ['claude', 'codex', 'antigravity'];
 const AGENT_NAME = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
@@ -70,8 +71,8 @@ function createAgentSettings(d) {
     get: () => !!S().autoName, set: v => d.applySetting({ autoName: v }) });
   add({ key: 'lang', label: '화면 언어', type: 'enum', choices: () => ['', 'ko', 'en'], labels: () => ({ '': '자동 (서버 컴퓨터의 언어)', ko: '한국어', en: 'English' }), applies: '바로 (열린 창에는 새로고침 안내가 뜸)',
     note: '모든 기기의 화면과 서버 안내 문구의 언어. 모델에게 보내는 글과 대화 내용은 바뀌지 않는다', get: () => S().lang || '', set: v => d.applySetting({ lang: v }) });
-  add({ key: 'parallel', label: '모델별 동시 실행', type: 'enum', choices: () => [1, 2, 3, 4], note: '같은 대화·세션의 요청은 순서대로 실행',
-    get: () => Math.min(Math.max(Number(S().parallel) || 3, 1), 4), set: v => d.applySetting({ parallel: Number(v) }) });
+  add({ key: 'parallel', label: '모델별 동시 실행', type: 'enum', choices: () => PARALLEL_CHOICES, labels: () => ({ unlimited: '무제한' }), note: '같은 대화·세션의 요청은 순서대로 실행',
+    get: () => parallelSetting(S().parallel), set: v => d.applySetting({ parallel: v }) });
   add({ key: 'turnTimeoutMin', label: '턴 시간 제한', type: 'enum', choices: () => [0, 30, 60, 120, 180, 360, 720, 1440],
     labels: () => ({ 0: '끔', 30: '30분', 60: '1시간', 120: '2시간', 180: '3시간', 360: '6시간', 720: '12시간', 1440: '24시간' }), applies: '다음 턴부터',
     note: '한 턴이 이 시간을 넘으면 중단한다. 끔(기본)이면 제한 없이 중단 단추로만 멈춘다', get: () => d.turnTimeoutMin(), set: v => d.applySetting({ turnTimeoutMin: Number(v) }) });

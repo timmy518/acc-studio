@@ -83,6 +83,17 @@ module.exports = ({ lang, D, ui, uiRe }) => {
 // /cluster with no workers and no gh login (the project shots are about the registration list below)
 const QUIET_CLUSTER = { coordinator: { hostname: 'DEMO-PC', role: 'coordinator', platform: 'win32', cpus: 8, memFreeMb: 9120, memTotalMb: 16384 }, onlineWorkers: 0, totalCpus: 8, totalMemFreeMb: 9120, capabilities: {}, tailscale: { available: false }, workers: [], tasks: [] };
 const NO_GH = { ok: false, error: lang === 'en' ? 'gh CLI is not logged in' : 'gh CLI 로그인 안 됨' };
+const queueRequest = lang === 'en' ? 'Check what shoppers see when they add an out-of-stock item to the cart.' : '품절 상품을 장바구니에 담으면 어떤 안내가 나오는지 확인해 줘.';
+// Use the real settings control. capture.js seeds four slots for its other live examples.
+const chooseParallel = `async value => {
+  const select = document.querySelector('#parallel');
+  if (value === 'unlimited' && !select.getClientRects().length) throw Error('Concurrency settings did not open');
+  select.value = String(value);
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  for (let i = 0; select.disabled && i < 100; i++) await new Promise(r => setTimeout(r, 50));
+  if (select.disabled || select.value !== String(value) || state.meta.settings.parallel !== value)
+    throw Error('Could not save the demo concurrency setting: ' + value);
+}`;
 // the demo's real project list, with auto-push on, public pushes allowed and two forbidden words (an intercept answer may be a
 // function: capture.js calls it with { getJ } just before the shot)
 const DENY = [lang === 'en' ? 'Jane Roe' : '홍길동', 'home.example.net'];
@@ -231,6 +242,40 @@ return [
   { name: 'chat-card-running', title: '실행 중인 카드', url: '/#c=@fix', live: true, prep: [{ waitFor: '#live .card.live.hassteps', ms: 10000 }, { wait: 1500 }, { eval: `document.querySelector('#live .card.live.hassteps .steps')?.classList.add('open')`, wait: 600 }, { scroll: '#scroll', to: '#live .card.live.hassteps', offset: 90 }],
     clip: [{ sel: '#live .card.live.hassteps' }], pad: 6,
     desc: '답을 만드는 중인 Claude 카드. 「Claude · 진행 중 N초」, 폴더, 지시문, 「중단」 단추, 펼친 「작업 중」 단계 목록과 중간 발언.' },
+  // startLive holds all four Claude slots. The fifth request waits until we lift the limit after the shot.
+  { name: 'chat-queue-limit', title: '동시 실행 한도로 대기 중인 새 대화', url: '/', live: true, height: 620,
+    prep: [
+      { eval: `(async () => {
+        setAgent('claude');
+        await document.querySelector('#newSess').onclick();
+        if (!state.fresh || state.sel) throw Error('Expected a fresh conversation');
+        const field = document.querySelector('#text');
+        field.value = ${JSON.stringify(queueRequest)};
+        field.dispatchEvent(new Event('input'));
+        await send(false);
+      })()` },
+      { waitFor: '#live .card.live button[data-parallel]', text: ui('동시 실행 설정'), ms: 8000, wait: 4600 },
+      { eval: `(() => {
+        const id = [...state.freshJobs][0], job = state.jobs[id], card = document.getElementById('live-' + id), go = document.querySelector('#go');
+        if (job?.status !== 'queued' || job.reason !== 'limit' || !card?.querySelector('button[data-parallel]') ||
+            !card.querySelector('.js').textContent.includes(waitMessage('limit')) || card.querySelector('button[data-preempt]') ||
+            !go.disabled || go.textContent !== ${JSON.stringify(ui('대기 중'))}) throw Error('Expected a capacity queue with automatic start');
+      })()` },
+      { scroll: '#scroll', to: 'bottom' }],
+    clip: [{ sel: '#live .card.user', text: queueRequest }, '#live .card.live:has(button[data-parallel])', '#composer .in'], pad: 6,
+    after: [{ click: '#live .card.live button[data-parallel]' },
+      { eval: `(async () => {
+        const choose = ${chooseParallel};
+        const request = state.jobs[[...state.freshJobs][0]];
+        if (request?.status !== 'queued' || request.reason !== 'limit') throw Error('Expected a queued request');
+        try {
+          await choose('unlimited');
+          for (let i = 0; request.status !== 'done' && i < 150; i++) await new Promise(r => setTimeout(r, 50));
+          if (request.status !== 'done' || !request.ok) throw Error('The fifth demo request did not finish after lifting the limit');
+        } finally { await choose(4); }
+      })()` }],
+    desc: '다른 대화에서 Claude의 동시 실행 한도를 채운 동안 새 대화로 보낸 요청. 카드에 대기 순서와 자동 시작 안내, 「동시 실행 설정」 단추가 보이고 입력란 옆에는 「대기 중」이 표시됩니다.',
+    how: '모의 Claude 작업 네 개가 실행 중일 때 새 대화에서 다섯 번째 요청을 보냅니다. 촬영한 뒤 카드의 「동시 실행 설정」에서 「무제한」을 골라 대기 요청이 완료되는지 확인하고 한도를 복원합니다.' },
   // the failed turn of conversation 5 (seed); an ended card is drawn under its request from the step record (#list [data-endjob])
   { name: 'chat-card-failed', title: '실패한 카드', url: '/#c=@deploy',
     prep: [{ waitFor: '#list .card.ended.failed', ms: 10000 }, { eval: `document.querySelector('#list .card.ended.failed .steps .sh')?.click()`, wait: 900 }, { scroll: '#scroll', to: 'bottom' }],
@@ -262,8 +307,10 @@ return [
     clip: [{ sel: '#list .card.user', text: ui('자동 검토') }, { sel: '#list .card.claude:not(.user)', text: D.m.reviewed }], pad: 6, desc: '「자동 검토 → Claude」 요청 카드와 Claude의 검토 답. 이 대화는 고른 대화 줄에서 「자동 검토: Claude가 검토」로 켜 두어 Codex 답이 끝날 때마다 검토 턴이 붙습니다.' },
 
   // ---------------- 서랍 패널 ----------------
-  { name: 'chat-panel-settings', title: '⚙ 설정 패널', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], clip: '#drawer > .panel', pad: 0, height: 2300,
-    desc: '⚙ 설정: 화면 언어, 모델별 기본값, 창을 처음 열었을 때(받는 모델·권한·작업 폴더), 동작(제목 붙이기·동시 실행·새 세션 기준), 모델 간 전달·위임 제한, 커밋 표기(작성자·모델을 공동 작성자로 적기·커밋 주인), 옆 패널(다른 기기에서 터미널 입력·브라우저 조작 허용), 이 기기(턴이 끝나면 소리와 알림으로 알리기). 「이 기기」만 이 브라우저에 저장되고 나머지는 서버에 저장됩니다. (화면 테마는 하나라 고르는 칸이 없습니다.)' },
+  { name: 'chat-panel-settings', title: '⚙ 설정 패널', url: '/', clip: '#drawer > .panel', pad: 0, height: 2900,
+    prep: [{ click: '#settingsBtn', wait: 800 }, { eval: `(${chooseParallel})('unlimited')` }],
+    after: [{ eval: `(${chooseParallel})(4)` }],
+    desc: '⚙ 설정: 화면 언어, 모델별 기본값, 창을 처음 열었을 때(받는 모델·권한·작업 폴더), 동작(제목 붙이기·동시 실행 「무제한」 선택·새 세션 기준), 모델 간 전달·위임 제한, 커밋 표기(작성자·모델을 공동 작성자로 적기·커밋 주인), 옆 패널(다른 기기에서 터미널 입력·브라우저 조작 허용), 이 기기(턴이 끝나면 소리와 알림으로 알리기). 「이 기기」만 이 브라우저에 저장되고 나머지는 서버에 저장됩니다. (화면 테마는 하나라 고르는 칸이 없습니다.)' },
   { name: 'chat-panel-settings-lang', title: '⚙ 설정 · 화면 언어', url: '/', prep: [{ click: '#settingsBtn', wait: 800 }], height: 1200,
     clip: [{ sel: '#settingsPanel > h3', text: ui('화면 언어 · Language') }, { sel: '#settingsPanel > .row:has(#langSel)' }], pad: 8,
     desc: '⚙ 설정 맨 위 「화면 언어 · Language」 줄. 자동 · Auto(서버가 도는 컴퓨터의 언어), 한국어, English. 서버에 저장되어 모든 기기에 적용되고, 화면과 서버 안내만 바뀌며 모델에게 보내는 글과 대화 내용은 그대로입니다.' },
@@ -298,7 +345,7 @@ return [
     desc: 'Codex 승인: Codex가 승인을 물을 때 카드로 받을지(이 창의 카드로 받기)와 설명, 「항상 허용한 항목」 목록(시연: 「Computer Use · Microsoft Edge」 하나)과 「허용 취소」.',
     how: '재현: 「항상 허용」 항목 하나는 시연 설정 파일(webchat-sessions.json)에 미리 넣음' },
   { name: 'chat-panel-access', title: '접속 패널', url: '/', prep: panel('#accessBtn'), clip: '#drawer > .panel', pad: 0, height: 1000,
-    desc: '다른 기기 접속(평문 비밀번호 방식, 프록시 모드로 띄운 서버): 다른 기기가 넣을 비밀번호(시연 값)와 「복사」, 로그인된 기기 수, 비밀번호 파일 위치(프로그램 폴더의 access\\password.txt. 시연에서는 W:\\acc-studio\\access\\password.txt), 외부 프록시 모드 안내, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「서버 다시 시작」. (--lan으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.)', how: '실제(비밀번호는 시연 값, 비밀번호 폴더는 시연 드라이브의 W:\\acc-studio\\access)' },
+    desc: '다른 기기 접속(평문 비밀번호 방식, 프록시 모드로 띄운 서버): 다른 기기가 넣을 비밀번호(시연 값)와 「복사」, 로그인된 기기 수, 비밀번호 파일 위치(프로그램 폴더의 access\\password.txt. 시연에서는 W:\\acc-studio\\access\\password.txt), 외부 프록시 모드 안내, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「무중단 적용」, 「서버 다시 시작」. (--lan으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.)', how: '실제(비밀번호는 시연 값, 비밀번호 폴더는 시연 드라이브의 W:\\acc-studio\\access)' },
   { name: 'chat-panel-instructions', title: '고정 지시문 패널', url: '/#c=@fix', prep: [{ click: '#instrBtn', wait: 900 }], clip: '#drawer > .panel', pad: 0, height: 1200,
     desc: '지시문: 모든 요청 앞에 붙는 전역 지시문과 이 폴더의 지시문, 적용할 모델.' },
   { name: 'chat-panel-snapshots', title: '스냅샷 패널', url: '/#c=@fix', prep: [{ click: '#optMenu > button' }, { click: '#snapBtn', wait: 1200 }], clip: '#drawer > .panel', pad: 0, height: 1200,
@@ -398,7 +445,7 @@ return [
     desc: '해시 비밀번호 방식(login-auth.json)으로 뜬 서버의 로그인 화면. 「접속 비밀번호」 칸, 「들어가기」, 그 아래 「비밀번호를 잊으셨나요? 복구 코드로 재설정」.',
     how: '실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄운 뒤, X-Forwarded-For 헤더를 붙여 엶)' },
   { name: 'chat-panel-access-hash', title: '접속 패널 · 해시 방식', url: '/', server: 'hash', prep: panel('#accessBtn'), clip: '#drawer > .panel', pad: 0, height: 1100,
-    desc: '해시 비밀번호 방식의 「접속 보안 · 비밀번호 / 복구 코드」 패널. 인증 방식, 로그인된 기기 수, 비상 복구 코드 등록 여부, 「다른 기기 모두 로그아웃」, 비밀번호 변경 칸, 복구 코드 새로 발급 칸.',
+    desc: '해시 비밀번호 방식의 「접속 보안 · 비밀번호 / 복구 코드」 패널. 인증 방식, 로그인된 기기 수, 비상 복구 코드 등록 여부, 「다른 기기 모두 로그아웃」, 이 PC에서만 보이는 「무중단 적용」, 비밀번호 변경 칸, 복구 코드 새로 발급 칸.',
     how: '실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄움)' },
 
   // ---------------- 작업 기록 (/versions) ----------------

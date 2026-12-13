@@ -5,26 +5,30 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { loadChatPage } = require('./chat-page');
 
-function createPageAssets({ WEB_DIR, i18n }) {
+const ASSETS = [
+  ['/chat-ui.css', 'text/css; charset=utf-8'],
+  ['/chat-ui.js', 'text/javascript; charset=utf-8'],
+  ['/context-usage.js', 'text/javascript; charset=utf-8'],
+  ['/side-pane.css', 'text/css; charset=utf-8'], // the side pane beside the conversation (tabs: files, later terminal and browser)
+  ['/side-pane.js', 'text/javascript; charset=utf-8'],
+  ['/side-browser.css', 'text/css; charset=utf-8'], // the side pane's 「브라우저」 tabs (src/server/browser-pane.js)
+  ['/side-browser.js', 'text/javascript; charset=utf-8'],
+  ['/code-diff.css', 'text/css; charset=utf-8'], // the side pane draws a turn's change with the work record's diff view
+  ['/code-diff.js', 'text/javascript; charset=utf-8'],
+  // terminal tabs of the side pane (web/side-terminal.js) and xterm.js, which they load the first time a tab opens (web/vendor/xterm/README.md)
+  ['/side-terminal.css', 'text/css; charset=utf-8'],
+  ['/side-terminal.js', 'text/javascript; charset=utf-8'],
+  ['/vendor/xterm/xterm.css', 'text/css; charset=utf-8'],
+  ['/vendor/xterm/xterm.js', 'text/javascript; charset=utf-8'],
+  ['/vendor/xterm/addon-fit.js', 'text/javascript; charset=utf-8']
+];
+const PAGE_FILES = ['chat.html', 'i18n.js', 'i18n/en.json', ...ASSETS.map(([url]) => url.slice(1))];
+
+function createPageAssets({ WEB_DIR, i18n, snapshot }) {
+  const read = snapshot || fs.readFileSync;
   // Load the exact bytes served by this instance. Their order is part of the page build ID.
-  const pageAssets = new Map([
-    ['/chat-ui.css', 'text/css; charset=utf-8'],
-    ['/chat-ui.js', 'text/javascript; charset=utf-8'],
-    ['/context-usage.js', 'text/javascript; charset=utf-8'],
-    ['/side-pane.css', 'text/css; charset=utf-8'], // the side pane beside the conversation (tabs: files, later terminal and browser)
-    ['/side-pane.js', 'text/javascript; charset=utf-8'],
-    ['/side-browser.css', 'text/css; charset=utf-8'], // the side pane's 「브라우저」 tabs (src/server/browser-pane.js)
-    ['/side-browser.js', 'text/javascript; charset=utf-8'],
-    ['/code-diff.css', 'text/css; charset=utf-8'], // the side pane draws a turn's change with the work record's diff view
-    ['/code-diff.js', 'text/javascript; charset=utf-8'],
-    // terminal tabs of the side pane (web/side-terminal.js) and xterm.js, which they load the first time a tab opens (web/vendor/xterm/README.md)
-    ['/side-terminal.css', 'text/css; charset=utf-8'],
-    ['/side-terminal.js', 'text/javascript; charset=utf-8'],
-    ['/vendor/xterm/xterm.css', 'text/css; charset=utf-8'],
-    ['/vendor/xterm/xterm.js', 'text/javascript; charset=utf-8'],
-    ['/vendor/xterm/addon-fit.js', 'text/javascript; charset=utf-8']
-  ].map(([url, type]) => [url, { type, body: fs.readFileSync(path.join(WEB_DIR, url.slice(1))) }]));
-  const PAGE = loadChatPage(WEB_DIR);
+  const pageAssets = new Map(ASSETS.map(([url, type]) => [url, { type, body: read(path.join(WEB_DIR, url.slice(1))) }]));
+  const PAGE = loadChatPage(WEB_DIR, undefined, read);
   const themeVars = () => (/:root\{[^}]*\}/.exec(pageAssets.get('/chat-ui.css').body.toString('utf8')) || [''])[0];
 
   // Refresh only the language script when the selected language or a source file changes.
@@ -34,16 +38,16 @@ function createPageAssets({ WEB_DIR, i18n }) {
     const file = path.join(WEB_DIR, 'i18n.js');
     const dictFile = path.join(WEB_DIR, 'i18n', lang + '.json');
     let stamp = `${lang}|${i18n.chosen()}`;
-    try {
+    if (!snapshot) try {
       stamp += '|' + fs.statSync(file).mtimeMs + (lang === 'ko' ? '' : '|' + fs.statSync(dictFile).mtimeMs);
     } catch { /* A missing file is handled below. */ }
     if (i18nCache && i18nCache.stamp === stamp) return i18nCache;
     let dict = null, runtime;
     if (lang !== 'ko') {
-      try { dict = JSON.parse(fs.readFileSync(dictFile, 'utf8')); } catch { dict = {}; }
+      try { dict = JSON.parse(read(dictFile, 'utf8')); } catch { dict = {}; }
     }
     try {
-      runtime = fs.readFileSync(file, 'utf8');
+      runtime = read(file, 'utf8');
     } catch {
       runtime = "window.I18N={lang:'ko',locale:'ko-KR'};window.T=function(s){if(s&&s.raw){var o=s[0];for(var i=1;i<arguments.length;i++)o+=arguments[i]+s[i];return o}return s};";
     }
@@ -67,4 +71,4 @@ function createPageAssets({ WEB_DIR, i18n }) {
   return { PAGE, pageAssets, themeVars, i18nScript, pageBuild, invalidatePageBuild };
 }
 
-module.exports = { createPageAssets };
+module.exports = { createPageAssets, PAGE_FILES };

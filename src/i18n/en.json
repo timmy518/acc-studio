@@ -216,6 +216,8 @@
  "모델 간 위임 단계 제한": "Limit on delegation depth between models",
  "모델: {0}": "Model: {0}",
  "모델별 동시 실행": "Concurrent runs per model",
+ "무제한": "Unlimited",
+ "동시 실행 설정이 변경되었습니다. 현재 값을 확인한 뒤 다시 시도하세요.": "The concurrency setting changed. Check its current value and try again.",
  "모델별 지침은 8000자 이하로 입력하세요": "Keep each model's instructions to 8000 characters or fewer",
  "모델을 「기본」으로 둔 다음 요청부터": "From the next request whose model is left on “Default”",
  "모델이 {0}(으)로 바뀌었습니다": "Model switched to {0}",
@@ -660,5 +662,10 @@
  "Codex 자동 검토 {0}{1}: {2}{3}": "Codex auto-review {0}{1}: {2}{3}",
  "위험도": "risk",
  "이 Codex는 자동 검토를 받지 않아, 안전처럼 승인 카드로 묻습니다.": "This Codex does not take automatic review, so it asks through approval cards as in Safe.",
- "권한 무시라 묻지 않고 허용했습니다": "allowed without asking (Bypass)"
+ "권한 무시라 묻지 않고 허용했습니다": "allowed without asking (Bypass)",
+ "무중단 적용 또는 서버 재시작이 진행 중입니다. 잠시 뒤 다시 시도하세요.": "A live update or server restart is in progress. Try again shortly.",
+ "실행 중에 교체할 수 없는 파일이 바뀌었습니다({0}). 작업이 끝나면 서버를 다시 시작하세요.": "A changed file ({0}) needs a full restart. Restart the server when all jobs finish.",
+ "검사 중 파일이 바뀌었습니다. 복사가 끝난 뒤 다시 적용하세요.": "Files changed during verification. Apply again after copying finishes.",
+ "새 파일을 읽거나 검사하지 못해 기존 코드를 유지했습니다. 서버 로그를 확인하세요.": "The server could not read or validate the update. The current code is still running. Check the server log.",
+ "서버 시작 시 파일을 확인할 수 없었습니다. 서버 로그를 확인한 뒤 다시 시작하세요.": "Some files could not be verified at startup. Check the server log and restart the server."
 }

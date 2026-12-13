@@ -69,6 +69,33 @@ test('parallel capacity defaults to three and is clamped from one to four per ag
   }
 });
 
+test('unlimited releases independent jobs for each model but retains same-session and update waits', () => {
+  const f = fixture(4);
+  for (const agent of Object.keys(f.running)) {
+    for (let n = 0; n < 32; n++) f.enqueue(f.job(agent + n, 'r' + n, { agent }));
+    f.enqueue(f.job(agent + '-next', 'r0', { agent }));
+    assert.equal(f.running[agent].size, 4);
+  }
+  f.state.updating = true;
+  f.state.settings.parallel = 'unlimited';
+  f.pump();
+  assert.equal(f.running.claude.size, 4);
+  assert.equal(f.running.codex.size, 32);
+  assert.equal(f.preemptJob(f.jobs.get('claude-next')).ok, false);
+  f.state.updating = false;
+  f.pump();
+  for (const agent of Object.keys(f.running)) {
+    assert.equal(f.running[agent].size, 32);
+    assert.deepEqual(f.queues[agent].map(j => f.blockedBy(j)), ['lane']);
+    assert.equal(f.enqueue(f.job(agent + '-new', '', { agent })), agent + '-new');
+  }
+  f.state.settings.parallel = 2;
+  f.pump();
+  assert.equal(f.running.codex.size, 33);
+  assert.equal(f.blockedBy(f.job('another', '')), 'limit');
+  assert.equal(f.events.some(([kind]) => kind === 'kill'), false);
+});
+
 test('Claude update takes precedence on reconnect and a new parallel setting is read on every pump', () => {
   const f = fixture(1), a = f.job('a', 'one'), b = f.job('b', 'two');
   f.enqueue(a);
@@ -151,4 +178,42 @@ test('preemption tolerates an exited child and skips already interrupted targets
   assert.equal(branch.stopped, undefined);
   assert.equal(f.events.filter(e => e[0] === 'job.note').length, 2);
   assert.equal(f.events.some(e => e[0] === 'kill'), false);
+});
+
+test('lowering capacity must not stop an earlier turn if its replacement would still be blocked', () => {
+  const f = fixture('unlimited');
+  const a = f.job('a', 'one'), b = f.job('b', 'two'), next = f.job('a2', 'one');
+  for (const job of [a, b, next]) f.enqueue(job);
+  assert.equal(next.queuedWhy, 'lane');
+  f.state.settings.parallel = 1;
+  f.pump();
+  assert.equal(f.events.at(-1)[1].reason, 'limit');
+  assert.equal(f.preemptJob(next).ok, false);
+  assert.equal(f.events.some(([kind]) => kind === 'kill'), false);
+  assert.equal(a.stopped, undefined);
+  f.end(b);
+  f.pump();
+  assert.equal(f.events.at(-1)[1].reason, 'lane');
+  assert.deepEqual(f.preemptJob(next).stopped, ['a']);
+});
+
+test('the queue refreshes the reason and position when a different conversation takes the free slot', () => {
+  const f = fixture(1);
+  const a = f.job('first', 'one'), b = f.job('fresh', 'two'), c = f.job('next', 'one');
+  for (const job of [a, b, c]) f.enqueue(job);
+  assert.equal(b.queuedWhy, 'limit');
+  assert.equal(c.queuedWhy, 'lane');
+  f.end(a);
+  f.pump();
+  assert.equal(b.status, 'running');
+  assert.equal(c.status, 'queued');
+  assert.deepEqual(f.events.at(-1), ['job.queued', { ...f.queuedView(c, 1), reason: 'limit' }]);
+  const before = f.events.length;
+  f.pump();
+  assert.equal(f.events.length, before);
+  f.state.settings.parallel = 2;
+  f.pump();
+  assert.equal(c.status, 'running');
+  assert.equal(b.status, 'running');
+  assert.equal(f.events.some(([kind]) => kind === 'kill'), false);
 });

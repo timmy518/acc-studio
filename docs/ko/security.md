@@ -30,7 +30,7 @@
 
 ## 누가 로그인 없이 여는지
 
-- **이 PC의 브라우저와 도우미:** 다음을 모두 만족하는 요청만 로그인 없이 통과하고, 이 PC에서만 되는 일(「항상 허용」, 「서버 다시 시작」, 비밀번호 보기·새로 만들기, 자동 백업 설정 등)을 할 수 있습니다.
+- **이 PC의 브라우저와 도우미:** 다음을 모두 만족하는 요청만 로그인 없이 통과하고, 이 PC에서만 되는 일(「항상 허용」, 「무중단 적용」, 「서버 다시 시작」, 비밀번호 보기·새로 만들기, 자동 백업 설정 등)을 할 수 있습니다.
   - `127.0.0.1`(127.x 전부)이나 `::1`에서 왔습니다.
   - `Host` 헤더(주소창 이름)가 `localhost`, `127.0.0.1`, `[::1]` 중 하나입니다. 이 PC의 브라우저는 늘 이렇게 보내고, 같은 PC의 HTTP 프록시·터널은 방문자가 친 바깥 이름을 넘깁니다. 자기 이름을 127.0.0.1로 바꿔 접근하는 웹 페이지(DNS 리바인딩)도 이것으로 막힙니다.
   - 전달 헤더(`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `Via`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP`, `Tailscale-Funnel-Request` 등)가 하나도 없습니다. `--proxy`와 상관없이 봅니다.
@@ -80,17 +80,18 @@
 
 | | 비밀번호 파일 방식 | 해시 방식 |
 |---|---|---|
-| 메뉴가 보이는 곳 | 이 PC의 창, 서버가 `--lan`이나 `--proxy`로 떠 있을 때만 | 이 PC와 로그인한 다른 기기 모두 |
+| 메뉴가 보이는 곳 | 이 PC의 창, 서버가 `--lan`, `--proxy`, `--tunnel-port` 중 하나로 떠 있을 때만 | 이 PC와 로그인한 다른 기기 모두 |
 | 보이는 것 | 현재 비밀번호와 「복사」, 로그인된 기기 수, 비밀번호 파일 경로, 같은 네트워크 주소 | 인증 방식, 로그인된 기기 수, 복구 코드 등록 여부 |
 | 다른 기기 모두 로그아웃 | 「비밀번호 새로 만들기 (모든 기기 로그아웃)」 | 「다른 기기 모두 로그아웃」 (지금 기기는 남음) |
 | 비밀번호 바꾸기 | 비밀번호 파일 첫 줄을 고침 | 「비밀번호 변경」 |
+| 무중단 적용 | 이 PC에서만 가능 | 이 PC에서만 가능 |
 | 그 밖 | 「서버 다시 시작」([operations.md](operations.md#서버-다시-시작)) | 「복구 코드 발급」 |
 
 - 기기마다 따로 보고 끊는 목록은 없습니다. 로그인된 기기의 **수**만 보이고, 끊을 때는 한꺼번에 끊습니다.
 - 다른 기기에서는 「도구 ▾」 아래쪽 「⎋ 로그아웃」으로 그 기기만 로그아웃합니다. 이 PC의 창에는 이 버튼이 없습니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-panel-access-hash.png" alt="해시 방식의 「접속」 패널: 로그인된 기기 수, 「다른 기기 모두 로그아웃」, 비밀번호 변경, 복구 코드 발급" width="464">
+  <img src="../images/ko/dark/chat-panel-access-hash.png" alt="이 PC의 해시 방식 접속 패널에서 로그인된 기기 수, 다른 기기 모두 로그아웃, 무중단 적용, 비밀번호 변경, 복구 코드 발급" width="464">
 </p>
 
 ## 비밀번호 방식 두 가지
@@ -205,7 +206,9 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 - 모든 요청에서 `Origin` 헤더가 있으면 `http://<Host>`나 `https://<Host>`와 같아야 합니다. 다르면 403 `forbidden`입니다.
 - 상태를 바꾸는 POST 요청에는 `X-Agent-Chat: 1` 헤더가 있어야 합니다. 화면은 이 헤더를 붙여 보냅니다.
 - 응답에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`를 붙입니다.
-- 「서버 다시 시작」, 비밀번호 새로 만들기, 자동 백업·금고 화면의 API처럼 일부 동작은 이 PC에서 온 요청만 받습니다.
+- 「무중단 적용」, 「서버 다시 시작」, 비밀번호 새로 만들기, 자동 백업·금고 화면의 API처럼 일부 동작은 이 PC에서 온 요청만 받습니다.
+- 무중단 적용 상태 조회(`GET /api/reload`)와 적용(`POST /api/reload`, JSON 본문 `{}`)은 모두 창 인증과 출처 검사를 통과한 이 PC의 요청에만 허용하며 `X-Agent-Chat: 1` 헤더가 필요합니다. 다른 기기에서는 로그인 후에도 사용할 수 없습니다.
+- 서버는 설치 폴더의 코드를 읽으므로 신뢰할 수 있는 변경만 배포하세요. 요청으로 파일 경로나 URL을 지정할 수 없습니다. 서버 시작 방식이나 인증·저장소를 변경한 경우에는 [일반 재시작](operations.md#서버-다시-시작)이 필요합니다.
 
 ## 옆 패널의 파일 보기
 
@@ -352,13 +355,13 @@ npm run check
 - [backup.md](backup.md) — 백업 암호와 금고 키
 - [cluster.md](cluster.md) — 클러스터 토큰
 - [settings-env.md](settings-env.md) — `LIVE_VIEW_*`, `AGENTCHAT_*` 환경변수
-- [operations.md](operations.md) — 「서버 다시 시작」, 문제 해결
+- [operations.md](operations.md) — 「무중단 적용」, 「서버 다시 시작」, 문제 해결
 - [environment.md](environment.md) — 작성자의 외부 접속 구성
 
 ## 근거 코드
 
 - `src/server/server-listeners.js` — 기본 주소와 포트, 프록시 사용 여부, 이 PC에서만 받는 터널 포트
-- `src/server/window-http.js` — 요청 출처 검사(`sameOrigin`), 워커와 창 인증 순서, 응답 헤더
+- `src/server/window-http.js` — 요청 출처 검사(`sameOrigin`), 워커와 창 인증 순서, `/api/reload`, 응답 헤더
 - `src/server/window-access.js` — 파일·해시 방식의 비밀번호 확인, 로그인 화면(`loginPage`), 세션 발급과 만료, 로그인 실패 제한, 비밀번호 변경과 복구, `/api/meta`에 보낼 접속 정보
 - `src/server/token-files.js` — 비밀번호 폴더·파일 이름과 1.3.0까지의 이름에서 옮기기(`settle`), 설명 파일 `README.txt`
 - `src/server/file-scope.js` — 옆 패널의 파일 열람 범위와 차단 목록

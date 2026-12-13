@@ -112,6 +112,11 @@ function mcpTools(env) { // the tool list agentchat-mcp.js offers with the given
     const a = await turn('auto', '설정 시험(자동)', root);
     const r1 = await tool(a, { op: 'set', key: 'parallel', value: '4' });
     check('under auto permission a plain key changes at once', r1.ok === true && r1.approved_by === 'auto' && (await meta()).parallel === 4 && !(await cardFor(a)), JSON.stringify(r1));
+    const unlimited = await tool(a, { op: 'set', key: 'parallel', value: 'unlimited' });
+    const parallel = await tool(a, { op: 'get', key: 'parallel' });
+    check('unlimited survives the settings tool round trip', unlimited.ok && parallel.value === 'unlimited' &&
+      parallel.allowed.includes('unlimited') && (await meta()).parallel === 'unlimited', JSON.stringify(parallel));
+    await tool(a, { op: 'set', key: 'parallel', value: '4' });
     const r2 = await tool(a, { op: 'set', key: 'contextResetTokens', value: '400000' });
     check('choices given by the screen are accepted (new-session size 40만)', r2.ok === true && (await meta()).contextResetTokens === 400000, JSON.stringify(r2));
     const r3 = await setWithCard(a, { key: 'instructions.global', value: '모든 답은 한국어로.' }, true);

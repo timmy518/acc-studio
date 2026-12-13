@@ -100,14 +100,18 @@ When you leave the model or effort on **Default** in the composer, the values se
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
 |---|---|---|---|---|---|---|
-| Give untitled new conversations a title (one Haiku call per conversation) | Makes a short title from the first message of a new conversation | `npm start`: on / `start:pc`, `lab`, NAS: off | On, off | Next new conversation | Server | `autoName` |
-| Concurrent runs | How many turns each model (Claude, Codex, Antigravity) can run at the same time | 3 | 1, 2, 3, 4 | Right away | Server | `parallel` |
+| Name untitled chats (one Haiku call per chat) | Makes a short title from the first message of a new conversation | `npm start`: on / `start:pc`, `lab`, NAS: off | On, off | Next new conversation | Server | `autoName` |
+| Concurrent runs | How many turns each model (Claude, Codex, Antigravity) can run at the same time | 3 | 1, 2, 3, 4, Unlimited | Right away | Server | `parallel` |
 | New session threshold | When the context of the session being continued goes over this size, the next turn starts a new session inside the same conversation | 200K tokens | Off, 100K, 200K, 400K, 600K tokens | Next turn | Server | `contextResetTokens` |
 | Turn time limit | A turn that runs longer than this is stopped | Off | Off, 30 min, 1, 2, 3, 6, 12, 24 hours | Next turn | Server | `turnTimeoutMin` |
 | Missed scheduled runs | A schedule whose time passed while the server was off runs once when the server is back, if it is no later than this | Skip | Skip, run if within 1, 3, 6, 12 or 24 hours, run however late (no limit) | Right away | Server | `missedRuns` |
 
 - Why the title default differs by launch method: the server code's default is on, but `npm run start:pc`, `npm run lab` and the NAS launch write off when they first create the state file. If a state file already exists, its value is used.
-- A model runs one request at a time in each conversation. Jobs in separate copies created by `work_branch` can run alongside those requests and still count toward the concurrent run limit. The screen, the agent tool and the server API all take 1 to 4 (since 1.5.0 the server too stops at 4).
+- **Concurrent runs** counts each model separately. With the default of 3, a Codex turn can start even when three Claude turns are running. Raising the limit starts eligible requests automatically. Lowering it lets active turns finish.
+- **Unlimited** removes only ACC Studio’s per-model concurrency limit. The same model still serves requests in order within a conversation or session. Claude requests still wait for Claude CLI updates. Provider usage limits still apply.
+- A job in a separate copy created by `work_branch` can run alongside the original conversation. It counts toward any numeric limit you set.
+- The window, the `settings` tool and `POST /api/setting` all change the same setting. In the API, send `{"parallel":"unlimited"}` to select **Unlimited** or `{"parallel":3}` to restore the default.
+- When saving, the window sends the last value it read as `ifParallel`. If another window changed it first, the server returns HTTP 409 and keeps the newer setting. Check the refreshed value and select the one you want.
 - With **Turn time limit** off (the default) a turn runs without a limit and only the stop button ends it. Leave it off if you hand over work that takes hours. A server where nothing was ever chosen on screen starts from the environment variable `AGENT_CHAT_JOB_TIMEOUT_MS` (milliseconds, default 0 = off). A turn stopped by the limit ends with "Stopped: timed out (n min)".
 - **Missed scheduled runs** is the default of every schedule, and each schedule can choose for itself in its **If missed** box (section 5-2). Schedules made before 1.5.0 that were saved as "run when the server starts" follow this value.
 - When **New session threshold** starts a new session, only the table of contents of the past record and the relevant parts are put in; the model pulls out the rest with the record tool (`turn_context`). It does not apply to team runs, debates or branch work. How it works in detail is in [how-it-works.md](how-it-works.md).
@@ -199,7 +203,7 @@ The choices around the input box at the bottom of the screen apply only to that 
 - What the four **Permission** levels allow for each model is explained in [permissions.md](permissions.md).
 - At a width of 641 px or more, the area above the input box is always two rows, whichever model you pick. The first row has the model tabs (Claude · GPT (Codex) · Antigravity · Multiple models) and the permission and **Options ▾**; the second is the model row (model, effort and ↯ **Ultracode**, or the buttons of Multiple models). **Options ▾** holds **Snapshots** and **Debate mode**.
 - At phone width (640 px or less) only the tab row and the model row show; the permission and options are behind **Permission · folder ▾**. The **Permission · folder ▾** button only expands or collapses the permission, folder and options rows. It does not change any value.
-- Enter sends, Shift+Enter adds a line break. If an earlier turn is running, the new request waits and then runs. Sending with Ctrl+Enter stops the running work and starts the new request right away.
+- Enter sends and Shift+Enter adds a line break. If the same model is already working in this conversation or session, Ctrl+Enter interrupts that turn and sends the new request. Work in other conversations continues.
 - The **New conversation** button and **＋ New conversation** are actions, not settings. They open a new session instead of continuing the previous session in this folder.
 - ⇢ (send to another conversation) and ◉ (voice input, shown only if the browser supports it) are actions too. Voice recognition follows the Language setting.
 

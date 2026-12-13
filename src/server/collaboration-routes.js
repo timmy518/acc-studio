@@ -10,10 +10,9 @@ function createCollaborationRoutes({
   schedules: { MISSED_CHOICES, DIGEST_DIR, nextDue, runSchedule, runDigest, digestList },
   teams: { teamRuns, teamTotal, startTeamRun, stopTeam },
   debates: { startDebate, stopDebate },
+  sequences = { team: 0, debate: 0 },
 }) {
   // Counters belong to the server instance and are independent of the turn IDs.
-  let teamSeq = 0;
-  let debateSeq = 0;
 
   function post(action) {
     return async (req, res) => {
@@ -170,7 +169,7 @@ function createCollaborationRoutes({
     const task = String(b.task || '').trim(); if (!task) return json(res, 400, { error: T('작업 내용이 비어 있습니다') });
     refresh();
     const run = {
-      id: `t${++teamSeq}-${Date.now().toString(36)}`,
+      id: `t${++sequences.team}-${Date.now().toString(36)}`,
       name: t.name,
       flow: t.flow,
       merge: t.merge,
@@ -188,7 +187,7 @@ function createCollaborationRoutes({
     const rounds = Math.min(Math.max(parseInt(b.rounds, 10) || 1, 1), 5);
     const cwd = String(b.cwd || defaultCwd()); if (!fs.existsSync(cwd)) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
     const d = {
-      id: `d${++debateSeq}-${Date.now().toString(36)}`,
+      id: `d${++sequences.debate}-${Date.now().toString(36)}`,
       topic, rounds, first: asAgent(b.first), second: asAgent(b.second, other(asAgent(b.first))),
       style: b.style === 'coop' ? 'coop' : 'debate', cwd,
       tools: b.tools === 'work' ? 'work' : b.tools === 'read' ? 'read' : 'none',

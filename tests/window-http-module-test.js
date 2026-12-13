@@ -28,6 +28,10 @@ function fixture({ hash = true, busy = '', blocker = null } = {}) {
     },
     isLoopback: req => !req.remote, busyReason: () => busy, restartBlocker: () => blocker,
     scheduleExit: () => calls.push('exit'),
+    live: {
+      status() { calls.push('status'); return { generation: 1 }; },
+      async apply() { calls.push('apply'); return { status: 200, body: { generation: 2 } }; },
+    },
     pageAssets: new Map([['/a.css', { type: 'text/css', body: 'css' }]]), PAGE: 'page',
     i18nScript: () => ({ body: 'script', etag: '"a"' }),
     clusterRoutes: { matchWorker: match('worker'), matchWindow: match('cluster') },
@@ -231,4 +235,36 @@ test('a truncated UTF-8 sequence is replaced once when the request ends', async 
   req.write(Buffer.of(0xe2));
   req.end(Buffer.of(0x82));
   assert.equal(await body, '\ufffd');
+});
+
+test('live updates require the local session, same origin and explicit window header even for status', async () => {
+  const { call, calls } = fixture({ busy: 'running' });
+  for (const method of ['GET', 'POST']) {
+    for (const opts of [{ remote: true }, { headers: { 'x-agent-chat': '0' } }, { headers: { origin: 'https://elsewhere' } }]) {
+      assert.equal((await call('/api/reload', { method, ...opts })).code, 403);
+    }
+    await call('/api/reload', { guest: true, method });
+  }
+  assert.equal((await call('/api/reload', { method: 'PUT' })).code, 405);
+  for (const body of ['null', '[]', '{', '{"force":true}', '{"path":"x"}', '{"url":"x"}']) {
+    assert.equal((await call('/api/reload', { body })).code, 400);
+  }
+  assert.deepEqual(calls, ['guest', 'guest']);
+  assert.equal(JSON.parse((await call('/api/reload', { method: 'GET' })).body).generation, 1);
+  assert.equal(JSON.parse((await call('/api/reload')).body).generation, 2);
+  assert.equal((await call('/api/restart', { body: '{"force":true}' })).code, 409);
+  assert.deepEqual(calls, ['guest', 'guest', 'status', 'apply']);
+});
+
+test('a live update with an unfinished request body cannot pass a normal restart', async () => {
+  const { start, call, calls } = fixture();
+  const late = start('/api/reload');
+  late.req.write('{');
+  assert.equal((await call('/api/restart')).code, 200);
+  late.req.end('}');
+  await tick();
+  assert.equal(late.res.code, 503);
+  assert.equal(late.res.ends, 1);
+  assert.equal((await call('/api/reload')).code, 503);
+  assert.deepEqual(calls, ['exit']);
 });

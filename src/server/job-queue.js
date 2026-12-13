@@ -1,5 +1,7 @@
 'use strict';
 
+const { parallelSetting } = require('./window-settings');
+
 // The server owns the job collections. Stop handlers may replace an agent's queue,
 // and startJob registers a running job synchronously before its first await.
 function createJobQueue({
@@ -17,9 +19,13 @@ function createJobQueue({
   function blockedBy(job) {
     if (job.agent === 'claude' && isClaudeUpdating()) return 'update';
     const active = running[job.agent];
-    for (const r of active) if (sameConversation(job, r)) return 'lane';
-    const limit = Math.min(Math.max(Number(getSettings().parallel) || 3, 1), 4);
-    return active.size >= limit ? 'limit' : null;
+    const limit = parallelSetting(getSettings().parallel);
+    let same = 0;
+    for (const r of active) if (sameConversation(job, r)) same++;
+    // A lowered limit can still block this job even if its own earlier turn
+    // exits. In that case stopping that turn would buy no capacity.
+    if (limit !== 'unlimited' && active.size - same >= limit) return 'limit';
+    return same ? 'lane' : null;
   }
 
   // When a page reconnects, report the current reason if it has changed since enqueue.
@@ -36,7 +42,9 @@ function createJobQueue({
     if (!why) return startJob(job);
     job.status = 'queued';
     job.queuedWhy = why;
+    job.lastQueueReason = why;
     const position = queues[job.agent].push(job);
+    job.queuedPosition = position;
     broadcast('job.queued', queuedView(job, position, why));
   }
 
@@ -47,7 +55,18 @@ function createJobQueue({
       for (let i = 0; i < q.length;) {
         const job = q[i];
         if (job.status !== 'queued') { q.splice(i, 1); continue; }
-        if (blockedBy(job)) { i++; continue; }
+        const reason = blockedBy(job);
+        if (reason) {
+          // A lane can clear while the model is still at capacity, or vice versa.
+          // Keep every open window in sync with the reconnect snapshot.
+          if (job.lastQueueReason !== reason || job.queuedPosition !== i + 1) {
+            job.lastQueueReason = reason;
+            job.queuedPosition = i + 1;
+            broadcast('job.queued', queuedView(job, i + 1, reason));
+          }
+          i++;
+          continue;
+        }
         q.splice(i, 1);
         startJob(job);
       }
@@ -61,14 +80,18 @@ function createJobQueue({
   function preemptJob(job) {
     if (!job) return { ok: false, error: T('작업을 찾을 수 없습니다') };
     if (job.status !== 'queued') return { ok: true, already: job.status, stopped: [] };
-    const targets = preemptTargets(job);
-    if (!targets.length) {
-      if (!blockedBy(job)) {
-        pump();
-        return { ok: true, stopped: [], started: job.status === 'running' };
-      }
+    const reason = blockedBy(job);
+    if (reason === 'update') {
+      return { ok: false, error: T('Claude CLI 업데이트가 끝나면 자동으로 시작합니다.') };
+    }
+    if (reason === 'limit') {
       return { ok: false, error: T('이 모델의 동시 작업 수 한도에 도달했습니다. 실행 중인 작업이 끝나면 자동으로 시작합니다.') };
     }
+    if (!reason) {
+      pump();
+      return { ok: true, stopped: [], started: job.status === 'running' };
+    }
+    const targets = preemptTargets(job);
 
     // Prioritize the selected request. The old turn's exit will run pump again.
     const q = queues[job.agent];

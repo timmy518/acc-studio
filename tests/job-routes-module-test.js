@@ -20,7 +20,7 @@ function fixture() {
     json: (_, code, data) => ({ code, data }), readBody: (r, max) => { events.push(['read', max]); return r.body; },
     broadcast: record('event'), uploads: { validAttachment: x => x.path ? x : null },
     jobs, queues: { claude: [] }, nextJobId: () => String(jobs.size + 1),
-    enqueue(j) { jobs.set(j.id, j); j.status = 'queued'; events.push(['enqueue', j.id]); },
+    enqueue(j) { jobs.set(j.id, j); j.status = 'queued'; j.queuedWhy = 'lane'; events.push(['enqueue', j.id]); },
     preemptJob: j => j ? { ok: true, stopped: ['blocker'] } : { ok: false, error: 'missing' },
     finishJob: record('finish'),
     conversations: {
@@ -136,6 +136,17 @@ test('the first send settles group reuse, while single sends use their folder or
   assert.equal(job.chosenProject, 'valid');
   assert.equal(job.model, '');
   assert.equal(job.effort, '');
+});
+
+test('Ctrl+Enter never preempts when only capacity or a CLI update is blocking the send', async () => {
+  const { call, deps } = fixture();
+  deps.preemptJob = () => assert.fail('no earlier turn to interrupt');
+  for (const reason of ['limit', 'update']) {
+    deps.enqueue = j => { j.status = 'queued'; j.queuedWhy = reason; };
+    const { data } = await call('send', { text: 'start a new conversation', interrupt: true });
+    assert.equal(data.reason, reason);
+    assert.equal(data.preempt, undefined);
+  }
 });
 
 test('interrupting a batch reports every result and lists each stopped job once', async () => {

@@ -144,6 +144,11 @@ module.exports = {
     title: 'Running card',
     desc: 'A Claude card whose answer is being written: "Claude · n s in progress", folder, Instructions, the "Stop" button, the unfolded "Working" step list and a remark along the way.'
   },
+  'chat-queue-limit': {
+    title: 'New conversation waiting for a slot',
+    desc: 'Other conversations are using all Claude slots. The card shows the queue position, the automatic start message and the “Concurrency settings” button. The button beside the input reads “Waiting”.',
+    how: 'Send a request in a new conversation while four simulated Claude jobs are running. After the shot, open “Concurrency settings” on the card, choose “Unlimited”, verify that the waiting request finishes and restore the limit.'
+  },
   'chat-card-failed': {
     title: 'Failed card',
     desc: 'The request and the card of a Codex turn that failed. The card sits right under its request, in time order, with a red "✕ Failed" after "Codex", the failed command in the unfolded steps (✕ Run command … exit 1) and the ⚠ error text at the bottom. Its left edge is red.'
@@ -186,7 +191,7 @@ module.exports = {
   // ---------------- drawer panels ----------------
   'chat-panel-settings': {
     title: '⚙ Settings panel',
-    desc: '⚙ Settings: Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), side pane (allow terminal input and driving the browser from other devices), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
+    desc: '⚙ Settings: Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs set to “Unlimited”, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), side pane (allow terminal input and driving the browser from other devices), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
   },
   'chat-panel-settings-lang': {
     title: '⚙ Settings · Language',
@@ -232,7 +237,7 @@ module.exports = {
   },
   'chat-panel-access': {
     title: 'Access panel',
-    desc: 'Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
+    desc: 'Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)", "Apply live" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
     how: 'Real (the password is a demo value; the password folder is W:\\acc-studio\\access on the demo drive)'
   },
   'chat-panel-instructions': {
@@ -344,7 +349,7 @@ module.exports = {
   },
   'chat-panel-access-hash': {
     title: 'Access panel · hashed method',
-    desc: 'The "Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", the "Change password" boxes and the boxes to issue a new recovery code.',
+    desc: 'The "Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", "Apply live" (on this PC only), the "Change password" boxes and the boxes to issue a new recovery code.',
     how: 'Real (the demo password was stored as a hash and the server restarted)'
   },
 

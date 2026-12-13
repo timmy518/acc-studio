@@ -33,7 +33,7 @@ test('time limits, missed runs, context reset and worker limits keep zero and ab
   assert.equal(turnTimeoutMs(), 7500);
   assert.deepEqual(applySetting({ parallel: 8, turnTimeoutMin: '30', missedRuns: 'always',
     contextResetTokens: 99999.9, autoName: false, snapshots: true, codexRunner: 'exec' }), { ok: true });
-  assert.deepEqual(events, [['pump', 4], 'save']);
+  assert.deepEqual(events, [['pump', 4], ['meta.changed', {}], 'save']);
   assert.equal(turnTimeoutMs(), 1800000);
   applySetting({ parallel: 0, turnTimeoutMin: 31, missedRuns: 'bad', codexRunner: 'other', snapshots: 'false' });
   assert.deepEqual(settings, { parallel: 1, turnTimeoutMin: 30, missedRuns: 'always',
@@ -42,6 +42,17 @@ test('time limits, missed runs, context reset and worker limits keep zero and ab
   assert.equal(turnTimeoutMs(), 0);
   assert.equal(settings.contextResetTokens, 0);
   assert.ok(!('missedRuns' in settings));
+});
+
+test('only the explicit unlimited choice removes the cap and wakes queued jobs immediately', () => {
+  const { applySetting, sessions, events } = fixture();
+  applySetting({ parallel: 'unlimited' });
+  assert.deepEqual(events, [['pump', 'unlimited'], ['meta.changed', {}], 'save']);
+  assert.equal(JSON.parse(JSON.stringify(sessions)).settings.parallel, 'unlimited');
+  applySetting({ parallel: 'Infinity' });
+  assert.equal(sessions.settings.parallel, 'unlimited');
+  applySetting({ parallel: '3' });
+  assert.equal(sessions.settings.parallel, 3);
 });
 
 test('language, grants and remote controls notify in order and unset cleanly', () => {
@@ -64,7 +75,7 @@ test('explicit unsupported persistent is rejected, changing models clears an inh
   events.length = 0;
   const bad = applySetting({ parallel: 2, defaults: { codex: { model: 'two', effort: 'persistent' } } });
   assert.match(bad.error, /persistent/);
-  assert.deepEqual(events, [['pump', 2]]);
+  assert.deepEqual(events, [['pump', 2], ['meta.changed', {}]]);
   assert.deepEqual(defaultsOf().codex, { effort: 'persistent' });
   applySetting({ defaults: { codex: { model: 'two' } } });
   assert.deepEqual(defaultsOf().codex, { model: 'two', effort: '' });
