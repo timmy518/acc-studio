@@ -246,7 +246,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 4. 실시간 전달
 
-서버는 `src/server/cli-events.js`의 `handleLine`으로 Claude, Codex exec, Antigravity 인쇄 모드의 출력과 워커가 보낸 줄을 해석합니다. 로컬 Codex app-server는 `codex-appserver.js`에서 콜백을 보내며, 도구 결과는 워커와 같은 `codexTool`로 기록합니다. 로컬 Antigravity ACP는 `agy-acp.js`에서 처리합니다. 서버가 열려 있는 브라우저에 SSE로 보내는 이벤트는 다음과 같습니다.
+`src/server/cli-process.js`는 로컬 CLI의 표준 출력을 줄 단위로 모아 전달합니다. 서버는 `src/server/cli-events.js`의 `handleLine`으로 Claude, Codex exec, Antigravity 인쇄 모드의 출력과 워커가 보낸 줄을 해석합니다. 로컬 Codex app-server는 `codex-appserver.js`에서 콜백을 보내며, 도구 결과는 워커와 같은 `codexTool`로 기록합니다. 로컬 Antigravity ACP는 `agy-acp.js`에서 처리합니다. 서버가 열려 있는 브라우저에 SSE로 보내는 이벤트는 다음과 같습니다.
 
 | 이벤트 | 내용 |
 |---|---|
@@ -583,6 +583,7 @@ flowchart TB
 - `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
 - `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
 - `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
+- `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

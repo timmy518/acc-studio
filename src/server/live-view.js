@@ -29,7 +29,6 @@ const os = require('os');
 const path = require('path');
 const APP_ROOT = path.resolve(__dirname, '..', '..');
 const { spawn } = require('child_process');
-const { treeKillOn } = require('./kill-tree');
 const { cliCommand } = require('./cli-command');
 const { createPrompts, CONTEXT_END, byLang, toolsHeadVer } = require('./prompts');
 const { createJobRoutes, createUploads } = require('./job-routes');
@@ -497,31 +496,7 @@ async function startJob(job) {
   if (job.agent === 'antigravity' && agyCreditsOn() && process.env.AGY_ALLOW_CREDITS !== '1') return finishJob(job, { ok: false, error: T(AGY_CREDITS_MSG) }); // subscription quota only
   if (job.agent === 'antigravity' && !job.agyPrint) return startAgyAcp(job, prompt); // asks before commands, so the page can show approval cards
   if (job.agent === 'antigravity' && !AGY_PRINT) broadcast('job.note', { jobId: job.id, note: T('agy 설정에 미리 허용해 둔 규칙이 있어, 이 읽기만·계획만 턴은 인쇄 모드로 실행합니다(쓰기와 명령은 거부 규칙으로 막고, 승인 카드와 창 도구는 없습니다).') });
-  let child;
-  try { child = spawnModel(bin, args, { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: cleanChildEnv({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job), ...projEnv(job), MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000' }) }); } // long MCP timeout: a delegated sub-task may run many minutes; the key reaches the CLI's MCP helpers through its environment
-  catch (e) { return finishJob(job, { ok: false, error: T`실행 실패: ${e.message}` }); }
-  job.child = treeKillOn(child); // a stop ends the commands the CLI started as well
-  try { child.stdin.on('error', () => {}); child.stdin.end(job.agent === 'antigravity' ? JSON.stringify({ event: 'user', message: { content: prompt } }) + '\n' : prompt); } catch (e) { /* ignore */ }
-  let buf = '', stderr = '';
-  job.limitMs = turnTimeoutMs();
-  const timer = job.limitMs > 0 ? setTimeout(() => { job.timedOut = true; try { child.kill(); } catch (e) { /* ignore */ } }, job.limitMs) : null;
-  child.stdout.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) handleLine(job, line); } });
-  child.stderr.on('data', d => {
-    const t = d.toString('utf8'); stderr += t; if (stderr.length > 20000) stderr = stderr.slice(-20000);
-    // agy (print mode) says only here that a mode was ignored or is not offered to this account
-    if (job.agent === 'antigravity' && job.status !== 'done') for (const l of t.split(/\r?\n/)) if (/^warning:/i.test(l.trim())) broadcast('job.note', { jobId: job.id, note: '⚠ agy ' + l.trim().slice(0, 300) });
-  });
-  child.on('error', e => { clearTimeout(timer); finishJob(job, { ok: false, error: T`실행 실패: ${e.message}` }); });
-  child.on('close', code => {
-    clearTimeout(timer);
-    if (buf.trim()) handleLine(job, buf.trim());
-    if (job.status !== 'done' && job.claudeHeld && !job.timedOut && !job.stopped && !job.preempted) return finishJob(job, claudeFinal(job)); // a turn with a background agent: every result is in
-    if (job.status !== 'done') {
-      const ok = code === 0 && !job.timedOut && !job.stopped;
-      const err = job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : (code !== 0 ? T`종료 코드 ${code}. ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400)}` : null);
-      finishJob(job, { ok, error: ok ? null : err, ...(job.resAcc && job.resAcc.n ? { usage: claudeUsage(job, job.resAcc.last) } : {}) }); // results it had printed still count
-    }
-  });
+  return startCliProcess(job, bin, args, prompt);
 }
 // ---------- one message sent to several models at once is one conversation ----------
 const { sendBatch, forgetBatches, sharedConversationOf, mergeNote, linkConversations, splitSends } =
@@ -675,6 +650,10 @@ const { handleLine, codexTool, claudeFinal } = createCliEvents({
   limits: { agyLimitsRefresh, noteCodexLive, noteLimits, normalizeClaudeLimits, limitLine },
   approvals: { approvalsOf, approvalDecide },
 });
+const { startCliProcess } = require('./cli-process').createCliProcess({
+  spawnModel, cleanChildEnv, PORT, jobKey, projEnv, turnTimeoutMs, timeoutLabel,
+  handleLine, broadcast, finishJob, claudeFinal, claudeUsage,
+});
 // ---------- schedules: run a prompt at set times (Korean time), plus a daily digest of the shared log written by Haiku ----------
 const schedules = require('./schedules').createSchedules({
   getSessions: () => sessions, getCache: () => cache, isRestarting,
@@ -725,7 +704,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

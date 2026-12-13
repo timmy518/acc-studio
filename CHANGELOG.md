@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.52 — 2026-12-13
+
+### Changed
+
+- Moved local CLI environment and input handling, line processing, time limits and process exit handling to `src/server/cli-process.js`. Each model keeps its input format and the same rules determine the outcome.
+- Added the module to the pre-restart syntax checks and added tests for split output, the last line, stops, timeouts and partial Claude usage.
+
 ## 1.6.51 — 2026-12-13
 
 ### Changed

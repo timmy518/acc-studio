@@ -246,7 +246,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 4. Live delivery
 
-In `src/server/cli-events.js`, `handleLine` parses lines from Claude, Codex exec, Antigravity print mode and workers. Local Codex app-server runs use callbacks from `codex-appserver.js` and share the `codexTool` handler with workers. Local Antigravity ACP runs use `agy-acp.js`. Open browsers receive the following events over SSE.
+`src/server/cli-process.js` collects local CLI output one line at a time. In `src/server/cli-events.js`, `handleLine` parses lines from Claude, Codex exec, Antigravity print mode and workers. Local Codex app-server runs use callbacks from `codex-appserver.js` and share the `codexTool` handler with workers. Local Antigravity ACP runs use `agy-acp.js`. Open browsers receive the following events over SSE.
 
 | Event | Contents |
 |---|---|
@@ -583,6 +583,7 @@ flowchart TB
 - `src/server/turn-completion.js` — `createTurnCompletion`, `finishJob`, `rememberSession`, `finishVersions`, `finishContext`, `updateSnapshot`, `completedVersions`
 - `src/server/remote-turn.js` — `createRemoteTurn`, `shouldUseWorker`, `runRemoteTurn`, `withHistory`, `receiveBranch`, `appendMessages`
 - `src/server/turn-recording.js` — `createTurnRecording`, `beginTurnRecords`, `workflowFor`, `configFor`, `cliVersion`, `addAdapterFiles`, `recoveryFor`, `captureBaselines`
+- `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
