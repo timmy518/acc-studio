@@ -480,3 +480,11 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   .menu .mi,.menu button.sm,.menu a.sm{min-height:40px}
   button.more{width:34px;height:30px}
 }
+
+/* The same step navigation fits both the compact live card and /versions. */
+.step-pages{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin:6px 0;color:var(--muted);font-size:12px}
+.step-pages[hidden],.steps:not(.open)>.step-pages{display:none}
+.step-pages select,.step-pages .sm{font:inherit;padding:4px 6px;width:auto}
+.step-pages select,.step-pages span{font-variant-numeric:tabular-nums}
+.step-pages span{margin-left:auto;white-space:nowrap}
+.step-pages button:disabled{opacity:.5;cursor:default}

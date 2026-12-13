@@ -1116,10 +1116,34 @@ function stepCat(s){const t=String(s.tool||''),l=String(s.label||'');
 const STEP_IC={cmd:'❯',read:'▤',find:'⌕',edit:'✎',web:'◎',skill:'✦',agent:'⑂',link:'⇄',tool:'⚙'};
 const STEP_NM={cmd:T('명령'),read:T('읽기'),find:T('찾기'),edit:T('수정'),web:T('웹'),skill:T('스킬'),agent:T('하위 에이전트'),link:T('연결'),tool:T('도구')};
 function stepIcon(s){if(s.kind==='think')return '✻';if(s.kind==='say')return '❝';if(s.kind==='sum')return '↳';if(s.state==='run')return '◌';if(s.state==='fail')return '✕';if(s.state==='stop')return '■';return STEP_IC[stepCat(s)]}
-function stepsHead(steps,running,ms){const cnt={};let thinks=0,fails=0;
-  for(const s of steps){if(!s||s.parent)continue;if(s.kind==='tool'){const k=stepCat(s);cnt[k]=(cnt[k]||0)+1;if(s.state==='fail')fails++}else if(s.kind==='think')thinks++} /* the turn's own steps; a subagent's are counted in its row */
+// Count a long live turn once. A completion replaces the same numbered
+// step, so only that step's contribution changes.
+const stepFacts = new WeakMap();
+function countStep(info, s, delta) {
+  if (!s || s.parent) return;
+  if (s.kind === 'tool') {
+    const k = stepCat(s);
+    info.cnt[k] = (info.cnt[k] || 0) + delta;
+    if (s.state === 'fail') info.fails += delta;
+    if (agentStep(s) && s.id) {
+      if (delta > 0) info.parents.set(s.id, s);
+      else info.parents.delete(s.id);
+    }
+  } else if (s.kind === 'think') info.thinks += delta;
+}
+function factsOf(steps) {
+  let info = stepFacts.get(steps);
+  if (!info) {
+    info = { cnt: {}, thinks: 0, fails: 0, parents: new Map() };
+    for (const step of steps) countStep(info, step, 1);
+    stepFacts.set(steps, info);
+  }
+  return info;
+}
+function stepsHead(steps,running,ms){
+  const { cnt, thinks, fails, parents } = factsOf(steps);
   const parts=[];for(const k of Object.keys(STEP_NM))if(cnt[k])parts.push(STEP_NM[k]+' '+cnt[k]);if(thinks)parts.push(T('생각 {0}', thinks));if(fails)parts.push(T('실패 {0}', fails));
-  let now='';if(running)for(let i=steps.length-1;i>=0;i--){const s=steps[i];if(s&&s.kind!=='say'){now=s.label;if(s.parent){const p=steps.find(x=>x&&!x.parent&&x.id===s.parent);if(p)now=String(p.label||'').replace(/^(하위 에이전트|Subagent) · /,'')+' › '+now}break}}
+  let now='';if(running)for(let i=steps.length-1;i>=0;i--){const s=steps[i];if(s&&s.kind!=='say'){now=s.label;if(s.parent){const p=parents.get(s.parent);if(p)now=String(p.label||'').replace(/^(하위 에이전트|Subagent) · /,'')+' › '+now}break}}
   return {title:(running?T('작업 중'):T('작업 과정'))+(parts.length?' · '+parts.join(' · '):'')+(ms>0?' · '+fmtMs(ms):''),now:now}}
 // A Claude subagent (the Agent tool) is a group: its row shows how it is doing in the figures Claude Code reports, and opens to the
 // steps it took itself (they carry `parent`, the id of the Agent call).
@@ -1145,17 +1169,62 @@ function liveJobVisible(j) {
   if (state.sel) return jobInConversation(j, state.sel);
   return !state.fresh || !!(state.freshJobs && state.freshJobs.has(j.jobId));
 }
-function replaceStepRows(box, steps) {
+// A child can land on a later page than its Agent call. Repeat the group
+// header as context, without adding it again to the count or the journal.
+function drawStepPage(box, steps, offset) {
+  const list = box.querySelector('.sl');
   const rows = document.createDocumentFragment(), groups = new Map();
-  const group = id => { let g = groups.get(id); if (!g) { g = stepGroupEl(id); groups.set(id, g); rows.appendChild(g); } return g; };
-  for (const step of steps) {
+  const group = id => {
+    if (!groups.has(id)) {
+      const g = stepGroupEl(id);
+      const parent = factsOf(steps).parents.get(id);
+      if (parent && (parent.n < offset || parent.n >= offset + STEP_PAGE_SIZE)) {
+        g.insertBefore(stepRow(parent), g.firstChild);
+        g.classList.add('open');
+      } else if (!parent) g.classList.add('open');
+      groups.set(id, g);
+      rows.appendChild(g);
+    }
+    return groups.get(id);
+  };
+  for (const step of steps.slice(offset, offset + STEP_PAGE_SIZE)) {
     if (!step) continue;
     const row = stepRow(step);
-    if (step.parent) group(step.parent).querySelector('.sgl').appendChild(row); // a subagent's own step: inside its Agent call's group
+    if (step.parent) group(step.parent).querySelector('.sgl').appendChild(row);
     else if (agentStep(step)) { const g = group(step.id); g.insertBefore(row, g.firstChild); }
     else rows.appendChild(row);
   }
-  box.querySelector('.sl').replaceChildren(rows);
+  list.replaceChildren(rows);
+  box._start = offset;
+}
+
+function replaceStepRows(box, steps, changed) {
+  const list = box.querySelector('.sl');
+  const live = !!box.closest('.card.live');
+  box._steps = steps;
+  if (!box._pages && steps.length > STEP_PAGE_SIZE) {
+    box._pages = stepPager(box, list, offset => {
+      const current = box._steps;
+      box._pinned = offset !== stepPageLast(current.length);
+      list._away = box._pinned;
+      drawStepPage(box, current, offset);
+      box._pages(current.length, offset);
+      list.scrollTop = live && !box._pinned ? list.scrollHeight : 0;
+    });
+  }
+  const last = stepPageLast(steps.length);
+  // Do not move a reader who scrolled up or explicitly selected a page.
+  const follow = live && !list._away && !box._pinned;
+  const start = follow ? last : Math.min(box._start || 0, last);
+  if (!changed || start !== box._start) drawStepPage(box, steps, start);
+  else if (changed.n >= start && changed.n < start + STEP_PAGE_SIZE) {
+    if (changed.parent && ![...list.children].some(el => el.dataset.g === changed.parent)) {
+      drawStepPage(box, steps, start);
+    } else stepPut(box, changed);
+  } else if (agentStep(changed) && list.querySelector('[data-n="' + changed.n + '"]')) {
+    stepPut(box, changed);
+  }
+  if (box._pages) box._pages(steps.length, start);
 }
 function liveStepsBox(card, running) {
   let box = card.querySelector('.steps');
@@ -1210,13 +1279,18 @@ function restoreLiveSnapshot(j, card, snapshot) {
 }
 function liveStep(j, card, step) {
   j.steps = j.steps || [];
+  const info = stepFacts.get(j.steps);
+  if (info) {
+    countStep(info, j.steps[step.n], -1);
+    countStep(info, step, 1);
+  }
   j.steps[step.n] = step;
   if (step.kind === 'say' && !step.parent) { j.textAcc = ''; j.bodyDirty = true; } // a subagent's words are not the answer coming in
   if (!liveJobVisible(j)) { j.stepsDirty = true; return; }
   if (j.stepsDirty) { paintPendingLive(j, card); return; }
   const box = liveStepsBox(card, j.status !== 'done');
-  if (box.classList.contains('open')) stepsKeep(box.querySelector('.sl'), () => stepPut(box, step));
-  else stepPut(box, step);
+  if (box.classList.contains('open')) stepsKeep(box.querySelector('.sl'), () => replaceStepRows(box, j.steps, step));
+  else replaceStepRows(box, j.steps, step);
   stepsPaint(box, j.steps, j.status !== 'done', 0);
   if (j.bodyDirty) paintPendingLive(j, card);
 }

@@ -36,7 +36,13 @@ function fixture() {
       }, readWorkPage: childPage,
     },
     steps: {
-      turnStepStore: { read: id => store.get(id) || [] }, endedFields: r => ({ ok: r.ok }),
+      turnStepStore: {
+        read: id => store.get(id) || [],
+        toolPage(row, offset, limit, whole) {
+          if (state.toolFailure) throw new Error('offline');
+          return log('toolPage', [{ position: offset }])(row, offset, limit, whole);
+        },
+      }, endedFields: r => ({ ok: r.ok }),
       claudeStepOf: () => ({}), turnStepsFor: ids => [...ids].flatMap(id => (store.get(id) || []).map(r => ({ ...r }))),
     },
     jobs: state.jobs, jobRoot: j => j.root,
@@ -105,6 +111,55 @@ test('single-turn step retrieval matches both the job and timestamp', async () =
   const f = fixture(), q = 'steps?view=turn&session=member&ts=' + time;
   assert.equal((await f.send(q + '&job=other')).code, 404);
   assert.deepEqual((await f.send(q + '&job=saved')).data.steps, f.row.steps);
+});
+
+test('timeline keeps the step identity before merging projects and reads only the requested page', async () => {
+  const f = fixture(), query = 'steps?session=root&history=1';
+  f.row.steps = Array.from({ length: 503 }, (_, n) => ({ n, kind: 'tool', id: 'call' + n }));
+  f.state.runs = [{ version: 'v2', project: 'p', jobId: 'saved', ts: '2026-12-10T03:00:01.000Z', session_id: 'root' }];
+  const [summary] = (await f.send(query + '&view=timeline')).data.records;
+  assert.equal(summary.steps, undefined);
+  assert.equal(summary.stepTotal, 503);
+  assert.deepEqual(summary.stepRef, { session: 'member', ts: time, job: 'saved' });
+  assert.equal((await f.send(query)).data.records[0].steps.length, 503);
+  const q = 'steps?view=turn&' + new URLSearchParams(summary.stepRef) + '&tools=1';
+  assert.equal((await f.send(q)).data.steps.length, 503);
+  assert.equal((await f.send(q + '&offset=400')).data.steps.length, 100);
+  const res = await f.send(q + '&offset=500&limit=100');
+  assert.deepEqual(res.data, { offset: 500, total: 503, steps: f.row.steps.slice(500), entries: [{ position: 500 }] });
+  assert.deepEqual(f.of('toolPage').map(e => e.slice(2)), [[400, 100, false], [500, 100, false]]);
+  assert.equal((await f.send(q + '&offset=500', { local: false })).data.entries, undefined);
+  assert.equal(f.of('toolPage').length, 2);
+  assert.equal((await f.send(q + '&offset=503')).data.steps.length, 0);
+  for (const suffix of ['limit=0', 'limit=101', 'offset=-1', 'offset=2.1', 'offset=NaN', 'offset=1e20']) {
+    assert.equal((await f.send(q + '&' + suffix)).code, 400, suffix);
+  }
+  assert.equal((await f.send('steps?view=turn&session=gone&ts=' + time + '&job=saved&offset=0')).code, 404);
+  assert.equal((await f.send(q + '&offset=501&whole=1&limit=2')).code, 400);
+  await f.send(q + '&offset=501&whole=1&limit=1');
+  assert.deepEqual(f.of('toolPage').at(-1).slice(2), [501, 1, true]);
+  f.state.toolFailure = true;
+  const failed = await f.send(q + '&offset=502');
+  assert.equal(failed.data.entries, null);
+  assert.equal(failed.data.steps[0].n, 502);
+});
+
+test('a time-bound live reference follows a completed job but never a reused id or another session', async () => {
+  const f = fixture(), started = '2026-12-10T02:59:51.000Z';
+  f.state.jobs.set('saved', { id: 'saved', agent: 'claude', sessionId: 'member', root: 'root',
+    startedAt: started, status: 'running', steps: [{ n: 0, label: 'running' }] });
+  const [row] = (await f.send('steps?session=root&view=timeline&history=1')).data.records;
+  assert.deepEqual(row.stepRef, { session: 'member', ts: started, job: 'saved', live: 1 });
+  const q = 'steps?view=turn&offset=0&' + new URLSearchParams(row.stepRef);
+  assert.equal((await f.send(q)).data.steps[0].label, 'running');
+  assert.equal((await f.send(q, { local: false })).code, 404);
+  assert.equal((await f.send(q.replace('member', 'root'))).code, 404);
+  f.state.jobs.get('saved').startedAt = time;
+  assert.equal((await f.send(q)).code, 404);
+  f.row.started = started;
+  assert.deepEqual((await f.send(q)).data.steps, f.row.steps);
+  f.state.jobs.clear();
+  assert.deepEqual((await f.send(q)).data.steps, f.row.steps);
 });
 
 test('version links are deduplicated and a run without steps remains visible', async () => {

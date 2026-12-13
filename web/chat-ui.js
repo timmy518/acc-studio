@@ -213,3 +213,54 @@ function copyText(t){t=String(t||'');const old=()=>{const a=document.createEleme
 document.addEventListener('click', ev => {
   const k=ev.target.closest('button[data-copycode]');if(k){const pre=k.parentElement.querySelector('pre');copyText(pre?pre.textContent:'').then(ok=>{k.textContent=ok?T('복사됨'):T('실패');setTimeout(()=>{k.textContent=T('복사')},1200)})}
 });
+
+// Shared by chat and the work history. The range selector jumps directly to
+// any page, including the one after 500. Keep focus as live totals change.
+const STEP_PAGE_SIZE = 100;
+function stepPageLast(total) {
+  return Math.floor(Math.max(0, total - 1) / STEP_PAGE_SIZE) * STEP_PAGE_SIZE;
+}
+function stepPager(parent, before, go) {
+  const bar = document.createElement('div');
+  bar.className = 'step-pages';
+  const control = (label, onClick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sm';
+    b.textContent = label;
+    b.onclick = onClick;
+    bar.appendChild(b);
+    return b;
+  };
+  let start = 0, end = 0;
+  const prev = control(T('이전 단계'), () => go(start - STEP_PAGE_SIZE));
+  const ranges = document.createElement('select');
+  ranges.setAttribute('aria-label', T('수행 단계 범위'));
+  ranges.onchange = () => go(Number(ranges.value));
+  bar.appendChild(ranges);
+  const next = control(T('다음 단계'), () => go(start + STEP_PAGE_SIZE));
+  const last = control(T('마지막 단계'), () => go(end));
+  const count = document.createElement('span');
+  bar.appendChild(count);
+  parent.insertBefore(bar, before);
+  return (total, offset, busy = false) => {
+    bar.hidden = total <= STEP_PAGE_SIZE;
+    if (bar.hidden) return;
+    start = offset;
+    end = stepPageLast(total);
+    const pages = Math.ceil(total / STEP_PAGE_SIZE);
+    if (ranges.length > pages) ranges.length = pages;
+    // Only the final range grows. Previously full pages stay unchanged.
+    for (let i = Math.max(0, ranges.length - 1); i < pages; i++) {
+      const from = i * STEP_PAGE_SIZE;
+      const option = ranges.options[i] || ranges.appendChild(document.createElement('option'));
+      option.value = String(from);
+      option.textContent = (from + 1) + '–' + Math.min(total, from + STEP_PAGE_SIZE);
+    }
+    ranges.value = String(start);
+    count.textContent = T('총 {0}단계', total);
+    ranges.disabled = busy;
+    prev.disabled = busy || start === 0;
+    next.disabled = last.disabled = busy || start === end;
+  };
+}

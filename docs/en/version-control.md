@@ -91,7 +91,7 @@ Whichever method is used, the contents of the following are not saved.
 | Entries per capture | 50,000 (beyond that, starting that turn's version fails) | `WORK_MAX_ENTRIES` |
 | File size up to which the screen shows contents and diffs | 16 MiB | `WORK_DIFF_MAX_BYTES` |
 | Tool result body in the run history | First 4,000 characters | None |
-| Steps in the step list | 500 per turn (the turn context record keeps them all) | None |
+| Steps in the step list | No count limit. 100 per page. | None |
 
 ### 2.5 What one version holds
 
@@ -223,6 +223,8 @@ Expanding **n steps** shows, in order, what the model did to reach its answer. *
 - **Thinking**: thinking the CLI emitted (or a summary of it)
 - **Summarize**: several earlier tool calls condensed into one line
 
+For more than 100 steps, select a range or use **Previous**, **Next** or **Last**. In a turn with 503 steps, **Last** opens steps 501–503. Work history loads tool inputs and results only for the selected page.
+
 **One tool call** appears as a title line and one terminal-style box.
 
 - Title line: tool name or description, status, time taken (when 1 second or more).
@@ -238,7 +240,9 @@ Expanding **n steps** shows, in order, what the model did to reach its answer. *
 - Bottom part of the box (output): what the tool returned, in grey text. When an edit succeeded, the output is omitted and only the middle part is shown.
 - **Long, so only the start and end are shown · n result lines** and **Show all** at the bottom of the box: when the input exceeds 2,000 characters or the output 3,000, only about the first 70% and the last 30% are shown. **Show all** reloads just that step and shows it to the end (up to 2 million characters per step).
 
-If you see **This turn's record has no separately saved tool results, so only each step's input is shown.**, the turn is an old one with no turn context record. Raw tool results are kept for every turn from 2026-12-08 on.
+When no tool calls match the selected range, the window displays **No saved tool results on this page.** Any saved step names and descriptions remain visible.
+
+**Reopen older turns that stopped at 500 steps.** The window adds the remaining steps for display only when the job, model, session, start and end times and sequence of saved steps match a single turn context record. The original file stays intact. If the record is missing or ambiguous, the original list remains visible. Missing subagent associations cannot be reconstructed.
 
 <p align="center">
   <img src="../images/en/dark/versions-steps.png" alt="Steps expanded" width="100%">

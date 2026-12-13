@@ -67,23 +67,54 @@ test('finished turns reject ordinary steps, force permits final steps, and conte
   f.api.stepAdd(job, { kind: 'say' });
 });
 
-test('main display steps stop at 500 while the complete context continues recording', t => {
+test('long live turns keep every step, late state changes and the final record past 500', t => {
   const f = fixture(t), job = f.job();
-  for (let n = 0; n < 501; n++) f.api.stepAdd(job, { kind: 'sum', label: String(n) });
-  assert.equal(job.steps.length, 500); assert.equal(job.mainSteps, 501);
-  assert.equal(f.state.events.length, 500); assert.equal(f.state.context.length, 501);
-  assert.equal(f.api.subStep(job, 'child', { kind: 'say', label: 'still available' }).n, 500);
+  for (let n = 0; n < 3001; n++) f.api.stepTool(job, { id: 't' + n, tool: 'command', label: String(n) });
+  assert.equal(f.state.context.length, 3001);
+  assert.equal(f.state.events.length, 3001);
+  assert.equal(f.api.stepEnd(job, 't500', 'fail', 'error'), true);
+  assert.equal(f.state.events.at(-1)[1].step.n, 500);
+  assert.equal(f.api.stepEnd(job, 't3000', 'done'), true);
+  assert.equal(f.api.stepEnd(job, 't0', 'done'), true);
+  f.api.recordTurnSteps(job);
+  const record = f.api.turnStepsFor([job.sessionId])[0];
+  assert.equal(record.stepsComplete, true);
+  assert.equal(record.steps.length, 3001);
+  assert.ok(record.steps.every((s, i) => s.n === i && s.label === String(i)));
+  assert.equal(record.steps[500].state, 'fail');
+  assert.equal(record.steps[3000].state, 'done');
+  assert.ok(!record.steps.some(s => s.state === 'run'));
 });
 
-test('subagent limits are per child and per turn, independent of the main steps', t => {
+test('child steps continue beyond both former limits and stay attached to their parent', t => {
   const f = fixture(t), job = f.job();
-  for (let n = 0; n < 151; n++) f.api.subStep(job, 'first', { kind: 'say', detail: 'x'.repeat(2001) });
-  assert.equal(job.steps.length, 150); assert.equal(job.subStepAll, 150);
-  assert.equal(job.steps[0].detail.length, 2002);
-  for (let child = 0; child < 13; child++) for (let n = 0; n < 150; n++) f.api.subStep(job, 'other-' + child, { kind: 'say' });
-  assert.equal(job.steps.length, 2000); assert.equal(f.state.context.length, 2101);
-  assert.equal(f.api.stepAdd(job, { kind: 'say', label: 'main' }).n, 2000);
-  assert.equal(job.mainSteps, 1);
+  f.api.stepTool(job, { id: 'first', tool: 'Agent' });
+  for (let n = 0; n < 2101; n++) f.api.subStep(job, 'first', { kind: 'say', detail: 'child ' + n });
+  assert.equal(f.api.stepAdd(job, { kind: 'say', label: 'main' }).n, 2102);
+  f.api.recordTurnSteps(job);
+  const record = f.api.turnStepsFor([job.sessionId])[0];
+  assert.equal(record.steps.filter(s => s.parent === 'first').length, 2101);
+  assert.equal(record.steps.at(-2).detail, 'child 2100');
+  assert.equal(record.steps.at(-1).label, 'main');
+});
+
+test('only legacy records are extended, without mutating or rewriting the journal', t => {
+  const f = fixture(t), job = f.job();
+  for (let n = 0; n < 500; n++) f.api.stepAdd(job, { kind: 'say', label: String(n) });
+  f.api.recordTurnSteps(job);
+  const fresh = f.api.turnStepsFor([job.sessionId])[0];
+  const old = { ...fresh, jobId: 'old' };
+  delete old.stepsComplete;
+  f.api.turnStepStore.append(job.sessionId, old);
+  const file = f.api.stepsFile(job.sessionId), original = fs.readFileSync(file);
+  f.state.turnCtx.displayTail = () => { throw Error('unavailable'); };
+  assert.equal(f.api.turnStepStore.read(job.sessionId)[1].steps.length, 500);
+  const calls = [];
+  f.state.turnCtx.displayTail = row => { calls.push(row.jobId); return [{ kind: 'say', n: 500 }]; };
+  for (let i = 0; i < 2; i++) assert.deepEqual(f.api.turnStepsFor([job.sessionId]).map(r => r.steps.length), [500, 501]);
+  assert.deepEqual(calls, ['old']);
+  assert.equal(fresh.steps.length, 500);
+  assert.deepEqual(fs.readFileSync(file), original);
 });
 
 test('text and thought chunks flush in order before a tool, with the last answer omitted from steps', t => {

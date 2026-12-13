@@ -271,6 +271,12 @@ While a turn runs with its steps unfolded, the step list follows new steps down 
   <img src="../images/en/dark/chat-steps-open.png" alt="Steps expanded" width="100%">
 </p>
 
+The range picker appears after 100 steps. Press **Last** to follow new steps. If you select an earlier range during a turn, new steps leave your page in place.
+
+<p align="center">
+  <img src="../images/en/dark/chat-steps-pages.png" alt="Last three steps of a 503-step reply" width="100%">
+</p>
+
 Click it and the steps unfold one line each. The symbol in front is the kind: ✻ thinking, ❝ interim message, ❯ command, ▤ read, ⌕ search, ✎ edit, ◎ web, ⑂ subagent, ⇄ link (window tool), ⚙ other tool, ✕ failure, ■ stopped. Click a line to see its full content. A command row of a Codex turn ends with a ▤ button (when the server has that command's output); press it and the command's live output opens in the side pane as a read-only **Output: …** tab ([side pane](side-pane.md#the-output-of-commands-codex-runs)). The header row adds counts by kind (2 commands · 1 read · …) and the number of failures. The full input passed to a tool and the full output it returned are in **Steps** in the [work record](#what-you-see-inside-a-turn-card).
 
 <p align="center">
@@ -634,6 +640,12 @@ The turn card's header row shows the model, the result, the changed project and 
   <img src="../images/en/dark/versions-steps.png" alt="Steps" width="100%">
 </p>
 
+The last range here covers steps 501–503. Pick a range to load the corresponding inputs and results. The controls stay at the top as you scroll through a long page.
+
+<p align="center">
+  <img src="../images/en/dark/versions-steps-pages.png" alt="Commands and results for steps 501–503 in Work history" width="100%">
+</p>
+
 Expand **Steps** and each tool call gets its own terminal-style box.
 
 - Bold text at the top of the box: the step name (for example **Run the tests**, **Edit file · cart.js**) and the time taken. A failure adds **Failed**, and an exit code other than 0 adds **Exit code N**.
@@ -748,7 +760,7 @@ Press **Open conversation in the restored folder** and the chat window opens in 
 
 - Turn details (request, context, steps, run history, version) exist only for **turns that ran in this window**. Turns sent from a terminal or a desktop app take only the request and answer from the shared record and appear as **Conversation history** cards (**Request history** if there is no answer). These cards have no steps and no changes diff.
 - Before/after comparison of file changes and branching are most complete in a **registered project folder**. A small unregistered folder is auto-tracked by changed files (**auto**, **by modified files**), and then there are no branch buttons. On a server with auto-tracking turned off (`WORK_DISABLE_TOUCHED=1`), changes in unregistered folders are not kept as versions.
-- The full tool input and output in **Steps** are read from the turn context record. Older turns without that record say "**This turn's record has no separately saved tool results, so only each step's input is shown.**"
+- **Steps** reads tool input and output from turn context. If the selected range has no matching calls, the window says **No saved tool results on this page.**
 - For registration and auto-push see [projects.md](projects.md); for how things are stored see [version-control.md](version-control.md).
 
 ## Automatic backup

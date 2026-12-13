@@ -4,6 +4,14 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.7.1 — 2026-12-14
+
+### Fixed
+
+- Long turns now keep steps beyond 500, including all reported subagent steps. Chat and Work history show 100 steps at a time and can jump directly to the last page.
+- When an older list stopped at 500, the window shows any additional steps it can verify against the same turn’s context record. The original stays intact. Work history loads tool inputs and results only for the selected range.
+- This release changes how the server reads turn context. Apply it with a normal restart once active work has finished.
+
 ## 1.7.0 — 2026-12-14
 
 ### Added

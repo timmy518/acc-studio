@@ -646,7 +646,7 @@ Of the values hard-coded as constants that cannot be changed on screen or throug
 | What | Value | Meaning |
 |---|---|---|
 | Shared record file rotation | 30 MB | When `handoff.jsonl` goes over this size, it moves to a new file |
-| Work steps recorded for one turn | 500 | How many are kept for the progress display |
+| Work steps recorded for one turn | No count limit | Includes subagent steps. Chat and Work history display 100 at a time. |
 | Snapshot list | Last 2,000 | How many are kept in `snapshots.json` |
 | Length hooks leave in the shared record | 8,000 characters for the question, 20,000 for the answer | The same when you use a CLI outside the window |
 | Other models' records hooks put in at session start and on input | 9,000 characters at start (1,500 per item), 3,600 on input (700 per item) | |

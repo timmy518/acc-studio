@@ -162,6 +162,36 @@ try{
  check('nothing in a running card, opened and with every step unfolded, runs past its right edge',!narrow.run.length,narrow.run.slice(0,6));
  check('nor in a failed or stopped card and its request',!narrow.failed.length&&!narrow.stopped.length&&!narrow.request.length,[narrow.failed.slice(0,4),narrow.stopped.slice(0,4),narrow.request.slice(0,4)]);
  check('the step-list title wraps instead of running on',w1.querySelector('.steps .ttl').getClientRects().length>=1&&w1.querySelector('.steps .ttl').getBoundingClientRect().height>20,w1.querySelector('.steps .ttl').getBoundingClientRect().height);
+ // A replay can contain thousands of steps. Jump backwards while new events arrive, then return to the last page.
+ {
+  const call=n=>({n,kind:'tool',tool:'Read',id:'p'+n,label:'row '+n,state:'done'});
+  const replay=Array.from({length:502},(_,n)=>call(n));
+  onEvent('job.start',{jobId:'pages',agent:'claude',root:'conv-a',sessionId:'sess-a',startedAt:iso(21*60000),text:'pages',replay:true,steps:replay});
+  await frames(2);
+  const card=$('#live-pages'),rows=card.querySelector('.steps'),bar=rows.querySelector('.step-pages'),ranges=bar.querySelector('select');
+  check('a live replay follows the last page past 500',ranges.value==='500'&&ranges.options.length===6&&rows.querySelectorAll('.step').length===2&&rows.querySelector('[data-n="500"]'));
+  check('the range picker fits a narrow card',!sticking(card).length&&scroller.scrollWidth<=scroller.clientWidth,sticking(card));
+  ranges.value='0';ranges.dispatchEvent(new Event('change'));
+  onEvent('job.step',{jobId:'pages',step:call(502)});
+  onEvent('job.step',{jobId:'pages',step:{...call(501),state:'fail'}});
+  check('new events do not move a reader or paint rows from another page',ranges.value==='0'&&rows.querySelectorAll('.step').length===100&&!rows.querySelector('[data-n="502"]')&&rows.querySelector('[data-n="0"]'));
+  check('an off-page failure changes the totals once',factsOf(state.jobs.pages.steps).fails===1&&rows.querySelector('.ttl').textContent.includes('1'));
+  bar.querySelectorAll('button')[1].click();
+  check('next covers 101 through 200',ranges.value==='100'&&rows.querySelector('[data-n="100"]')&&rows.querySelector('[data-n="199"]'));
+  bar.querySelector('button').click();
+  check('previous returns to the first range',ranges.value==='0'&&bar.querySelector('button').disabled);
+  bar.querySelector('button:last-of-type').click();
+  check('jumping to the end shows the updated status and last row',ranges.value==='500'&&rows.querySelector('[data-n="501"].fail')&&rows.querySelector('[data-n="502"]')&&ranges.selectedOptions[0].textContent==='501–503');
+  for(let n=503;n<=600;n++)onEvent('job.step',{jobId:'pages',step:call(n)});
+  check('following resumes across the next boundary',ranges.value==='600'&&rows.querySelectorAll('.step').length===1&&rows.querySelector('[data-n="600"]'));
+  retireLiveCard('pages',state.jobs.pages);
+  const nested=stepsBox(),family=Array.from({length:103},(_,n)=>n?{...call(n),parent:'p0'}:{...call(n),tool:'Agent'});
+  replaceStepRows(nested,family);
+  nested.querySelector('.step-pages button:last-of-type').click();
+  check('the next page repeats the parent once and reveals its children',nested.querySelector('.sg.open .step.agent[data-n="0"]')&&nested.querySelectorAll('.sg.open .sgl .step').length===3&&nested.querySelector('.sgl [data-n="102"]'));
+  replaceStepRows(nested,[call(0)]);
+  check('a short replacement hides navigation and resets the offset',nested.querySelector('.step-pages').hidden&&nested.querySelectorAll('.step').length===1&&nested._start===0);
+ }
  scroller.style.cssText=oldCss;
  // ---- 3c. 「이전 기록 더 보기」 in a long conversation: a turn above the shown part waits for it, then comes once ----
  retireLiveCard('w1',state.jobs.w1);

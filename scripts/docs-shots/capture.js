@@ -298,6 +298,10 @@ async function seed(st) {
   if (C.docs) await post('/api/name', { root: C.docs, name: N.docs });
   id = await send('claude', REQ.changelog2, { mode: 'auto', sessionId: C.docs, cwd: path.join(DRIVE + '\\', 'shop-docs') }); await waitDone([id]);
 
+  if (['chat-steps-pages', 'versions-steps-pages'].some(name => want({ name }))) {
+    id = await send('claude', REQ.manySteps, { mode: 'auto', sessionId: C.docs, cwd: path.join(DRIVE + '\\', 'shop-docs') }); await waitDone([id]);
+  }
+
   log('seed: team (the schedules are in the demo settings file: writeDemoFiles)');
   await post('/api/team', { op: 'save', team: { name: D.team.name, flow: 'pipeline', merge: true, members: [{ root: C.fix, role: { name: D.team.a.name, prompt: D.team.a.prompt } }, { root: C.readme, role: { name: D.team.b.name, prompt: D.team.b.prompt } }] } });
   log('seed: done', JSON.stringify(C));

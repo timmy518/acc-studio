@@ -44,6 +44,7 @@ header a.back{height:26px;padding:0 9px;font-size:13px}
 #item .record-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 #item .record-actions>button,#item .record-actions>a{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #item .record-section{margin:8px 0;border-top:1px solid var(--line);padding-top:7px;min-width:0}
+#item .record-section>.step-pages{position:sticky;top:0;z-index:1;background:var(--panel);padding:4px 0}
 #item .record-section>summary{cursor:pointer;color:var(--muted);font-weight:600;font-size:13px;overflow-wrap:anywhere}
 #item .record-section>summary:hover,#item .record-section[open]>summary{color:var(--text)}
 #item .record-section .record-section{border:0;padding:0 0 0 8px}
@@ -303,17 +304,65 @@ function paintTerm(row,e,jobId,whole){
     const foot=node('div',null,term,'term-foot');
     node('span',T('길어서 앞뒤 일부만 보입니다{0}', (showOut&&e.outputCut&&e.outputLines>1?T(' · 결과 {0}줄', e.outputLines.toLocaleString(I18N.locale)):'')),foot);
     button(T('전체 보기'),foot,async()=>{
-      const res=await api('/api/turns?op=steps&job='+encodeURIComponent(jobId)+'&seq='+encodeURIComponent(e.seq));
-      const w=res.entries&&res.entries[0];if(!w)throw Error(T('이 단계의 기록을 찾지 못했습니다'));
+      const url = row.stepRef ? '/api/steps?' + new URLSearchParams({
+        ...row.stepRef, view:'turn', offset:row.position, limit:1, tools:1, whole:1
+      }) : '/api/turns?op=steps&job='+encodeURIComponent(jobId)+'&seq='+encodeURIComponent(e.seq);
+      const res=await api(url);
+      const w=res.entries&&res.entries[0];if(!w || w.seq !== e.seq)throw Error(T('이 단계의 기록을 찾지 못했습니다'));
       paintTerm(row,w,jobId,true);
     });
   }
   term.hidden=!term.childElementCount;
 }
-function renderSteps(r,parent){
+function showToolResult(row, entry, jobId) {
+  if (!entry) return;
+  if (entry.status === 'fail' && row.step.state !== 'fail') {
+    row.li.dataset.state = 'fail';
+    node('span', T('실패'), row.head, 'st fail');
+  }
+  if (entry.exitCode != null && entry.exitCode !== 0) node('span', T('종료 코드 {0}', entry.exitCode), row.head, 'st fail');
+  paintTerm(row, entry, jobId, false);
+}
+// The timeline fetches only the selected page. Older servers and cached
+// records can still supply their original inline array.
+function renderSteps(r, parent) {
+  if (!r.stepRef) return drawStepRows(r, parent);
+  const content = node('div', null, parent, 'step-content');
+  const pages = stepPager(parent, content, offset => {
+    const scroller = document.getElementById('scroll');
+    if (scroller && parent.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
+      parent.scrollIntoView({ block:'start' });
+    }
+    load(offset);
+  });
+  let total = r.stepTotal;
+  async function load(offset) {
+    pages(total, offset, true);
+    const loading = node('p', T('수행 단계를 불러오는 중…'), null, 'meta');
+    content.replaceChildren(loading);
+    try {
+      const query = new URLSearchParams({ ...r.stepRef, view:'turn', offset, limit:STEP_PAGE_SIZE, tools:1 });
+      const page = await api('/api/steps?' + query);
+      if (!Array.isArray(page.steps) || page.offset !== offset || !Number.isSafeInteger(page.total)) throw Error();
+      total = page.total;
+      parent.querySelector('summary').textContent = T('수행 단계 {0}개', total);
+      content.replaceChildren();
+      drawStepRows({ ...r, steps:page.steps }, content, page);
+    } catch {
+      content.replaceChildren();
+      button(T('수행 단계를 다시 불러오기'), content, () => load(offset));
+    } finally {
+      pages(total, offset);
+    }
+  }
+  load(0);
+}
+function drawStepRows(r,parent,page){
   const ol=node('ol',null,parent,'step-list'),rows=[];
-  for(const step of r.steps){
+  if(page)ol.start=page.offset+1;
+  for(const [index,step] of r.steps.entries()){
     const li=node('li',null,ol);
+    li.dataset.step=String((page?.offset||0)+index+1);
     if(step.kind!=='tool'){
       const t=node('div',null,li,'say-text');
       node('span',step.kind==='think'?T('생각'):step.kind==='sum'?T('요약'):T('중간 발언'),t,'say-kind');
@@ -325,11 +374,21 @@ function renderSteps(r,parent){
     node('strong',step.label||step.tool||T('도구'),head);
     if(STEP_STATE[step.state])node('span',STEP_STATE[step.state],head,'st '+step.state);
     const took=stepTook(step.ms);if(took)node('span',took,head,'ms');
-    const row={step,li,head,term:node('div',null,li,'term')};
+    const row={step,li,head,stepRef:r.stepRef,position:(page?.offset||0)+index,term:node('div',null,li,'term')};
     paintTerm(row,null,r.jobId,false);
     rows.push(row);
   }
-  if(!rows.length||!r.jobId)return;
+  if (!rows.length || !r.jobId) return;
+  if (page) {
+    const entries = new Map((page.entries || []).map(e => [e.position, e]));
+    if (!entries.size) {
+      const note = node('p', page.entries === null ? T('도구 결과를 불러오지 못했습니다: {0}', T('요청 실패')) :
+        T('이 페이지에는 저장된 도구 결과가 없습니다.'), null, 'meta step-note');
+      parent.insertBefore(note, ol);
+    }
+    for (const row of rows) showToolResult(row, entries.get(row.position), r.jobId);
+    return;
+  }
   const note=node('p',T('도구 입력과 결과를 불러오는 중…'),null,'meta step-note');parent.insertBefore(note,ol);
   api('/api/turns?op=steps&job='+encodeURIComponent(r.jobId)).then(res=>{
     const entries=res.entries||[];
@@ -343,10 +402,7 @@ function renderSteps(r,parent){
       let e=id?byId.get(id):null;
       if(e)byId.delete(id);
       else{const k=loose.findIndex(x=>key(x.label)===key(row.step.label));if(k>=0)e=loose.splice(k,1)[0];}
-      if(!e)continue;
-      if(e.status==='fail'&&row.step.state!=='fail'){row.li.dataset.state='fail';node('span',T('실패'),row.head,'st fail');}
-      if(e.exitCode!=null&&e.exitCode!==0)node('span',T('종료 코드 {0}', e.exitCode),row.head,'st fail');
-      paintTerm(row,e,r.jobId,false);
+      showToolResult(row,e,r.jobId);
     }
   }).catch(err=>{note.textContent=T('도구 결과를 불러오지 못했습니다: {0}', err.message);});
 }
@@ -675,8 +731,8 @@ function conversationHistory(){
             for(const file of paths)node('div',file,files,'activity-text');
           }else if(net && r.completeDiff)node('span',T('최종 파일 변경 없음'),card,'meta');
         }
-        if(r.steps?.length){
-          const box=section(T('수행 단계 {0}개', r.steps.length),card);
+        if(r.stepTotal||r.steps?.length){
+          const box=section(T('수행 단계 {0}개', r.stepTotal||r.steps.length),card);
           box.addEventListener('toggle',()=>{
             if(!box.open||box.dataset.ready)return;box.dataset.ready='1';
             renderSteps(r,box);
@@ -727,7 +783,7 @@ function conversationHistory(){
     syncBackLink(root);
     const progress=node('p',T('수행 내역을 읽는 중…'),article,'meta');
     const q='session='+encodeURIComponent(root)+'&history=1';
-    const sources=[['message',T('대화'),'/api/entries?'+q+'&limit=5000','entries'],['run',T('수행 단계'),'/api/steps?'+q,'records'],['files',T('파일'),'/api/files?'+q,'records']];
+    const sources=[['message',T('대화'),'/api/entries?'+q+'&limit=5000','entries'],['run',T('수행 단계'),'/api/steps?'+q+'&view=timeline','records'],['files',T('파일'),'/api/files?'+q,'records']];
     const responses=await Promise.allSettled(sources.map(s=>api(s[2])));
     if(seq!==request)return;
     progress.remove();

@@ -225,7 +225,7 @@ async function turn() {
     const tid = id();
     if (who === 'claude') {
       assistant([{ type: 'tool_use', id: tid, name, input }]);
-      await sleep(120);
+      if (!sc.fast) await sleep(120);
       const r = await act();
       out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: tid, is_error: !!r.error, content: r.out || '' }] } });
     } else if (who === 'codex') {
@@ -250,7 +250,7 @@ async function turn() {
   };
 
   for (const s of sc.steps || []) {
-    await sleep(s.pause || 180);
+    if (!sc.fast) await sleep(s.pause || 180);
     if (s.think) {
       if (who === 'claude') assistant([{ type: 'thinking', thinking: s.think }]);
       else if (who === 'codex') out({ type: 'item.completed', item: { id: id(), type: 'reasoning', text: s.think } });

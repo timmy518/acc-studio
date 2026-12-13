@@ -109,6 +109,10 @@ module.exports = {
     title: '"Steps" folded',
     desc: 'The "▶ Steps · n · time taken" line at the top of an answer card (folded) and the "Changed files" line below.'
   },
+  'chat-steps-pages': {
+    title: 'Steps beyond 500 in chat',
+    desc: 'The last page of a 503-step reply. Pick a range or use the buttons to move through the steps.'
+  },
   'chat-steps-subagent': {
     title: '"Steps" · a subagent',
     desc: 'The "Steps" of a Claude turn that used a subagent, unfolded, with the subagent\'s row opened. The head counts only the steps the turn took itself (Thinking 1 · Subagent 1). The subagent row (⑂ "Subagent · Find functions without tests") ends with the figures Claude Code reported (Done · time taken · 3 tool uses · tokens), and the steps the subagent took (a remark, a content search, two file reads, what it found) are indented below it inside a dashed line. The usage line under the answer adds "subagents etc. input … · output …".',
@@ -381,6 +385,10 @@ module.exports = {
   'versions-conv-rows': {
     title: 'Work history · conversation rows up close',
     desc: 'Part of the conversation list on the left. "CSV export draft" changed the registered project shop-cart, so its project tag has a solid border; "Write the changelog" changed a folder that is not registered (W:\\shop-docs), so its tag has a dashed border (tracked automatically). Each row has the conversation name, model tags, "n turns with changes" and the last time.'
+  },
+  'versions-steps-pages': {
+    title: 'Work history · steps 501–503',
+    desc: 'The last three commands of a 503-step turn with their inputs and results. Selecting another range loads that page.'
   },
   'versions-steps-long': {
     title: 'Work history · a command with long output',

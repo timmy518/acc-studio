@@ -534,15 +534,94 @@ class TurnContext {
     for (const l of inRows.slice(0, lim)) lines.push(`${me}  참조됨: 대화 ${this.convLabel(l.oconv)}의 v${String(l.ovid || l.oid).slice(0, 8)}#${l.from_seq} · ${this.rel(l.file, l.ocwd)}${where(l)} (${how(l)})`);
     return { version: me, lines, outgoing: Math.min(outRows.length, lim), incoming: Math.min(inRows.length, lim), more: outRows.length > lim || inRows.length > lim, ...(lines.length ? {} : { note: '다른 대화와 주고받은 파일 참조가 없습니다' }) };
   }
+  // A job id is a short process-local identifier. Never use it alone to
+  // splice context entries into a saved turn, even in a merged backup.
+  displayTail(record) {
+    const { jobId, agent, session_id, started, ts, steps } = record;
+    if (!jobId || !agent || !session_id || !started || !ts || !steps?.length) return [];
+    const turns = this.db.prepare(`SELECT id FROM tc_turns WHERE job_id=? AND agent=? AND COALESCE(session_id,conv_root)=?
+      AND started_at=? AND finished_at=? AND entry_count>? LIMIT 2`).all(jobId, agent, session_id, started, ts, steps.length);
+    if (turns.length !== 1) return [];
+    const entries = this.db.prepare(`SELECT seq,kind,tool,tool_id,label,status,at_ms,ms,summary,
+      CASE WHEN kind IN ('say','think') THEN output_ref END AS text_ref
+      FROM tc_entries WHERE turn_id=? ORDER BY seq`).all(turns[0].id);
+    // Some providers report a result without a start, omit summaries or
+    // combine duplicate calls. A shifted prefix cannot be joined safely.
+    if (entries.length <= steps.length || entries.some((e, i) => e.seq !== i + 1)) return [];
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i], e = entries[i];
+      if (!s || s.kind !== e.kind || s.n !== i) return [];
+      if (s.kind === 'tool') {
+        if (String(s.id || '') !== (e.tool_id || '') || (s.tool || '') !== (e.tool || '')) return [];
+        if (!s.id && oneLine(s.label, 300) !== e.label) return [];
+      } else if (oneLine(String(s.detail || s.label || '').split('\n')[0], 300) !== e.label) return [];
+    }
+    // The chat list has never included raw tool inputs or outputs. The
+    // version viewer requests those separately, for the visible rows only.
+    return entries.slice(steps.length).map(e => {
+      let detail = '';
+      if (e.kind === 'say' || e.kind === 'think') {
+        try { detail = this.getText(e.text_ref) || e.summary || ''; } catch { detail = e.summary || ''; }
+        if (detail.length > 6000) detail = detail.slice(0, 6000) + ' …';
+      }
+      return { n: e.seq - 1, at: Math.max(0, e.at_ms || 0), kind: e.kind, tool: e.tool || '',
+        label: e.label || e.tool || '', detail, id: e.tool_id || '', state: e.status || 'done',
+        ...(e.ms == null ? {} : { ms: e.ms }) };
+    });
+  }
+
+  // Match the whole prefix to keep repeated labels and id-less tools in
+  // order, but only open object bodies for calls on the requested page.
+  pageTools(turn, { record, offset, limit }) {
+    const ids = new Map(), loose = new Map();
+    const key = s => oneLine(s, 300).replace(/ …$/, '').slice(0, 120);
+    for (const e of this.db.prepare("SELECT seq,tool_id,label FROM tc_entries WHERE turn_id=? AND kind='tool' ORDER BY seq").iterate(turn)) {
+      if (e.tool_id && !ids.has(e.tool_id)) ids.set(e.tool_id, e.seq);
+      else {
+        const k = key(e.label);
+        if (!loose.has(k)) loose.set(k, { list: [], next: 0 });
+        loose.get(k).list.push(e.seq);
+      }
+    }
+    const rows = [], read = this.db.prepare('SELECT * FROM tc_entries WHERE turn_id=? AND seq=?');
+    for (let i = 0; i < Math.min(record.steps.length, offset + limit); i++) {
+      const step = record.steps[i];
+      if (step?.kind !== 'tool') continue;
+      const id = String(step.id || '');
+      let seq = ids.get(id);
+      if (seq) ids.delete(id);
+      else {
+        const bucket = loose.get(key(step.label));
+        if (bucket) seq = bucket.list[bucket.next++];
+      }
+      if (seq && i >= offset) rows.push({ ...read.get(turn, seq), position: i });
+    }
+    return rows;
+  }
   // The tool calls of one turn for the step list of the page's 작업 기록 (대화별 통합 기록): what each call was given and what
   // came back, matched to the list's rows by tool call id. job = the chat server's job id (tc_turns.job_id). Outputs are cut to
   // `clip` characters and each input string to 2000 (head and tail kept); seq opens one call whole.
-  jobSteps({ job, seq = null, clip = 3000 } = {}) {
+  jobSteps({ job, seq = null, clip = 3000, page = null } = {}) {
     const id = String(job || '').trim(); if (!id) throw Error('job이 필요합니다');
-    const t = this.db.prepare('SELECT id, vcs_id FROM tc_turns WHERE job_id=? ORDER BY started_at DESC, rowid DESC LIMIT 1').get(id);
+    let t;
+    if (page) {
+      const r = page.record;
+      // The live session may not have an id yet. Only the server's own job
+      // can supply its context id. A finished turn has both timestamps.
+      if (r.contextId) {
+        t = this.db.prepare('SELECT id,vcs_id FROM tc_turns WHERE id=? AND job_id=? AND agent=? AND started_at=?')
+          .get(r.contextId, id, r.agent, r.started);
+      } else if (r.agent && r.started && r.ts && r.session_id) {
+        const matches = this.db.prepare(`SELECT id,vcs_id FROM tc_turns WHERE job_id=? AND agent=? AND started_at=?
+          AND finished_at=? AND COALESCE(session_id,conv_root)=? LIMIT 2`).all(id, r.agent, r.started, r.ts, r.session_id);
+        if (matches.length === 1) t = matches[0];
+      }
+    } else {
+      t = this.db.prepare('SELECT id, vcs_id FROM tc_turns WHERE job_id=? ORDER BY started_at DESC, rowid DESC LIMIT 1').get(id);
+    }
     if (!t) return { job: id, version: null, entries: [] };
-    const one = seq != null && String(seq) !== '';
-    const rows = one ? this.db.prepare("SELECT * FROM tc_entries WHERE turn_id=? AND seq=? AND kind='tool'").all(t.id, Number(seq))
+    const one = page ? page.whole && page.limit === 1 : seq != null && String(seq) !== '';
+    const rows = page ? this.pageTools(t.id, page) : one ? this.db.prepare("SELECT * FROM tc_entries WHERE turn_id=? AND seq=? AND kind='tool'").all(t.id, Number(seq))
       : this.db.prepare("SELECT * FROM tc_entries WHERE turn_id=? AND kind='tool' ORDER BY seq").all(t.id);
     const outCap = one ? STEP_WHOLE : Math.min(Math.max(Number(clip) || 3000, 400), 20000), inCap = one ? STEP_WHOLE : 2000;
     const entries = rows.map(e => {
@@ -552,7 +631,7 @@ class TurnContext {
       if (input && typeof input === 'object' && !Array.isArray(input)) { delete input.aggregatedOutput; delete input.aggregated_output; } // Codex items carry their output too
       input = clipValue(input, inCap, inFlag);
       const output = clipValue(this.getText(e.output_ref), outCap, outFlag);
-      return { seq: e.seq, toolId: e.tool_id || '', tool: e.tool || '', kind: e.tool_kind || 'other', label: e.label || '', status: e.status || '',
+      return { ...(page ? { position: e.position } : {}), seq: e.seq, toolId: e.tool_id || '', tool: e.tool || '', kind: e.tool_kind || 'other', label: e.label || '', status: e.status || '',
         exitCode: e.exit_code == null ? null : e.exit_code, ms: e.ms == null ? null : e.ms, input, inputCut: inFlag.cut, output, outputCut: outFlag.cut,
         outputLines: e.output_lines || 0, outputBytes: e.output_bytes || 0, done: e.output_ref != null };
     });

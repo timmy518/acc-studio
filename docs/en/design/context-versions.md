@@ -13,7 +13,7 @@ A feature that saves tokens when fixing code by letting the agent open only the 
 ## Where it is collected
 The server collects records from the live output of the three CLIs.
 - `startJob` in `turn-runner.js` calls `beginTurnRecords` in `turn-recording.js`. Once the prompt is complete, `turnCtx.begin` opens the version.
-- `stepAdd` in `src/server/turn-steps.js`: things said along the way, thoughts, the start of tool calls. All are kept, regardless of the count limit (500) of the step list.
+- `stepAdd` in `src/server/turn-steps.js` forwards interim messages, thoughts and tool starts to turn context and appends them to the display list without a count limit. For older lists without `stepsComplete` and with exactly 500 main steps, `displayTail` checks the prefix against the same turn before reading the missing tail. It leaves the file intact.
 - `versionToolResult` in `cli-events.js` records the full tool result, success or failure and the exit code.
 - `finishJob` in `turn-completion.js` closes the version with the answer, usage, context size and the built-in version control record ID (`vcs_id`).
 - Context size: for Claude, the usage of each model call (input + cache read + cache write, excluding subagents); for the Codex app-server, the input of the last call in `thread/tokenUsage/updated`; for the rest, the per-call average of the turn's usage.

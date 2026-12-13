@@ -198,3 +198,86 @@ test('the pack for a fresh session holds recent turns, the table of contents, fi
   assert.ok(small.tokens <= 260, String(small.tokens));
   assert.equal(tc.lastCtxTokens('claude', 'sess-1'), 250003);
 });
+
+test('missing display rows require an unambiguous matching turn and a continuous prefix', t => {
+  const { tc, dir, db } = fixture(t);
+  const j = job(dir, 'a long turn', {sessionId:'s1'});
+  tc.begin(j, {prompt:'prompt', convRoot:'conv-1'});
+  const steps = [];
+  for (let n = 0; n < 500; n++) {
+    const step = { kind: 'tool', n, label: 'read', tool: 'Read', id: 'tool'+n };
+    tc.step(j, step);
+    steps.push(step);
+  }
+  tc.step(j, { kind:'say', detail:'still working' });
+  tc.step(j, { kind:'tool', tool:'command', id:'late', label:'run task', input:'raw tool input' });
+  tc.toolResult(j, 'late', 'fail', 'raw tool output', 7);
+  tc.step(j, { kind:'think', detail:'x'.repeat(7000) });
+  finish(tc,j,'complete');
+  const record = { jobId:j.id, agent:j.agent, session_id:j.sessionId, started:j.startedAt, ts:j.finishedAt, steps };
+  const tail = tc.displayTail(record);
+  assert.deepEqual(tail.map(s=>s.n),[500,501,502]);
+  assert.equal(tail[0].detail,'still working');
+  assert.equal(tail[1].state,'fail');
+  assert.equal(tail[1].id,'late');
+  assert.equal(tail[2].detail.length,6002);
+  assert.doesNotMatch(JSON.stringify(tail), /raw tool/);
+  for (const key of ['jobId','agent','session_id','started','ts']) assert.deepEqual(tc.displayTail({...record,[key]:'wrong'}),[]);
+  const wrong = steps.slice();
+  wrong[499] = { ...steps[499], id:'other' };
+  assert.deepEqual(tc.displayTail({...record,steps:wrong}),[]);
+  assert.deepEqual(tc.displayTail({...record,steps:[...steps,...tail]}),[]);
+  db.prepare('INSERT INTO tc_turns(id,job_id,agent,session_id,started_at,finished_at,entry_count) VALUES(?,?,?,?,?,?,?)')
+    .run('duplicate',j.id,j.agent,j.sessionId,j.startedAt,j.finishedAt,503);
+  assert.deepEqual(tc.displayTail(record),[]);
+});
+
+test('a tool preview page reads only its own objects and keeps repeated id-less labels in order', t => {
+  const { tc, dir } = fixture(t);
+  const j = job(dir,'pages',{sessionId:'s2'});
+  tc.begin(j, { prompt:'p', convRoot:'conv-1' });
+  const steps=[];
+  for (let n=0; n<205; n++) {
+    const id = n%2 ? 'tool-'+n : '';
+    const step = { n, kind:'tool', id, tool:'Read', label:'same label', detail:'value '+n };
+    tc.step(j,step);
+    tc.toolResult(j,id,'done','body '+n,0);
+    steps.push(step);
+  }
+  finish(tc,j,'done');
+  const record={jobId:j.id,started:j.startedAt,ts:j.finishedAt,agent:j.agent,session_id:j.sessionId,steps};
+  const get = tc.getText.bind(tc);
+  let reads = 0;
+  tc.getText = ref => {reads++;return get(ref);};
+  const page = { record, offset: 200, limit: 100 };
+  const {entries} = tc.jobSteps({job:j.id,page});
+  assert.equal(reads,10);
+  assert.deepEqual(entries.map(e=>e.position),[200,201,202,203,204]);
+  assert.deepEqual(entries.map(e=>e.input),[200,201,202,203,204].map(i=>'value '+i));
+  assert.equal(entries[1].output,'body 201');
+  assert.deepEqual(tc.jobSteps({job:j.id,page:{...page,record:{...record,session_id:'wrong'}}}).entries,[]);
+});
+
+test('a whole result keeps the selected turn identity before and after its session is known', t => {
+  const { tc, dir } = fixture(t);
+  const j = job(dir, 'very long output');
+  const contextId = tc.begin(j, { prompt: 'p', convRoot: 'conv-1' });
+  const step = { n: 0, kind: 'tool', id: 'one', tool: 'Read', label: 'read one' };
+  tc.step(j, step);
+  tc.toolResult(j, step.id, 'done', 'a'.repeat(6000), 0);
+  const record = { jobId: j.id, agent: j.agent, started: j.startedAt, session_id: 'conv-1', steps: [step] };
+  const read = (r, whole = false) => tc.jobSteps({ job: j.id, page: { record: r, offset: 0, limit: 1, whole } }).entries;
+  assert.deepEqual(read(record), []);
+  assert.deepEqual(read({ ...record, contextId: 'another' }), []);
+  assert.equal(read({ ...record, contextId })[0].outputCut, true);
+  finish(tc, j, 'done');
+  record.ts = j.finishedAt;
+  const other = job(dir, 'reused id', { id: j.id, sessionId: 'other-session', startedAt: j.startedAt });
+  tc.begin(other, { prompt: 'other', convRoot: 'conv-2' });
+  tc.step(other, step);
+  tc.toolResult(other, step.id, 'done', 'different output', 0);
+  finish(tc, other, 'done');
+  assert.equal(read(record)[0].outputCut, true);
+  assert.equal(read(record, true)[0].output, 'a'.repeat(6000));
+  assert.deepEqual(read({ ...record, ts: 'wrong' }, true), []);
+});

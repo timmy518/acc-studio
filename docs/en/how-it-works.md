@@ -495,6 +495,8 @@ API groups (not a complete list).
 The shape of a few lookup APIs:
 
 - `GET /api/steps?session=<session>`: all step lists of the finished turns of that conversation (every session of it). Only turns sent from this window are there.
+  - Work history uses `history=1&view=timeline` to fetch the step count and `stepRef` for each turn. The step list stays on the server until you open it.
+  - With `view=turn`, pass the fields of `stepRef`, a zero-based `offset` and a `limit` from 1 to 100. Callers with access to Work history can add `tools=1` for that page’s tool inputs and results. Use `whole=1&limit=1` to expand one long result. Leaving out the range still returns the full display list for that turn.
   - `view=summary`: per turn only the session, end time, job number, duration and number of steps. A stopped or failed turn also gets `ok: false`, `end`, `error`, `request`, `text`, `started` and `agent`, so the page can draw its card again after a reload.
   - `view=turn&ts=<end time>&job=<job number>`: the step list of one turn.
   - `view=ended&sessions=a,b,…&since=<ISO time>`: only the stopped and failed turns of several sessions (up to 300) in one answer. The all-conversations view uses it to fetch the ended cards of every conversation it shows with one request.

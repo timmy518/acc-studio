@@ -1260,5 +1260,13 @@
  "동시 실행 설정": "Concurrency settings",
  "동시 실행 한도에 도달했습니다. 자리가 나면 자동으로 시작합니다.": "At the concurrency limit. This request will start automatically when a slot opens.",
  "Claude CLI 업데이트가 끝나면 자동으로 시작합니다.": "This request will start automatically after the Claude CLI update.",
- "대기열에 넣었습니다.": "Request queued."
+ "대기열에 넣었습니다.": "Request queued.",
+ "이전 단계": "Previous",
+ "다음 단계": "Next",
+ "마지막 단계": "Last",
+ "수행 단계 범위": "Step range",
+ "총 {0}단계": "{0} steps total",
+ "수행 단계를 불러오는 중…": "Loading steps…",
+ "수행 단계를 다시 불러오기": "Retry loading steps",
+ "이 페이지에는 저장된 도구 결과가 없습니다.": "No saved tool results on this page."
 }

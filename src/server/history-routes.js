@@ -185,6 +185,33 @@ function createHistoryRoutes({
     return Array.isArray(r.steps) ? r.steps.filter(s => s && !s.parent).length : 0;
   }
 
+  // The timeline sends only counts. Opening one page reads at most 100
+  // compact steps and the input/output previews for just those tools.
+  function stepPage(req, res, url, record) {
+    const params = url.searchParams, all = record.steps || [];
+    if (!params.has('offset') && !params.has('limit')) return json(res, 200, { steps: all });
+    const offset = Number(params.get('offset') ?? 0), limit = Number(params.get('limit') ?? 100);
+    const whole = params.get('whole') === '1';
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || (whole && limit !== 1)) {
+      return json(res, 400, { error: T('수행 단계 범위가 올바르지 않습니다.') });
+    }
+    const page = { offset, total: all.length, steps: all.slice(offset, offset + limit) };
+    if (params.get('tools') === '1' && versions && workRemoteOk(req)) {
+      try { page.entries = page.steps.some(s => s?.kind === 'tool') ? turnStepStore.toolPage(record, offset, limit, whole) : []; }
+      catch { page.entries = null; } // Keep the basic list when the separate tool store cannot be read.
+    }
+    return json(res, 200, page);
+  }
+
+  function timelineRecord(record, live = false) {
+    const { steps, ...summary } = record;
+    if (steps?.length) {
+      summary.stepTotal = steps.length;
+      summary.stepRef = { session: record.session_id, ts: record.ts, job: record.jobId || '', ...(live ? { live: 1 } : {}) };
+    }
+    return summary;
+  }
+
   function steps(req, res, url) {
     const sid = url.searchParams.get('session') || '';
     const ids = sessionIds(sid);
@@ -212,10 +239,23 @@ function createHistoryRoutes({
     if (view === 'turn') {
       const ts = url.searchParams.get('ts');
       const job = url.searchParams.get('job') || '';
-      const record = ts && sid && turnStepStore.read(sid).find(r => r.session_id === sid && r.ts === ts && String(r.jobId || '') === job);
-      return record ? json(res, 200, { steps: record.steps || [] }) : json(res, 404, { error: T('작업 과정 기록을 찾을 수 없습니다.') });
+      let record;
+      if (sid && ts && !isDeleted(sid, ts)) {
+        if (url.searchParams.get('live') === '1' && job && versions && workRemoteOk(req)) {
+          const j = jobs.get(job);
+          if (j && j.status !== 'done' && (j.sessionId || jobRoot(j)) === sid && j.startedAt === ts) {
+            record = { session_id: sid, agent: j.agent, jobId: j.id, started: ts, steps: j.steps, contextId: j.tc?.id };
+          } else {
+            // A turn may finish between opening the timeline and paging through it.
+            record = turnStepStore.read(sid).find(r => r.session_id === sid && r.started === ts && r.jobId === job);
+          }
+        } else {
+          record = turnStepStore.read(sid).find(r => r.session_id === sid && r.ts === ts && String(r.jobId || '') === job);
+        }
+      }
+      return record ? stepPage(req, res, url, record) : json(res, 404, { error: T('작업 과정 기록을 찾을 수 없습니다.') });
     }
-    if (sid && url.searchParams.get('history') === '1' && versions && workRemoteOk(req)) return history(res, ids);
+    if (sid && url.searchParams.get('history') === '1' && versions && workRemoteOk(req)) return history(res, ids, view === 'timeline');
     const stepRecs = turnStepsFor(ids);
     if (sid && versions) attachVersions(stepRecs, sid, ids);
     if (view === 'summary') {
@@ -275,7 +315,7 @@ function createHistoryRoutes({
   }
 
   // The conversation timeline merges stored usage, steps, project versions and active jobs, in that order.
-  function history(res, ids) {
+  function history(res, ids, compact) {
     const belongs = r => ids.has(r.session_id || r.root);
     const records = new Map();
     for (const r of getUsageLog()) if (r.jobId && belongs(r)) records.set(r.jobId, {
@@ -288,7 +328,7 @@ function createHistoryRoutes({
       ok: r.ok,
       steps: []
     });
-    for (const r of turnStepsFor(ids).filter(belongs)) records.set(r.jobId || r, { ...r, finishedAt: r.ts });
+    for (const r of turnStepsFor(ids).filter(belongs)) records.set(r.jobId || r, { ...(compact ? timelineRecord(r) : r), finishedAt: r.ts });
     for (const r of versions.conversationRuns([...ids])) {
       const key = r.jobId || r.version;
       const prev = records.get(key);
@@ -311,8 +351,9 @@ function createHistoryRoutes({
       });
     }
     for (const j of jobs.values()) if (j.status !== 'done' && (ids.has(j.sessionId || jobRoot(j)))) {
-      records.set(j.id, { ...records.get(j.id), jobId: j.id, agent: j.agent, ts: j.startedAt || j.createdAt, request: j.text,
-        status: j.status === 'queued' ? '대기 중' : '실행 중', session_id: j.sessionId || jobRoot(j), steps: j.steps || [], version: j.version, journal: j.fileJournal?.id });
+      const current = { ...records.get(j.id), jobId: j.id, agent: j.agent, ts: j.startedAt || j.createdAt, request: j.text,
+        status: j.status === 'queued' ? '대기 중' : '실행 중', session_id: j.sessionId || jobRoot(j), started: j.startedAt, steps: j.steps || [], version: j.version, journal: j.fileJournal?.id };
+      records.set(j.id, compact ? timelineRecord(current, true) : current);
     }
     return json(res, 200, { records: [...records.values()].filter(r => !isDeleted(r.session_id, r.ts)), fileEdits: fileJournal ? fileJournal.conversationEdits([...ids]) : [] });
   }

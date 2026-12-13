@@ -117,6 +117,7 @@ test('쿠폰이 없으면 그대로', () => {
       merge: '분기에서 고친 쿠폰 계산을 프로젝트 폴더에 합쳐 주세요.',
       running: '결제 실패 시 재시도 로직을 검토해 주세요.',
       changelog: '문서 폴더에 변경 기록(CHANGELOG.md)을 만들어 주세요. 최근 커밋을 참고해 주세요.',
+      manySteps: '장바구니 예제 파일 500개를 확인하고 테스트를 실행해 주세요.',
       changelog2: 'README를 고치는 대화에 변경 기록을 만들었다고 알려 주세요.',
       // the side pane's terminal shots (taken last: these turns are added to 「장바구니 합계 버그 수정」 and 「README 설치 안내」)
       termAsk: '고친 내용을 원격 저장소에 올려 주세요.',
@@ -346,6 +347,7 @@ test('no coupon leaves the total as it is', () => {
       merge: 'Merge the coupon fix from the branch into the project folder.',
       running: 'Please review the retry logic for failed payments.',
       changelog: 'Please create a changelog (CHANGELOG.md) in the docs folder, based on the recent commits.',
+      manySteps: 'Check the 500 cart examples and run the tests.',
       changelog2: 'Let the conversation that edits the README know that I made a changelog.',
       termAsk: 'Please push the fix to the remote repository.',
       termOut: 'Run the tests and check that they run the way the README test section says.',
@@ -649,6 +651,13 @@ ul{list-style:none;margin:0;padding:0;background:#fff;border:1px solid #e3e6ec;b
       { match: REQ.changelog2, agent: 'claude', steps: [
         { note: S.changelog.note, conversation: D.names.readme }
       ], answer: S.changelog.answer2 },
+
+      { match: REQ.manySteps, agent: 'claude', fast: true, steps: [
+        ...Array.from({ length: 500 }, (_, i) => ({ read: 'examples/cart-' + (i + 1) + '.json', out: JSON.stringify({ example: i + 1, quantity: 2 }) })),
+        { exec: 'node scripts/check-examples.js', desc: lang === 'en' ? 'Check the cart examples' : '장바구니 예제 확인', out: lang === 'en' ? '500/500 examples passed' : '예제 500/500개 통과', ms: 80 },
+        { exec: 'npm test', desc: S.fix.test, out: L.TEST_PASS5, ms: 120 },
+        { exec: 'git status --short', desc: lang === 'en' ? 'Check for changes' : '변경 파일 확인', out: '', ms: 80 }
+      ], answer: lang === 'en' ? 'All 500 examples and all five tests passed. No files changed.' : '예제 500개와 테스트 5개가 모두 통과했습니다. 바뀐 파일은 없습니다.' },
 
       // the server writes the mark of an automatic review in the window's language (live-view.js maybeAutoReview)
       { match: lang === 'en' ? '[Auto review]' : '[자동 검토]', agent: 'claude', steps: [{ read: 'README.md' }], answer: S.review2.answer },
