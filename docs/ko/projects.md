@@ -417,5 +417,6 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
 - `src/server/project-routes.js` — `/api/projects`, `/api/conv-project`, `/api/project-folder`
 - `src/server/version-routes.js` — `/api/work-versions/autopush/status`
 - `src/server/project-records.js` — 턴의 프로젝트 결정, 세션 연결, 훅이 읽는 프로젝트 지도 갱신과 시작 시 기록 정정
+- `src/server/turn-recording.js` — 등록 프로젝트와 현재 폴더의 변경 전 기준점 기록
 - `web/chat.html` (프로젝트 패널, 대화 메뉴, 새 대화 폴더 줄), `web/versions.html` (등록 단추), `web/cluster.html`, `web/cluster-ui.js`
 - [design/records-by-conversation.md](design/records-by-conversation.md), 옛 `README.md` 1장 3-1)

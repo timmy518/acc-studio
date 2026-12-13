@@ -419,5 +419,6 @@ When the server starts, it does the following only once per state folder.
 - `src/server/project-routes.js` — `/api/projects`, `/api/conv-project`, `/api/project-folder`
 - `src/server/version-routes.js` — `/api/work-versions/autopush/status`
 - `src/server/project-records.js` — project selection, session links, updates to the project map for hooks and startup record migration
+- `src/server/turn-recording.js` — pre-turn baselines for registered projects and the current folder
 - `web/chat.html` (projects panel, conversation menu, new conversation folder row), `web/versions.html` (register button), `web/cluster.html`, `web/cluster-ui.js`
 - [design/records-by-conversation.md](design/records-by-conversation.md), section 1 3-1) of the old `README.md`

@@ -536,7 +536,8 @@ This is only an overview. The design and details are in [design/work-versions.md
 - `src/studio/core/studio-objects.js` (content chunk storage)
 - `src/server/work-branch.js` (`work_branch` requests and merge approval)
 - `src/studio/core/studio-branch.js` (creating branch copies, comparing changes and merging files)
-- `src/server/live-view.js` — turn startup, completion and carried-over context
+- `src/server/turn-recording.js` — `beginTurnRecords`, `captureBaselines`, `recoveryFor`
+- `src/server/turn-completion.js` — `finishJob`, `finishVersions`, `finishContext`
 - `src/server/history-routes.js` — `/api/turns`, `/api/steps`, `/api/files`, `/api/snapshots`, `/api/diff`
 - `src/server/project-routes.js` — `/api/snapshot`, `/api/restore`, `/api/gitinit`
 - `src/server/version-routes.js` — `/versions`, `/api/work-versions`, `/api/work-versions/file-journal`, `/api/work-versions/context`

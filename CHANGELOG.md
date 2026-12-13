@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.51 — 2026-12-13
+
+### Changed
+
+- Moved material and recovery prompts, work version startup, baselines, file journals and context records to `src/server/turn-recording.js`. The order of inputs and the behavior on recording errors stay the same.
+- Added the module to the pre-restart syntax checks and added tests for input order, runner settings, baseline scope and recording failures.
+
 ## 1.6.50 — 2026-12-13
 
 ### Changed
