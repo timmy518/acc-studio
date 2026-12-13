@@ -31,7 +31,8 @@ const APP_ROOT = path.resolve(__dirname, '..', '..');
 const { spawn } = require('child_process');
 const { treeKillOn } = require('./kill-tree');
 const { cliCommand } = require('./cli-command');
-const { createPrompts, CONTEXT_END, byLang, ultraLine, toolsHeadVer } = require('./prompts');
+const { createPrompts, CONTEXT_END, byLang, toolsHeadVer } = require('./prompts');
+const { createJobRoutes, createUploads } = require('./job-routes');
 const { createAgentRoutes, settingsToolOn } = require('./agent-routes');
 const { num, kstDay, createUsage } = require('./usage');
 const { claudeModelName, createClaudeCli } = require('./claude-cli');
@@ -65,6 +66,9 @@ const LAN = process.argv.includes('--lan') || /^(0\.0\.0\.0|::)$/.test(process.e
 const HOSTNAME = LAN ? '0.0.0.0' : (process.env.LIVE_VIEW_HOST || '127.0.0.1');
 const LOG = process.env.AGENTS_HANDOFF_LOG || path.join(APP_ROOT, 'handoff', 'handoff.jsonl');
 const STATE_DIR = process.env.AGENTS_STATE_DIR || path.join(path.dirname(LOG), 'state'); // AGENTS_STATE_DIR: a test instance can read the real log while keeping its own state
+const UPLOAD_DIR = path.join(path.dirname(LOG), 'uploads');
+const uploads = createUploads(UPLOAD_DIR);
+const { validAttachment } = uploads;
 // Working folder for the small helper calls (conversation names, summaries). Not 'aux': AUX is a reserved device name on Windows, so a folder of that name can never be created.
 const HELPER_DIR = path.join(path.dirname(LOG), 'helper');
 const HELPER_FALLBACK = path.join(os.tmpdir(), 'agent-chat-helper');
@@ -306,7 +310,7 @@ const messaging = require('./conversation-messaging').createConversationMessagin
 });
 const {
   jobRoot, busyOf, lastAgentOf, lastChoiceFor, attachToConversation, agentLimitsOf,
-  messenger, resolveConversation, quoteRecent,
+  messenger, resolveConversation,
 } = messaging;
 // What a restart would cut off. A running or waiting turn counts, and so does work that is under way while no turn runs: a debate
 // between two speeches, a team pipeline between two steps, an automatic review about to start, a restore writing files back, a
@@ -1044,7 +1048,6 @@ setInterval(tickSchedules, 30000);
 setTimeout(tickSchedules, 15000);
 
 // ---------- conversation deletion (POST /api/delete) ----------
-const UPLOAD_DIR = path.join(path.dirname(LOG), 'uploads');
 const { deleteConversation, purgePending } = require('./conversation-purge').createConversationPurge({
   sessions, jobs, debates, teamRuns, underWayRoot, cache, convNameCache, terminals, turnCtx, registry,
   rootOf, jobRoot, membersOf, pendingApprovals, conversationList, forgetCodexSessions, forgetBatches,
@@ -1065,23 +1068,6 @@ function sameOrigin(req) { const origin = req.headers.origin; if (!origin) retur
 // A body over the limit is no longer cut off without an answer: the rest is read and dropped, and the route is told (status 413) so it
 // can say what the limit is.
 function readBody(req, limit) { const max = limit || 1e6; return new Promise((resolve, reject) => { let s = '', over = false; req.on('data', d => { if (over) return; s += d; if (s.length > max) { over = true; s = ''; const e = new Error(T('요청 내용이 너무 큽니다')); e.status = 413; reject(e); } }); req.on('end', () => { if (over) return; if (restarting && req.refuseLate) return req.refuseLate(); resolve(s); }); req.on('error', reject); }); } // a body that ends after a restart was accepted is answered 503 and its route never goes on: the turn it would start would die at the exit
-function saveUpload(name, type, base64) {
-  const d = new Date(); const p = n => String(n).padStart(2, '0');
-  const day = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
-  const dir = path.join(UPLOAD_DIR, day); fs.mkdirSync(dir, { recursive: true });
-  const safe = String(name || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(-80) || 'file';
-  const file = path.join(dir, `${Date.now().toString(36)}-${safe}`);
-  const buf = Buffer.from(String(base64 || ''), 'base64');
-  fs.writeFileSync(file, buf);
-  return { path: file.replace(/\\/g, '/'), name: safe, type: String(type || ''), size: buf.length };
-}
-function validAttachment(a) {
-  try { const root=fs.realpathSync(UPLOAD_DIR),pth=fs.realpathSync(path.resolve(String(a.path||''))),rel=path.relative(root,pth);
-    if(!rel || rel==='..' || rel.startsWith('..'+path.sep) || path.isAbsolute(rel) || !fs.statSync(pth).isFile())return null;
-    return {path:pth.replace(/\\/g,'/'),name:String(a.name||path.basename(pth)),type:String(a.type||'')};
-  }catch{return null;}
-}
-
 // One server per port on this PC. Windows lets one process hold 0.0.0.0:PORT while another binds 127.0.0.1:PORT; then this
 // PC's browser and the MCP helpers (approval-mcp, agentchat-mcp) reach one server while other devices reach the other, and
 // both write the same state files. So before listening, see whether anything on this PC already answers on the port, and
@@ -1106,7 +1092,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1151,6 +1137,14 @@ const agentRoutes = createAgentRoutes({
   approvals, messaging,
   models: { AGENTS, NAME, EFFORT_RE, availability, modelsSummary, hasAgentAvailable, refreshCodexModels },
   tools: { termToolOn, terminals, agentSettings, browserToolOn, browserPane },
+});
+
+const jobRoutes = createJobRoutes({
+  json, readBody, broadcast, uploads, jobs, queues, nextJobId, enqueue, preemptJob, finishJob,
+  conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
+  messaging,
+  models: { AGENTS, asAgent, asMode, EFFORT_RE, refreshCodexModels, supportsPersistent, defaultsOf },
+  folders: { defaultCwd, norm, versions, shouldVersion, registry },
 });
 
 const server = http.createServer(async (req, res) => {
@@ -1214,96 +1208,8 @@ const server = http.createServer(async (req, res) => {
   if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/logout-all') return access.logoutAll(req, res);
   const agentRoute = agentRoutes.match(req, url);
   if (agentRoute) return await agentRoute(req, res, url);
-  if (req.method === 'POST' && url.pathname === '/api/upload') {
-    let b; try { b = JSON.parse(await readBody(req, 40e6) || '{}'); } catch (e) { return json(res, e.status === 413 ? 413 : 400, { error: e.status === 413 ? T('파일이 너무 큽니다. 25MB 이하만 올릴 수 있습니다.') : T('업로드 내용을 읽지 못했습니다(25MB 이하만 가능)') }); }
-    if (!b.data) return json(res, 400, { error: T('파일 내용이 없습니다') });
-    try { return json(res, 200, saveUpload(b.name, b.type, b.data)); } catch (e) { return json(res, 500, { error: T('저장 실패: {0}', e.message) }); }
-  }
-  if (req.method === 'POST' && url.pathname === '/api/send') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const agent = asAgent(b.agent);
-    const attachments = Array.isArray(b.attachments) ? b.attachments.map(validAttachment).filter(Boolean).slice(0, 10) : [];
-    let text = String(b.text || '').trim();
-    if (attachments.length) text += (text ? '\n\n' : '') + byLang('[첨부 파일]', '[Attached files]') + '\n' + attachments.map(a => `- ${a.path}${a.type ? ' (' + a.type + ')' : ''}`).join('\n') + '\n' + byLang(`(위 파일을 읽어 참고하라. ${agent === 'claude' ? '이미지는 Read 도구로 열면 보인다' : agent === 'codex' ? '이미지는 view_image 도구로 볼 수 있다' : '이미지는 이 메시지에 함께 붙어 있다. 보이지 않으면 파일 보기 도구로 열어 보라'}.)`,
-      `(Read the files above for reference. ${agent === 'claude' ? 'Images show when you open them with the Read tool' : agent === 'codex' ? 'Images can be seen with the view_image tool' : 'Images come attached to this message; if you cannot see them, open them with a file viewing tool'}.)`);
-    let cwd = String(b.cwd || defaultCwd()).trim();
-    if (versions && process.env.WORK_VERSION_AREA && norm(cwd) === norm(process.env.WORK_VERSION_AREA)) {
-      cwd = defaultCwd();
-    }
-    const mode = asMode(b.mode);
-    if (!text) return json(res, 400, { error: T('내용이 비어 있습니다') });
-    if (shouldVersion(cwd)) {
-      try { versions.manifest(cwd); } catch(e) { return json(res,400,{error:e.message}); }
-    }
-    let movedFrom = '';
-    if (!fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) {
-      // A conversation can outlive the folder a page still names for it (an open page that has not reloaded, or a folder removed since):
-      // a message sent into a conversation then goes on in the folder that conversation used last that is still there.
-      let alt = '';
-      if (b.sessionId) {
-        refresh();
-        const root0 = rootOf(String(b.sessionId)); const mem = membersOf(root0); const cv = findConversation(root0); if (cv) for (const x of cv.members) mem.add(x);
-        const seen = new Set();
-        for (let i = cache.entries.length - 1; i >= 0 && !alt; i--) { const en = cache.entries[i]; if (!en.cwd || !mem.has(en.session_id) || seen.has(en.cwd)) continue; seen.add(en.cwd); try { if (fs.statSync(en.cwd).isDirectory()) alt = en.cwd; } catch (err) { /* gone too */ } }
-      }
-      if (!alt) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
-      movedFrom = cwd; cwd = alt;
-    }
-    const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
-    const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
-    if (effort === 'persistent' && agent === 'codex') await refreshCodexModels();
-    if (effort === 'persistent' && !supportsPersistent(agent, model || defaultsOf()[agent]?.model)) {
-      return json(res, 400, { error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') });
-    }
-    // Claude Code's multi-agent workflows ("ultracode") are allowed only when the prompt itself carries the keyword.
-    const ultracode = agent === 'claude' && b.ultracode === true;
-    if (ultracode && !/\bultracode\b/i.test(text)) text = ultraLine() + '\n' + text;
-    const job = { id: nextJobId(), agent, text, cwd, mode, model, effort, attachments, resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), ultracode };
-    const batch = /^[\w-]{6,40}$/.test(String(b.group || '')) ? sendBatch(String(b.group)) : null; // one message sent to several models at once
-    if (batch) job.sendGroup = batch.id;
-    if (b.sessionId) attachToConversation(job, rootOf(String(b.sessionId)), b.direct === true);
-    else if (batch) {
-      if (batch.conv === undefined) batch.conv = b.resume !== false ? sharedConversationOf(b.groupAgents, cwd) : null; // settled by the batch's first request
-      if (batch.conv) attachToConversation(job, batch.conv, false); // this folder's last shared conversation goes on
-      else job.group = batch; // a conversation of its own: see linkSession
-    }
-    else if (b.resume !== false) {
-      const prev = sessions.byFolder[skey(agent, cwd)];
-      if (prev && prev.session_id) job.resumeId = prev.session_id;
-    }
-    if (registry && !b.sessionId && b.project && typeof b.project === 'string') { try { if (registry.group(b.project)) job.chosenProject = b.project; } catch (e) { /* unknown project: the folder decides */ } } // the project picked for a new conversation (resolveProject)
-    enqueue(job);
-    const preempt = b.interrupt === true && job.status === 'queued' ? preemptJob(job) : null;
-    if (movedFrom) broadcast('job.note', { jobId: job.id, note: T`이 대화가 처음 쓰던 폴더가 없어져, 마지막으로 쓴 폴더(${cwd})에서 실행합니다` });
-    return json(res, 200, { jobId: job.id, agent, cwd, model, effort, resumeId: job.resumeId, fork: job.fork, root: job.root || null, cross: !!job.crossFrom, status: job.status, ...(preempt ? { preempt } : {}) });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/preempt') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const ids = Array.isArray(b.jobIds) ? b.jobIds.map(String).filter(Boolean) : b.jobId ? [String(b.jobId)] : [];
-    if (!ids.length) return json(res, 400, { error: 'jobId required' });
-    const results = []; const stopped = []; let firstErr = '';
-    for (const id of ids) {
-      const r = preemptJob(jobs.get(id));
-      results.push({ jobId: id, ...r });
-      if (Array.isArray(r.stopped)) stopped.push(...r.stopped);
-      if (!r.ok && !firstErr) firstErr = r.error || T('전환 실패');
-    }
-    return json(res, 200, { ok: results.some(x => x.ok), stopped: [...new Set(stopped)], results, error: results.every(x => !x.ok) ? firstErr : (firstErr || undefined) });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/stop') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const job = jobs.get(String(b.jobId || ''));
-    if (!job) return json(res, 404, { error: 'no such job' });
-    job.stopped = true;
-    try { if (job.child) job.child.kill(); } catch (e) { /* ignore */ }
-    if (job.status === 'queued') { queues[job.agent] = queues[job.agent].filter(j => j !== job); finishJob(job, { ok: false, error: T('대기 중 취소') }); }
-    return json(res, 200, { ok: true });
-  }
-  if (req.method === 'GET' && url.pathname === '/api/job') { // one job's state for the page and the tests (the models' own job tool answers only for their conversation)
-    const j = jobs.get(String(url.searchParams.get('id') || ''));
-    if (!j) return json(res, 404, { error: 'no such job' });
-    return json(res, 200, { id: j.id, agent: j.agent, status: j.status, ok: j.ok, mode: j.mode, root: jobRoot(j) || null, error: j.error || null, text: j.status === 'done' ? String(j.text_out || '').slice(0, 12000) : String(j.text_out || '').slice(-2000) });
-  }
+  const jobRoute = jobRoutes.match(req, url);
+  if (jobRoute) return await jobRoute(req, res, url);
   const exportRoute = historyRoutes.matchExport(req, url);
   if (exportRoute) return await exportRoute(req, res, url);
   if (url.pathname === '/api/schedules') { const now = new Date(); return json(res, 200, { now: now.toISOString(), schedules: sessions.schedules.map(s => ({ ...s, next: s.enabled ? nextDue(s, now) : null })), digests: digestList() }); }
@@ -1370,57 +1276,6 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && url.pathname === '/api/team/stop') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
     return json(res, 200, { ok: stopTeam(String(b.id || '')) });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/relay') {
-    // Hand an answer (or just an instruction) from one conversation to another: the receiving conversation gets it as a new turn of its own model.
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const toRoot = rootOf(String(b.toRoot || '')); if (!toRoot) return json(res, 400, { error: 'toRoot required' });
-    refresh();
-    const conv = findConversation(toRoot); if (!conv) return json(res, 404, { error: T('받을 대화를 찾을 수 없습니다') });
-    const fromRoot = b.fromRoot ? rootOf(String(b.fromRoot)) : null; const fromConv = fromRoot ? findConversation(fromRoot) : null;
-    if (fromRoot && fromRoot === toRoot) return json(res, 400, { error: T('같은 대화로는 보낼 수 없습니다') });
-    const text = String(b.text || '').trim();
-    let quote = String(b.quote || '').slice(0, 8000);
-    if (!quote && fromRoot && Number(b.quoteTurns) > 0) {
-      const members = membersOf(fromRoot);
-      if (fromConv) for (const id of fromConv.members) members.add(id);
-      quote = quoteRecent(members, b.quoteTurns);
-    }
-    if (!text && !quote) return json(res, 400, { error: T('전달할 내용이 비어 있습니다') });
-    const agent = AGENTS.includes(b.agent) ? b.agent : lastAgentOf(toRoot, conv);
-    const fromName = fromConv ? (fromConv.name || '') : '';
-    const head = quote ? byLang(`--- ${fromName ? `'${fromName}' 대화` : '다른 대화'}에서 전달된 내용 ---`, `--- Forwarded from ${fromName ? `the conversation '${fromName}'` : 'another conversation'} ---`) + `\n${quote}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n` : '';
-    const prompt = `${head}` + byLang(`[다른 대화에서 전달됨${fromName ? ': ' + fromName : ''}] ${text || '위 내용을 참고해서 이 대화의 맥락에 맞게 이어서 진행하라.'}`, `[Forwarded from another conversation${fromName ? ': ' + fromName : ''}] ${text || 'Use the content above and carry on in the context of this conversation.'}`);
-    const mode = asMode(b.mode);
-    const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
-    const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
-    const lc = lastChoiceFor(toRoot, agent);
-    const job = { id: nextJobId(), agent, text: prompt, cwd: conv.cwd && fs.existsSync(conv.cwd) ? conv.cwd : defaultCwd(), mode, model: model || lc.model, effort: effort || lc.effort, attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), relayFrom: fromRoot || 'user', kind: 'relay' };
-    attachToConversation(job, toRoot, false);
-    enqueue(job);
-    return json(res, 200, { jobId: job.id, agent, toRoot, toName: conv.name || '' });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/fork') {
-    // Fork a conversation into a new, independent one. Claude: the latest Claude session is forked natively (whole context, unless a cut point is given);
-    // otherwise the record up to the cut point is handed to a fresh session of the chosen model.
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const root = rootOf(String(b.root || '')); if (!root) return json(res, 400, { error: 'root required' });
-    refresh();
-    const conv = findConversation(root); if (!conv) return json(res, 404, { error: T('대화를 찾을 수 없습니다') });
-    const members = membersOf(root); for (const m of conv.members) members.add(m);
-    const text = String(b.text || '').trim() || '이 대화를 여기서 포크했다. 지금까지의 상태를 한 줄로 확인하고, 이어서 진행할 준비가 됐다고 답해.';
-    const agent = AGENTS.includes(b.agent) ? b.agent : asAgent((conv.agents || [])[0]);
-    const cwd = String(b.cwd || conv.cwd || defaultCwd()); if (!fs.existsSync(cwd)) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
-    const mode = asMode(b.mode);
-    const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
-    const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
-    const cutTs = b.uptoTs ? String(b.uptoTs) : null;
-    const job = { id: nextJobId(), agent, text, cwd, mode, model, effort, attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), forkFrom: root, cutTs, members, kind: 'fork' };
-    if (agent === 'claude' && conv.latest && conv.latest.claude && !cutTs) { job.resumeId = conv.latest.claude; job.fork = true; }
-    const name = String(b.name || '').trim().slice(0, 80) || `${conv.name || '대화'} (포크)`;
-    job.forkName = name; job.forkSourceName = conv.name || '';
-    enqueue(job);
-    return json(res, 200, { jobId: job.id, agent, native: !!job.fork });
   }
   if (req.method === 'POST' && url.pathname === '/api/review') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }

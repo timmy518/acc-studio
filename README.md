@@ -244,6 +244,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 | `src/server/history-routes.js` | Conversation history, work records, file diffs, exports and summaries |
 | `src/server/window-status.js` | Window status, live events and replay on reconnect |
 | `src/server/agent-routes.js` | Window tool requests from models, per-turn permissions and approval responses |
+| `src/server/job-routes.js` | Uploads, sending and switching requests, cancellation, job status, forwarding and forks |
 | `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
 | `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |

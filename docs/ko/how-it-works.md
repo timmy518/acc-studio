@@ -74,7 +74,7 @@ flowchart LR
 - `src/server/open-session.js`는 Claude 앱의 세션 목록과 Codex의 로컬 기록을 확인하고, 데스크톱 앱이나 터미널에서 세션을 엽니다. `live-view.js`는 `/api/open` 요청이 이 PC에서 왔는지와 세션 ID 형식을 확인합니다.
 - 모델이 `work_branch`를 호출하면 `agent-routes.js`가 `/api/work-branch` 요청이 이 PC에서 왔는지, 분기 열쇠가 실행 중인 턴의 것인지 확인합니다. `src/server/work-branch.js`는 다른 모델에 분기 작업을 맡기고 필요할 때 합치기 승인을 요청합니다. 사본 생성과 파일 합치기는 `src/studio/core/studio-branch.js`가 맡습니다.
 - `src/server/model-catalog.js`는 로컬에서 실행할 Codex CLI의 모델 목록을 조회하고 Codex·Antigravity 작업자 목록을 `worker-models-cache.json`에 보관합니다. 로컬 Antigravity 목록은 `agy-cli.js`의 `agyModels`에서 받습니다.
-- `src/server/conversation-batches.js`는 어떤 요청을 함께 보냈는지 추적합니다. 예전에 따로 저장된 대화에서는 같은 폴더에서 2분 이내에 서로 다른 모델이 같은 첫 요청을 받은 경우를 찾습니다. `live-view.js`는 HTTP 요청을 처리하고 실행 중인 작업의 세션을 대화에 연결합니다.
+- `src/server/conversation-batches.js`는 어떤 요청을 함께 보냈는지 추적합니다. 예전에 따로 저장된 대화에서는 같은 폴더에서 2분 이내에 서로 다른 모델이 같은 첫 요청을 받은 경우를 찾습니다. `job-routes.js`는 같은 묶음으로 보낸 요청이 이어 갈 대화를 첫 요청에서 정합니다.
 - `src/server/context-monitor.js`는 대화별로 각 모델의 컨텍스트 사용량을 갱신합니다. `/api/context-usage`에는 실행 중인 턴의 값을 우선 보냅니다. 실시간 값이 없으면 해당 세션의 턴 기록을 조회하고, 기록을 읽을 수 없거나 값이 없으면 메모리에 남은 마지막 값을 씁니다. `context-usage.js`가 모델별 창 크기를 저장하고 사용률을 계산합니다.
 - `src/server/context-continuation.js`는 마지막 모델 호출의 컨텍스트 크기를 설정값과 비교해 새 세션에 넘길 맥락 묶음을 준비합니다. 다른 모델이 긴 대화에 합류하면 앞부분을 목차로 정리합니다. `live-view.js`가 턴을 시작하고 알림을 보냅니다.
 - `src/server/conversation-helpers.js`는 첫 요청과 답변으로 제목 없는 대화의 제목을 짓거나, 요약 요청을 받으면 대화 기록을 Claude Haiku로 요약합니다. 서버가 턴이 끝난 뒤 제목 생성을 요청하고 `src/server/history-routes.js`가 `/api/summarize` 경로를 처리합니다. `schedules.js`의 일일 다이제스트도 같은 Haiku 호출을 사용하며, 이 호출은 사용량을 기록하고 한도 갱신을 처리합니다.
@@ -140,7 +140,7 @@ sequenceDiagram
 
 1. 입력줄에서 보내면 화면이 `POST /api/send`를 부릅니다. 본문에는 모델(`agent`), 내용, 작업 폴더(`cwd`), 권한(`safe`·`auto`·`readonly`·`plan`), 모델과 강도, 첨부, 이어 갈 대화(`sessionId`), 여러 모델 묶음 표시(`group`)가 들어갑니다.
 2. 서버는 폴더가 실제로 있는지 확인합니다. 대화가 쓰던 폴더가 없어졌으면 그 대화가 마지막으로 쓴 폴더 중 아직 있는 곳으로 옮겨 실행하고 그렇다고 알립니다.
-3. 첨부가 있으면 요청 끝에 `[첨부 파일]` 목록과 열어 보는 방법을 덧붙입니다.
+3. `job-routes.js`는 첨부 경로의 실제 위치를 확인합니다. 업로드 폴더 안에 있는 일반 파일 중 앞에서부터 최대 10개를 골라 요청 끝에 `[첨부 파일]` 목록과 여는 방법을 덧붙입니다. Codex에서 `persistent`를 고르면 모델 목록을 갱신한 뒤 선택한 모델이나 기본 모델의 지원 여부를 확인합니다. 지원하지 않으면 대기열에 넣기 전에 오류를 돌려줍니다.
 4. 어느 대화에 붙을지 정합니다. 규칙은 [대화와 세션](#대화와-세션)에 있습니다.
 5. `src/server/job-queue.js`의 `enqueue`가 `blockedBy`로 다음 조건을 차례로 확인합니다. 처음 맞는 조건이 대기 이유가 됩니다.
    - `update` — Claude CLI 업데이트가 끝날 때까지 Claude 턴만 기다립니다.
@@ -573,6 +573,7 @@ flowchart TB
 - `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
 - `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
 - `src/server/agent-routes.js` — `createAgentRoutes`, `settingsToolOn`, `keyOk`, `requestApproval`, `decideApproval`, `agent`, `send`, `delegate`, `ownJob`
+- `src/server/job-routes.js` — `createUploads`, `validAttachment`, `createJobRoutes`, `send`, `lastFolder`, `preempt`, `stop`, `status`, `relay`, `fork`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

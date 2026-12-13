@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.42 — 2026-12-13
+
+### Changed
+
+- Moved requests from the composer and job status checks to `src/server/job-routes.js`. Folder recovery, multi-model sends, Run now, forwarding and forks work as before.
+- Added the module to the pre-restart syntax checks and added tests for attachment paths and counts, persistent support, job switching and conversation reuse.
+
 ## 1.6.41 — 2026-12-13
 
 ### Changed

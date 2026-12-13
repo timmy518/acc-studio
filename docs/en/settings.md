@@ -683,7 +683,8 @@ These are differences confirmed in the code.
 - `src/server/agent-settings.js` — agent settings key list, allowed values, approval marks
 - `web/side-terminal.js`, `web/side-browser.js` — the two switches of ⚙ **Side pane** (`spRemoteTerm`, `spRemoteBrowser`)
 - `web/side-pane.js` — the browser values `agentchat.sidePane.*`
-- `src/server/live-view.js` — `/api/setting`, `/api/schedule`, `/api/team`, `/api/relay`, `/api/debate`, `POST /api/instructions`
+- `src/server/live-view.js` — `/api/setting`, `/api/schedule`, `/api/team`, `/api/debate`, `POST /api/instructions`
+- `src/server/job-routes.js` — `/api/send`, `/api/relay`, `/api/fork`
 - `src/server/window-status.js` — `GET /api/instructions`
 - `src/server/conversation-messaging.js` — `agentLimitsOf`
 - `src/server/agent-routes.js` — `settings`, `delegate`
