@@ -4,6 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.33 — 2026-12-13
+
+### Fixed
+
+- When turn boundaries in the same folder shared a millisecond, one turn could incorrectly take credit for another turn’s edit or an unclaimed file. The server now breaks ties using the order in which it recorded starts, confirmed edits and finishes.
+
 ## 1.6.32 — 2026-12-13
 
 ### Changed

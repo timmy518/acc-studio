@@ -3,8 +3,8 @@
   "pairs": {
     "CHANGELOG.md": {
       "ko": "CHANGELOG.ko.md",
-      "enSha256": "3946ad0611fc9148b7bb76226ffeefcfe6d4bf99ca91090e14d502af73d3cded",
-      "koSha256": "9dd69b89cbbb3f3af05c6df85c80df857d343b8edd10bcb6ce5b8d8a7f6c31fc"
+      "enSha256": "9db0296a93608c552777aafcae7ab6b78bb9a178b6d71d801b568b37feac3c52",
+      "koSha256": "3cd2335cb55e16cef3f6bd97a98fb5a6fd2615954b096dd66aadac53320ea247"
     },
     "CONTRIBUTING.md": {
       "ko": "CONTRIBUTING.ko.md",
@@ -13,8 +13,8 @@
     },
     "README.md": {
       "ko": "README.ko.md",
-      "enSha256": "d4fb908998ac0afe8b31f9ed0979518dc7d183a2c5b8a6224aff9c475f81ba7a",
-      "koSha256": "0ef63ef5a23b4e009b9f480735c8690b005e3143adc5fcd50542b2ca6fc9b37a"
+      "enSha256": "196c38f3c07758c56b1d07745fb6d427498524ff8b5c8ff80e5b9383f6bfc107",
+      "koSha256": "95a4d08396185ff9c2b3b958fe1765f6caf0a3cfaf8dd9b3bb178d2a160f9e07"
     },
     "deploy/NAS-install-guide.md": {
       "ko": "deploy/NAS-install-guide.ko.md",
@@ -93,8 +93,8 @@
     },
     "docs/en/operations.md": {
       "ko": "docs/ko/operations.md",
-      "enSha256": "0aef8d4ec8e80056a75581c2449d59b5b4580c2b91043eec975ea1379813f57a",
-      "koSha256": "9442eb44b30d7a9949c8cfc74fbbbc653e1074fc1995dad0853c7a32d1c9f116"
+      "enSha256": "e96c217b6a1aa925e2daaf03beca23b2a0f2791d12a42b7ffbb0a696e5012104",
+      "koSha256": "07724174b8c18408dfa9d9b3ec0d86da72b07f2ddc8103a9dd8b343051ba4348"
     },
     "docs/en/permissions.md": {
       "ko": "docs/ko/permissions.md",
@@ -103,8 +103,8 @@
     },
     "docs/en/projects.md": {
       "ko": "docs/ko/projects.md",
-      "enSha256": "2919596cb7f25fbb29e0ba89e0fc311698013025071c93ef75d654a18ea798fe",
-      "koSha256": "d29a653de9de8b57789a9a3f76de19a52fc266718e20c395e01ec67d7c986d64"
+      "enSha256": "d6ee7a72f2b69067bc05ec400cb3ed2a5ba17481ec951f2d26d382f89a506bea",
+      "koSha256": "911382273449724bcf08c9aa752a115462e29e836eef19a774ef679c76108419"
     },
     "docs/en/remote-access.md": {
       "ko": "docs/ko/remote-access.md",
@@ -138,8 +138,8 @@
     },
     "docs/en/version-control.md": {
       "ko": "docs/ko/version-control.md",
-      "enSha256": "5408d0b04decdd2cbaf8191b3f56efe992d68e238dc9500e1b273065c5ba48e0",
-      "koSha256": "7e4b168bc87d327a84614cbe84f02569dd9f6425738aa9a600d35787a91fae9b"
+      "enSha256": "88b6226744f0349f82f3f105363362cfe4f556b8b79a2da407fe4c2ae32e0a26",
+      "koSha256": "7a062d5a960c3e71b9a1178127689c7f98d739e139e2aa629850a6749f378359"
     },
     "scripts/docs-shots/README.md": {
       "ko": "scripts/docs-shots/README.ko.md",

@@ -324,3 +324,72 @@ test('captureRegisteredBaselines honours job.projectFolders with WORK_SCOPE_BASE
   assert.equal(parent.length, 2);
   assert.equal(fx.v.captureRegisteredBaselines(null, { ...job('j4', 'codex', fx.proj), projectFolders: [] }).length, 2);
 });
+
+// Date.now() can stay on the same millisecond across two baselines, an edit and a finish.
+// Freeze it deliberately. A time-based sleep could hide this bug, especially on Windows.
+function sameTick(t) {
+  const fx = fixture(t, { autoPush: false });
+  const at = Date.now();
+  t.mock.method(Date, 'now', () => at);
+  const A = job('tick-A', 'claude', fx.proj, 'conv-A'), B = job('tick-B', 'codex', fx.proj, 'conv-B');
+  const begin = j => fx.v.watchBegin(j, [fx.proj]);
+  const end = j => fx.v.watchEnd(j, { settle: false });
+  const edit = (j, time) => fx.v.watchClaim(j, 'a.txt', time);
+  const inspect = j => fx.v.attribute(j, fx.proj, [{ file: 'a.txt', change: 'modify' }]);
+  return { fx, at, A, B, begin, end, edit, inspect };
+}
+
+test('same millisecond: both overlapping turns leave an unclaimed change unattributed', t => {
+  const { fx, A, B, begin, end, inspect } = sameTick(t);
+  begin(A); begin(B);
+  fx.write('a.txt', 'no claim\n');
+  assert.equal(inspect(A).unknown.length, 1);
+  end(A);
+  assert.equal(inspect(A).unknown.length, 1);
+  end(B);
+  assert.equal(inspect(B).unknown.length, 1);
+  assert.equal(inspect(A).own.length, 0);
+});
+
+test('same millisecond: a later confirmed edit belongs to the overlapping editor', t => {
+  const { fx, A, B, begin, end, edit, inspect } = sameTick(t);
+  begin(A); begin(B);
+  fx.write('a.txt', 'owned by B\n');
+  edit(B); end(B); end(A);
+  assert.deepEqual(inspect(A).foreign.map(x => x.jobId), [B.id]);
+  assert.equal(inspect(B).own.length, 1);
+});
+
+test('same millisecond: two consecutive turns do not overlap, even with claims', t => {
+  const { A, B, begin, end, edit, inspect } = sameTick(t);
+  begin(A); edit(A); end(A);
+  begin(B);
+  assert.deepEqual(inspect(B).related, []);
+  assert.equal(inspect(B).own.length, 1);
+  edit(B); end(B);
+  assert.deepEqual(inspect(A).related, []);
+  assert.deepEqual(inspect(B).related, []);
+});
+
+test('same millisecond: an earlier claim is in the baseline until the editor confirms a new edit', t => {
+  const { at, A, B, begin, end, edit, inspect } = sameTick(t);
+  begin(B); edit(B); begin(A);
+  assert.equal(inspect(A).unknown.length, 1);
+  edit(B, at - 100); // a late report with an older timestamp cannot supersede the first edit
+  assert.equal(inspect(A).foreign.length, 0);
+  edit(B);
+  assert.deepEqual(inspect(A).foreign.map(x => x.jobId), [B.id]);
+  B.editedPaths.push('a.txt');
+  end(B); end(A);
+  assert.deepEqual(inspect(A).foreign.map(x => x.jobId), [B.id]);
+});
+
+test('same millisecond: the end-of-turn file list does not re-date an earlier claim', t => {
+  const { A, B, begin, end, edit, inspect } = sameTick(t);
+  begin(B); edit(B); begin(A);
+  B.editedPaths.push('a.txt');
+  end(B); end(A);
+  assert.equal(inspect(A).related.length, 1);
+  assert.equal(inspect(A).unknown.length, 1);
+  assert.equal(inspect(A).foreign.length, 0);
+});

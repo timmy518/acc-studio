@@ -112,6 +112,8 @@ Text is kept as is, with nothing masked or encrypted. If a secret slips into an 
 
 ### 2.6 When several turns change the same folder at once
 
+The server compares each turn’s start and finish times. When the timestamps tie, it uses the order of events on that server. If B starts before A finishes, the turns overlap. If B starts after A finishes, they are consecutive. An edit A confirmed before B started is part of B’s baseline.
+
 When two turns work in the same folder at the same time, the diff computed after a turn ends also includes the other turn's changes. So the changed files are split into three groups.
 
 - Files confirmed as changed by that turn's edit tools, or files no other turn could have changed because no turns overlapped: saved as that turn's changes.

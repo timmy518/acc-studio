@@ -30,6 +30,13 @@ const normAbs = p => normDir(realish(p));
 const WATCH_KEEP_MS = 2 * 3600 * 1000; // ended turns stay comparable for two hours
 const WATCH_STALE_MS = 12 * 3600 * 1000; // a turn never ended (crash, lost finish) stops counting as running after this
 const MTIME_SLACK_MS = 2000; // a file modified this long after another turn ended cannot be that turn's write
+
+// Millisecond timestamps can tie even for distinct turns. Use the order observed by this
+// registry only for ties. In particular, end(A), start(B) is not an overlap.
+function startedBeforeEnd(a, b) {
+  if (b.endedAt == null) return true;
+  return a.startedAt < b.endedAt || (a.startedAt === b.endedAt && a.startOrder < b.endOrder);
+}
 // Paths a `git status --porcelain -z` listing names (renames list the new path, then the old one).
 const porcelainPaths = out => {
   const parts = String(out || '').split('\0'), names = [];
@@ -102,6 +109,7 @@ class WorkVersions {
     objects.initObjects(this.db);
     this.state=state;
     this.active = new Set();
+    this.watchOrder = 0;
     this.watch = new Map(); // jobId -> running turn's watched folders and claimed files
     this.recentWatch = new Map(); // ended turns, kept WATCH_KEEP_MS for overlap checks
     this._runJob = new Map(); // active version-space run -> jobId
@@ -118,7 +126,7 @@ class WorkVersions {
     let oldestOpen = Infinity;
     for (const w of this.watch.values()) oldestOpen = Math.min(oldestOpen, w.startedAt);
     // keep an ended turn while it is recent, or while a still-running turn started before it ended
-    for (const w of this.recentWatch.values()) if (w.endedAt < t - WATCH_KEEP_MS && !(oldestOpen < w.endedAt)) this.recentWatch.delete(w.jobId);
+    for (const w of this.recentWatch.values()) if (w.endedAt < t - WATCH_KEEP_MS && oldestOpen > w.endedAt) this.recentWatch.delete(w.jobId);
   }
   _watchOf(job) { return job && job.id != null ? (this.watch.get(String(job.id)) || this.recentWatch.get(String(job.id)) || null) : null; }
   watchBegin(job, folders = []) {
@@ -128,19 +136,21 @@ class WorkVersions {
       this._pruneWatch();
       const t = Date.now(), began = Date.parse(job.startedAt || ''); // the turn's own start time when it has one
       w = { jobId: String(job.id), conv: job.root || job.sessionId || job.resumeId || null, project: job.project || null, agent: job.agent || null, model: job.model || null,
-        startedAt: began <= t ? began : t, endedAt: null, folders: new Set(), claims: new Map(), runs: new Map() };
+        startedAt: began <= t ? began : t, startOrder: ++this.watchOrder, endedAt: null, endOrder: null,
+        folders: new Set(), claims: new Map(), runs: new Map() };
       this.watch.set(w.jobId, w);
     }
     for (const f of folders || []) if (f && typeof f === 'string') w.folders.add(normAbs(f));
     return w;
   }
-  // claims: normalized absolute path -> time of the turn's last confirmed edit of it.
+  // claims: normalized absolute path -> time and order of this turn's last confirmed edit.
   // bump=false only records a file not claimed yet (end-of-turn editedPaths must not move an earlier claim later).
   _claimInto(w, job, rawFile, at = Date.now(), bump = true) {
     if (!w || !rawFile || typeof rawFile !== 'string' || rawFile.includes('\0')) return;
     try {
       const key = normAbs(path.resolve(job?.cwd || '', rawFile));
-      if (bump || !w.claims.has(key)) w.claims.set(key, Math.max(at, w.claims.get(key) ?? -Infinity));
+      const prior = w.claims.get(key);
+      if (!prior || (bump && at >= prior.at)) w.claims.set(key, { at, order: ++this.watchOrder });
     } catch {}
   }
   // Call only for a confirmed edit (tool reported success); a denied or failed edit claims nothing.
@@ -150,21 +160,27 @@ class WorkVersions {
     const w = this._watchOf(job);
     if (!w) return null;
     for (const raw of (Array.isArray(job.editedPaths) ? job.editedPaths : [])) this._claimInto(w, job, raw, Date.now(), false);
-    if (w.endedAt == null) { w.endedAt = Date.now(); this.watch.delete(w.jobId); this.recentWatch.set(w.jobId, w); }
+    if (w.endedAt == null) {
+      w.endedAt = Date.now(); w.endOrder = ++this.watchOrder;
+      this.watch.delete(w.jobId); this.recentWatch.set(w.jobId, w);
+    }
     if (settle) this.settleUnattributed();
     return w;
   }
   // Split a folder's changes into this turn's own files, files another overlapping turn claimed, and unknown ones.
   attribute(job, folder, changes = []) {
-    const me = this._watchOf(job) || this.watchBegin(job) || { jobId: null, startedAt: Date.now(), endedAt: null, folders: new Set(), claims: new Map(), runs: new Map() };
+    const me = this._watchOf(job) || this.watchBegin(job) || { jobId: null, startedAt: Date.now(), startOrder: ++this.watchOrder, endedAt: null, folders: new Set(), claims: new Map(), runs: new Map() };
     for (const raw of (Array.isArray(job?.editedPaths) ? job.editedPaths : [])) this._claimInto(me, job, raw, Date.now(), false);
-    const root = realish(folder), rootKey = normDir(root), t = Date.now(), myEnd = me.endedAt ?? t;
+    const root = realish(folder), rootKey = normDir(root);
     // another turn's claim counts only when made at or after this turn started; an earlier one is already in this turn's baseline
-    const claimAt = (o, key) => { const at = o.claims.get(key); return at != null && at >= me.startedAt; };
+    const claimAt = (o, key) => {
+      const claim = o.claims.get(key);
+      return claim && (claim.at > me.startedAt || (claim.at === me.startedAt && claim.order > me.startOrder));
+    };
     const related = [];
     for (const o of [...this.watch.values(), ...this.recentWatch.values()]) {
       if (o === me || (me.jobId != null && o.jobId === me.jobId)) continue;
-      if (!(o.startedAt < myEnd && (o.endedAt ?? t) > me.startedAt)) continue;
+      if (!startedBeforeEnd(o, me) || !startedBeforeEnd(me, o)) continue;
       // same folder watched (either nested in the other), or a file inside it claimed: the other turn could have written here
       if ([...o.folders].some(f => inside(f, rootKey) || inside(rootKey, f)) || [...o.claims.keys()].some(c => claimAt(o, c) && inside(rootKey, c))) related.push(o);
     }

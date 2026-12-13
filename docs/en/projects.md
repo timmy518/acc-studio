@@ -196,7 +196,7 @@ You turn auto-push on with **Turn on** in this list (section 7.1).
 
 ### 6.2 Files changed by another conversation
 
-Files changed by another turn that ran at the same time are neither saved nor committed as changes of this turn. How this is decided is in [version-control.md](version-control.md) section 2.6.
+Files changed by another turn that ran at the same time are neither saved nor committed as changes of this turn. How this is decided is in [version-control.md](version-control.md) section 2.6. For equal timestamps, event order determines whether the turns overlapped and which edits were already in the baseline.
 
 ### 6.3 Records and references grouped by project
 

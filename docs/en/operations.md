@@ -301,11 +301,17 @@ The groups of `npm run test:all` are as follows. The `browser` suites are shown 
 | `browser` | Page tests that need headless Chrome (with fake APIs) |
 | `tools` | Tests that use optional tools (jj, dolt, doltgres, python). Most of them skip their own parts when a tool is missing |
 
-### Unresolved test failure — commit attribution `g2`
+### Commit attribution checks for events in the same millisecond
+
+Version 1.6.33 fixes event ordering within one millisecond. Run `node --test --test-name-pattern="same millisecond" tests/attribution-test.js` to check overlapping and consecutive turns, edits before and after a baseline, and the final file list with a frozen clock.
+
+With a frozen clock, 1.6.32 omitted the unattributed record in `g2` with auto-push both on and off. In `h` it assigned B2’s edit of `x.js` to A2. Version 1.6.33 passed both tests under the same conditions.
+
+The reports below describe earlier versions. Logs without timestamps cannot establish that every past failure had this cause.
 
 On 2026-12-12, `g2` in `tests/attribution-test.js` failed both in the full 1.6.5 run and when rerun separately (12 of that suite's 13 tests passed). In a project with auto-push disabled, two overlapping turns both recorded an unclaimed `n.txt` change as their own. The expected number of `unattributed_changes` records was 1; the actual number was 0.
 
-A likely cause is the strict `<` and `>` overlap comparison in `attribute` in `src/versions/work-versions.js`, which can miss starts and ends within the same millisecond. The failure log contains no timestamps for those events, so the cause is not yet confirmed. The schedule-module extraction includes no fix for this issue. A follow-up fix should reproduce it with a controlled clock and test both genuinely overlapping turns and immediately consecutive turns. A passing rerun alone does not establish that it is fixed.
+In 1.6.5, `attribute` used strict timestamp comparisons, so it could not order starts and finishes within a millisecond.
 
 In the full 1.6.9 run, the attribution suite passed 11 of 13 tests. Only the last 40 lines of its output were retained: they confirm a failure in `h` at `tests/attribution-test.js:216`, where A2 was expected to have no commit record after B2 claimed `x.js`, but had one record owning that file. The other failed test's name was not retained, so this run does not confirm another `g2` failure. A separate rerun passed all 13 tests. Neither the test file nor `src/versions/work-versions.js` changed in the team-module extraction; this suite exercises `WorkVersions` directly without importing `live-view.js` or `teams.js`. A separate diagnostic with controlled timestamps found that `WorkVersions.attribute` returned `own` for both kinds of case when the start and attribution times matched, but `foreign` for the `h` case and `unknown` for the `g2` case after 1 ms. This boundary can explain the symptoms, but the original failure timestamps are unavailable, so the cause remains unconfirmed. It is still unfixed; the passing rerun does not establish a fix.
 
