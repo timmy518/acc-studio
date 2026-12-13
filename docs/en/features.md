@@ -744,7 +744,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 - **When it is refused**:
   - When work is running or queued, or something is in progress such as the next step of a debate or team, an automatic review about to start, a revert, or writing a summary or digest.
   - When a command a model ran in a side pane terminal has not finished. Shells you opened and browser tabs do not block it (a restart ends the shells and clears the browser tab list).
-  - When the saved `live-view.js` has a syntax error.
+  - When `live-view.js` or a module on the [restart checklist](../../src/server/restart-guard.js) has a syntax error.
   - When the auto-start loop is not running (shutting down would leave the server down). The loop is started by the auto-start script in the startup programs ([Operations and troubleshooting](operations.md)).
   - While the Claude CLI is being updated, or an immediate backup or restore is in progress.
 - **Keep in mind**: it works only in a window opened on this PC. Once a restart is accepted, new requests are refused with the error "The server is restarting".
@@ -798,6 +798,7 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/conversation-batches.js` tracks requests sent together, finds the conversation shared by the selected models and identifies earlier sends that can be merged.
 - `src/server/open-session.js` — `claudeAppLinks`, `handOffToClaudeApp`, `openElsewhere`
 - `src/server/model-catalog.js` selects the Codex and Antigravity model lists and orders the reasoning effort choices supported by the Codex models.
+- `src/server/model-choices.js` supplies the same model lists and effort options to the window and the `settings` tool. The selected Codex model must support `persistent` to use that effort.
 - `src/server/auto-review.js` selects a reviewer and its permission mode, builds the review prompt and schedules the review in the same conversation after five seconds.
 - `src/server/context-continuation.js` prepares a context pack for a fresh session, builds an index of older turns for a model joining the conversation, and passes `turn_context` queries to the turn store.
 - `src/server/conversation-helpers.js` generates titles for untitled conversations and summarizes conversation transcripts with Claude Haiku.

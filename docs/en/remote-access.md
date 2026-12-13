@@ -176,7 +176,7 @@ When the server starts, the console prints these lines (in Korean):
 
 - `src/server/request-trust.js` — what counts as this PC, trusted proxies, the visitor's address, the HTTPS check
 - `src/server/login-limit.js` — per-address and overall failure limits, IPv6 per /64
-- `src/server/live-view.js` — `--proxy`, `--tunnel-port` (`TUNNEL_PORT`, listening on the tunnel port)
+- `src/server/server-listeners.js` — `--proxy`, `--tunnel-port` (`TUNNEL_PORT`, listening on the tunnel port)
 - `src/server/window-access.js` — `/api/login`, recovery codes and per-device access information
 - `src/server/window-status.js` — `tunnel` in `/api/meta`
 - `tests/request-trust-test.js`, `tests/login-trust/login-trust-test.js` — tests of the rules and limits

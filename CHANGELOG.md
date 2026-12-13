@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.64 — 2026-12-13
+
+### Changed
+
+- Moved agent names, permission modes, effort syntax and the choices shown in the window and the settings tool to `src/server/model-choices.js`. The per-model checks for `persistent` are unchanged.
+- Added the module to the pre-restart syntax checks and added tests for agent and permission defaults, debate partners, catalog changes and retry after a failed lookup.
+
 ## 1.6.63 — 2026-12-13
 
 ### Changed

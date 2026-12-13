@@ -443,6 +443,7 @@
 - `src/server/snapshot-git.js` — Git 명령을 지정한 작업 폴더에서 실행합니다. 일반 명령은 60초, 스냅샷을 위한 `git add`는 180초가 지나면 프로세스 종료를 요청합니다. 파일 내용은 바이트 그대로 받고 오류 메시지는 UTF-8로 읽습니다. 복원 전에 현재 실행 중인 작업을 조회합니다.
 - `src/server/server-listeners.js` — 기본 포트를 열기 전에 `127.0.0.1`에서 같은 포트에 연결해 봅니다. 이미 응답하는 프로그램이 있거나 기본 포트를 다른 프로그램이 사용하면 종료 코드 3으로 끝납니다. 터널 포트만 열지 못하면 오류를 남기고 기본 서버를 계속 실행합니다.
 - `src/server/restart-guard.js` — 실행·대기 중인 턴과 단계 사이에 진행 중인 작업을 확인합니다. 재시작 전에 저장된 파일의 문법과 자동 실행 루프를 점검하고, 요청을 수락하면 0.5초 뒤 서버를 종료합니다.
+- `src/server/model-choices.js` — 모델과 권한 모드에 쓸 수 있는 이름과 기본값을 정합니다. 화면과 설정 도구가 요청할 때마다 세 모델의 최신 목록과 추론 강도 선택지를 모읍니다.
 - `src/server/conversation-purge.js` — 대화 삭제 전 검사와 삭제 표시 저장(`deleteConversation`), 남은 정리 재시도(`purgePending`)
 - `src/server/window-settings.js` — 기본 작업 폴더 선택(`defaultCwd`), 턴 시간 제한 계산(`turnTimeoutMs`), 설정 변경(`applySetting`)
 - `src/server/job-queue.js` — 대기열 등록과 대기 이유(`enqueue`, `blockedBy`), 대기 카드 정보(`queuedView`), 다음 턴 실행과 전환(`pump`, `preemptJob`)

@@ -690,6 +690,7 @@ These are differences confirmed in the code.
 - `src/server/window-status.js` — `GET /api/instructions`
 - `src/server/conversation-messaging.js` — `agentLimitsOf`
 - `src/server/agent-routes.js` — `settings`, `delegate`
+- `src/server/model-choices.js` — `createModelChoices`, `AGENTS`, `MODES`, `EFFORT_RE`
 - `src/server/window-settings.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvFlags`, `setConvName`, `defaultsOf`, `applyDefaults`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `web/chat.html` — ⚙ Settings panel, composer, conversation menu, each panel, localStorage keys
 - `web/chat-ui.css` — the colour and font variables every screen shares (`:root`)

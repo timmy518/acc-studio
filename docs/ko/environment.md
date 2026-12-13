@@ -237,7 +237,10 @@ PC 한 대 구성의 설치 순서는 [getting-started.md](getting-started.md)�
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 덮어쓰기 파일 읽기, 포트·`--lan`·`--proxy`, 기본 경로, CLI 위치, `AGENT_CHAT_LOOP_PID`
+- `src/server/live-view.js` — 로컬 설정 파일 읽기와 기본 경로
+- `src/server/server-listeners.js` — `PORT`, `--lan`, `--proxy`, `--tunnel-port`
+- `src/server/cli-runtime.js` — `CLAUDE_BIN`, `CODEX_BIN`, `AGY_BIN`
+- `src/server/restart-guard.js` — `AGENT_CHAT_LOOP_PID`
 - `src/server/window-status.js` — `/api/meta`
 - `src/server/history-routes.js` — `/api/usage`
 - `src/server/launch-guard.js` — 서버가 시작할 때 지우는 API 과금 환경변수

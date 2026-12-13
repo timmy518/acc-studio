@@ -212,7 +212,8 @@ env = { AGENT_CHAT_PORT = "<서버 포트>" }
 
 - `hooks/agentchat-mcp.js`, `hooks/approval-mcp.js`, `hooks/claude-mcp.js`
 - `hooks/handoff.js`, `hooks/handoff-agy.js`, `hooks/handoff-project.js`(머리 주석)
-- `src/server/live-view.js` — `createCodexAppServer` 호출부, `/api/approval/ask`, `PORT`
+- `src/server/live-view.js` — `createCodexAppServer` 호출부, `PORT`
+- `src/server/agent-routes.js` — `/api/approval/ask`, `/api/agent/*`
 - `src/server/agy-acp.js` — `startAgyAcp`, `agyPermission` (`session/new`·`session/resume`·`session/load`)
 - `src/server/agent-command.js` — `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/codex-appserver.js` — app-server 실행, 권한별 정책, MCP 확인 요청 처리

@@ -744,7 +744,7 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 - **거절되는 경우**:
   - 진행·대기 중인 작업이 있거나, 토론·팀의 다음 단계, 곧 시작할 자동 검토, 되돌리기, 요약·다이제스트 작성 같은 일이 진행 중일 때.
   - 모델이 옆 패널 터미널에서 실행한 명령이 아직 끝나지 않았을 때. 사용자가 열어 둔 셸과 브라우저 탭은 막지 않습니다(다시 시작하면 셸은 끝나고 브라우저 탭 목록은 사라집니다).
-  - 저장된 `live-view.js`에 문법 오류가 있을 때.
+  - 저장된 `live-view.js` 또는 [재시작 검사 목록](../../src/server/restart-guard.js)에 있는 모듈에 문법 오류가 있을 때.
   - 자동 실행 루프가 돌고 있지 않을 때(그대로 끄면 서버가 다시 뜨지 않으므로). 루프는 시작 프로그램의 자동 실행 스크립트가 띄웁니다([운영과 문제 해결](operations.md)).
   - Claude CLI를 업데이트하는 중이거나, 즉시 백업·복원이 진행 중일 때.
 - **알아둘 점**: 이 PC에서 연 창에서만 됩니다. 다시 시작을 받아들인 뒤에는 새 요청이 "서버를 다시 시작하는 중입니다" 오류로 거절됩니다.
@@ -798,6 +798,7 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 - `src/server/conversation-batches.js`는 함께 보낸 요청을 묶고, 선택한 모델들이 공유하는 대화와 과거 동시 전송 중 합칠 수 있는 대화를 찾습니다.
 - `src/server/open-session.js` — `claudeAppLinks`, `handOffToClaudeApp`, `openElsewhere`
 - `src/server/model-catalog.js`는 Codex·Antigravity의 모델 목록을 고르고, Codex 모델이 지원하는 추론 강도를 표시 순서로 정리합니다.
+- `src/server/model-choices.js`는 창과 `settings` 도구에 같은 모델 목록과 강도 선택지를 제공합니다. `persistent`는 선택한 Codex 모델이 지원하는 경우에만 쓸 수 있습니다.
 - `src/server/auto-review.js`는 답변을 검토할 모델과 권한을 고르고, 검토 요청을 만들어 5초 뒤 같은 대화에 넣도록 예약합니다.
 - `src/server/context-continuation.js`는 새 세션에 넘길 맥락 묶음과 다른 모델에 넘길 이전 기록의 목차를 준비하고, `turn_context` 요청을 기록 저장소에 전달합니다.
 - `src/server/conversation-helpers.js`는 Claude Haiku로 제목 없는 대화의 제목을 짓고 대화 기록을 요약합니다.

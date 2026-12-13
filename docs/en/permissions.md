@@ -312,7 +312,9 @@ Use Bypass only for work you trust. A server restart (`/api/restart`) is refused
 ## Source code
 
 - `src/server/auto-review.js` — `maybeAutoReview` uses the conversation’s review settings to create a read-only or safe-mode review turn.
-- `src/server/live-view.js` — `MODES`, `asMode`, `jobKey`, `isLoopback`
+- `src/server/model-choices.js` — `MODES`, `asMode`, `asAgent`
+- `src/server/cli-runtime.js` — `jobKey`
+- `src/server/request-trust.js` — `isLocal` (`isLoopback`)
 - `src/server/window-http.js` — `sameOrigin`, `/api/restart`, `/api/token/rotate`
 - `src/server/window-access.js` — `authed`
 - `src/server/agent-routes.js` — `keyOk`, `ownJob`, `settingsToolOn`, `/api/approval/ask`, `/api/approval/decide`, `/api/agent/*`

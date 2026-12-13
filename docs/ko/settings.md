@@ -690,6 +690,7 @@
 - `src/server/window-status.js` — `GET /api/instructions`
 - `src/server/conversation-messaging.js` — `agentLimitsOf`
 - `src/server/agent-routes.js` — `settings`, `delegate`
+- `src/server/model-choices.js` — `createModelChoices`, `AGENTS`, `MODES`, `EFFORT_RE`
 - `src/server/window-settings.js` — `applySetting`, `setInstructions`, `setConvRole`, `setConvReview`, `setConvFlags`, `setConvName`, `defaultsOf`, `applyDefaults`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `web/chat.html` — ⚙ 설정 패널, 입력줄, 대화 메뉴, 각 패널, localStorage 키
 - `web/chat-ui.css` — 모든 화면이 함께 쓰는 색·글꼴 변수(`:root`)

@@ -312,7 +312,9 @@ Codex가 물어 오는 요청과 처리:
 ## 근거 코드
 
 - `src/server/auto-review.js` — `maybeAutoReview`가 대화의 검토 설정에 따라 검토 턴을 읽기 전용 또는 안전 모드로 만듭니다.
-- `src/server/live-view.js` — `MODES`, `asMode`, `jobKey`, `isLoopback`
+- `src/server/model-choices.js` — `MODES`, `asMode`, `asAgent`
+- `src/server/cli-runtime.js` — `jobKey`
+- `src/server/request-trust.js` — `isLocal` (`isLoopback`)
 - `src/server/window-http.js` — `sameOrigin`, `/api/restart`, `/api/token/rotate`
 - `src/server/window-access.js` — `authed`
 - `src/server/agent-routes.js` — `keyOk`, `ownJob`, `settingsToolOn`, `/api/approval/ask`, `/api/approval/decide`, `/api/agent/*`

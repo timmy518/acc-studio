@@ -237,7 +237,10 @@ The install steps for a single PC are in [getting-started.md](getting-started.md
 
 ## Source code
 
-- `src/server/live-view.js` — reading the override file, port, `--lan` and `--proxy`, default paths, CLI locations, `AGENT_CHAT_LOOP_PID`
+- `src/server/live-view.js` — local configuration file and default paths
+- `src/server/server-listeners.js` — `PORT`, `--lan`, `--proxy`, `--tunnel-port`
+- `src/server/cli-runtime.js` — `CLAUDE_BIN`, `CODEX_BIN`, `AGY_BIN`
+- `src/server/restart-guard.js` — `AGENT_CHAT_LOOP_PID`
 - `src/server/window-status.js` — `/api/meta`
 - `src/server/history-routes.js` — `/api/usage`
 - `src/server/launch-guard.js` — the API billing environment variables the server removes at start

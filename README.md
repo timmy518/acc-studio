@@ -264,6 +264,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 | `src/server/snapshot-git.js` | Git commands for snapshots, folder checks and repository setup, plus automatic snapshot defaults |
 | `src/server/server-listeners.js` | Listen address and ports, duplicate server check, main and tunnel listeners |
 | `src/server/restart-guard.js` | Work that delays a restart, syntax checks for saved files and autostart loop detection |
+| `src/server/model-choices.js` | Agent names, permission modes, effort input and choices for the window and the settings tool |
 | `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
 | `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |

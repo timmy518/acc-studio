@@ -103,21 +103,13 @@ const CODEX_INDEX = path.join(importHome, '.codex', 'session_index.jsonl');
 // button always works. AGENT_CHAT_JOB_TIMEOUT_MS is only the starting value of a server where nothing was chosen in ⚙ yet.
 const ENV_TIMEOUT_MS = Math.max(0, Number(process.env.AGENT_CHAT_JOB_TIMEOUT_MS || 0));
 const timeoutLabel = ms => (ms >= 60000 ? T`${Math.round(ms / 60000)}분` : T`${Math.max(1, Math.round((ms || 0) / 1000))}초`);
-// Permission modes (the user's decision, 2026-12-10): safe, auto, read-only and plan follow each program's own modes; bypass (권한 무시)
-// asks nothing at all.
-const MODES = ['safe', 'auto', 'bypass', 'readonly', 'plan'];
-const asMode = (m, d = 'safe') => (MODES.includes(m) ? m : d);
+const { AGENTS, NAME, MODES, EFFORT_RE, asAgent, asMode, other, othersOf, createModelChoices } = require('./model-choices');
 const INTERNAL_DIR = /[\\/]OpenAI[\\/]Codex[\\/]/i;
 
 const {
   CLAUDE_BIN, CODEX_BIN, AGY_BIN, HELPER_FALLBACK, helperDir, APPROVAL_MCP, AGENTCHAT_MCP,
   spawnModel, cleanChildEnv, cleanChildOverrides, jobKey,
 } = createCliRuntime({ HOME, LOG, APP_ROOT });
-const NAME = { claude: 'Claude', codex: 'Codex(GPT)', antigravity: 'Antigravity(Gemini)' };
-const AGENTS = ['claude', 'codex', 'antigravity'];
-const asAgent = (v, d) => (AGENTS.includes(v) ? v : (d || 'claude'));
-const other = a => (a === 'claude' ? 'codex' : 'claude'); // the Claude↔Codex counterpart (debate default, "상대" review)
-const othersOf = a => AGENTS.filter(x => x !== a).map(x => NAME[x]).join('·');
 
 // ---------- access from other devices: loopback needs nothing; anything else needs the shared password cookie ----------
 const { createWindowAccess, safeEq } = require('./window-access');
@@ -139,8 +131,6 @@ const access = createWindowAccess({
 const { TOKEN_DIR, TOKEN_FILE, LOGIN_GLOBAL_LIMIT, authed } = access;
 
 // ---------- model choices ----------
-const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const EFFORT_RE = /^(minimal|low|medium|high|xhigh|max|ultra|persistent|none)?$/; // Model-specific support for persistent is checked after resolving the model.
 const { agyModels, noteAgySessionModels, agyLimitsRefresh } = require('./agy-cli').createAgyCli({
   AGY_BIN, spawnModel, cleanChildEnv, helperDir, broadcast, noteLimits: (...args) => noteLimits(...args),
 });
@@ -281,13 +271,9 @@ const {
 if (versions) versions.commitCredit = () => sessions.settings.commit || {};
 // an auto-push that still failed after its retry is shown in every open window, not only kept in the push log
 if (versions) versions.onAutoPushFail = x => broadcast('autopush.failed', { folder: x.folder || '', project: x.project || '', error: String(x.error || '').slice(0, 300), retried: !!x.retried });
-// The settings tool and a newly opened window must see the same model choices.
-function modelChoices() {
-  return {
-    claude: claudeModelList(), claudeEfforts: CLAUDE_EFFORTS, codex: effectiveCodexModels(),
-    codexLevels: codexLevelUnion(), antigravity: effectiveAgyModels(),
-  };
-}
+const modelChoices = createModelChoices({
+  claudeModelList: () => claudeModelList(), effectiveCodexModels, codexLevelUnion, effectiveAgyModels,
+});
 // The models' settings tool (agentchat `settings`): the keys above, described, checked and applied by agent-settings.js.
 const agentSettings = require('./agent-settings').createAgentSettings({
   get sessions() { return sessions; }, saveSessions: () => saveSessions(), norm, defaultsOf, applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
