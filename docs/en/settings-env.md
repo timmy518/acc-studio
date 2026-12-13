@@ -198,13 +198,18 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 | `AGENTCHAT_TOOLS_DIR` | `<program folder>\tools` | Folder where `npm ci` and `npm run tools` put jj and Dolt (in its `bin`). The server looks in its `bin` first too. An absolute path, given the same to the install and to the server | Install script (`scripts/install-tools.js`), server | None |
 | `AGENTCHAT_SKIP_TOOLS` | None | `1`: `npm ci` and `npm install` do not download jj and Dolt (nor do they when `CI` is set). `npm run tools` runs regardless | Install script | None |
 
-For what the work record feature means, see [version-control.md](version-control.md). The variables above from `WORK_VERSION_STATE_DIR` to `WORK_STUDIO_UI`, and `AGENT_CHAT_LOOP_PID`, are taken out of the environment when the server starts a model CLI.
+For what the work record feature means, see [version-control.md](version-control.md). `src/server/cli-runtime.js` removes these 13 server-only variables from the child environment when launching a local turn.
+
+- `WORK_VERSION_STATE_DIR`, `WORK_VERSION_AREA`, `WORK_VERSION_LIBRARY`, `NAS_CATALOG_DIR`
+- `WORK_ALLOW_ANY_FOLDER`, `WORK_ALLOW_REMOTE`, `WORK_TRACK_ONLY`
+- `WORK_ISOLATE_IMPORTS`, `WORK_ENABLE_FILE_JOURNAL`, `WORK_VERSIONS_DISABLE`, `WORK_ALLOW_TEMP_AUTO`
+- `WORK_STUDIO_UI`, `AGENT_CHAT_LOOP_PID`
 
 ### 5-4. Model CLIs
 
 | Name | Default | Meaning | Read by | When it overlaps |
 |---|---|---|---|---|
-| `CLAUDE_BIN` | `%USERPROFILE%\.local\bin\claude.exe` if it exists, otherwise `claude` | Claude Code executable | Server, worker, `hooks/claude-mcp.js` | None |
+| `CLAUDE_BIN` | The server checks `.local/bin/claude.exe` and `.local/bin/claude` under the home directory, then `claude` on PATH | Claude Code executable | Server, worker, `hooks/claude-mcp.js` | None |
 | `CODEX_BIN` | The `codex.exe` of the global npm install if it exists, otherwise `codex` | Codex executable | Server, worker | None |
 | `AGY_BIN` | `%USERPROFILE%\AppData\Local\agy\bin\agy.exe` if it exists, otherwise `agy` | Antigravity CLI executable | Server, worker | None |
 | `AGENT_CHAT_CLI_RUNNER` | None | When set, every model CLI is started as `<this value> <executable> <arguments…>` (for running as a service) | Server | None |
@@ -504,7 +509,7 @@ The hooks in the `hooks/` folder run when each CLI starts and ends a turn: they 
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js`, `bin/backup.js`, `bin/gateway.js`, `bin/ops-health.js` — launch commands and the values each way of running sets
 - `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/docker-compose.yml`, `deploy/Dockerfile` — NAS launch, vault CLI, container values
 - `src/server/live-view.js` — launch arguments, server environment variables, state file paths, environment variables passed to model CLIs, `cleanChildEnv`
-- `src/server/cli-command.js`, `src/server/claude-inbox.js`, `src/server/chat-page.js` — `AGENT_CHAT_CLI_RUNNER`, `CLAUDE_SESSIONS_DIR`, `WORK_ISOLATE_IMPORTS`
+- `src/server/cli-runtime.js`, `src/server/cli-command.js`, `src/server/claude-inbox.js`, `src/server/chat-page.js` — `AGENT_CHAT_CLI_RUNNER`, `CLAUDE_SESSIONS_DIR`, `WORK_ISOLATE_IMPORTS`
 - `src/backup/backup-automatic.js`, `src/backup/backup-state.js`, `src/backup/backup-incremental.js` — backup environment variables, backup CLI, default backup location
 - `src/auth/secret-vault.js`, `src/auth/login-auth.js` — locations of the vault, backup settings and sign-in files
 - `src/versions/work-versions.js`, `src/versions/work-diff.js`, `src/versions/file-journal.js` — work record environment variables, `work-context.json` format

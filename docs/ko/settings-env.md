@@ -198,13 +198,18 @@
 | `AGENTCHAT_TOOLS_DIR` | `<프로그램 폴더>\tools` | `npm ci`·`npm run tools`가 jj·Dolt를 넣는 폴더(그 안의 `bin`). 서버도 이 폴더의 `bin`을 가장 먼저 찾습니다. 절대 경로로, 설치할 때와 서버에 똑같이 줍니다 | 설치 스크립트(`scripts/install-tools.js`), 서버 | 없음 |
 | `AGENTCHAT_SKIP_TOOLS` | 없음 | `1`이면 `npm ci`·`npm install`이 jj·Dolt를 받지 않습니다(`CI`가 있을 때도 받지 않음). `npm run tools`는 이 값과 상관없이 돕니다 | 설치 스크립트 | 없음 |
 
-작업 기록 기능의 뜻은 [version-control.md](version-control.md)를 보세요. 위의 `WORK_VERSION_STATE_DIR`부터 `WORK_STUDIO_UI`까지와 `AGENT_CHAT_LOOP_PID`는 서버가 모델 CLI를 띄울 때 환경에서 빼서 넘깁니다.
+작업 기록 기능의 뜻은 [version-control.md](version-control.md)를 보세요. `src/server/cli-runtime.js`는 로컬 턴을 실행할 때 자식 프로세스 환경에서 다음 서버 전용 변수 13개를 뺍니다.
+
+- `WORK_VERSION_STATE_DIR`, `WORK_VERSION_AREA`, `WORK_VERSION_LIBRARY`, `NAS_CATALOG_DIR`
+- `WORK_ALLOW_ANY_FOLDER`, `WORK_ALLOW_REMOTE`, `WORK_TRACK_ONLY`
+- `WORK_ISOLATE_IMPORTS`, `WORK_ENABLE_FILE_JOURNAL`, `WORK_VERSIONS_DISABLE`, `WORK_ALLOW_TEMP_AUTO`
+- `WORK_STUDIO_UI`, `AGENT_CHAT_LOOP_PID`
 
 ### 5-4. 모델 CLI
 
 | 이름 | 기본값 | 뜻 | 읽는 곳 | 겹칠 때 |
 |---|---|---|---|---|
-| `CLAUDE_BIN` | `%USERPROFILE%\.local\bin\claude.exe`가 있으면 그것, 없으면 `claude` | Claude Code 실행 파일 | 서버, 워커, `hooks/claude-mcp.js` | 없음 |
+| `CLAUDE_BIN` | 서버는 홈의 `.local/bin/claude.exe`, `.local/bin/claude`, PATH의 `claude` 순으로 확인 | Claude Code 실행 파일 | 서버, 워커, `hooks/claude-mcp.js` | 없음 |
 | `CODEX_BIN` | npm 전역 설치의 `codex.exe`가 있으면 그것, 없으면 `codex` | Codex 실행 파일 | 서버, 워커 | 없음 |
 | `AGY_BIN` | `%USERPROFILE%\AppData\Local\agy\bin\agy.exe`가 있으면 그것, 없으면 `agy` | Antigravity CLI 실행 파일 | 서버, 워커 | 없음 |
 | `AGENT_CHAT_CLI_RUNNER` | 없음 | 정하면 모든 모델 CLI를 `<이 값> <실행 파일> <인수…>`로 띄웁니다(서비스로 돌릴 때) | 서버 | 없음 |
@@ -505,7 +510,7 @@ Docker 이미지와 Compose 파일의 나머지 값(포트 매핑, 볼륨)은 [c
 - `bin/server.js`, `bin/option-a.js`, `bin/lab.js`, `bin/worker.js`, `bin/backup.js`, `bin/gateway.js`, `bin/ops-health.js` — 실행 명령과 실행 방식별 값
 - `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/docker-compose.yml`, `deploy/Dockerfile` — NAS 실행, 금고 CLI, 컨테이너 값
 - `src/server/live-view.js` — 실행 인수, 서버 환경변수, 상태 파일 경로, 모델 CLI에 넘기는 환경변수, `cleanChildEnv`
-- `src/server/cli-command.js`, `src/server/claude-inbox.js`, `src/server/chat-page.js` — `AGENT_CHAT_CLI_RUNNER`, `CLAUDE_SESSIONS_DIR`, `WORK_ISOLATE_IMPORTS`
+- `src/server/cli-runtime.js`, `src/server/cli-command.js`, `src/server/claude-inbox.js`, `src/server/chat-page.js` — `AGENT_CHAT_CLI_RUNNER`, `CLAUDE_SESSIONS_DIR`, `WORK_ISOLATE_IMPORTS`
 - `src/backup/backup-automatic.js`, `src/backup/backup-state.js`, `src/backup/backup-incremental.js` — 백업 환경변수, 백업 CLI, 기본 백업 위치
 - `src/auth/secret-vault.js`, `src/auth/login-auth.js` — 금고·백업 설정·로그인 파일 위치
 - `src/versions/work-versions.js`, `src/versions/work-diff.js`, `src/versions/file-journal.js` — 작업 기록 환경변수, `work-context.json` 형식

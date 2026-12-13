@@ -85,7 +85,7 @@ flowchart LR
 - **작업 과정 기록**: `src/server/turn-steps.js`는 실시간 단계 목록을 조립하고, 텍스트의 용도가 정해질 때까지 모아 두며, 도구 표시 문구·종료 상태와 하위 에이전트 단계를 처리합니다. 기존 `turn-step-store.js`의 기록 캐시를 통해 종료된 턴을 저장하고 서버가 조회할 기록을 읽습니다. 최신 컨텍스트·버전 저장소는 조회 함수로 받고, 알림·도구 결과·모델 이름·대화 루트는 콜백으로 연결합니다. `src/server/history-routes.js`가 작업 기록을 조회합니다. 한 턴이 여러 프로젝트를 수정했다면 파일 이름 앞에 프로젝트 이름을 붙여 구분합니다. 요약의 단계 수는 하위 에이전트의 중첩 단계를 제외합니다.
 - **팀 작업 진행**: `src/server/teams.js`는 팀 실행별 상태, 팀원 작업과 프롬프트, 동시·순차 실행, 결과 종합, 완료와 중단을 맡습니다. 세션의 역할·작업·대기열의 최신 상태는 조회 함수로 읽고, 작업 번호 발급·대화 조회·팀원 모델 선택·대기열 등록·알림·실행 종료는 콜백으로 연결합니다. 대기 콜백은 순차 실행의 단계 사이에도 재시작 보호를 유지합니다. `collaboration-routes.js`가 입력을 검사하고 팀 구성을 저장하며 실행 번호를 발급합니다.
 - **토론 진행**: `src/server/debates.js`는 토론별 상태, 프롬프트와 발언 순서, 세션 이어가기, 발언 사이 대기, 완료와 중단을 맡습니다. 세션·작업·대기열의 최신 상태는 조회 함수로 읽고, 작업 번호 발급·대화 조회·대기열 등록·알림·실행 종료는 콜백으로 연결합니다. 대기 콜백은 발언 사이에도 재시작 보호를 유지합니다. `collaboration-routes.js`가 입력을 검사하고 토론 번호를 발급합니다.
-- **CLI 세 개**: 서버는 각 회사의 CLI 실행 파일을 찾아 자식 프로세스로 띄웁니다. 실행 파일은 `CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`으로 직접 정할 수 있고, 없으면 사용자 홈의 기본 설치 위치와 PATH에서 찾습니다. 서버는 API 키를 따로 넣지 않으므로 CLI는 각자 로그인한 계정(구독)으로 돕니다. 서버는 시작할 때 API 과금 환경변수(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY` 등)를 자기 환경에서 지우므로 자식 프로세스도 물려받지 않습니다(`src/server/launch-guard.js`, `AGENTCHAT_ALLOW_API_KEYS=1`이면 그대로 둠). 목록은 [operations.md](operations.md#과금-주의)에 있습니다.
+- 서버는 `src/server/cli-runtime.js`에서 **세 모델의 CLI**를 찾아 자식 프로세스로 실행합니다. `CLAUDE_BIN`·`CODEX_BIN`·`AGY_BIN`으로 실행 파일을 지정할 수 있습니다. 지정하지 않으면 사용자 홈의 기본 설치 위치와 PATH에서 찾습니다. 기본적으로 각 CLI에 로그인한 구독 계정을 사용합니다. 서버를 시작할 때 `src/server/launch-guard.js`가 API 과금 환경변수(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY` 등)를 지웁니다. `AGENTCHAT_ALLOW_API_KEYS=1`을 설정하면 그대로 둡니다. 목록은 [operations.md](operations.md#과금-주의)에 있습니다.
 - **MCP 서버**: 턴마다 CLI에 붙여 주는 작은 Node 프로그램입니다. 모델이 창의 도구를 부르면 이 프로그램이 서버의 `/api/agent/*`로 요청을 보냅니다.
 - **훅**: 각 CLI 설정에 등록해 두는 스크립트입니다. 창에서 돌린 턴이든 회사 앱이나 터미널에서 돌린 턴이든, 턴이 끝날 때마다 요청과 답을 공유 기록(`handoff.jsonl`)에 적습니다.
 - **저장소**: 공유 기록 파일, 상태 폴더의 JSON 파일들, 작업 기록 DB(SQLite)입니다. 자세한 목록은 [자료가 저장되는 곳](#자료가-저장되는-곳)에 있습니다.
@@ -588,6 +588,7 @@ flowchart TB
 - `src/server/cli-process.js` — `createCliProcess`, `startCliProcess`, `finishOnClose`
 - `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
 - `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
+- `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

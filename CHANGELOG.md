@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.56 — 2026-12-13
+
+### Changed
+
+- Moved CLI discovery, helper directory selection and child process setup to `src/server/cli-runtime.js`. The search order and per-turn scope of tool keys are unchanged.
+- Added the module to the pre-restart syntax checks and added tests for executable selection, helper folders, removal of server-only settings, per-turn keys and launch arguments.
+
 ## 1.6.55 — 2026-12-13
 
 ### Changed

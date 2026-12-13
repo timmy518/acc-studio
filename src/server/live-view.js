@@ -29,7 +29,7 @@ const os = require('os');
 const path = require('path');
 const APP_ROOT = path.resolve(__dirname, '..', '..');
 const { spawn } = require('child_process');
-const { cliCommand } = require('./cli-command');
+const { createCliRuntime } = require('./cli-runtime');
 const { createPrompts, CONTEXT_END, byLang, toolsHeadVer } = require('./prompts');
 const { createJobRoutes, createUploads } = require('./job-routes');
 const { createAgentRoutes, settingsToolOn } = require('./agent-routes');
@@ -39,7 +39,6 @@ const { createSnapshots } = require('./snapshots');
 const { createConversations, readHead, readTail, stripContext } = require('./conversations');
 const i18n = require('./i18n'); // the UI language of the pages and of the server's own messages (settings.lang)
 const { T } = i18n;
-const spawnModel = (bin, args, options) => spawn(...cliCommand(bin, args), options);
 
 // Optional local Option-A deployment overlay (never committed to git; lets an in-place upgraded server
 // keep chat history/hooks on NAS while storing SQLite WAL / jj / Dolt VCS state on fast local SSD).
@@ -68,10 +67,6 @@ const STATE_DIR = process.env.AGENTS_STATE_DIR || path.join(path.dirname(LOG), '
 const UPLOAD_DIR = path.join(path.dirname(LOG), 'uploads');
 const uploads = createUploads(UPLOAD_DIR);
 const { validAttachment } = uploads;
-// Working folder for the small helper calls (conversation names, summaries). Not 'aux': AUX is a reserved device name on Windows, so a folder of that name can never be created.
-const HELPER_DIR = path.join(path.dirname(LOG), 'helper');
-const HELPER_FALLBACK = path.join(os.tmpdir(), 'agent-chat-helper');
-function helperDir() { for (const d of [HELPER_DIR, HELPER_FALLBACK]) { try { fs.mkdirSync(d, { recursive: true }); if (fs.existsSync(d)) return d; } catch (e) { /* try the next one */ } } return process.cwd(); }
 const WORK_DISABLED = process.env.WORK_VERSIONS_DISABLE === '1';
 if (!WORK_DISABLED) {
   if (process.env.WORK_ALLOW_ANY_FOLDER === undefined) process.env.WORK_ALLOW_ANY_FOLDER = '1';
@@ -102,20 +97,9 @@ const registry = openProjectRegistry({ versions, STATE_DIR });
 const convNameCache = new Map(); // root → display name, filled by conversationList (turn-context labels other conversations' lines with it)
 if (turnCtx) try { turnCtx.setResolver({ convName: root => sessions.names[root] || convNameCache.get(root) || null, familyOf: p => (registry ? registry.familyOf(p) : [p]) }); } catch (e) { /* labels fall back to ids */ }
 const shouldVersion = cwd => !!(versions && (process.env.WORK_TRACK_ONLY !== '1' || (cwd && versions.isTrackedFolder(cwd))));
-const SERVER_ONLY_ENV = ['WORK_VERSION_STATE_DIR', 'WORK_VERSION_AREA', 'WORK_VERSION_LIBRARY', 'NAS_CATALOG_DIR', 'WORK_ALLOW_ANY_FOLDER', 'WORK_ALLOW_REMOTE', 'WORK_TRACK_ONLY', 'WORK_ISOLATE_IMPORTS', 'WORK_ENABLE_FILE_JOURNAL', 'WORK_VERSIONS_DISABLE', 'WORK_ALLOW_TEMP_AUTO', 'WORK_STUDIO_UI', 'AGENT_CHAT_LOOP_PID'];
 // The agent workspace (studio) is for the models only: they reach it through work_branch / work_version. Its page and the page's
 // API stay closed unless the server starts with WORK_STUDIO_UI=1 (the older test suites that drive the studio over HTTP set it).
 const STUDIO_PAGE = process.env.WORK_STUDIO_UI === '1';
-function cleanChildEnv(extra = {}) {
-  const env = { ...process.env, ...extra };
-  for (const k of SERVER_ONLY_ENV) delete env[k];
-  return env;
-}
-function cleanChildOverrides(extra = {}) {
-  const out = { ...extra };
-  for (const k of SERVER_ONLY_ENV) out[k] = undefined;
-  return out;
-}
 // Automatic backups (src/backup/backup-automatic.js): a folder on this PC by default, a NAS share or another disk as an
 // added location. They include the chat records (shared log, conversation state, step records, uploads) besides the work DB.
 const nasBackups = versions ? backupModule.automaticBackups(versions, backupConfig, { records: { log: LOG, stateDir: STATE_DIR, handoffDir: path.dirname(LOG) } }) : null;
@@ -151,21 +135,17 @@ const MODES = ['safe', 'auto', 'bypass', 'readonly', 'plan'];
 const asMode = (m, d = 'safe') => (MODES.includes(m) ? m : d);
 const INTERNAL_DIR = /[\\/]OpenAI[\\/]Codex[\\/]/i;
 
-function firstExisting(list) { for (const p of list) { try { if (p && fs.existsSync(p)) return p; } catch (e) { /* ignore */ } } return null; }
-const CLAUDE_BIN = process.env.CLAUDE_BIN || firstExisting([path.join(HOME, '.local', 'bin', 'claude.exe'), path.join(HOME, '.local', 'bin', 'claude')]) || 'claude';
-const CODEX_BIN = process.env.CODEX_BIN || firstExisting([
-  path.join(HOME, 'AppData', 'Roaming', 'npm', 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-win32-x64', 'vendor', 'x86_64-pc-windows-msvc', 'bin', 'codex.exe'),
-]) || 'codex';
-const AGY_BIN = process.env.AGY_BIN || firstExisting([path.join(HOME, 'AppData', 'Local', 'agy', 'bin', 'agy.exe')]) || 'agy'; // Antigravity CLI
+const {
+  CLAUDE_BIN, CODEX_BIN, AGY_BIN, HELPER_FALLBACK, helperDir, APPROVAL_MCP, AGENTCHAT_MCP,
+  spawnModel, cleanChildEnv, cleanChildOverrides, jobKey,
+} = createCliRuntime({ HOME, LOG, APP_ROOT });
 const NAME = { claude: 'Claude', codex: 'Codex(GPT)', antigravity: 'Antigravity(Gemini)' };
 const AGENTS = ['claude', 'codex', 'antigravity'];
 const asAgent = (v, d) => (AGENTS.includes(v) ? v : (d || 'claude'));
 const other = a => (a === 'claude' ? 'codex' : 'claude'); // the Claude↔Codex counterpart (debate default, "상대" review)
 const othersOf = a => AGENTS.filter(x => x !== a).map(x => NAME[x]).join('·');
-const APPROVAL_MCP = path.join(APP_ROOT, 'hooks', 'approval-mcp.js'); // routes Claude's permission prompts to the page
 
 // ---------- access from other devices: loopback needs nothing; anything else needs the shared password cookie ----------
-const crypto = require('crypto');
 const { createWindowAccess, safeEq } = require('./window-access');
 const tokenFiles = require('./token-files');
 // Who counts as this PC (no password, PC-only actions) and which address a request comes from: src/server/request-trust.js.
@@ -184,10 +164,6 @@ const access = createWindowAccess({
   themeVars: () => themeVars(), json, readBody,
 });
 const { TOKEN_DIR, TOKEN_FILE, LOGIN_GLOBAL_LIMIT, authed } = access;
-
-// A turn's own MCP helpers get a random key of that turn in their environment (AGENT_CHAT_KEY) and send it with every call. The model tool
-// routes (/api/agent/*, /api/approval/ask) act for a turn only with its key, so a job id (j<n>-<time>, easy to guess) is not enough.
-function jobKey(job) { if (!job.key) job.key = crypto.randomBytes(24).toString('base64url'); return job.key; }
 
 // ---------- model choices ----------
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -565,7 +541,6 @@ const { beginTurnRecords } = require('./turn-recording').createTurnRecording({
 });
 
 // ---------- conversation tools for the models (agentchat-mcp.js): look at other conversations, hand work over, leave notes ----------
-const AGENTCHAT_MCP = path.join(APP_ROOT, 'hooks', 'agentchat-mcp.js');
 const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
 const { buildCommand, codexToolArgs, agyMcpServers } = require('./agent-command').createAgentCommand({
   CLAUDE_BIN, AGY_BIN, CODEX_BIN, APPROVAL_MCP, AGENTCHAT_MCP, PORT, IMAGE_TYPES,
@@ -647,7 +622,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

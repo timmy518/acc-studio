@@ -257,6 +257,7 @@ npm start
 | `src/server/cli-process.js` | 로컬 CLI 실행, UTF-8 출력과 오류 읽기, 시간 제한과 종료 처리 |
 | `src/server/turn-runner.js` | 턴 시작, 준비 알림 순서, 실행 방식 선택 |
 | `src/server/session-state.js` | 창의 세션 파일 읽기·저장, 모델별 폴더 키와 대화 연결 조회 |
+| `src/server/cli-runtime.js` | 모델 CLI 위치 찾기, 보조 작업 폴더 선택, 자식 프로세스 환경과 턴별 도구 키 |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |
