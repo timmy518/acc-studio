@@ -222,7 +222,8 @@ The side pane on the right of the chat window opens file links in an answer and 
 
 - the server's state folder (the `<state folder>` with the sign-in sessions, the password hash, the vault file and so on);
 - the sign-in password folder (`<program folder>\access` or `LIVE_VIEW_TOKEN_DIR`) and the `접속용 비밀번호` folder of 1.3.0 and earlier;
-- the vault file and master key set with `AGENTCHAT_VAULT_FILE` and `AGENTCHAT_MASTER_KEY_FILE`.
+- `option-a.local.json` in the program folder and `backup-settings.json` in both the server and work record state folders
+- the vault file and master key for each state folder. The default key location blocks the entire `agentchat-secrets` folder. `AGENTCHAT_VAULT_FILE` and `AGENTCHAT_MASTER_KEY_FILE` select specific files to block.
 
 **Secret-looking names.** Filtered with the same rules as the work record (`sensitive` in `src/versions/version-inputs.js`, `secretDir` and `privateFile` in `src/versions/file-journal.js`): a folder such as `.ssh`, `.aws`, `.codex`, `.claude`, `.gemini`, `agentchat-secrets` or `handoff` anywhere in the path, a file named like `.env`, or a file name containing words such as `password`, `비밀번호`, `credentials`, `secret`, `master.key` or `login-auth`.
 
@@ -360,7 +361,8 @@ This check looks only for set patterns. It cannot find things like people's name
 - `src/server/window-http.js` — origin checks (`sameOrigin`), worker and window authentication order and response headers
 - `src/server/window-access.js` — file and hash password verification, the sign-in page (`loginPage`), session creation and expiry, sign-in limits, password changes and recovery, and access information for `/api/meta`
 - `src/server/token-files.js` — the password folder and file names and the move from the names up to 1.3.0 (`settle`), the explanation file `README.txt`
-- `src/server/file-view.js` — the side pane's file reader (`/api/file`, `/api/file/raw`): scope, blocked paths, secret names
+- `src/server/file-scope.js` — Side pane file scope and blocked paths
+- `src/server/file-view.js` — `/api/file`, `/api/file/raw` check real paths and secret names
 - `src/server/terminals.js` — terminal control limited to this PC (`canInput`), the shell's environment (`shellEnv`)
 - `src/server/browser-pane.js` — browser control limits (`canControl`), the address check (`checkUrl`, `loopHost`), blocked downloads, file choosers and sound, its own profile
 - `src/server/request-trust.js` — what counts as this PC (`isLocal`), trusted proxies, the client address (`clientIp`), `isHttps`

@@ -792,7 +792,7 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 - `web/chat-ui.js` (보조 세션 목록과 작업 로그 패널 `childSessionList`·`showChildLog`·`childStep`, 복사, 마크다운 `md`)
 - `web/chat-ui.css` (테마 변수 `:root`, 입력줄 두 줄 배치, 좁은 화면 배치: 1180·900·640px, 터치 화면)
 - `web/context-usage.js` (컨텍스트 사용률 단추와 메뉴), `src/server/context-usage.js` (회사별 계산, 창 크기 표, `claude -p /context` 읽기)
-- `web/side-pane.js`, `src/server/file-view.js` (옆 패널, [옆 패널](side-pane.md#근거-코드))
+- `web/side-pane.js`, `src/server/file-scope.js`, `src/server/file-view.js` (옆 패널, [옆 패널](side-pane.md#근거-코드))
 - `src/server/turn-end.js` (턴이 끝난 방식 `end`)
 - `src/server/turn-steps.js` — 실시간 단계 조립·갱신, 도구 표시 문구, 하위 에이전트 단계, 종료된 턴의 기록 저장·조회. 기존 `turn-step-store.js`의 기록 캐시를 사용합니다.
 - `src/server/conversation-batches.js`는 함께 보낸 요청을 묶고, 선택한 모델들이 공유하는 대화와 과거 동시 전송 중 합칠 수 있는 대화를 찾습니다.

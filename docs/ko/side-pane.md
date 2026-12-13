@@ -410,5 +410,6 @@ Codex 턴이 셸 명령을 실행하면 그 출력이 나오는 대로 서버에
 - `src/server/terminals.js`: 터미널 공급자 고르기(`pickProvider`: node-pty, `codex app-server`), 셸 환경(`shellEnv`), `/api/terms`·`/api/term/*`, 모델의 `terminal` 도구(`tool`), Codex 명령 출력(`execStart`·`execOutput`·`execEnd`)
 - `web/side-browser.js`·`.css`: 브라우저 탭(화면, 클릭·휠·키 전달, 안내 줄), ⚙ 「다른 기기에서 브라우저 조작 허용」
 - `src/server/browser-pane.js`: Edge·Chrome 찾기(`findBrowser`), 주소 검사(`checkUrl`), 화면 스트림, `/api/browser/*`, 모델의 `browser` 도구(`tool`), 끄고 재우기
-- `src/server/file-view.js`: `GET /api/file`, `GET /api/file/raw`(그림). 열 수 있는 범위, 열지 않는 폴더, 비밀값 이름, 크기 한도(글자 2MB, 그림 10MB)
+- `src/server/file-scope.js` — 대화와 등록 프로젝트에서 열 수 있는 폴더, 기록에 나온 개별 파일, 항상 차단할 경로
+- `src/server/file-view.js` — `GET /api/file`, `GET /api/file/raw`의 실제 경로 확인, 비밀값 이름과 크기 한도 검사(글자 2MB, 그림 10MB)
 - `web/chat.html`: 「도구 ▾」의 「옆 패널」(`sidePaneBtn`), 대화 목록의 「❯ 입력 대기」(`spWait`), 「바뀐 파일」의 파일 이름(`a[data-diff]`), ⚙ 「옆 패널」(`spTermRow`, `spBrowserRow`)

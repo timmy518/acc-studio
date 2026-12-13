@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.60 — 2026-12-13
+
+### Changed
+
+- Moved the side pane’s file scope and blocked path lists into `src/server/file-scope.js`. Conversation and project scope and the rules for passwords and vault files are unchanged.
+- Added the module to the pre-restart syntax checks and added tests for linked working folders, individual files, registered projects and blocked sign-in and vault paths across two state folders.
+
 ## 1.6.59 — 2026-12-13
 
 ### Fixed

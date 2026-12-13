@@ -237,37 +237,13 @@ const turnFiles = require('./turn-files').createTurnFiles({
   TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent,
 });
 const { recordTurnFiles, turnFilesFor } = turnFiles;
-// The side pane's file reader (src/server/file-view.js): a conversation reads the files under its working folders and the registered
-// project folders, and the files its turn records name; the password folder and the state folder are never read.
-// Nor are the vault's files where src/auth/secret-vault.js really keeps them for both state folders it is given (login-auth gets
-// STATE_DIR, the backups and file journal WORK_STATE_DIR): the master key (by default <state folder's parent>/agentchat-secrets/
-// master.key, that whole folder; a key file named by AGENTCHAT_MASTER_KEY_FILE alone, not the folder it sits in), the encrypted
-// vault (secrets.enc.json or AGENTCHAT_VAULT_FILE) and backup-settings.json.
-function vaultFiles() {
-  const vault = require('../auth/secret-vault'), out = [];
-  for (const dir of new Set([STATE_DIR, WORK_STATE_DIR])) {
-    const key = vault.masterKeyPath(dir);
-    out.push(key, vault.vaultPath(dir), vault.backupSettingsPath(dir));
-    if (!(process.env.AGENTCHAT_MASTER_KEY_FILE || '').trim()) out.push(path.dirname(key));
-  }
-  return out;
-}
+const { createFileScope } = require('./file-scope');
 const fileView = require('./file-view').createFileView({
   isLocal: req => isLoopback(req),
-  scope(conv) {
-    const folders = new Set(), files = new Set();
-    if (conv) {
-      const root = rootOf(conv), ids = membersOf(root); ids.add(conv);
-      try { refresh(); } catch (e) { /* the log as last read */ }
-      for (const e of cache.entries) if (e.cwd && ids.has(e.session_id)) folders.add(e.cwd);
-      for (const j of jobs.values()) if (j.cwd && (ids.has(j.sessionId) || jobRoot(j) === root)) folders.add(j.cwd);
-      for (const r of turnFilesFor(ids)) { if (r.cwd) folders.add(r.cwd); for (const f of r.files || []) if (f && f.path) files.add(path.resolve(r.cwd || '', String(f.path))); }
-      if (versions) try { for (const r of versions.conversationRuns([...ids])) if (r.folder && Array.isArray(r.changedFiles)) for (const f of r.changedFiles) files.add(path.resolve(r.folder, String(f))); } catch (e) { /* no work record */ }
-    }
-    if (registry) try { for (const g of registry.groups({ virtual: true })) for (const p of g.paths || []) if (p.path) folders.add(p.path); } catch (e) { /* no registry */ }
-    return { folders: [...folders], files: [...files] };
-  },
-  never: () => [STATE_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR), path.join(APP_ROOT, '접속용 비밀번호'), path.join(APP_ROOT, 'option-a.local.json'), ...vaultFiles()],
+  ...createFileScope({
+    paths: { APP_ROOT, STATE_DIR, WORK_STATE_DIR, TOKEN_DIR, TOKEN_FILE, tokenFiles },
+    rootOf, membersOf, refresh, cache, jobs, jobRoot, turnFilesFor, versions, registry,
+  }),
   maxText: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_TEXT) || undefined, // tests make the limits small
   maxImage: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_IMAGE) || undefined
 });
@@ -568,7 +544,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'work-stores.js'), path.join(__dirname, 'codex-adapter.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'file-scope.js'), path.join(__dirname, 'work-stores.js'), path.join(__dirname, 'codex-adapter.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

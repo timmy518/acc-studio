@@ -222,7 +222,8 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 
 - 서버의 상태 폴더(로그인 세션, 해시 비밀번호, 금고 파일 등이 있는 `<상태 폴더>`)
 - 로그인 비밀번호 폴더(`<프로그램 폴더>\access` 또는 `LIVE_VIEW_TOKEN_DIR`)와 1.3.0까지의 `접속용 비밀번호` 폴더
-- `AGENTCHAT_VAULT_FILE`, `AGENTCHAT_MASTER_KEY_FILE`로 정한 금고 파일과 마스터 키
+- 프로그램 폴더의 `option-a.local.json`과 서버 상태 폴더 및 작업 기록 상태 폴더의 `backup-settings.json`
+- 두 상태 폴더의 금고 파일과 마스터 키. 기본 위치를 쓰면 `agentchat-secrets` 폴더 전체를 차단합니다. `AGENTCHAT_VAULT_FILE`과 `AGENTCHAT_MASTER_KEY_FILE`로 경로를 정하면 해당 파일을 차단합니다
 
 **비밀로 보이는 이름.** 작업 기록과 같은 규칙(`src/versions/version-inputs.js`의 `sensitive`, `src/versions/file-journal.js`의 `secretDir`·`privateFile`)으로 거릅니다. 경로 어딘가에 `.ssh`, `.aws`, `.codex`, `.claude`, `.gemini`, `agentchat-secrets`, `handoff` 같은 폴더가 있거나, 파일 이름이 `.env` 꼴이거나 `password`, `비밀번호`, `credentials`, `secret`, `master.key`, `login-auth` 같은 말을 담은 경우입니다.
 
@@ -360,7 +361,8 @@ npm run check
 - `src/server/window-http.js` — 요청 출처 검사(`sameOrigin`), 워커와 창 인증 순서, 응답 헤더
 - `src/server/window-access.js` — 파일·해시 방식의 비밀번호 확인, 로그인 화면(`loginPage`), 세션 발급과 만료, 로그인 실패 제한, 비밀번호 변경과 복구, `/api/meta`에 보낼 접속 정보
 - `src/server/token-files.js` — 비밀번호 폴더·파일 이름과 1.3.0까지의 이름에서 옮기기(`settle`), 설명 파일 `README.txt`
-- `src/server/file-view.js` — 옆 패널의 파일 읽기(`/api/file`, `/api/file/raw`), 범위·막는 경로·비밀 이름 판단
+- `src/server/file-scope.js` — 옆 패널의 파일 열람 범위와 차단 목록
+- `src/server/file-view.js` — `/api/file`, `/api/file/raw`에서 실제 경로와 비밀값 이름 확인
 - `src/server/terminals.js` — 터미널 조작을 이 PC로 제한(`canInput`), 셸 환경(`shellEnv`)
 - `src/server/browser-pane.js` — 브라우저 조작 제한(`canControl`), 주소 검사(`checkUrl`, `loopHost`), 내려받기·파일 선택·소리 막기, 전용 프로필
 - `src/server/request-trust.js` — 이 PC 판정(`isLocal`), 믿는 프록시, 접속 주소(`clientIp`), `isHttps`

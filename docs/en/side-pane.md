@@ -410,5 +410,6 @@ How to connect from another device is in [Access from outside](remote-access.md)
 - `src/server/terminals.js`: picking the terminal provider (`pickProvider`: node-pty, `codex app-server`), the shell's environment (`shellEnv`), `/api/terms`, `/api/term/*`, the models' `terminal` tool (`tool`), Codex command output (`execStart`, `execOutput`, `execEnd`)
 - `web/side-browser.js`, `.css`: browser tabs (the picture, passing clicks, wheel and keys, note rows), ⚙ **Allow driving the browser from other devices**
 - `src/server/browser-pane.js`: finding Edge or Chrome (`findBrowser`), the address check (`checkUrl`), the picture stream, `/api/browser/*`, the models' `browser` tool (`tool`), closing and sleeping
-- `src/server/file-view.js`: `GET /api/file`, `GET /api/file/raw` (pictures). What may be opened, the folders never opened, secret names, size limits (text 2 MB, pictures 10 MB)
+- `src/server/file-scope.js` — Conversation and project folders, individual files named in records and paths that are always blocked
+- `src/server/file-view.js` — `GET /api/file`, `GET /api/file/raw` check real paths, secret names and size limits (2 MB for text, 10 MB for images)
 - `web/chat.html`: **Side pane** in **Tools ▾** (`sidePaneBtn`), **❯ Input needed** in the conversation list (`spWait`), the file names under **Changed files** (`a[data-diff]`), ⚙ **Side pane** (`spTermRow`, `spBrowserRow`)

@@ -792,7 +792,7 @@ The following features have a route on the server but no button in the chat wind
 - `web/chat-ui.js` (helper session list and work log panel `childSessionList`, `showChildLog`, `childStep`, copy, Markdown `md`)
 - `web/chat-ui.css` (theme variables `:root`, the composer's two-line layout, narrow screen layout: 1180, 900 and 640 px, touch screens)
 - `web/context-usage.js` (the context usage button and menu), `src/server/context-usage.js` (the measurement per company, the table of windows, reading `claude -p /context`)
-- `web/side-pane.js`, `src/server/file-view.js` (the side pane; see [Side pane](side-pane.md#source-code))
+- `web/side-pane.js`, `src/server/file-scope.js`, `src/server/file-view.js` (the side pane; see [Side pane](side-pane.md#source-code))
 - `src/server/turn-end.js` (how a turn ended, `end`)
 - `src/server/turn-steps.js` — live step assembly and updates, tool labels, subagent steps, and finished-turn record storage and lookup; uses the existing `turn-step-store.js` journal cache.
 - `src/server/conversation-batches.js` tracks requests sent together, finds the conversation shared by the selected models and identifies earlier sends that can be merged.
