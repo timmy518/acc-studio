@@ -807,9 +807,10 @@ Codex가 권한 요청을 심사하려고 만든 내부 세션은 기록에 적�
 - `src/server/debates.js` — 토론 프롬프트, 번갈아 발언하기, 세션 이어가기, 발언 사이 대기, 완료와 중단. HTTP 라우트는 `live-view.js`에 남습니다.
 - `src/server/conversations.js` — 알려진 세션 탐색, 연결된 대화 목록, 제목, 정렬, 하위 세션 목록.
 - `src/server/schedules.js` — 예약 시각 계산, 놓친 실행 처리, 예약 작업, 하루 다이제스트 생성과 목록. 타이머와 HTTP 라우트는 `live-view.js`에 남습니다.
-- `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원 미리보기·복원·오래된 참조 정리. 설정과 HTTP 라우트는 `live-view.js`에 남습니다.
+- `src/server/snapshots.js` — 스냅샷 기록 저장·생성·복원 미리보기·복원·오래된 참조 정리. `src/server/history-routes.js`가 조회할 때마다 현재 목록을 읽습니다.
 - `src/server/job-queue.js` — 대기 이유(`blockedBy`), 대기열 등록과 실행(`enqueue`, `pump`), 바로 실행(`preemptJob`)
-- `src/server/live-view.js` (경로 전체: `/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/summarize` `/api/export` `/api/snapshot*` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/usage` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`, `/api/agent/*`의 `send`·`delegate`·`note`)
+- `src/server/history-routes.js` — `/api/entries`, `/api/sessions`, `/api/deleted`, `/api/child-session-log`, `/api/usage`, `/api/context-usage`, `/api/files`, `/api/steps`, `/api/diff`, `/api/export`, `/api/summarize`, `/api/snapshots`
+- `src/server/live-view.js` (`/api/send` `/api/preempt` `/api/stop` `/api/upload` `/api/relay` `/api/fork` `/api/review` `/api/debate` `/api/team*` `/api/role` `/api/schedule*` `/api/digest*` `/api/snapshot` `/api/restore` `/api/gitinit` `/api/instructions` `/api/setting` `/api/flag` `/api/name` `/api/delete` `/api/reset` `/api/open` `/api/restart` `/api/token/rotate` `/api/events` `/api/split-sends` `/api/link`; `composeBody`, `attachToConversation`, `transcriptOf`, `restartBlocker`, `busyReason`, `/api/agent/*`의 `send`·`delegate`·`note`)
 - `src/server/conversation-purge.js` (대화 삭제 `deleteConversation`, 남은 정리 재시도 `purgePending`)
 - `src/server/conversation-delete.js` (지울 때 기록 파일을 안전하게 다시 쓰기, 첨부 경로 찾기)
 - `src/server/codex-child-sessions.js` (보조 세션 목록과 작업 로그 읽기, 하위 스레드의 토큰)

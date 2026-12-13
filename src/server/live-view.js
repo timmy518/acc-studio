@@ -413,32 +413,7 @@ const turnSteps = require('./turn-steps').createTurnSteps({
   STATE_DIR, getTurnCtx: () => turnCtx, getVersions: () => versions,
   broadcast, claudeSubs, claudeModelName, claudeSubFiles, jobRoot, toolSummary, versionToolResult, T,
 });
-const { turnStepStore, stepsFile, endedFields, stepText, stepThink, claudeStepOf, recordTurnSteps, turnStepsFor } = turnSteps;
-function gitDiff(cwd, file) {
-  return new Promise(resolve => {
-    const absFile = path.resolve(cwd || '', file);
-    let workDir = cwd && fs.existsSync(cwd) ? path.resolve(cwd) : '';
-    let rel = workDir ? path.relative(workDir, absFile) : '..';
-    if (!workDir || rel.startsWith('..') || path.isAbsolute(rel)) {
-      const parent = path.dirname(absFile);
-      if (!fs.existsSync(parent)) return resolve({ error: T('대상 파일의 폴더를 찾을 수 없습니다') });
-      workDir = parent;
-      rel = path.basename(absFile);
-    }
-    const run = (args, cb) => { const c = spawn('git', ['-c', 'safe.directory=*', ...args], { cwd: workDir, windowsHide: true }); let out = '', err = ''; c.stdout.on('data', d => out += d); c.stderr.on('data', d => err += d); c.on('error', () => cb(null, 'git 없음')); c.on('close', code => cb(out, code ? err : null)); };
-    run(['rev-parse', '--is-inside-work-tree'], (out, err) => {
-      if (err || !/true/.test(out || '')) return resolve({ error: T('git 저장소가 아니라 변경 전후 비교를 만들 수 없습니다'), untracked: true });
-      run(['diff', '--no-color', '--', rel], (diff, err2) => {
-        if (err2) return resolve({ error: err2.slice(0, 300) });
-        if (diff && diff.trim()) return resolve({ diff });
-        run(['status', '--porcelain', '--', rel], (st) => {
-          if (/^\?\?/.test(st || '')) { let head = ''; try { head = fs.readFileSync(absFile, 'utf8').split('\n').slice(0, 200).join('\n'); } catch (e) { /* ignore */ } return resolve({ newFile: true, content: head }); }
-          run(['diff', '--no-color', 'HEAD~1', '--', rel], (d2) => resolve(d2 && d2.trim() ? { diff: d2, note: T('이미 커밋됨: 직전 커밋과의 차이') } : { error: T('변경 내용이 없습니다(이미 커밋되었거나 되돌려졌습니다)') }));
-        });
-      });
-    });
-  });
-}
+const { stepsFile, stepText, stepThink, recordTurnSteps } = turnSteps;
 // Whether a turn that may edit files gets a git snapshot first: off unless chosen when the work record runs (it keeps its own versions),
 // on unless switched off without it. The ⚙ box and the snapshot panel show this value, not the stored one.
 function snapshotsOn() { return versions ? sessions.settings.snapshots === true : sessions.settings.snapshots !== false; }
@@ -1151,7 +1126,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1175,6 +1150,13 @@ const versionRoutes = require('./version-routes').createVersionRoutes({
   membersOf, rootOf, jobs, nextJobId, enqueue,
 });
 
+const historyRoutes = require('./history-routes').createHistoryRoutes({
+  json, readBody, pageBuild, NAME, norm, workRemoteOk,
+  conversations: { sessions, rootOf, membersOf, findConversation, conversationList, summarize },
+  log: { cache, refresh, isDeleted, getUsageLog: () => usageLog, usageReport, turnQuery, ctxView },
+  children: { claudeSubFiles, claudeModelName, codexChildren, readWorkPage },
+  steps: turnSteps, jobs, jobRoot, versions, fileJournal, turnFilesFor, snapshotStore, snapshotsOn, git,
+});
 const server = http.createServer(async (req, res) => {
   try {
   const url = new URL(req.url, 'http://x');
@@ -1206,52 +1188,8 @@ const server = http.createServer(async (req, res) => {
   if (clusterRoute) return await clusterRoute(req, res, url);
   const versionRoute = versionRoutes.match(req, url);
   if (versionRoute) return await versionRoute(req, res, url);
-  if (url.pathname === '/api/entries') {
-    refresh();
-    const since = url.searchParams.get('since') || '';
-    const session = url.searchParams.get('session') || '';
-    const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 400, 1), 5000);
-    let list;
-    if (session) {
-      const m = membersOf(rootOf(session)); list = cache.entries.filter(e => m.has(e.session_id) && (!since || String(e.ts) > since));
-      if(url.searchParams.get('history')!=='1')list=list.slice(-limit);
-    }
-    else list = since ? cache.entries.filter(e => String(e.ts) > since) : cache.entries.slice(-limit);
-    return json(res, 200, { now: new Date().toISOString(), total: cache.entries.length, logSize: cache.cur.size, error: cache.error, build: pageBuild(), entries: list });
-  }
-  if (url.pathname === '/api/deleted') { const id = String(url.searchParams.get('session') || ''); return json(res, 200, { session: id, deleted: (id && Object.prototype.hasOwnProperty.call(sessions.deleted, id) && sessions.deleted[id]) || null }); } // /versions: the conversation that made a version may be gone
-  if (url.pathname === '/api/sessions') return json(res, 200, { now: new Date().toISOString(), sessions: conversationList(url.searchParams.get('imports') === '1',url.searchParams.get('history')==='1'?Infinity:200) });
-  if (req.method === 'GET' && url.pathname === '/api/child-session-log') {
-    const id = url.searchParams.get('session'), root = url.searchParams.get('root');
-    const sub = claudeSubFiles.child(id); // a Claude subagent the helper list found (never a path from the client)
-    if (sub) {
-      if (rootOf(sub.session) !== root) return json(res, 404, {error:T('보조 세션을 찾을 수 없습니다.')});
-      try { return json(res, 200, await claudeSubFiles.page(sub, Number(url.searchParams.get('cursor') || 0), { stepOf: claudeStepOf, T, modelName: claudeModelName })); }
-      catch (e) { return json(res, e instanceof RangeError ? 400 : 404, {error:T('작업 로그를 읽을 수 없습니다.')}); }
-    }
-    // Only resolve server-indexed child IDs. Never take a filesystem path from a client.
-    const child = codexChildren.children.get(id), lineage = child && codexChildren.lineage(id);
-    if (!lineage || rootOf(lineage.ancestor) !== root) return json(res, 404, {error:T('보조 세션을 찾을 수 없습니다.')});
-    try { return json(res, 200, await readWorkPage(child, Number(url.searchParams.get('cursor') || 0))); }
-    catch (e) { return json(res, e instanceof RangeError ? 400 : 404, {error:T('작업 로그를 읽을 수 없습니다.')}); }
-  }
-  if (req.method === 'GET' && url.pathname === '/api/turns') { // the version records of past turns, for the page and for tests (the models use turn_context)
-    const p = Object.fromEntries(url.searchParams);
-    try { return json(res, 200, turnQuery(p, { conv: p.conv ? rootOf(String(p.conv)) : '', cwd: p.cwd || '', project: p.project !== undefined ? (p.project || null) : undefined })); } catch (e) { return json(res, 400, { error: e.message }); }
-  }
-  if (url.pathname === '/api/usage') return json(res, 200, usageReport(Number(url.searchParams.get('days')) || 7));
-  if (req.method === 'GET' && url.pathname === '/api/context-usage') { const q = String(url.searchParams.get('root') || ''); return json(res, 200, ctxView(q ? rootOf(q) : '')); }
-  if (url.pathname === '/api/snapshots') {
-    const sid = url.searchParams.get('session') || ''; const cwd = url.searchParams.get('cwd') || ''; const before = url.searchParams.get('before') || '';
-    const root = sid ? rootOf(sid) : '';
-    const members = sid ? membersOf(root) : new Set(); if (sid) { const conv = findConversation(root); if (conv) for (const m of conv.members) members.add(m); }
-    const mine = s => (s.sessionId && members.has(s.sessionId)) || (root && s.root === root) || (cwd && (norm(s.cwd) === norm(cwd) || norm(s.repo) === norm(cwd) || norm(cwd).startsWith(norm(s.repo) + '/')));
-    const list = snapshotStore.list().filter(mine).sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
-    let match = null;
-    if (before) match = list.find(s => s.kind === 'turn' && String(s.ts) <= before && ((s.sessionId && members.has(s.sessionId)) || (root && s.root === root)) && (new Date(before) - new Date(s.ts)) < 3 * 3600 * 1000) || null;
-    const isGit = cwd && fs.existsSync(cwd) ? (await git(['rev-parse', '--is-inside-work-tree'], { cwd })).code === 0 : false;
-    return json(res, 200, { snapshots: list.slice(0, 100), match, git: isGit, settings: sessions.settings, snapshotsOn: snapshotsOn() }); // the box shows what really happens before a turn
-  }
+  const historyRoute = historyRoutes.match(req, url);
+  if (historyRoute) return await historyRoute(req, res, url);
   if (req.method === 'GET' && url.pathname === '/api/instructions') {
     const cwd = String(url.searchParams.get('cwd') || '');
     const s = sessions.settings.instructions || {};
@@ -1304,134 +1242,8 @@ const server = http.createServer(async (req, res) => {
   if (fileView.handle(req, res, url)) return; // GET /api/file, /api/file/raw: one file for the side pane, never a folder listing
   if (await terminals.handle(req, res, url)) return; // /api/terms, /api/term[/…]: the side pane's terminals; typing only from this PC unless ⚙ allows it
   if (await browserPane.handle(req, res, url)) return; // /api/browser/*: the side pane's browser tabs (picture, input, addresses)
-  if (url.pathname === '/api/files') {
-    const sid = url.searchParams.get('session') || '';
-    const ids = new Set([sid]); for (const m of membersOf(rootOf(sid))) ids.add(m);
-    return json(res, 200, { records: turnFilesFor(ids) });
-  }
-  if (url.pathname === '/api/steps') { // the step lists of the finished turns of one conversation (turns sent from this window only)
-    const sid = url.searchParams.get('session') || '';
-    const ids = new Set([sid]); for (const m of membersOf(rootOf(sid))) ids.add(m);
-    const view = url.searchParams.get('view');
-    // the whole view: the stopped and failed turns of every session it shows (sessions=a,b,…, finished at or after since), in one answer
-    // instead of one request per conversation
-    if (view === 'ended') {
-      const since = String(url.searchParams.get('since') || '');
-      const list = [...new Set(String(url.searchParams.get('sessions') || '').split(',').map(s => s.trim()).filter(Boolean))].slice(0, 300);
-      const records = [];
-      for (const id of list) for (const r of turnStepStore.read(id)) {
-        if (r.ok !== false || !r.jobId || (since && String(r.ts || '') < since) || isDeleted(r.session_id, r.ts)) continue;
-        records.push({ session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms, stepCount: Array.isArray(r.steps) ? r.steps.filter(s => s && !s.parent).length : 0 /* the turn's own steps; a subagent's are inside its row */, ...endedFields(r) });
-      }
-      return json(res, 200, { records });
-    }
-    if (view === 'turn') {
-      const ts = url.searchParams.get('ts');
-      const job = url.searchParams.get('job') || '';
-      const record = ts && sid && turnStepStore.read(sid).find(r => r.session_id === sid && r.ts === ts && String(r.jobId || '') === job);
-      return record ? json(res, 200, { steps: record.steps || [] }) : json(res, 404, { error: T('작업 과정 기록을 찾을 수 없습니다.') });
-    }
-    if(sid && url.searchParams.get('history')==='1' && versions && workRemoteOk(req)){
-      const belongs=r=>ids.has(r.session_id || r.root);
-      const records=new Map();
-      for(const r of usageLog)if(r.jobId && belongs(r))records.set(r.jobId,{jobId:r.jobId,agent:r.agent,session_id:r.session_id||r.root,started:Number.isFinite(r.ms)&&Number.isFinite(Date.parse(r.ts))?new Date(Date.parse(r.ts)-r.ms).toISOString():null,ts:r.ts,finishedAt:r.ts,ok:r.ok,steps:[]});
-      for(const r of turnStepsFor(ids).filter(belongs))records.set(r.jobId||r,{...r,finishedAt:r.ts});
-      for(const r of versions.conversationRuns([...ids])){
-        const key=r.jobId||r.version;
-        const prev=records.get(key);
-        const status=r.ok==null?(versions.active.has(r.version)?'실행 중':'종료 기록 없음'):(r.ok?'성공':'실패·중단');
-        const entry={version:r.version,project:r.project,projectName:r.projectName,folder:r.folder,registered:!!r.registered,captureMode:r.captureMode||'full',changedFiles:r.changedFiles,completeDiff:r.completeDiff};
-        const prevVersions=Array.isArray(prev?.versions)?prev.versions:(prev?.version&&prev.version!==r.version?[{version:prev.version,project:prev.project,projectName:prev.projectName,folder:prev.folder,registered:!!prev.registered,captureMode:prev.captureMode||'full',changedFiles:prev.changedFiles,completeDiff:prev.completeDiff}]:[]);
-        const nextVersions=prevVersions.some(v=>v.version===r.version)?prevVersions:[...prevVersions,entry];
-        const mergedFiles=nextVersions.every(v=>Array.isArray(v.changedFiles))?[...new Set(nextVersions.flatMap(v=>nextVersions.length>1?v.changedFiles.map(f=>(v.projectName||v.project)+'/'+f):v.changedFiles))]:r.changedFiles;
-        records.set(key,{...prev,...r,status,versions:nextVersions,changedFiles:mergedFiles,completeDiff:nextVersions.every(v=>v.completeDiff)?1:0});
-      }
-      for(const j of jobs.values())if(j.status!=='done' && (ids.has(j.sessionId || jobRoot(j)))){
-        records.set(j.id,{...records.get(j.id),jobId:j.id,agent:j.agent,ts:j.startedAt||j.createdAt,request:j.text,
-          status:j.status==='queued'?'대기 중':'실행 중',session_id:j.sessionId||jobRoot(j),steps:j.steps||[],version:j.version,journal:j.fileJournal?.id});
-      }
-      return json(res,200,{records:[...records.values()].filter(r=>!isDeleted(r.session_id,r.ts)),fileEdits:fileJournal?fileJournal.conversationEdits([...ids]):[]});
-    }
-    const stepRecs = turnStepsFor(ids);
-    if (sid && versions) {
-      try {
-        const byJob = new Map();
-        const runs = versions.conversationRuns([...ids]);
-        for (const r of runs) {
-          if (!Array.isArray(r.changedFiles) || !r.changedFiles.length) continue;
-          const k = r.jobId || r.version;
-          const arr = byJob.get(k) || [];
-          if (!arr.some(v => v.version === r.version)) arr.push({ version: r.version, project: r.project, projectName: r.projectName || path.basename(r.folder || '') || r.project, folder: r.folder, changedFiles: r.changedFiles, ts: r.ts, session_id: r.session_id, agent: r.agent });
-          byJob.set(k, arr);
-        }
-        const attached = new Set();
-        for (const sr of stepRecs) {
-          if (sr.jobId && byJob.has(sr.jobId)) { sr.versions = byJob.get(sr.jobId); attached.add(sr.jobId); }
-        }
-        for (const [k, arr] of byJob.entries()) {
-          if (attached.has(k)) continue;
-          stepRecs.push({ jobId: k, agent: arr[0].agent, session_id: arr[0].session_id || sid, ts: arr[0].ts, steps: [], versions: arr });
-        }
-      } catch {}
-    }
-    if (view === 'summary') {
-      return json(res, 200, { records: stepRecs.map(r => ({
-        session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms,
-        stepCount: Array.isArray(r.steps) ? r.steps.filter(s => s && !s.parent).length : 0 /* the turn's own steps; a subagent's are inside its row */, versions: r.versions,
-        ...endedFields(r) // a turn that was stopped or failed: what its card shows after a reload
-      })) });
-    }
-    return json(res, 200, { records: stepRecs });
-  }
-  if (url.pathname === '/api/diff') {
-    const cwd = String(url.searchParams.get('cwd') || '');
-    const file = String(url.searchParams.get('file') || '');
-    const verId = String(url.searchParams.get('version') || '');
-    const relParam = String(url.searchParams.get('rel') || '');
-    const sidParam = String(url.searchParams.get('session') || '');
-    if (versions && (verId || (file && sidParam))) {
-      const tryVersionDiff = async (runId, targetRel) => {
-        const rec = versions.record(runId);
-        let rel = targetRel;
-        if (!rel && file && rec.folder) {
-          const abs = path.resolve(cwd || rec.folder, file);
-          const candidate = path.relative(rec.folder, abs).split(path.sep).join('/');
-          if (candidate && !candidate.startsWith('..') && !path.isAbsolute(candidate)) rel = candidate;
-          else rel = file.replace(/\\/g, '/');
-        }
-        if (!rel) return null;
-        const d = await versions.compareFiles(runId, new URLSearchParams({ view: 'patch', path: rel }));
-        const reg = versions.getRegisteredProject(rec.project);
-        const projLabel = reg?.name || path.basename(rec.folder || '') || rec.project;
-        if (d.reason === 'binary') return { error: T`바이너리 파일입니다 (${d.after?.bytes ?? d.before?.bytes ?? 0} B)`, note: T`자체 작업 버전 · ${projLabel}`, version: runId, file: rel };
-        if (d.reason === 'large') return { error: T('128 KiB 이상 큰 파일은 작업 기록(/versions) 화면에서 확인하세요'), note: T`자체 작업 버전 · ${projLabel}`, version: runId, file: rel };
-        if (d.reason === 'skipped') return { error: T('제외된 경로의 파일입니다'), note: T`자체 작업 버전 · ${projLabel}`, version: runId, file: rel };
-        if (d.patch) return { diff: d.patch, note: T`자체 작업 버전 · ${projLabel}`, version: runId, file: rel };
-        if (d.change === 'added') return { newFile: true, content: '', note: T`새 빈 파일 · ${projLabel}`, version: runId, file: rel };
-        return { error: T('변경된 줄이 없습니다'), note: T`자체 작업 버전 · ${projLabel}`, version: runId, file: rel };
-      };
-      try {
-        if (verId) {
-          const out = await tryVersionDiff(verId, relParam);
-          if (out) return json(res, 200, out);
-        } else if (sidParam && file) {
-          const ids = new Set([sidParam]); for (const m of membersOf(rootOf(sidParam))) ids.add(m);
-          const runs = versions.conversationRuns([...ids]).reverse();
-          const abs = path.resolve(cwd || '', file);
-          for (const r of runs) {
-            if (!r.folder || !Array.isArray(r.changedFiles) || !r.changedFiles.length) continue;
-            const rel = path.relative(r.folder, abs).split(path.sep).join('/');
-            if (r.changedFiles.includes(rel)) {
-              const out = await tryVersionDiff(r.version, rel);
-              if (out) return json(res, 200, out);
-            }
-          }
-        }
-      } catch {}
-    }
-    if (!file) return json(res, 400, { error: 'cwd/file required' });
-    return json(res, 200, await gitDiff(cwd ? path.resolve(cwd) : path.dirname(path.resolve(file)), path.resolve(cwd || '', file)));
-  }
+  const recordRoute = historyRoutes.matchRecords(url);
+  if (recordRoute) return await recordRoute(req, res, url);
   if (req.method === 'POST' && req.headers['x-agent-chat'] !== '1') { res.writeHead(403); return res.end('missing header'); }
   if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/change-password') return await access.changePassword(req, res);
   if (HASH_AUTH && req.method === 'POST' && url.pathname === '/api/auth/recovery-code') return await access.recoveryCode(req, res);
@@ -1560,28 +1372,8 @@ const server = http.createServer(async (req, res) => {
     if (!j) return json(res, 404, { error: 'no such job' });
     return json(res, 200, { id: j.id, agent: j.agent, status: j.status, ok: j.ok, mode: j.mode, root: jobRoot(j) || null, error: j.error || null, text: j.status === 'done' ? String(j.text_out || '').slice(0, 12000) : String(j.text_out || '').slice(-2000) });
   }
-  if (url.pathname === '/api/export') {
-    refresh();
-    const root = rootOf(url.searchParams.get('session') || '');
-    if (!root) { res.writeHead(400); return res.end('session required'); }
-    const conv = findConversation(root); const members = membersOf(root); if (conv) for (const m of conv.members) members.add(m);
-    const list = cache.entries.filter(e => members.has(e.session_id));
-    const name = (conv && conv.name) || root;
-    const lines = [`# ${name}`, '', `- 폴더: ${(conv && conv.cwd) || ''}`, `- 세션: ${[...members].join(', ')}`, `- 내보낸 시각: ${new Date().toISOString()}`, '', '---', ''];
-    for (const e of list) {
-      const who = e.role === 'user' ? `사용자 → ${NAME[e.agent] || e.agent}` : (NAME[e.agent] || e.agent);
-      lines.push(`## ${who} · ${String(e.ts).replace('T', ' ').slice(0, 19)} UTC${e.host ? ' · ' + e.host : ''}`, '', String(e.summary || ''), '');
-    }
-    const fname = `${String(name).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60)}.md`;
-    res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fname)}` });
-    return res.end(lines.join('\n'));
-  }
-  if (req.method === 'POST' && url.pathname === '/api/summarize') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const root = rootOf(String(b.root || '')); if (!root) return json(res, 400, { error: 'root required' });
-    refresh();
-    return json(res, 200, await summarize(root));
-  }
+  const exportRoute = historyRoutes.matchExport(req, url);
+  if (exportRoute) return await exportRoute(req, res, url);
   if (url.pathname === '/api/schedules') { const now = new Date(); return json(res, 200, { now: now.toISOString(), schedules: sessions.schedules.map(s => ({ ...s, next: s.enabled ? nextDue(s, now) : null })), digests: digestList() }); }
   if (url.pathname === '/api/digest') {
     const date = String(url.searchParams.get('date') || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json(res, 400, { error: 'date' });

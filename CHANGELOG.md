@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.39 — 2026-12-13
+
+### Changed
+
+- Moved conversation and child session history, step, snapshot and diff queries, exports and summary requests to `src/server/history-routes.js`. The timeline still combines usage, steps, versions and running jobs in the same order.
+- Added the module to the pre-restart syntax checks and added tests for conversation scope, multi-project work records, file comparisons and exports.
+
 ## 1.6.38 — 2026-12-13
 
 ### Changed

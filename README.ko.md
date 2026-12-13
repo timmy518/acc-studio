@@ -241,6 +241,7 @@ npm start
 | `src/server/cli-events.js` | CLI·워커 출력 해석, 도구 결과와 턴 종료 처리 |
 | `src/server/cluster-routes.js` | 워커 통신, 클러스터 관리, Git·WebDAV 요청 |
 | `src/server/version-routes.js` | 작업 버전·파일 이력·백업·Studio 요청 |
+| `src/server/history-routes.js` | 대화·작업 이력과 파일 차이 조회, 내보내기·요약 |
 | `src/i18n/` | 서버 문구의 영어 사전 `en.json` |
 | `src/versions/` | 작업 기록 `work-versions.js`, 차이 계산 `work-diff.js`, 입력 자료, 파일 기록 |
 | `src/studio/` | 분기·병합·되감기(`core/`), git·jj·Smart HTTP·WebDAV·카탈로그·공개 푸시 검사(`vcs/`), Dolt·SQL 표(`db/`), 검사·도구 탐지·맥락 색인·게이트웨이(`ops/`) |
