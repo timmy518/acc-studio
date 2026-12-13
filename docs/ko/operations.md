@@ -107,10 +107,12 @@
 | 백업·복원 작업 중 | 백업·복원 진행 중 |
 | Claude CLI를 업데이트하는 중 | Claude CLI를 업데이트하는 중입니다 |
 | 모델이 옆 패널 터미널에서 실행한 명령이 아직 돌고 있음 | 모델이 터미널에서 실행한 명령이 아직 끝나지 않았습니다(…). 끝나거나 옆 패널에서 끝낸 뒤 다시 시작하세요 |
-| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `subscription-limits.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-monitor.js`, `context-continuation.js`, `approvals.js`, `job-queue.js`, `agent-command.js`, `window-settings.js`, `conversation-purge.js`, `server-listeners.js`, `snapshot-git.js`, `file-scope.js`, `work-stores.js`, `codex-adapter.js`, `cli-runtime.js`, `session-state.js`, `turn-runner.js`, `cli-process.js`, `turn-recording.js`, `remote-turn.js`, `turn-completion.js`, `usage-log.js`, `page-assets.js`, `window-http.js`, `conversation-routes.js`, `project-routes.js`, `collaboration-routes.js`, `job-routes.js`, `agent-routes.js`, `window-status.js`, `history-routes.js`, `version-routes.js`, `cluster-routes.js`, `cli-events.js`, `agy-acp.js`, `project-records.js`, `conversation-messaging.js`, `window-access.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
+| `live-view.js` 또는 검사 대상 모듈에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`subscription-limits.js`·`claude-limits.js`·`claude-cli.js`·`codex-limits.js`·`agy-cli.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-monitor.js`·`context-continuation.js`·`approvals.js`·`job-queue.js`·`agent-command.js`·`window-settings.js`·`conversation-purge.js`·`server-listeners.js`·`snapshot-git.js`·`file-scope.js`·`work-stores.js`·`codex-adapter.js`·`cli-runtime.js`·`session-state.js`·`turn-runner.js`·`cli-process.js`·`turn-recording.js`·`remote-turn.js`·`turn-completion.js`·`usage-log.js`·`page-assets.js`·`window-http.js`·`conversation-routes.js`·`project-routes.js`·`collaboration-routes.js`·`job-routes.js`·`agent-routes.js`·`window-status.js`·`history-routes.js`·`version-routes.js`·`cluster-routes.js`·`cli-events.js`·`agy-acp.js`·`project-records.js`·`conversation-messaging.js`·`window-access.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
+`GET /api/meta`의 `busy`에는 재시작을 막는 작업이 표시됩니다. 작업이 없으면 빈 문자열입니다. 서버는 `node --check`로 `live-view.js`를 먼저 확인하고 [`CHECKED_MODULES`](../../src/server/restart-guard.js)에 있는 모듈을 순서대로 검사합니다. 문법 오류가 있으면 처음 실패한 파일의 이름을 알려 줍니다. 목록에 없는 모듈과 화면 파일은 이 검사에서 제외됩니다.
+
+`npm test`에서는 분리한 모듈이 검사 목록에 있는지 확인합니다. 또 소스에 경로가 적힌 상대 경로 참조를 따라가면서 서버 모듈이 `live-view.js`를 다시 불러오거나 다른 파일을 거쳐 자기 자신을 불러오는지 검사합니다.
 
 ### 루프가 없을 때
 
@@ -402,7 +404,7 @@
 
 ## 근거 코드
 
-- `src/server/live-view.js` — `restartBlocker`, `busyReason`·`holdWork`, Claude 한도 확인 예약, Antigravity 초기 조회 예약, Claude 모델 이름 확인과 CLI 업데이트 예약, 기록 파일 분할 검사 예약
+- `src/server/live-view.js` — Claude 한도 확인 예약, Antigravity 초기 조회 예약, Claude 모델 이름 확인과 CLI 업데이트 예약, 기록 파일 분할 검사 예약
 - `src/server/conversations.js` — 세션 탐색, 대화 묶기와 목록, 제목 선택, 대화 파일 앞부분 캐시
 - `src/server/turn-steps.js` — 실시간 단계, 도구 표시 문구, 하위 에이전트 갱신과 종료된 턴의 기록. 기존 단계 기록 캐시를 사용합니다.
 - `src/server/conversation-batches.js` — 여러 모델에 함께 보낸 요청, 합칠 대화 후보, `merge-log.jsonl`에 저장하는 병합 기록
@@ -440,6 +442,7 @@
 - `src/server/file-scope.js` — 파일을 열 때마다 연결된 세션의 작업 폴더와 턴 기록에 나온 파일, 등록된 프로젝트 폴더를 모읍니다. 작업 기록에 바뀐 파일로 나온 경로는 해당 파일만 추가합니다. 파일을 실제로 읽기 전에 `file-view.js`가 실제 경로와 차단 목록을 대조합니다.
 - `src/server/snapshot-git.js` — Git 명령을 지정한 작업 폴더에서 실행합니다. 일반 명령은 60초, 스냅샷을 위한 `git add`는 180초가 지나면 프로세스 종료를 요청합니다. 파일 내용은 바이트 그대로 받고 오류 메시지는 UTF-8로 읽습니다. 복원 전에 현재 실행 중인 작업을 조회합니다.
 - `src/server/server-listeners.js` — 기본 포트를 열기 전에 `127.0.0.1`에서 같은 포트에 연결해 봅니다. 이미 응답하는 프로그램이 있거나 기본 포트를 다른 프로그램이 사용하면 종료 코드 3으로 끝납니다. 터널 포트만 열지 못하면 오류를 남기고 기본 서버를 계속 실행합니다.
+- `src/server/restart-guard.js` — 실행·대기 중인 턴과 단계 사이에 진행 중인 작업을 확인합니다. 재시작 전에 저장된 파일의 문법과 자동 실행 루프를 점검하고, 요청을 수락하면 0.5초 뒤 서버를 종료합니다.
 - `src/server/conversation-purge.js` — 대화 삭제 전 검사와 삭제 표시 저장(`deleteConversation`), 남은 정리 재시도(`purgePending`)
 - `src/server/window-settings.js` — 기본 작업 폴더 선택(`defaultCwd`), 턴 시간 제한 계산(`turnTimeoutMs`), 설정 변경(`applySetting`)
 - `src/server/job-queue.js` — 대기열 등록과 대기 이유(`enqueue`, `blockedBy`), 대기 카드 정보(`queuedView`), 다음 턴 실행과 전환(`pump`, `preemptJob`)

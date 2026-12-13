@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.63 — 2026-12-13
+
+### Changed
+
+- Moved checks for work in progress, saved files and the autostart loop to `src/server/restart-guard.js`. The server and the integration test now share the list of files to check.
+- Added the module to the pre-restart syntax checks and added tests for release order, syntax errors blocking forced restarts, autostart loop detection, missing checks and circular dependencies in server modules.
+
 ## 1.6.62 — 2026-12-13
 
 ### Changed

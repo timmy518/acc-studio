@@ -1,5 +1,5 @@
 'use strict';
-// Token-free test of two protections in live-view.js:
+// Token-free test of the server listeners and restart guard:
 //   1. one server per port on this PC (a second one leaves with exit code 3, whichever of 127.0.0.1 / 0.0.0.0 came first)
 //   2. POST /api/restart refuses when the saved file does not parse or when no autostart loop is alive
 // It copies live-view.js and its helper files into a temporary folder and runs the copies on port 47841 with their own
@@ -10,6 +10,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { CHECKED_MODULES } = require('../../src/server/restart-guard');
 const SRC = path.join(__dirname, '..', '..');
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-guard-'));
 for (const name of ['hooks', 'src', 'web']) {
@@ -77,7 +78,7 @@ const exitOf = p => Promise.race([p.exited, sleep(6000).then(() => 'still runnin
   check('…and the server stays up', (await call('GET', '/api/meta')).status === 200, 'meta failed');
   fs.writeFileSync(file, good);
   // Extracted modules are checked before stopping the running server too.
-  for (const moduleName of ['prompts.js', 'usage.js', 'claude-limits.js', 'claude-cli.js', 'codex-limits.js', 'agy-cli.js', 'subscription-limits.js', 'context-monitor.js', 'approvals.js', 'job-queue.js', 'agent-command.js', 'window-settings.js', 'conversation-purge.js', 'server-listeners.js', 'snapshot-git.js', 'file-scope.js', 'work-stores.js', 'codex-adapter.js', 'cli-runtime.js', 'session-state.js', 'turn-runner.js', 'cli-process.js', 'turn-recording.js', 'remote-turn.js', 'turn-completion.js', 'usage-log.js', 'page-assets.js', 'window-http.js', 'conversation-routes.js', 'project-routes.js', 'collaboration-routes.js', 'job-routes.js', 'agent-routes.js', 'window-status.js', 'history-routes.js', 'version-routes.js', 'cluster-routes.js', 'cli-events.js', 'agy-acp.js', 'project-records.js', 'conversation-messaging.js', 'window-access.js', 'snapshots.js', 'conversations.js', 'schedules.js', 'turn-steps.js', 'debates.js', 'teams.js', 'shared-log.js', 'turn-files.js', 'conversation-helpers.js', 'conversation-batches.js', 'context-continuation.js', 'auto-review.js', 'model-catalog.js', 'codex-models.js', 'open-session.js', 'work-branch.js']) {
+  for (const moduleName of CHECKED_MODULES) {
     const promptFile = path.join(DIR, 'src', 'server', moduleName);
     const goodPrompt = fs.readFileSync(promptFile);
     fs.appendFileSync(promptFile, '\nthis is not javascript (\n');

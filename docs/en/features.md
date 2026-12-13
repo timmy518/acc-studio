@@ -811,7 +811,7 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/snapshots.js` — snapshot storage, capture, restore preview, restoration and old-reference cleanup. `src/server/history-routes.js` reads the current list on each request.
 - `src/server/job-queue.js` — queue reasons (`blockedBy`), queueing and starting jobs (`enqueue`, `pump`), Run now (`preemptJob`)
 - `src/server/history-routes.js` — `/api/entries`, `/api/sessions`, `/api/deleted`, `/api/child-session-log`, `/api/usage`, `/api/context-usage`, `/api/files`, `/api/steps`, `/api/diff`, `/api/export`, `/api/summarize`, `/api/snapshots`
-- `src/server/live-view.js` — `restartBlocker`, `busyReason`
+- `src/server/restart-guard.js` — `restartBlocker`, `busyReason`
 - `src/server/window-http.js` — `/api/restart`, `/api/token/rotate`
 - `src/server/prompts.js` — `composeBody`, `transcriptOf`
 - `src/server/conversation-messaging.js` — `attachToConversation`

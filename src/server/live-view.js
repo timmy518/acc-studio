@@ -210,20 +210,8 @@ const {
   jobRoot, busyOf, lastAgentOf, lastChoiceFor, attachToConversation, agentLimitsOf,
   messenger, resolveConversation,
 } = messaging;
-// What a restart would cut off. A running or waiting turn counts, and so does work that is under way while no turn runs: a debate
-// between two speeches, a team pipeline between two steps, an automatic review about to start, a restore writing files back, a
-// digest or summary being written. Each of those holds an entry here for as long as it lasts; its text is what the person who asks
-// for a restart is told. /api/meta carries the same answer as "busy" ('' when nothing would be cut off).
-const underWay = new Map();
-let underWaySeq = 0;
-const underWayRoot = new Map(); // holdWork key -> the conversation the work is for, when it is for one (deleting that conversation waits for it)
-function holdWork(why, root) { const k = ++underWaySeq; underWay.set(k, why); if (root) underWayRoot.set(k, root); return () => { underWay.delete(k); underWayRoot.delete(k); }; }
-function later(ms, why, fn, root) { const release = holdWork(why, root); setTimeout(() => { release(); fn(); }, ms); return release; } // the timer that starts the next turn of a sequence
-function busyReason() {
-  for (const j of jobs.values()) if (j.status === 'running' || j.status === 'queued') return T('진행 중인 작업이 끝난 뒤 다시 시작하세요');
-  for (const why of underWay.values()) return why;
-  return '';
-}
+const { holdWork, later, busyReason, underWayRoot, restartBlocker, scheduleExit } =
+  require('./restart-guard').createRestartGuard({ jobs, T, entry: __filename });
 
 // ---------- files touched by a turn ----------
 const TURN_FILES = path.join(path.dirname(LOG), 'turn-files.jsonl');
@@ -507,21 +495,6 @@ setTimeout(() => {
   }).catch(() => {});
 }, 3000);
 
-// What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
-// the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
-function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'server-listeners.js'), path.join(__dirname, 'snapshot-git.js'), path.join(__dirname, 'file-scope.js'), path.join(__dirname, 'work-stores.js'), path.join(__dirname, 'codex-adapter.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
-    let r = null;
-    try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
-    if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
-  }
-  const loop = Number(process.env.AGENT_CHAT_LOOP_PID) || 0;
-  let alive = false;
-  if (loop) { try { process.kill(loop, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; } }
-  if (!alive) return { forceable: true, error: T('자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. 시작 프로그램의 「acc-studio-autostart.vbs」로 루프를 먼저 띄운 뒤 다시 누르세요.') };
-  return null;
-}
-
 function workRemoteOk(req) { return isLoopback(req) || process.env.WORK_ALLOW_REMOTE === '1'; }
 const clusterRoutes = require('./cluster-routes').createClusterRoutes({
   cluster, versions, remoteTaskJobs, WEB_DIR, isLoopback, workRemoteOk, json, readBody,
@@ -583,11 +556,7 @@ const conversationRoutes = require('./conversation-routes').createConversationRo
 });
 
 const handleRequest = createHandler({
-  access, isLoopback, busyReason, restartBlocker,
-  scheduleExit() {
-    console.log('페이지에서 다시 시작을 요청해 서버를 끕니다');
-    setTimeout(() => process.exit(0), 500);
-  },
+  access, isLoopback, busyReason, restartBlocker, scheduleExit,
   pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
   clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
   jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
