@@ -355,9 +355,13 @@ const AUTO_EXCLUDES = [
   process.env.NAS_BACKUP_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR),
   fs.existsSync(path.join(APP_ROOT, 'option-a.local.json')) ? APP_ROOT : null
 ].filter(Boolean);
-const { captureTouchedBefore, rememberToolFile, finishToolFile, addFile, recordTurnFiles, turnFilesFor } = require('./turn-files').createTurnFiles({
+const { createCliRecords, createCliEvents, toolSummary } = require('./cli-events');
+const cliRecords = createCliRecords({ versions, turnCtx });
+const { versionEvent, versionToolResult, markCompaction } = cliRecords;
+const turnFiles = require('./turn-files').createTurnFiles({
   TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent,
 });
+const { captureTouchedBefore, addFile, recordTurnFiles, turnFilesFor } = turnFiles;
 // The side pane's file reader (src/server/file-view.js): a conversation reads the files under its working folders and the registered
 // project folders, and the files its turn records name; the password folder and the state folder are never read.
 // Nor are the vault's files where src/auth/secret-vault.js really keeps them for both state folders it is given (login-auth gets
@@ -412,28 +416,11 @@ process.on('exit', () => browserPane.close());
 // the models' browser tool goes where the settings tool goes (turns the user sent), when this PC has a browser
 const browserToolOn = job => browserPane.available && settingsToolOn(job);
 const { turnEnd } = require('./turn-end'); // job.end: ok | stopped | preempted | cancelled | timeout | error
-// Live step assembly and persistence; CLI lifecycle and stream adapters stay here.
-const { turnStepStore, stepsFile, stepFirst, endedFields, stepAdd, stepText, stepThink,
-  stepThinkChunk, stepTool, stepEnd, subStep, subStepSync, claudeStepOf,
-  genericStepOf, codexStepDone, recordTurnSteps, turnStepsFor } = require('./turn-steps').createTurnSteps({
+const turnSteps = require('./turn-steps').createTurnSteps({
   STATE_DIR, getTurnCtx: () => turnCtx, getVersions: () => versions,
   broadcast, claudeSubs, claudeModelName, claudeSubFiles, jobRoot, toolSummary, versionToolResult, T,
 });
-// A turn whose first result waited for a background agent ends when the CLI does (every result read), or CLAUDE_HOLD_MS after it.
-const CLAUDE_HOLD_MS = 10 * 60 * 1000;
-function claudeHold(job) {
-  if (job.claudeHeld) return;
-  job.claudeHeld = true;
-  job.claudeHoldTimer = setTimeout(() => { if (job.status !== 'done') finishJob(job, claudeFinal(job)); }, CLAUDE_HOLD_MS);
-}
-// What a Claude turn ends with, from every result line it printed (claude-subagents.js noteResult). A turn already stopped, replaced or
-// timed out stays so even when a result line slips out while its process tree is being ended (taskkill takes a moment).
-function claudeFinal(job) {
-  const a = job.resAcc || { n: 0, texts: [] }, last = a.last || {}, bad = a.lastError;
-  const cut = job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : null;
-  const finalText = a.n > 1 ? (a.texts.join('\n\n') || job.text_out) : (typeof last.result === 'string' ? last.result : job.text_out);
-  return { ok: !a.error && !cut, error: cut || (a.error ? authHint(String((bad && (bad.result || bad.error)) || T('오류')).slice(0, 400)) : null), finalText, usage: claudeUsage(job, last) };
-}
+const { turnStepStore, stepsFile, endedFields, stepText, stepThink, claudeStepOf, recordTurnSteps, turnStepsFor } = turnSteps;
 function gitDiff(cwd, file) {
   return new Promise(resolve => {
     const absFile = path.resolve(cwd || '', file);
@@ -477,19 +464,6 @@ const snapshotStore = createSnapshots({ stateDir: STATE_DIR, git, T, activeJobs,
 const { saveSnapshots, takeSnapshot, restoreSnapshot, pruneSnapshots } = snapshotStore;
 // Keep the startup cleanup schedule here; importing the module starts no timers.
 setTimeout(pruneSnapshots, 20000);
-function toolSummary(agent, item) {
-  if (agent === 'claude') {
-    const i = item.input || {};
-    const d = i.command || i.file_path || i.pattern || i.query || i.url || i.description || '';
-    return { name: item.name, detail: String(d).slice(0, 200) };
-  }
-  if (item.type === 'command_execution') return { name: 'command', detail: String(item.command || '').slice(0, 200) + (item.exit_code != null ? ` (exit ${item.exit_code})` : '') };
-  if (item.type === 'file_change') return { name: 'file_change', detail: (item.changes || []).map(c => `${c.kind || ''} ${c.path || ''}`).join(', ').slice(0, 200) };
-  if (item.type === 'mcp_tool_call') return { name: `mcp:${item.server || ''}/${item.tool || ''}`, detail: '' };
-  if (item.type === 'web_search') return { name: 'web_search', detail: String(item.query || '').slice(0, 200) };
-  return { name: item.type || 'item', detail: '' };
-}
-
 // ---------- Codex through `codex app-server` (codex-appserver.js) ----------
 // The same turn as `codex exec`, except that Codex can ask and wait for an answer: commands and patches that leave the sandbox,
 // MCP prompts such as "Allow Codex to use <app>?" (computer use). Those questions become approval cards in the page (approvalAsk).
@@ -505,21 +479,14 @@ try {
     onText: (job, text) => { broadcast('job.text', { jobId: job.id, text }); stepText(job, text); },
     onTool: (job, t) => {
       if (t.name === 'command' && t.id) { if (t.started) terminals.execStart(job, t.id, (t.input && t.input.command) || t.detail); else terminals.execEnd(job, t.id, t.exitCode, t.output); } // 「실행 출력」 in the side pane
-      if(!t.started)versionToolResult(job,t.id,t.failed?'fail':'done',t.output,t.exitCode);
-      broadcast('job.tool', { jobId: job.id, name: t.name, detail: t.detail, started: !!t.started });
-      if (t.started) stepTool(job, { id: t.id, tool: t.name, ...genericStepOf(t.name, t.detail), input: t.input });
-      else if (!stepEnd(job, t.id, t.failed ? 'fail' : 'done')) stepTool(job, { id: t.id, tool: t.name, ...genericStepOf(t.name, t.detail), state: t.failed ? 'fail' : 'done', input: t.input });
+      codexTool(job, t);
     },
     onThink: (job, text) => stepThink(job, text),
     onExecOutput: (job, itemId, delta) => terminals.execOutput(job, itemId, delta),
     onNote: (job, note) => broadcast('job.note', { jobId: job.id, note }),
     onCompaction: (job, reason) => {
       if (!job.studio && !shouldVersion(job.cwd)) return;
-      try {
-        const proj = job.studio?.p || versions.manifest(job.cwd)?.project_id || versions.db.prepare('SELECT project FROM spaces WHERE folder=?').get(fs.realpathSync(job.cwd))?.project || '__global__';
-        const convKey = job.studio ? ('studio-task:' + job.studio.task) : (job.root || job.sessionId || job.cwd);
-        versions.contextIndex.markCompaction({ projectId: proj, convRoot: convKey, sessionId: job.sessionId || job.resumeId, agent: 'codex', reason: 'codex_' + reason });
-      } catch {}
+      markCompaction(job, 'codex', reason);
     },
     onFileStart: (job,file) => { captureTouchedBefore(job, file); fileJournal?.capture(job.fileJournal,file,'before'); },
     onFile: (job, file, kind) => addFile(job, file, kind, true),
@@ -841,182 +808,6 @@ async function startJob(job) {
     }
   });
 }
-
-// The standalone Claude CLI keeps its own login; when that expires every Claude turn fails until the user signs in again.
-const authHint = e => (/Failed to authenticate|OAuth session expired|not logged in|Please run \/login|Invalid API key/i.test(e) ? T`${e} → 이 PC의 Claude CLI 로그인이 만료됐습니다. 터미널에서 claude auth login 을 실행해 다시 로그인하면 됩니다.` : e);
-function versionEvent(job,type,body) {
-  if (!job.version) return;
-  try { versions.event(job.version,type,body); } catch(e) { job.versionError=e.message; }
-}
-function versionToolResult(job,toolId,state,content,exitCode) {
-  if (turnCtx && job.tc) turnCtx.toolResult(job, toolId == null ? '' : String(toolId), state, content, exitCode); // the whole output, for every turn
-  if (!job.version) return;
-  const text=typeof content==='string' ? content : Array.isArray(content) ?
-    content.map(part=>part?.type==='text'?part.text:part?.content?.type==='text'?part.content.text:'').filter(Boolean).join('\n') : '';
-  versionEvent(job,'tool.result',{toolId,state,exitCode:exitCode??null,output:job.studio?text:text.slice(0,4000),truncated:!job.studio && text.length>4000,...(job.studio&&content!=null&&typeof content!=='string'?{reported:content}:{})});
-  if(job.studio && versions.active.has(job.version))try{versions.tx(()=>versions.studio.runtime.capture(job,job.version,versions.snapshotIncremental(job.cwd),'tool'));}catch(e){job.versionError=e.message;}
-}
-function handleLine(job, line, opts = {}) {
-  let o; try { o = JSON.parse(line); } catch (e) { return; }
-  const defer = !!(opts && opts.deferFinish);
-  const finishOrDefer = payload => { if (defer) { job.remoteTerminal = payload; return; } return finishJob(job, payload); };
-  if (o._acp === 'init') {
-    if (o.model) { job.modelSeen = o.model; broadcast('job.note', { jobId: job.id, note: T`모델: ${o.model}` }); }
-    return;
-  }
-  if (o._acp === 'update' && o.update) {
-    agyUpdate(job, o.update);
-    return;
-  }
-  if (o._acp === 'result') {
-    finishOrDefer({ ok: !!o.ok, error: o.error || null, finalText: typeof o.finalText === 'string' ? o.finalText : job.text_out, usage: agyUsage(job, o.usage) });
-    return;
-  }
-  if (o._cx) {
-    if (o._cx === 'session') {
-      if (o.model) { job.modelSeen = o.model; broadcast('job.note', { jobId: job.id, note: T`모델: ${o.model}` }); }
-    } else if (o._cx === 'text' && o.text) {
-      job.text_out = (job.text_out ? job.text_out + '\n\n' : '') + o.text;
-      broadcast('job.text', { jobId: job.id, text: o.text });
-      stepText(job, o.text);
-    } else if (o._cx === 'think' && o.text) {
-      stepThink(job, o.text);
-    } else if (o._cx === 'tool' && o.t) {
-      const t = o.t;
-      if (!t.started) versionToolResult(job, t.id, t.failed ? 'fail' : 'done', t.output, t.exitCode);
-      broadcast('job.tool', { jobId: job.id, name: t.name, detail: t.detail, started: !!t.started });
-      if (t.started) stepTool(job, { id: t.id, tool: t.name, ...genericStepOf(t.name, t.detail), input: t.input });
-      else if (!stepEnd(job, t.id, t.failed ? 'fail' : 'done')) stepTool(job, { id: t.id, tool: t.name, ...genericStepOf(t.name, t.detail), state: t.failed ? 'fail' : 'done', input: t.input });
-    } else if (o._cx === 'note' && o.note) {
-      broadcast('job.note', { jobId: job.id, note: o.note });
-    } else if (o._cx === 'file' && o.file) {
-      addFile(job, o.file, o.kind || 'update', true);
-    } else if (o._cx === 'limits' && o.lim) {
-      try { noteCodexLive(o.lim); } catch {}
-    } else if (o._cx === 'cancelAsk' && o.requestId !== undefined) {
-      for (const a of approvalsOf(job.id)) if (a.requestId === o.requestId) approvalDecide(a.id, false, false, T('Codex가 요청을 거두었습니다'));
-    } else if (o._cx === 'result') {
-      finishOrDefer({ ok: !!o.ok, error: o.error || null, finalText: typeof o.finalText === 'string' ? o.finalText : job.text_out, usage: o.usage || null });
-    }
-    return;
-  }
-  if (job.agent === 'claude') {
-    if (o.type === 'system' && o.subtype === 'init' && job.mode === 'auto' && o.permissionMode && o.permissionMode !== 'auto' && !job.autoFallback) { job.autoFallback = o.permissionMode; broadcast('job.note', { jobId: job.id, note: T('이 모델이나 요금제에서는 Claude 자동 모드를 쓸 수 없어, 안전처럼 명령마다 물어봅니다.') }); }
-    if (o.type === 'system' && o.subtype === 'init' && o.session_id) { if (job.claudeInit) return; job.claudeInit = true; /* a background agent's notice starts the main loop again with another init line */ versionEvent(job,'agent.ready',{model:o.model,tools:o.tools,skills:o.skills,agents:o.agents,permissionMode:o.permissionMode}); if (!defer) claudeNoteModel(job, o.model, o.claude_code_version); if (!defer) { job.sessionId = o.session_id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId }); } }
-    else if (o.type === 'system' && /^task_/.test(String(o.subtype || ''))) { // a subagent started, went on or ended (claude-subagents.js)
-      const id = claudeSubs.subEvent(job, o), s = id && job.subs.get(id);
-      if (s) { if (s.bg && s.st !== 'run') stepEnd(job, id, s.st); subStepSync(job, id); }
-    }
-    else if (o.type === 'system' && (o.subtype === 'compact_boundary' || /compact/i.test(String(o.subtype || '')))) {
-      if (versions) {
-        try {
-          const proj = job.studio?.p || versions.manifest(job.cwd)?.project_id || versions.db.prepare('SELECT project FROM spaces WHERE folder=?').get(fs.realpathSync(job.cwd))?.project || '__global__';
-          const convKey = job.studio ? ('studio-task:' + job.studio.task) : (job.root || job.sessionId || job.cwd);
-          versions.contextIndex.markCompaction({ projectId: proj, convRoot: convKey, sessionId: job.sessionId || job.resumeId, agent: 'claude', reason: 'claude_' + (o.subtype || 'compact') });
-        } catch {}
-      }
-      broadcast('job.note', { jobId: job.id, note: T('Claude 대화 컨텍스트가 압축되었습니다(다음 턴에서 복구 인덱스를 자동 주입합니다)') });
-    }
-    else if (o.type === 'assistant' && o.message && Array.isArray(o.message.content) && o.parent_tool_use_id) { // a subagent's own message: its steps go under its Agent call and its text is not the answer
-      const par = String(o.parent_tool_use_id);
-      claudeSubs.subMessage(job, par, o);
-      for (const c of o.message.content) {
-        if (!c) continue;
-        if (c.type === 'text' && String(c.text || '').trim()) subStep(job, par, { kind: 'say', label: c.text.trim().split('\n')[0], detail: c.text.trim() });
-        else if (c.type === 'thinking' && c.thinking) subStep(job, par, { kind: 'think', label: stepFirst(c.thinking.trim()), detail: c.thinking.trim() });
-        else if (c.type === 'tool_use') {
-          if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(c.name) && c.input) { const file = c.input.file_path || c.input.notebook_path; addFile(job, file, c.name === 'Write' ? 'write' : 'edit'); rememberToolFile(job, c.id, file); }
-          subStep(job, par, { kind: 'tool', tool: c.name, ...claudeStepOf(c), id: c.id, input: c.input });
-        }
-      }
-      subStepSync(job, par);
-    }
-    else if (o.type === 'assistant' && o.message && Array.isArray(o.message.content)) {
-      if (o.message.model && !job.modelSeen) { job.modelSeen = o.message.model; broadcast('job.note', { jobId: job.id, note: T`모델: ${o.message.model}` }); }
-      if (o.message.usage) { const mu = o.message.usage, c = num(mu.input_tokens) + num(mu.cache_read_input_tokens) + num(mu.cache_creation_input_tokens); if (c) { job.ctxTokens = c; ctxLive(job, c, 0); } } // the size of the context of the latest model call (a subagent's messages are taken above)
-      for (const c of o.message.content) {
-        if (c.type === 'text' && c.text) { job.text_out = (job.text_out || '') + (job.text_out ? '\n\n' : '') + c.text; broadcast('job.text', { jobId: job.id, text: c.text }); stepText(job, c.text); }
-        else if (c.type === 'thinking' && c.thinking) stepThink(job, c.thinking); // the thought (or its summary) when the model sends one
-        else if (c.type === 'tool_use') {
-          if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(c.name) && c.input) {
-            const file=c.input.file_path || c.input.notebook_path;
-            addFile(job,file,c.name === 'Write' ? 'write' : 'edit');
-            rememberToolFile(job,c.id,file);
-          }
-          broadcast('job.tool', { jobId: job.id, ...toolSummary('claude', c) });
-          const agentCall = claudeSubs.isAgentTool(c.name) && c.id && claudeSubs.subStart(job, c); // a subagent starts: its events and messages are taken from here on
-          stepTool(job, { id: c.id, tool: c.name, ...claudeStepOf(c), input: c.input });
-          if (agentCall) subStepSync(job, String(c.id));
-        }
-      }
-    } else if (o.type === 'user' && o.message && Array.isArray(o.message.content)) { // tool results: how each call ended
-      for (const c of o.message.content) if (c && c.type === 'tool_result' && c.tool_use_id) {
-        const id = String(c.tool_use_id), sub = !o.parent_tool_use_id && job.subs && job.subs.get(id);
-        finishToolFile(job,c.tool_use_id,!c.is_error);
-        if (sub) { claudeSubs.subResult(job, id, o.tool_use_result, !!c.is_error); if (!(sub.bg && sub.st === 'run')) stepEnd(job, id, sub.st === 'run' ? 'done' : sub.st); subStepSync(job, id); } // a background agent's call returns at once: its step ends with its notice
-        else stepEnd(job, c.tool_use_id, c.is_error ? 'fail' : 'done');
-        versionToolResult(job,c.tool_use_id,c.is_error?'fail':'done',c.content);
-      }
-    } else if (o.type === 'tool_use_summary' && o.summary) { // only when CLAUDE_CODE_EMIT_TOOL_USE_SUMMARIES is set (it costs a small model call per batch)
-      stepAdd(job, { kind: 'sum', label: o.summary });
-    } else if (o.type === 'rate_limit_event' && o.rate_limit_info) {
-      const lim = noteLimits('claude', normalizeClaudeLimits(o.rate_limit_info));
-      broadcast('job.note', { jobId: job.id, note: T('한도: {0}', limitLine(lim)) });
-    } else if (o.type === 'result') {
-      if (!defer && o.session_id) { job.sessionId = o.session_id; linkSession(job); }
-      claudeSubs.noteResult(job, o);
-      // A turn that ran a background agent prints more than one result: the first waits for the agent and for the main loop's answer to
-      // its notice, the next follows at once. It ends when the CLI does, with every result's text and usage.
-      if (!defer && !job.timedOut && !job.preempted && !job.stopped && claudeSubs.subBackground(job, o)) { claudeHold(job); return; }
-      finishOrDefer(claudeFinal(job)); // the user's stop, a replacement or the time limit is what a cut turn ends with (claudeFinal)
-    }
-  } else if (job.agent === 'antigravity') {
-    if (o.event === 'init' && o.conversation_id) {
-      if (!defer) { job.sessionId = o.conversation_id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId }); }
-      if (o.init && o.init.model) { job.modelSeen = o.init.model; broadcast('job.note', { jobId: job.id, note: T`모델: ${o.init.model}` }); }
-    } else if (o.event === 'step_update' && o.step_update) {
-      const s = o.step_update;
-      // result.usage is the conversation's running total; this turn's tokens are the sum of its own model calls
-      if (s.usage && s.state === 'DONE') { const a = job.agyTok || (job.agyTok = { input_tokens: 0, output_tokens: 0, cache_read_tokens: 0 }); for (const k of Object.keys(a)) a[k] += num(s.usage[k]); const c = num(s.usage.input_tokens) + num(s.usage.cache_read_tokens); if (c) { job.ctxTokens = c; ctxLive(job, c, 0); } } // one step = one model call: its input is the context then
-      if (s.step_type === 'agent_response' && s.text_delta) { job.text_out = (job.text_out || '') + s.text_delta; broadcast('job.text', { jobId: job.id, text: s.text_delta, delta: true }); stepText(job, s.text_delta, true); }
-      else if ((s.step_type === 'thought' || s.step_type === 'thinking') && (s.thought_delta || s.text_delta || s.thought || s.text)) {
-        if (s.thought_delta || s.text_delta) stepThinkChunk(job, s.thought_delta || s.text_delta);
-        else stepThink(job, s.thought || s.text);
-      }
-      else if (s.step_type === 'tool' && (s.state === 'DONE' || s.state === 'ERROR')) { // ERROR: failed, or refused because print mode cannot ask
-        const ti = s.tool_info || {}; const name = s.tool_name || ti.name || 'tool'; const p = ti.parameters || {};
-        const target = p.Path || p.TargetFile || p.AbsolutePath || '';
-        versionToolResult(job,s.tool_call_id||name,s.state,ti.output || ti.error);
-        if (s.state === 'DONE' && /^(write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content)$/.test(name) && target) addFile(job, path.isAbsolute(String(target)) ? String(target) : path.join(job.cwd, String(target)), /^write/.test(name) ? 'write' : 'edit', !ti.error);
-        broadcast('job.tool', { jobId: job.id, name, detail: String(p.CommandLine || target || p.Query || p.Url || p.SearchDirectory || '').slice(0, 200) + (s.state === 'ERROR' || ti.error ? T(' (거부 또는 오류)') : '') });
-        stepTool(job, { tool: name, ...genericStepOf(name, String(p.CommandLine || target || p.Query || p.Url || p.SearchDirectory || '')), state: s.state === 'ERROR' || ti.error ? 'fail' : 'done', input: p });
-      }
-    } else if (o.event === 'result' && o.result) {
-      const r = o.result; if (!defer && r.conversation_id) { job.sessionId = r.conversation_id; linkSession(job); }
-      const denied = Array.isArray(r.denied_actions) && r.denied_actions.length ? r.denied_actions.map(d => d.display_name || d.action).join(', ') : '';
-      const answer = typeof r.response === 'string' && r.response.trim() ? r.response.trim() : (job.text_out || '');
-      const blocked = r.status === 'SUCCESS' && !!denied && !answer.trim(); // refused and nothing said: not an answer, so a debate, a team or a delegating model must not take it for one
-      const ok = r.status === 'SUCCESS' && !blocked;
-      finishOrDefer({ ok, error: ok ? null : blocked ? T`답변 없이 끝났습니다. 화면 없는 실행이라 권한 요청(${denied})이 자동으로 거부되었습니다.` : String(r.error || r.status || T('오류')).slice(0, 400), finalText: answer, usage: agyUsage(job, job.agyTok || r.usage) });
-      if (!defer) agyLimitsRefresh();
-    }
-  } else {
-    if (o.type === 'thread.started' && o.thread_id) { if (!defer) { job.sessionId = o.thread_id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId }); } }
-    else if (o.type === 'item.started' && o.item) { if(o.item.type==='file_change')for(const change of o.item.changes||[]){captureTouchedBefore(job,change.path);fileJournal?.capture(job.fileJournal,change.path,'before');} if (o.item.type !== 'agent_message' && o.item.type !== 'reasoning') { const g = toolSummary('codex', o.item); broadcast('job.tool', { jobId: job.id, ...g, started: true }); stepTool(job, { id: o.item.id, tool: g.name, ...genericStepOf(g.name, g.detail), input: o.item }); } }
-    else if (o.type === 'item.completed' && o.item) {
-      const it = o.item;
-      if (it.type === 'agent_message' && it.text) { job.text_out = (job.text_out || '') + (job.text_out ? '\n\n' : '') + it.text; broadcast('job.text', { jobId: job.id, text: it.text }); stepText(job, it.text); }
-      else if (it.type === 'error') { job.lastError = String(it.message || '').slice(0, 400); if (!/SessionEnd hook timeout/i.test(job.lastError)) broadcast('job.note', { jobId: job.id, note: job.lastError }); }
-      else if (it.type === 'reasoning') stepThink(job, it.text || ''); // the reasoning summary, when Codex sends one
-      else {
-        if (it.type === 'file_change') for (const ch of it.changes || []) addFile(job, path.isAbsolute(String(ch.path || '')) ? ch.path : path.join(job.cwd, String(ch.path || '')), ch.kind || 'edit', it.status === 'completed');
-        broadcast('job.tool', { jobId: job.id, ...toolSummary('codex', it) });
-        codexStepDone(job, it);
-      }
-    } else if (o.type === 'turn.completed') finishOrDefer({ ok: true, error: null, finalText: job.text_out, usage: codexUsage(job, o.usage) });
-    else if (o.type === 'turn.failed' || o.type === 'error') finishOrDefer({ ok: false, error: String((o.error && o.error.message) || o.message || T('오류')).slice(0, 400) });
-  }
-}
 // ---------- one message sent to several models at once is one conversation ----------
 const { sendBatch, forgetBatches, sharedConversationOf, mergeNote, linkConversations, splitSends } =
   require('./conversation-batches').createConversationBatches({
@@ -1275,8 +1066,14 @@ const { startAgyAcp, agyUpdate } = createAgyAcp({
   session: { agyMcpServers, agyCreditsOn, agyLimitsRefresh, noteAgySessionModels, agyUsage, linkSession },
   turn: { broadcast, finishJob, turnTimeoutMs, timeoutLabel, versionEvent, versionToolResult },
   approvals: { approvalsOf, approvalDecide, askTool, validAttachment },
-  files: { captureTouchedBefore, rememberToolFile, finishToolFile, addFile },
-  steps: { stepThinkChunk, stepText, genericStepOf, stepTool, stepEnd },
+  files: turnFiles, steps: turnSteps,
+});
+const { handleLine, codexTool, claudeFinal } = createCliEvents({
+  broadcast, finishJob, linkSession, timeoutLabel, ctxLive, claudeSubs, claudeNoteModel, agyUpdate,
+  records: cliRecords, steps: turnSteps, files: turnFiles, fileJournal,
+  usage: { claudeUsage, agyUsage, codexUsage },
+  limits: { agyLimitsRefresh, noteCodexLive, noteLimits, normalizeClaudeLimits, limitLine },
+  approvals: { approvalsOf, approvalDecide },
 });
 // ---------- schedules: run a prompt at set times (Korean time), plus a daily digest of the shared log written by Haiku ----------
 const { MISSED_CHOICES, DIGEST_DIR, nextDue, runSchedule, runDigest, digestList, tickSchedules } = require('./schedules').createSchedules({
@@ -1361,7 +1158,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

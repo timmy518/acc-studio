@@ -143,7 +143,7 @@ npm run worker
 결과가 돌아오는 길은 다음과 같습니다.
 
 - 워커는 작업이 끝나면 `POST /api/cluster/complete`로 성공 여부와 결과(표준 출력, 답, 바뀐 파일, 밀어 올린 분기)를 보냅니다.
-- 실시간 표시가 필요한 모델 작업은 CLI 출력 줄을 모아 150ms마다(또는 10줄마다) `POST /api/cluster/stream`으로 보냅니다. 조정 서버는 이 줄을 이 PC에서 돌린 턴과 같은 해석기(`handleLine`)에 넣으므로, 화면에는 답 조각과 작업 과정이 똑같이 나타납니다.
+- 실시간 표시가 필요한 모델 작업은 CLI 출력 줄을 모아 150ms마다(또는 10줄마다) `POST /api/cluster/stream`으로 보냅니다. 조정 서버는 이 줄을 이 PC에서 돌린 턴과 같은 해석기(`handleLine`)에 넣으므로, 화면에는 답 조각과 작업 과정이 똑같이 나타납니다. 워커에서 결과가 한 줄 도착하면 `deferFinish` 옵션에 따라 결과를 `job.remoteTerminal`에 보관합니다. 조정 서버는 워커 작업의 완료 보고를 받은 뒤 턴을 종료합니다.
 - 승인이 필요하면 워커가 `POST /api/cluster/approval`로 묻고, 조정 서버가 화면에 승인 카드를 띄운 뒤 답을 돌려줍니다. 워커는 승인을 묻기 전에 쌓인 출력 줄을 먼저 보내 순서를 맞춥니다.
 
 **NAS 서버에서 대화 턴이 워커로 갈 때 달라지는 점**(코드로 본 결과):
@@ -292,6 +292,7 @@ sequenceDiagram
 - `bin/worker.js` — 실행 인수, 토큰 찾는 순서, 설정 파일, PID 잠금, NAS 경로 매핑
 - `bin/option-a.js` — PC + 로컬 디스크 + NAS 구성
 - `src/server/live-view.js` — 클러스터 API 라우트, NAS 조정 서버의 턴 위임(`startJob`), `/cluster`·`/work-git/`·`/work-mount/` 라우트, 모델 목록 대체
+- `src/server/cli-events.js` — 워커의 진행 기록 해석과 턴 종료 보류
 - `deploy/Dockerfile`, `deploy/docker-compose.yml`, `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/NAS-install-guide.ko.md`
 - `src/studio/vcs/studio-git-http.js`, `src/studio/vcs/studio-dav.js`, `src/studio/vcs/studio-catalog.js`, `src/studio/core/studio-operations.js`
 - `src/auth/secret-vault.js` — 금고와 마스터 키 위치

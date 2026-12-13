@@ -143,7 +143,7 @@ There are four ways to create a job.
 Results come back like this.
 
 - When a job ends, the worker sends success and the result (standard output, answer, changed files, pushed branch) with `POST /api/cluster/complete`.
-- Model jobs that need live display gather CLI output lines and send them with `POST /api/cluster/stream` every 150 ms (or every 10 lines). The coordinator feeds these lines into the same parser (`handleLine`) as a turn run on this PC, so answer pieces and work steps show on screen in exactly the same way.
+- Model jobs that need live display gather CLI output lines and send them with `POST /api/cluster/stream` every 150 ms (or every 10 lines). The coordinator feeds these lines into the same parser (`handleLine`) as a turn run on this PC, so answer pieces and work steps show on screen in exactly the same way. With `deferFinish`, a result line is stored in `job.remoteTerminal`. The coordinator finishes the turn after the worker reports completion.
 - When an approval is needed, the worker asks with `POST /api/cluster/approval`; the coordinator shows an approval card on screen and sends the answer back. Before asking, the worker sends the output lines it has gathered so the order stays right.
 
 **What is different when a NAS server sends a conversation turn to a worker** (from reading the code):
@@ -292,6 +292,7 @@ These tests use a fake runner instead of real model CLIs, so whether a real CLI 
 - `bin/worker.js` — run arguments, token lookup order, config file, PID lock, NAS path mapping
 - `bin/option-a.js` — PC + local disk + NAS setup
 - `src/server/live-view.js` — cluster API routes, turn handover on a NAS coordinator (`startJob`), the `/cluster`, `/work-git/` and `/work-mount/` routes, model list fallback
+- `src/server/cli-events.js` — worker events and deferred turn completion
 - `deploy/Dockerfile`, `deploy/docker-compose.yml`, `deploy/start-nas.js`, `deploy/vault-cli.js`, `deploy/NAS-install-guide.md`
 - `src/studio/vcs/studio-git-http.js`, `src/studio/vcs/studio-dav.js`, `src/studio/vcs/studio-catalog.js`, `src/studio/core/studio-operations.js`
 - `src/auth/secret-vault.js` — vault and master key location

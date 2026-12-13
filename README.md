@@ -238,6 +238,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 | `src/server/conversation-messaging.js` | Messages, quotations and notes between conversations |
 | `src/server/project-records.js` | Project assignments for conversations and sessions, and the project map for hooks |
 | `src/server/agy-acp.js` | Antigravity ACP sessions, permissions and pre-launch settings |
+| `src/server/cli-events.js` | CLI and worker event parsing, tool results and end-of-turn signals |
 | `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
 | `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |

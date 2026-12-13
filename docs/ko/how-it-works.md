@@ -246,7 +246,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 4. 실시간 전달
 
-CLI가 내보내는 줄은 서버가 한 줄씩 읽어 해석합니다(`handleLine`, Codex app-server는 `codex-appserver.js`, ACP는 `agy-acp.js`). 해석한 결과는 SSE로 열려 있는 모든 브라우저에 보냅니다. 이벤트 이름과 내용은 다음과 같습니다.
+서버는 `src/server/cli-events.js`의 `handleLine`으로 Claude, Codex exec, Antigravity 인쇄 모드의 출력과 워커가 보낸 줄을 해석합니다. 로컬 Codex app-server는 `codex-appserver.js`에서 콜백을 보내며, 도구 결과는 워커와 같은 `codexTool`로 기록합니다. 로컬 Antigravity ACP는 `agy-acp.js`에서 처리합니다. 서버가 열려 있는 브라우저에 SSE로 보내는 이벤트는 다음과 같습니다.
 
 | 이벤트 | 내용 |
 |---|---|
@@ -561,11 +561,12 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `handleLine`, `finishJob`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `finishJob`, 저장 파일 경로, 라우트
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
 - `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
+- `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

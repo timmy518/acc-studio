@@ -246,7 +246,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 ### 4. Live delivery
 
-The server reads the lines the CLI emits one at a time and interprets them (`handleLine`; `codex-appserver.js` for Codex app-server; `agy-acp.js` for ACP). The result goes over SSE to every open browser. The event names and contents are as follows.
+In `src/server/cli-events.js`, `handleLine` parses lines from Claude, Codex exec, Antigravity print mode and workers. Local Codex app-server runs use callbacks from `codex-appserver.js` and share the `codexTool` handler with workers. Local Antigravity ACP runs use `agy-acp.js`. Open browsers receive the following events over SSE.
 
 | Event | Contents |
 |---|---|
@@ -561,11 +561,12 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `handleLine`, `finishJob`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `finishJob`, storage file paths, routes
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
 - `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
+- `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

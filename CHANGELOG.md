@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.36 — 2026-12-13
+
+### Changed
+
+- Moved output parsing for the three CLIs and workers to `src/server/cli-events.js`. Local and worker Codex app-server runs now share the handler for tool updates.
+- Added the module to the pre-restart syntax checks and added tests for model responses, tool results, background jobs and deferred completion on workers.
+
 ## 1.6.35 — 2026-12-13
 
 ### Changed
