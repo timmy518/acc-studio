@@ -107,10 +107,10 @@
 | 백업·복원 작업 중 | 백업·복원 진행 중 |
 | Claude CLI를 업데이트하는 중 | Claude CLI를 업데이트하는 중입니다 |
 | 모델이 옆 패널 터미널에서 실행한 명령이 아직 돌고 있음 | 모델이 터미널에서 실행한 명령이 아직 끝나지 않았습니다(…). 끝나거나 옆 패널에서 끝낸 뒤 다시 시작하세요 |
-| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `subscription-limits.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-monitor.js`, `context-continuation.js`, `approvals.js`, `job-queue.js`, `agent-command.js`, `window-settings.js`, `conversation-purge.js`, `cluster-routes.js`, `cli-events.js`, `agy-acp.js`, `project-records.js`, `conversation-messaging.js`, `window-access.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
+| 저장된 `live-view.js`, `prompts.js`, `usage.js`, `subscription-limits.js`, `claude-limits.js`, `claude-cli.js`, `codex-limits.js`, `agy-cli.js`, `snapshots.js`, `conversations.js`, `schedules.js`, `turn-steps.js`, `debates.js`, `teams.js`, `shared-log.js`, `turn-files.js`, `conversation-helpers.js`, `conversation-batches.js`, `context-monitor.js`, `context-continuation.js`, `approvals.js`, `job-queue.js`, `agent-command.js`, `window-settings.js`, `conversation-purge.js`, `version-routes.js`, `cluster-routes.js`, `cli-events.js`, `agy-acp.js`, `project-records.js`, `conversation-messaging.js`, `window-access.js`, `auto-review.js`, `model-catalog.js`, `codex-models.js`, `open-session.js`, `work-branch.js`에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`subscription-limits.js`·`claude-limits.js`·`claude-cli.js`·`codex-limits.js`·`agy-cli.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-monitor.js`·`context-continuation.js`·`approvals.js`·`job-queue.js`·`agent-command.js`·`window-settings.js`·`conversation-purge.js`·`cluster-routes.js`·`cli-events.js`·`agy-acp.js`·`project-records.js`·`conversation-messaging.js`·`window-access.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
+같은 "지금 끊길 일이 있는지"는 `GET /api/meta`의 `busy`에도 나옵니다(없으면 빈 문자열). 문법 검사는 `node --check`로 `live-view.js`와 분리한 `prompts.js`·`usage.js`·`subscription-limits.js`·`claude-limits.js`·`claude-cli.js`·`codex-limits.js`·`agy-cli.js`·`snapshots.js`·`conversations.js`·`schedules.js`·`turn-steps.js`·`debates.js`·`teams.js`·`shared-log.js`·`turn-files.js`·`conversation-helpers.js`·`conversation-batches.js`·`context-monitor.js`·`context-continuation.js`·`approvals.js`·`job-queue.js`·`agent-command.js`·`window-settings.js`·`conversation-purge.js`·`version-routes.js`·`cluster-routes.js`·`cli-events.js`·`agy-acp.js`·`project-records.js`·`conversation-messaging.js`·`window-access.js`·`auto-review.js`·`model-catalog.js`·`codex-models.js`·`open-session.js`·`work-branch.js`를 확인하며, 오류 문구에는 실패한 파일 이름이 나옵니다. 그 밖의 `src/` 아래 모듈과 화면 파일은 검사하지 않습니다.
 
 ### 루프가 없을 때
 
@@ -417,6 +417,7 @@
 - `src/server/agy-acp.js` — Antigravity의 실행 방식과 크레딧 설정 확인, ACP 세션 연결, 권한 요청, 응답과 도구 기록
 - `src/server/cli-events.js` — CLI와 워커의 출력 해석(`handleLine`), 도구 결과와 압축 시점 기록, Claude 로그인 오류 안내(`authHint`)
 - `src/server/cluster-routes.js` — 워커 API와 승인 중계, 클러스터 관리 화면, Git·WebDAV 접속 처리
+- `src/server/version-routes.js` — 작업 버전과 파일 이력, 백업·금고 접근 확인, 맥락 검색과 Studio 워크플로 요청
 - `src/server/conversation-purge.js` — 대화 삭제 전 검사와 삭제 표시 저장(`deleteConversation`), 남은 정리 재시도(`purgePending`)
 - `src/server/window-settings.js` — 기본 작업 폴더 선택(`defaultCwd`), 턴 시간 제한 계산(`turnTimeoutMs`), 설정 변경(`applySetting`)
 - `src/server/job-queue.js` — 대기열 등록과 대기 이유(`enqueue`, `blockedBy`), 대기 카드 정보(`queuedView`), 다음 턴 실행과 전환(`pump`, `preemptJob`)

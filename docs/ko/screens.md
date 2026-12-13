@@ -741,7 +741,7 @@ Codex 승인: 「Codex가 승인을 물을 때」(이 창의 카드로 받기 / 
 
 ## 자동 백업
 
-주소 `/backup`. 대화창의 「도구 ▾ → 자동 백업 · 암호 금고」에서 엽니다. 상태 읽기와 설정은 이 PC에서 연 창에서만 됩니다.
+주소 `/backup`. 대화창의 「도구 ▾ → 자동 백업 · 암호 금고」에서 엽니다. 백업 상태 조회와 설정 변경에 같은 접근 규칙을 적용합니다. PC 서버는 이 PC에서 연 창에서만 허용합니다. NAS 조정 서버(`CLUSTER_ROLE=nas-coordinator`)는 `WORK_ALLOW_REMOTE=1`이고 로그인한 경우 다른 기기에서도 허용합니다.
 
 <p align="center">
   <img src="../images/ko/dark/backup-overview.png" alt="자동 백업" width="100%">
@@ -822,7 +822,8 @@ Codex 승인: 「Codex가 승인을 물을 때」(이 창의 카드로 받기 / 
 - `web/side-pane.js`, `web/side-terminal.js`, `web/side-browser.js`: 옆 패널과 그 터미널·브라우저 탭(작업 과정의 ▤ 단추는 `SideTerminal.decorate`)
 - `web/chat-ui.js`: 보조 세션 목록과 작업 로그 패널(`childSessionList`·`showChildLog`·`childStep`·`childInfo`)
 - `src/server/claude-subagents.js`, `src/server/codex-child-sessions.js`: 하위 에이전트 줄의 값, 보조 세션 목록과 작업 로그
-- `src/server/live-view.js`: 주소별 접근 규칙(`authed`, `isLoopback`, `workRemoteOk`, `backupAdminOk`), 로그인 화면 `LOGIN_PAGE`, 승인 요청 `/api/approval/ask`·`approvalAsk`, 설정 변경·분기 합치기 카드
+- `src/server/live-view.js`: 주소별 접근 규칙(`authed`, `isLoopback`, `workRemoteOk`), 로그인 화면 `LOGIN_PAGE`, 승인 요청 `/api/approval/ask`·`approvalAsk`, 설정 변경·분기 합치기 카드
+- `src/server/version-routes.js` — 백업과 금고 접근 확인 (`backupAdminOk`)
 - `src/server/chat-page.js`: 대화창 제목
 - `src/server/turn-end.js`: 턴이 끝난 방식(`end`: `ok`·`stopped`·`preempted`·`cancelled`·`timeout`·`error`)
 - `web/versions.html`: 작업 기록(대화별 통합 기록 `conversationHistory`, 수행 단계 `renderSteps`·`paintTerm`, 타임라인 `load`·`show`, 실행 이력 `timeline`)

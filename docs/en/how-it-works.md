@@ -457,7 +457,7 @@ Screen paths. The layout inside each screen is in [screens.md](screens.md).
 | `/` | Chat window |
 | `/login` | Password screen for entering from another device |
 | `/versions` | Work record |
-| `/backup` | Automatic backup and secret vault (settings can be changed only in a window opened on this PC) |
+| `/backup` | Automatic backup and secret vault. [Backup access](backup.md) differs on PC servers and NAS coordinators. |
 | `/cluster` | Multi-device cluster and project registration |
 | `/versions/studio` | Agent workspace. Closed by default and returns 404 (open with `WORK_STUDIO_UI=1`) |
 | `/work-git/<repository>` | git Smart HTTP ([cluster.md](cluster.md#git-smart-http-and-webdav)) |
@@ -568,6 +568,7 @@ flowchart TB
 - `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
 - `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
 - `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
+- `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

@@ -741,7 +741,7 @@ Press **Open conversation in the restored folder** and the chat window opens in 
 
 ## Automatic backup
 
-Address `/backup`. Open it from **Tools ▾ → Automatic backup · secret vault** in the chat window. Reading the status and changing settings work only in a window opened on this PC.
+Address `/backup`. Open it from **Tools ▾ → Automatic backup · secret vault** in the chat window. The same access rules apply to reading status and changing settings. A PC server allows access only from a window on that PC. A NAS coordinator (`CLUSTER_ROLE=nas-coordinator`) also accepts signed-in requests from other devices when `WORK_ALLOW_REMOTE=1`.
 
 <p align="center">
   <img src="../images/en/dark/backup-overview.png" alt="Automatic backup" width="100%">
@@ -822,7 +822,8 @@ A project row with auto-push turned on and public repository pushes allowed. It 
 - `web/side-pane.js`, `web/side-terminal.js`, `web/side-browser.js`: the side pane and its terminal and browser tabs (the ▤ button in the steps is `SideTerminal.decorate`)
 - `web/chat-ui.js`: helper session list and work log panel (`childSessionList`, `showChildLog`, `childStep`, `childInfo`)
 - `src/server/claude-subagents.js`, `src/server/codex-child-sessions.js`: the figures of a subagent row, the helper session list and work logs
-- `src/server/live-view.js`: access rules per address (`authed`, `isLoopback`, `workRemoteOk`, `backupAdminOk`), login screen `LOGIN_PAGE`, approval requests `/api/approval/ask`·`approvalAsk`, settings change and branch merge cards
+- `src/server/live-view.js`: access rules per address (`authed`, `isLoopback`, `workRemoteOk`), login screen `LOGIN_PAGE`, approval requests `/api/approval/ask`·`approvalAsk`, settings change and branch merge cards
+- `src/server/version-routes.js` — backup and vault access checks (`backupAdminOk`)
 - `src/server/chat-page.js`: chat window title
 - `src/server/turn-end.js`: how a turn ended (`end`: `ok`, `stopped`, `preempted`, `cancelled`, `timeout`, `error`)
 - `web/versions.html`: work record (combined record per conversation `conversationHistory`, steps `renderSteps`·`paintTerm`, timeline `load`·`show`, run history `timeline`)

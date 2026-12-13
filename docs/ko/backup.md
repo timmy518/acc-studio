@@ -198,7 +198,7 @@ ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 
 
 ### 8.1 화면에는 복원 단추가 없습니다
 
-복원은 명령으로 합니다. 서버에 복원 API(`POST /api/work-versions/backup`, 이 PC 전용)가 있지만 그것을 부르는 화면은 없습니다.
+복원은 명령으로 합니다. 복원 API(`POST /api/work-versions/backup`)를 호출하는 화면은 없습니다. PC 서버는 이 PC에서 연 창에서만 허용합니다. NAS 조정 서버(`CLUSTER_ROLE=nas-coordinator`)는 `WORK_ALLOW_REMOTE=1`이고 로그인한 경우 다른 기기에서도 허용합니다.
 
 ### 8.2 무엇으로 복원할지 고르기
 
@@ -305,6 +305,6 @@ ACC Studio는 작업 기록 데이터베이스와 대화 기록을 자동으로 
 - `src/auth/secret-vault.js` (설정 파일, 금고, 마스터 키 위치, 보존 규칙 기본값과 범위)
 - `bin/backup.js`, `package.json`의 `backup` 스크립트
 - `web/backup.html`
-- `src/server/live-view.js` (`/backup`, `/api/work-versions/backup/*`, `/api/work-versions/vault/status` 경로와 이 PC 전용 조건)
+- `src/server/version-routes.js` — `/backup`, `/api/work-versions/backup`, `/api/work-versions/backup/*`, `/api/work-versions/vault/status`, `backupAdminOk`
 - `tests/backup-incremental-test.js`
 - `docs/readme-backlog.md` 4번·7번

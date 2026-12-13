@@ -536,6 +536,7 @@ This is only an overview. The design and details are in [design/work-versions.md
 - `src/studio/core/studio-objects.js` (content chunk storage)
 - `src/server/work-branch.js` (`work_branch` requests and merge approval)
 - `src/studio/core/studio-branch.js` (creating branch copies, comparing changes and merging files)
-- `src/server/live-view.js` (turn start and end handling, the `/versions`, `/api/work-versions`, `/api/turns`, `/api/steps`, `/api/files` and `/api/snapshots` routes, prompt assembly, the carried-over context pack)
+- `src/server/live-view.js` (turn start and end handling, the `/api/turns`, `/api/steps`, `/api/files` and `/api/snapshots` routes, prompt assembly, the carried-over context pack)
+- `src/server/version-routes.js` — `/versions`, `/api/work-versions`, `/api/work-versions/file-journal`, `/api/work-versions/context`
 - `web/versions.html`, `web/code-diff.js`, `web/chat.html`
 - `docs/en/design/work-versions.md`, `docs/en/design/context-versions.md`, items 2) and 3) of chapter 1 of the old `README.md`

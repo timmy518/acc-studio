@@ -457,7 +457,7 @@ Antigravity 세션은 회사 앱의 세션 파일을 훑지 않습니다. 이 �
 | `/` | 대화창 |
 | `/login` | 다른 기기에서 들어올 때의 비밀번호 화면 |
 | `/versions` | 작업 기록 |
-| `/backup` | 자동 백업·암호 금고 (설정 변경은 이 PC에서 연 창에서만) |
+| `/backup` | 자동 백업·암호 금고. [백업 관리 권한](backup.md)은 PC 서버와 NAS 조정 서버에서 다릅니다. |
 | `/cluster` | 다기기 클러스터·프로젝트 등록 |
 | `/versions/studio` | 에이전트 작업공간. 기본으로 닫혀 있어 404를 돌려줍니다(`WORK_STUDIO_UI=1`이면 열림) |
 | `/work-git/<저장소>` | git Smart HTTP ([cluster.md](cluster.md#git-smart-http와-webdav)) |
@@ -568,6 +568,7 @@ flowchart TB
 - `src/server/agy-acp.js` — `createAgyPolicy`, `agyPrintFor`, `agyCreditsOn`, `createAgyAcp`, `startAgyAcp`, `agyPermission`, `agyUpdate`
 - `src/server/cli-events.js` — `createCliRecords`, `versionToolResult`, `markCompaction`, `createCliEvents`, `handleLine`, `claudeFinal`, `codexTool`, `toolSummary`
 - `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
+- `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

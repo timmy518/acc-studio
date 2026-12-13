@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.38 — 2026-12-13
+
+### Changed
+
+- Moved work version, file history, backup, vault, context search and Studio routes to `src/server/version-routes.js`. Documented the backup access rules for PC servers and NAS coordinators.
+- Added the module to the pre-restart syntax checks and added tests for file history and downloads, backup access and restart holds, context search and version lookups.
+
 ## 1.6.37 — 2026-12-13
 
 ### Changed

@@ -198,7 +198,7 @@ At each location, three folders are created under `<location>/agentchat-backup/`
 
 ### 8.1 There is no restore button on screen
 
-Restoring is done with a command. The server has a restore API (`POST /api/work-versions/backup`, this PC only), but no screen calls it.
+Restore from the command line. No screen calls the restore API (`POST /api/work-versions/backup`). A PC server allows access only from a window on that PC. A NAS coordinator (`CLUSTER_ROLE=nas-coordinator`) also accepts signed-in requests from other devices when `WORK_ALLOW_REMOTE=1`.
 
 ### 8.2 Choosing what to restore from
 
@@ -305,6 +305,6 @@ You can also make a single full backup file by hand with `npm run backup -- crea
 - `src/auth/secret-vault.js` (settings file, vault, master key location, retention rule defaults and ranges)
 - `bin/backup.js`, the `backup` script in `package.json`
 - `web/backup.html`
-- `src/server/live-view.js` (the `/backup`, `/api/work-versions/backup/*` and `/api/work-versions/vault/status` routes and the this-PC-only condition)
+- `src/server/version-routes.js` — `/backup`, `/api/work-versions/backup`, `/api/work-versions/backup/*`, `/api/work-versions/vault/status`, `backupAdminOk`
 - `tests/backup-incremental-test.js`
 - `docs/readme-backlog.md` items 4 and 7
