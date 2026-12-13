@@ -248,7 +248,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 The server reads window request bodies and the output and error streams of local CLIs and Antigravity ACP as UTF-8. When a character such as a Korean syllable or emoji spans multiple chunks, the decoder waits for the remaining bytes before returning the character.
 
-`src/server/cli-process.js` collects local CLI output one line at a time. In `src/server/cli-events.js`, `handleLine` parses lines from Claude, Codex exec, Antigravity print mode and workers. Local Codex app-server runs use callbacks from `codex-appserver.js` and share the `codexTool` handler with workers. Local Antigravity ACP runs use `agy-acp.js`. Open browsers receive the following events over SSE.
+`src/server/cli-process.js` collects local CLI output one line at a time. In `src/server/cli-events.js`, `handleLine` parses lines from Claude, Codex exec, Antigravity print mode and workers. For local Codex turns, `codex-adapter.js` routes events from `codex-appserver.js` to session, terminal, approval and recording handlers. It shares the `codexTool` handler with workers. Local Antigravity ACP runs use `agy-acp.js`. Open browsers receive the following events over SSE.
 
 | Event | Contents |
 |---|---|
@@ -372,7 +372,7 @@ The details are in [mcp.md](mcp.md), [agent-tools.md](agent-tools.md) and [permi
 - When a model calls a window tool, the MCP server asks the server with `POST /api/agent/<tool>` and returns the server's reply to the model.
 - How an approval card comes up differs by CLI.
   - Claude: when the CLI meets a tool that needs permission, it calls `mcp__approvals__ask`, and the approval bridge passes it on to `/api/approval/ask`. Things the server allows right away by policy, such as file edits in Safe mode, go through without a card.
-  - Codex app-server: when Codex requests approval over JSON-RPC, `codex-appserver.js` turns it into a card.
+  - When Codex requests approval over JSON-RPC, `codex-appserver.js` builds the card and sends it to the window through `codex-adapter.js`. Withdrawing a request closes only cards with that request ID in the same turn.
   - Antigravity ACP: `session/request_permission` is turned into a card.
 - `src/server/approvals.js` keeps track of cards awaiting a reply. Claude and Antigravity use `askTool` for tool approvals, including requests from workers. For cards with options, such as those from Codex, `approvalAsk` returns the key of the selected answer.
 - SSE `approval.ask` shows the card on every open screen. When the page sends a reply to `/api/approval/decide`, the server closes the card with `approval.done` and returns the answer to the caller. Unanswered requests time out as denials after at most 10 minutes.
@@ -589,6 +589,7 @@ flowchart TB
 - `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
 - `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
 - `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
+- `src/server/codex-adapter.js` — `createCodexAdapter`, `spawnEnv`, `onSession`, `onTool`, `cancelAsk`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

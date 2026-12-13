@@ -262,11 +262,11 @@ const AUTO_EXCLUDES = [
 ].filter(Boolean);
 const { createCliRecords, createCliEvents, toolSummary } = require('./cli-events');
 const cliRecords = createCliRecords({ versions, turnCtx });
-const { versionEvent, versionToolResult, markCompaction } = cliRecords;
+const { versionEvent, versionToolResult } = cliRecords;
 const turnFiles = require('./turn-files').createTurnFiles({
   TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent,
 });
-const { captureTouchedBefore, addFile, recordTurnFiles, turnFilesFor } = turnFiles;
+const { recordTurnFiles, turnFilesFor } = turnFiles;
 // The side pane's file reader (src/server/file-view.js): a conversation reads the files under its working folders and the registered
 // project folders, and the files its turn records name; the password folder and the state folder are never read.
 // Nor are the vault's files where src/auth/secret-vault.js really keeps them for both state folders it is given (login-auth gets
@@ -324,7 +324,7 @@ const turnSteps = require('./turn-steps').createTurnSteps({
   STATE_DIR, getTurnCtx: () => turnCtx, getVersions: () => versions,
   broadcast, claudeSubs, claudeModelName, claudeSubFiles, jobRoot, toolSummary, versionToolResult, T,
 });
-const { stepsFile, stepText, stepThink, recordTurnSteps } = turnSteps;
+const { stepsFile, recordTurnSteps } = turnSteps;
 // Whether a turn that may edit files gets a git snapshot first: off unless chosen when the work record runs (it keeps its own versions),
 // on unless switched off without it. The ⚙ box and the snapshot panel show this value, not the stored one.
 function snapshotsOn() { return versions ? sessions.settings.snapshots === true : sessions.settings.snapshots !== false; }
@@ -343,41 +343,6 @@ const snapshotStore = createSnapshots({ stateDir: STATE_DIR, git, T, activeJobs,
 const { saveSnapshots, takeSnapshot, restoreSnapshot, pruneSnapshots } = snapshotStore;
 // Keep the startup cleanup schedule here; importing the module starts no timers.
 setTimeout(pruneSnapshots, 20000);
-// ---------- Codex through `codex app-server` (codex-appserver.js) ----------
-// The same turn as `codex exec`, except that Codex can ask and wait for an answer: commands and patches that leave the sandbox,
-// MCP prompts such as "Allow Codex to use <app>?" (computer use). Those questions become approval cards in the page (approvalAsk).
-// settings.codexRunner = 'exec' goes back to the old runner, which cannot ask, so Codex turns every such request down itself.
-let codexRunner = null;
-try {
-  codexRunner = require('./codex-appserver.js').createCodexAppServer({
-    bin: CODEX_BIN, clientInfo: { name: 'agent_chat', title: 'Agent Chat', version: '1.0.0' }, timeoutMs: job => (job.limitMs = turnTimeoutMs()),
-    spawnArgs: job => codexToolArgs(job),
-    spawnEnv: job => cleanChildOverrides({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job), ...projEnv(job), MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000' }),
-    imagesOf: job => (job.attachments || []).filter(a => a && a.path && IMAGE_TYPES.test(a.type)).map(a => a.path),
-    onSession: (job, id, thread, settings) => { if(settings?.model)job.modelSeen=settings.model; versionEvent(job,'agent.ready',settings||{}); job.sessionId = id; linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: id }); },
-    onText: (job, text) => { broadcast('job.text', { jobId: job.id, text }); stepText(job, text); },
-    onTool: (job, t) => {
-      if (t.name === 'command' && t.id) { if (t.started) terminals.execStart(job, t.id, (t.input && t.input.command) || t.detail); else terminals.execEnd(job, t.id, t.exitCode, t.output); } // 「실행 출력」 in the side pane
-      codexTool(job, t);
-    },
-    onThink: (job, text) => stepThink(job, text),
-    onExecOutput: (job, itemId, delta) => terminals.execOutput(job, itemId, delta),
-    onNote: (job, note) => broadcast('job.note', { jobId: job.id, note }),
-    onCompaction: (job, reason) => {
-      if (!job.studio && !shouldVersion(job.cwd)) return;
-      markCompaction(job, 'codex', reason);
-    },
-    onFileStart: (job,file) => { captureTouchedBefore(job, file); fileJournal?.capture(job.fileJournal,file,'before'); },
-    onFile: (job, file, kind) => addFile(job, file, kind, true),
-    onContext: (job, c) => ctxCodex(job, c),
-    onLimits: rl => noteCodexLive(rl),
-    ask: (job, card) => approvalAsk(job, card),
-    cancelAsk: (job, requestId) => { for (const a of approvalsOf(job.id)) if (a.requestId === requestId) approvalDecide(a.id, false, false, T('Codex가 요청을 거두었습니다')); },
-    recall: (job, key) => codexAllowed(job, key),
-    remember: (job, key, scope, label) => codexAllow(job, key, scope, label),
-    finish: (job, r) => { terminals.jobEnded(job); finishJob(job, r); },
-  });
-} catch (e) { console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message); }
 
 // The page and the settings tool use the same setters. Queues, approvals and schedules
 // are initialized later, so their callbacks resolve the current handler at call time.
@@ -454,7 +419,7 @@ const approvals = require('./approvals').createApprovals({
 });
 const {
   askTool, approvalAsk, approvalSummary, approvalDecide, pendingApprovals, approvalsOf,
-  codexAllowed, codexAllow, revokeCodex, forgetCodexSessions,
+  revokeCodex, forgetCodexSessions,
 } = approvals;
 // The CLI reports update state when a job is checked and calls pump when the update ends.
 const { enqueue, pump, queuedView, preemptJob } = require('./job-queue').createJobQueue({
@@ -535,11 +500,6 @@ const teamService = require('./teams').createTeams({
 });
 const { teamRuns } = teamService;
 
-const { beginTurnRecords } = require('./turn-recording').createTurnRecording({
-  versions, shouldVersion, sessions, teamRuns, debates, codexRunner, fileJournal, turnCtx,
-  APP_ROOT, AUTO_EXCLUDES, roleFor, instructionsFor, toolsHeadVer, byLang, jobRoot, preStartNote,
-});
-
 // ---------- conversation tools for the models (agentchat-mcp.js): look at other conversations, hand work over, leave notes ----------
 const IMAGE_TYPES = /^image\/(png|jpe?g|gif|webp)$/i;
 const { buildCommand, codexToolArgs, agyMcpServers } = require('./agent-command').createAgentCommand({
@@ -563,6 +523,22 @@ const { handleLine, codexTool, claudeFinal } = createCliEvents({
 const { startCliProcess } = require('./cli-process').createCliProcess({
   spawnModel, cleanChildEnv, PORT, jobKey, projEnv, turnTimeoutMs, timeoutLabel,
   handleLine, broadcast, finishJob, claudeFinal, claudeUsage,
+});
+
+// App-server is optional. Both turn recording and launch use the actual runner.
+const codexAdapter = require('./codex-adapter').createCodexAdapter({
+  launch: { CODEX_BIN, PORT, IMAGE_TYPES, turnTimeoutMs, codexToolArgs, cleanChildOverrides, jobKey, projEnv },
+  broadcast, linkSession, shouldVersion, codexTool, ctxCodex, noteCodexLive, finishJob,
+  records: cliRecords, steps: turnSteps, files: turnFiles, fileJournal, terminals, approvals,
+});
+let codexRunner = null;
+try {
+  codexRunner = require('./codex-appserver.js').createCodexAppServer(codexAdapter);
+} catch (e) { console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message); }
+
+const { beginTurnRecords } = require('./turn-recording').createTurnRecording({
+  versions, shouldVersion, sessions, teamRuns, debates, codexRunner, fileJournal, turnCtx,
+  APP_ROOT, AUTO_EXCLUDES, roleFor, instructionsFor, toolsHeadVer, byLang, jobRoot, preStartNote,
 });
 const { startJob } = createTurnRunner({
   running, broadcast, finishJob, flushPreNotes, sessions,
@@ -622,7 +598,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'codex-adapter.js'), path.join(__dirname, 'cli-runtime.js'), path.join(__dirname, 'session-state.js'), path.join(__dirname, 'turn-runner.js'), path.join(__dirname, 'cli-process.js'), path.join(__dirname, 'turn-recording.js'), path.join(__dirname, 'remote-turn.js'), path.join(__dirname, 'turn-completion.js'), path.join(__dirname, 'usage-log.js'), path.join(__dirname, 'page-assets.js'), path.join(__dirname, 'window-http.js'), path.join(__dirname, 'conversation-routes.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };

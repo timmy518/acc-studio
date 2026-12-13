@@ -258,6 +258,7 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 | `src/server/turn-runner.js` | Turn startup, setup notices and runner selection |
 | `src/server/session-state.js` | Window session storage, per-model folder keys and conversation links |
 | `src/server/cli-runtime.js` | Model CLI discovery, helper directories, child environments and per-turn tool keys |
+| `src/server/codex-adapter.js` | Codex app-server integration with approvals, terminal output and turn records |
 | `src/i18n/` | English dictionary of the server's messages `en.json` |
 | `src/versions/` | Work record `work-versions.js`, diff computation `work-diff.js`, input materials, file journal |
 | `src/studio/` | Branching, merging and rewind (`core/`), git, jj, Smart HTTP, WebDAV, catalog and public push check (`vcs/`), Dolt and SQL tables (`db/`), checks, tool detection, context index and gateway (`ops/`) |

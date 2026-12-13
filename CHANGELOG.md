@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.57 — 2026-12-13
+
+### Changed
+
+- Moved the connection between Codex app-server and the window into `src/server/codex-adapter.js`. Approval cards, file edits and terminal events keep their original processing order.
+- Added the module to the pre-restart syntax checks and added tests for launch settings and images, session links, tool output, edit records, approval withdrawal and cleanup order.
+
 ## 1.6.56 — 2026-12-13
 
 ### Changed

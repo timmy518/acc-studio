@@ -248,7 +248,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 서버는 창에서 보낸 요청 본문과 로컬 CLI·Antigravity ACP의 출력 및 오류를 UTF-8 스트림으로 읽습니다. 한글이나 이모지 한 글자가 여러 조각으로 나뉘어 도착하면 남은 바이트를 받은 뒤 글자를 복원합니다.
 
-`src/server/cli-process.js`는 로컬 CLI의 표준 출력을 줄 단위로 모아 전달합니다. 서버는 `src/server/cli-events.js`의 `handleLine`으로 Claude, Codex exec, Antigravity 인쇄 모드의 출력과 워커가 보낸 줄을 해석합니다. 로컬 Codex app-server는 `codex-appserver.js`에서 콜백을 보내며, 도구 결과는 워커와 같은 `codexTool`로 기록합니다. 로컬 Antigravity ACP는 `agy-acp.js`에서 처리합니다. 서버가 열려 있는 브라우저에 SSE로 보내는 이벤트는 다음과 같습니다.
+`src/server/cli-process.js`는 로컬 CLI의 표준 출력을 줄 단위로 모아 전달합니다. 서버는 `src/server/cli-events.js`의 `handleLine`으로 Claude, Codex exec, Antigravity 인쇄 모드의 출력과 워커가 보낸 줄을 해석합니다. 로컬 Codex의 `codex-appserver.js`가 전달한 이벤트는 `codex-adapter.js`에서 세션·실행 출력·승인·기록 처리 함수로 보냅니다. 도구 결과는 워커와 같은 `codexTool`로 기록합니다. 로컬 Antigravity ACP는 `agy-acp.js`에서 처리합니다. 서버가 열려 있는 브라우저에 SSE로 보내는 이벤트는 다음과 같습니다.
 
 | 이벤트 | 내용 |
 |---|---|
@@ -372,7 +372,7 @@ CLI가 결과를 보내거나 프로세스가 종료되면 서버는 `src/server
 - 모델이 창 도구를 부르면 MCP 서버가 `POST /api/agent/<도구>`로 서버에 묻고, 서버가 답한 내용을 모델에게 돌려줍니다.
 - 승인 카드가 뜨는 길은 CLI마다 다릅니다.
   - Claude: CLI가 권한이 필요한 도구를 만나면 `mcp__approvals__ask`를 부르고, 승인 다리가 `/api/approval/ask`로 넘깁니다. 안전 모드의 파일 편집처럼 서버가 정책으로 바로 허용하는 것은 카드 없이 돌아갑니다.
-  - Codex app-server: Codex가 JSON-RPC로 승인을 요청하면 `codex-appserver.js`가 카드로 바꿉니다.
+  - Codex가 JSON-RPC로 승인을 요청하면 `codex-appserver.js`가 카드 내용을 만들고 `codex-adapter.js`를 통해 창에 보냅니다. 요청이 철회되면 같은 턴에서 요청 번호가 일치하는 카드만 닫습니다.
   - Antigravity ACP: `session/request_permission`을 카드로 바꿉니다.
 - `src/server/approvals.js`는 답을 기다리는 카드를 관리합니다. Claude와 Antigravity의 도구 승인 요청은 작업자에서 온 요청까지 `askTool`로 처리합니다. Codex처럼 요청에 선택지가 있으면 `approvalAsk`가 사용자가 고른 답의 키를 돌려줍니다.
 - 카드는 SSE `approval.ask`로 열린 화면마다 뜹니다. 화면이 `/api/approval/decide`로 답을 보내면 서버가 `approval.done`으로 카드를 닫고 요청한 쪽에 답을 돌려줍니다. 대기 시간은 최대 10분이며 그 안에 답이 없으면 거부합니다.
@@ -589,6 +589,7 @@ flowchart TB
 - `src/server/turn-runner.js` — `createTurnNotes`, `preStartNote`, `flushPreNotes`, `createTurnRunner`, `startJob`, `startEvent`, `launch`
 - `src/server/session-state.js` — `createSessionState`, `readSessions`, `saveSessions`, `norm`, `skey`, `rootOf`, `membersOf`
 - `src/server/cli-runtime.js` — `createCliRuntime`, `firstExisting`, `helperDir`, `spawnModel`, `cleanChildEnv`, `cleanChildOverrides`, `jobKey`
+- `src/server/codex-adapter.js` — `createCodexAdapter`, `spawnEnv`, `onSession`, `onTool`, `cancelAsk`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`
