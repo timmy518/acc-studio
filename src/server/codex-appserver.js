@@ -434,14 +434,33 @@ function createCodexAppServer(deps) {
       send({ method: 'initialized' });
       const base = { cwd: job.cwd, approvalPolicy: pol.approvalPolicy, approvalsReviewer: pol.reviewer, sandbox: pol.sandbox };
       if (job.model) base.model = job.model;
-      const open = b => (job.resumeId ? request('thread/resume', { threadId: job.resumeId, excludeTurns: true, ...b }) : request('thread/start', b));
-      let res;
-      try { res = (await open(base)) || {}; }
-      catch (e) { // a Codex build without the automatic reviewer: the turn runs as safe, asking through cards
-        if (base.approvalsReviewer !== 'auto_review' || st.closed) throw e;
-        deps.onNote(job, T('이 Codex는 자동 검토를 받지 않아, 안전처럼 승인 카드로 묻습니다.'));
-        res = (await open({ ...base, approvalsReviewer: 'user' })) || {};
+      // An external --ephemeral run may be present in the shared log without a
+      // resumable Codex thread. Only the failed resume can be replaced. Never
+      // replay turn/start or retry a stopped request, even on an identical error.
+      let res, recovered = false;
+      for (;;) {
+        if (st.closed || st.done || job.stopped) return;
+        const id = job.resumeId;
+        try {
+          res = (await (id ? request('thread/resume', { threadId: id, excludeTurns: true, ...base }) : request('thread/start', base))) || {};
+          break;
+        } catch (e) {
+          if (st.closed || st.done || job.stopped) throw e;
+          if (id && !recovered && e.message === 'no rollout found for thread id ' + id) {
+            const fresh = deps.onMissingRollout?.(job, prompt);
+            if (!fresh || job.resumeId) throw e;
+            prompt = fresh;
+            recovered = true;
+            deps.onNote(job, T('이전 Codex 세션을 찾을 수 없어 이 대화에 저장된 기록으로 새 세션을 시작합니다.'));
+            continue;
+          }
+          // Older builds may require the user reviewer. This never changes thread identity.
+          if (base.approvalsReviewer !== 'auto_review' || /^no rollout found for thread id /.test(e.message)) throw e;
+          deps.onNote(job, T('이 Codex는 자동 검토를 받지 않아, 안전처럼 승인 카드로 묻습니다.'));
+          base.approvalsReviewer = 'user';
+        }
       }
+      if (st.closed || st.done || job.stopped) return;
       const thread = res.thread || {};
       if (!thread.id) throw new Error(T('thread id를 받지 못했습니다'));
       // the reply states what the thread really runs with: never start a turn in a wider sandbox than this mode asked for

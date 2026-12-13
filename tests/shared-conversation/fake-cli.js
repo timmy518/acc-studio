@@ -28,6 +28,13 @@ const costCheck = who === 'claude' && args.includes('/cost'); // the server read
 const contextCheck = who === 'claude' && args.includes('/context'); // the server reading a Claude model's context window (see below)
 const updateRun = who === 'claude' && args[0] === 'update'; // the server's daily `claude update` (see below)
 // An app-server process may be a model/list probe. Record its arguments only once it opens a thread.
+// Optional protocol evidence for lead/worker tests. Omit prompt contents and keys.
+function recordChoice(method, params = {}) {
+  if (!cfg.recordChoices) return;
+  const role = params.mcpServers?.find(x => x.name === 'agentchat')?.env?.find(x => x.name === 'AGENT_CHAT_COMMAND')?.value;
+  const choice = { job: process.env.AGENT_CHAT_JOB, method, role, model: params.model || params.modelId, effort: params.effort, threadId: params.threadId, sandbox: params.sandbox, approval: params.approvalPolicy };
+  fs.appendFileSync(path.join(path.dirname(LOG), 'fake-choices.jsonl'), JSON.stringify(choice) + '\n');
+}
 function recordInvocation() {
   if (cfg.args && !usageCheck && !costCheck && !contextCheck && !updateRun) { try { fs.appendFileSync(path.join(path.dirname(LOG), 'fake-args.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', args }) + '\n'); } catch (e) { /* the record is a convenience */ } }
   // every turn's key (AGENT_CHAT_KEY, what its MCP helpers send) goes to fake-keys.jsonl beside the log: tests call the model tool routes with it
@@ -113,6 +120,7 @@ if (who === 'codex' && args[0] === 'app-server') {
   const reply = (id, result) => out({ id, result });
   const turn = m => {
     const p = m.params || {}, text = ((p.input || []).find(x => x && x.type === 'text') || {}).text || '';
+    if (cfg.prompts) fs.appendFileSync(path.join(path.dirname(LOG), 'fake-prompts.jsonl'), JSON.stringify({ who, job: process.env.AGENT_CHAT_JOB || '', prompt: text }) + '\n');
     const cut = text.lastIndexOf(END), said = (cut >= 0 ? text.slice(cut + END.length) : text).trim();
     const tid = 'U' + (++n), started = new Date().toISOString();
     reply(m.id, { turn: { id: tid, status: 'inProgress', items: [] } });
@@ -146,9 +154,18 @@ if (who === 'codex' && args[0] === 'app-server') {
       else if (m.method === 'model/list') reply(m.id, { data: cfg.codexCatalog || [], nextCursor: null });
       else if (m.method === 'thread/start' || m.method === 'thread/resume') {
         recordInvocation();
+        recordChoice(m.method, m.params);
         resumed = m.method === 'thread/resume'; thread = resumed ? String((m.params || {}).threadId || '') : crypto.randomUUID();
+        if (resumed && cfg.resumeError) {
+          out({ id: m.id, error: { code: -32600, message: cfg.resumeError.replace('{id}', thread) } });
+          continue;
+        }
         reply(m.id, { thread: { id: thread, model }, model, sandbox: { type: 'readOnly' }, approvalPolicy: (m.params || {}).approvalPolicy || 'never', approvalsReviewer: 'user' });
-      } else if (m.method === 'turn/start') turn(m);
+      } else if (m.method === 'turn/start') {
+        recordChoice(m.method, m.params);
+        if (cfg.turnError) out({ id: m.id, error: { code: -32600, message: cfg.turnError.replace('{id}', thread) } });
+        else turn(m);
+      }
       else reply(m.id, {});
     }
   }).on('end', () => setTimeout(() => process.exit(0), 20));
@@ -208,6 +225,7 @@ if (who === 'antigravity' && args[0] === 'acp') {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
       let m; try { m = JSON.parse(line); } catch (e) { continue; }
       if (m.method === undefined) { const w = waiting.get(m.id); if (w) { waiting.delete(m.id); w(m.result || {}); } continue; } // an answer to a permission request
+      if (['session/new', 'session/resume', 'session/set_model'].includes(m.method)) recordChoice(m.method, m.params);
       if (m.method === 'initialize') out({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: 1, agentCapabilities: {} } });
       else if (m.method === 'session/new') { session = crypto.randomUUID(); out({ jsonrpc: '2.0', id: m.id, result: { sessionId: session, models: { availableModels: [{ modelId: 'fake-model', name: 'Fake' }], currentModelId: 'fake-model' } } }); }
       else if (m.method === 'session/resume' || m.method === 'session/load') { session = (m.params || {}).sessionId || crypto.randomUUID(); out({ jsonrpc: '2.0', id: m.id, result: {} }); }

@@ -35,10 +35,10 @@ function createProjectRecords({
   const PROJECT_MAP = path.resolve(STATE_DIR, 'project-map.json'); // for the hooks (hooks/handoff-project.js): groups, paths, conversation and session → project
 
   function markBranchSession(job) { // a branch turn's session (work_branch run) is shown in its conversation but never resumed by the next message to that model
-    if (!job.branchOf || !job.sessionId) return;
+    if ((!job.branchOf && !job.worker) || !job.sessionId) return;
     const m = sessions.branchSessions || (sessions.branchSessions = {});
     if (m[job.sessionId]) return;
-    m[job.sessionId] = job.branchOf; saveSessions();
+    m[job.sessionId] = job.branchOf || job.delegateFrom; saveSessions();
   }
 
   // Every model process learns its conversation and project: the hooks file their records under them (AGENT_CHAT_CONV is '' for a

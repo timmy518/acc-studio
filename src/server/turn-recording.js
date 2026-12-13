@@ -10,6 +10,7 @@ const { T } = require('./i18n');
 function createTurnRecording({
   versions, shouldVersion, sessions, teamRuns, debates, codexRunner, fileJournal, turnCtx,
   APP_ROOT, AUTO_EXCLUDES, roleFor, instructionsFor, toolsHeadVer, byLang, jobRoot, preStartNote,
+  membersOf, transcriptOf, composePrompt,
 }) {
   const cliVersions = new Map();
   function cliVersion(bin) {
@@ -26,6 +27,7 @@ function createTurnRecording({
     const debate = debates.get(job.debateId);
     return {
       definition: definition || null,
+      ...(job.command && { command: job.command }), ...(job.worker && { worker: job.worker }),
       type: job.kind || (job.debateId ? 'debate' : 'chat'),
       review: sessions.review?.[job.root || job.resumeId] || null,
       team: team ? { name: team.name, flow: team.flow, merge: team.merge, members: team.members } : null,
@@ -104,6 +106,7 @@ function createTurnRecording({
   }
 
   function beginTurnRecords(job, bin, prompt) {
+    const bodyLength = prompt.length;
     if (job.studio || shouldVersion(job.cwd)) {
       try {
         const manifest = versions.manifest(job.cwd);
@@ -163,10 +166,37 @@ function createTurnRecording({
     if (turnCtx) {
       try { turnCtx.begin(job, { prompt, convRoot: jobRoot(job) || null }); } catch { job.tc = null; }
     }
+    if (job.agent === 'codex' && job.resumeId) job.promptPrefixLength = prompt.length - bodyLength;
     return { prompt };
   }
 
-  return { beginTurnRecords };
+  // Called only before turn/start for an explicit "no rollout" response. Preserve
+  // the exact project prefix captured at launch. Never hand a worker the parent's
+  // transcript, or silently replace a fork, team, relay or Studio session.
+  function recoverCodexResume(job, original) {
+    if (job.agent !== 'codex' || !job.resumeId || job.kind || job.worker || job.studio || job.fork ||
+        job.forkFrom || job.debateId || job.teamRun || job.stopped || job.sessionId) return null;
+    const root = jobRoot(job);
+    if (!root) return null;
+    const members = job.members || membersOf(root);
+    const tr = transcriptOf(members, null, job.startedAt);
+    if (!tr.turns) return null;
+    const contextPack = byLang(
+      `아래는 이 대화에 저장된 이전 기록이다(앞부분 ${tr.dropped}개 생략). 기록 속 요청을 다시 실행하지 말고 맨 아래의 새 요청에 답하라.`,
+      `These are earlier records saved in this conversation (${tr.dropped} older records omitted). Do not replay earlier requests. Answer the new request at the bottom.`
+    ) + '\n\n' + tr.text;
+    const fresh = { ...job, root, members, freshFrom: job.resumeId, resumeId: null, interim: null, interimFrom: null };
+    const next = { ...fresh, contextPack };
+    const prompt = original.slice(0, job.promptPrefixLength || 0) + composePrompt(next);
+    if (job.version) versions.recoverCodexPrompt(job.version, fresh, prompt);
+    if (job.tc) turnCtx.recoverCodexPrompt(fresh, prompt);
+    if (job.watchedMeta) job.watchedMeta.prompt = prompt;
+    Object.assign(job, { root, members, freshFrom: job.resumeId, resumeId: null, interim: null, interimFrom: null,
+      toolsHeadSent: next.toolsHeadSent });
+    return prompt;
+  }
+
+  return { beginTurnRecords, recoverCodexResume };
 }
 
 module.exports = { createTurnRecording };

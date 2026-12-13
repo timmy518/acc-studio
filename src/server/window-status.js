@@ -62,7 +62,7 @@ function createWindowEvents({ versions, jobs }) {
 function createWindowStatus({
   json, windowEvents, AGENTS, LOG, LAN, PORT, sessions, norm, defaultCwd, instructionsFor,
   cache, refresh, running, queues, jobRoot, queuedView, pendingApprovals, busyReason,
-  bins,
+  bins, leadAvailable,
   refreshCodexModels, modelChoices, claudeCliState, hasAgentAvailable,
   access, terminals, browserPane, reviewDefault, turnTimeoutMs,
 }) {
@@ -102,6 +102,7 @@ function createWindowStatus({
       defaultCwd: defaultCwd(), folders: folderList(), sessions: sessions.byFolder,
       running: Object.fromEntries(AGENTS.map(a => [a, [...running[a]].map(j => j.id)])),
       queued: Object.fromEntries(AGENTS.map(a => [a, queues[a].length])),
+      leadMode: true, leadAgents: AGENTS.filter(leadAvailable || hasAgentAvailable),
       busy: busyReason(), bins, models: modelChoices(), claudeCli: claudeCliState(), agy: hasAgentAvailable('antigravity'),
       ...access.info(req),
       addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: reviewDefault(),
@@ -115,6 +116,7 @@ function createWindowStatus({
     for (const a of AGENTS) {
       for (const j of running[a]) {
         send('job.start', {
+          ...(j.command && { command: j.command }), ...(j.worker && { worker: j.worker, delegateFrom: j.delegateFromAgent }),
           jobId: j.id, agent: j.agent, group: j.sendGroup || null, cwd: j.cwd, mode: j.mode,
           model: j.model || '', effort: j.effort || '', resumeId: j.resumeId, root: jobRoot(j) || null,
           sessionId: j.sessionId || null, fork: !!j.fork, forkFrom: j.forkFrom || null,

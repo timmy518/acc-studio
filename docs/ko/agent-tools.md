@@ -2,7 +2,7 @@
 
 [English](../en/agent-tools.md) | **한국어**
 
-> 기준: 2026-12-11 · 1.6.1
+> 2026-12-14 기준 · 1.8.0
 
 이 창에서 보낸 턴의 모델(Claude, Codex, Antigravity)은 사람이 누르는 버튼과 별도로, 창이 붙여 주는 도구를 직접 부를 수 있습니다. 이 문서는 그 도구를 하나씩 설명합니다. 각 도구가 하는 일, 인수, 돌려주는 것, 어떤 턴에 제공되는지, 권한에 따라 무엇이 막히는지, 얼마나 기다리는지를 적었습니다. 사용자 관점에서 "무엇을 시킬 수 있는지"는 [에이전트에게 맡길 수 있는 일](agent-settings.md)에 따로 정리했습니다.
 
@@ -17,6 +17,7 @@
   - [send_to_conversation](#send_to_conversation)
   - [leave_note](#leave_note)
   - [stop_conversation](#stop_conversation)
+  - [command_workers](#command_workers)
   - [delegate](#delegate)
   - [delegate_status](#delegate_status)
   - [reply](#reply)
@@ -45,11 +46,12 @@
 | `list_conversations` | 대화 목록과 모델별 남은 한도 조회 | 항상 |
 | `conversation_status` | 한 대화의 진행 상태와 최근 2턴 | 항상 |
 | `read_conversation` | 한 대화의 최근 턴 읽기 | 항상 |
-| `send_to_conversation` | 다른 대화나 같은 대화의 다른 모델에 메시지 | 항상 |
+| `send_to_conversation` | 다른 대화나 같은 대화의 다른 모델에 메시지 | 지휘 모드의 하위 작업 제외 |
 | `leave_note` | 대화에 알림 메모 남기기(턴 없음) | 항상 |
-| `stop_conversation` | 다른 대화의 작업 중단 | 항상 |
-| `delegate` | 다른 회사 모델에 하위 작업 맡기기 | 항상 |
-| `delegate_status` | 맡긴 작업의 진행·결과 확인 | 항상 |
+| `stop_conversation` | 다른 대화의 작업 중단 | 지휘 모드의 하위 작업 제외 |
+| `delegate` | 다른 회사 모델에 하위 작업 맡기기 | 지휘 모드 제외 |
+| `delegate_status` | 맡긴 작업의 진행·결과 확인 | 지휘 모드 제외 |
+| `command_workers` | 하위 작업 배정과 결과 회수, 지휘 모델에 질문 | 지휘 모드 |
 | `reply` | 작업 중에 받은 질문에 답하기 | 항상 |
 | `settings` | 이 창의 설정 조회·변경 | 사용자가 직접 보낸 턴 |
 | `terminal` | 옆 패널의 터미널에서 명령 실행, 사용자에게 입력 부탁 | 사용자가 직접 보낸 턴, 이 PC에 터미널을 띄울 방법(node-pty나 Codex CLI)이 있을 때 |
@@ -208,6 +210,31 @@
 예:
 - 「Codex한테 이 화면 캡처해서 버튼 위치 확인하라고 해」 → Claude가 `delegate(agent="codex", permission="safe", instruction=…)`.
 - Codex 턴이 문서 요약을 Claude 스킬로 맡기기 → `delegate(agent="claude", skill="<스킬 이름>", …)`.
+
+### command_workers
+
+[지휘 모드](lead-mode.md)에서는 `AGENT_CHAT_COMMAND`가 지휘 턴에 `lead`, 하위 턴에 `worker`로 설정됩니다. 창 도구가 있는 턴에만 제공됩니다. `delegate`와 `delegate_status` 대신 이 도구를 사용합니다. 대화 전송은 한 모델만 받습니다. `POST /api/send`의 `agent`, `model`, `effort`가 지휘 모델입니다. `command`가 없으면 일반 전송입니다.
+
+| `op` | 사용법 |
+|---|---|
+| `status` | 계획, 작업 목록과 진행 상태를 봅니다. 자동 선택에서는 지원 모델과 강도도 돌려줍니다. |
+| `run` | `tasks` 배열을 한꺼번에 검증하고 각각 독립 세션에 배정합니다. 직접 지정은 `slot`(1부터)과 `instruction`, 자동 선택은 `instruction`, `agent`, `model`, 지원하는 `effort`, `difficulty`(`simple`, `standard`, `complex`), `reason`을 보냅니다. `role`은 선택 사항입니다. |
+| `wait` | 아직 받지 않은 결과를 회수합니다. `id`를 지정하면 해당 결과만 다시 볼 수 있습니다. |
+| `message`, `stop` | `id`가 가리키는 자신의 작업에만 `message`를 보내거나 중단합니다. 전달할 수 없어도 다른 세션을 열지 않습니다. |
+| `followup` | 회수한 작업의 `id`와 새 `instruction`으로 해당 세션을 잇습니다. 반환된 새 작업 ID를 다음 요청에 사용합니다. |
+| `ask` | 하위 작업이 지휘 모델에 `message`를 보냅니다. 하위 작업이 사용할 수 있는 유일한 동작입니다. 상대는 `reply`로 답합니다. |
+
+지휘 모델의 추가 지시에는 별도 머리말이 붙습니다. 하위 모델이 보낸 질문에는 작업 번호와 ID가 표시되며, 지휘 모델이 `reply`로 답하면 질문한 세션만 받습니다. 실행 중 수신을 지원하지 않는 CLI에는 메시지를 전달할 수 없습니다. 완료 후 `followup`으로 같은 세션에 지시를 이어가세요.
+
+`run`과 `followup`은 기본적으로 결과를 기다립니다. `wait=false`이면 곧바로 작업 ID를 돌려줍니다. `timeout_sec`은 기본 600초, 최대 1,500초이며 Antigravity는 최대 150초입니다. 시간이 지나거나 질문이 도착하면 `pending`을 확인하고 `wait`로 남은 결과를 받습니다. 작업별 `ok`, 답변(최대 20,000자, 잘리면 `truncated`), 파일과 오류를 확인하세요. 배정된 작업 하나마다 턴당 횟수 1회를 씁니다.
+
+직접 지정한 요청의 예입니다. 입력줄의 권한과 같은 `mode`를 쓰며 하위 작업은 별도로 `permission`을 정하지 않으면 읽기 전용입니다.
+
+```json
+{"text":"쿠폰을 확인해 줘","agent":"codex","mode":"safe","command":{"mode":"manual","workers":[{"agent":"claude","model":"opus","effort":"high","role":"규칙 검토"}]}}
+```
+
+자동 선택은 `command`에 `{"mode":"auto"}`를 사용합니다. 지휘 모델이 호출하는 도구는 `POST /api/agent/command_workers`로 연결되며 자신의 실행 중인 턴 열쇠가 필요합니다.
 
 ### delegate_status
 
@@ -492,9 +519,9 @@ op별 동작:
 
 | 칸 | 뜻 | 막히는 도구 |
 |---|---|---|
-| 단계 제한 | 모델이 띄운 턴이 다시 턴을 띄우는 깊이(A→B→C가 2단계) | 새 턴을 띄우는 `send_to_conversation`, `delegate`, `work_branch run`, 새 턴으로 바뀌는 질문 |
-| 턴당 횟수 | 한 턴이 다른 모델에게 보내거나 맡기는 수 | `send_to_conversation`(실행 중인 턴에 넣는 것 포함), `delegate` |
-| 남길 5시간 한도 % / 남길 주간 한도 % | 남은 한도가 이 값 이하인 모델에는 맡기지 않음 | `delegate` |
+| 단계 제한 | 모델이 띄운 턴이 다시 턴을 띄우는 깊이(A→B→C가 2단계) | 새 턴을 띄우는 `send_to_conversation`, `delegate`, `command_workers`, `work_branch run`, 새 턴으로 바뀌는 질문 |
+| 턴당 횟수 | 한 턴이 다른 모델에게 보내거나 맡기는 수 | `send_to_conversation`(실행 중인 턴에 넣는 것 포함), `delegate`, `command_workers` |
+| 남길 5시간 한도 % / 남길 주간 한도 % | 남은 한도가 이 값 이하인 모델에는 맡기지 않음 | `delegate`, `command_workers` |
 
 `leave_note`, `reply`, 조회 도구는 횟수에 들어가지 않습니다. `work_branch run`은 이 횟수 대신 한 턴 6번이라는 고정 한도를 씁니다. 이 값들은 `settings` 도구로도 바꿀 수 있지만, 자동 권한에서도 승인 카드를 거칩니다.
 

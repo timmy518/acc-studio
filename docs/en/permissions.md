@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/permissions.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.0
 
 **Permission** in the composer decides whether a model edits files or runs commands without asking, asks with an approval card, or is blocked. Since 1.5.0 the permissions follow each program's own modes (Claude Code, Codex, Antigravity) as they come, and one more, **Bypass**, asks nothing at all. Even under the same permission name the CLIs differ, so the way the permission is passed on and the details of its behaviour differ. This document describes, based on the code, what each of the five permissions does for each model, how approval cards appear and what happens when you do not answer, and the security limits you must know about.
 
@@ -268,6 +268,8 @@ Turns a person did not send from the composer get their permission by these rule
 | Work branch run (`work_branch`'s `run`) | See [Internal tools the models use](agent-tools.md) |
 
 Turns started by delegation, forwarding, a team, a debate, an automatic review, a schedule or a branch have no settings, terminal or browser tool, and cannot stop another conversation or carry a user's instruction. The step limit and the number per turn set in ⚙ Settings → **Forwarding and delegation between models** apply to both delegation and forwarding ([Features 4.9](features.md#49-delegation-the-models-decide-on)).
+
+In [lead mode](lead-mode.md), `command_workers` checks the running lead’s key and the assignment ID. Workers default to read-only. The lead can request Safe or Auto up to its own permission. Workers of a Plan turn are read-only. Workers can only use this tool to ask their lead a question. They share the lead’s folder.
 
 ---
 

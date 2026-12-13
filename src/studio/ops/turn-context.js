@@ -253,6 +253,13 @@ class TurnContext {
     job.tc = { id, seq: 0, byTool: new Map(), t0: Date.now(), conv: convRoot || null, cwd: job.cwd || '', lastTool: null };
     return id;
   }
+  // Only an open turn whose resume failed before dispatch may change its input.
+  recoverCodexPrompt(job, prompt) {
+    this.db.prepare(`UPDATE tc_turns SET fresh_from=resume_id, resume_id=NULL, session_id=NULL,
+      conv_root=?, prompt_ref=?, prompt_bytes=? WHERE id=? AND agent='codex' AND job_id=?
+      AND resume_id=? AND finished_at IS NULL AND entry_count=0`)
+      .run(job.root, this.putText(prompt), Buffer.byteLength(prompt, 'utf8'), job.tc.id, job.id, job.freshFrom);
+  }
   step(job, s) {
     const tc = job.tc; if (!tc || !s) return;
     try {

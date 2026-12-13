@@ -264,3 +264,156 @@ function stepPager(parent, before, go) {
     next.disabled = last.disabled = busy || start === end;
   };
 }
+
+// Lead mode is opt-in. Remember the roster in this browser, never enable it
+// just because the user opened a new window. The composer owns the leader.
+function createLeadPanel(){
+  const dialog=$('#leadDialog'), roster=$('#leadRoster'), bar=$('#leadBar');
+  const key='agentchat.leadRoster';
+  let current=null;
+  function available(){
+    const m=state.meta.models;
+    return (state.meta.leadAgents||Object.keys(NAME)).filter(a=>m[a]?.some(x=>x.slug)&&(a!=='antigravity'||state.meta.agy!==false));
+  }
+  function choice(value,leader){
+    const box=document.createElement('div');
+    box.className='leadChoice';
+    const list=available();
+    box.innerHTML='<select data-key="agent"></select><select data-key="model"></select><select data-key="effort"></select>';
+    const [agent,model,effort]=box.querySelectorAll('select');
+    function option(x,name){return '<option value="'+esc(x)+'">'+esc(name)+'</option>'}
+    agent.setAttribute('aria-label',T('실행 도구'));
+    model.setAttribute('aria-label',T('모델'));
+    effort.setAttribute('aria-label',T('추론 강도'));
+    agent.innerHTML=list.map(a=>option(a,NAME[a])).join('');
+    if(list.includes(value.agent))agent.value=value.agent;
+    function setEffort(cur){
+      const a=agent.value;
+      if(a==='antigravity')effort.innerHTML=agyLevelOpts(model.value,cur);
+      else {
+        const levels=a==='claude'?state.meta.models.claudeEfforts:codexEfforts(model.value||dfOf(a).model);
+        effort.innerHTML=(leader?option('',dfEffortLabel(a,model.value)):'')+levels.map(e=>option(e,e)).join('');
+        if(levels.includes(cur))effort.value=cur;
+        else if(!leader&&levels.includes('medium'))effort.value='medium';
+      }
+      effort.disabled=!effort.value&&effort.options.length<=1;
+    }
+    function fill(pick){
+      const a=agent.value;
+      const first=leader?option('',dfModelLabel(a)):'';
+      const options=a==='antigravity'?agyFamilies().map(f=>({slug:f.base,name:f.name})):state.meta.models[a];
+      model.innerHTML=first+options.filter(x=>x.slug).map(x=>option(x.slug,x.name)).join('');
+      const slug=pick.model||(!leader&&(dfOf(a).model||options.find(x=>x.isDefault)?.slug))||'';
+      const target=a==='antigravity'?agySplit(slug).base:slug;
+      if(options.some(x=>x.slug===target))model.value=target;
+      setEffort(a==='antigravity'?agySplit(slug).level:pick.effort);
+    }
+    fill(value);
+    agent.onchange=()=>fill({});
+    model.onchange=()=>setEffort(effort.value);
+    box.read=()=>({agent:agent.value,model:agent.value==='antigravity'?agySlug(model.value,effort.value):model.value,effort:effort.value});
+    return box;
+  }
+  function renumber(){
+    [...roster.children].forEach((row,i)=>{
+      row.querySelector('b').textContent='#'+(i+1);
+      row.querySelector('[data-remove]').disabled=roster.children.length===1;
+    });
+  }
+  function add(value){
+    const row=document.createElement('div');
+    row.className='leadRow';
+    row.innerHTML='<div class="leadRole"><b></b><input maxlength="80"><button class="sm" data-copy></button><button class="sm" data-remove></button></div>';
+    const pair=choice(value,false),input=row.querySelector('input');
+    row.appendChild(pair);
+    input.placeholder=T('역할 (선택)');
+    input.setAttribute('aria-label',input.placeholder);
+    input.value=value.role||'';
+    row.read=()=>({...pair.read(),role:input.value.trim()});
+    const copy=row.querySelector('[data-copy]'),remove=row.querySelector('[data-remove]');
+    copy.textContent=T('복제');remove.textContent=T('제거');
+    copy.onclick=()=>add(row.read()).focus();
+    remove.onclick=()=>{row.remove();renumber()};
+    roster.appendChild(row);
+    renumber();
+    return input;
+  }
+  const mode=()=>dialog.querySelector('input[name="leadMode"]:checked').value;
+  function switchMode(){
+    $('#leadManual').hidden=mode()!=='manual';
+    $('#leadAuto').hidden=mode()!=='auto';
+    $('#leadError').textContent='';
+  }
+  function sync(){
+    if(state.agent==='both')current=null;
+    bar.hidden=!current;
+    if(current)$('#leadEdit').textContent=T('지휘 모델 · {0}  /  {1}',NAME[state.agent],current.mode==='auto'?T('자동 선택'):T('직접 지정 · {0}명',current.workers.length));
+  }
+  function open(){
+    closeMenus();
+    if(!state.meta?.models||!available().length)return toast(T('모델 목록을 불러온 후 다시 시도하세요.'),'err');
+    let saved;
+    try{saved=JSON.parse(lsGet(key)||'{}')}catch{saved={}}
+    const a=state.agent==='both'?multiList()[0]:state.agent;
+    const leader={agent:a, model:lsGet('agentchat.model.'+a), effort:lsGet('agentchat.effort.'+a)};
+    $('#leadChoice').replaceChildren(choice(leader,true));
+    const last=current?.workers||saved?.workers;
+    roster.replaceChildren();
+    if(Array.isArray(last)&&last.length)last.forEach(w=>add(w||{}));
+    else add({agent:available().find(x=>x!==a)||a});
+    const useAuto=(current||saved)?.mode==='auto';
+    dialog.querySelector('input[value="'+(useAuto?'auto':'manual')+'"]').checked=true;
+    switchMode();
+    $('#leadReset').hidden=!current;
+    dialog.showModal();
+    dialog.querySelector('.leadScroll').scrollTop=0;
+  }
+  function clear(){current=null;sync();if(dialog.open)dialog.close()}
+  $('#leadAdd').onclick=()=>add(roster.lastElementChild.read()).focus();
+  for(const radio of dialog.querySelectorAll('[name="leadMode"]'))radio.onchange=switchMode;
+  $('#leadBtn').onclick=$('#leadEdit').onclick=open;
+  $('#leadOff').onclick=$('#leadReset').onclick=clear;
+  $('#leadClose').onclick=$('#leadCancel').onclick=()=>dialog.close();
+  $('#leadApply').onclick=()=>{
+    const leader=$('#leadChoice').firstChild.read();
+    const workers=[...roster.children].map(x=>x.read());
+    if(mode()==='manual'&&workers.some(w=>!w.model)){
+      $('#leadError').textContent=T('모든 하위 모델을 선택하세요.');return;
+    }
+    lsSet(key,JSON.stringify({mode:mode(),workers}));
+    lsSet('agentchat.model.'+leader.agent,leader.model);
+    if(leader.agent!=='antigravity')lsSet('agentchat.effort.'+leader.agent,leader.effort);
+    current=mode()==='auto'?{mode:'auto'}:{mode:'manual',workers};
+    $('#debatePanel').style.display='none';
+    setAgent(leader.agent);sync();dialog.close();$('#text').focus();
+  };
+  return {sync,clear,plan:()=>current};
+}
+
+// Display the worker number even if several instances share one model.
+// Use textContent for roles, model choices and explanations.
+function renderCommandJob(div,j,history=false){
+  if(!j.command&&!j.worker)return;
+  const strip=document.createElement('div');
+  strip.className='commandJob';
+  const w=j.worker;
+  if(w){
+    const detail=[T('하위 작업 #{0}',w.number),w.role];
+    if(w.difficulty)detail.push(({simple:T('단순'),standard:T('보통'),complex:T('복잡')})[w.difficulty]);
+    strip.textContent=detail.filter(Boolean).join(' · ');
+    if(w.reason){
+      const explanation=document.createElement('span');
+      explanation.textContent=w.reason;strip.appendChild(explanation);
+    }
+    if(!history)div.querySelector('.who').dataset.worker=w.number;
+  }else{
+    strip.textContent=T('지휘 모델 · {0}  /  {1}',NAME[j.agent],j.command.mode==='auto'?T('자동 선택'):T('직접 지정 · {0}명',j.command.count??j.command.workers.length));
+    if(!history)div.querySelector('[data-stopjob]').title=T('지휘 모델과 하위 작업을 모두 중단');
+  }
+  if(history){
+    const pick=w||j;
+    const choice=[pick.model,pick.agent==='antigravity'?'':pick.effort].filter(Boolean).join(' · ');
+    if(choice)strip.prepend(choice+'  /  ');
+  }
+  div.querySelector('.meta')?.after(strip);
+}

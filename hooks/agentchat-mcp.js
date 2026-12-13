@@ -74,6 +74,34 @@ if (process.env.WORK_BRANCH_KEY) TOOLS.push({ name: 'work_branch', description: 
   inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['status', 'fork', 'run', 'diff', 'merge', 'close'] }, branch: { type: 'string', description: '분기 id(앞 8자 이상)' }, agent: { type: 'string', enum: ['claude', 'codex', 'antigravity'], description: 'fork: 분기 담당 모델' }, title: { type: 'string' }, instruction: { type: 'string', description: 'run: 맡길 일(목적·범위·확인 방법)' },
     permission: { type: 'string', enum: ['readonly', 'safe', 'auto'], description: 'run: 기본은 현재 턴 권한(그 이하만)' }, model: { type: 'string' }, effort: { type: 'string' }, wait: { type: 'boolean' }, timeout_sec: { type: 'number' }, path: { type: 'string', description: 'diff: 한 파일의 바뀐 줄' },
     choices: { type: 'array', description: 'merge 충돌 해결: 파일마다 use=folder(이 폴더 쪽)|branch(분기 쪽)|base|text(직접 합친 전체 내용)', items: { type: 'object', properties: { path: { type: 'string' }, use: { type: 'string', enum: ['folder', 'branch', 'base', 'text'] }, text: { type: 'string' } }, required: ['path', 'use'] } } }, required: ['op'] } });
+const commandRole = process.env.AGENT_CHAT_COMMAND;
+if (commandRole === 'lead' || commandRole === 'worker') {
+  const worker = commandRole === 'worker';
+  for (let i = TOOLS.length - 1; i >= 0; i--) {
+    if (['delegate', 'delegate_status'].includes(TOOLS[i].name) ||
+        (worker && ['send_to_conversation', 'stop_conversation'].includes(TOOLS[i].name))) TOOLS.splice(i, 1);
+  }
+  const text = { type: 'string' };
+  const permission = { type: 'string', enum: ['readonly', 'safe', 'auto'] };
+  TOOLS.push({
+    name: 'command_workers',
+    description: worker ? 'Ask this task’s lead a question. The reply comes into this turn.' :
+      'Lead the selected workers. run launches tasks in parallel, waits by default. Manual tasks require slot and instruction. Automatic tasks require agent, model, supported effort, difficulty, reason and instruction. New tasks have fresh sessions and share your folder. Request safe or auto for edits. status lists choices and job IDs. wait collects outstanding results or a single id. message sends guidance to a running id, stop cancels it. followup resumes a completed id with a new instruction. Collect all results before finishing.',
+    inputSchema: { type: 'object', properties: worker ? {
+      op: { type: 'string', enum: ['ask'] }, message: text,
+    } : {
+      op: { type: 'string', enum: ['status', 'run', 'wait', 'message', 'stop', 'followup'] },
+      id: text, message: text, instruction: text, permission,
+      tasks: { type: 'array', items: { type: 'object', properties: {
+        slot: { type: 'integer', minimum: 1 }, agent: { type: 'string', enum: ['claude', 'codex', 'antigravity'] },
+        model: text, effort: text, instruction: text, permission, role: text,
+        difficulty: { type: 'string', enum: ['simple', 'standard', 'complex'] }, reason: text,
+      }, required: ['instruction'] } },
+      wait: { type: 'boolean' }, timeout_sec: { type: 'number' },
+    }, required: worker ? ['op', 'message'] : ['op'] },
+  });
+}
+
 function branchCall(a) {
   const op = String(a.op || 'status');
   const waitSec = op === 'run' && a.wait !== false ? Math.min(Math.max(Number(a.timeout_sec) || 600, 30), 1500, MAX_WAIT || 1500) : 0;
@@ -112,6 +140,11 @@ if(process.env.WORK_CAP){
   });
 }
 async function run(name, a) {
+  if (name === 'command_workers' && commandRole) {
+    const seconds = Math.min(Math.max(Number(a.timeout_sec) || 600, 1), 1500, MAX_WAIT || 1500);
+    return call('command_workers', { op: a.op, id: a.id, tasks: a.tasks, instruction: a.instruction,
+      message: a.message, permission: a.permission, wait: a.wait !== false, timeout_sec: seconds }, (seconds + 20) * 1000);
+  }
   a = a || {};
   if(name==='work_version' && process.env.WORK_CAP){
     const data=JSON.stringify({...a,jobId:JOB});

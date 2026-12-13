@@ -28,11 +28,13 @@ function startEvent(job) {
     root: job.root || null, cross: !!job.crossFrom, instr: !!job.instr, review: !!job.review,
     ultracode: !!job.ultracode, forkFrom: job.forkFrom || null, relayFrom: job.relayFrom || null,
     relayBy: job.relayBy || null, role: job.roleName || '', team: job.teamRun || null,
+    ...(job.command && { command: job.command }), ...(job.worker && { worker: job.worker }),
     delegateFrom: job.delegateFromAgent || null, text: job.text, startedAt: job.startedAt,
   };
 }
 
 function createTurnRunner({
+  command,
   running, broadcast, finishJob, flushPreNotes, sessions,
   setup: { refreshCodexModels, applyDefaults, resolveProject, codexEffortModel, maybeStartFresh, prepareCross },
   records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
@@ -68,7 +70,7 @@ function createTurnRunner({
       if (job.stopped) return finishJob(job, { ok: false, error: T('사용자가 중단') });
     }
 
-    applyDefaults(job);
+    if (!job.worker) applyDefaults(job);
     resolveProject(job);
     if (versions) {
       try { job.studio = versions.studio.runtime.prepare(job); }
@@ -82,7 +84,7 @@ function createTurnRunner({
       }
       if (!job.model) job.model = model.slug;
     }
-    if (versions && !job.studio && !job.branchKey && shouldVersion(job.cwd)) {
+    if (versions && !job.studio && !job.command && !job.worker && !job.branchKey && shouldVersion(job.cwd)) {
       job.branchKey = crypto.randomBytes(24).toString('hex');
     }
 
@@ -90,6 +92,12 @@ function createTurnRunner({
     maybeStartFresh(job);
     prepareCross(job);
     const { bin, args } = buildCommand(job);
+    if (job.worker || job.command) {
+      try {
+        if (shouldUseWorker(job, bin)) throw Error(T('지휘 모드는 이 PC에서 실행할 수 있는 CLI가 필요합니다.'));
+        command.prepare(job);
+      } catch (e) { return finishJob(job, { ok: false, error: e.message }); }
+    }
     const { prompt, error } = beginTurnRecords(job, bin, composePrompt(job));
     if (error) return finishJob(job, { ok: false, error });
     broadcast('job.start', startEvent(job));

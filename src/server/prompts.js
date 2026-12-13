@@ -89,9 +89,9 @@ function createPrompts({ getSessions, getEntries, norm, rootOf, agentLimitsOf, N
   function composePrompt(job) {
     const body = job.studio ? job.text : composeBody(job);
     const instr = job.debateId && !job.debateTools ? '' : instructionsFor(job.cwd, job.agent); // a talk-only debate turn carries nothing but the debate prompt; one that may use tools works under the standing instructions
-    const role = job.debateId ? null : roleFor(job);
+    const role = job.debateId || job.worker ? null : roleFor(job);
     const parts = [];
-    const sendHead = needsToolsHead(job);
+    const sendHead = !job.commandPrompt && needsToolsHead(job);
     if(job.studio && job.agentTools)parts.push(byLang('[작업공간 도구] work_version으로 이 분기의 코드·역할 맥락·SQLite·Dolt DB·jj 이력·자료목록에 접근할 수 있으며, 기존 창 도구(delegate·read_conversation·leave_note 등)도 함께 사용할 수 있습니다.', '[Workspace tools] work_version reaches this branch\'s code, role context, SQLite and Dolt databases, jj history and material list, and the window tools you already have (delegate, read_conversation, leave_note and the rest) work as well.'));
     job.toolsHeadSent = sendHead;
     const chainEnd = agentLimitsOf().depth > 0 && (job.relayDepth || 0) >= agentLimitsOf().depth; // only when the user set a chain limit
@@ -101,6 +101,7 @@ function createPrompts({ getSessions, getEntries, norm, rootOf, agentLimitsOf, N
     else if (job.relayFrom) parts.push(byLang('[사용자가 다른 대화에서 전달함] 아래 요청은 사용자가 다른 대화 화면에서 이 대화로 직접 보낸 것이다. 사용자의 지시로 따르라.', '[Passed on by the user from another conversation] The request below was sent to this conversation by the user, straight from another conversation\'s screen. Follow it as the user\'s instruction.'));
     if (role) { parts.push(byLang(`[역할] 너는 이 대화에서 '${role.name || '지정된'}' 역할을 맡는다.`, role.name ? `[Role] In this conversation you take the role '${role.name}'.` : '[Role] In this conversation you take the role you were given.') + (role.prompt ? ' ' + String(role.prompt).trim() : '')); job.roleName = role.name || ''; }
     if (instr) { parts.push(instr); job.instr = true; }
+    if (job.commandPrompt) parts.push(job.commandPrompt);
     // Antigravity ends a turn the moment a request of its own is refused, so say up front what this turn may not do
     if (job.agent === 'antigravity' && job.mode === 'readonly') parts.push(byLang('[읽기 전용 턴] 이 턴에서는 파일을 고치거나 셸 명령을 실행할 수 없다(요청하면 거부된다). 파일 읽기·검색 도구만 써서 답하라.', '[Read-only turn] In this turn you cannot change files or run shell commands (such requests are refused). Answer with the tools that read and search files only.'));
     if (job.agent === 'antigravity' && job.mode === 'plan') parts.push(byLang('[계획 턴] 이 턴에서는 계획만 세운다. 파일을 고치거나 셸 명령을 실행하지 말고(요청하면 거부된다), 세운 계획은 파일로만 남기지 말고 답변 본문에 그대로 적어라.', '[Planning turn] In this turn you only make a plan. Do not change files or run shell commands (such requests are refused), and write the plan out in the body of your answer, not only in a file.'));

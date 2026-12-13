@@ -10,7 +10,8 @@ function createJobQueue({
 }) {
   function sameConversation(a, b) {
     // A work_branch turn runs in its own copy and still counts toward the agent limit.
-    if (a.branchOf || b.branchOf) return false;
+    // Command workers own their sessions, including workers of the same provider.
+    if (a.branchOf || b.branchOf || a.worker || b.worker) return false;
     if (a.group && a.group === b.group) return true;
     const root = jobRoot(a);
     return !!root && root === jobRoot(b);
@@ -31,6 +32,7 @@ function createJobQueue({
   // When a page reconnects, report the current reason if it has changed since enqueue.
   function queuedView(job, position, reason = blockedBy(job) || job.queuedWhy || null) {
     return {
+      ...(job.command && { command: job.command }), ...(job.worker && { worker: job.worker }),
       jobId: job.id, agent: job.agent, group: job.sendGroup || null, position, reason,
       cwd: job.cwd, text: job.text, root: jobRoot(job) || null, model: job.model || '', effort: job.effort || '',
     };

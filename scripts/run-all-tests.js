@@ -69,6 +69,7 @@ const SUITES = [
   ['context-usage', 'window', s('tests/context-usage/context-usage-test.js')],
   ['projects-window', 'window', s('tests/projects/projects-window-test.js')],
   ['agent-messages', 'window', s('tests/agent-messages/agent-messages-test.js')],
+  ['command-workers', 'window', s('tests/command-workers-window-test.js')],
   ['agent-settings', 'window', s('tests/agent-settings/agent-settings-test.js')],
   ['commit-credit', 'window', s('tests/commit-credit/commit-credit-window-test.js')],
   ['conversation-delete', 'window', s('tests/conversation-delete/delete-test.js')],

@@ -22,7 +22,7 @@ function createContextContinuation({
   // session of the same model inside the same conversation, seeded with a compact pack (recent turns, the table of contents,
   // notes on the files involved, decisions so far); the model opens anything else with the turn_context tool.
   function maybeStartFresh(job) {
-    if (!turnCtx || !job.resumeId || job.studio || job.debateId || job.fork || job.forkFrom) return;
+    if (!turnCtx || !job.resumeId || job.worker || job.studio || job.debateId || job.fork || job.forkFrom) return;
     const limit = contextResetLimit();
     if (!limit) return;
     const last = turnCtx.lastCtxTokens(job.agent, job.resumeId);

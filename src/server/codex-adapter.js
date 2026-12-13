@@ -6,7 +6,7 @@ const { T } = require('./i18n');
 // know how the window records an event and which services it notifies.
 function createCodexAdapter({
   launch: { CODEX_BIN, PORT, IMAGE_TYPES, turnTimeoutMs, codexToolArgs, cleanChildOverrides, jobKey, projEnv },
-  broadcast, linkSession, shouldVersion, codexTool, ctxCodex, noteCodexLive, finishJob,
+  broadcast, linkSession, shouldVersion, onMissingRollout, codexTool, ctxCodex, noteCodexLive, finishJob,
   records: { versionEvent, markCompaction },
   steps: { stepText, stepThink },
   files: { captureTouchedBefore, addFile },
@@ -51,7 +51,7 @@ function createCodexAdapter({
     spawnArgs: job => codexToolArgs(job),
     spawnEnv,
     imagesOf: job => (job.attachments || []).filter(a => a && a.path && IMAGE_TYPES.test(a.type)).map(a => a.path),
-    onSession,
+    onSession, onMissingRollout,
     onText(job, text) {
       broadcast('job.text', { jobId: job.id, text });
       stepText(job, text);

@@ -31,7 +31,7 @@ function createConversationMessaging({
       // what did the other side say since this model's last turn in the conversation?
       refresh();
       let lastMine = '';
-      for (const e of cache.entries) if (members.has(e.session_id) && e.agent === job.agent && e.role !== 'user' && e.role !== 'note' && String(e.ts) > lastMine) lastMine = String(e.ts);
+      for (const e of cache.entries) if (members.has(e.session_id) && !sessions.branchSessions?.[e.session_id] && e.agent === job.agent && e.role !== 'user' && e.role !== 'note' && String(e.ts) > lastMine) lastMine = String(e.ts);
       job.interim = lastMine || '1970-01-01';
       // what came in while that last turn ran (another model's answer, a note) was never shown to it: go back to the turn's start
       const t0 = sessions.turnStart && sessions.turnStart[mine];
@@ -42,7 +42,7 @@ function createConversationMessaging({
   // The model that spoke last in a conversation (used when a relay or team step does not name one).
   function lastAgentOf(root, conv) {
     const m = membersOf(root); if (conv) for (const x of conv.members) m.add(x);
-    for (let i = cache.entries.length - 1; i >= 0; i--) { const e = cache.entries[i]; if (m.has(e.session_id)) return asAgent(e.agent); }
+    for (let i = cache.entries.length - 1; i >= 0; i--) { const e = cache.entries[i]; if (m.has(e.session_id) && !sessions.branchSessions?.[e.session_id]) return asAgent(e.agent); }
     return (conv && conv.agents && conv.agents[0]) || 'claude';
   }
 
@@ -50,12 +50,12 @@ function createConversationMessaging({
   function lastChoiceFor(root, agent) {
     const m = membersOf(root); const conv = findConversation(root); if (conv) for (const x of conv.members) m.add(x);
     const usageLog = getUsageLog();
-    for (let i = usageLog.length - 1; i >= 0; i--) { const r = usageLog[i]; if (r.agent === agent && r.kind !== 'helper' && (m.has(r.session_id) || r.root === root)) return { model: r.model || '', effort: r.effort || '' }; }
+    for (let i = usageLog.length - 1; i >= 0; i--) { const r = usageLog[i]; if (r.agent === agent && r.kind !== 'helper' && !sessions.branchSessions?.[r.session_id] && (m.has(r.session_id) || r.root === root)) return { model: r.model || '', effort: r.effort || '' }; }
     return { model: '', effort: '' };
   }
   function lastHeads(c) {
     const m = new Set(c.members); let u = '', a = '';
-    for (let i = cache.entries.length - 1; i >= 0 && (!u || !a); i--) { const e = cache.entries[i]; if (!m.has(e.session_id)) continue; if (e.role === 'user') { if (!u) u = stripContext(String(e.summary || '')).slice(0, 140); } else if (e.role !== 'note' && !a) a = String(e.summary || '').slice(0, 140); }
+    for (let i = cache.entries.length - 1; i >= 0 && (!u || !a); i--) { const e = cache.entries[i]; if (!m.has(e.session_id) || sessions.branchSessions?.[e.session_id]) continue; if (e.role === 'user') { if (!u) u = stripContext(String(e.summary || '')).slice(0, 140); } else if (e.role !== 'note' && !a) a = String(e.summary || '').slice(0, 140); }
     return { last_user: u, last_answer: a };
   }
 
@@ -130,6 +130,7 @@ function createConversationMessaging({
     // Not handed over (the turn ended or cannot take messages): a question becomes a new turn of that model, as before; anything else
     // becomes a note in the receiver's conversation, so the next turn there sees it.
     onUndeliverable: (m, reason) => {
+      if (m.meta?.exactJob) return { relayed: false, error: reason };
       const conv = m.to.root ? findConversation(m.to.root) : null;
       if (m.kind === 'question' || m.kind === 'instruction') { // a carried user instruction becomes a turn of its own the same way
         const ins = m.kind === 'instruction';

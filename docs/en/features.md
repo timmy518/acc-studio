@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.0
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -81,6 +81,7 @@ At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so s
 - **Where**: **Options ▾** beside the permission picker, on the right of the first line.
 - **Items**:
   - **Snapshots**: opens the snapshot panel from [section 9](#9-snapshots-and-reverting).
+  - **Lead mode** lets you choose a lead and [how to assign workers](lead-mode.md).
   - **Debate mode**: opens the debate bar from [4.6 Debate](#46-debate).
 
 ### 2.5 Working folder and Continue
@@ -354,7 +355,7 @@ When you select a conversation, a banner appears above the records. The banner k
 - **What**: this is not something a person presses. While working, a model decides on its own to hand a sub-task to a model from another company in the same conversation (conversation tool `delegate`). The tools models use are in [Internal tools the models use](agent-tools.md).
 - **What you see**: the delegating turn's card gets the note **Delegated to Codex: …**, the delegated turn's progress card shows the **Delegated by Claude** mark, and its request card shows **Handed over by another model**. When it finishes, the delegating turn gets the note **✓ Codex delegate task done: …**.
 - **Rules**:
-  - It never delegates to the same model. It does not delegate to a model that is not on this PC.
+  - Regular `delegate` requires a different provider and an installed model. Use [lead mode](lead-mode.md) to run multiple instances of a model.
   - The delegated turn's permission is read-only by default, and even if the model asks for more, it cannot exceed the delegating turn's permission ([Permissions](permissions.md#7-permissions-of-turns-started-by-delegation-forwarding-and-the-like)).
   - It does not delegate to models with no 5-hour or weekly limit left. `models` in `list_conversations` tells the model how much limit is left (only the windows in the plan; for Claude the weekly window per model, for Antigravity the window of the model family in use).
   - When the model delegates without waiting for the result (`wait=false`), the result comes into the delegating turn as `[Delegation result]` as soon as it is done. If the delegating turn has already finished, it is left in the conversation as a note. When waiting, it waits 600 seconds by default and up to 1,500 seconds.
@@ -374,6 +375,16 @@ When you select a conversation, a banner appears above the records. The banner k
 - **What**: short notes a model leaves in a conversation with `leave_note`, and notes the server leaves (for example a record that work was stopped at another conversation's request).
 - **On screen**: they show in the record as **Note** cards. When several come in a row they fold into one **n notes** line, which unfolds when clicked. **Select this conversation** on the card takes you to that conversation.
 - **Keep in mind**: in a conversation several models share, a note left in their own conversation becomes the way the models tell each other things. Other models see the note through `read_conversation` and in their next turn.
+
+### 4.12 Lead mode
+
+Open **Options ▾ → Lead mode** in the composer. Choose one lead. **Manual** lets you specify each worker’s model, effort and role. **Automatic** lets the lead choose the number of workers, models and efforts and explain its choices.
+
+<p align="center">
+  <img src="../images/en/dark/chat-lead-manual.png" alt="A manually chosen lead and two workers" width="692">
+</p>
+
+Workers use separate sessions in the same folder. Stop a single worker on its card, or stop the lead to cancel its entire group. See [Using lead mode and managing capacity](lead-mode.md).
 
 ---
 

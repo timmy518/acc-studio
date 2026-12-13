@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-14 · v1.7.0
+> As of 2026-12-14 · v1.8.0
 
 This document covers how to keep the server running, when to use **Apply live** and **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -310,6 +310,7 @@ When the server starts, it prints the actual paths to the console (the record fi
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| Codex reports `no rollout found for thread id …` in one conversation | The run used `--ephemeral` or the session file is gone. | If the local `app-server` confirms the exact session is missing before a chat or lead turn starts, ACC Studio links a new session, supplies the recent saved history and sends only the current request. Later turns resume that session. The original internal state is lost. Recovery requires saved history and does not apply to sign-in errors, workers, teams, debates, relays, forks or workspace tasks. |
 | Every Claude turn fails at once, and the error has "The Claude CLI sign-in on this PC has expired" added | The Claude CLI sign-in expired. The server adds this hint when the error contains `Failed to authenticate`, `OAuth session expired`, `not logged in`, `Please run /login` or `Invalid API key` | `claude auth login` in a terminal. Check with `claude auth status`. Typing it in the side pane's **Files ▾** → **New tab** → **New terminal** works too (it uses the server's `CLAUDE_CONFIG_DIR`) |
 | **New terminal** is missing under **New tab** in the side pane's **Files ▾** | This PC has no way to start a terminal (neither `node-pty` nor the Codex CLI), or the window is on another device that may not type | `npm install node-pty` and restart the server, or install the Codex CLI. Check `terminal.on` and `provider` in `/api/meta`. On another device, allow it in ⚙ → **Side pane** in a window on this PC |
 | **New browser tab** is missing | This PC has neither Edge nor Chrome, or `AGENTCHAT_BROWSER=off` | Install Edge or Chrome, or put the program's path in `AGENTCHAT_BROWSER_BIN`, and restart the server. Check `browser.available` in `/api/meta` |
@@ -416,6 +417,7 @@ The tests below start the server as a second instance and use fake CLIs (the one
 | `tests/claude-cli/claude-cli-test.js` | 47861 | Claude model names and the once-a-day CLI update |
 | `tests/usage/usage-cost-test.js` | 47863 | Cost estimates in the usage tab |
 | `tests/subagents/subagents-test.js` | 47879 | Claude subagents: grouped steps, usage outside the main loop, helper session list and log, records the conversation list leaves out |
+| `tests/command-workers-window-test.js` | 47912 | Lead tools, concurrent instances of one model, follow-ups, cancellation and saved results using fake CLIs |
 | `tests/agent-messages/agent-messages-test.js` | 47865 | Asking and answering between running turns, delegation limits |
 | `tests/agent-settings/agent-settings-test.js` | 47865 | The models' settings tool |
 | `tests/projects/projects-window-test.js` | 47865 | The window's project features |
@@ -485,6 +487,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 - `src/server/version-routes.js` — work versions and file history, backup and vault access checks, context search and Studio workflow requests
 - `src/server/history-routes.js` — conversation and helper session history, steps, diffs, snapshot and usage queries, exports and summary requests
 - `src/server/window-status.js` — window model, folder and connection status, instructions, live events and replay of active jobs and pending approvals
+- `src/server/command-workers.js` handles [lead mode](lead-mode.md) selection, model, effort and quota checks, control and results. Installing 1.8.0 changes startup code, so restart once after work finishes.
 - `src/server/agent-routes.js` — Checks the turn key for window tools and handles conversation lookup, messages, delegation, stops and setting changes. Branch and Studio tools each check their own key.
 - `src/server/job-routes.js` — Checks attachments and folders for requests from the page and queues each job with its conversation, model and effort. Handles job status, stops, forwarding and forks.
 - `src/server/collaboration-routes.js` — Handles team configuration and runs, debate starts and stops, schedule edits and manual runs, and digest requests. Also routes role and review changes to the conversation settings.

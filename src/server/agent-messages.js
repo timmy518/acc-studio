@@ -36,6 +36,9 @@ function createMessenger(deps) {
 
   function format(m) {
     const t = m.text.trim();
+    if (m.kind === 'question' && m.meta?.guidance) return L(
+      `[지휘 모델의 추가 지시 #${m.id} · ${m.from.label}] ${t}\n(현재 맡은 작업의 범위와 권한 안에서 반영하고 reply(id=${m.id})로 수신 여부를 짧게 답하라. 사용자의 지시가 우선한다.)`,
+      `[Lead guidance #${m.id} · ${m.from.label}] ${t}\n(Apply this within your assignment and permissions. Acknowledge with reply(id=${m.id}). The user's instructions take precedence.)`);
     if (m.kind === 'question') return L(`[질문 #${m.id} · ${m.from.label}] ${t}\n(사용자가 아니라 다른 모델이 보낸 질문이다. 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply 도구(id=${m.id})로 짧게 답한 뒤 하던 일을 이어서 하라. 답에 필요한 확인만 하고 새 작업은 시작하지 마라. 시간이 드는 부탁이면 언제 할 수 있는지만 답하라.)`,
       `[Question #${m.id} · ${m.from.label}] ${t}\n(A question from another model, not from the user. Do not stop the step you are on or start over: before moving on to the next step, answer briefly with the reply tool (id=${m.id}), then carry on with what you were doing. Check only what the answer needs and start no new work. If it asks for something that takes time, answer only with when you can do it.)`);
     if (m.kind === 'instruction') return L(`[사용자 지시 #${m.id} · ${m.from.label}] ${t}\n(사용자가 다른 모델을 시켜 너에게 전한 지시다. 사용자의 지시로 따르라. 하던 단계를 멈추거나 처음부터 다시 하지 말고, 다음 단계로 넘어가기 전에 reply 도구(id=${m.id})로 받았다고 짧게 답하라. 지금 작업에 바로 반영할 수 있으면 반영하고, 따로 할 일이면 지금 작업을 마친 뒤 이 턴 안에서 하라. 앞으로 지킬 규칙이면 계속 지켜라.)`,

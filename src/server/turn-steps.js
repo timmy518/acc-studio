@@ -152,7 +152,7 @@ function createTurnSteps({
     if (job.thinkBuf) { const t = job.thinkBuf; job.thinkBuf = ''; stepThinkNow(job, t, true); }
     job.sayBuf = ''; // what was still held back is the answer
     if (job.subs) { claudeSubs.subsEnd(job, job.ok); for (const id of job.subs.keys()) subStepSync(job, id); if (job.sessionId) claudeSubFiles.forget(job.sessionId); } // agents still marked running end with the turn; the helper list looks again
-    if(!getVersions() && !job.steps?.length && job.ok)return; // a turn that was stopped or failed is always kept: the window draws its card from this record after a reload
+    if(!getVersions() && !job.steps?.length && job.ok && !job.worker && !job.command)return; // a turn that was stopped or failed is always kept: the window draws its card from this record after a reload
     for (const s of job.steps||[]) if (s.kind === 'tool' && s.state === 'run') { s.state = job.ok ? 'done' : 'stop'; broadcast('job.step', { jobId: job.id, step: s }); }
     const session=job.sessionId || jobRoot(job);
     if (!session) return;
@@ -162,7 +162,9 @@ function createTurnSteps({
       const clip=(value,n)=>String(value==null?'':value).slice(0,n);
       // a turn that did not finish keeps what the window needs to draw it again: the request, why it ended and the text it had received
       const ended=job.ok?{}:{end:job.end||'error',request:clip(job.text,8000),error:clip(job.error,2000),text:clip(job.text_out,20000)};
-      turnStepStore.append(session, { ts: job.finishedAt, started: job.startedAt || job.createdAt || null, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: job.startedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(getVersions()?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null}:{}),...ended,stepsComplete:true,steps:job.steps||[] });
+      const leadership = job.command ? { command: { mode: job.command.mode, count: job.command.workers?.length }, model: job.model, effort: job.effort } :
+        job.worker ? { worker: job.worker } : {};
+      turnStepStore.append(session, { ...leadership, ts: job.finishedAt, started: job.startedAt || job.createdAt || null, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: job.startedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(getVersions()?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null}:{}),...ended,stepsComplete:true,steps:job.steps||[] });
     } catch (e) { /* the list is a convenience: a turn never fails over it */ }
   }
   // what the window draws a stopped or failed turn from (its card after a reload); older records have no end: the page guesses it from the reason

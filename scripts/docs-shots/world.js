@@ -477,6 +477,17 @@ function world(lang) {
   const L = lang === 'en' ? english() : korean();
   const { ui } = require('./ui')(lang === 'en' ? 'en' : 'ko');
   const { REQ, S, D } = L;
+  REQ.command = lang === 'en' ? 'Review the coupon rules and rounding before release.' : '출시 전에 쿠폰 규칙과 반올림 처리를 검토해 줘.';
+  const workers = [
+    { agent: 'codex', model: 'gpt-6.3-astra', effort: 'high', difficulty: 'complex',
+      role: lang === 'en' ? 'Rule review' : '규칙 검토',
+      reason: lang === 'en' ? 'Trace how discounts interact across multiple items.' : '여러 상품에 할인이 함께 적용되는 경로를 추적해야 합니다.',
+      instruction: lang === 'en' ? 'Check how src/cart.js applies coupons to multiple items.' : 'src/cart.js에서 여러 상품에 쿠폰이 적용되는 순서를 확인해 줘.' },
+    { agent: 'codex', model: 'gpt-6-luna', effort: 'medium', difficulty: 'standard',
+      role: lang === 'en' ? 'Rounding tests' : '반올림 시험',
+      reason: lang === 'en' ? 'Check boundary cases against the expected totals.' : '경계값에서 예상 합계와 실제 결과를 대조하는 작업입니다.',
+      instruction: lang === 'en' ? 'Check rounding cases in test/coupon.test.js.' : 'test/coupon.test.js에서 반올림 사례를 검토해 줘.' },
+  ];
 
   // a long command output (more than 3,000 characters), so the work record shows only its head and tail
   const LONG_LOG = Array.from({ length: 120 }, (_, i) => {
@@ -539,6 +550,8 @@ ul{list-style:none;margin:0;padding:0;background:#fff;border:1px solid #e3e6ec;b
     const mergeCard = [ui('{0} 분기 \'{1}\'을 이 폴더에 합칩니다: {2}', 'Codex', S.merge.branch, project), ui('바뀌는 파일 {0}개: {1}', 2, 'src/cart.js, test/coupon.test.js'),
       ui('시험·보안·설정 파일 포함: {0}', 'test/coupon.test.js'), ui('허용하면 구문·보안 검사와 (있으면) 시험을 거친 뒤 파일을 씁니다.')].join('\n');
     return [
+      { match: REQ.command, agent: 'claude', steps: [{ workers }], answer: lang === 'en' ? 'Both checks passed.' : '두 항목을 확인했습니다.' },
+      ...workers.map(w => ({ match: w.instruction, agent: w.agent, steps: [{ hold: 'lead-demo' }], answer: lang === 'en' ? 'Checked.' : '확인했습니다.' })),
       { match: REQ.fix, agent: 'claude', steps: [
         { think: S.fix.think },
         { grep: 'subtotal', path: 'src', out: 'src/cart.js:2:function subtotal(items) {\nsrc/cart.js:13:  return applyCoupon(subtotal(items), coupon);' },

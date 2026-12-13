@@ -101,13 +101,15 @@
           <option value="readonly">읽기만</option>
           <option value="plan">계획만</option>
         </select></label>
-        <span class="menuwrap up left fx" id="optMenu"><button class="tb" data-menu title="스냅샷, 토론 모드" style="height:30px">옵션 ▾</button>
+        <span class="menuwrap up left fx" id="optMenu"><button class="tb" data-menu title="스냅샷, 지휘 모드, 토론 모드" style="height:30px">옵션 ▾</button>
           <div class="menu" style="min-width:290px">
             <button class="mi" id="snapBtn"><span class="tx">스냅샷<small>이 폴더의 턴 전 상태 목록과 되돌리기</small></span></button>
+            <button class="mi" id="leadBtn"><span class="tx">지휘 모드<small>지휘 모델과 하위 에이전트 선택</small></span></button>
             <button class="mi" id="debateBtn"><span class="tx">토론 모드<small>입력한 주제로 두 모델이 번갈아 토론</small></span></button>
           </div></span>
         </span>
     </div>
+    <div id="leadBar" hidden><button class="tb" id="leadEdit" title="지휘 설정 변경"></button><button id="leadOff" class="sm">지휘 끄기</button></div>
     <div id="sendTarget" class="hint" style="padding:3px 10px;overflow-wrap:anywhere" aria-live="polite"></div>
     <div class="cbox">
       <textarea id="text" rows="2" placeholder="여기에 입력하면 선택한 모델이 실제로 수행합니다. Enter = 보내기, Shift+Enter = 줄바꿈"></textarea>
@@ -184,6 +186,29 @@
 </div>
 </aside>
 </div>
+<dialog id="leadDialog" aria-labelledby="leadHeading">
+  <div class="leadHead"><h2 id="leadHeading">지휘 모드</h2><button class="icon" id="leadClose" aria-label="닫기">×</button></div>
+  <div class="leadScroll">
+    <h3>지휘 모델</h3>
+    <div id="leadChoice"></div>
+    <h3>하위 에이전트 배정</h3>
+    <div class="leadModes">
+      <label><input type="radio" name="leadMode" value="manual"><span><b>직접 지정</b><small>모델과 강도, 역할을 직접 정합니다.</small></span></label>
+      <label><input type="radio" name="leadMode" value="auto"><span><b>자동 선택</b><small>지휘 모델이 작업별로 인원과 모델, 강도를 정합니다.</small></span></label>
+    </div>
+    <div id="leadManual">
+      <div id="leadRoster"></div>
+      <button class="tb" id="leadAdd">＋ 하위 에이전트 추가</button>
+      <p>같은 모델을 여러 번 추가할 수 있습니다. 각자 독립된 세션에서 일합니다.</p>
+    </div>
+    <div id="leadAuto" hidden>
+      <p>지휘 모델이 작업을 나누고, 사용 가능한 모델 중에서 난이도에 맞게 선택합니다. 실행 중에 모델과 추론 강도, 선택 이유를 확인할 수 있습니다.</p>
+    </div>
+    <p class="leadHint">모두 같은 작업 폴더를 사용합니다. 각 하위 작업은 해당 서비스의 사용량에 포함되며 동시 실행 설정을 따릅니다.</p>
+    <div id="leadError" role="alert"></div>
+  </div>
+  <div class="leadFoot"><button class="tb" id="leadReset">지휘 끄기</button><span class="grow"></span><button class="tb" id="leadCancel">취소</button><button class="go" id="leadApply">적용</button></div>
+</dialog>
 <div id="toasts"></div>
 <div id="scrim"></div>
 <script src="/context-usage.js"></script>
@@ -739,6 +764,7 @@ function syncConversationRoute(restore){
 window.addEventListener('hashchange',syncConversationRoute);
 async function selectConv(c,options){
   const epoch=state.selectionEpoch=(state.selectionEpoch||0)+1;
+  if(!options?.adoptDraft && (state.sel?.root!==c?.root || state.fresh))leadMode.clear();
   const dk=draftKey();draftSave();
   if ((state.sel && state.sel.root) !== (c && c.root)) { state.historyShown = 60; state.previousScrollTop = 0; }
   state.pendingFork=null;state.fresh=false;state.sel=c?{...c,members:[...(c.members||[])]}:null;
@@ -763,7 +789,7 @@ async function selectConv(c,options){
   render();settleDone();
 }
 // ---- composer / jobs ----
-async function loadMeta(){try{const r=await fetch('/api/meta');state.meta=await r.json();((state.meta.models&&state.meta.models.claude)||[]).forEach(y=>{if(!y.slug)y.name=T(y.name)});const dl=$('#folders');dl.innerHTML=state.meta.folders.map(f=>'<option value="'+esc(f)+'">').join('');if(!$('#folder').value)$('#folder').value=state.meta.defaultCwd;$('#autoName').checked=!!(state.meta.settings&&state.meta.settings.autoName);$('#parallel').value=String((state.meta.settings&&state.meta.settings.parallel)||3);$('#ctxReset').value=String((state.meta.settings&&state.meta.settings.contextResetTokens!=null)?state.meta.settings.contextResetTokens:200000);turnLimitFill();$('#missedRuns').value=(state.meta.settings&&state.meta.settings.missedRuns)||'skip';alFill();fillModels();updateSess();refreshInstrBadge();accessUi();if($('#settingsPanel')&&$('#settingsPanel').style.display!=='none')fillSettings();if(!state.dfApplied){state.dfApplied=true;const d=dfAll();if(d.mode)$('#mode').value=d.mode;if(d.agent&&d.agent!==state.agent&&!state.sel&&!(d.agent==='antigravity'&&state.meta.agy===false))setAgent(d.agent)}keptApply()}catch(e){}}
+async function loadMeta(){try{const r=await fetch('/api/meta');state.meta=await r.json();$('#leadBtn').style.display=state.meta.leadMode?'':'none';if(!state.meta.leadMode)leadMode.clear();((state.meta.models&&state.meta.models.claude)||[]).forEach(y=>{if(!y.slug)y.name=T(y.name)});const dl=$('#folders');dl.innerHTML=state.meta.folders.map(f=>'<option value="'+esc(f)+'">').join('');if(!$('#folder').value)$('#folder').value=state.meta.defaultCwd;$('#autoName').checked=!!(state.meta.settings&&state.meta.settings.autoName);$('#parallel').value=String((state.meta.settings&&state.meta.settings.parallel)||3);$('#ctxReset').value=String((state.meta.settings&&state.meta.settings.contextResetTokens!=null)?state.meta.settings.contextResetTokens:200000);turnLimitFill();$('#missedRuns').value=(state.meta.settings&&state.meta.settings.missedRuns)||'skip';alFill();fillModels();updateSess();refreshInstrBadge();accessUi();if($('#settingsPanel')&&$('#settingsPanel').style.display!=='none')fillSettings();if(!state.dfApplied){state.dfApplied=true;const d=dfAll();if(d.mode)$('#mode').value=d.mode;if(d.agent&&d.agent!==state.agent&&!state.sel&&!(d.agent==='antigravity'&&state.meta.agy===false))setAgent(d.agent)}keptApply()}catch(e){}}
 // ---- access from other devices: password, login count and rotation (this PC only); remote users get a logout button ----
 function accessUi(){const m=state.meta;if(!m)return;$('#accessBtn').style.display=((m.local&&(m.lan||m.proxy||m.tunnel))||m.authMode==='hash')?'':'none';$('#logoutBtn').style.display=m.local?'none':''}
 // The access panel can be rebuilt while a live update is in flight.
@@ -955,7 +981,8 @@ function pickAgent(a){
   let m=multiList();
   if(m.includes(a)){if(m.length<=2)return setAgent(m.find(x=>x!==a));m=m.filter(x=>x!==a)}else m=m.concat([a]);
   lsSet('agentchat.multi',JSON.stringify(m));setAgent('both')}
-function setAgent(a){state.agent=a;const multi=a==='both',m=multi?multiList():[];
+const leadMode=createLeadPanel();
+function setAgent(a){state.agent=a;leadMode.sync();const multi=a==='both',m=multi?multiList():[];
   for(const k of Object.keys(AG_BTN)){const b=$(AG_BTN[k]);b.classList.toggle('on',a===k);b.classList.toggle('member',multi&&m.includes(k))}
   $('#agBoth').classList.toggle('on',multi);
   $('#text').placeholder=T('{0}에게 보낼 내용. Enter = 보내기, Shift+Enter = 줄바꿈', (multi?multiNames():a==='claude'?'Claude Code':a==='antigravity'?'Antigravity':'Codex'));
@@ -969,7 +996,7 @@ function ultraSet(on){const b=$('#ultraBtn');b.setAttribute('aria-pressed',on?'t
 ultraSet(lsGet('agentchat.ultracode')==='1');$('#ultraBtn').addEventListener('click',()=>{ultraSet(!ultraOn());lsSet('agentchat.ultracode',ultraOn()?'1':'0')});
 $('#agClaude').onclick=()=>pickAgent('claude');$('#agCodex').onclick=()=>pickAgent('codex');$('#agAgy').onclick=()=>pickAgent('antigravity');$('#agBoth').onclick=()=>setAgent(state.agent==='both'?multiList()[0]:'both');
 async function postSend(body){const r=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(body)});if(r.status===401){location.href='/login';return{error:T('로그인이 필요합니다')}}const t=await r.text();try{return t?JSON.parse(t):{error:T('서버 응답이 비었습니다 (HTTP {0} · 재시작 중일 수 있으니 잠시 뒤 다시 시도하세요)', r.status)}}catch(e){return{error:T('서버 응답 오류 (HTTP {0}', r.status)+'): '+t.slice(0,120)}}}
-function agentBody(a,text){const useResume=state.fresh?false:$('#resume').checked;const b={agent:a,text,cwd:$('#folder').value.trim(),mode:$('#mode').value,resume:useResume,attachments:state.attachments.map(x=>({path:x.path,name:x.name,type:x.type}))};if(a==='claude')b.ultracode=ultraOn();if(state.agent==='both'){b.model=lsGet('agentchat.model.'+a);b.effort=lsGet('agentchat.effort.'+a);if(a==='codex'&&b.effort&&!codexEfforts(b.model||dfOf(a).model).includes(b.effort))b.effort=''}else if(a==='antigravity'){b.model=agySlug($('#model').value,$('#effort').value);b.effort=''}else{b.model=$('#model').value;b.effort=$('#effort').value}if(state.sel&&useResume)b.sessionId=state.sel.root;if(!state.sel&&projState.newProj)b.project=projState.newProj;return b}
+function agentBody(a,text){const useResume=state.fresh?false:$('#resume').checked;const b={agent:a,text,cwd:$('#folder').value.trim(),mode:$('#mode').value,resume:useResume,attachments:state.attachments.map(x=>({path:x.path,name:x.name,type:x.type}))};if(a==='claude')b.ultracode=ultraOn();if(state.agent==='both'){b.model=lsGet('agentchat.model.'+a);b.effort=lsGet('agentchat.effort.'+a);if(a==='codex'&&b.effort&&!codexEfforts(b.model||dfOf(a).model).includes(b.effort))b.effort=''}else if(a==='antigravity'){b.model=agySlug($('#model').value,$('#effort').value);b.effort=''}else{b.model=$('#model').value;b.effort=$('#effort').value}if(state.sel&&useResume)b.sessionId=state.sel.root;if(!state.sel&&projState.newProj)b.project=projState.newProj;if(leadMode.plan()&&state.agent!=='both')b.command=leadMode.plan();return b}
 async function reviewByOther(e,to){
   const target=to||reviewTargetOf(e.agent);
   const conv=state.convs.find(x=>x.members.includes(e.session_id));
@@ -990,7 +1017,7 @@ function waitingForView(){
   const sel=state.sel,targets=state.agent==='both'?multiList():[state.agent];
   const latest=new Map();
   for(const j of Object.values(state.jobs)){
-    if(j.status!=='queued'||!targets.includes(j.agent))continue;
+    if(j.worker||j.status!=='queued'||!targets.includes(j.agent))continue;
     const ids=state.fresh?state.freshJobs:state.lastQueuedIds;
     if(sel?jobInConversation(j,sel):ids&&ids.has(j.jobId))latest.set(j.agent,j);
   }
@@ -1167,7 +1194,7 @@ function stepPut(b,s){const sl=b.querySelector('.sl');const old=sl.querySelector
 function liveJobVisible(j) {
   if (!routeViewReady()) return false;
   if (state.sel) return jobInConversation(j, state.sel);
-  return !state.fresh || !!(state.freshJobs && state.freshJobs.has(j.jobId));
+  return !state.fresh || !!(state.freshJobs && (state.freshJobs.has(j.jobId)||state.freshJobs.has(j.worker?.lead)));
 }
 // A child can land on a later page than its Agent call. Repeat the group
 // header as context, without adding it again to the count or the journal.
@@ -1347,15 +1374,17 @@ function attachSteps(div,e){if(!e.session_id)return;div._stepEntry=e;const norm=
   const lookup = stepsOf(state.sel ? state.sel.root : e.session_id);
   div._stepLookup = lookup;
   lookup.then(recs=>{if(!div.isConnected || div._stepLookup !== lookup)return;const t0=new Date(e.ts).getTime();const end=norm(e.summary).slice(-40);let best=null,bd=1e15,exact=false;
-    for(const r of recs){const hasSteps=r.stepCount || (r.steps&&r.steps.length),hasVers=r.versions&&r.versions.length;if(r.session_id!==e.session_id||(!hasSteps&&!hasVers))continue;const dd=Math.abs(new Date(r.ts).getTime()-t0);if(dd>180000)continue;
+    for(const r of recs){const hasSteps=r.stepCount || (r.steps&&r.steps.length),hasVers=r.versions&&r.versions.length;if(r.session_id!==e.session_id||(!hasSteps&&!hasVers&&!r.command&&!r.worker))continue;const dd=Math.abs(new Date(r.ts).getTime()-t0);if(dd>180000)continue;
       const same=!!end&&!!r.tail&&norm(r.tail).endsWith(end);if(r.ok===false&&!same)continue; /* a stopped or failed turn has a card of its own (drawEnded) */if((same&&!exact)||(same===exact&&dd<bd)){best=r;bd=dd;exact=same}}
     if(!best||(!exact&&bd>20000))return;
     const key = JSON.stringify([best.session_id, best.ts, best.jobId || '']);
     if (div._stepKey && div._stepKey !== key) {
+      div.querySelector('.commandJob')?.remove();
       div.querySelector('.steps')?.remove();
       div.querySelector('.turn-files-bar')?.remove();
     }
     div._stepKey = key;
+    if(!div.querySelector('.commandJob'))renderCommandJob(div,best,true);
     if((best.stepCount || (best.steps && best.steps.length)) && !div.querySelector('.steps')){
       div.insertBefore(historicalStepsBox(best),div.querySelector('.body'));
     }
@@ -1368,10 +1397,12 @@ function liveCard(j){
   if(!div){div=document.createElement('div');div.id='live-'+j.jobId;div.className='card live '+j.agent;
     div.innerHTML='<div class="meta"><span class="who '+j.agent+'">'+T('{0} · 진행 중</span><span>{1}', NAME[j.agent], kst(j.startedAt||new Date().toISOString()))+'</span><span>⌂ '+esc((j.cwd||'').split(/[\\/]/).pop())+'</span>'+(j.model||j.effort?'<span>'+esc((j.model||T('기본 모델'))+(j.effort?' · '+j.effort:''))+'</span>':'')+(j.instr?T('<span title="고정 지시문이 요청 앞에 붙었습니다">지시문</span>'):'')+(j.review?T('<span title="상대 모델의 답을 자동으로 검토하는 턴">자동 검토</span>'):'')+(j.ultracode?T('<span title="다중 에이전트 워크플로 허용(ultracode)">울트라코드</span>'):'')+(j.forkFrom?T('<span title="원본 대화에서 갈라낸 새 대화의 첫 턴">포크</span>'):'')+(j.relayFrom?T('<span title="다른 대화에서 전달된 요청">{0}', (j.relayBy==='agent'?T('다른 대화의 모델이 보냄'):T('전달됨')))+'</span>':'')+(j.team?T('<span title="팀 작업의 한 단계">팀</span>'):'')+(j.delegateFrom?T('<span title="같은 대화의 다른 모델이 맡긴 하위 작업">{0}가 위임</span>', esc(NAME[j.delegateFrom]||j.delegateFrom)):'')+(j.role?T('<span title="이 대화의 역할">역할: {0}', esc(j.role))+'</span>':'')+'<span class="js">'+(j.cross?T('상대의 대화를 읽고 이어 답하는 중'):'')+'</span><button class="sm" data-stopjob="'+T('{0}" title="이 작업만 중단">중단</button></div><div class="body"></div><div class="tools"></div>', esc(j.jobId));
     div.querySelector('button[data-stopjob]').onclick=ev=>{ev.target.disabled=true;fetch('/api/stop',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({jobId:j.jobId})})};
+    renderCommandJob(div,j);
     // a batch sent to several models shows the request once, above the models' cards
     const mate=j.group?[...document.querySelectorAll('#live .card.user')].find(x=>x.dataset.group===j.group):null;
     if(mate){mate.dataset.jobs=(mate.dataset.jobs||'')+' '+j.jobId;whoLabel(mate,j.agent)}
     else{const u=document.createElement('div');u.className='card user '+j.agent;u.innerHTML='<div class="meta"><span class="who '+T('{0}">사용자 → {1}', j.agent, NAME[j.agent])+'</span><span>'+T('{0}</span><span>보냄</span></div><div class="body">{1}', kst(j.startedAt||new Date().toISOString()), md(userText(j.text)))+'</div>';
+      if(j.worker)u.querySelector('.who').textContent=T('지휘 모델 → {0} #{1}',NAME[j.agent],j.worker.number);
       u.id='liveu-'+j.jobId;u.dataset.jobs=j.jobId;u.dataset.uagents=j.agent;u.dataset.tkey=sendKey(j.text);u.dataset.uts=String(new Date(j.startedAt||Date.now()).getTime());if(j.group)u.dataset.group=j.group;$('#live').appendChild(u)}
     $('#live').appendChild(div);if(state.atBottom&&liveJobVisible(j))scrollBottom()}
   return div;
@@ -1476,6 +1507,7 @@ function endedCard(r,ref){const cls=endClass(r);const div=document.createElement
   const proj=!state.sel&&ref&&ref.project?'<span class="ctx">⌂ '+esc(ref.project)+'</span>':''; /* the whole view names the project, as on the other cards */
   div.innerHTML='<div class="meta"><span class="who '+esc(r.agent||'')+'">'+esc(NAME[r.agent]||r.agent||'')+'</span><span>'+kst(r.ts)+'</span>'+proj+'</div><div class="body"></div><div class="tools"></div>';
   div.querySelector('.who').after(endTag(cls));
+  renderCommandJob(div,r,true);
   if(r.text)div.querySelector('.body').innerHTML=md(r.text);
   if(r.error){const row=document.createElement('div');row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+endWhy(r);div.querySelector('.tools').appendChild(row)}
   if(r.stepCount)div.insertBefore(historicalStepsBox(r),div.querySelector('.body'));
@@ -1983,7 +2015,7 @@ function openFresh(sid){const view=composerView();loadConvs().then(()=>{const c=
 $('#newChat').onclick=()=>{sideShow(false);$('#newSess').onclick()};
 // only the running cards that belong to what is on screen: the selected conversation's, a new conversation's own, or everything in the whole view. Approval cards always show.
 function liveFilter(){const sel=state.sel,fresh=state.fresh&&!sel;
-  const mine=id=>{if(!routeViewReady())return false;const j=state.jobs[id];if(!j)return true;if(fresh)return !!(state.freshJobs&&state.freshJobs.has(id));if(!sel)return true;return jobInConversation(j,sel)};
+  const mine=id=>{if(!routeViewReady())return false;const j=state.jobs[id];if(!j)return true;if(fresh)return !!(state.freshJobs&&(state.freshJobs.has(id)||state.freshJobs.has(j.worker?.lead)));if(!sel)return true;return jobInConversation(j,sel)};
   for(const c of document.querySelectorAll('#live > .card')){let ok=true;if(c.id.indexOf('live-')===0)ok=mine(c.id.slice(5));else if(c.dataset.jobs)ok=c.dataset.jobs.split(' ').filter(Boolean).some(mine);c.classList.toggle('off',!ok);if(ok && c.id.startsWith('live-')){const j=state.jobs[c.id.slice(5)];if(j && (j.stepsDirty || j.bodyDirty || j.pendingActivity))paintPendingLive(j,c)}}}
 // A finished turn whose record is already on the page gives up its running card. settleLive does this when the record arrives after the
 // turn is reported done; this covers the record arriving first, or coming in through opening the conversation.

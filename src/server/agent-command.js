@@ -13,6 +13,7 @@ function createAgentCommand({
     if (agent === 'claude') Object.assign(env, projEnv(job));
     else env.AGENT_CHAT_KEY = jobKey(job);
     if (agent === 'antigravity') env.AGENT_CHAT_MAX_WAIT = '150';
+    if (job.command || job.worker) env.AGENT_CHAT_COMMAND = job.worker ? 'worker' : 'lead';
     if (job.studio) env.WORK_CAP = job.studio.cap;
     else if (shouldVersion(job.cwd)) env.WORK_CONTEXT_INDEX = '1';
     if (job.branchKey) env.WORK_BRANCH_KEY = job.branchKey;

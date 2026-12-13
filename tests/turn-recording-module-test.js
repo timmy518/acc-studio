@@ -201,3 +201,64 @@ test('baseline, journal and context failures stay independent of the work versio
   assert.equal(f.job.tc, null);
   assert.match(f.all('note').at(-1)[2], /offline/);
 });
+
+test('a missing Codex rollout keeps the captured prefix and records the prompt actually sent', t => {
+  const { DatabaseSync } = require('node:sqlite');
+  const { TurnContext } = require('../src/studio/ops/turn-context');
+  const { WorkVersions } = require('../src/versions/work-versions');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const tc = new TurnContext({ db, objects: require('../src/studio/core/studio-objects') });
+  const f = fixture(t, { members: new Set(['r', 's']), interim: 'yesterday', startedAt: new Date().toISOString() });
+  const { job, deps, versions } = f;
+  db.exec('CREATE TABLE runs (id TEXT PRIMARY KEY, initial TEXT, final TEXT)');
+  Object.assign(versions, { active: new Set(['run1']), recoverCodexPrompt: WorkVersions.prototype.recoverCodexPrompt });
+  Object.assign(deps, { turnCtx: tc, transcriptOf(members, after, until) {
+    assert.equal(members, job.members);
+    assert.equal(until, job.startedAt);
+    return { turns: 1, text: 'previous', dropped: 0 };
+  }, composePrompt: j => {
+    assert.equal(j.resumeId, null);
+    assert.equal(j.interim, null);
+    j.toolsHeadSent = true;
+    return j.contextPack + '\n' + j.text;
+  } });
+  const original = f.run().prompt;
+  versions.db = db;
+  db.prepare('INSERT INTO runs VALUES (?, ?, NULL)').run('run1', JSON.stringify({
+    job: job.id, agent: 'codex', resume: 's', prompt: original, base: 'unchanged', materials: [{ sha256: 'm' }], attachments: [],
+  }));
+  const { recoverCodexResume } = createTurnRecording(deps);
+  const actual = recoverCodexResume(job, original);
+  assert.ok(actual.startsWith(original.slice(0, -'prompt'.length)));
+  assert.ok(actual.endsWith('previous\n' + job.text));
+  assert.equal(job.toolsHeadSent, true);
+  assert.equal(job.watchedMeta.prompt, actual);
+  assert.equal(job.freshFrom, 's');
+  const row = db.prepare('SELECT * FROM tc_turns').get();
+  assert.equal(tc.getText(row.prompt_ref), actual);
+  assert.equal(row.prompt_bytes, Buffer.byteLength(actual));
+  assert.equal(row.fresh_from, 's');
+  assert.equal(row.resume_id, null);
+  const version = () => JSON.parse(db.prepare('SELECT initial FROM runs').get().initial);
+  const hash = text => crypto.createHash('sha256').update(text).digest('hex');
+  assert.equal(version().base, 'unchanged');
+  assert.equal(version().prompt, actual);
+  assert.equal(version().contextVersion, hash(JSON.stringify({ prompt: hash(actual), attachments: [], materials: ['m'] })));
+  assert.equal(recoverCodexResume(job, original), null);
+  db.exec("UPDATE runs SET final='{}'; UPDATE tc_turns SET finished_at='now'");
+  const again = { ...job, freshFrom: null };
+  versions.recoverCodexPrompt('run1', again, 'do not overwrite');
+  tc.recoverCodexPrompt(again, 'do not overwrite');
+  assert.equal(version().prompt, actual);
+  assert.equal(tc.getText(db.prepare('SELECT prompt_ref FROM tc_turns').get().prompt_ref), actual);
+});
+
+test('rollout recovery never mixes worker, fork, relay, team or stopped sessions into chat', t => {
+  const { job, deps } = fixture(t);
+  const { recoverCodexResume } = createTurnRecording(deps);
+  for (const fields of [{ worker: {} }, { kind: 'relay' }, { kind: 'delegate' }, { fork: true }, { studio: {} },
+    { teamRun: 'team' }, { stopped: true }, { sessionId: 'active' }, { agent: 'claude' }, { debateId: 'd' }]) {
+    assert.equal(recoverCodexResume({ ...job, ...fields }, 'prompt'), null);
+  }
+});

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.0
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -17,6 +17,7 @@ Apart from the buttons people press, the model in a turn sent from this window (
   - [send_to_conversation](#send_to_conversation)
   - [leave_note](#leave_note)
   - [stop_conversation](#stop_conversation)
+  - [command_workers](#command_workers)
   - [delegate](#delegate)
   - [delegate_status](#delegate_status)
   - [reply](#reply)
@@ -45,11 +46,12 @@ All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js
 | `list_conversations` | Lists conversations and each model's remaining limits | Always |
 | `conversation_status` | One conversation's progress and its last 2 turns | Always |
 | `read_conversation` | Reads one conversation's recent turns | Always |
-| `send_to_conversation` | Sends a message to another conversation, or to another model in the same conversation | Always |
+| `send_to_conversation` | Sends a message to another conversation, or to another model in the same conversation | Except workers in lead mode |
 | `leave_note` | Leaves a note in a conversation (no turn) | Always |
-| `stop_conversation` | Stops the work in another conversation | Always |
-| `delegate` | Hands a subtask to another company's model | Always |
-| `delegate_status` | Checks the progress and result of delegated work | Always |
+| `stop_conversation` | Stops the work in another conversation | Except workers in lead mode |
+| `delegate` | Hands a subtask to another company's model | Outside lead mode |
+| `delegate_status` | Checks the progress and result of delegated work | Outside lead mode |
+| `command_workers` | Assigns tasks, collects results or asks the lead a question | Lead mode |
 | `reply` | Answers a question received while working | Always |
 | `settings` | Reads and changes this window's settings | Turns the user sent directly |
 | `terminal` | Runs commands in a side pane terminal, asks the user to type | Turns the user sent directly, when this PC can start a terminal (node-pty or the Codex CLI) |
@@ -208,6 +210,31 @@ The tool description says what each model is good to delegate to. Codex: compute
 Examples:
 - "Have Codex take a screenshot of this screen and check where the button is" → Claude calls `delegate(agent="codex", permission="safe", instruction=…)`.
 - A Codex turn hands a document summary to a Claude skill → `delegate(agent="claude", skill="<skill name>", …)`.
+
+### command_workers
+
+In [lead mode](lead-mode.md), `AGENT_CHAT_COMMAND` is `lead` for the lead turn or `worker` for a worker. Runners with window tools receive this tool in place of `delegate` and `delegate_status`. On `POST /api/send`, select a single lead with `agent`, `model` and `effort`. Omitting `command` sends an ordinary request.
+
+| `op` | Usage |
+|---|---|
+| `status` | Inspect the plan, assignments and progress. Automatic mode also lists supported models and efforts. |
+| `run` | Validate the whole `tasks` array, then start each assignment in a separate session. Manual tasks take `slot` (starting at 1) and `instruction`. Automatic tasks take `instruction`, `agent`, `model`, a supported `effort`, `difficulty` (`simple`, `standard`, `complex`) and `reason`. `role` is optional. |
+| `wait` | Collect outstanding results. Pass `id` to retrieve a specific result again. |
+| `message`, `stop` | Send a `message` to or stop the lead’s own job by `id`. A failed delivery never starts a new session. |
+| `followup` | Resume a collected worker session with its job `id` and a new `instruction`. Use the returned job ID for the next request. |
+| `ask` | Send a `message` to the lead. This is the only operation available to workers. The recipient answers with `reply`. |
+
+Guidance from the lead has its own heading. A worker question includes the worker number and job ID. Only the asking session receives the lead’s `reply`. If the CLI cannot receive messages mid-turn, use `followup` once the worker has finished.
+
+`run` and `followup` wait by default. With `wait=false` they return job IDs immediately. `timeout_sec` defaults to 600 seconds and allows up to 1,500 seconds, or 150 on Antigravity. After a timeout or incoming question, check `pending` and collect remaining results with `wait`. Check each job’s `ok`, answer (up to 20,000 characters with `truncated` indicating clipping), files and error. Each assigned task consumes one call toward the per-turn limit.
+
+This manual request uses the same `mode` as the composer. Workers default to read-only unless the lead requests another `permission`.
+
+```json
+{"text":"Check the coupon","agent":"codex","mode":"safe","command":{"mode":"manual","workers":[{"agent":"claude","model":"opus","effort":"high","role":"Review rules"}]}}
+```
+
+For automatic selection send `{"mode":"auto"}` as `command`. The tool calls `POST /api/agent/command_workers` with the active turn’s own key.
 
 ### delegate_status
 
@@ -492,9 +519,9 @@ Set these under **Forwarding and delegation between models** in ⚙ Settings. Le
 
 | Field | Meaning | Tools blocked |
 |---|---|---|
-| **Depth limit** | How deep turns started by models can start further turns (A→B→C is depth 2) | `send_to_conversation` that starts a new turn, `delegate`, `work_branch run`, questions that turn into new turns |
-| **Times per turn** | How many times one turn sends to or delegates to other models | `send_to_conversation` (including putting messages into running turns), `delegate` |
-| **5-hour limit % to keep** / **Weekly limit % to keep** | Work is not handed to a model whose remaining limit is at or below this value | `delegate` |
+| **Depth limit** | How deep turns started by models can start further turns (A→B→C is depth 2) | `send_to_conversation` that starts a new turn, `delegate`, `command_workers`, `work_branch run`, questions that turn into new turns |
+| **Times per turn** | How many times one turn sends to or delegates to other models | `send_to_conversation` (including putting messages into running turns), `delegate`, `command_workers` |
+| **5-hour limit % to keep** / **Weekly limit % to keep** | Work is not handed to a model whose remaining limit is at or below this value | `delegate`, `command_workers` |
 
 `leave_note`, `reply` and the read tools do not count. `work_branch run` uses a fixed limit of 6 per turn instead of this count. These values can also be changed with the `settings` tool, but that goes through an approval card even under the **Auto** permission.
 

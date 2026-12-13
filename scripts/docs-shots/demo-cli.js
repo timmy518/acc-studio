@@ -283,6 +283,9 @@ async function turn() {
       await post('/api/agent/settings', { op: 'set', key: s.settings, value: s.value });
     } else if (s.agent && who === 'claude') {
       await subagent(s.agent);
+    } else if (s.workers) {
+      const reply = await post('/api/agent/command_workers', { op: 'run', tasks: s.workers });
+      if (!reply.ok) throw Error(reply.error || 'Workers failed');
     } else if (s.delegate) {
       const r = await post('/api/agent/delegate', { agent: s.delegate, instruction: s.instruction, permission: s.permission || 'readonly' });
       if (who === 'claude') await toolCall('mcp__agentchat__delegate', { agent: s.delegate, instruction: s.instruction }, async () => ({ out: String(r.answer || r.error || '') }));

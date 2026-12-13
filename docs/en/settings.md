@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.0
 
 This document collects every setting you can change on screen, grouped by where you change it. For each item it gives what it does, the default, the values you can choose, when the change takes effect, where it is saved, and whether you can hand it to an agent. Values that are not on screen and can only be changed through environment variables or files are in [settings-env.md](settings-env.md).
 
@@ -109,6 +109,7 @@ When you leave the model or effort on **Default** in the composer, the values se
 - Why the title default differs by launch method: the server code's default is on, but `npm run start:pc`, `npm run lab` and the NAS launch write off when they first create the state file. If a state file already exists, its value is used.
 - **Concurrent runs** counts each model separately. With the default of 3, a Codex turn can start even when three Claude turns are running. Raising the limit starts eligible requests automatically. Lowering it lets active turns finish.
 - **Unlimited** removes only ACC Studio’s per-model concurrency limit. The same model still serves requests in order within a conversation or session. Claude requests still wait for Claude CLI updates. Provider usage limits still apply.
+- [Lead mode](lead-mode.md) workers have separate sessions and can run concurrently in one conversation. A lead uses one slot. A limit of three allows a lead and two workers on the same provider.
 - A job in a separate copy created by `work_branch` can run alongside the original conversation. It counts toward any numeric limit you set.
 - The window, the `settings` tool and `POST /api/setting` all change the same setting. In the API, send `{"parallel":"unlimited"}` to select **Unlimited** or `{"parallel":3}` to restore the default.
 - When saving, the window sends the last value it read as `ifParallel`. If another window changed it first, the server returns HTTP 409 and keeps the newer setting. Check the refreshed value and select the one you want.

@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-settings.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.0
 
 Besides coding, you can ask the models in this window, in plain words, to do things about the window itself: change its settings, read other conversations and send them messages, split work with another company's model, or find and open past records. This document explains, from the user's point of view, what you can ask for, what happens on screen when you do, and how far it goes. Details such as tool names and arguments are in [Internal tools models use](agent-tools.md).
 
@@ -210,7 +210,7 @@ Say something like "have Codex do it" or "do it with a Claude skill", and the mo
 
 - The card of the turn that handed the work over shows `Delegated to <model>: …`, and when it finishes, `✓ <model> delegate task done: …`. The turn that took the work also appears as a turn in the same conversation.
 - The permission for delegated work is Read-only by default and cannot exceed the permission of the turn that delegates. Making files or controlling the screen needs Safe or higher.
-- A model does not delegate to the same model as itself. Instead of Claude delegating to Claude, for example, it uses its own subagents.
+- Regular `delegate` requires another provider. In [lead mode](lead-mode.md), `command_workers` can start multiple independent sessions of the same model.
 - If the model that took the work needs to check something while working, it can ask the model that handed it over.
 - A model also delegates on its own, without being told, when it judges that splitting the work is better. In that case it is set to pick a model that is not working and still has 5-hour and weekly quota left. To prevent or reduce this, set the depth limit, times per turn and quota to keep under ⚙ **Forwarding and delegation between models**.
 - The waiting time is 10 minutes by default, at most 25 minutes. When Antigravity is the one delegating, it comes back as "in progress" every 150 seconds and checks again.
@@ -266,7 +266,7 @@ The permission of a branch work turn cannot exceed that of the turn that handed 
 **What agents cannot do with the tools**
 - The settings and actions listed in [What can be changed only on screen](#what-can-be-changed-only-on-screen).
 - Creating or starting schedules, teams and debates, registering projects, backup and restore, reverting snapshots, deleting a conversation.
-- Delegating to the same model as itself, stopping its own conversation.
+- Using regular `delegate` with the same provider, or stopping the calling conversation.
 - Changing settings in turns the user did not send directly (delegation, forward, team, debate, automatic review, schedule and branch turns).
 - Handing work to a model with no quota left, or to a CLI not installed on this PC.
 - Going beyond the depth limit and times per turn you set. When the limit is exceeded, the model gets an answer telling it to let you know.

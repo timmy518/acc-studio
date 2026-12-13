@@ -13,7 +13,7 @@ const CHECKED_MODULES = Object.freeze([
   'turn-runner.js', 'cli-process.js', 'turn-recording.js', 'remote-turn.js',
   'turn-completion.js', 'usage-log.js', 'page-assets.js', 'window-http.js',
   'conversation-routes.js', 'project-routes.js', 'collaboration-routes.js', 'job-routes.js',
-  'agent-routes.js', 'window-status.js', 'history-routes.js', 'version-routes.js',
+  'agent-routes.js', 'command-workers.js', 'window-status.js', 'history-routes.js', 'version-routes.js',
   'cluster-routes.js', 'cli-events.js', 'agy-acp.js', 'project-records.js',
   'conversation-messaging.js', 'window-access.js', 'snapshots.js', 'conversations.js',
   'schedules.js', 'turn-steps.js', 'debates.js', 'teams.js',

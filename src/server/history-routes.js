@@ -212,6 +212,11 @@ function createHistoryRoutes({
     return summary;
   }
 
+  function commandSummary(record) {
+    if (record.worker) return { worker: record.worker, agent: record.agent };
+    return record.command ? { command: record.command, agent: record.agent, model: record.model, effort: record.effort } : {};
+  }
+
   function steps(req, res, url) {
     const sid = url.searchParams.get('session') || '';
     const ids = sessionIds(sid);
@@ -231,7 +236,7 @@ function createHistoryRoutes({
           tail: r.tail,
           ms: r.ms,
           stepCount: stepCount(r),
-          ...endedFields(r)
+          ...commandSummary(r), ...endedFields(r)
         });
       }
       return json(res, 200, { records });
@@ -261,7 +266,7 @@ function createHistoryRoutes({
     if (view === 'summary') {
       return json(res, 200, { records: stepRecs.map(r => ({
         session_id: r.session_id, ts: r.ts, jobId: r.jobId, tail: r.tail, ms: r.ms,
-        stepCount: stepCount(r), versions: r.versions,
+        stepCount: stepCount(r), versions: r.versions, ...commandSummary(r),
         ...endedFields(r) // a turn that was stopped or failed: what its card shows after a reload
       })) });
     }

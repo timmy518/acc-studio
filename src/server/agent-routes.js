@@ -38,6 +38,7 @@ function delegateResult(j) {
 }
 
 function createAgentRoutes({
+  command,
   json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
   jobs, queues, nextJobId, enqueue, finishJob, refresh, findConversation, conversationList,
   approvals: { askTool, approvalAsk, approvalSummary, approvalDecide },
@@ -151,6 +152,13 @@ function createAgentRoutes({
     const op = url.pathname.slice('/api/agent/'.length);
     const readOnlyTurn = me && (me.mode === 'readonly' || me.mode === 'plan');
     const ctx = { me, myRoot, myConv, myLabel, op, b, readOnlyTurn };
+    if (op === 'command_workers') {
+      try { return json(res, 200, await command.execute(me, b)); }
+      catch (e) { return json(res, 200, { error: e.message }); }
+    }
+    if ((me?.command || me?.worker) && (['delegate', 'delegate_status'].includes(op) || (me.worker && ['send', 'stop'].includes(op)))) {
+      return json(res, 200, { error: T('지휘 모드에서는 command_workers를 사용하세요.') });
+    }
     switch (op) {
       case 'turns': return turns(res, ctx);
       case 'context':
@@ -275,7 +283,7 @@ function createAgentRoutes({
     const ne = noteEntry(r.conv, myLabel, msg); if (ne.error) return json(res, 200, ne);
     // A model working in that conversation right now gets the note at once as [알림] (it asks for no answer); the others see it in
     // their next turn. meta.noted: if that turn ends before the hand-over, the note is in the log already (no second copy).
-    const live = me ? [...jobs.values()].filter(j => j !== me && j.status === 'running' && jobRoot(j) === r.conv.root) : [];
+    const live = me ? [...jobs.values()].filter(j => j !== me && !j.worker && j.status === 'running' && jobRoot(j) === r.conv.root) : [];
     for (const j of live) messenger.post({ kind: 'notice', from: msgParty(me), to: msgParty(j), text: msg, meta: { noted: true } });
     return json(res, 200, {
       ...ne,
@@ -379,7 +387,7 @@ function createAgentRoutes({
     // [질문 #n] and the user's instruction this model carries as [사용자 지시 #n] (followed as the user's own). The receiver answers
     // through reply (msg_wait, or into this turn). A user's instruction does not go into a delegated sub-task or a branch run.
     const live = me ? [...jobs.values()]
-      .filter(j => j !== me && j.status === 'running' && jobRoot(j) === c.root &&
+      .filter(j => j !== me && !j.worker && j.status === 'running' && jobRoot(j) === c.root &&
         (!want || j.agent === want) && !(asUser && (j.kind === 'delegate' || j.branchOf)))
       .sort((x, y) => String(y.startedAt || '').localeCompare(String(x.startedAt || '')))[0] : null;
     if (live) {
@@ -400,6 +408,7 @@ function createAgentRoutes({
     const maxDepth = agentLimitsOf().depth, depth = (me && me.relayDepth) || 0;
     if (maxDepth && depth >= maxDepth) return json(res, 200, { error: `전달 사슬이 사용자가 정한 ${maxDepth}단계에 닿아 더 보낼 수 없다. 사용자에게 알려라.` });
     { const over = overTurnLimit(me); if (over) return json(res, 200, { error: over }); }
+    if (me?.command && !asUser) return json(res, 200, { error: T('지휘 모드에서는 command_workers를 사용하세요.') });
     const job = relayTurn(me, c, want || lastAgentOf(c.root, c), msg, asUser, b.include_recent_turns);
     return json(res, 200, {
       ok: true,

@@ -32,6 +32,7 @@ function createUploads(UPLOAD_DIR) {
 }
 
 function createJobRoutes({
+  command,
   json, readBody, broadcast, uploads: { saveUpload, validAttachment },
   jobs, queues, nextJobId, enqueue, preemptJob, finishJob,
   conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
@@ -139,6 +140,12 @@ function createJobRoutes({
       createdAt: new Date().toISOString(),
       ultracode
     };
+    if (b.command != null) {
+      if (b.group || !AGENTS.includes(b.agent)) return json(res, 400, { error: T('지휘 모델을 하나만 선택하세요.') });
+      await refreshCodexModels();
+      try { job.command = command.plan(b.command, job); }
+      catch (e) { return json(res, 400, { error: e.message }); }
+    }
     const batch = /^[\w-]{6,40}$/.test(String(b.group || '')) ? sendBatch(String(b.group)) : null; // one message sent to several models at once
     if (batch) job.sendGroup = batch.id;
     if (b.sessionId) attachToConversation(job, rootOf(String(b.sessionId)), b.direct === true);
@@ -197,6 +204,7 @@ function createJobRoutes({
     const job = jobs.get(String(b.jobId || ''));
     if (!job) return json(res, 404, { error: 'no such job' });
     job.stopped = true;
+    if (job.command) command.stopChildren(job);
     try { if (job.child) job.child.kill(); } catch (e) { /* ignore */ }
     if (job.status === 'queued') {
       queues[job.agent] = queues[job.agent].filter(j => j !== job);
@@ -211,6 +219,7 @@ function createJobRoutes({
     if (!j) return json(res, 404, { error: 'no such job' });
     return json(res, 200, {
       id: j.id,
+      ...(j.command && { command: j.command }), ...(j.worker && { worker: j.worker }),
       agent: j.agent,
       status: j.status,
       ok: j.ok,

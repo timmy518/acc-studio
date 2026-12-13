@@ -158,3 +158,22 @@ test('a note already logged does not get written again if delivery fails', async
   assert.match(line.summary, /notice/);
   assert.equal(f.events.filter(e => e.event === 'conv.note').length, 1);
 });
+
+test('a newer worker answer never changes the main resume cursor, model choice or speaker', t => {
+  const f = fixture(t);
+  f.a.members.push('worker', 'other');
+  f.sessions.branchSessions = { worker: 'lead-job' };
+  f.cache.entries.push(f.row('a-more', 'main'));
+  f.cache.entries.push({ ...f.row('other', 'note between'), agent: 'codex' });
+  f.cache.entries.push(f.row('worker', 'subtask'));
+  f.update([
+    { session_id: 'a-more', agent: 'claude', model: 'sonnet', effort: 'medium' },
+    { session_id: 'worker', agent: 'claude', model: 'opus', effort: 'high' },
+  ]);
+  const j = { agent: 'claude' };
+  f.attachToConversation(j, f.a.root, true);
+  assert.equal(j.resumeId, 'a-more');
+  assert.equal(j.interim, f.cache.entries[0].ts);
+  assert.equal(f.lastAgentOf(f.a.root, f.a), 'codex');
+  assert.deepEqual(f.lastChoiceFor(f.a.root, 'claude'), { model: 'sonnet', effort: 'medium' });
+});

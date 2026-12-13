@@ -947,6 +947,19 @@ class WorkVersions {
       this.active.add(version); return version;
     });
   }
+  // A missing Codex rollout is discovered after capturing the baseline but
+  // before the model can run. Keep that baseline and bind the actual input.
+  recoverCodexPrompt(version, job, prompt) {
+    if (!this.active.has(version)) return;
+    const row = this.db.prepare('SELECT initial FROM runs WHERE id=? AND final IS NULL').get(version);
+    if (!row) return;
+    const initial = JSON.parse(row.initial);
+    if (initial.job !== job.id || initial.agent !== 'codex' || initial.resume !== job.freshFrom) return;
+    Object.assign(initial, { root: job.root, freshFrom: job.freshFrom, resume: null, prompt, promptSha256: hash(prompt) });
+    initial.contextVersion = hash(JSON.stringify({ prompt: initial.promptSha256,
+      attachments: initial.attachments.map(a => a.sha256), materials: initial.materials.map(m => m.sha256) }));
+    this.db.prepare('UPDATE runs SET initial=? WHERE id=? AND final IS NULL').run(JSON.stringify(initial), version);
+  }
   event(version,type,body) {
     if(!this.active.has(version))return;
     if(type==='file.edited'){

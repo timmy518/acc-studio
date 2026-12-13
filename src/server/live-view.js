@@ -377,10 +377,16 @@ const { deleteConversation, purgePending } = require('./conversation-purge').cre
 timers.schedulePendingCleanup(sessions, purgePending);
 
 function workRemoteOk(req) { return isLoopback(req) || process.env.WORK_ALLOW_REMOTE === '1'; }
+// Command workers use the local MCP connection for their entire lifetime.
+const leadBins = { claude: CLAUDE_BIN, codex: CODEX_BIN, antigravity: AGY_BIN };
+function leadAvailable(agent) {
+  const bin = leadBins[agent];
+  return !!(bin && (fs.existsSync(bin) || (!path.isAbsolute(bin) && require('../studio/ops/studio-bins').findBin(bin))));
+}
 const windowStatus = createWindowStatus({
   json, windowEvents, AGENTS, LOG, LAN, PORT, sessions, norm, defaultCwd, instructionsFor,
   cache, refresh, running, queues, jobRoot, queuedView, pendingApprovals, busyReason,
-  bins: { claude: CLAUDE_BIN, codex: CODEX_BIN, antigravity: AGY_BIN },
+  bins: leadBins, leadAvailable,
   refreshCodexModels, modelChoices, claudeCliState, hasAgentAvailable,
   access, terminals, browserPane, reviewDefault, turnTimeoutMs,
 });
@@ -424,7 +430,12 @@ function buildGeneration(require, assets, live, initial) {
       turnCtx, sessions, rootOf, membersOf, findConversation, preStartNote, T, transcriptOf, cache, byLang, NAME,
       hasAgentChatMcp: () => fs.existsSync(AGENTCHAT_MCP),
     });
+  const command = require('./command-workers').createCommand({
+    jobs, queues, running, getSettings: () => sessions.settings, nextJobId, enqueue,
+    finishJob: live.finishJob, modelChoices, hasAgentAvailable: leadAvailable, availability, broadcast, messaging,
+  });
   const { finishJob } = require('./turn-completion').createTurnCompletion({
+    command,
     sessions, skey, stripContext, markBranchSession, toolsHeadVer, linkSession, saveSessions,
     approvalsOf, approvalDecide, versions, AUTO_EXCLUDES, fileJournal, jobRoot,
     recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn,
@@ -466,6 +477,7 @@ function buildGeneration(require, assets, live, initial) {
   const codexAdapter = require('./codex-adapter').createCodexAdapter({
     launch: { CODEX_BIN, PORT, IMAGE_TYPES, turnTimeoutMs, codexToolArgs, cleanChildOverrides, jobKey, projEnv },
     broadcast, linkSession, shouldVersion, codexTool, ctxCodex, noteCodexLive, finishJob,
+    onMissingRollout: (job, prompt) => recoverCodexResume(job, prompt),
     records: cliRecords, steps: turnSteps, files: turnFiles, fileJournal, terminals, approvals,
   });
   let codexRunner = null;
@@ -476,11 +488,13 @@ function buildGeneration(require, assets, live, initial) {
     console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message);
   }
 
-  const { beginTurnRecords } = require('./turn-recording').createTurnRecording({
+  const { beginTurnRecords, recoverCodexResume } = require('./turn-recording').createTurnRecording({
     versions, shouldVersion, sessions, teamRuns, debates, codexRunner, fileJournal, turnCtx,
     APP_ROOT, AUTO_EXCLUDES, roleFor, instructionsFor, toolsHeadVer, byLang, jobRoot, preStartNote,
+    membersOf, transcriptOf, composePrompt,
   });
   const { startJob } = createTurnRunner({
+    command,
     running, broadcast, finishJob, flushPreNotes, sessions,
     setup: { refreshCodexModels, applyDefaults, resolveProject, codexEffortModel, maybeStartFresh, prepareCross },
     records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
@@ -508,6 +522,7 @@ function buildGeneration(require, assets, live, initial) {
     steps: turnSteps, jobs, jobRoot, versions, fileJournal, turnFilesFor, snapshotStore, snapshotsOn, git,
   });
   const agentRoutes = createAgentRoutes({
+    command,
     json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
     jobs, queues, nextJobId, enqueue, finishJob: live.finishJob, refresh, findConversation, conversationList,
     approvals, messaging,
@@ -516,6 +531,7 @@ function buildGeneration(require, assets, live, initial) {
   });
 
   const jobRoutes = createJobRoutes({
+    command,
     json, readBody, broadcast, uploads, jobs, queues, nextJobId, enqueue, preemptJob, finishJob: live.finishJob,
     conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
     messaging,

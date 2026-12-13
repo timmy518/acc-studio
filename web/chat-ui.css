@@ -488,3 +488,53 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
 .step-pages select,.step-pages span{font-variant-numeric:tabular-nums}
 .step-pages span{margin-left:auto;white-space:nowrap}
 .step-pages button:disabled{opacity:.5;cursor:default}
+
+/* Lead mode follows the composer palette. Only the middle section scrolls. */
+#leadDialog{width:min(690px,96vw);max-height:90dvh;background:var(--panel);color:var(--text);border:1px solid var(--line2);padding:0;box-shadow:var(--shadow);font:14px/1.5 var(--font)}
+#leadDialog [hidden]{display:none}
+#leadDialog[open]{display:flex;flex-direction:column}
+#leadDialog::backdrop{background:var(--scrim)}
+.leadHead,.leadRole,.leadFoot,#leadBar:not([hidden]){display:flex;align-items:center;gap:8px}
+.leadHead,.leadFoot{padding:12px 18px;flex:none;background:var(--panel2)}
+.leadHead{border-bottom:1px solid var(--line);justify-content:space-between}
+.leadHead h2{font-size:16px;color:var(--bright);margin:0}
+.leadFoot{border-top:1px solid var(--line)}
+.leadFoot .grow{flex:1}
+.leadScroll{padding:16px 18px;overflow-y:auto;overscroll-behavior:contain}
+.leadScroll h3{font-size:13px;margin:18px 0 8px;color:var(--accent)}
+.leadScroll h3:first-child{margin-top:0}
+.leadScroll p,.leadModes small{font:13px/1.55 var(--font);color:var(--muted);display:block;margin:7px 0 0}
+.leadModes small{margin:2px 0 0}
+.leadModes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.leadModes label{display:flex;gap:7px;padding:11px;cursor:pointer;border:1px solid var(--line2)}
+.leadModes input{margin:4px 0 0;align-self:flex-start;accent-color:var(--accent)}
+.leadModes label:has(:checked){border-color:var(--accent);background:var(--sel);color:var(--bright)}
+.leadRow{padding:10px 12px;margin:0 0 8px;background:var(--panel2);border:1px solid var(--line)}
+.leadRole{margin-bottom:8px}
+.leadRole b{color:var(--muted);min-width:24px}
+.leadRole input{flex:1;min-width:0}
+.leadChoice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,.86fr);gap:8px}
+.leadChoice select,.leadRole input{width:100%;height:32px;background:var(--bg);color:var(--bright);padding:4px 7px;border:1px solid var(--line2);font:13px var(--font)}
+.leadScroll .leadHint{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+#leadError{color:var(--danger)}
+#leadBar:not([hidden]){padding:5px 10px;background:var(--sel)}
+#leadEdit{color:var(--accent);background:transparent;border-color:transparent;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;font-size:13px}
+#leadOff{margin-left:auto;flex:none}
+.commandJob{color:var(--accent);background:var(--sel);border-left:2px solid var(--accent);font-size:13px;padding:5px 10px;margin:7px 0;overflow-wrap:anywhere}
+.commandJob span{display:block;color:var(--text)}
+@media(max-width:560px){
+  #leadDialog{max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px)}
+  .leadHead,.leadScroll,.leadFoot{padding:10px}
+  .leadScroll h3{margin:12px 0 6px}
+  .leadModes{margin-bottom:10px}
+  .leadModes label{padding:9px;align-items:center;justify-content:center}
+  .leadModes small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .leadRow{padding:8px}
+  .leadRole{margin-bottom:6px;gap:6px}
+  .leadRole b{min-width:18px}
+  .leadChoice{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .leadChoice select[data-key="model"]{grid-column:1/-1;grid-row:2}
+  .leadChoice select,.leadRole input{font-size:16px;height:36px}
+  .leadScroll .leadHint{margin-top:10px;padding-top:8px}
+  .leadFoot button,#leadAdd,.leadRole button{min-height:32px}
+}

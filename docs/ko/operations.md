@@ -2,7 +2,7 @@
 
 [English](../en/operations.md) | **한국어**
 
-> 기준: 2026-12-14 · 1.7.0
+> 2026-12-14 기준 · 1.8.0
 
 서버를 늘 켜 두는 방법, 「무중단 적용」과 「서버 다시 시작」의 조건, Claude CLI 자동 업데이트와 한도 숫자를 읽는 방식, 과금에 대한 주의, 로그를 보는 곳과 문제 해결 표, 시험을 돌리는 법을 다룹니다. 저장소에는 자동 실행 도구가 없으므로, 작성자가 쓰는 방식을 일반화해 설명합니다.
 
@@ -308,6 +308,7 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'applica
 
 | 증상 | 원인 | 해결 |
 |---|---|---|
+| 한 대화에서만 Codex가 `no rollout found for thread id …`로 실패 | `--ephemeral`로 실행했거나 Codex의 세션 파일이 사라졌습니다. | 로컬 `app-server`는 일반 채팅과 지휘 턴에서 요청을 시작하기 전에 해당 세션이 없다고 응답하면, 같은 대화의 저장된 최근 기록으로 새 세션을 연결하고 지금 요청만 보냅니다. 이후에는 새 세션을 이어갑니다. 원래 세션의 내부 상태는 복원되지 않습니다. 보관된 대화가 없거나 인증 오류가 나면 자동으로 전환하지 않습니다. 하위 작업, 팀·토론, 전달, 포크와 작업공간도 대상에서 제외합니다. |
 | Claude 턴이 전부 바로 실패하고, 오류에 "이 PC의 Claude CLI 로그인이 만료됐습니다"가 붙음 | Claude CLI 로그인 만료. 서버는 오류에 `Failed to authenticate`, `OAuth session expired`, `not logged in`, `Please run /login`, `Invalid API key`가 있으면 이 안내를 붙입니다 | 터미널에서 `claude auth login`. 확인은 `claude auth status`. 옆 패널의 「파일 ▾」 → 「새 탭」 → 「새 터미널」에서 쳐도 됩니다(서버와 같은 `CLAUDE_CONFIG_DIR`을 씀) |
 | 옆 패널 「파일 ▾」의 「새 탭」에 「새 터미널」이 없음 | 이 PC에 터미널을 띄울 방법이 없음(`node-pty`도 Codex CLI도 없음), 또는 다른 기기의 창이라 입력이 허용되지 않음 | `npm install node-pty` 뒤 서버를 다시 시작하거나 Codex CLI를 설치합니다. `/api/meta`의 `terminal.on`·`provider`로 확인합니다. 다른 기기라면 이 PC 창의 ⚙ → 「옆 패널」에서 허용합니다 |
 | 「새 브라우저 탭」이 없음 | 이 PC에 Edge도 Chrome도 없음, 또는 `AGENTCHAT_BROWSER=off` | Edge나 Chrome을 설치하거나 `AGENTCHAT_BROWSER_BIN`에 실행 파일 경로를 넣고 서버를 다시 시작합니다. `/api/meta`의 `browser.available`로 확인합니다 |
@@ -414,6 +415,7 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'applica
 | `tests/claude-cli/claude-cli-test.js` | 47861 | Claude 모델 이름과 하루 한 번 CLI 업데이트 |
 | `tests/usage/usage-cost-test.js` | 47863 | 사용량 탭 환산액 |
 | `tests/subagents/subagents-test.js` | 47879 | Claude 하위 에이전트: 작업 과정 묶음, 본 대화 밖 사용량, 보조 세션 목록과 로그, 대화 목록에서 빼는 기록 |
+| `tests/command-workers-window-test.js` | 47912 | 지휘 도구, 같은 모델 병렬 실행, 추가 지시, 중단과 완료 기록을 모의 CLI로 확인 |
 | `tests/agent-messages/agent-messages-test.js` | 47865 | 실행 중인 턴끼리 묻고 답하기, 위임 한도 |
 | `tests/agent-settings/agent-settings-test.js` | 47865 | 모델의 설정 도구 |
 | `tests/projects/projects-window-test.js` | 47865 | 창의 프로젝트 기능 |
@@ -483,6 +485,7 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'applica
 - `src/server/version-routes.js` — 작업 버전과 파일 이력, 백업·금고 접근 확인, 맥락 검색과 Studio 워크플로 요청
 - `src/server/history-routes.js` — 대화와 보조 세션 기록, 작업 단계, 파일 차이, 스냅샷과 사용량 조회, 내보내기와 요약 요청
 - `src/server/window-status.js` — 창의 모델·폴더·연결 상태, 지시문 조회, 실시간 이벤트와 재접속 시 작업·승인 카드 복원
+- `src/server/command-workers.js` — [지휘 모드](lead-mode.md)의 직접 지정과 자동 선택, 모델·강도·한도 검증, 하위 작업 제어와 결과 회수. 1.8.0을 처음 설치할 때는 시작 코드가 바뀌므로 작업이 끝난 뒤 서버를 한 번 재시작합니다.
 - `src/server/agent-routes.js` — 창 도구 요청에서 턴 열쇠를 확인하고 대화 조회·전달·위임·중단과 설정 변경을 처리합니다. 분기 작업과 Studio 도구는 각각의 별도 열쇠를 확인합니다.
 - `src/server/job-routes.js` — 화면에서 보낸 요청의 첨부와 작업 폴더를 확인하고 대화·모델·강도를 정해 대기열에 넣습니다. 작업 상태 조회와 중단, 답변 전달, 대화 포크도 처리합니다.
 - `src/server/collaboration-routes.js` — 팀 구성과 실행, 토론 시작과 중단, 예약 편집·수동 실행, 다이제스트 조회와 생성 요청을 처리합니다. 대화별 역할과 자동 검토도 같은 경로에서 설정합니다.

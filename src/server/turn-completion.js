@@ -13,6 +13,7 @@ function prune(map, stamp, keep = 500) {
 }
 
 function createTurnCompletion({
+  command,
   sessions, skey, stripContext, markBranchSession, toolsHeadVer, linkSession, saveSessions,
   approvalsOf, approvalDecide, versions, AUTO_EXCLUDES, fileJournal, jobRoot,
   recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn,
@@ -169,6 +170,12 @@ function createTurnCompletion({
     if (job.claudeHoldTimer) clearTimeout(job.claudeHoldTimer);
     const wasQueued = job.status === 'queued' || job.status === 'new';
     job.status = 'done';
+    if (job.worker) job.workerAnswer = finalText || job.text_out || '';
+    if (job.command) {
+      const incomplete = ok && command.checkCompletion(job);
+      if (incomplete) { ok = false; error = incomplete; }
+      command.stopChildren(job);
+    }
     job.ok = ok;
     job.error = error || null;
     job.finishedAt = new Date().toISOString();
@@ -199,10 +206,10 @@ function createTurnCompletion({
     running[job.agent].delete(job);
     try { messenger.jobEnded(job, finalText || job.text_out || ''); } catch {}
     pump();
-    try { maybeAutoReview(job); } catch {}
+    if (!job.worker) { try { maybeAutoReview(job); } catch {} }
     if (job.onDone) { try { job.onDone(job); } catch {} }
     // Give the hooks time to write the turn before choosing a name.
-    setTimer(() => { refresh(); maybeAutoName(job).catch(() => {}); }, 4000);
+    if (!job.worker) setTimer(() => { refresh(); maybeAutoName(job).catch(() => {}); }, 4000);
     setTimer(() => jobs.delete(job.id), 10 * 60 * 1000);
   }
 

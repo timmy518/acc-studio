@@ -62,8 +62,13 @@ module.exports = {
   },
   'chat-composer-options': {
     title: 'Composer · "Options ▾"',
-    desc: '"Options ▾" opened: Snapshots and Debate mode. (Ultracode is not in this menu: it is the "↯ Ultracode" button on the second row.)'
+    desc: '"Options ▾" opened: Snapshots, Lead mode and Debate mode. (Ultracode is not in this menu: it is the "↯ Ultracode" button on the second row.)'
   },
+  'chat-lead-manual': { title: 'Lead mode · Manual', desc: 'Claude leads two instances of the same GPT model with different roles and reasoning efforts.' },
+  'chat-lead-auto': { title: 'Lead mode · Automatic', desc: 'Let the lead choose models and efforts to suit the difficulty of each task.' },
+  'chat-lead-mobile': { title: 'Lead mode on a phone', desc: 'Assign different roles and reasoning efforts to the same model on a phone.' },
+  'chat-lead-composer': { title: 'Lead mode · before sending', desc: 'Check or change the lead and worker count, or turn off lead mode.' },
+  'chat-lead-running': { title: 'Lead mode · automatic assignments', desc: 'Two tasks to verify order totals. Each shows the model, effort, difficulty and reason for the choice.' },
   'chat-composer-multi': {
     title: 'Composer · multiple models',
     desc: '"Multiple models" pressed. The model tabs on the first row add or remove a receiving model (a chosen tab has a √); the second row has a "■ model · effort ▾" button per chosen model (■ in that model\'s colour), with "↯ Ultracode" after Claude\'s. The line about the conversation it sends to names the models too.'

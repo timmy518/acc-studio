@@ -83,6 +83,37 @@ module.exports = ({ lang, D, ui, uiRe }) => {
 // /cluster with no workers and no gh login (the project shots are about the registration list below)
 const QUIET_CLUSTER = { coordinator: { hostname: 'DEMO-PC', role: 'coordinator', platform: 'win32', cpus: 8, memFreeMb: 9120, memTotalMb: 16384 }, onlineWorkers: 0, totalCpus: 8, totalMemFreeMb: 9120, capabilities: {}, tailscale: { available: false }, workers: [], tasks: [] };
 const NO_GH = { ok: false, error: lang === 'en' ? 'gh CLI is not logged in' : 'gh CLI 로그인 안 됨' };
+const leadSetup = (auto, start = false) => [
+  { click: '#agClaude' }, { click: '#optMenu > button' }, { click: '#leadBtn' },
+  { eval: `(() => {
+    const change = (e,v) => { e.value=v; e.dispatchEvent(new Event('change')); };
+    const pick = (row, a, m, e) => {
+      change(row.querySelector('[data-key="agent"]'),a);
+      change(row.querySelector('[data-key="model"]'),m);
+      change(row.querySelector('[data-key="effort"]'),e);
+    };
+    const box = document.querySelector('#leadDialog');
+    box.querySelector('[value="${auto?'auto':'manual'}"]').click();
+    pick(box.querySelector('#leadChoice'),'claude','opus','high');
+    if (!${auto}) {
+      const roster=box.querySelector('#leadRoster');
+      while(roster.children.length>1)roster.lastElementChild.querySelector('[data-remove]').click();
+      pick(roster.firstElementChild,'codex','gpt-6.3-astra','high');
+      roster.firstElementChild.querySelector('input').value=${JSON.stringify(lang==='en'?'Coupon rules':'쿠폰 규칙 검토')};
+      roster.querySelector('[data-copy]').click();
+      change(roster.lastElementChild.querySelector('[data-key="effort"]'),'medium');
+      roster.lastElementChild.querySelector('input').value=${JSON.stringify(lang==='en'?'Rounding':'반올림 시험')};
+    }
+    box.querySelector('.leadScroll').scrollTop=0;
+  })()` },
+  ...(start ? [{ click: '#leadApply' }, { eval: `(() => {
+    const field=document.querySelector('#text'); field.value=${JSON.stringify(D.REQ.command)}; field.dispatchEvent(new Event('input'));
+    const body=agentBody('claude', field.value), plan=body.command;
+    if (body.model!=='opus'||body.effort!=='high'||plan?.mode!=='${auto?'auto':'manual'}')throw Error('Lead choice did not reach the request');
+    if (${auto} ? !!plan.workers : plan.workers?.length!==2 || !plan.workers.every((w,i)=>w.agent==='codex'&&
+      w.model==='gpt-6.3-astra'&&w.effort===(i?'medium':'high')&&w.role))throw Error('Worker choices did not reach the request');
+  })()` }] : []),
+];
 const queueRequest = lang === 'en' ? 'Check what shoppers see when they add an out-of-stock item to the cart.' : '품절 상품을 장바구니에 담으면 어떤 안내가 나오는지 확인해 줘.';
 // Use the real settings control. capture.js seeds four slots for its other live examples.
 const chooseParallel = `async value => {
@@ -151,7 +182,26 @@ return [
   { name: 'chat-composer', title: '입력줄', url: '/#c=@fix', clip: '#composer', pad: 0,
     desc: '입력줄. 위쪽 두 줄: 첫 줄은 받는 모델 탭(Claude·GPT (Codex)·Antigravity·여러 모델)과 권한 선택·「옵션 ▾」, 둘째 줄은 모델·강도 선택과 「↯ 울트라코드」 단추(Claude일 때). 그 아래 보낼 대화, 입력칸과 ＋ 첨부·⇢ 다른 대화로·◉ 음성 입력·컨텍스트 사용률(%)·보내기, 맨 아래 폴더 줄(⌂ 작업 폴더, 이어서, 세션, 새 대화, 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.)' },
   { name: 'chat-composer-options', title: '입력줄 · 「옵션 ▾」', url: '/#c=@fix', prep: [{ click: '#optMenu > button' }],
-    clip: '#composer|#optMenu.open .menu', pad: 0, desc: '「옵션 ▾」를 연 모습. 스냅샷과 토론 모드. (울트라코드는 이 메뉴가 아니라 둘째 줄의 「↯ 울트라코드」 단추입니다.)' },
+    clip: '#composer|#optMenu.open .menu', pad: 0, desc: '「옵션 ▾」를 연 모습. 스냅샷, 지휘 모드와 토론 모드. (울트라코드는 이 메뉴가 아니라 둘째 줄의 「↯ 울트라코드」 단추입니다.)' },
+  { name: 'chat-lead-manual', title: '지휘 모드 · 직접 지정', url: '/#c=@fix', height: 960,
+    prep: leadSetup(false), clip: '#leadDialog', pad: 1, desc: '지휘 모델은 Claude, 두 하위 작업은 같은 GPT 모델에 서로 다른 강도와 역할을 지정합니다.' },
+  { name: 'chat-lead-auto', title: '지휘 모드 · 자동 선택', url: '/#c=@fix',
+    prep: leadSetup(true), clip: '#leadDialog', pad: 1, desc: '지휘 모델이 각 작업의 난이도에 맞게 하위 모델과 강도를 고르는 설정입니다.' },
+  { name: 'chat-lead-mobile', title: '휴대폰 · 지휘 모드', url: '/#c=@fix', width: 390, height: 844,
+    prep: [{ click: '#cfgToggle' }, ...leadSetup(false), { eval: `(() => {
+      const scroll=document.querySelector('#leadDialog .leadScroll');
+      if(scroll.scrollWidth>scroll.clientWidth+1 || scroll.scrollHeight>scroll.clientHeight+1)
+        throw Error('Lead dialog clipped at 390x844: '+[scroll.clientWidth,scroll.scrollWidth,scroll.clientHeight,scroll.scrollHeight].join('/'));
+    })()` }], clip: '#leadDialog', pad: 1, desc: '휴대폰에서 같은 모델에 서로 다른 역할과 강도를 지정합니다.' },
+  { name: 'chat-lead-composer', title: '지휘 모드 · 전송 전 확인', url: '/#c=@fix',
+    prep: leadSetup(false,true), clip: '#composer', pad: 0, desc: '전송 전 지휘 모델과 하위 인원을 확인하고 변경하거나 지휘를 끌 수 있습니다.' },
+  { name: 'chat-lead-running', title: '지휘 모드 · 자동 배정', url: '/#c=@fix', late: true, height: 1240,
+    prep: [...leadSetup(true,true), { click: '#go' }, { waitFor: '#live .who[data-worker="2"]', ms: 15000, wait: 800 }],
+    clip: '#live', pad: 2, desc: '주문 금액을 검토하는 두 작업에 지휘 모델이 선택한 모델과 강도, 난이도, 이유가 표시됩니다.',
+    after: [{ release: 'lead-demo', wait: 4500 }, { eval: 'location.reload()', wait: 2600 },
+      { waitFor: '#list .commandJob', text: lang==='en'?'Rounding tests':'반올림 시험', ms: 10000 },
+      { eval: `(() => { const rows=[...document.querySelectorAll('#list .commandJob')];
+        if (rows.length < 3 || !rows.some(e=>e.textContent.includes('gpt-6-luna')&&e.textContent.includes('medium')) || !document.querySelector('#leadBar').hidden)throw Error('Lead history or reset failed'); })()` }] },
   { name: 'chat-composer-multi', title: '입력줄 · 여러 모델', url: '/#c=@rounding', prep: [{ click: '#agBoth', wait: 600 }], clip: '#composer', pad: 0,
     desc: '「여러 모델」을 누른 모습. 첫 줄의 모델 탭을 눌러 받는 모델을 넣고 빼고(고른 탭에 √), 둘째 줄에는 고른 모델마다 「■ 모델 · 강도 ▾」 단추(■는 그 모델의 색)와 Claude 단추 뒤의 「↯ 울트라코드」가 나옵니다. 보낼 대화 안내도 여러 모델로 바뀝니다.' },
   { name: 'chat-composer-multi-menu', title: '입력줄 · 여러 모델의 모델 단추 메뉴', url: '/#c=@rounding', storage: { 'agentchat.multi': '["claude","codex","antigravity"]', 'agentchat.model.codex': 'gpt-6.3-astra', 'agentchat.effort.codex': 'persistent' },
