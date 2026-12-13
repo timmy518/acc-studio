@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.40 — 2026-12-13
+
+### Changed
+
+- Moved window status, live events and replay of jobs and approvals to `src/server/window-status.js`. Window status and the settings tool now use the same function to build the list of model choices.
+- Added the module to the pre-restart syntax checks and added tests for replay order, answer continuity, connection cleanup and window status updates.
+
 ## 1.6.39 — 2026-12-13
 
 ### Changed

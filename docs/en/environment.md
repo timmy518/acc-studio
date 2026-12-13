@@ -237,7 +237,9 @@ The install steps for a single PC are in [getting-started.md](getting-started.md
 
 ## Source code
 
-- `src/server/live-view.js` — reading the override file, port, `--lan` and `--proxy`, default paths, CLI locations, `AGENT_CHAT_LOOP_PID`, `/api/meta` and `/api/usage`
+- `src/server/live-view.js` — reading the override file, port, `--lan` and `--proxy`, default paths, CLI locations, `AGENT_CHAT_LOOP_PID`
+- `src/server/window-status.js` — `/api/meta`
+- `src/server/history-routes.js` — `/api/usage`
 - `src/server/launch-guard.js` — the API billing environment variables the server removes at start
 - `bin/option-a.js` — path layout of the PC launcher
 - `src/backup/backup-incremental.js` — default backup location (`defaultLocalBackupDir`)

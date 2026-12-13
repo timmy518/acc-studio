@@ -176,5 +176,7 @@ npm start -- --lan --proxy
 
 - `src/server/request-trust.js` — 이 PC 판정, 믿는 프록시, 방문자 주소, HTTPS 판정
 - `src/server/login-limit.js` — 주소별·전체 실패 제한, IPv6는 /64 단위
-- `src/server/live-view.js` — `--proxy`, `--tunnel-port`(`TUNNEL_PORT`, 터널 포트 듣기), `/api/login`, 복구 코드 경로, `/api/meta`의 `tunnel`
+- `src/server/live-view.js` — `--proxy`, `--tunnel-port`(`TUNNEL_PORT`, 터널 포트 듣기)
+- `src/server/window-access.js` — `/api/login`, 복구 코드와 기기별 접속 정보
+- `src/server/window-status.js` — `/api/meta`의 `tunnel`
 - `tests/request-trust-test.js`, `tests/login-trust/login-trust-test.js` — 판정과 제한의 시험

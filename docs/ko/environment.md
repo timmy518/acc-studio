@@ -237,7 +237,9 @@ PC 한 대 구성의 설치 순서는 [getting-started.md](getting-started.md)�
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 덮어쓰기 파일 읽기, 포트·`--lan`·`--proxy`, 기본 경로, CLI 위치, `AGENT_CHAT_LOOP_PID`, `/api/meta`·`/api/usage`
+- `src/server/live-view.js` — 덮어쓰기 파일 읽기, 포트·`--lan`·`--proxy`, 기본 경로, CLI 위치, `AGENT_CHAT_LOOP_PID`
+- `src/server/window-status.js` — `/api/meta`
+- `src/server/history-routes.js` — `/api/usage`
 - `src/server/launch-guard.js` — 서버가 시작할 때 지우는 API 과금 환경변수
 - `bin/option-a.js` — PC 실행기의 경로 배치
 - `src/backup/backup-incremental.js` — 기본 백업 위치(`defaultLocalBackupDir`)

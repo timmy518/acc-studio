@@ -252,6 +252,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 |---|---|
 | `job.queued` | 대기열에 들어감, 몇 번째인지, 막힌 이유 |
 | `job.start` | 턴 시작: 모델, 폴더, 권한, 요청 원문, 대화 |
+| `jobs.snapshot` | 재접속 시 실행 중이거나 대기 중인 모든 작업의 ID |
 | `job.session` | CLI가 세션 번호를 알려 줌. 새 대화는 이때 대화 번호가 정해집니다 |
 | `job.text` | 답 본문 조각 |
 | `job.tool` / `job.step` | 도구 호출과 그 결과, 생각 요약. 답 위의 「작업 과정」 목록이 됩니다. Claude 하위 에이전트의 단계에는 `parent`(그 Agent 호출의 id)가 붙고, Agent 호출의 단계는 `sub`(상태·도구 수·토큰·시간)를 싣습니다 |
@@ -268,7 +269,7 @@ agy --input-format stream-json --output-format stream-json --disable-slash-comma
 
 **Claude 하위 에이전트.** Claude Code는 하위 에이전트(Agent 도구)마다 `task_started`·`task_progress`·`task_notification` 이벤트를 내고, 하위 에이전트가 보낸 메시지에는 `parent_tool_use_id`(그 Agent 호출의 id)가 붙습니다. 서버(`src/server/claude-subagents.js`)는 이것으로 단계를 Agent 호출 아래에 묶고, 하위 에이전트의 글은 답 본문(`job.text`)으로 보내지 않습니다. 턴이 끝날 때 CLI는 본 대화의 사용량(`usage`)과 모델별 사용량(`model_usage_since_last_result`)을 따로 보고하는데, 그 차이가 사용량 패널의 「하위 에이전트 등」입니다. 백그라운드 에이전트를 쓴 턴은 결과(`result`)가 두 번 이상 오므로(첫 결과는 에이전트가 끝날 때까지 기다림), 서버는 CLI가 끝날 때 모든 결과를 모아 턴을 끝냅니다.
 
-새로 연 브라우저가 SSE에 붙으면 서버는 실행 중인 턴, 대기 중인 턴, 열린 승인 카드를 먼저 다시 보내 줍니다. 그래서 휴대폰에서 나중에 열어도 진행 중인 턴과 카드가 보입니다. 15초마다 빈 줄(`: ping`)을 보내 연결을 유지합니다.
+브라우저가 `/api/events`에 연결하면 `src/server/window-status.js`가 모델별로 실행 중인 턴과 대기 중인 턴을 순서대로 보냅니다. 이미 단계에 들어간 본문은 다시 붙이지 않고 남은 부분만 `textSoFar`에 넣습니다. 단계가 없으면 지금까지의 본문 전체를 보냅니다. 이어서 `jobs.snapshot`과 아직 답하지 않은 승인 카드를 보냅니다. 연결 유지를 위해 서버는 15초마다 SSE 주석(`: ping`)을 보냅니다.
 
 <p align="center">
   <img src="../images/ko/dark/chat-live-approval.png" alt="실행 중인 Claude 턴의 작업 과정과, 같은 턴이 띄운 승인 카드" width="100%">
@@ -561,7 +562,7 @@ flowchart TB
 
 ## 근거 코드
 
-- `src/server/live-view.js` — 시작 설정, 포트, SSE(`broadcast`), `startJob`, `finishJob`, 저장 파일 경로, 라우트
+- `src/server/live-view.js` — 시작 설정, 포트, `startJob`, `finishJob`, 저장 파일 경로, 라우트
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
@@ -570,6 +571,7 @@ flowchart TB
 - `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
 - `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
 - `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
+- `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

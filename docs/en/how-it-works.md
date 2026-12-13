@@ -252,6 +252,7 @@ In `src/server/cli-events.js`, `handleLine` parses lines from Claude, Codex exec
 |---|---|
 | `job.queued` | Entered the queue, position, why it is blocked |
 | `job.start` | Turn started: model, folder, permission, original request, conversation |
+| `jobs.snapshot` | IDs of all running and queued jobs on connection |
 | `job.session` | The CLI reported its session ID. For a new conversation, the conversation ID is fixed at this point |
 | `job.text` | A piece of the answer body |
 | `job.tool` / `job.step` | Tool calls and their results, thinking summaries. They become the **Steps** list above the answer. A Claude subagent's steps carry `parent` (the id of its Agent call), and the step of the Agent call carries `sub` (status, tool uses, tokens, time) |
@@ -268,7 +269,7 @@ In `src/server/cli-events.js`, `handleLine` parses lines from Claude, Codex exec
 
 **Claude subagents.** Claude Code prints `task_started`, `task_progress` and `task_notification` events for each subagent (the Agent tool), and the messages a subagent sends carry `parent_tool_use_id` (the id of its Agent call). The server (`src/server/claude-subagents.js`) uses them to group the steps under the Agent call, and does not send a subagent's text as the answer (`job.text`). When a turn ends, the CLI reports the main conversation's usage (`usage`) and the usage per model (`model_usage_since_last_result`) apart; the difference is **Subagents etc.** in the usage panel. A turn that used a background agent prints more than one result (the first waits until the agent is done), so the server ends the turn when the CLI exits, with all of its results.
 
-When a newly opened browser connects to SSE, the server first resends the running turns, the waiting turns and the open approval cards. That is why a running turn and its cards show up even if you open the window on your phone later. An empty line (`: ping`) is sent every 15 seconds to keep the connection alive.
+When a browser connects to `/api/events`, `src/server/window-status.js` sends the running turns followed by the queued turns for each model. If steps already contain part of an answer, `textSoFar` carries only the remaining text. With no steps it contains the full answer so far. The server then sends `jobs.snapshot` and pending approval cards. An SSE comment (`: ping`) every 15 seconds keeps the connection open.
 
 <p align="center">
   <img src="../images/en/dark/chat-live-approval.png" alt="Steps of a running Claude turn and the approval card the same turn raised" width="100%">
@@ -561,7 +562,7 @@ flowchart TB
 
 ## Source code
 
-- `src/server/live-view.js` — startup settings, port, SSE (`broadcast`), `startJob`, `finishJob`, storage file paths, routes
+- `src/server/live-view.js` — startup settings, port, `startJob`, `finishJob`, storage file paths, routes
 - `src/server/window-access.js` — `createWindowAccess`, `authed`, `guest`, `loginOk`, `changePassword`, `recoveryCode`, `logoutAll`
 - `src/server/conversation-messaging.js` — `createConversationMessaging`, `resolveConversation`, `attachToConversation`, `jobRoot`, `relayTurn`, `quoteRecent`, `noteEntry`
 - `src/server/project-records.js` — `openProjectRegistry`, `createProjectRecords`, `resolveProject`, `projEnv`, `linkSession`, `convProjectOf`, `scheduleHookMap`, `writeHookMapNow`, `startProjectRecords`
@@ -570,6 +571,7 @@ flowchart TB
 - `src/server/cluster-routes.js` — `createClusterRoutes`, `matchWorker`, `worker`, `answerApproval`, `matchWindow`, `manage`
 - `src/server/version-routes.js` — `createVersionRoutes`, `match`, `backupPage`, `backup`, `context`, `record`, `studio`, `workflow`, `evaluate`
 - `src/server/history-routes.js` — `createHistoryRoutes`, `entries`, `childLog`, `snapshots`, `steps`, `history`, `diff`, `gitDiff`, `exportMarkdown`, `summarizeConversation`
+- `src/server/window-status.js` — `createWindowEvents`, `broadcast`, `ping`, `connect`, `createWindowStatus`, `meta`, `folderList`, `replay`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

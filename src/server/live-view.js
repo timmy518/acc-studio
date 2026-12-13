@@ -115,6 +115,10 @@ function cleanChildOverrides(extra = {}) {
 // Automatic backups (src/backup/backup-automatic.js): a folder on this PC by default, a NAS share or another disk as an
 // added location. They include the chat records (shared log, conversation state, step records, uploads) besides the work DB.
 const nasBackups = versions ? backupModule.automaticBackups(versions, backupConfig, { records: { log: LOG, stateDir: STATE_DIR, handoffDir: path.dirname(LOG) } }) : null;
+const { createWindowEvents, createWindowStatus, lanAddresses } = require('./window-status');
+const jobs = new Map();
+const windowEvents = createWindowEvents({ versions, jobs });
+const { broadcast } = windowEvents;
 const cluster = new (require('../cluster/cluster-coordinator').ClusterCoordinator)({
   onChange: (ev, data) => {
     try { broadcast('cluster.' + ev, data); } catch {}
@@ -179,7 +183,6 @@ const { TOKEN_DIR, TOKEN_FILE, HASH_AUTH, LOGIN_GLOBAL_LIMIT, authed } = access;
 // routes (/api/agent/*, /api/approval/ask) act for a turn only with its key, so a job id (j<n>-<time>, easy to guess) is not enough.
 function jobKey(job) { if (!job.key) job.key = crypto.randomBytes(24).toString('base64url'); return job.key; }
 function keyOk(req, job) { return !!(job && job.key && safeEq(String(req.headers['x-agent-key'] || ''), job.key)); }
-function lanAddresses() { const out = []; for (const [name, list] of Object.entries(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push({ name, address: i.address }); return out; }
 
 // ---------- model choices ----------
 const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -288,26 +291,9 @@ function pageBuild() {
   return pageBuildId;
 }
 
-// ---------- SSE ----------
-const clients = new Set();
-function broadcast(type, data) {
-  if (versions && data?.jobId) {
-    const version=jobs.get(data.jobId)?.version;
-    if(version && (type==='job.start' || type==='job.session' || type==='job.note' || type==='approval.done' ||
-        (type==='job.step' && data.step?.kind==='tool') || type==='approval.ask')) {
-      const event=type==='approval.ask'?{id:data.id,tool:data.tool,summary:data.summary}:data;
-      try {versions.event(version,type,event);} catch(e){console.error('작업 버전 이벤트 저장 실패',e.message);jobs.get(data.jobId).versionError=e.message;}
-    }
-  }
-  // The conversation of a turn can become known only when its session exists (one message sent to several models): the page hears it with the session.
-  if (type === 'job.session' && data && !data.root) { const j = jobs.get(data.jobId); if (j && j.root) data = { ...data, root: j.root }; }
-  const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const res of clients) { try { res.write(msg); } catch (e) { clients.delete(res); } }
-}
-setInterval(() => { for (const res of clients) { try { res.write(': ping\n\n'); } catch (e) { clients.delete(res); } } }, 15000);
+setInterval(windowEvents.ping, 15000);
 
 // ---------- jobs ----------
-const jobs = new Map();
 const queues = { claude: [], codex: [], antigravity: [] };
 const running = { claude: new Set(), codex: new Set(), antigravity: new Set() }; // jobs running right now, per model (several at once; see blockedBy)
 let jobSeq = 0;
@@ -484,10 +470,17 @@ const {
 if (versions) versions.commitCredit = () => sessions.settings.commit || {};
 // an auto-push that still failed after its retry is shown in every open window, not only kept in the push log
 if (versions) versions.onAutoPushFail = x => broadcast('autopush.failed', { folder: x.folder || '', project: x.project || '', error: String(x.error || '').slice(0, 300), retried: !!x.retried });
+// The settings tool and a newly opened window must see the same model choices.
+function modelChoices() {
+  return {
+    claude: claudeModelList(), claudeEfforts: CLAUDE_EFFORTS, codex: effectiveCodexModels(),
+    codexLevels: codexLevelUnion(), antigravity: effectiveAgyModels(),
+  };
+}
 // The models' settings tool (agentchat `settings`): the keys above, described, checked and applied by agent-settings.js.
 const agentSettings = require('./agent-settings').createAgentSettings({
   get sessions() { return sessions; }, saveSessions: () => saveSessions(), norm, defaultsOf, applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
-  models: () => ({ claude: claudeModelList(), claudeEfforts: CLAUDE_EFFORTS, codex: effectiveCodexModels(), codexLevels: codexLevelUnion(), antigravity: effectiveAgyModels() }),
+  models: modelChoices,
   contextResetLimit: () => contextResetLimit(), snapshotsOn: () => snapshotsOn(), turnTimeoutMin: () => Math.round(turnTimeoutMs() / 60000),
   isDir: p => { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } },
   resolveConversation: (ref, mine) => resolveConversation(ref, null, mine), findConversation: root => findConversation(root),
@@ -1091,16 +1084,6 @@ function validAttachment(a) {
     return {path:pth.replace(/\\/g,'/'),name:String(a.name||path.basename(pth)),type:String(a.type||'')};
   }catch{return null;}
 }
-function folderList() {
-  const seen = new Map();
-  for (let i = cache.entries.length - 1; i >= 0 && seen.size < 15; i--) {
-    const c = cache.entries[i].cwd; if (!c || /[\\/]Temp[\\/]|scratch-workspaces|[\\/]OpenAI[\\/]Codex/i.test(c)) continue;
-    const k = norm(c); if (!seen.has(k)) seen.set(k, c);
-  }
-  const list = [...seen.values()];
-  const dflt = defaultCwd(); if (!list.some(c => norm(c) === norm(dflt))) list.unshift(dflt);
-  return list;
-}
 
 // One server per port on this PC. Windows lets one process hold 0.0.0.0:PORT while another binds 127.0.0.1:PORT; then this
 // PC's browser and the MCP helpers (approval-mcp, agentchat-mcp) reach one server while other devices reach the other, and
@@ -1126,7 +1109,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1157,6 +1140,14 @@ const historyRoutes = require('./history-routes').createHistoryRoutes({
   children: { claudeSubFiles, claudeModelName, codexChildren, readWorkPage },
   steps: turnSteps, jobs, jobRoot, versions, fileJournal, turnFilesFor, snapshotStore, snapshotsOn, git,
 });
+const windowStatus = createWindowStatus({
+  json, windowEvents, AGENTS, LOG, LAN, PORT, sessions, norm, defaultCwd, instructionsFor,
+  cache, refresh, running, queues, jobRoot, queuedView, pendingApprovals, busyReason,
+  bins: { claude: CLAUDE_BIN, codex: CODEX_BIN, antigravity: AGY_BIN },
+  refreshCodexModels, modelChoices, claudeCliState, hasAgentAvailable,
+  access, terminals, browserPane, reviewDefault, turnTimeoutMs,
+});
+
 const server = http.createServer(async (req, res) => {
   try {
   const url = new URL(req.url, 'http://x');
@@ -1190,25 +1181,8 @@ const server = http.createServer(async (req, res) => {
   if (versionRoute) return await versionRoute(req, res, url);
   const historyRoute = historyRoutes.match(req, url);
   if (historyRoute) return await historyRoute(req, res, url);
-  if (req.method === 'GET' && url.pathname === '/api/instructions') {
-    const cwd = String(url.searchParams.get('cwd') || '');
-    const s = sessions.settings.instructions || {};
-    return json(res, 200, { global: s.global || null, folder: cwd ? ((s.folders || {})[norm(cwd)] || null) : null,
-      folders: Object.entries(s.folders || {}).map(([k, v]) => ({ key: k, cwd: v.cwd || k, text: v.text, on: v.on !== false, apply: v.apply || 'both' })),
-      effective: cwd ? Object.fromEntries(AGENTS.map(a => [a, instructionsFor(cwd, a)])) : null });
-  }
-  if (url.pathname === '/api/meta') {
-    await refreshCodexModels();
-    refresh();
-    return json(res, 200, { log: LOG, logSize: cache.cur.size, archives: cache.archives.size, total: cache.entries.length, host: os.hostname(), lang: { current: i18n.current(), chosen: i18n.chosen(), system: i18n.systemLang() }, defaultCwd: defaultCwd(), folders: folderList(), sessions: sessions.byFolder,
-      running: Object.fromEntries(AGENTS.map(a => [a, [...running[a]].map(j => j.id)])), queued: Object.fromEntries(AGENTS.map(a => [a, queues[a].length])), busy: busyReason(), bins: { claude: CLAUDE_BIN, codex: CODEX_BIN, antigravity: AGY_BIN },
-      models: { claude: claudeModelList(), claudeEfforts: CLAUDE_EFFORTS, codex: effectiveCodexModels(), codexLevels: codexLevelUnion(), antigravity: effectiveAgyModels() }, claudeCli: claudeCliState(), agy: hasAgentAvailable('antigravity'),
-      ...access.info(req),
-      addresses: LAN ? lanAddresses().map(a => `http://${a.address}:${PORT}`) : [], settings: sessions.settings, summaries: sessions.summaries, autoNamed: sessions.autoNamed, reviewDefault: reviewDefault(),
-      turnTimeoutMin: Math.round(turnTimeoutMs() / 60000), // in effect now (⚙, or the environment's starting value)
-      terminal: terminals.info(req), // the side pane's terminals: on, how, whether this window may type
-      browser: browserPane.meta(req) });
-  }
+  const statusRoute = windowStatus.match(req, url);
+  if (statusRoute) return await statusRoute(req, res, url);
   if (req.method === 'POST' && url.pathname === '/api/logout') return access.logout(req, res);
   if (req.method === 'POST' && url.pathname === '/api/restart') {
     if (!isLoopback(req)) return json(res, 403, { error: T('이 PC의 창에서만 할 수 있습니다') });
@@ -1224,21 +1198,6 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (req.method === 'POST' && url.pathname === '/api/token/rotate') return access.rotate(req, res);
-  if (url.pathname === '/api/events') {
-    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-    res.write(': connected\n\n');
-    clients.add(res);
-    for (const a of AGENTS) {
-      for (const j of running[a]) res.write(`event: job.start\ndata: ${JSON.stringify({ jobId: j.id, agent: j.agent, group: j.sendGroup || null, cwd: j.cwd, mode: j.mode, model: j.model || '', effort: j.effort || '', resumeId: j.resumeId, root: jobRoot(j) || null, sessionId: j.sessionId || null, fork: !!j.fork, forkFrom: j.forkFrom || null, cross: !!j.crossFrom, instr: !!j.instr, text: j.text, startedAt: j.startedAt, replay: true, textSoFar: (j.steps && j.steps.length ? (j.sayBuf || '') : (j.text_out || '')), steps: j.steps || [] })}\n\n`);
-      for (const j of queues[a]) res.write(`event: job.queued\ndata: ${JSON.stringify(queuedView(j, queues[a].indexOf(j) + 1))}\n\n`);
-    }
-    const active = AGENTS.flatMap(agent => [...running[agent], ...queues[agent]].map(job => job.id));
-    res.write('event: jobs.snapshot\ndata: ' + JSON.stringify({active}) + '\n\n');
-    for (const a of pendingApprovals()) res.write(`event: approval.ask\ndata: ${JSON.stringify(a)}\n\n`);
-    req.on('close', () => clients.delete(res));
-    return;
-  }
-  if (url.pathname === '/api/approval/list') return json(res, 200, { pending: pendingApprovals() });
   if (fileView.handle(req, res, url)) return; // GET /api/file, /api/file/raw: one file for the side pane, never a folder listing
   if (await terminals.handle(req, res, url)) return; // /api/terms, /api/term[/…]: the side pane's terminals; typing only from this PC unless ⚙ allows it
   if (await browserPane.handle(req, res, url)) return; // /api/browser/*: the side pane's browser tabs (picture, input, addresses)
