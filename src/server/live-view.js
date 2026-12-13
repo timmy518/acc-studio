@@ -70,7 +70,7 @@ const { validAttachment } = uploads;
 const { openWorkStores, checkStudioProjects } = require('./work-stores');
 const {
   versions, WORK_STATE_DIR, fileJournal, turnCtx, registry, convNameCache, shouldVersion, autoExcludes,
-} = openWorkStores({ APP_ROOT, STATE_DIR, LOG, getSessions: () => sessions });
+} = openWorkStores({ APP_ROOT, STATE_DIR, LOG, backupDir: backupConfig.directory, getSessions: () => sessions });
 const { createProjectRecords } = require('./project-records');
 // The agent workspace (studio) is for the models only: they reach it through work_branch / work_version. Its page and the page's
 // API stay closed unless the server starts with WORK_STUDIO_UI=1 (the older test suites that drive the studio over HTTP set it).

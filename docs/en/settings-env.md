@@ -239,7 +239,7 @@ For what the work record feature means, see [version-control.md](version-control
 
 | Name | Default | Meaning | Read by | When it overlaps |
 |---|---|---|---|---|
-| `NAS_BACKUP_DIR` | None | Extra backup location (absolute path) | Server | When set, this value is used instead of the extra location and encryption settings of the backup screen. Once you press **Save settings** on the backup screen, the screen settings win from then on |
+| `NAS_BACKUP_DIR` | None | Extra backup location (absolute path). The file journal and automatic recording of individual edits exclude the folder supplied at startup for the lifetime of the server | Server | When set, this value is used instead of the extra location and encryption settings of the backup screen. Once you press **Save settings** on the backup screen, the screen settings win from then on |
 | `NAS_BACKUP_ENCRYPT` | None | With `NAS_BACKUP_DIR`, `0` or `false` means no encryption. **Without it, backups are encrypted** | Server | Same as above |
 | `BACKUP_PASSPHRASE` | None | The passphrase for encrypting with `NAS_BACKUP_DIR` (8 characters or more). Also the passphrase of the backup CLI | Server, backup CLI | The server uses this instead of the backup passphrase in the vault |
 | `AGENTCHAT_NAS_BACKUP_DIR` | `<NAS root>/backups` | The extra location `start:pc` uses when it first creates the backup settings | Launchers | Not used if the backup settings file already exists |

@@ -16,7 +16,7 @@ function fixture(t) {
   const keys = [
     'WORK_VERSIONS_DISABLE', 'WORK_ALLOW_ANY_FOLDER', 'WORK_ALLOW_REMOTE', 'WORK_TRACK_ONLY',
     'WORK_VERSION_STATE_DIR', 'WORK_VERSION_AREA', 'WORK_VERSION_LIBRARY', 'WORK_ENABLE_FILE_JOURNAL',
-    'AGENTCHAT_MASTER_KEY_FILE', 'AGENTCHAT_VAULT_FILE', 'LIVE_VIEW_TOKEN_DIR', 'NAS_CATALOG_DIR', 'NAS_BACKUP_DIR',
+    'AGENTCHAT_MASTER_KEY_FILE', 'AGENTCHAT_VAULT_FILE', 'LIVE_VIEW_TOKEN_DIR', 'NAS_CATALOG_DIR', 'NAS_BACKUP_DIR', 'WORK_ALLOW_TEMP_AUTO',
   ];
   const saved = new Map(keys.map(k => [k, process.env[k]]));
   for (const k of keys) delete process.env[k];
@@ -187,3 +187,65 @@ test('an unavailable project list emits one warning without failing startup', as
   await checkStudioProjects({ db }, {});
   assert.deepEqual(warnings, ['no list']);
 });
+
+function startupPaths(t, configured = true, journal = true) {
+  const { open, file } = fixture(t);
+  const folder = file('work', 'custom-copy'), neighbor = file('work', 'custom-copy-next');
+  const env = { NAS_BACKUP_DIR: configured === true ? folder : configured, BACKUP_PASSPHRASE: 'fixture-only' };
+  const backup = require('../src/backup/backup-automatic').captureBackupConfig(env);
+  assert.equal(Object.hasOwn(env, 'NAS_BACKUP_DIR'), false);
+  assert.equal(Object.hasOwn(env, 'BACKUP_PASSPHRASE'), false);
+  const { versions, fileJournal, autoExcludes } = open({
+    WORK_ENABLE_FILE_JOURNAL: journal ? '1' : '0', WORK_ALLOW_TEMP_AUTO: '1',
+  }, { backupDir: backup.directory });
+  const excluded = autoExcludes({ TOKEN_DIR: file('access'), TOKEN_FILE: file('access', 'password.txt'), tokenFiles });
+  assert.ok(!excluded.includes(backup.passphrase));
+  const note = dir => path.join(dir, 'nested', 'note.txt');
+  for (const dir of [folder, neighbor]) {
+    fs.mkdirSync(path.dirname(note(dir)), { recursive: true });
+    fs.writeFileSync(note(dir), path.basename(dir));
+  }
+  return { versions, fileJournal, excluded, folder, neighbor, note, cwd: file('work') };
+}
+
+test('the journal excludes the configured backup tree after startup clears backup settings', t => {
+  const { fileJournal, folder, neighbor, note, cwd } = startupPaths(t);
+  assert.equal(fileJournal.file({ dir: cwd }, note(folder)), null);
+  assert.equal(fileJournal.file({ dir: cwd }, note(neighbor)).full, note(neighbor));
+});
+
+test('individual edits skip the backup tree even with the journal off and still store sibling files', t => {
+  const { WorkVersions } = require('../src/versions/work-versions');
+  const { versions, excluded, folder, neighbor, note, cwd } = startupPaths(t, true, false);
+  const job = { cwd };
+  WorkVersions.prototype.captureBeforeEdit.call(versions, job, note(folder), excluded);
+  assert.equal(job.touchedBefore, undefined);
+  WorkVersions.prototype.captureBeforeEdit.call(versions, job, note(neighbor), excluded);
+  assert.equal(job.touchedBefore.size, 1);
+  const saved = [...job.touchedBefore.values()][0];
+  assert.equal(saved.absPath, note(neighbor));
+  assert.ok(saved.beforeKey);
+});
+
+test('the backup folder itself cannot become an automatic working directory baseline', t => {
+  const { WorkVersions } = require('../src/versions/work-versions');
+  const { excluded, folder, neighbor } = startupPaths(t);
+  const visited = [];
+  const tracker = Object.assign(Object.create(WorkVersions.prototype), {
+    listRegisteredProjects: () => [],
+    assessFolderScale(dir) { visited.push(dir); return { trackMode: 'touched' }; },
+  });
+  for (const dir of [folder, path.join(folder, 'nested'), neighbor]) {
+    tracker.captureAutoCwdBaseline(dir, [], excluded);
+  }
+  assert.deepEqual(visited, [neighbor]);
+});
+
+for (const value of ['', 'custom-copy']) {
+  test('an empty or relative backup setting leaves normal paths alone (' + (value || 'empty') + ')', t => {
+    const { fileJournal, folder, note, excluded, cwd } = startupPaths(t, value);
+    assert.ok(!excluded.includes(value));
+    assert.ok(!fileJournal.excluded.includes(path.resolve(value)));
+    assert.equal(fileJournal.file({ dir: cwd }, note(folder)).full, note(folder));
+  });
+}

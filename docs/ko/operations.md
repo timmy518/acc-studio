@@ -436,7 +436,7 @@
 - `src/server/session-state.js` — `webchat-sessions.json`에서 폴더별 마지막 세션, 대화 연결, 설정과 삭제 표시를 읽습니다. 예전 폴더 목록은 메모리에서 변환합니다. 저장할 때 같은 폴더에 임시 파일을 쓰고 원래 파일을 교체합니다. 쓰기에 실패하면 바뀐 내용은 메모리에만 남습니다.
 - `src/server/cli-runtime.js` — 서버가 시작할 때 모델별 실행 파일을 정합니다. 대화 이름 짓기와 요약은 공유 기록 옆의 `helper` 폴더를 우선 쓰며, 쓸 수 없으면 임시 폴더 아래의 `agent-chat-helper`, 서버의 현재 작업 폴더 순으로 시도합니다. 각 턴의 창 도구는 그 턴에 발급한 키를 사용합니다.
 - `src/server/codex-adapter.js` — Codex가 확정한 모델과 세션을 기록하고 실행 출력을 터미널과 수행 단계에 전달합니다. Codex가 승인 요청을 거두면 해당 턴에서 요청 번호가 일치하는 카드를 닫습니다. 턴을 마치기 전에 터미널의 실행 출력을 정리합니다.
-- `src/server/work-stores.js` — 작업 기록 폴더와 추적 기본값을 정하고 턴 컨텍스트와 프로젝트 등록부를 엽니다. 작업 기록을 켜면 두 저장소가 작업 기록 DB를 함께 씁니다. 서버가 접속을 받기 시작한 뒤 프로젝트를 하나씩 점검하며, 한 프로젝트에서 오류가 나도 다음 점검을 계속합니다.
+- `src/server/work-stores.js` — 작업 기록 폴더와 추적 기본값을 정하고 턴 컨텍스트와 프로젝트 등록부를 엽니다. 작업 기록을 켜면 두 저장소가 작업 기록 DB를 함께 씁니다. 서버가 접속을 받기 시작한 뒤 프로젝트를 하나씩 점검하며, 한 프로젝트에서 오류가 나도 다음 점검을 계속합니다. 서버가 백업 설정을 읽고 환경변수를 지운 뒤에도 `NAS_BACKUP_DIR`로 지정한 절대 경로를 제외 목록에 유지합니다. 이 목록에는 백업 암호가 들어가지 않습니다.
 - `src/server/conversation-purge.js` — 대화 삭제 전 검사와 삭제 표시 저장(`deleteConversation`), 남은 정리 재시도(`purgePending`)
 - `src/server/window-settings.js` — 기본 작업 폴더 선택(`defaultCwd`), 턴 시간 제한 계산(`turnTimeoutMs`), 설정 변경(`applySetting`)
 - `src/server/job-queue.js` — 대기열 등록과 대기 이유(`enqueue`, `blockedBy`), 대기 카드 정보(`queuedView`), 다음 턴 실행과 전환(`pump`, `preemptJob`)

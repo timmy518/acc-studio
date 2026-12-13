@@ -4,6 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.59 — 2026-12-13
+
+### Fixed
+
+- Clearing backup settings at startup used to drop the path set by `NAS_BACKUP_DIR` from the exclusion lists. The file journal and automatic recording of individual edits now skip that folder and its contents. Existing records are unchanged.
+
 ## 1.6.58 — 2026-12-13
 
 ### Changed

@@ -40,14 +40,16 @@ function openTurnContext(versions, STATE_DIR) {
   }
 }
 
-function openWorkStores({ APP_ROOT, STATE_DIR, LOG, getSessions }) {
+function openWorkStores({ APP_ROOT, STATE_DIR, LOG, backupDir = '', getSessions }) {
+  // Startup already removed NAS_BACKUP_DIR from the environment. Backup locations must be absolute.
+  const backupPath = path.isAbsolute(backupDir) ? backupDir : null;
   const { state: WORK_STATE_DIR, area } = workFolders(STATE_DIR);
   const versions = area ? new (require('../versions/work-versions').WorkVersions)(WORK_STATE_DIR, area) : null;
   const logPath = path.basename(path.dirname(LOG)).toLowerCase() === 'handoff' ? path.dirname(LOG) : LOG;
   const fileJournal = versions && process.env.WORK_ENABLE_FILE_JOURNAL === '1'
     ? new (require('../versions/file-journal').FileJournal)(versions, [
       logPath, STATE_DIR, process.env.AGENTCHAT_MASTER_KEY_FILE, process.env.AGENTCHAT_VAULT_FILE,
-      process.env.NAS_BACKUP_DIR, process.env.NAS_CATALOG_DIR, process.env.WORK_VERSION_LIBRARY,
+      backupPath, process.env.NAS_CATALOG_DIR, process.env.WORK_VERSION_LIBRARY,
       process.env.LIVE_VIEW_TOKEN_DIR || path.join(APP_ROOT, 'access'), path.join(APP_ROOT, '접속용 비밀번호'),
     ]) : null;
   if (versions) versions.fileJournal = fileJournal;
@@ -73,7 +75,7 @@ function openWorkStores({ APP_ROOT, STATE_DIR, LOG, getSessions }) {
   function autoExcludes({ TOKEN_DIR, TOKEN_FILE, tokenFiles }) {
     return [
       logPath, STATE_DIR, process.env.AGENTCHAT_MASTER_KEY_FILE && path.dirname(process.env.AGENTCHAT_MASTER_KEY_FILE),
-      process.env.NAS_BACKUP_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR),
+      backupPath, TOKEN_DIR, path.dirname(TOKEN_FILE), tokenFiles.legacyDirFor(TOKEN_DIR),
       fs.existsSync(path.join(APP_ROOT, 'option-a.local.json')) ? APP_ROOT : null,
     ].filter(Boolean);
   }
