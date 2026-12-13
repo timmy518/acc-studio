@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.6.44 — 2026-12-13
+
+### Changed
+
+- Moved project, folder and Git snapshot requests to `src/server/project-routes.js`. The server still preserves paths when expanding a virtual group, records conversation assignments and supports restore previews.
+- Added the module to the pre-restart syntax checks and added tests for virtual groups, folder validation, conversation assignments, Git initialization and restore.
+
 ## 1.6.43 — 2026-12-13
 
 ### Changed

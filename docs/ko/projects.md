@@ -414,7 +414,8 @@ node scripts/install-git-hooks.js --repo <저장소 폴더> --owner "이름 <이
 - `src/studio/vcs/public-scan.js` (공개 푸시 검사 규칙)
 - `src/studio/vcs/coauthors.js` (저장소 주인, 작성자·공동 작성자, 모델 이름, commit-msg 훅 본체), `scripts/install-git-hooks.js` (훅 설치)
 - `src/studio/ops/studio-gate.js` (비밀값 패턴)
-- `src/server/live-view.js` — 프로젝트와 자동 푸시 관련 HTTP 요청
+- `src/server/project-routes.js` — `/api/projects`, `/api/conv-project`, `/api/project-folder`
+- `src/server/version-routes.js` — `/api/work-versions/autopush/status`
 - `src/server/project-records.js` — 턴의 프로젝트 결정, 세션 연결, 훅이 읽는 프로젝트 지도 갱신과 시작 시 기록 정정
 - `web/chat.html` (프로젝트 패널, 대화 메뉴, 새 대화 폴더 줄), `web/versions.html` (등록 단추), `web/cluster.html`, `web/cluster-ui.js`
 - [design/records-by-conversation.md](design/records-by-conversation.md), 옛 `README.md` 1장 3-1)

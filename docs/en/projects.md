@@ -416,7 +416,8 @@ When the server starts, it does the following only once per state folder.
 - `src/studio/vcs/public-scan.js` (public push check rules)
 - `src/studio/vcs/coauthors.js` (repository owner, author and co-authors, model names, body of the commit-msg hook), `scripts/install-git-hooks.js` (hook installation)
 - `src/studio/ops/studio-gate.js` (secret patterns)
-- `src/server/live-view.js` — HTTP requests for projects and auto-push
+- `src/server/project-routes.js` — `/api/projects`, `/api/conv-project`, `/api/project-folder`
+- `src/server/version-routes.js` — `/api/work-versions/autopush/status`
 - `src/server/project-records.js` — project selection, session links, updates to the project map for hooks and startup record migration
 - `web/chat.html` (projects panel, conversation menu, new conversation folder row), `web/versions.html` (register button), `web/cluster.html`, `web/cluster-ui.js`
 - [design/records-by-conversation.md](design/records-by-conversation.md), section 1 3-1) of the old `README.md`

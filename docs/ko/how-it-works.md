@@ -65,7 +65,7 @@ flowchart LR
 구성 요소는 다음과 같습니다.
 
 - **브라우저**: 대화창(`/`)과 보조 화면들입니다. 서버에 HTTP로 요청을 보내고, 진행 상황은 SSE(`/api/events`) 한 줄기로 받습니다. 대화 본문은 2초마다 `/api/entries`를 다시 읽어 갱신하고, 대화 목록은 15초마다 `/api/sessions`로 갱신합니다.
-- **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. `live-view.js`가 사용량 기록을 저장합니다. 사용량 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다. Git 스냅샷 기록 저장·생성·복원·오래된 참조 정리는 `src/server/snapshots.js`가 맡으며, 서버 콜백으로 진행 중인 작업을 확인하고 복원 중 재시작을 막습니다. 서버가 정리 타이머를 예약합니다. `src/server/history-routes.js`는 스냅샷을 조회할 때 저장소에서 최신 목록을 읽습니다.
+- **서버**: `bin/server.js`는 Node 버전(24 이상)을 확인한 뒤 `src/server/live-view.js`를 불러오기만 합니다. HTTP 서버, 대기열, 프롬프트 조립, CLI 실행, 승인 카드, 작업 기록, 백업 예약, 클러스터 조정까지 이 프로세스 하나가 맡습니다. 토큰 형식 통일, 금액 추정, 사용량 보고서는 `src/server/usage.js`에 맡깁니다. `live-view.js`가 사용량 기록을 저장합니다. 사용량 모듈은 조회 함수로 최신 기록과 모델 별칭을 읽으며 콜백으로 한도 정보를 요청합니다. Git 스냅샷 기록 저장·생성·복원·오래된 참조 정리는 `src/server/snapshots.js`가 맡으며, 서버 콜백으로 진행 중인 작업을 확인하고 복원 중 재시작을 막습니다. 서버가 정리 타이머를 예약합니다. `src/server/history-routes.js`는 스냅샷을 조회할 때 저장소에서 최신 목록을 읽습니다. `src/server/project-routes.js`가 수동 스냅샷과 복원 요청을 받습니다. 복원 요청의 `dry` 값으로 예행 실행 여부를 정합니다.
 - `src/server/claude-cli.js`는 로컬 Claude 턴의 시작 정보와 `claude -p /cost`의 결과에서 별칭별 모델 이름과 버전을 읽습니다. CLI 실행 파일의 크기나 수정 시각이 바뀌면 캐시를 비우고 모델 이름을 다시 확인합니다. 이 모듈은 `claude update`도 실행합니다. `live-view.js`는 확인 주기를 정하고 `/api/meta`로 모델 목록과 업데이트 상태를 제공합니다. 업데이트 중에는 `job-queue.js`가 새 Claude 턴을 대기열에 둡니다.
 - `src/server/subscription-limits.js`는 세 도구의 한도와 각 기간의 기록 시각을 `usage-limits.json`에 저장합니다. 사용량 패널에는 초기화 시각에 도달한 값을 만료로 표시합니다. `list_conversations`와 `delegate`는 대상 모델에 적용되는 5시간·주간 한도와 사용자가 남겨 두기로 한 비율을 함께 확인합니다.
 - `src/server/codex-limits.js`는 로컬 서버와 작업자가 보낸 Codex 한도 이벤트를 같은 방식으로 처리합니다. 예를 들어 5시간 사용률만 들어오면 주간 사용률과 그 기록 시각, 요금제, 크레딧 잔액은 그대로 둡니다. 세션 파일에서 읽은 값은 현재 값보다 최신일 때만 반영합니다. 저장과 화면 알림은 `subscription-limits.js`의 `noteLimits`가 맡습니다.
@@ -575,6 +575,7 @@ flowchart TB
 - `src/server/agent-routes.js` — `createAgentRoutes`, `settingsToolOn`, `keyOk`, `requestApproval`, `decideApproval`, `agent`, `send`, `delegate`, `ownJob`
 - `src/server/job-routes.js` — `createUploads`, `validAttachment`, `createJobRoutes`, `send`, `lastFolder`, `preempt`, `stop`, `status`, `relay`, `fork`
 - `src/server/collaboration-routes.js` — `createCollaborationRoutes`, `listSchedules`, `saveSchedule`, `digestNow`, `listTeams`, `team`, `runTeam`, `debate`
+- `src/server/project-routes.js` — `createProjectRoutes`, `listProjects`, `realGroup`, `assignConversation`, `createFolder`, `updateProject`, `snapshot`, `restore`, `gitInit`
 - `src/server/agent-command.js` — `createAgentCommand`, `buildCommand`, `toolEnv`, `codexToolArgs`, `agyMcpServers`
 - `src/server/window-settings.js` — `createWindowSettings`, `applySetting`, `applyDefaults`, `codexEffortModel`, `supportsPersistent`, `defaultCwd`, `turnTimeoutMs`
 - `src/server/job-queue.js` — `createJobQueue`, `sameConversation`, `blockedBy`, `enqueue`, `queuedView`, `pump`, `preemptTargets`, `preemptJob`

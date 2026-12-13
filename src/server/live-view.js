@@ -1091,7 +1091,7 @@ function whenPortFree(start) {
 // What would keep a restarted server from coming back. A saved file that does not parse would only crash-loop; and without
 // the autostart loop (it passes its own process id in AGENT_CHAT_LOOP_PID) nothing starts the server again.
 function restartBlocker() {
-  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
+  for (const file of [__filename, path.join(__dirname, 'prompts.js'), path.join(__dirname, 'usage.js'), path.join(__dirname, 'claude-limits.js'), path.join(__dirname, 'claude-cli.js'), path.join(__dirname, 'codex-limits.js'), path.join(__dirname, 'agy-cli.js'), path.join(__dirname, 'subscription-limits.js'), path.join(__dirname, 'context-monitor.js'), path.join(__dirname, 'approvals.js'), path.join(__dirname, 'job-queue.js'), path.join(__dirname, 'agent-command.js'), path.join(__dirname, 'window-settings.js'), path.join(__dirname, 'conversation-purge.js'), path.join(__dirname, 'project-routes.js'), path.join(__dirname, 'collaboration-routes.js'), path.join(__dirname, 'job-routes.js'), path.join(__dirname, 'agent-routes.js'), path.join(__dirname, 'window-status.js'), path.join(__dirname, 'history-routes.js'), path.join(__dirname, 'version-routes.js'), path.join(__dirname, 'cluster-routes.js'), path.join(__dirname, 'cli-events.js'), path.join(__dirname, 'agy-acp.js'), path.join(__dirname, 'project-records.js'), path.join(__dirname, 'conversation-messaging.js'), path.join(__dirname, 'window-access.js'), path.join(__dirname, 'snapshots.js'), path.join(__dirname, 'conversations.js'), path.join(__dirname, 'schedules.js'), path.join(__dirname, 'turn-steps.js'), path.join(__dirname, 'debates.js'), path.join(__dirname, 'teams.js'), path.join(__dirname, 'shared-log.js'), path.join(__dirname, 'turn-files.js'), path.join(__dirname, 'conversation-helpers.js'), path.join(__dirname, 'conversation-batches.js'), path.join(__dirname, 'context-continuation.js'), path.join(__dirname, 'auto-review.js'), path.join(__dirname, 'model-catalog.js'), path.join(__dirname, 'codex-models.js'), path.join(__dirname, 'open-session.js'), path.join(__dirname, 'work-branch.js')]) {
     let r = null;
     try { r = require('child_process').spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', windowsHide: true, timeout: 30000 }); } catch (e) { r = null; }
     if (r && !r.error && r.status !== 0) return { forceable: false, error: T('저장된 {0} 에 문법 오류가 있어 다시 시작하지 않았습니다. 고친 뒤 다시 누르세요. {1}', path.basename(file), String(r.stderr || '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5).join(' ').slice(0, 400)) };
@@ -1150,6 +1150,11 @@ const collaborationRoutes = require('./collaboration-routes').createCollaboratio
   json, readBody, sessions, saveSessions, rootOf, refresh, findConversation, defaultCwd,
   AGENTS, asAgent, other, asMode, EFFORT_RE, setConvRole, setConvReview,
   schedules, teams: teamService, debates: debateService,
+});
+
+const projectRoutes = require('./project-routes').createProjectRoutes({
+  json, readBody, APP_ROOT, registry, turnCtx, rootOf, conversationList, convProjectOf, scheduleHookMap,
+  versions, shouldVersion, takeSnapshot, restoreSnapshot, git,
 });
 
 const server = http.createServer(async (req, res) => {
@@ -1219,97 +1224,12 @@ const server = http.createServer(async (req, res) => {
   if (exportRoute) return await exportRoute(req, res, url);
   const collaborationRoute = collaborationRoutes.match(req, url);
   if (collaborationRoute) return await collaborationRoute(req, res, url);
-  if (req.method === 'POST' && url.pathname === '/api/snapshot') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const cwd = String(b.cwd || '').trim(); if (!cwd || !fs.existsSync(cwd)) return json(res, 400, { error: T('폴더가 없습니다') });
-    if(shouldVersion(cwd)){try{versions.manifest(cwd);}catch(e){return json(res,400,{error:e.message});}}
-    return json(res, 200, await takeSnapshot(cwd, { kind: 'manual', text: String(b.label || '수동 스냅샷').slice(0, 120) }));
-  }
-  if (req.method === 'POST' && url.pathname === '/api/restore') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    return json(res, 200, await restoreSnapshot(String(b.id || ''), !!b.dry));
-  }
-  if (req.method === 'POST' && url.pathname === '/api/gitinit') {
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    const cwd = String(b.cwd || '').trim(); if (!cwd || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return json(res, 400, { error: T('폴더가 없습니다') });
-    if(shouldVersion(cwd)){try{versions.manifest(cwd);}catch(e){return json(res,400,{error:e.message});}}
-    if ((await git(['rev-parse', '--is-inside-work-tree'], { cwd })).code === 0) return json(res, 200, { ok: true, already: true });
-    const r = await git(['init', '-q'], { cwd });
-    return json(res, r.code === 0 ? 200 : 500, r.code === 0 ? { ok: true } : { error: T('git init 실패: {0}', r.err.slice(0, 200)) });
-  }
+  const projectRoute = projectRoutes.match(req, url);
+  if (projectRoute) return await projectRoute(req, res, url);
   if (req.method === 'POST' && url.pathname === '/api/instructions') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
     const r = setInstructions(b);
     return json(res, r.error ? 400 : 200, r);
-  }
-  // ---- projects (docs/en/design/records-by-conversation.md ②): groups of folders, the project of each conversation, a new folder for a project ----
-  if (url.pathname === '/api/projects' || url.pathname === '/api/conv-project' || url.pathname === '/api/project-folder') {
-    if (!registry) return json(res, 503, { error: T('프로젝트 등록부를 쓸 수 없습니다') });
-    if (req.method === 'GET' && url.pathname === '/api/projects') {
-      try {
-        const memo = new Map();
-        const conversations = conversationList(true).map(c => { const a = registry.convProject(c.root); return { root: c.root, name: c.name, cwd: c.cwd, hidden: !!c.hidden, project: a ? a.group_id : convProjectOf(null, c.cwd, memo), set_by: a ? a.set_by : null }; });
-        const count = {}; for (const c of conversations) if (c.project) count[c.project] = (count[c.project] || 0) + 1;
-        const groups = registry.groups({ virtual: true }).map(g => ({ ...g, convCount: count[g.id] || 0 }));
-        return json(res, 200, { groups, convs: registry.convs(), collisions: registry.claudeDirCollisions(), conversations, roles: require('../projects/project-registry').ROLES });
-      } catch (e) { return json(res, 500, { error: e.message }); }
-    }
-    if (req.method !== 'POST') return json(res, 405, { error: T('POST만 받습니다') });
-    let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
-    // a registered folder seen as a project of its own (virtual group) becomes a real group before anything is added to it
-    const realGroup = id => { const g = registry.group(String(id || '')); if (!g) throw new Error(T('프로젝트가 없습니다: {0}', id)); if (g.virtual) { registry.upsertGroup({ id: g.id, name: g.name, meta: { lazy: 1 } }); for (const p of g.paths) registry.addPath(g.id, p.path, p.role || 'main', p.registered_project || null); } return registry.group(g.id); };
-    try {
-      if (url.pathname === '/api/conv-project') {
-        const root = b.root ? rootOf(String(b.root)) : ''; if (!root) return json(res, 400, { error: T('대화가 없습니다') });
-        const group = b.group ? String(b.group) : null;
-        const row = registry.setConvProject(root, group, 'user');
-        if (group && turnCtx) { try { turnCtx.setProjectForConversation(root, group, { overwrite: true }); } catch (e) { /* the records keep their old value */ } }
-        scheduleHookMap();
-        return json(res, 200, { ok: true, conv: row });
-      }
-      if (url.pathname === '/api/project-folder') {
-        const g = realGroup(b.group);
-        let name = String(b.name || '').trim();
-        if (!name || name === '.' || name === '..' || /[\\/:*?"<>|\x00-\x1f]/.test(name)) return json(res, 400, { error: T('폴더 이름에 쓸 수 없는 글자가 있습니다(\\ / : * ? " < > |)') });
-        name = name.replace(/[. ]+$/, '').trim();
-        if (!name || /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i.test(name)) return json(res, 400, { error: T('Windows에서 쓸 수 없는 폴더 이름입니다: {0}', name || String(b.name || '')) });
-        // Claude Code names its memory folder after the path with every non-ASCII letter turned into '-': a Hangul-only name gets an ASCII tail
-        if (!/[A-Za-z0-9]/.test(name)) name += '-' + (/[A-Za-z0-9]/.test(g.id) ? g.id : crypto.createHash('sha1').update(g.id).digest('hex').slice(0, 6));
-        let base = b.base ? String(b.base).trim() : '';
-        if (!base) {
-          const own = g.paths.find(p => p.role === 'main' || p.role === 'dev');
-          const dev = own || registry.groups().flatMap(x => x.paths).find(p => p.role === 'dev');
-          base = dev ? path.dirname(dev.path) : path.dirname(APP_ROOT);
-        }
-        if (!path.isAbsolute(base)) return json(res, 400, { error: T('기준 폴더는 절대 경로여야 합니다') });
-        try { if (!fs.statSync(base).isDirectory()) throw new Error('x'); } catch (e) { return json(res, 400, { error: T('기준 폴더가 없습니다: {0}', base) }); }
-        const folder = path.join(base, name);
-        if (fs.existsSync(folder)) return json(res, 409, { error: T('이미 있는 폴더입니다: {0}', folder) });
-        fs.mkdirSync(folder);
-        registry.addPath(g.id, folder, 'main');
-        scheduleHookMap();
-        return json(res, 200, { ok: true, folder, group: g.id });
-      }
-      const op = String(b.op || '');
-      let result;
-      if (op === 'upsertGroup') {
-        let id = b.id ? String(b.id).trim() : '';
-        const existing = id ? registry.group(id) : null;
-        if (!id) { // a new project: an id from the name's ASCII letters, else a random one
-          const slug = String(b.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-          id = slug && !registry.group(slug) ? slug : (slug ? slug + '-' : 'p-') + crypto.randomBytes(3).toString('hex');
-        }
-        result = registry.upsertGroup({ id, name: b.name !== undefined ? b.name : existing?.name, parent: b.parent !== undefined ? (b.parent || null) : (existing?.parent || null), meta: b.meta !== undefined ? b.meta : undefined });
-      } else if (op === 'removeGroup') result = registry.removeGroup(String(b.id || ''));
-      else if (op === 'addPath') {
-        const folder = String(b.folder || '').trim();
-        if (!folder || !path.isAbsolute(folder)) return json(res, 400, { error: T('폴더는 절대 경로로 적어 주세요') });
-        result = registry.addPath(realGroup(b.group).id, folder, b.role || 'main', b.registered || null);
-      } else if (op === 'removePath') result = registry.removePath(String(b.folder || ''));
-      else return json(res, 400, { error: T('알 수 없는 작업: {0}', op) });
-      scheduleHookMap();
-      return json(res, 200, { ok: true, result });
-    } catch (e) { return json(res, 400, { error: e.message }); }
   }
   if (req.method === 'POST' && url.pathname === '/api/setting') {
     let b; try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
