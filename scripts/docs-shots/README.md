@@ -2,7 +2,7 @@
 
 **English** | [한국어](README.ko.md)
 
-`node scripts/docs-shots/capture.js --only desktop-*` opens the Korean and English screens embedded in the desktop executable in Edge. Connection details are examples. Selecting only these shots skips the chat server and demo drive.
+`node scripts/docs-shots/capture.js --only desktop-*` opens the embedded Korean and English connection screens in Edge. Connection details are examples. For the installation and completion pictures the .NET Framework C# compiler builds just the native Windows dialog and the capture code. The preview contains no installation logic or payload. The tool checks visible labels before saving the picture. Selecting only these shots skips the chat server and demo drive.
 
 This tool makes the screenshots in the docs, `docs/images/<ko|en>/dark/<name>.png`, and the screenshot catalog of each language, `docs/images/<ko|en>/catalog.md`, from scratch. It shoots the Korean and the English window. The window has one theme (since 1.4.0), so there is one picture per name; the folder keeps its old name `dark` because the docs' links use that path. It calls no real model and reads none of this PC's own conversation records.
 

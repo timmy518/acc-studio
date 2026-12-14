@@ -6,7 +6,7 @@
 
 [English](README.md) | **한국어**
 
-**Windows 데스크톱 0.1.3** · Windows x64에서 MSI로 설치하거나 ZIP을 풀어 실행하세요. [설치와 기존 대화 연결](docs/ko/desktop.md)에서 설치 조건과 전용 서버 사용법을 확인할 수 있습니다.
+**Windows 데스크톱 0.1.4** · Windows x64에서 `-Setup.exe`로 끝나는 설치 파일 하나를 실행하세요. WebView2가 없으면 함께 설치합니다. [설치와 기존 대화 연결](docs/ko/desktop.md)에서 전용 서버와 CLI 준비 방법도 확인할 수 있습니다.
 
 <p align="center">
   <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 강조색 머리줄, 왼쪽 대화 목록, 가운데 대화, 아래 두 줄 입력줄, 오른쪽 사용량 패널" width="100%">

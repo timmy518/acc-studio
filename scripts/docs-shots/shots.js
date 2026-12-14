@@ -141,6 +141,10 @@ const pushLog = rec => async ({ getJ }) => {
     recent: [{ project_id: p.project_id, at: new Date(Date.now() - 7 * 60e3).toISOString(), skipped: 0, remote: 'origin', branch: 'main', ...rec }] };
 };
 return [
+  { name: 'desktop-setup', title: '데스크톱 · Windows 설치', desktop: 'setup',
+    desc: '현재 계정에 설치할 구성 요소와 설치 위치를 확인합니다.', how: '실제 설치 창에서 WebView2가 필요한 경우를 표시' },
+  { name: 'desktop-setup-ready', title: '데스크톱 · 설치 완료', desktop: 'setup-ready',
+    desc: '설치를 마친 뒤 프로그램을 바로 실행할 수 있습니다.', how: '실제 설치 창의 완료 화면' },
   { name: 'desktop-connect', title: '데스크톱 · 기존 서버 연결', desktop: 'attach', width: 1024, height: 740,
     desc: '기존 서버의 포트와 다음 실행 때 자동으로 연결할지 선택합니다.', how: '실제 프로그램에 내장하는 한국어 연결 화면' },
   { name: 'desktop-start', title: '데스크톱 · 전용 서버 시작', desktop: 'own', width: 1024, height: 740,

@@ -4,6 +4,10 @@
 
 The server version is in `package.json` and the Windows app version is in `desktop/release.json`. The newest changes appear first.
 
+## Desktop 0.1.4 — 2026-12-14
+
+The Korean and English setup program combines the MSI and the offline WebView2 installer in one file. Check the components, install and open the app in the same window. [Installation screens](docs/en/desktop.md)
+
 ## Desktop 0.1.3 — 2026-12-14
 
 Build a per-user Windows MSI and a portable ZIP. Check the SHA-256 of every file in both packages against the original build. [Installation guide](docs/en/desktop.md)

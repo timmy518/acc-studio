@@ -43,10 +43,13 @@ function main() {
     assert.ok(expected[path.normalize(rel)], rel);
   assert.equal(require(path.join(built, 'server/package.json')).version, require('../../package.json').version);
   const sums = fs.readFileSync(path.join(out, 'SHA256SUMS.txt'), 'utf8').trim().split(/\r?\n/);
-  for (const suffix of ['.msi', '.zip']) {
+  for (const suffix of ['-Setup.exe', '.msi', '.zip']) {
     const file = name + suffix;
     assert.ok(sums.includes(sha(path.join(out, file)) + '  ' + file), file);
   }
+  execFileSync(path.join(out, name + '-Setup.exe'), ['--verify'],
+    { timeout: 180000, stdio: 'inherit', windowsHide: true });
+  console.log('PASS installer extracted and checked both payloads without installing');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'acc-verify-'));
   try {
     const zip = path.join(tmp, 'zip'), msi = path.join(tmp, 'msi');

@@ -7,6 +7,8 @@
 
 | File | Screen · state | How it was made |
 |---|---|---|
+| **desktop-setup**<br>[picture](dark/desktop-setup.png) | **Desktop · Windows installation** · 1366px<br>Check which components will be installed for this account and where. | The native setup dialog on a PC that needs WebView2 |
+| **desktop-setup-ready**<br>[picture](dark/desktop-setup-ready.png) | **Desktop · installation complete** · 1366px<br>Open the app directly after installation. | The completion screen of the native setup dialog |
 | **desktop-connect**<br>[picture](dark/desktop-connect.png) | **Desktop · connect to a server** · 1024px<br>Enter the existing server port and choose whether to reconnect on startup. | The English connection screen embedded in the app |
 | **desktop-start**<br>[picture](dark/desktop-start.png) | **Desktop · start a dedicated server** · 1024px<br>Check the dedicated server port. By default only this PC can connect. | Start a dedicated server selected in the embedded screen |
 | **desktop-connected**<br>[picture](dark/desktop-connected.png) | **Desktop · connection details** · 1024px<br>Check the server address and version while connected to an existing server. | Embedded settings with a sample connection |

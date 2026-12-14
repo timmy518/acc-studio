@@ -4,6 +4,10 @@
 
 서버 버전은 `package.json`에, Windows 프로그램 버전은 `desktop/release.json`에 기록합니다. 아래는 최신 변경 순입니다.
 
+## Desktop 0.1.4 — 2026-12-14
+
+한영 설치 프로그램 한 파일에 MSI와 WebView2 오프라인 설치본을 넣었습니다. 구성 요소를 확인하고 설치한 뒤 같은 창에서 바로 실행합니다. [설치 화면](docs/ko/desktop.md)
+
 ## Desktop 0.1.3 — 2026-12-14
 
 Windows 사용자별 설치용 MSI와 압축을 풀어 쓰는 ZIP을 만듭니다. 빌드한 프로그램과 두 배포본의 모든 파일을 SHA-256으로 대조합니다. [설치 안내](docs/ko/desktop.md)

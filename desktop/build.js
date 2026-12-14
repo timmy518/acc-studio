@@ -15,7 +15,17 @@ const pack = process.argv.includes('--package');
 const out = path.join(__dirname, check ? 'test-out' : 'out');
 const app = path.join(out, 'ACC Studio');
 const markerText = 'ACC Studio Desktop build output';
-const signature = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+function signature(file) {
+  const hash = createHash('sha256'), buffer = Buffer.allocUnsafe(1024 * 1024);
+  const fd = fs.openSync(file, 'r');
+  try {
+    for (;;) {
+      const n = fs.readSync(fd, buffer);
+      if (n === 0) return hash.digest('hex');
+      hash.update(buffer.subarray(0, n));
+    }
+  } finally { fs.closeSync(fd); }
+}
 const mkdir = dir => fs.mkdirSync(dir, { recursive: true });
 const write = (name, data) => fs.writeFileSync(path.join(out, name), data);
 function run(cmd, args, cwd = root) {
@@ -27,14 +37,19 @@ function copy(from, name) {
   fs.copyFileSync(from, dest);
 }
 
-function extract(id, url, digest) {
+function download(filename, url, digest) {
   const cache = path.join(process.env.LOCALAPPDATA, 'ACC-Desktop-Build');
   mkdir(cache);
-  const archive = path.join(cache, id === 'pty' ? 'node-pty.tgz' : id + '.zip');
+  const archive = path.join(cache, filename);
   if (!fs.existsSync(archive) || signature(archive) !== digest) {
     run('curl.exe', ['-fsSL', '--proto', '=https', '--retry', '3', url, '-o', archive]);
   }
-  if (signature(archive) !== digest) throw Error(id + ' failed SHA-256 verification');
+  if (signature(archive) !== digest) throw Error(filename + ' failed SHA-256 verification');
+  return archive;
+}
+
+function extract(id, url, digest) {
+  const archive = download(id === 'pty' ? 'node-pty.tgz' : id + '.zip', url, digest);
   // Extract a fresh, verified tree on each clean build. Never run scripts from downloaded packages.
   const dir = path.join(out, 'deps', id);
   mkdir(dir);
@@ -57,6 +72,30 @@ function compile(compiler, webview, testing) {
     path.join(out, 'Version.cs'), ...files];
   if (testing) args.push('/define:INTEGRATION');
   run(compiler, args);
+}
+
+function bundleSetup(compiler, name) {
+  // A pinned Microsoft WebView2 Evergreen Standalone Installer for offline
+  // Windows x64 installs. Never download code from the target PC at setup time.
+  const exe = 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe';
+  const runtimeHash = '00e9d4b9a1fc262393234092f4aa5ec565479caed2801d2df01634a7429674eb';
+  const runtime = download(exe,
+    'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/43207df9-e138-4c66-b6d4-73b5f82d6702/' + exe,
+    runtimeHash);
+  const msi = path.join(out, name + '.msi');
+  const setup = path.join(out, name + '-Setup.exe');
+  write('Payload.cs', 'namespace AccStudio.Setup { internal static class Payload {\n' +
+    'internal const string Runtime = "' + runtimeHash + '";\n' +
+    'internal const string Msi = "' + signature(msi) + '";\n' +
+    'internal const string App = "' + signature(path.join(app, 'ACC Studio.exe')) + '";\n} }\n');
+  run(compiler, ['/nologo', '/target:winexe', '/optimize+', '/platform:x64', '/utf8output', '/warnaserror+',
+    '/deterministic', '/codepage:65001', '/langversion:latest', '/out:' + setup,
+    '/win32icon:' + path.join(out, 'studio.ico'), '/win32manifest:' + path.join(out, 'Assembly.manifest'),
+    '/reference:System.Windows.Forms.dll,System.Drawing.dll,System.Web.Extensions.dll',
+    '/resource:' + runtime + ',WebView2.exe', '/resource:' + msi + ',Desktop.msi',
+    '/resource:' + path.join(out,'strings.json') + ',strings.json',
+    path.join(out, 'Version.cs'), path.join(out, 'Payload.cs'),
+    path.join(__dirname, 'setup/Dialog.cs'), path.join(__dirname, 'setup/Setup.cs')]);
 }
 
 function build() {
@@ -150,9 +189,10 @@ function build() {
       '6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31');
     const name = 'ACC-Studio-Desktop-' + version + '-win-x64';
     require('./installer')({ deps, app, out, name, version, run, write });
+    bundleSetup(compiler, name);
     run(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-cf', name + '.zip', 'ACC Studio'], out);
-    const hashes = ['msi', 'zip'].map(ext => {
-      const file = name + '.' + ext;
+    const hashes = ['-Setup.exe', '.msi', '.zip'].map(ext => {
+      const file = name + ext;
       return signature(path.join(out, file)) + '  ' + file;
     });
     write('SHA256SUMS.txt', hashes.join('\n') + '\n');

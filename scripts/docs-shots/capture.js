@@ -584,6 +584,13 @@ async function checkLanguage(page, shot, clip) {
 let LANG_HITS = []; // --lang-report: { shot, problems } of the pictures that failed the language check
 // One shot: a clean page, the steps, the picture.
 async function shoot(page, st, shot) {
+  if (shot.desktop === 'setup' || shot.desktop === 'setup-ready') {
+    const bytes = require('./setup')(LANG, shot.desktop);
+    const file = path.join(outDir(LANG), shot.name + '.png');
+    fs.writeFileSync(file, bytes);
+    log('  ' + LANG + '/' + shot.name + '.png  ' + Math.round(bytes.length / 1024) + ' KB');
+    return sha256(file);
+  }
   if (shot.server === 'hash') await switchToHash(st);
   else if (shot.live) await startLive(st);
   else if (shot.late) await stopLive(st); // a late shot starts a turn of its own: the waiting turns would take its place in the queue

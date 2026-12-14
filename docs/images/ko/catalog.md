@@ -7,6 +7,8 @@
 
 | 파일 | 화면 · 상태 | 만든 방법 |
 |---|---|---|
+| **desktop-setup**<br>[그림](dark/desktop-setup.png) | **데스크톱 · Windows 설치** · 1366px<br>현재 계정에 설치할 구성 요소와 설치 위치를 확인합니다. | 실제 설치 창에서 WebView2가 필요한 경우를 표시 |
+| **desktop-setup-ready**<br>[그림](dark/desktop-setup-ready.png) | **데스크톱 · 설치 완료** · 1366px<br>설치를 마친 뒤 프로그램을 바로 실행할 수 있습니다. | 실제 설치 창의 완료 화면 |
 | **desktop-connect**<br>[그림](dark/desktop-connect.png) | **데스크톱 · 기존 서버 연결** · 1024px<br>기존 서버의 포트와 다음 실행 때 자동으로 연결할지 선택합니다. | 실제 프로그램에 내장하는 한국어 연결 화면 |
 | **desktop-start**<br>[그림](dark/desktop-start.png) | **데스크톱 · 전용 서버 시작** · 1024px<br>전용 서버 포트를 확인합니다. 기본 접속 범위는 이 PC입니다. | 한국어 연결 화면에서 전용 서버 시작을 선택 |
 | **desktop-connected**<br>[그림](dark/desktop-connected.png) | **데스크톱 · 연결 상태** · 1024px<br>기존 서버와 연결된 상태에서 주소와 서버 버전을 봅니다. | 시연용 연결 정보를 사용한 내장 설정 화면 |

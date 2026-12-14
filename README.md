@@ -6,7 +6,7 @@
 
 **English** | [한국어](README.ko.md)
 
-**Windows desktop 0.1.3** · Install the MSI or extract the ZIP on Windows x64. See [installation and existing conversations](docs/en/desktop.md) for requirements and how to start a dedicated server.
+**Windows desktop 0.1.4** · Run the single file ending in `-Setup.exe` on Windows x64. It installs WebView2 if needed. See [installation and existing conversations](docs/en/desktop.md) for the dedicated server and CLI requirements.
 
 <p align="center">
   <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: the accent-coloured top bar, conversation list on the left, conversation in the middle, the two-line composer at the bottom, usage panel on the right" width="100%">
