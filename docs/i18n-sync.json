@@ -13,8 +13,8 @@
     },
     "README.md": {
       "ko": "README.ko.md",
-      "enSha256": "a1a5346d8625597b554d433302c9e8079b6415cb4f9c4ecddc1d1053ada1731e",
-      "koSha256": "df412cef3ad30ce011e4dffe268f264a670d55fb9894aaffa3803e928fa79011"
+      "enSha256": "46c06c88a62f8eb682251bcf6fc70ef8419e003f48973421e310247eda3d9b54",
+      "koSha256": "75d3c5097e6605ad51944693adb759e0227f73d2763fb77a79467dd28049cacf"
     },
     "deploy/NAS-install-guide.md": {
       "ko": "deploy/NAS-install-guide.ko.md",
