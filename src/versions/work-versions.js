@@ -28,7 +28,7 @@ const realish = p => {
 };
 const normAbs = p => normDir(realish(p));
 const WATCH_KEEP_MS = 2 * 3600 * 1000; // ended turns stay comparable for two hours
-const WATCH_STALE_MS = 12 * 3600 * 1000; // a turn never ended (crash, lost finish) stops counting as running after this
+const { recordScope } = require('./record-scope');
 const MTIME_SLACK_MS = 2000; // a file modified this long after another turn ended cannot be that turn's write
 
 // Millisecond timestamps can tie even for distinct turns. Use the order observed by this
@@ -52,16 +52,16 @@ const porcelainPaths = out => {
 const autoPushReason = (runId, conv, agent) => ['auto-push turn ' + String(runId).slice(0, 8), conv ? 'conv ' + String(conv).slice(0, 8) : '', agent || ''].filter(Boolean).join(' · ');
 // the turn's model rides along so the commit credits it by name ("Claude Opus 5.5"), see studio/vcs/coauthors.js
 const turnAgent = (job, result) => ({ agent: job.agent, model: (result && result.model) || job.model || null });
-function isExcludedAutoPath(absPath, extraExcludes = []) {
+function isExcludedAutoPath(absPath, extraExcludes = [], registered = false) {
   if (!absPath || typeof absPath !== 'string' || absPath.includes('\0')) return true;
   const resolved = path.resolve(absPath);
   const low = resolved.replace(/\\/g, '/').toLowerCase();
   if (process.platform === 'win32') {
     if (/^[a-z]:\/(windows|program files|program files \(x86\)|programdata|\$recycle\.bin)(\/|$)/i.test(low)) return true;
-    if (process.env.WORK_ALLOW_TEMP_AUTO !== '1' && /^[a-z]:\/users\/[^/]+\/appdata(\/|$)/i.test(low)) return true;
+    if (!registered && process.env.WORK_ALLOW_TEMP_AUTO !== '1' && /^[a-z]:\/users\/[^/]+\/appdata(\/|$)/i.test(low)) return true;
   } else {
     if (/^\/(etc|bin|sbin|usr|var|proc|sys|dev)(\/|$)/.test(low)) return true;
-    if (process.env.WORK_ALLOW_TEMP_AUTO !== '1' && /^\/tmp(\/|$)/.test(low)) return true;
+    if (!registered && process.env.WORK_ALLOW_TEMP_AUTO !== '1' && /^\/tmp(\/|$)/.test(low)) return true;
   }
   const parts = low.split('/').filter(Boolean);
   if (parts.some(p => /^(?:\.git|\.jj|\.dolt|node_modules|\.venv|venv|__pycache__|\.ssh|\.aws|\.gnupg|\.codex|\.claude|\.gemini|agentchat-secrets|agentchat-backup|handoff|접속용 비밀번호)$/.test(p))) return true;
@@ -72,6 +72,27 @@ function isExcludedAutoPath(absPath, extraExcludes = []) {
     try { if (inside(path.resolve(ex), resolved)) return true; } catch {}
   }
   return false;
+}
+// Full-mode registrations already allow explicit projects under a temp folder.
+// Keep the same exclusions when an out-of-project edit uses per-file capture.
+function editTarget(store, job, file, excludes) {
+  if (coveredBySnapshot(store, job, file)) return null;
+  const root = store.recordScopes?.get(job)?.managed(normDir(file));
+  if (isExcludedAutoPath(file, excludes, !!root)) return null;
+  if (root && !inside(realish(root), realish(file))) return null;
+  return { git: root && fs.existsSync(path.join(root, '.git')) ? root : null };
+}
+function gitAllows(root, file) {
+  if (!root) return true;
+  const check = spawnSync('git', ['-c', 'safe.directory=' + root.replace(/\\/g, '/'), '-C', root,
+    'check-ignore', '-q', '--', path.relative(root, file)], { windowsHide: true, timeout: 10000,
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } });
+  return check.status === 1; // tracked or not ignored; on a Git error do not retain the file
+}
+function coveredBySnapshot(store, job, file) {
+  if (store.recordScopes?.get(job)?.allows(normAbs(file)) === false) return false;
+  if (job.version && job.cwd && inside(realish(job.cwd), file)) return true;
+  return (job.watchedBaselines || []).some(b => inside(b.folder, file));
 }
 const objects=require('../studio/core/studio-objects');
 const {changedFiles:diff,workDiff} = require('./work-diff');
@@ -110,10 +131,12 @@ class WorkVersions {
     this.state=state;
     this.active = new Set();
     this.watchOrder = 0;
+    this.recordScopes = new WeakMap();
     this.watch = new Map(); // jobId -> running turn's watched folders and claimed files
     this.recentWatch = new Map(); // ended turns, kept WATCH_KEEP_MS for overlap checks
     this._runJob = new Map(); // active version-space run -> jobId
     this.contextIndex = new (require('../studio/ops/studio-context-index').ContextIndex)(this.db);
+    require('./version-corrections').initHistoryView(this.db);
     this.studio=new (require('../studio/core/studio').Studio)(this);
     require('../studio/core/studio-operations').start(this.studio);
   }
@@ -122,7 +145,8 @@ class WorkVersions {
   // ---- turn watch registry: which running turn watched which folder and claimed which file ----
   _pruneWatch() {
     const t = Date.now();
-    for (const w of this.watch.values()) if (t - w.startedAt > WATCH_STALE_MS) { w.endedAt = w.startedAt + WATCH_STALE_MS; this.watch.delete(w.jobId); this.recentWatch.set(w.jobId, w); }
+    // Running turns can last for days. This is an in-memory registry: finish
+    // releases a watch, and a server exit discards all watches.
     let oldestOpen = Infinity;
     for (const w of this.watch.values()) oldestOpen = Math.min(oldestOpen, w.startedAt);
     // keep an ended turn while it is recent, or while a still-running turn started before it ended
@@ -137,7 +161,7 @@ class WorkVersions {
       const t = Date.now(), began = Date.parse(job.startedAt || ''); // the turn's own start time when it has one
       w = { jobId: String(job.id), conv: job.root || job.sessionId || job.resumeId || null, project: job.project || null, agent: job.agent || null, model: job.model || null,
         startedAt: began <= t ? began : t, startOrder: ++this.watchOrder, endedAt: null, endOrder: null,
-        folders: new Set(), claims: new Map(), runs: new Map() };
+        scope: this.recordScopes.get(job), folders: new Set(), claims: new Map(), runs: new Map() };
       this.watch.set(w.jobId, w);
     }
     for (const f of folders || []) if (f && typeof f === 'string') w.folders.add(normAbs(f));
@@ -184,9 +208,11 @@ class WorkVersions {
       // same folder watched (either nested in the other), or a file inside it claimed: the other turn could have written here
       if ([...o.folders].some(f => inside(f, rootKey) || inside(rootKey, f)) || [...o.claims.keys()].some(c => claimAt(o, c) && inside(rootKey, c))) related.push(o);
     }
+    const scope = this.recordScopes.get(job);
     const own = [], foreign = [], unknown = [];
     for (const c of changes) {
       const abs = path.join(root, ...String(c.file).split('/')), key = normAbs(abs);
+      if (scope && !scope.allows(key)) continue;
       if (me.claims.has(key)) { own.push(c); continue; }
       const o = related.find(x => claimAt(x, key));
       if (o) { foreign.push({ file: c.file, change: c.change, jobId: o.jobId, conv: o.conv || null, runId: o.runs.get(rootKey) || null }); continue; }
@@ -194,7 +220,11 @@ class WorkVersions {
       // well after a related turn ended is not that turn's write (deleted files have no time and stay ambiguous)
       let mtime = null;
       try { mtime = fs.lstatSync(abs).mtimeMs; } catch {}
-      const could = related.filter(x => x.endedAt == null || mtime == null || mtime <= x.endedAt + MTIME_SLACK_MS);
+      // A nested watcher cannot explain an unrelated sibling file. An explicit
+      // claim from outside the scope was already handled above.
+      const could = related.filter(x => (!x.scope || x.scope.allows(key)) &&
+        [...x.folders].some(f => inside(f, key)) &&
+        (x.endedAt == null || mtime == null || mtime <= x.endedAt + MTIME_SLACK_MS));
       if (!could.length) own.push(c);
       else unknown.push(c);
     }
@@ -397,7 +427,17 @@ class WorkVersions {
     try { visit(real); } catch { over = true; }
     return { trackMode: over ? 'touched' : 'full', isGit: false, files, bytes };
   }
+  scopeFor(job) {
+    if (!job) return null;
+    if (!this.recordScopes.has(job)) {
+      const scope = recordScope(job, this.projectRegistry, this.listRegisteredProjects(), normAbs);
+      this.recordScopes.set(job, scope);
+    }
+    return this.recordScopes.get(job);
+  }
+  canSnapshotCwd(job) { return this.scopeFor(job)?.cwd !== false; }
   captureAutoCwdBaseline(cwd, existingBaselines = [], extraExcludes = [], job = null) {
+    if (!this.canSnapshotCwd(job)) return null;
     const baseline = this._captureAutoCwdBaseline(cwd, existingBaselines, extraExcludes);
     if (baseline && job) this.watchBegin(job, [baseline.folder]);
     return baseline;
@@ -433,19 +473,17 @@ class WorkVersions {
     if (excludeFolder) {
       try { excludeNorm = normDir(fs.realpathSync(excludeFolder)); } catch { excludeNorm = normDir(path.resolve(excludeFolder)); }
     }
-    // Opt-in (WORK_SCOPE_BASELINES=1): a turn whose conversation belongs to a project only baselines registered folders
-    // inside that project's folders. Off by default: watching every registered folder is what makes an unclaimed write
-    // by an out-of-project turn unknown instead of another turn's own.
-    const scope = process.env.WORK_SCOPE_BASELINES === '1' && job && Array.isArray(job.projectFolders) && job.projectFolders.length
-      ? job.projectFolders.filter(f => f && typeof f === 'string').map(normAbs) : null;
+    const scope = this.scopeFor(job);
     const baselines = [];
     for (const reg of this.listRegisteredProjects()) {
       try {
-        if (!reg.folder || !fs.existsSync(reg.folder)) continue;
-        if (reg.meta && reg.meta.trackMode === 'touched') continue;
+        if (!reg.folder || reg.meta?.trackMode === 'touched') continue;
+        // Registered paths were canonical when stored. Skip unrelated folders
+        // before any filesystem probe, then check the current path as well.
+        if (scope && !scope.registered(normDir(reg.folder))) continue;
         const real = fs.realpathSync(reg.folder);
         if (excludeNorm && normDir(real) === excludeNorm) continue;
-        if (scope && !scope.some(f => inside(f, normDir(real)))) continue;
+        if (scope && !scope.registered(normDir(real))) continue;
         const base = this.snapshotProject(real, true);
         baselines.push({ project_id: reg.project_id, name: reg.name, folder: real, base, gitHeadBefore: gitHead(real) });
       } catch { /* ignore unavailable or offline registered folder */ }
@@ -491,14 +529,8 @@ class WorkVersions {
   captureBeforeEdit(job, rawFile, extraExcludes = []) {
     if (!job || !rawFile || typeof rawFile !== 'string') return;
     const absPath = path.resolve(job.cwd || '', rawFile);
-    if (isExcludedAutoPath(absPath, extraExcludes)) return;
-    // Skip paths already covered by a full-mode snapshot on this turn
-    if (job.version && job.cwd) {
-      try { if (inside(fs.realpathSync(job.cwd), absPath)) return; } catch {}
-    }
-    for (const b of (job.watchedBaselines || [])) {
-      try { if (inside(b.folder, absPath)) return; } catch {}
-    }
+    const target = editTarget(this, job, absPath, extraExcludes);
+    if (!target) return;
     const key = normDir(absPath);
     const map = (job.touchedBefore ||= new Map());
     if (map.has(key)) return; // keep the very first pre-edit bytes for the turn
@@ -506,29 +538,28 @@ class WorkVersions {
     try {
       const st = fs.lstatSync(absPath);
       if (st.isFile() && !st.isSymbolicLink() && st.size <= MAX_FILE_BYTES) {
-        beforeKey = objects.putFile(this.db, absPath, st.size);
+        // Read before spawning Git: a streaming CLI may start writing immediately.
+        if (target.git) {
+          const bytes = fs.readFileSync(absPath);
+          if (!gitAllows(target.git, absPath)) return;
+          beforeKey = objects.put(this.db, bytes);
+        } else beforeKey = objects.putFile(this.db, absPath, st.size);
       }
     } catch { beforeKey = null; } // file did not exist before this turn
     map.set(key, { absPath, beforeKey });
   }
   commitTouchedEdits(job, config, workflow, prompt, result, extraExcludes = []) {
     this.watchEnd(job);
-    const map = new Map(job.touchedBefore ? job.touchedBefore.entries() : []);
-    // Include any confirmed editedPaths not captured before edit (e.g. brand-new file or post-edit report)
+    // A pre-edit read alone (cancelled/denied tool) is never evidence of a write.
+    const map = new Map();
     for (const rawPath of (job.editedPaths || [])) {
       if (!rawPath || typeof rawPath !== 'string') continue;
       const absPath = path.resolve(job.cwd || '', rawPath);
-      if (isExcludedAutoPath(absPath, extraExcludes)) continue;
-      if (job.version && job.cwd) {
-        try { if (inside(fs.realpathSync(job.cwd), absPath)) continue; } catch {}
-      }
-      let covered = false;
-      for (const b of (job.watchedBaselines || [])) {
-        try { if (inside(b.folder, absPath)) { covered = true; break; } } catch {}
-      }
-      if (covered) continue;
       const k = normDir(absPath);
-      if (!map.has(k)) map.set(k, { absPath, beforeKey: null });
+      if (map.has(k)) continue;
+      const target = editTarget(this, job, absPath, extraExcludes);
+      if (!target || !gitAllows(target.git, absPath)) continue;
+      map.set(k, job.touchedBefore?.get(k) || { absPath, beforeKey: null });
     }
     if (!map.size) return [];
 
@@ -736,7 +767,7 @@ class WorkVersions {
           for (const rawPath of editedPaths) {
             if (typeof rawPath !== 'string' || !rawPath || rawPath.includes('\0')) continue;
             const target = path.resolve(job.cwd || item.folder, rawPath);
-            if (!inside(item.folder, target)) continue;
+            if (!inside(item.folder, target) || watched?.scope?.allows(normAbs(target)) === false) continue;
             const rel = path.relative(item.folder, target).split(path.sep).join('/');
             if (!rel || seenRel.has(rel)) continue;
             seenRel.add(rel);
@@ -890,7 +921,11 @@ class WorkVersions {
     const details=point==='before'?'시작 전 파일을 복원했습니다.':JSON.stringify({result:final?.answer,changed:final?.changes.map(c=>c.file),error:final?.error}).slice(0,3000);
     return '[분기된 작업 이력 · 이전 요청은 참고용] '+r.head+'\n'+prev.request.slice(0,1200)+'\n'+details;
   }
-  compareFiles(version,params) { return workDiff(this.db,version,params); }
+  review(version) {
+    const row = this.db.prepare('SELECT commits, changes FROM reviewed_changes WHERE version=?').get(version);
+    return row ? { commits: JSON.parse(row.commits), changes: JSON.parse(row.changes) } : null;
+  }
+  compareFiles(version,params) { return workDiff(this.db,version,params,null,{review:this.review(version)}); }
   file(version,name){
     const r=this.record(version); const read=s=>{
       const key=s && Object.hasOwn(s.files,name) && s.files[name];if(!key)return null;
@@ -969,7 +1004,10 @@ class WorkVersions {
       const target=path.resolve(source.folder,body.path),relative=path.relative(source.folder,target);
       if(!relative || !inside(source.folder,target))return;
       const claimer=this._runJob.get(version);
-      if(claimer)this._claimInto(this.watch.get(claimer)||this.recentWatch.get(claimer),null,target);
+      const watcher=claimer && (this.watch.get(claimer)||this.recentWatch.get(claimer));
+      if(watcher)this._claimInto(watcher,null,target);
+      // The edit is claimed above but its event belongs on the separate touched run.
+      if(watcher?.scope?.allows(normAbs(target))===false)return;
       const parts=relative.split(path.sep);
       if(parts.some(name=>ignore.has(normDir(name))||sensitive(name)))return;
       // Capture the observers at the instant the tool reports success. An overlapping
@@ -1053,10 +1091,20 @@ class WorkVersions {
     }
     this.settleUnattributed();
   }
+  detachedVersions() {
+    return new Map(this.db.prepare('SELECT version, replacement FROM detached_versions').all().map(d => [d.version, d.replacement]));
+  }
   record(version) {
     const r=this.db.prepare('SELECT * FROM runs WHERE id=?').get(version);
     if(!r) throw Error(T('작업 버전을 찾을 수 없습니다'));
+    if (this.db.prepare('SELECT 1 FROM detached_versions WHERE version=?').get(version)) r.detached = true;
     r.initial=JSON.parse(r.initial);r.final=JSON.parse(r.final);
+    const review = this.review(version);
+    if (review) {
+      r.reviewedCommits = review.commits;
+      r.final.changes = review.changes;
+      r.final.unknown = [];
+    }
     r.status=r.final?(r.final.ok?'성공':'실패·중단'):(this.active.has(version)?'실행 중':'종료 기록 없음');
     r.events=this.db.prepare('SELECT seq,at,type,body FROM events WHERE run=? ORDER BY seq').all(version).map(e=>({...e,body:JSON.parse(e.body)}));
     const reported=r.events.filter(e=>e.type==='agent.ready').map(e=>e.body);
@@ -1074,21 +1122,21 @@ class WorkVersions {
     return this.db.prepare(`SELECT r.id,r.project,coalesce(rp.name,r.project) AS projectName,r.parent,r.started,r.folder,
       json_extract(r.initial,'$.agent') agent,json_extract(r.initial,'$.root') root,json_extract(r.final,'$.session') session,
       json_extract(r.initial,'$.captureMode') captureMode,
-      substr(json_extract(r.initial,'$.request'),1,200) request,json_extract(r.final,'$.ok') ok,json_extract(r.final,'$.changes') changes
-      FROM runs r LEFT JOIN registered_projects rp ON rp.project_id=r.project
-      WHERE ${changedOnly ? `(json_array_length(r.final,'$.changes')>0 ${this.fileJournal ? "OR EXISTS(SELECT 1 FROM file_journal_turns t JOIN file_journal_entries e ON e.turn=t.id WHERE t.run=r.id AND e.source<>'gap' AND e.after_hash IS NOT e.before_hash)" : ''}) AND` : ''} (?='' OR r.project=?) AND (?='' OR json_extract(r.initial,'$.agent')=?) AND
+      substr(json_extract(r.initial,'$.request'),1,200) request,json_extract(r.final,'$.ok') ok,r.owned_changes changes
+      FROM visible_work_runs r LEFT JOIN registered_projects rp ON rp.project_id=r.project
+      WHERE ${changedOnly ? `(json_array_length(r.owned_changes)>0 ${this.fileJournal ? "OR EXISTS(SELECT 1 FROM file_journal_turns t JOIN file_journal_entries e ON e.turn=t.id WHERE t.run=r.id AND e.source<>'gap' AND e.after_hash IS NOT e.before_hash)" : ''}) AND` : ''} (?='' OR r.project=?) AND (?='' OR json_extract(r.initial,'$.agent')=?) AND
       (?='' OR instr(lower(json_extract(r.initial,'$.request')),lower(?))>0 OR instr(lower(coalesce(rp.name,r.folder)),lower(?))>0 OR EXISTS
-        (SELECT 1 FROM json_each(json_extract(r.final,'$.changes')) c WHERE instr(lower(json_extract(c.value,'$.file')),lower(?))>0))
-      ORDER BY r.rowid DESC LIMIT 200 OFFSET ?`).all(project,project,agent,agent,query,query,query,query,Math.max(0,Math.trunc(Number(offset)||0))).map(r=>({...r,files:JSON.parse(r.changes||'[]').map(c=>c.file),changes:undefined,status:r.ok===null?(this.active.has(r.id)?'실행 중':'종료 기록 없음'):(r.ok?'성공':'실패·중단')}));
+        (SELECT 1 FROM json_each(r.owned_changes) c WHERE instr(lower(json_extract(c.value,'$.file')),lower(?))>0))
+      ORDER BY r.started DESC, r.rowid DESC LIMIT 200 OFFSET ?`).all(project,project,agent,agent,query,query,query,query,Math.max(0,Math.trunc(Number(offset)||0))).map(r=>({...r,files:JSON.parse(r.changes||'[]').map(c=>c.file),changes:undefined,status:r.ok===null?(this.active.has(r.id)?'실행 중':'종료 기록 없음'):(r.ok?'성공':'실패·중단')}));
   }
   historySummary(){
     const regs = new Map(this.listRegisteredProjects().map(p => [p.project_id, p]));
     const rows = this.db.prepare(`SELECT r.id,r.project,r.folder,coalesce(rp.name,r.project) AS projectName,
       json_extract(r.initial,'$.root') root,json_extract(r.final,'$.session') session,
       json_extract(r.initial,'$.captureMode') captureMode,
-      coalesce(json_array_length(r.final,'$.changes'),0) changeCount,r.started
-      FROM runs r LEFT JOIN registered_projects rp ON rp.project_id=r.project
-      WHERE coalesce(json_array_length(r.final,'$.changes'),0) > 0
+      coalesce(json_array_length(r.owned_changes),0) changeCount,r.started
+      FROM visible_work_runs r LEFT JOIN registered_projects rp ON rp.project_id=r.project
+      WHERE coalesce(json_array_length(r.owned_changes),0) > 0
       ORDER BY r.rowid DESC`).all();
     const bySession = Object.create(null);
     const projMap = new Map();
@@ -1124,13 +1172,13 @@ class WorkVersions {
       json_extract(r.initial,'$.job') jobId,json_extract(r.initial,'$.agent') agent,
       json_extract(r.initial,'$.request') request,coalesce(json_extract(r.final,'$.at'),r.started) ts,
       r.started,coalesce(json_extract(r.final,'$.session'),json_extract(r.initial,'$.root')) session_id,
-      substr(json_extract(r.final,'$.answer'),1,1600) answer,json_extract(r.final,'$.changes') changes,
+      substr(json_extract(r.final,'$.answer'),1,1600) answer,r.owned_changes changes,
       CASE WHEN json_type(r.final,'$.after.files')='object' AND coalesce(json_array_length(r.initial,'$.base.skipped'),0)=0
         AND coalesce(json_array_length(r.final,'$.after.skipped'),0)=0 THEN 1 ELSE 0 END completeDiff,
-      json_extract(r.final,'$.ok') ok,json_extract(r.final,'$.error') error FROM runs r
+      json_extract(r.final,'$.ok') ok,json_extract(r.final,'$.error') error FROM visible_work_runs r
       LEFT JOIN registered_projects rp ON rp.project_id=r.project
-      WHERE coalesce(json_extract(r.final,'$.session'),json_extract(r.initial,'$.root')) IN (SELECT value FROM json_each(?))
-        OR json_extract(r.initial,'$.root') IN (SELECT value FROM json_each(?))`).all(jsonIds,jsonIds)
+      WHERE (coalesce(json_extract(r.final,'$.session'),json_extract(r.initial,'$.root')) IN (SELECT value FROM json_each(?))
+        OR json_extract(r.initial,'$.root') IN (SELECT value FROM json_each(?)))`).all(jsonIds,jsonIds)
       .map(({changes,...r})=>({...r,projectName:(r.projectName&&r.projectName!==r.project)?r.projectName:path.basename(r.folder||r.project),changedFiles:changes?JSON.parse(changes).map(c=>c.file):null}));
   }
   definition(version) {

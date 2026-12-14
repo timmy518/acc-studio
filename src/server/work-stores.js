@@ -56,6 +56,7 @@ function openWorkStores({ APP_ROOT, STATE_DIR, LOG, backupDir = '', getSessions 
 
   const turnCtx = openTurnContext(versions, STATE_DIR);
   const registry = openProjectRegistry({ versions, STATE_DIR });
+  if (versions) versions.projectRegistry = registry;
   // conversationList fills the cache. Sessions become available after the stores open.
   const convNameCache = new Map();
   if (turnCtx) {

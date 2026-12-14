@@ -2,9 +2,9 @@
 
 **English** | [한국어](../ko/projects.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.1
 
-Two different things in this program are called a "project". One is a **project** that groups several folders (set per conversation). The other is a **work-record registered folder**, a folder the work record watches on every turn (this is where the auto-push setting lives). This document explains where you create and change each of them, what changes once a folder is registered, the conditions and commit format of GitHub auto-push, and what a first-time user should know.
+Two different things in this program are called a "project". One is a **project** that groups several folders (set per conversation). The other is a **work-record registered folder**, a folder the work record watches on relevant turns (this is where the auto-push setting lives). This document explains where you create and change each of them, what changes once a folder is registered, the conditions and commit format of GitHub auto-push, and what a first-time user should know.
 
 ## Contents
 
@@ -25,7 +25,7 @@ Two different things in this program are called a "project". One is a **project*
 |---|---|---|
 | Unit | Several folders. Can have parent and child projects | One folder |
 | Where to create | **Tools ▾** → **Projects** | **＋ Register this folder as a project (local only)** in `/versions`, **Register real projects** in `/cluster` |
-| What it does | Groups conversations by project. Used for session start records, the scope of `turn_context` and origin checks | Snapshots the whole folder on every turn and keeps it in the work record. Model branches (`work_branch`), auto-push, materials folder link |
+| What it does | Groups conversations by project. Used for session start records, the scope of `turn_context` and origin checks | Snapshots the folder on turns in that project and keeps it in the work record. Model branches (`work_branch`), auto-push, materials folder link |
 | Shown as | **Project: name** in the conversation header | **⌂ path · version tracked** in the projects panel, a solid label in the work record |
 
 The two are connected.
@@ -150,7 +150,7 @@ In addition, a new conversation made by forking inherits the original conversati
 
 1. In `/versions`, open a version of a folder that is not registered (dashed label).
 2. Press **＋ Register this folder as a project (local only)** on the version detail strip or inside **Changes diff** on a turn card.
-3. Confirmation: **Register this folder as a project? path / Once registered, every turn run in the window records this folder's changes in Work history. It is registered with GitHub auto-push off.**
+3. Confirmation: **Register this folder as a project? path / Work history tracks changes to this folder when you work in its project. It is registered with GitHub auto-push off.**
 4. Once you confirm, the button changes to **✓ Registered (local only)** and **Registered as a project. (GitHub auto-push off)** appears. The name becomes the folder name.
 
 <p align="center">
@@ -190,9 +190,9 @@ You turn auto-push on with **Turn on** in this list (section 7.1).
 
 ### 6.1 Which folders get a baseline
 
-- Default: **every** work-record registered folder gets a baseline, whatever the conversation's project. Only by watching all folders can files written by a turn outside the project be caught as "origin unknown".
-- If you start the server with the environment variable `WORK_SCOPE_BASELINES=1`, turns of a conversation with a project snapshot only the registered folders inside that project's folders and those of its parent and child projects.
-- The old README says "once set, that conversation's turns take baselines only of folders in the same project and related projects", but in the current code that is true only when this environment variable is on.
+- By default a turn compares **registered folders in its own project**. Parent and child projects can share context while their file changes stay separate. The closest project folder wins for nested paths.
+- Without a known project, the only eligible registered folder is the working folder itself. Automatic working-folder capture and confirmed tool edits still apply. If a tool in A edits one file in B, only that file gets a separate record in B. Shell-only changes outside the scope can be missed.
+- Starting the server with `WORK_SCOPE_BASELINES=0` restores the previous comparison across all registered folders. This can mix changes from unrelated projects. Leave it unset or use `1` for isolation.
 
 ### 6.2 Files changed by another conversation
 

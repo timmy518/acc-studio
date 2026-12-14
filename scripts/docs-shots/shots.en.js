@@ -420,6 +420,14 @@ module.exports = {
     title: 'Work history · raw',
     desc: 'The same file switched to "Raw": the whole file in two columns, "Start of this run" and "End of this run", each with its size and line ending style.'
   },
+  'versions-correction': {
+    title: 'Work history · corrected version link',
+    desc: 'An old link to a detached version shows a correction and the folder path above the original record.'
+  },
+  'versions-reviewed': {
+    title: 'Work history · restored changes',
+    desc: 'A version with a restored change list shows the Git commit IDs used to verify the files.'
+  },
   'versions-register': {
     title: 'Work history · a version of an unregistered folder',
     desc: 'The strip at the top of the version detail of a turn that changed files in a folder that is not registered (W:\\shop-docs): folder name and path, "Combined record of this conversation", "＋ Register this folder as a project (local only)". (The confirmation it asks is the browser\'s own dialog and is not in the picture.)'

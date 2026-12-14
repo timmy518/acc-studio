@@ -67,6 +67,7 @@ function createTurnCompletion({
       ok, answer: finalText || job.text_out || '', error,
       model: job.modelSeen || usage?.model || job.model || null, usage: usage || null,
     });
+    const cwdVersion = job.version;
     if (job.version) {
       try { versions.finish(job.version, job, result()); } catch (e) { job.versionError = e.message; }
       if (job.versionError) {
@@ -102,8 +103,10 @@ function createTurnCompletion({
     if (job.fileJournal) {
       try {
         try {
-          if (job.version) {
-            const record = versions.record(job.version);
+          // A fallback version may belong to another folder. Its relative paths
+          // cannot be resolved against this working folder's journal.
+          if (cwdVersion) {
+            const record = versions.record(cwdVersion);
             for (const change of record.final?.changes || []) {
               fileJournal.capture(job.fileJournal, change.file, 'finish');
             }

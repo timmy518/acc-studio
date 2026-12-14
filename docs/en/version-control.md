@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/version-control.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.1
 
 For every turn sent from the chat window, ACC Studio keeps the request, the prompt actually sent to the model, the steps (the input and output of each tool call), the answer, and the before/after contents of files together as one unit. This document calls that unit a "version", and the collection of versions the "work record". It runs separately from git and works even when the folder has no git repository. This document explains, in order, what is recorded and when, what you find where on the `/versions` screen, how to work again from a past point, and what you cannot see.
 
@@ -60,7 +60,7 @@ The **Steps** box on screen reads the turn context record; the **Code changes** 
 | Case | How it is captured | On screen |
 |---|---|---|
 | Turns whose working folder is a **tracked folder** | The whole working folder is captured at the start and end. The run history (tool results, approvals, notes) is also kept in that version | Solid project tag |
-| **Folders registered with the work record** ([projects.md](projects.md) chapter 5), on every turn | Each registered folder is captured in full at the start and end. Folders judged large at registration are not captured | Solid |
+| **Folders registered with the work record** ([projects.md](projects.md) chapter 5), by default on turns in the same project | Each registered folder is captured in full at the start and end. Folders judged large at registration are not captured | Solid |
 | **Small** unregistered working folders | That whole folder is captured at the start and end | **· auto**, dashed tag |
 | Other folders (large folders, files outside the working folder) | Only the files an edit tool reported changing are captured, before and after | **Snapshot of modified files** note, dashed tag |
 
@@ -111,6 +111,10 @@ Whichever method is used, the contents of the following are not saved.
 Text is kept as is, with nothing masked or encrypted. If a secret slips into an output, it stays there. This was decided because each CLI also keeps the same content in plain text in its own session files.
 
 ### 2.6 When several turns change the same folder at once
+
+The default diff shows changes attributed to the selected turn. Comparing the parent’s end with this turn’s end compares both full folder snapshots.
+
+The server checks for overlap until each turn finishes, even after 12 hours. Reading a file before a denied or cancelled edit does not establish who changed it. When a subfolder belongs to a separate project, the parent folder’s file history excludes it. The recorder saves confirmed tool edits in that subfolder once, under its own project.
 
 The server compares each turn’s start and finish times. When the timestamps tie, it uses the order of events on that server. If B starts before A finishes, the turns overlap. If B starts after A finishes, they are consecutive. An edit A confirmed before B started is part of B’s baseline.
 
@@ -324,6 +328,18 @@ Clicking **Timeline per project** at the top left, or coming in through **Open v
 
 **Right version details** (top to bottom)
 
+After review, a detached version no longer contributes to a conversation’s change count, project labels, diffs or context search. Other versions and steps of that turn remain available. The old link shows a correction above the original snapshot. Installing an update does not bulk-edit historical records.
+
+<p align="center">
+  <img src="../images/en/dark/versions-correction.png" alt="Correction notice and folder path above a detached snapshot" width="100%">
+</p>
+
+If concurrent work left the editor of a file uncertain, a review can restore the change list. The reviewer checks the turn log for the commits it made, then compares the full set of changed paths and the contents before and after with the saved files. The **Restored change list** notice shows the verified commit IDs. Overlap alone never triggers a restoration.
+
+<p align="center">
+  <img src="../images/en/dark/versions-reviewed.png" alt="Restored change list notice and two verified commit IDs" width="100%">
+</p>
+
 1. Banner: the folder name and full path, **Combined record of this conversation** (goes to that conversation's combined record; if that conversation was deleted, **(deleted conversation)** appears instead, not a link, with the tooltip **The conversation that made this version was deleted**. Deleting a conversation keeps the versions and file contents it made in this view; it only leaves the **Combined record per conversation** list), **＋ Register this folder as a project (local only)** for unregistered folders, and **Open parent work** if there is a parent version.
 2. The **User → <model>** card: the original request and the time it was sent.
 3. The model card: status (green **Succeeded**, red **Failed or stopped**), end time, **Run history (n)**, answer, error.
@@ -464,7 +480,7 @@ This lets you change the per-model guidelines and workflow written in the tracke
 |---|---|
 | Turns sent directly from each company's app (the Claude app, the Codex app and so on) or a terminal | No file versions and no steps. Only the request and answer summaries a hook left in the shared record appear, as **Conversation history** cards in the combined record per conversation |
 | Files changed by a (shell) command in a large unregistered folder | Missed, because the method that captures only modified files catches only the files edit tools reported |
-| Changes made by a command somewhere that is neither the working folder nor a registered folder | Missed |
+| Shell-only changes outside the working folder and the registered folders compared on this turn | May be missed |
 | Sensitive files such as `.env` and key files, excluded folders such as `node_modules` | No contents (section 2.3) |
 | Files over 16 MiB or non-text files | The contents are saved (up to 512 MiB), but the screen shows only the size and SHA-256 |
 | The CLI's system prompt, tool definitions, the model's hidden reasoning | Not kept |

@@ -55,6 +55,25 @@ function fixture(t) {
   return {cwd,dir,dbfile,open,journal,start};
 }
 
+test('a nested project never leaks into its parent journal via before, finish or tool callbacks', t => {
+  const {cwd, journal, start} = fixture(t);
+  const child = path.join(cwd, 'child'), file = path.join(child, 'index.js');
+  fs.mkdirSync(child);
+  fs.writeFileSync(file, 'child base');
+  const turn = start(), own = path.join(cwd, 'index.js');
+  const boundary = process.platform === 'win32' ? child.toLowerCase() : child;
+  journal.v.recordScopes = new WeakMap([[turn.job, { allows: full => !full.startsWith(boundary + path.sep) }]]);
+  journal.capture(turn, file, 'before');
+  fs.writeFileSync(file, 'other writer');
+  journal.capture(turn, file, 'finish');
+  journal.capture(turn, file, 'tool');
+  journal.capture(turn, own, 'before');
+  fs.writeFileSync(own, 'mine');
+  journal.capture(turn, own, 'tool');
+  journal.stop(turn, 'primary');
+  assert.deepEqual(journal.conversationEdits(['primary']).map(r => r.file), ['index.js']);
+});
+
 test('two confirmed modifications preserve both edit pairs even when final bytes equal initial bytes', t => {
   const {cwd, journal, start} = fixture(t), turn=start(), file=path.join(cwd,'코드.txt');
   fs.writeFileSync(file,'A');

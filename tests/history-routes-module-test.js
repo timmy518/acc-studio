@@ -47,7 +47,7 @@ function fixture() {
     },
     jobs: state.jobs, jobRoot: j => j.root,
     versions: {
-      conversationRuns: () => state.runs.slice(), active: new Set(),
+      detachedVersions: () => state.detached, conversationRuns: () => state.runs.slice(), active: new Set(),
       record: () => ({ folder: process.cwd(), project: 'demo' }), getRegisteredProject: () => ({ name: 'Demo' }),
       compareFiles: log('diff', { patch: '-old\n+new' }),
     },
@@ -229,4 +229,18 @@ test('export includes only the selected conversation and the summary handler req
   assert.equal(await f.send('summarize'), null);
   assert.equal((await f.send('summarize', { method: 'POST', body: { root: 'member' } })).code, 200);
   assert.deepEqual(f.of('summary')[0], ['summary', 'root']);
+});
+
+test('corrected step pointers cannot restore a detached version in the timeline', async () => {
+  const f = fixture();
+  f.row.version = 'detached';
+  f.state.detached = new Map([['detached', 'right']]);
+  f.state.runs = [{ version: 'right', jobId: 'saved', session_id: 'member', project: 'p', changedFiles: ['a'], ok: true }];
+  const read = async () => (await f.send('steps?session=root&history=1&view=timeline')).data.records[0];
+  assert.deepEqual((await read()).versions.map(v => v.version), ['right']);
+  f.state.runs = [];
+  f.state.detached.set('detached', null);
+  assert.equal((await read()).version, null);
+  assert.equal((await f.send('steps?session=root')).data.records[0].version, null);
+  assert.equal(f.row.version, 'detached');
 });

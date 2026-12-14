@@ -149,6 +149,7 @@ class TurnContext {
     this.init();
   }
   init() {
+    require('../../versions/version-corrections').initVersionCorrections(this.db);
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS objects(hash TEXT PRIMARY KEY, body BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS tc_turns(
@@ -395,7 +396,11 @@ class TurnContext {
     const m = /^v?([0-9a-f]{4,32})/i.exec(String(ref || '').trim()); if (!m) throw Error('버전 참조 형식은 v<8자리> 또는 v<8자리>#<번호>입니다');
     const p = m[1].toLowerCase() + '%';
     const rows = this.db.prepare('SELECT * FROM tc_turns WHERE vcs_id LIKE ? OR id LIKE ? ORDER BY started_at DESC, rowid DESC LIMIT 3').all(p, p);
-    if (!rows.length) throw Error('버전을 찾을 수 없습니다: ' + ref);
+    if (!rows.length) {
+      const alias = this.db.prepare('SELECT t.* FROM detached_versions d JOIN tc_turns t ON t.id=d.turn_id WHERE d.version LIKE ? ORDER BY t.started_at DESC LIMIT 1').get(p);
+      if (alias) return alias;
+      throw Error('버전을 찾을 수 없습니다: ' + ref);
+    }
     return rows[0];
   }
   parseRef(ref) { const m = /#(-?\d+)\s*$/.exec(String(ref || '')); return { turn: this.resolveTurn(ref), seq: m ? Number(m[1]) : null }; }

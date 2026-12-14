@@ -293,36 +293,103 @@ test('(f) the auto-push commit holds only the given paths, even with other stage
   assert.match(gitIn(fx.proj, 'status', '--porcelain'), /A  staged\.txt/);
 });
 
-test('by default a turn scoped to project P still watches a registered folder outside P', t => {
+test('a conversation ignores an unrelated repository even when its shell changes during this turn', t => {
   const fx = fixture(t, { autoPush: false });
-  delete process.env.WORK_SCOPE_BASELINES;
   const other = path.join(fx.tmp, 'projects', 'other');
   fs.mkdirSync(other); fs.writeFileSync(path.join(other, 'o.txt'), 'o');
   fx.v.registerProject({ projectId: 'other-proj', folder: other, name: 'other', trackMode: 'full' });
-  const J = { ...job('jd', 'codex', fx.proj), projectFolders: [fx.proj] };
-  assert.deepEqual(fx.v.captureRegisteredBaselines(null, J).map(b => b.project_id).sort(), ['attr-proj', 'other-proj']);
-  // so an unclaimed write there by this out-of-project turn, while another turn runs, is unknown rather than the other's own
-  const K = job('jk', 'claude', other);
-  K.base = fx.v.captureRegisteredBaselines(null, K);
-  fs.writeFileSync(path.join(other, 'shell.txt'), 'by J\n');
-  const recK = commit(fx, K);
-  assert.deepEqual(recK, []);
-  assert.deepEqual(unattributed(fx).map(r => r.file), ['shell.txt']);
+  const J = { ...job('jd', 'codex', fx.tmp, 'conv'), projectFolders: [fx.proj] };
+  J.base = fx.v.captureRegisteredBaselines(null, J);
+  fs.writeFileSync(path.join(other, 'shell.txt'), 'independent\n');
+  fx.write('a.txt', 'mine');
+  assert.deepEqual(commit(fx, J).map(r => r.project), ['attr-proj']);
+  assert.deepEqual(Object.keys(fx.v.historySummary().bySession.conv.projects), ['attr-proj']);
+  assert.equal(fx.v.conversationRuns(['conv']).length, 1);
+  assert.deepEqual(unattributed(fx), []);
 });
 
-test('captureRegisteredBaselines honours job.projectFolders with WORK_SCOPE_BASELINES=1', t => {
-  process.env.WORK_SCOPE_BASELINES = '1';
-  t.after(() => { delete process.env.WORK_SCOPE_BASELINES; });
+test('unknown and empty scopes never expand to all repositories, including a shared parent cwd', t => {
   const fx = fixture(t, { autoPush: false });
-  const other = path.join(fx.tmp, 'projects', 'other');
-  fs.mkdirSync(other); fs.writeFileSync(path.join(other, 'o.txt'), 'o');
-  fx.v.registerProject({ projectId: 'other-proj', folder: other, name: 'other', trackMode: 'full' });
-  assert.equal(fx.v.captureRegisteredBaselines(null, job('j1', 'codex', fx.proj)).length, 2);
-  const scoped = fx.v.captureRegisteredBaselines(null, { ...job('j2', 'codex', fx.proj), projectFolders: [process.platform === 'win32' ? fx.proj.toUpperCase() : fx.proj] }); // win32: case-insensitive
-  assert.deepEqual(scoped.map(b => b.project_id), ['attr-proj']);
-  const parent = fx.v.captureRegisteredBaselines(null, { ...job('j3', 'codex', fx.proj), projectFolders: [path.join(fx.tmp, 'projects')] });
-  assert.equal(parent.length, 2);
-  assert.equal(fx.v.captureRegisteredBaselines(null, { ...job('j4', 'codex', fx.proj), projectFolders: [] }).length, 2);
+  const ids = j => fx.v.captureRegisteredBaselines(null, j).map(b => b.project_id);
+  assert.deepEqual(ids(job('a', 'codex', fx.tmp)), []);
+  assert.deepEqual(ids({ ...job('b', 'codex', fx.tmp), project: 'empty', projectFolders: [] }), []);
+  assert.deepEqual(ids(job('c', 'codex', fx.proj)), ['attr-proj']);
+  assert.deepEqual(ids({ ...job('d', 'codex', fx.tmp), projectFolders: [fx.proj + '-other'] }), []);
+  assert.deepEqual(ids({ ...job('e', 'codex', fx.tmp), projectFolders: [process.platform === 'win32' ? fx.proj.toUpperCase() : fx.proj] }), ['attr-proj']);
+  assert.deepEqual(ids({ ...job('f', 'codex', fx.tmp), projectFolders: [path.dirname(fx.proj)] }), ['attr-proj']);
+  process.env.WORK_SCOPE_BASELINES = '0';
+  t.after(() => { delete process.env.WORK_SCOPE_BASELINES; });
+  assert.deepEqual(ids(job('legacy', 'codex', fx.tmp)), ['attr-proj']);
+});
+
+test('an unavailable registry never lets a parent absorb a nested registration by insertion order', () => {
+  const { recordScope } = require('../src/versions/record-scope');
+  const norm = p => process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p);
+  const cwd = path.resolve('parent'), child = path.join(cwd, 'child');
+  const regs = [{ folder: cwd, project_id: 'parent' }, { folder: child, project_id: 'child' }];
+  for (const list of [regs, [...regs].reverse()]) {
+    const scope = recordScope({ cwd }, null, list, norm);
+    assert.equal(scope.allows(norm(path.join(cwd, 'mine'))), true);
+    assert.equal(scope.allows(norm(path.join(child, 'other'))), false);
+  }
+});
+
+test('a live editor remains visible after 24 hours when another turn starts', t => {
+  const fx = fixture(t, { autoPush: false });
+  const editor = { ...job('editor', 'codex', fx.proj), startedAt: new Date(Date.now() - 25 * 3600000).toISOString() };
+  editor.base = fx.v.captureRegisteredBaselines(null, editor);
+  const reader = job('reader', 'claude', fx.proj);
+  reader.base = fx.v.captureRegisteredBaselines(null, reader);
+  assert.ok(fx.v.watch.has(editor.id));
+  confirmedEdit(fx, editor, 'a.txt', () => fx.write('a.txt', 'editor'));
+  assert.deepEqual(commit(fx, reader), []);
+  assert.deepEqual(commit(fx, editor).map(r => r.changedFiles), [['a.txt']]);
+  assert.equal(fx.v.watch.size, 0);
+});
+
+test('a confirmed edit outside scope is tracked separately, a denied edit cannot take another writer’s file', t => {
+  const fx = fixture(t, { autoPush: false });
+  process.env.WORK_ALLOW_TEMP_AUTO = '1';
+  t.after(() => { delete process.env.WORK_ALLOW_TEMP_AUTO; });
+  const J = { ...job('other', 'codex', fx.tmp), projectFolders: [path.join(fx.tmp, 'elsewhere')] };
+  J.watchedBaselines = fx.v.captureRegisteredBaselines(null, J);
+  const file = n => path.join(fx.proj, n);
+  fx.v.captureBeforeEdit(J, file('a.txt'));
+  fx.write('a.txt', 'by someone else');
+  confirmedEdit(fx, J, file('b.txt'), () => fx.write('b.txt', 'by J'));
+  const rows = fx.v.commitTouchedEdits(J, {}, {}, '', { ok: true });
+  assert.deepEqual(rows.map(r => r.changedFiles), [['b.txt']]);
+});
+
+test('parent and child groups share context but never take each other’s file changes', t => {
+  const fx = fixture(t, { autoPush: false });
+  const { ProjectRegistry } = require('../src/projects/project-registry');
+  const reg = fx.v.projectRegistry = new ProjectRegistry(fx.v.db);
+  const child = path.join(fx.proj, 'child');
+  fs.mkdirSync(child);
+  reg.upsertGroup({ id: 'one', name: 'one' });
+  reg.upsertGroup({ id: 'two', name: 'two', parent: 'one' });
+  reg.addPath('one', fx.proj); reg.addPath('two', child);
+  fx.v.registerProject({ projectId: 'nested', name: 'nested', folder: child, trackMode: 'full' });
+  const family = [fx.proj, child];
+  const J = { ...job('parent', 'claude', fx.proj), project: 'one', projectFolders: family };
+  const K = { ...job('child', 'codex', fx.proj), project: 'two', projectFolders: family };
+  assert.equal(fx.v.canSnapshotCwd(K), false);
+  J.base = fx.v.captureRegisteredBaselines(null, J);
+  K.base = fx.v.captureRegisteredBaselines(null, K);
+  assert.deepEqual(K.base.map(b => b.project_id), ['nested']);
+  assert.deepEqual(J.base.map(b => b.project_id), ['attr-proj']);
+  J.watchedBaselines = J.base;
+  const external = path.join(child, 'intentional.txt');
+  confirmedEdit(fx, J, external, () => fs.writeFileSync(external, 'from parent'));
+  fs.writeFileSync(path.join(child, 'new.txt'), 'child');
+  fx.write('a.txt', 'parent');
+  const parent = commit(fx, J);
+  assert.deepEqual(parent.map(r => r.changedFiles), [['a.txt']]);
+  assert.deepEqual(fx.v.record(parent[0].version).events.filter(e => e.type === 'file.edited'), []);
+  const explicit = fx.v.commitTouchedEdits(J, {}, {}, '', { ok: true });
+  assert.deepEqual(explicit.map(r => [r.project, r.changedFiles]), [['nested', ['intentional.txt']]]);
+  assert.deepEqual(commit(fx, K).map(r => r.changedFiles), [['new.txt']]);
 });
 
 // Date.now() can stay on the same millisecond across two baselines, an edit and a finish.
@@ -392,4 +459,100 @@ test('same millisecond: the end-of-turn file list does not re-date an earlier cl
   assert.equal(inspect(A).related.length, 1);
   assert.equal(inspect(A).unknown.length, 1);
   assert.equal(inspect(A).foreign.length, 0);
+});
+
+test('reviewed detachment preserves raw checkpoints, steps and old references while hiding incorrect project links', t => {
+  const fx = fixture(t, { autoPush: false });
+  const { detachVersion } = require('../src/versions/version-corrections');
+  const { TurnContext } = require('../src/studio/ops/turn-context');
+  const { v } = fx, db = v.db;
+  const tc = new TurnContext({ db, objects: require('../src/studio/core/studio-objects') });
+  const j = { ...job('test-1', 'codex', fx.proj, 'conv'), startedAt: new Date().toISOString(), sessionId: 'session' };
+  j.base = v.captureRegisteredBaselines(null, j);
+  fx.write('a.txt', 'changed\n');
+  const [{ version }] = commit(fx, j);
+  const turnId = require('node:crypto').randomUUID();
+  db.prepare('INSERT INTO tc_turns(id,job_id,agent,started_at,finished_at,session_id,vcs_id) VALUES(?,?,?,?,?,?,?)')
+    .run(turnId, j.id, j.agent, j.startedAt, new Date().toISOString(), j.sessionId, version);
+  const raw = () => db.prepare('SELECT * FROM runs WHERE id=?').get(version);
+  const saved = raw();
+  assert.equal(v.contextIndex.search({ projectId: fx.pid }).length, 1);
+  assert.equal(v.contextIndex.search({ projectId: fx.pid, query: 'request' }).length, 1);
+  const item = { version, turnId, reason: 'verified wrong attribution' };
+  const apply = extra => v.tx(() => detachVersion(db, { ...item, ...extra }));
+  assert.throws(() => apply({ replacement: version }), /Invalid replacement/);
+  assert.throws(() => apply({ turnId: 'unrelated' }), /unclaimed/);
+  assert.equal(v.historySummary().bySession.conv.changeRuns, 1);
+  assert.equal(apply(), true);
+  assert.equal(apply(), false);
+  assert.throws(() => apply({ reason: 'conflict' }), /Conflicting/);
+  assert.equal(v.historySummary().bySession.conv, undefined);
+  assert.deepEqual(v.conversationRuns(['session', 'conv']), []);
+  assert.deepEqual(v.list(), []);
+  assert.deepEqual(v.contextIndex.search({ projectId: fx.pid }), []);
+  assert.deepEqual(v.contextIndex.search({ projectId: fx.pid, query: 'request' }), []);
+  assert.deepEqual(raw(), saved);
+  assert.equal(v.record(version).detached, true);
+  const resolved = tc.resolveTurn('v' + version.slice(0, 8) + '#1');
+  assert.equal(resolved.id, turnId);
+  assert.equal(resolved.vcs_id, null);
+  assert.equal(v.detachedVersions().get(version), null);
+});
+
+test('scratch turn keeps the actual registered edit and skips Git exclusions without enabling temp auto-capture', t => {
+  const fx = fixture(t, { autoPush: false });
+  const old = process.env.WORK_ALLOW_TEMP_AUTO;
+  delete process.env.WORK_ALLOW_TEMP_AUTO;
+  t.after(() => { if (old != null) process.env.WORK_ALLOW_TEMP_AUTO = old; });
+  fx.write('.gitignore','ignored.log\n');
+  const J = job('scratch', 'claude', fx.tmp);
+  J.watchedBaselines = fx.v.captureRegisteredBaselines(null, J);
+  for (const n of ['a.txt', 'ignored.log', '.env']) confirmedEdit(fx,J,path.join(fx.proj,n),()=>fx.write(n,'new'));
+  const rows = fx.v.commitTouchedEdits(J,{}, {}, '', {ok:true});
+  assert.deepEqual(rows.map(r => r.changedFiles), [['a.txt']]);
+  assert.equal(fx.v.record(rows[0].version).final.changes[0].change, 'modified');
+});
+
+test('a complete commit review restores ambiguous files in every view without rewriting the recorded snapshot', async t => {
+  const fx = fixture(t, { autoPush: false });
+  const { confirmChanges, detachVersion } = require('../src/versions/version-corrections');
+  const { TurnContext } = require('../src/studio/ops/turn-context');
+  const { v } = fx, db = v.db;
+  new TurnContext({ db, objects: require('../src/studio/core/studio-objects') });
+  const turn = { ...job('author', 'codex', fx.proj, 'conv'), startedAt: new Date().toISOString(), sessionId: 'session' };
+  turn.base = v.captureRegisteredBaselines(null, turn);
+  const reader = job('reader', 'claude', fx.proj);
+  reader.base = v.captureRegisteredBaselines(null, reader);
+  confirmedEdit(fx, turn, 'a.txt', () => fx.write('a.txt', 'tool'));
+  fx.write('b.txt', 'shell');
+  gitIn(fx.proj, 'commit', '-am', 'both');
+  const [{ version }] = commit(fx, turn);
+  commit(fx, reader);
+  const turnId = require('node:crypto').randomUUID();
+  db.prepare('INSERT INTO tc_turns(id,job_id,agent,started_at,finished_at,session_id,vcs_id) VALUES(?,?,?,?,?,?,?)')
+    .run(turnId, turn.id, turn.agent, turn.startedAt, new Date().toISOString(), turn.sessionId, version);
+  const raw = () => db.prepare('SELECT * FROM runs WHERE id=?').get(version);
+  const saved = raw(), files = ['a.txt', 'b.txt'], commits = [gitIn(fx.proj, 'rev-parse', 'HEAD')];
+  assert.deepEqual(v.record(version).final.unknown.map(c => c.file), ['b.txt']);
+  const apply = extra => v.tx(() => confirmChanges(db, { version, turnId, commits, files, ...extra }));
+  assert.throws(() => apply({ turnId: 'other' }), /does not belong/);
+  assert.throws(() => apply({ commits: ['0'.repeat(40)] }), /conflicting/);
+  assert.throws(() => apply({ files: ['a.txt'] }), /File set/);
+  assert.equal((await v.compareFiles(version, new URLSearchParams())).total, 1);
+  assert.equal(apply(), true);
+  assert.equal(apply(), false);
+  assert.throws(() => v.tx(() => detachVersion(db, { version, turnId, reason: 'invalid' })), /confirmed/);
+  assert.deepEqual(v.record(version).reviewedCommits, commits);
+  assert.deepEqual(v.record(version).final.unknown, []);
+  assert.deepEqual(v.list('b.txt', 0, '', true)[0].files, files);
+  assert.deepEqual(v.conversationRuns(['conv'])[0].changedFiles, files);
+  assert.equal((await v.compareFiles(version, new URLSearchParams())).total, 2);
+  assert.deepEqual(JSON.parse(db.prepare('SELECT files_json FROM visible_context_archive WHERE run_id=?').get(version).files_json), files);
+  const matches = v.contextIndex.search({ projectId: fx.pid, query: 'b.txt' });
+  assert.equal(matches.length, 1);
+  assert.match(matches[0].summary, /b\.txt/);
+  assert.deepEqual(raw(), saved);
+  // A historical version recovered later belongs at its original date.
+  db.prepare("INSERT INTO runs SELECT 'older',folder,project,parent,'2001-01-01',initial,final FROM runs WHERE id=?").run(version);
+  assert.deepEqual(v.list().map(r => r.id), [version, 'older']);
 });

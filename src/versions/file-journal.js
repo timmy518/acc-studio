@@ -57,7 +57,8 @@ class FileJournal {
         state.watcher=fs.watch(dir,{recursive:true,persistent:false},(_event,name)=>{
           if(!name){this.gap(state,'','파일 경로 없는 변경 알림');return;}
           const target=path.resolve(dir,name);
-          const owners=[...this.active].filter(other=>inside(other.dir,target));
+          if(!this.inScope(state,target))return;
+          const owners=[...this.active].filter(other=>inside(other.dir,target)&&this.inScope(other,target));
           if(owners.length>1){
             if(owners[0]===state){
               let shared=this.shared.get(dir);
@@ -100,10 +101,14 @@ class FileJournal {
     for(const key of [before,after])if(key)this.save(this.v.object(key),key);
     this.insert(state,file,'managed',before||null,after||null,after?(before?'수정':'생성'):'삭제');
   }
+  inScope(s,full){
+    const key=process.platform==='win32'?full.toLowerCase():full;
+    return this.v.recordScopes?.get(s.job)?.allows(key)!==false;
+  }
   file(s,input){
     if(typeof input!=='string'||!input||input.includes('\0'))return null;
     const full=path.resolve(s.dir,input), rel=path.relative(s.dir,full);
-    if(!rel || !inside(s.dir,full)||this.excluded.some(p=>inside(p,full)))return null;
+    if(!rel || !inside(s.dir,full)||!this.inScope(s,full)||this.excluded.some(p=>inside(p,full)))return null;
     const parts=rel.split(path.sep);
     if(s.dir.split(path.sep).some(p=>secretDir.test(p)) || parts.some(p=>p.includes(':') || skip.test(p)||privateFile.test(p)||sensitive(p)))return null;
     if(path.relative(s.dir,fs.realpathSync(s.dir))!=='')return null;

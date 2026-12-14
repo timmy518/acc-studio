@@ -22,9 +22,9 @@ function changedFiles(beforeFiles, afterFiles) {
   return changes;
 }
 
-function checkpoints(db, version, base) {
+function checkpoints(db, version, base, review) {
   if (base !== 'start' && base !== 'parent') throw Error('비교 기준을 확인하세요.');
-  const row = db.prepare("SELECT project,parent,json_extract(initial,'$.base') initialSnap,json_extract(final,'$.after') finalSnap FROM runs WHERE id=?").get(version);
+  const row = db.prepare("SELECT project,parent,json_extract(initial,'$.base') initialSnap,json_extract(final,'$.after') finalSnap, CASE WHEN coalesce(json_extract(initial,'$.attribution'),json_extract(final,'$.attribution'))>=2 THEN json_extract(final,'$.changes') END owned FROM runs WHERE id=?").get(version);
   if (!row) throw Error('작업 버전을 찾을 수 없습니다.');
   if (!row.finalSnap) throw Error('이 작업의 종료 시점 파일을 저장하지 못했습니다.');
   let first = row.initialSnap;
@@ -34,7 +34,9 @@ function checkpoints(db, version, base) {
     first = parent.snap;
   }
   if (!first) throw Error('비교할 파일 기록이 없습니다.');
-  return [JSON.parse(first),JSON.parse(row.finalSnap)];
+  // Whole snapshots remain available for restoration and explicit parent comparisons.
+  const owned = base === 'start' && row.owned ? new Set((review?.changes || JSON.parse(row.owned)).map(c => c.file)) : null;
+  return [JSON.parse(first),JSON.parse(row.finalSnap),owned];
 }
 
 function wasSkipped(paths, file) {
@@ -242,9 +244,9 @@ function reportedEditors(db, version, changes) {
 async function workDiff(db, version, params, pair=null, options=null) {
   const view=params.get('view')||'list';
   if (!['list','patch','source'].includes(view)) throw Error('비교 형식을 확인하세요.');
-  const [left,right]=pair||checkpoints(db,version,params.get('base')||'start');
+  const [left,right,owned]=pair||checkpoints(db,version,params.get('base')||'start',options?.review);
   const skippedBefore=new Set(left.skipped||[]), skippedAfter=new Set(right.skipped||[]);
-  const changes=changedFiles(left.files,right.files);
+  const changes=changedFiles(left.files,right.files).filter(c => !owned || owned.has(c.file));
   const legacy=db.prepare('SELECT length(body) bytes, CASE WHEN length(body)<=? THEN body END body FROM objects WHERE hash=?');
   const parts=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='object_parts'").get()?db.prepare('SELECT size bytes,NULL body FROM object_parts WHERE hash=?'):null;
   const query={get:(limit,key)=>legacy.get(limit,key)||parts?.get(key),read:key=>objects.read(db,key)};

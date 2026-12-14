@@ -302,6 +302,27 @@ async function seed(st) {
     id = await send('claude', REQ.manySteps, { mode: 'auto', sessionId: C.docs, cwd: path.join(DRIVE + '\\', 'shop-docs') }); await waitDone([id]);
   }
 
+  if (want({ name: 'versions-correction' }) || want({ name: 'versions-reviewed' })) {
+    // Duplicate one demo checkpoint, leaving the original available for all other shots.
+    const file = path.join(st, 'state', 'work-versions.sqlite');
+    if (!fs.existsSync(file)) throw Error('Missing demo database');
+    const db = new (require('node:sqlite').DatabaseSync)(file);
+    try {
+      const r = db.prepare("SELECT id FROM runs WHERE json_array_length(final,'$.changes')>0 ORDER BY rowid LIMIT 1").get();
+      if (want({ name: 'versions-correction' })) {
+        C.corrected = require('node:crypto').randomUUID();
+        db.prepare('INSERT INTO runs SELECT ?,folder,project,parent,started,initial,final FROM runs WHERE id=?').run(C.corrected, r.id);
+        db.prepare('INSERT INTO detached_versions VALUES(?,?,?,?,?)').run(C.corrected, 'demo', null, 'demo', new Date().toISOString());
+      }
+      if (want({ name: 'versions-reviewed' })) {
+        C.reviewed = r.id;
+        const refs = ['first', 'second'].map(s => require('node:crypto').createHash('sha1').update(s).digest('hex'));
+        db.prepare("INSERT INTO reviewed_changes SELECT id,'demo',?,json_extract(final,'$.changes'),? FROM runs WHERE id=?")
+          .run(JSON.stringify(refs), new Date().toISOString(), r.id);
+      }
+    } finally { db.close(); }
+  }
+
   log('seed: team (the schedules are in the demo settings file: writeDemoFiles)');
   await post('/api/team', { op: 'save', team: { name: D.team.name, flow: 'pipeline', merge: true, members: [{ root: C.fix, role: { name: D.team.a.name, prompt: D.team.a.prompt } }, { root: C.readme, role: { name: D.team.b.name, prompt: D.team.b.prompt } }] } });
   log('seed: done', JSON.stringify(C));

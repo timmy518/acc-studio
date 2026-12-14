@@ -388,6 +388,8 @@ automatic_backups:run_id,project,git_head,filename,status,attempts,retry_at,leas
 backup_queue:run_id,project,git_head,queued_at,local_status,extra_status,local_point,extra_point,attempts,retry_at,last_error,done_at
 backup_lease:id,owner,until
 auto_push_log:id,project_id,run_id,rev_id,remote,branch,head,ok,pushed,skipped,error,at
+detached_versions:version,turn_id,replacement,reason,at
+reviewed_changes:version,turn_id,commits,changes,at
 unattributed_changes:id,folder,file,jobs_json,convs_json,first_seen,settled_at,commit_sha`.trim().split('\n').map(line => line.split(':')));
 
 function checkObjectSchema(db) {

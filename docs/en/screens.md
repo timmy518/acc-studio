@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/screens.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.1
 
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
 This document shows, with screenshots, where everything is on each screen. Detailed usage is in the documents linked from each area.
@@ -311,7 +311,7 @@ If other conversations are using all slots for the model, the card shows your re
 
 A turn ends in one of three ways. A finished card does not stay at the bottom; it sits right under its own request card, in time order.
 
-- **Done**: when the answer reaches the shared record, the running card turns into a record card (answer card). If no record has come 8 seconds after the end, the running card's header gets **· record pending** until the record arrives and the record card takes its place. **record pending** appears only on a turn that succeeded.
+- **Done**: when the answer reaches the shared record, the running card turns into a record card (answer card). If no record has come 8 seconds after the end, the running card's header gets **· record pending** until the record arrives and the record card takes its place. This message appears only on a turn that succeeded.
 - **■ Stopped** (grey): a turn stopped with **Stop** or **Stop all**, a turn cut off to make way for a new request (**Run now**, Ctrl+Enter), or a turn cancelled in the queue. The card's left line is dim grey, its header says **■ Stopped**, and a reason line (for example **Stopped by the user**, **Stopped: replaced by a new request**, **Cancelled while queued**) sits at the bottom. The reason line is a fixed phrase in the current window language. The answer text and steps that came before the stop stay.
 - **✕ Failed** (red): a turn that ended with an error or a timeout. The left line is red, the header says **✕ Failed**, and a **⚠ error message** sits at the bottom. The error message is the text the CLI or the server left, as it is. Steps that failed are marked ✕.
 
@@ -593,6 +593,8 @@ Address `/versions`. Open it from **Tools ▾ → Work history · changes per tu
 For every turn that ran in this window it keeps **the request sent and its context, the tool input and output of each step, the file changes (code before and after), and the run history**, and you can start working again (branch) from the file state before or after that turn. How it works is in [version-control.md](version-control.md).
 
 There are two views: **Combined record per conversation** (the default) and **Timeline per project**. Switch with the buttons at the top left. At the top right are **Refresh** and **← Window** (back to the conversation you were viewing). When the width is 900px or less, the list on the left opens and closes with ☰.
+
+By default, work history compares registered folders in the conversation’s project. An old link to a detached version opens the original snapshot with a **Work history correction** notice. A **Restored change list** notice shows the commit IDs used to verify missing changes. See [examples of corrected records](version-control.md).
 
 ### Combined record per conversation
 

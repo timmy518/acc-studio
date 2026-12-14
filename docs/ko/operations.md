@@ -2,7 +2,7 @@
 
 [English](../en/operations.md) | **한국어**
 
-> 2026-12-14 기준 · 1.8.0
+> 2026-12-14 기준 · 1.8.1
 
 서버를 늘 켜 두는 방법, 「무중단 적용」과 「서버 다시 시작」의 조건, Claude CLI 자동 업데이트와 한도 숫자를 읽는 방식, 과금에 대한 주의, 로그를 보는 곳과 문제 해결 표, 시험을 돌리는 법을 다룹니다. 저장소에는 자동 실행 도구가 없으므로, 작성자가 쓰는 방식을 일반화해 설명합니다.
 
@@ -486,6 +486,7 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'applica
 - `src/server/version-routes.js` — 작업 버전과 파일 이력, 백업·금고 접근 확인, 맥락 검색과 Studio 워크플로 요청
 - `src/server/history-routes.js` — 대화와 보조 세션 기록, 작업 단계, 파일 차이, 스냅샷과 사용량 조회, 내보내기와 요약 요청
 - `src/server/window-status.js` — 창의 모델·폴더·연결 상태, 지시문 조회, 실시간 이벤트와 재접속 시 작업·승인 카드 복원
+- 작업 기록 저장소가 바뀐 1.8.1은 서버를 한 번 재시작해야 합니다. 실행 중인 턴이 모두 끝난 뒤 적용하세요. 로컬 DB에서 정정한 연결은 `detached_versions`에, 확인한 변경 목록과 커밋 번호는 `reviewed_changes`에 따로 남습니다. 원본 스냅샷은 보존됩니다. [작업 기록](version-control.md)
 - `src/server/command-workers.js` — [지휘 모드](lead-mode.md)의 직접 지정과 자동 선택, 모델·강도·한도 검증, 하위 작업 제어와 결과 회수. 1.8.0을 처음 설치할 때는 시작 코드가 바뀌므로 작업이 끝난 뒤 서버를 한 번 재시작합니다.
 - `src/server/agent-routes.js` — 창 도구 요청에서 턴 열쇠를 확인하고 대화 조회·전달·위임·중단과 설정 변경을 처리합니다. 분기 작업과 Studio 도구는 각각의 별도 열쇠를 확인합니다.
 - `src/server/job-routes.js` — 화면에서 보낸 요청의 첨부와 작업 폴더를 확인하고 대화·모델·강도를 정해 대기열에 넣습니다. 작업 상태 조회와 중단, 답변 전달, 대화 포크도 처리합니다.

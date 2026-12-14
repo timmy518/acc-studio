@@ -972,7 +972,7 @@
  "이 턴의 종료 스냅샷이 없어 diff를 표시할 수 없습니다.": "This turn has no end snapshot, so the diff cannot be shown.",
  "이 턴이 바꾼 내용": "What this turn changed",
  "이 파일에 성공한 편집 도구를 보고한 모델": "Models that reported a successful edit tool on this file",
- "이 폴더를 프로젝트로 등록할까요?\n{0}\n\n등록하면 창에서 도는 턴마다 이 폴더의 변경을 작업 기록에 남깁니다. GitHub 자동 푸시는 끈 채로 등록합니다.": "Register this folder as a project?\n{0}\n\nOnce registered, every turn run in the window records this folder's changes in Work history. It is registered with GitHub auto-push off.",
+ "이 폴더를 프로젝트로 등록할까요?\n{0}\n\n이 폴더가 속한 프로젝트에서 작업할 때 폴더 변경을 기록합니다. GitHub 자동 푸시는 끈 채로 등록합니다.": "Register this folder as a project?\n{0}\n\nWork history tracks changes to this folder when you work in its project. It is registered with GitHub auto-push off.",
  "이 폴더를 프로젝트로 등록할까요? (이미 등록된 폴더면 정보를 갱신합니다)": "Register this folder as a project? (If it is already registered, its details are updated)",
  "이 폴더를 프로젝트에서 뺄까요? 폴더와 파일은 그대로 둡니다.\n{0}": "Remove this folder from the project? The folder and its files stay as they are.\n{0}",
  "이 폴더에서 새 대화로 시작합니다": "Starts a new conversation in this folder",
@@ -1304,5 +1304,9 @@
  "모델 목록을 불러오지 못했습니다. 설치 상태를 확인하고 다시 시도하세요.": "Could not load the models. Check the installed programs and try again.",
  "목록 새로고침": "Refresh models",
  "목록 확인 중…": "Checking models…",
- "사용할 수 없는 모델이나 강도가 있습니다. 표시된 항목을 다시 선택하세요.": "A model or reasoning effort is unavailable. Choose a replacement for each highlighted item."
+ "사용할 수 없는 모델이나 강도가 있습니다. 표시된 항목을 다시 선택하세요.": "A model or reasoning effort is unavailable. Choose a replacement for each highlighted item.",
+ "변경 목록 복원": "Restored change list",
+ "이 작업에서 만든 Git 커밋과 저장된 파일을 대조해 변경 목록을 복원했습니다.": "The change list was restored by matching the saved files to the Git commits made during this turn.",
+ "작업 기록 정정": "Work history correction",
+ "이 폴더의 변경이 다른 작업에 잘못 연결되어 대화 기록에서 분리했습니다. 아래에는 정정 전 원본이 표시됩니다.": "Changes in this folder were linked to the wrong turn. The link has been removed from conversation history. The original record is shown below."
 }

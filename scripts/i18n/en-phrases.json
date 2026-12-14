@@ -926,7 +926,7 @@
  "남은 한도가 이 값 이하인 모델에는 맡기지 않습니다. 요금제마다 있는 창만 봅니다.": "Work is not delegated to models whose remaining limit is at or below this value. Only the windows each plan has are checked.",
  "이 기기": "This device",
  "턴이 끝나면 소리와 알림으로 알리기": "Notify with a sound and a notification when a turn finishes",
- "이 폴더를 프로젝트로 등록할까요?\n{0}\n\n등록하면 창에서 도는 턴마다 이 폴더의 변경을 작업 기록에 남깁니다. GitHub 자동 푸시는 끈 채로 등록합니다.": "Register this folder as a project?\n{0}\n\nOnce registered, every turn run in the window records this folder's changes in Work history. It is registered with GitHub auto-push off.",
+ "이 폴더를 프로젝트로 등록할까요?\n{0}\n\n이 폴더가 속한 프로젝트에서 작업할 때 폴더 변경을 기록합니다. GitHub 자동 푸시는 끈 채로 등록합니다.": "Register this folder as a project?\n{0}\n\nWork history tracks changes to this folder when you work in its project. It is registered with GitHub auto-push off.",
  "파일 {0}개": "{0} {0|file|files}",
  "표시 {0}개": "{0} shown",
  "조건에 맞는 작업이 없습니다.": "No work matches the conditions.",
@@ -1389,5 +1389,9 @@
  "사용할 수 없는 모델이나 강도가 있습니다. 표시된 항목을 다시 선택하세요.": "A model or reasoning effort is unavailable. Choose a replacement for each highlighted item.",
  "목록 확인 중…": "Checking models…",
  "목록 새로고침": "Refresh models",
- "모델 목록을 불러오지 못했습니다. 설치 상태를 확인하고 다시 시도하세요.": "Could not load the models. Check the installed programs and try again."
+ "모델 목록을 불러오지 못했습니다. 설치 상태를 확인하고 다시 시도하세요.": "Could not load the models. Check the installed programs and try again.",
+ "변경 목록 복원": "Restored change list",
+ "이 작업에서 만든 Git 커밋과 저장된 파일을 대조해 변경 목록을 복원했습니다.": "The change list was restored by matching the saved files to the Git commits made during this turn.",
+ "작업 기록 정정": "Work history correction",
+ "이 폴더의 변경이 다른 작업에 잘못 연결되어 대화 기록에서 분리했습니다. 아래에는 정정 전 원본이 표시됩니다.": "Changes in this folder were linked to the wrong turn. The link has been removed from conversation history. The original record is shown below."
 }

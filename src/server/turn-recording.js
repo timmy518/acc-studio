@@ -107,8 +107,8 @@ function createTurnRecording({
 
   function beginTurnRecords(job, bin, prompt) {
     const bodyLength = prompt.length;
-    if (job.studio || shouldVersion(job.cwd)) {
-      try {
+    try {
+      if (job.studio || (shouldVersion(job.cwd) && versions.canSnapshotCwd?.(job) !== false)) {
         const manifest = versions.manifest(job.cwd);
         const materials = versions.materials(job.cwd, manifest);
         const referenceText = require('../versions/version-inputs').materialPrompt(materials);
@@ -139,14 +139,14 @@ function createTurnRecording({
               .run(job.version, new Date().toISOString(), recovery.compactionId);
           } catch {}
         }
-      } catch (e) {
-        // Studio needs an open version. A normal turn can continue with the prompt assembled so far.
-        if (job.studio) return { error: T('작업 버전 시작 실패 · {0}', e.message) };
-        job.version = null;
-        job.versionError = String(e.message || e);
-        console.error(`작업 버전 시작 실패(${job.id}): ${job.versionError}`);
-        preStartNote(job, T('⚠ 작업 기록을 시작하지 못해 이 턴은 기록 없이 진행합니다 · {0}', job.versionError));
       }
+    } catch (e) {
+      // Studio needs an open version. A normal turn can continue with the prompt assembled so far.
+      if (job.studio) return { error: T('작업 버전 시작 실패 · {0}', e.message) };
+      job.version = null;
+      job.versionError = String(e.message || e);
+      console.error(`작업 버전 시작 실패(${job.id}): ${job.versionError}`);
+      preStartNote(job, T('⚠ 작업 기록을 시작하지 못해 이 턴은 기록 없이 진행합니다 · {0}', job.versionError));
     }
     if (versions && !job.studio) {
       try { captureBaselines(job, bin, prompt); } catch {}

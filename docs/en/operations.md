@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-14 · v1.8.0
+> As of 2026-12-14 · v1.8.1
 
 This document covers how to keep the server running, when to use **Apply live** and **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -488,6 +488,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 - `src/server/version-routes.js` — work versions and file history, backup and vault access checks, context search and Studio workflow requests
 - `src/server/history-routes.js` — conversation and helper session history, steps, diffs, snapshot and usage queries, exports and summary requests
 - `src/server/window-status.js` — window model, folder and connection status, instructions, live events and replay of active jobs and pending approvals
+- Version 1.8.1 changes the work history store. Restart the server once all active turns have finished. The local `detached_versions` table holds reviewed link corrections. The `reviewed_changes` table stores verified change lists and commit IDs. Neither table overwrites the original snapshots. See [work history](version-control.md).
 - `src/server/command-workers.js` handles [lead mode](lead-mode.md) selection, model, effort and quota checks, control and results. Installing 1.8.0 changes startup code, so restart once after work finishes.
 - `src/server/agent-routes.js` — Checks the turn key for window tools and handles conversation lookup, messages, delegation, stops and setting changes. Branch and Studio tools each check their own key.
 - `src/server/job-routes.js` — Checks attachments and folders for requests from the page and queues each job with its conversation, model and effort. Handles job status, stops, forwarding and forks.

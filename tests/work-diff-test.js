@@ -146,3 +146,16 @@ test('pure-JS self-VCS diff engine matches hunk coordinates, counts, CRLF and tr
   assert.match((await getJs('enc',{view:'patch',path:'cr'})).patch,/-a\r\n/);
   assert.match((await getJs('enc',{view:'patch',path:'end'})).patch,/-x\n\\ No newline at end of file\n\+x\n/);
 });
+
+test('turn diffs honour attribution in watched and primary versions without narrowing parent comparisons', async () => {
+  const old = snap({ mine: 'v1', sibling: 'old' }), updated = snap({ mine: 'v2', sibling: 'new' });
+  record('prior-scope', old, old);
+  for (const id of ['primary-scope','watched-scope']) {
+    const initial = { base: old }, final = { after: updated, changes: [{ file: 'mine' }] };
+    (id === 'primary-scope' ? final : initial).attribution = 2;
+    db.prepare('INSERT INTO runs VALUES(?,?,?,?,?)').run(id,'project','prior-scope',JSON.stringify(initial),JSON.stringify(final));
+    assert.deepEqual((await get(id)).files.map(f => f.file), ['mine']);
+    await assert.rejects(get(id,{ view: 'source', path: 'sibling' }));
+    assert.deepEqual((await get(id,{ base: 'parent' })).files.map(f => f.file), ['mine', 'sibling']);
+  }
+});

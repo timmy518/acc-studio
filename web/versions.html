@@ -153,8 +153,8 @@ function reqText(s){
 function node(tag,text,parent,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;if(parent)parent.append(el);return el;}
 // A button whose job is done (data-done) stays disabled, so a finished registration cannot be pressed again.
 function button(label,parent,handler){const b=node('button',label,parent);b.type='button';b.className='sm';b.onclick=async()=>{b.disabled=true;try{await handler();}catch(e){get('message').textContent=e.message;}finally{if(!b.dataset.done)b.disabled=false;}};return b;}
-// Registering a folder changes what every later turn records, so it asks once more (the user's request, 2026-12-09).
-function confirmRegister(folder){return confirm(T('이 폴더를 프로젝트로 등록할까요?\n{0}\n\n등록하면 창에서 도는 턴마다 이 폴더의 변경을 작업 기록에 남깁니다. GitHub 자동 푸시는 끈 채로 등록합니다.', folder));}
+// Confirm before changing what later turns in this project record.
+function confirmRegister(folder){return confirm(T('이 폴더를 프로젝트로 등록할까요?\n{0}\n\n이 폴더가 속한 프로젝트에서 작업할 때 폴더 변경을 기록합니다. GitHub 자동 푸시는 끈 채로 등록합니다.', folder));}
 function section(label,parent){const d=node('details',null,parent,'record-section');node('summary',label,d);return d;}
 function detail(label,obj,parent){node('pre',value(obj),section(label,parent));}
 function linkVersion(label,id,parent){const a=node('a',label,parent);a.href='#'+id;return a;}
@@ -481,7 +481,19 @@ async function show(id){
   const banner=node('div',null,article,'banner'), folder=node('span',null,banner);
   node('span',r.folder.split(/[\\/]/).filter(Boolean).pop()||r.folder,folder,'bn');
   node('span',r.folder,folder,'bs').title=r.folder;
-  const convRef=f?.session||i.root||'';
+  if(r.detached){
+    syncBackLink('');
+    const notice=node('section',null,article,'card correction');
+    node('strong',T('작업 기록 정정'),notice,'warn');
+    node('p',T('이 폴더의 변경이 다른 작업에 잘못 연결되어 대화 기록에서 분리했습니다. 아래에는 정정 전 원본이 표시됩니다.'),notice);
+    node('div',r.folder,notice,'meta');
+  }else if(r.reviewedCommits?.length){
+    const notice=node('section',null,article,'card reviewed');
+    node('strong',T('변경 목록 복원'),notice);
+    node('p',T('이 작업에서 만든 Git 커밋과 저장된 파일을 대조해 변경 목록을 복원했습니다.'),notice);
+    node('div',r.reviewedCommits.map(c=>c.slice(0,8)).join(' · '),notice,'meta');
+  }
+  const convRef=r.detached?'':(f?.session||i.root||'');
   if(convRef){const cl=node('a',T('이 대화 통합 기록'),banner,'sm');cl.href='/versions#c='+encodeURIComponent(convRef);syncBackLink(convRef);
     api('/api/deleted?session='+encodeURIComponent(convRef)).then(d=>{if(!d||!d.deleted||!cl.isConnected)return;const s=node('span',T('(삭제된 대화)'),null,'bs');s.title=T('이 작업을 한 대화는 삭제되었습니다');cl.replaceWith(s);syncBackLink('')}).catch(()=>{});}
   if(i.registered===false){

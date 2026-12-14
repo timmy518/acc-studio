@@ -124,6 +124,26 @@ function fileRanking(files) {
   };
 }
 
+function initContextView(db) {
+  db.function('reviewed_context_summary', { deterministic: true }, (request, answer, changes) =>
+    makeSummary(request, answer, JSON.parse(changes).map(c => c.file)));
+  db.exec(`
+  CREATE TEMP VIEW IF NOT EXISTS visible_context_archive AS
+    SELECT a.id,a.entry_uid,a.project_id,a.conv_root,a.parent_conv,a.seq,a.run_id,a.task_id,a.rev_id,
+      a.agent,a.created_at,a.request_text,a.answer_text,a.tools_text,
+      CASE WHEN c.version IS NULL THEN a.summary ELSE
+        reviewed_context_summary(a.request_text,a.answer_text,c.changes) END AS summary,
+      CASE WHEN c.version IS NULL THEN a.files_json ELSE
+        (SELECT json_group_array(DISTINCT file) FROM (
+          SELECT json_extract(value,'$.file') AS file FROM json_each(c.changes)
+          UNION ALL SELECT value FROM json_each(a.files_json)
+        )) END AS files_json,
+      a.active_decisions_json,a.pinned,a.superseded_by
+    FROM context_archive a LEFT JOIN reviewed_changes c ON c.version=a.run_id
+    WHERE NOT EXISTS (SELECT 1 FROM detached_versions d WHERE d.version=a.run_id);
+  `);
+}
+
 class ContextIndex {
   constructor(db) {
     this.db = db;
@@ -131,6 +151,7 @@ class ContextIndex {
   }
 
   init() {
+    require('../../versions/version-corrections').initVersionCorrections(this.db);
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS context_archive (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -214,6 +235,7 @@ class ContextIndex {
       UPDATE context_archive SET pinned=1 WHERE pinned=0 AND superseded_by IS NOT NULL
         AND EXISTS(SELECT 1 FROM context_labels l WHERE l.entry_id=context_archive.id AND l.label='pinned');
     `);
+    initContextView(this.db);
   }
 
   _hasTable(name) {
@@ -318,11 +340,11 @@ class ContextIndex {
       const supBf = this._branchFilterSql('sup', projectId, tipRevId, taskId, lin);
       rows = this.db.prepare(`
         SELECT DISTINCT a.id, a.entry_uid, a.conv_root, a.seq, a.task_id, a.rev_id, a.agent, a.created_at, a.summary, a.files_json, a.pinned, ${rank.sql} AS file_match
-        FROM context_archive a
+        FROM visible_context_archive a
         LEFT JOIN context_labels l ON l.entry_id = a.id
         WHERE a.project_id = ?
           AND NOT EXISTS (
-            SELECT 1 FROM context_supersessions e JOIN context_archive sup ON sup.entry_uid = e.newer
+            SELECT 1 FROM context_supersessions e JOIN visible_context_archive sup ON sup.entry_uid = e.newer
             WHERE e.older = a.entry_uid AND ${supBf.sql}
           )
           AND (a.pinned = 1 OR l.label IN ('constraint', 'decision'))
@@ -333,7 +355,7 @@ class ContextIndex {
     } else {
       rows = this.db.prepare(`
         SELECT DISTINCT a.id, a.entry_uid, a.conv_root, a.seq, a.task_id, a.rev_id, a.agent, a.created_at, a.summary, a.files_json, a.pinned, ${rank.sql} AS file_match
-        FROM context_archive a
+        FROM visible_context_archive a
         LEFT JOIN context_labels l ON l.entry_id = a.id
         WHERE a.project_id = ?
           AND a.superseded_by IS NULL
@@ -489,7 +511,7 @@ class ContextIndex {
   }
 
   pinEntry(entryUid, { pinned = true, label = null, reason = '', source = 'user' } = {}) {
-    const row = this.db.prepare('SELECT * FROM context_archive WHERE entry_uid=?').get(entryUid);
+    const row = this.db.prepare('SELECT * FROM visible_context_archive WHERE entry_uid=?').get(entryUid);
     if (!row) throw Error('컨텍스트 항목을 찾을 수 없습니다: ' + entryUid);
     const safeReason = verbatim(reason || row.summary).text;
     this.db.prepare('UPDATE context_archive SET pinned=? WHERE id=?').run(pinned ? 1 : 0, row.id);
@@ -510,7 +532,7 @@ class ContextIndex {
   supersede(oldUid, newUid, { projectId = null, taskId = null, tipRevId = null } = {}) {
     this.db.exec('SAVEPOINT ctx_supersede');
     try {
-      const lookup = this.db.prepare('SELECT project_id, task_id, rev_id FROM context_archive WHERE entry_uid=?');
+      const lookup = this.db.prepare('SELECT project_id, task_id, rev_id FROM visible_context_archive WHERE entry_uid=?');
       const a = lookup.get(oldUid);
       const b = lookup.get(newUid);
       if (!a || !b || a.project_id !== b.project_id || (projectId && a.project_id !== projectId)) {
@@ -539,7 +561,7 @@ class ContextIndex {
   }
 
   _reindexEntry(entryId) {
-    const row = this.db.prepare('SELECT * FROM context_archive WHERE id=?').get(entryId);
+    const row = this.db.prepare('SELECT * FROM visible_context_archive WHERE id=?').get(entryId);
     if (!row) return;
     const labels = this.db.prepare('SELECT label FROM context_labels WHERE entry_id=?').all(entryId).map(x => x.label).join(' ');
     const files = JSON.parse(row.files_json || '[]').join(' ');
@@ -615,7 +637,7 @@ class ContextIndex {
         const sql = `
           SELECT a.*, snippet(context_fts, 6, '«', '»', '…', 18) AS hit_snippet
           FROM context_fts
-          JOIN context_archive a ON a.id = context_fts.entry_id
+          JOIN visible_context_archive a ON a.id = context_fts.entry_id
           WHERE context_fts MATCH ?
           ${where.length ? 'AND ' + where.join(' AND ') : ''}
           ORDER BY ${rank.sql} DESC, a.pinned DESC, a.id DESC
@@ -637,7 +659,7 @@ class ContextIndex {
 
     const sql = `
       SELECT a.*
-      FROM context_archive a
+      FROM visible_context_archive a
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
       ORDER BY ${rank.sql} DESC, a.pinned DESC, a.id DESC
       LIMIT ?
@@ -648,16 +670,16 @@ class ContextIndex {
 
   // Retrieve FULL lossless plaintext of a specific archive entry + optional surrounding conversation turns (`window`)
   getEntry(entryUid, { window = 0 } = {}) {
-    const r = this.db.prepare('SELECT * FROM context_archive WHERE entry_uid=?').get(entryUid);
+    const r = this.db.prepare('SELECT * FROM visible_context_archive WHERE entry_uid=?').get(entryUid);
     if (!r) throw Error('컨텍스트 항목을 찾을 수 없습니다: ' + entryUid);
     const main = this._formatRow(r, null, true);
 
     // Resolve active_decisions linked to this entry so caller immediately sees pre-edit decisions!
     if (main.active_decisions.length) {
       main.resolved_decisions = main.active_decisions.map(uid => {
-        const d = this.db.prepare('SELECT entry_uid, conv_root, seq, rev_id, agent, created_at, summary, pinned FROM context_archive WHERE entry_uid=?').get(uid);
+        const d = this.db.prepare('SELECT entry_uid, conv_root, seq, rev_id, agent, created_at, summary, pinned FROM visible_context_archive WHERE entry_uid=?').get(uid);
         if (!d) return null;
-        const lbls = this.db.prepare('SELECT label, reason FROM context_labels WHERE entry_id=(SELECT id FROM context_archive WHERE entry_uid=?)').all(uid);
+        const lbls = this.db.prepare('SELECT label, reason FROM context_labels WHERE entry_id=(SELECT id FROM visible_context_archive WHERE entry_uid=?)').all(uid);
         return { ...d, pinned: !!d.pinned, labels: lbls };
       }).filter(Boolean);
     }
@@ -665,7 +687,7 @@ class ContextIndex {
     const w = Math.min(Math.max(Number(window) || 0, 0), 10);
     if (w > 0 && r.conv_root) {
       const nearby = this.db.prepare(`
-        SELECT * FROM context_archive
+        SELECT * FROM visible_context_archive
         WHERE project_id = ? AND conv_root = ? AND seq BETWEEN ? AND ?
         ORDER BY seq ASC
       `).all(r.project_id, r.conv_root, r.seq - w, r.seq + w);
@@ -713,7 +735,7 @@ class ContextIndex {
     }
     const preEditDecisions = [];
     for (const uid of preEditIds) {
-      const r = this.db.prepare('SELECT * FROM context_archive WHERE entry_uid=?').get(uid);
+      const r = this.db.prepare('SELECT * FROM visible_context_archive WHERE entry_uid=?').get(uid);
       if (r && this._entryVisibleInBranch(r, lineage)) preEditDecisions.push(this._formatRow(r, null, false));
     }
     // Also find earlier no-code discussion turns mentioning the same file(s) within this branch lineage
@@ -868,14 +890,14 @@ class ContextIndex {
 
   stats(projectId = null) {
     const total = projectId
-      ? this.db.prepare('SELECT count(*) n FROM context_archive WHERE project_id=?').get(projectId).n
-      : this.db.prepare('SELECT count(*) n FROM context_archive').get().n;
+      ? this.db.prepare('SELECT count(*) n FROM visible_context_archive WHERE project_id=?').get(projectId).n
+      : this.db.prepare('SELECT count(*) n FROM visible_context_archive').get().n;
     const pinned = projectId
-      ? this.db.prepare('SELECT count(*) n FROM context_archive WHERE project_id=? AND pinned=1').get(projectId).n
-      : this.db.prepare('SELECT count(*) n FROM context_archive WHERE pinned=1').get().n;
+      ? this.db.prepare('SELECT count(*) n FROM visible_context_archive WHERE project_id=? AND pinned=1').get(projectId).n
+      : this.db.prepare('SELECT count(*) n FROM visible_context_archive WHERE pinned=1').get().n;
     const labelCounts = projectId
-      ? this.db.prepare('SELECT cl.label, count(*) n FROM context_labels cl JOIN context_archive a ON a.id=cl.entry_id WHERE a.project_id=? GROUP BY cl.label ORDER BY n DESC').all(projectId)
-      : this.db.prepare('SELECT label, count(*) n FROM context_labels GROUP BY label ORDER BY n DESC').all();
+      ? this.db.prepare('SELECT cl.label, count(*) n FROM context_labels cl JOIN visible_context_archive a ON a.id=cl.entry_id WHERE a.project_id=? GROUP BY cl.label ORDER BY n DESC').all(projectId)
+      : this.db.prepare('SELECT cl.label, count(*) n FROM context_labels cl JOIN visible_context_archive a ON a.id=cl.entry_id GROUP BY cl.label ORDER BY n DESC').all();
     const compactions = projectId
       ? this.db.prepare('SELECT * FROM context_compactions WHERE project_id=? ORDER BY id DESC LIMIT 10').all(projectId)
       : this.db.prepare('SELECT * FROM context_compactions ORDER BY id DESC LIMIT 10').all();
@@ -883,4 +905,4 @@ class ContextIndex {
   }
 }
 
-module.exports = { ContextIndex, extractFileMentions, extractAutoLabels, redactSecrets };
+module.exports = { ContextIndex, initContextView, extractFileMentions, extractAutoLabels, redactSecrets };

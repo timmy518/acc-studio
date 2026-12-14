@@ -261,7 +261,7 @@ function createHistoryRoutes({
       return record ? stepPage(req, res, url, record) : json(res, 404, { error: T('작업 과정 기록을 찾을 수 없습니다.') });
     }
     if (sid && url.searchParams.get('history') === '1' && versions && workRemoteOk(req)) return history(res, ids, view === 'timeline');
-    const stepRecs = turnStepsFor(ids);
+    const stepRecs = currentVersionLinks(turnStepsFor(ids));
     if (sid && versions) attachVersions(stepRecs, sid, ids);
     if (view === 'summary') {
       return json(res, 200, { records: stepRecs.map(r => ({
@@ -271,6 +271,20 @@ function createHistoryRoutes({
       })) });
     }
     return json(res, 200, { records: stepRecs });
+  }
+
+  // The step log is append-only. Resolve its cached pointer before merging
+  // database records, so a withdrawn snapshot cannot reappear as a second diff.
+  function currentVersionLinks(rows) {
+    const detached = versions?.detachedVersions?.();
+    if (!detached?.size) return rows;
+    return rows.map(r => {
+      if (!detached.has(r.version) && !r.versions?.some(v => detached.has(v.version))) return r;
+      const next = { ...r };
+      if (detached.has(r.version)) next.version = detached.get(r.version);
+      if (r.versions) next.versions = r.versions.filter(v => !detached.has(v.version));
+      return next;
+    });
   }
 
   function attachVersions(stepRecs, sid, ids) {
@@ -333,7 +347,7 @@ function createHistoryRoutes({
       ok: r.ok,
       steps: []
     });
-    for (const r of turnStepsFor(ids).filter(belongs)) records.set(r.jobId || r, { ...(compact ? timelineRecord(r) : r), finishedAt: r.ts });
+    for (const r of currentVersionLinks(turnStepsFor(ids).filter(belongs))) records.set(r.jobId || r, { ...(compact ? timelineRecord(r) : r), finishedAt: r.ts });
     for (const r of versions.conversationRuns([...ids])) {
       const key = r.jobId || r.version;
       const prev = records.get(key);

@@ -202,3 +202,12 @@ test('optional follow-up failures do not keep the slot or suppress cleanup', () 
   assert.equal(f.running.claude.size, 0);
   assert.equal(f.timers.length, 2);
 });
+
+test('a version from another folder never sends relative paths to the working folder journal', () => {
+  const f = fixture({ version: null, watchedMeta: {}, watchedBaselines: [1], fileJournal: 'watch' });
+  f.versions.commitWatchedChanges = () => [{ version: 'remote', projectName: 'P', changedFiles: ['f'] }];
+  f.finish({ ok: true });
+  assert.equal(f.done().version, 'remote');
+  assert.equal(f.all('capture').length, 0);
+  assert.equal(f.all('stop').length, 1);
+});

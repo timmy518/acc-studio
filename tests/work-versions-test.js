@@ -392,7 +392,7 @@ async function main(){
     assert.equal(group([{kind:'message',data:{role:'user',summary:'a',ts:'1',session_id:'a',agent:'codex'}},{kind:'message',data:{role:'assistant',summary:'b',ts:'2',session_id:'fork',agent:'codex'}}]).length,2);
     assert.ok(!tracked.some(r=>r.jobId===jobId));
   });
-  await test('cross-cwd edits to registered git projects automatically record turn diffs while skipping untouched projects',async()=>{
+  await test('a scratch turn records confirmed edits but excludes concurrent writes in a different registered Git project',async()=>{
     const {execFileSync}=require('node:child_process');
     const regEdited=path.join(temp,'reg-git-edited'), regIdle=path.join(temp,'reg-git-idle'), scratchCwd=path.join(temp,'scratch-chat');
     for(const d of [regEdited,regIdle,scratchCwd])fs.mkdirSync(d,{recursive:true});
@@ -406,13 +406,20 @@ async function main(){
     await api('/api/work-versions/projects',{projectId:'reg-edited',name:'등록 수정 프로젝트',folder:regEdited});
     await api('/api/work-versions/projects',{projectId:'reg-idle',name:'등록 미변경 프로젝트',folder:regIdle});
     fixture({
-      assertNoServerEnv:true,
+      assertNoServerEnv:true, delay:{claude:1200},
       externalEdits:[
         {path:path.join(regEdited,'app.js'),text:'export const v = 2;\n'},
         {path:path.join(regEdited,'ignored.log'),text:'secret noise ignored by git\n'}
       ]
     });
     const {jobId}=await api('/api/send',{agent:'claude',text:'cross-cwd registered edit test',cwd:scratchCwd,resume:false});
+    // The CLI starts after baseline capture. Change a separate repository
+    // from this test process while the CLI is working in the scratch folder.
+    const edited=()=>fs.readFileSync(path.join(regEdited,'app.js'),'utf8').includes('v = 2');
+    for(let i=0;i<200&&!edited();i++)await wait(25);
+    assert.ok(edited(),'the fake CLI completed its edit');
+    fs.writeFileSync(path.join(regIdle,'idle.js'),'export const v = 99;\n');
+    assert.ok((await api('/api/meta')).running.claude.includes(jobId),'the external write overlapped the CLI turn');
     let watchedRun=null;
     for(let i=0;i<100&&!watchedRun;i++){
       const rows=await api('/api/work-versions?changedOnly=1&q=cross-cwd%20registered%20edit%20test');
@@ -425,7 +432,7 @@ async function main(){
     const diffRes=await api('/api/work-versions/'+watchedRun.id+'/diff?editor=claude');
     assert.deepEqual(diffRes.files.map(f=>[f.file,f.editors]),[['app.js',['claude']]]);
     const idleRuns=(await api('/api/work-versions')).filter(r=>r.project==='reg-idle');
-    assert.equal(idleRuns.length,0,'untouched registered project must produce 0 runs');
+    assert.equal(idleRuns.length,0,'a concurrent change to another registered project must produce 0 runs for this turn');
     const stepRecs=(await api('/api/steps?history=1&session='+watchedRun.final.session)).records;
     const stepTurn=stepRecs.find(r=>r.jobId===jobId);
     assert.equal(stepTurn?.version,watchedRun.id);

@@ -4,6 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.8.1 — 2026-12-14
+
+- Work history now compares registered folders in the conversation’s project by default. Confirmed tool edits elsewhere get separate records. See [tracking scope](docs/en/projects.md).
+- Turns stay active until they end, even after 12 hours. A pre-edit read from a denied or cancelled edit no longer counts as a write.
+- When a reviewed version link is detached, conversation lists, diffs and context searches reflect the correction. Old links open a notice and the original snapshot. A restored change list shows the Git commits used to verify the files. See [work history](docs/en/version-control.md).
+
 ## 1.8.0 — 2026-12-14
 
 - [Lead mode](docs/en/lead-mode.md) lets you choose a lead and workers or let the lead select models and reasoning efforts per task.

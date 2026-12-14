@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/settings-env.md)
 
-> As of 2026-12-11 · v1.6.1
+> As of 2026-12-14 · v1.8.1
 
 This document gathers the settings that are not on any screen: the commands and arguments that start the server, every environment variable the code reads, and where the configuration and state files the program creates and reads are kept. Settings you change on screen are in [settings.md](settings.md).
 
@@ -188,7 +188,7 @@ These are all the names the code reads with `process.env.`, grouped. "Read by" m
 | `WORK_ENABLE_FILE_JOURNAL` | None | `1` turns on the file change journal (record, vault and backup folders excluded) | Server | None |
 | `WORK_DISABLE_TOUCHED` | None | `1` turns off the before-and-after record of files a turn touched | Server | None |
 | `WORK_ALLOW_TEMP_AUTO` | None | `1` also includes folders under AppData and /tmp in automatic recording | Server | None |
-| `WORK_SCOPE_BASELINES` | None | `1` collects baselines only from projects related to that turn | Server | None |
+| `WORK_SCOPE_BASELINES` | `1` | Compare registered folders in the current project. `0` compares all registered folders | Server | None |
 | `WORK_MAX_FILE_BYTES` | 512 MiB | Largest single file to snapshot | Server | None |
 | `WORK_MAX_TOTAL_BYTES` | 2 GiB | Total size to snapshot at once | Server | None |
 | `WORK_MAX_ENTRIES` | 50,000 | Number of files to record at once | Server | None |
