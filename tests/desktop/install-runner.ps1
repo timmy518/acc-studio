@@ -33,6 +33,7 @@ $entry = $assembly.GetType('AccStudio.Setup.Setup', $true)
 $flags = [Reflection.BindingFlags]'NonPublic,Static'
 if (-not $entry.GetMethod('HasFramework', $flags).Invoke($null, $null)) { throw '.NET Framework missing' }
 $progress = [System.Progress[string]]::new()
+Add-Type -Path (Join-Path $PSScriptRoot 'RunnerWindow.cs')
 $installed = $false
 $app = $null
 try {
@@ -73,9 +74,11 @@ try {
     [IO.File]::WriteAllText($marker, 'retained')
 } finally {
     if ($null -ne $app -and -not $app.HasExited) {
-        if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000)) {
+        $requested = $app.CloseMainWindow() -or [RunnerWindow]::Close($app)
+        if (-not $requested -or -not $app.WaitForExit(15000) -or $app.ExitCode -ne 0) {
             throw 'The fresh connection screen did not close'
         }
+        Write-Output 'PASS installed window closed normally'
     }
     if ($installed) {
         $uninstaller = Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/x "' + $package + '" /qn /norestart')
