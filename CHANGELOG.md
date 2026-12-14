@@ -4,6 +4,10 @@
 
 The server version is in `package.json` and the Windows app version is in `desktop/release.json`. The newest changes appear first.
 
+## Desktop 0.1.11 — 2026-12-15
+
+Fixed Windows Installer error 1603 when running the setup EXE after installing the same build with the standalone MSI. Both installers now use the same MSI filename. [Reinstallation guide](docs/en/desktop.md)
+
 ## Desktop 0.1.10 — 2026-12-14
 
 Fixed a startup issue where switching languages after a failed connection saved the failed port for automatic reconnection. Desktop settings now labels the bundled server version separately from the connected server version. [Connecting to an existing server](docs/en/desktop.md)

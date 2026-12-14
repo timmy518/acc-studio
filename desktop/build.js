@@ -83,16 +83,20 @@ function bundleSetup(compiler, name) {
     'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/43207df9-e138-4c66-b6d4-73b5f82d6702/' + exe,
     runtimeHash);
   const msi = path.join(out, name + '.msi');
+  // Windows Installer looks for the registered filename on a same-product
+  // reinstall, including when the previous install used the standalone MSI.
+  const msiName = path.basename(msi);
   const setup = path.join(out, name + '-Setup.exe');
   write('Payload.cs', 'namespace AccStudio.Setup { internal static class Payload {\n' +
     'internal const string Runtime = "' + runtimeHash + '";\n' +
+    'internal const string MsiName = ' + JSON.stringify(msiName) + ';\n' +
     'internal const string Msi = "' + signature(msi) + '";\n' +
     'internal const string App = "' + signature(path.join(app, 'ACC Studio.exe')) + '";\n} }\n');
   run(compiler, ['/nologo', '/target:winexe', '/optimize+', '/platform:x64', '/utf8output', '/warnaserror+',
     '/deterministic', '/codepage:65001', '/langversion:latest', '/out:' + setup,
     '/win32icon:' + path.join(out, 'studio.ico'), '/win32manifest:' + path.join(out, 'Assembly.manifest'),
     '/reference:System.Windows.Forms.dll,System.Drawing.dll,System.Web.Extensions.dll',
-    '/resource:' + runtime + ',WebView2.exe', '/resource:' + msi + ',Desktop.msi',
+    '/resource:' + runtime + ',WebView2.exe', '/resource:' + msi + ',' + msiName,
     '/resource:' + path.join(out,'strings.json') + ',strings.json',
     path.join(out, 'Version.cs'), path.join(out, 'Payload.cs'),
     path.join(__dirname, 'setup/Dialog.cs'), path.join(__dirname, 'setup/Setup.cs')]);

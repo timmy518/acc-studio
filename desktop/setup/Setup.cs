@@ -104,7 +104,7 @@ namespace AccStudio.Setup
             try
             {
                 bool needWebView = verifyOnly || !HasWebView();
-                using (var msi = Extract(folder, "Desktop.msi", Payload.Msi))
+                using (var msi = Extract(folder, Payload.MsiName, Payload.Msi))
                 using (var runtime = needWebView ? Extract(folder, "WebView2.exe", Payload.Runtime) : null)
                 {
                     if (verifyOnly) return 0;
@@ -123,7 +123,7 @@ namespace AccStudio.Setup
             finally
             {
                 // Never recursively remove a temporary directory.
-                try { File.Delete(Path.Combine(folder, "Desktop.msi")); } catch (IOException) { }
+                try { File.Delete(Path.Combine(folder, Payload.MsiName)); } catch (IOException) { }
                 try { File.Delete(Path.Combine(folder, "WebView2.exe")); } catch (IOException) { }
                 try { Directory.Delete(folder); } catch (IOException) { }
             }

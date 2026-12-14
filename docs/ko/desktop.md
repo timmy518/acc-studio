@@ -26,6 +26,7 @@ Windows 10 또는 11 x64에서 .NET Framework 4.8 이상을 사용하세요. 서
 다음 두 배포본은 WebView2가 설치된 PC에서 사용할 수 있습니다. 설치 프로그램을 실행한 경우 추가로 받을 필요가 없습니다.
 
 - **MSI**를 열면 현재 Windows 사용자 계정의 `%LOCALAPPDATA%\Programs\ACC Studio Desktop`에 설치하고 시작 메뉴와 바탕 화면에 바로 가기를 만듭니다. 설치한 뒤 **ACC Studio Desktop**을 실행하세요.
+- **재설치**할 때는 먼저 트레이에서 「프로그램 종료」를 선택하세요. 0.1.11부터 같은 빌드의 설치 EXE와 MSI를 어느 순서로든 쓸 수 있습니다. Windows가 처음 설치한 MSI의 이름을 기록하므로 내려받은 MSI의 파일명은 그대로 두세요. 이전 빌드에서 두 방식을 바꾸다가 오류 1603이 발생했다면 최신 설치 EXE로 업데이트하세요.
 - **ZIP**은 원하는 폴더에 전부 풀고 안의 `ACC Studio.exe`를 엽니다. 함께 들어 있는 DLL과 `server` 폴더가 필요합니다. 대화 기록은 이 폴더 밖에 보관합니다.
 - **업데이트** 전에 진행 중인 작업을 끝내고 트레이에서 「프로그램 종료」를 선택하세요. 설치판은 새 설치 파일이나 MSI를 실행하고 ZIP판은 새 폴더에 푸세요. 설치판은 Windows 설정의 설치된 앱에서 지울 수 있습니다. 두 방식 모두 사용자 데이터는 남겨 둡니다.
 
@@ -132,6 +133,6 @@ Node.js 24, jj, Dolt와 Windows용 node-pty를 포함합니다. 전용 서버는
 - `npm run desktop:build`는 `desktop/out/ACC Studio/ACC Studio.exe`를 만듭니다. `npm run desktop:package`는 `desktop/out`에 단일 설치 EXE, MSI, ZIP과 `SHA256SUMS.txt`를 추가합니다. 빌드는 매번 `desktop/out`을 다시 만들므로 프로그램은 다른 폴더로 복사해서 사용하세요. 이전 빌드에 생성 표식이 없으면 먼저 폴더를 옮기세요.
 - `npm run desktop:verify`는 설치 EXE의 `--verify` 모드로 내장 MSI와 WebView2의 해시를 검사합니다. 이어서 Windows에 앱을 등록하지 않고 MSI와 ZIP을 임시 폴더에 각각 풀어 파일 목록과 해시를 확인합니다.
 - `npm run desktop:test`는 `desktop/test-out`에 따로 빌드하고 실제 Windows 창에서 가짜 CLI로 요청과 응답을 확인합니다.
-- GitHub의 임시 Windows 환경에서는 먼저 설치 EXE의 실제 설치 절차를 호출합니다. 설치한 파일과 두 바로 가기를 확인하고 연결 창을 연 뒤 프로그램을 제거합니다. 사용자 데이터용 확인 파일이 남는지도 검사합니다. 이어서 작은 구버전 시험 패키지 위에 새 버전을 설치합니다. 예전 파일 정리, 서버 파일 교체, 바로 가기와 사용자 데이터 유지, 구버전 덮어쓰기 차단, 업데이트 후 제거를 확인합니다. 개인 PC에서는 `desktop:verify`를 사용하세요.
+- GitHub의 임시 Windows 환경에서는 먼저 설치 EXE의 실제 설치 절차를 호출합니다. 같은 빌드를 EXE 다음에 MSI로, MSI 다음에 EXE로 재설치하고 파일과 바로 가기를 검사합니다. 연결 창이 열리는지, 재설치와 제거 후에도 사용자 데이터용 확인 파일이 남는지 확인합니다. 이어서 작은 구버전 시험 패키지 위에 새 버전을 설치합니다. 예전 파일 정리, 서버 파일 교체, 바로 가기와 사용자 데이터 유지, 구버전 덮어쓰기 차단, 업데이트 후 제거를 확인합니다. 개인 PC에서는 `desktop:verify`를 사용하세요.
 
 Windows x64에서 Node.js 24 이상과 Git을 준비하고 이 브랜치에서 `npm ci`를 실행하세요. `node --test tests/desktop/desktop-test.js`는 임시 프로필과 가짜 CLI로 중복 기동, 사용 중 재시작 거절, 유휴 재시작, 기록 유지와 종료를 확인합니다. 기존 대화의 데이터 경로로 시험하지 마세요.

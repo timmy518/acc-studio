@@ -6,7 +6,7 @@
 
 **English** | [한국어](README.ko.md)
 
-**Windows desktop 0.1.10** · Open a successful [desktop build](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml?query=branch%3Adesktop-version) and download the single file ending in `-Setup.exe`. It installs WebView2 if needed. [Connect to an existing or dedicated server](docs/en/desktop.md) and reopen the last conversation and its saved text draft on restart. Desktop settings shows the connected and bundled server versions separately and lets you manage permissions for each server. Switching languages after a failed connection keeps your saved startup settings. To update, choose **Quit** from the tray and run the new installer.
+**Windows desktop 0.1.11** · Open a successful [desktop build](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml?query=branch%3Adesktop-version) and download the single file ending in `-Setup.exe`. It installs WebView2 if needed. [Connect to an existing or dedicated server](docs/en/desktop.md) and reopen the last conversation and its saved text draft on restart. Desktop settings shows the connected and bundled server versions separately and lets you manage permissions for each server. Choose **Quit** in the tray before updating or reinstalling. You can switch between the setup EXE and the original, unrenamed MSI from the same build.
 
 <p align="center">
   <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: the accent-coloured top bar, conversation list on the left, conversation in the middle, the two-line composer at the bottom, usage panel on the right" width="100%">

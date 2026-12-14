@@ -34,6 +34,23 @@ $flags = [Reflection.BindingFlags]'NonPublic,Static'
 if (-not $entry.GetMethod('HasFramework', $flags).Invoke($null, $null)) { throw '.NET Framework missing' }
 $progress = [System.Progress[string]]::new()
 Add-Type -Path (Join-Path $PSScriptRoot 'RunnerWindow.cs')
+function Invoke-DesktopTestMsi([string]$mode, [string]$path) {
+    $result = Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ($mode + ' "' + $path + '" /qn /norestart')
+    return $result.ExitCode
+}
+$source = Join-Path $out 'ACC Studio'
+$files = Get-ChildItem -LiteralPath $source -Recurse -File
+function Assert-DesktopInstall {
+    foreach ($file in $links) {
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw 'Shortcut missing' }
+    }
+    foreach ($file in $files) {
+        $target = Join-Path $destination $file.FullName.Substring($source.Length + 1)
+        if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $target).Hash) {
+            throw "Installed file did not match the package: $($file.Name)"
+        }
+    }
+}
 $installed = $false
 $app = $null
 try {
@@ -41,18 +58,13 @@ try {
     if ($code -ne 0) { throw "Setup failed with code $code" }
     $installed = $true
     if (-not $entry.GetMethod('HasWebView', $flags).Invoke($null, $null)) { throw 'WebView2 missing' }
-    foreach ($file in $links) {
-        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw 'Shortcut missing' }
-    }
-    $source = Join-Path $out 'ACC Studio'
-    $files = Get-ChildItem -LiteralPath $source -Recurse -File
-    foreach ($file in $files) {
-        $target = Join-Path $destination $file.FullName.Substring($source.Length + 1)
-        if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $target).Hash) {
-            throw "Installed file did not match the package: $($file.Name)"
-        }
-    }
+    Assert-DesktopInstall
     Write-Output "PASS installed $($files.Count) files, WebView2 and both shortcuts"
+    # Reconfiguration must use the same package name even from another folder.
+    $code = Invoke-DesktopTestMsi '/i' $package
+    if ($code -ne 0) { throw "Standalone MSI after Setup failed with code $code" }
+    Assert-DesktopInstall
+    Write-Output 'PASS same build reinstalled with the MSI after Setup'
     $exe = Join-Path $destination 'ACC Studio.exe'
     $app = Start-Process -FilePath $exe -WorkingDirectory $destination -ArgumentList '--setup' -WindowStyle Hidden -PassThru
     $ready = $false
@@ -81,8 +93,8 @@ try {
         Write-Output 'PASS installed window closed normally'
     }
     if ($installed) {
-        $uninstaller = Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ('/x "' + $package + '" /qn /norestart')
-        if ($uninstaller.ExitCode -ne 0) { throw "Removal failed with code $($uninstaller.ExitCode)" }
+        $code = Invoke-DesktopTestMsi '/x' $package
+        if ($code -ne 0) { throw "Removal failed with code $code" }
     }
 }
 foreach ($file in (@($exe) + $links)) {
@@ -91,14 +103,23 @@ foreach ($file in (@($exe) + $links)) {
 if ([IO.File]::ReadAllText($marker) -ne 'retained') { throw 'Uninstall modified user data' }
 Write-Output 'PASS uninstall removed the program and shortcuts and retained user data'
 
+# An MSI-first install registers the published filename. With a different
+# temporary name, rerunning Setup used to fail at RegisterProduct (1603).
+if ((Invoke-DesktopTestMsi '/i' $package) -ne 0) { throw 'Standalone MSI install failed' }
+try {
+    $code = $entry.GetMethod('Install', $flags).Invoke($null, [object[]]@($progress, $false))
+    if ($code -ne 0) { throw "Setup after standalone MSI failed with code $code" }
+    Assert-DesktopInstall
+    if ([IO.File]::ReadAllText($marker) -ne 'retained') { throw 'Reinstall modified user data' }
+    Write-Output 'PASS same build reinstalled with Setup after the MSI and retained user data'
+} finally {
+    if ((Invoke-DesktopTestMsi '/x' $package) -ne 0) { throw 'Could not uninstall the reinstall test' }
+}
+
 # Exercise an upgrade separately from the clean install. The fixture uses
 # the shipping installer generator and its own data-free, tiny file tree.
 $fixture = & node.exe (Join-Path $PSScriptRoot 'upgrade-fixture.js')
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $fixture -PathType Leaf)) { throw 'Fixture build failed' }
-function Invoke-DesktopTestMsi([string]$mode, [string]$path) {
-    $result = Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ($mode + ' "' + $path + '" /qn /norestart')
-    return $result.ExitCode
-}
 $oldOnly = Join-Path $destination 'old-only.txt'
 $engine = Join-Path $destination 'server\desktop\engine.js'
 $expected = (Get-FileHash -LiteralPath (Join-Path $source 'server\desktop\engine.js')).Hash

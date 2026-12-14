@@ -4,6 +4,10 @@
 
 서버 버전은 `package.json`에, Windows 프로그램 버전은 `desktop/release.json`에 기록합니다. 아래는 최신 변경 순입니다.
 
+## Desktop 0.1.11 — 2026-12-15
+
+같은 빌드의 MSI로 설치한 뒤 설치 EXE를 실행하면 Windows Installer 오류 1603이 나던 문제를 고쳤습니다. 두 설치 방식이 같은 MSI 파일명을 사용합니다. [재설치 안내](docs/ko/desktop.md)
+
 ## Desktop 0.1.10 — 2026-12-14
 
 접속에 실패한 뒤 언어를 바꾸면 실패한 포트로 자동 연결되던 문제를 고쳤습니다. 데스크톱 설정에서 현재 서버와 내장 서버의 버전을 구분해 표시합니다. [기존 서버 연결 안내](docs/ko/desktop.md)
