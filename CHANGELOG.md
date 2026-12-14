@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.1 — 2026-12-15
+
+The [Usage panel](docs/en/operations.md#cost-estimates-in-the-usage-tab) includes historical GPT-6.3 Astra turns and helper threads in API cost estimates. When request sizes are available, only long requests receive long-context rates. The window also counts Codex cache writes just once in displayed input totals.
+
 ## 1.9.0 — 2026-12-15
 
 Browser tabs use Chrome first and no longer launch Edge automatically. [ACC Studio for Chrome](docs/en/side-pane.md#connect-a-chrome-tab) pairs one signed-in tab with a conversation. Review each read, click or text entry in the extension window.
