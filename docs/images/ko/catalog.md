@@ -9,8 +9,11 @@
 |---|---|---|
 | **desktop-setup**<br>[그림](dark/desktop-setup.png) | **데스크톱 · Windows 설치** · 1366px<br>현재 계정에 설치할 구성 요소와 설치 위치를 확인합니다. | 실제 설치 창에서 WebView2가 필요한 경우를 표시 |
 | **desktop-setup-ready**<br>[그림](dark/desktop-setup-ready.png) | **데스크톱 · 설치 완료** · 1366px<br>설치를 마친 뒤 프로그램을 바로 실행할 수 있습니다. | 실제 설치 창의 완료 화면 |
-| **desktop-connect**<br>[그림](dark/desktop-connect.png) | **데스크톱 · 기존 서버 연결** · 1024px<br>기존 서버의 포트와 다음 실행 때 자동으로 연결할지 선택합니다. | 실제 프로그램에 내장하는 한국어 연결 화면 |
-| **desktop-start**<br>[그림](dark/desktop-start.png) | **데스크톱 · 전용 서버 시작** · 1024px<br>전용 서버 포트를 확인합니다. 기본 접속 범위는 이 PC입니다. | 한국어 연결 화면에서 전용 서버 시작을 선택 |
+| **desktop-connect**<br>[그림](dark/desktop-connect.png) | **데스크톱 · 기존 로컬 서버 연결** · 1024px<br>기존 서버의 포트와 다음 실행 때 자동으로 연결할지 선택합니다. | 실제 프로그램에 내장하는 한국어 연결 화면 |
+| **desktop-start**<br>[그림](dark/desktop-start.png) | **데스크톱 · 독립 실행** · 1024px<br>내장 서버를 시작합니다. 기본 접속 범위는 이 PC입니다. | 처음 실행할 때의 한국어 연결 화면 |
+| **desktop-remote**<br>[그림](dark/desktop-remote.png) | **데스크톱 · 원격 서버 연결** · 1024px<br>다른 PC에서 실행 중인 서버의 HTTPS 주소를 입력합니다. | 원격 서버 연결을 선택하고 예시 주소를 입력한 화면 |
+| **desktop-remote-bar**<br>[그림](dark/desktop-remote-bar.png) | **데스크톱 · 원격 로그인 주소** · 1120px<br>비밀번호를 입력하기 전에 도구 모음에서 접속 주소를 확인합니다. | 로그인 전의 도구 모음에 예시 주소를 표시 |
+| **desktop-remote-connected**<br>[그림](dark/desktop-remote-connected.png) | **데스크톱 · 원격 연결 상태** · 1024px<br>로그인한 서버의 주소와 상태를 확인하고 연결을 끊을 수 있습니다. | 시연용 원격 연결 정보가 있는 데스크톱 설정 |
 | **desktop-account**<br>[그림](dark/desktop-account.png) | **데스크톱 · CLI 세션 표시** · 1024px<br>Windows 계정의 세션을 전용 서버에 표시할 때 볼 수 있는 사람을 확인합니다. | 전용 서버에서 CLI 세션 표시를 선택 |
 | **desktop-connected**<br>[그림](dark/desktop-connected.png) | **데스크톱 · 연결 상태** · 1024px<br>기존 서버와 연결된 상태에서 주소와 서버 버전을 봅니다. | 시연용 연결 정보를 사용한 내장 설정 화면 |
 | **desktop-consent**<br>[그림](dark/desktop-consent.png) | **데스크톱 · 알림 요청** · 1024px<br>알림을 허용하기 전에 요청한 서버와 표시 내용을 확인합니다. | 데스크톱 권한 화면에 알림 요청을 표시 |

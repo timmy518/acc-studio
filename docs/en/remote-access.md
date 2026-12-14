@@ -6,6 +6,8 @@
 
 By default the server opens only on this PC. To use it from a phone or another PC, pick one of the four routes below. ACC Studio does not include a connection program such as Tailscale. You download any program you need from the service's official site, install it yourself and use it with your own account. On every route, other devices sign in with the password.
 
+In **Windows desktop 0.2.0 or later**, choose [Remote server](desktop.md) and enter the HTTPS address you set up, such as `https://studio.example.org:8443`. You can also paste a sign-in URL or chat link directly from your browser. Installing the app on a remote PC leaves the server’s network and access settings unchanged.
+
 ## Contents
 
 - [Which route to pick](#which-route-to-pick)

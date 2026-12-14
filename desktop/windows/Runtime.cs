@@ -16,20 +16,41 @@ namespace AccStudio
     // Persist only the connection choice. Never store a password or the meta response.
     internal sealed class Choice
     {
+        internal static Choice FirstRun() => new Choice { own = true, port = 47863 };
         public bool own { get; set; }
+        public string remote { get; set; }
         public int port { get; set; } = 47862;
         public bool lan { get; set; }
         public bool auto { get; set; } = true;
         public bool sessions { get; set; }
         public string lang { get; set; }
         public bool remembered { get; set; }
-        internal Uri Address => new Uri("http://127.0.0.1:" + port + "/");
-        internal bool Valid => port >= 1024 && port <= 65535;
+        public int localPort { get; set; }
+        public int dedicatedPort { get; set; }
+        public string lastRemote { get; set; }
+        internal string OpenChat { get; set; }
+        internal void KeepAddresses(Choice previous)
+        {
+            localPort = !Remote && !own ? port : previous?.LocalPort ?? 47862;
+            dedicatedPort = own ? port : previous?.DedicatedPort ?? 47863;
+            lastRemote = Remote ? remote : previous?.LastRemote;
+        }
+        internal int LocalPort => !Remote && !own ? port : localPort >= 1024 && localPort <= 65535 ? localPort : 47862;
+        internal int DedicatedPort => own ? port : dedicatedPort >= 1024 && dedicatedPort <= 65535 ? dedicatedPort : 47863;
+        internal string LastRemote => Remote ? remote : RemoteServer.Origin(lastRemote);
+        internal bool Remote => remote != null;
+        internal Uri Address => Remote ? new Uri(remote) : new Uri("http://127.0.0.1:" + port + "/");
+        internal bool Valid => Remote
+            ? !own && !lan && !sessions && port == 0 && RemoteServer.Origin(remote) == remote
+            : port >= 1024 && port <= 65535;
+        internal string Profile => Remote ? RemoteServer.Profile(remote) :
+            Path.Combine(Runtime.Home, own ? "private" : "connected", port.ToString());
     }
 
     internal sealed class Request
     {
         public string action { get; set; }
+        public string remote { get; set; }
         public string permission { get; set; }
         public int number { get; set; }
         public int port { get; set; }
@@ -44,6 +65,8 @@ namespace AccStudio
     // values in memory only, including a port number still being entered.
     internal sealed class Draft
     {
+        public bool remote { get; set; }
+        public string address { get; set; }
         public string attachPort { get; set; }
         public string ownPort { get; set; }
         public bool own { get; set; }
@@ -114,7 +137,9 @@ namespace AccStudio
         internal static bool SameOrigin(Uri server, string target)
         {
             return server != null && Uri.TryCreate(target, UriKind.Absolute, out var uri)
-                && uri.Scheme == Uri.UriSchemeHttp && uri.Host == "127.0.0.1"
+                && uri.Scheme == server.Scheme && uri.IdnHost == server.IdnHost
+                && (server.Scheme == Uri.UriSchemeHttps ||
+                    (server.Scheme == Uri.UriSchemeHttp && server.Host == "127.0.0.1"))
                 && uri.Port == server.Port && string.IsNullOrEmpty(uri.UserInfo);
         }
 
@@ -143,6 +168,7 @@ namespace AccStudio
 
         internal static async Task<Status> Probe(Choice choice, bool full)
         {
+            if (choice.Remote) return await RemoteServer.Probe(choice, full);
             try
             {
                 using (var timeout = new System.Threading.CancellationTokenSource(3000))
@@ -180,6 +206,10 @@ namespace AccStudio
 
         internal static async Task<Status> Connect(Choice choice)
         {
+            if (choice.Remote) {
+                if (!choice.Valid) throw new ServerError(RemoteServer.InvalidAddress);
+                return await Probe(choice, true) ?? throw new ServerError("원격 ACC Studio를 확인하지 못했습니다. 주소, 네트워크와 HTTPS 인증서를 확인하세요.");
+            }
             if (!choice.Valid) throw new ServerError("포트는 1024부터 65535까지 입력하세요.");
             if (!choice.own)
                 return await Probe(choice, true) ?? throw new ServerError("이 포트에서 ACC Studio를 확인하지 못했습니다. 서버와 포트 번호를 확인하세요.");
@@ -224,7 +254,7 @@ namespace AccStudio
         // restart route still checks for running jobs and refuses races with 409.
         internal static async Task Stop(Choice choice)
         {
-            if (!choice.own) return;
+            if (!choice.own || choice.Remote) return;
             var owner = Owner();
             var status = await Probe(choice, false);
             if (owner == null && status == null && Owner() == null && !IsNode(Read<RuntimeInfo>(Running)?.serverPid ?? 0)) return;

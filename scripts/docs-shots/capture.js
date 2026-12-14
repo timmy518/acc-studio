@@ -607,9 +607,11 @@ async function shoot(page, st, shot) {
     const { render } = require('../../desktop/render');
     await page.go('data:text/html;charset=utf-8;base64,' + Buffer.from(render(LANG)).toString('base64'));
     const own = shot.desktop === 'own' || shot.desktop === 'detached';
-    const state = { panel: shot.desktop !== 'bar', reset: true, port: own ? 47863 : 47862,
+    const remote = shot.desktop.startsWith('remote');
+    const state = { panel: !['bar', 'remote-bar'].includes(shot.desktop), reset: true, port: remote ? 0 : own ? 47863 : 47862,
+      remote: remote ? 'https://studio.example.org:8443/' : null, signedIn: shot.desktop === 'remote-connected',
       own, sessions: !!shot.accountSessions, auto: true, detached: shot.desktop === 'detached',
-      connected: ['bar', 'connected', 'detached', 'consent', 'permissions', 'retry'].includes(shot.desktop),
+      connected: ['bar', 'connected', 'remote-connected', 'remote-bar', 'detached', 'consent', 'permissions', 'retry'].includes(shot.desktop),
       // An existing server can still be running an earlier release.
       version: shot.desktop === 'connected' ? '1.8.0' : require('../../package.json').version };
     if (shot.desktop === 'consent') { state.asking = 'notifications'; state.number = 1; }

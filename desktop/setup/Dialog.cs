@@ -130,7 +130,7 @@ namespace AccStudio.Setup
             language.Text = English ? "KO" : "English";
             var v = Assembly.GetExecutingAssembly().GetName().Version;
             version.Text = "Windows x64    ·    " + v.ToString(3);
-            detail.Text = done ? T("설치를 마쳤습니다. 기존 서버에 연결하거나 전용 서버를 시작하세요.") :
+            detail.Text = done ? T("독립 실행, 기존 로컬 서버 연결, 원격 서버 연결 중 선택하세요.") :
                 T("현재 Windows 계정에 설치하고 시작 메뉴와 바탕 화면에 바로 가기를 만듭니다.");
             dotnet.Text = ".NET Framework 4.8+";
             edge.Text = "Microsoft Edge WebView2";
@@ -139,7 +139,7 @@ namespace AccStudio.Setup
             runtime.Text = (hasRuntime || done) ? found.Text : T("설치 파일에 포함");
             bundled.Text = done ? found.Text : T("설치 파일에 포함");
             location.Text = T("설치 위치") + @"    %LOCALAPPDATA%\Programs\ACC Studio Desktop";
-            note.Text = T("Claude Code, Codex, Antigravity는 CLI 설치와 구독 로그인이 필요합니다.");
+            note.Text = T("모델 CLI 설치와 구독 로그인은 작업을 실행할 PC에서만 필요합니다.");
             install.Text = done ? T("실행하기") : T("설치하기");
             cancel.Text = done ? T("닫기") : T("취소");
             state.Text = done ? T("설치 완료") : "";

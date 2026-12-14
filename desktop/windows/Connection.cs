@@ -13,7 +13,8 @@ namespace AccStudio
             var state = new {
                 panel = expanded, reset, connected = Connected, offline, pending, message, detached = status?.detached == true,
                 permissions, asking, number = permissionSequence, needsView = Connected && workspace == null,
-                choice.port, choice.own, choice.lan, choice.auto, choice.sessions, draft, version = status?.version,
+                choice.port, choice.own, choice.remote, signedIn, choice.lan, choice.auto, choice.sessions, draft, version = status?.version,
+                localPort = choice.LocalPort, dedicatedPort = choice.DedicatedPort, lastRemote = choice.LastRemote,
                 back = workspace?.CanGoBack == true, forward = workspace?.CanGoForward == true
             };
             panel.CoreWebView2.PostWebMessageAsJson(Runtime.Json(state));
@@ -61,6 +62,12 @@ namespace AccStudio
             {
                 case "resetPermission": await ResetPermission(req.permission); break;
                 case "connect":
+                    if (!Connected && req.remote != null) {
+                        string origin = RemoteServer.FromInput(req.remote, out string chat);
+                        if (origin == null || req.own || req.lan || req.sessions) { Fail(T(RemoteServer.InvalidAddress)); break; }
+                        await Connect(new Choice { remote = origin, port = 0, auto = req.auto, lang = Program.Language, OpenChat = chat });
+                        break;
+                    }
                     if (!Connected) await Connect(new Choice { port = req.port, lang = Program.Language, own = req.own,
                         lan = req.own && req.lan, sessions = req.own && req.sessions, auto = req.auto });
                     break;
@@ -68,7 +75,7 @@ namespace AccStudio
                     if (!expanded) break;
                     // The active choice may come from --connect, a failed attempt or
                     // an unsaved workspace. Only change the persisted language.
-                    var saved = Runtime.Read<Choice>(Runtime.Prefs) ?? new Choice();
+                    var saved = Runtime.Read<Choice>(Runtime.Prefs) ?? Choice.FirstRun();
                     saved.lang = Program.Language == "ko" ? "en" : "ko";
                     Runtime.Write(Runtime.Prefs, saved);
                     choice.lang = Program.Language = saved.lang;
@@ -108,10 +115,12 @@ namespace AccStudio
             {
                 status = await Runtime.Connect(next);
                 if (closing) return;
+                next.KeepAddresses(Runtime.Read<Choice>(Runtime.Prefs));
                 choice = next;
                 offline = false;
-                choice.remembered = true;
+                if (!choice.Remote) choice.remembered = true;
                 choice.lang = Program.Language;
+                heartbeat.Interval = choice.Remote ? 15000 : 4500;
                 heartbeat.Start();
                 await OpenConnectedView();
             }
@@ -138,15 +147,21 @@ namespace AccStudio
                 return;
             }
             if (closing) return;
-            try { Runtime.Write(Runtime.Prefs, choice); }
+            pending = false;
+            message = "";
+            if ((!choice.Remote || signedIn) && !SaveConnection()) return;
+            Expand(false);
+        }
+
+        bool SaveConnection()
+        {
+            choice.remembered = true;
+            try { Runtime.Write(Runtime.Prefs, choice); return true; }
             catch (Exception)
             {
                 Fail(T("연결 설정을 저장하지 못했습니다. 이번에는 작업 공간을 그대로 사용할 수 있습니다."));
-                return;
+                return false;
             }
-            pending = false;
-            message = "";
-            Expand(false);
         }
 
         async Task Disconnect(bool exit)
@@ -175,9 +190,11 @@ namespace AccStudio
             DisposeView();
             if (exit) { closing = true; Close(); return; }
             Text = Program.Name;
+            bool save = !choice.Remote || choice.remembered;
             choice.remembered = false;
+            if (save) choice.KeepAddresses(Runtime.Read<Choice>(Runtime.Prefs));
             Expand(true, true);
-            Runtime.Write(Runtime.Prefs, choice);
+            if (save) Runtime.Write(Runtime.Prefs, choice);
         }
 
         // Detached servers can update or restart on their own. During a brief

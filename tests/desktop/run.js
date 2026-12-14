@@ -5,10 +5,12 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { profile } = require('./fixtures');
+const { remoteFixture } = require('./https-fixture');
 
 (async () => {
   const f = await profile();
   const exe = path.join(process.argv[2], 'WindowTest.exe');
+  let proxy;
   try {
     // Run on the bundled Node. A leaked pipe or worker prevents natural
     // exit even when the terminal gave the right output and an exit code.
@@ -18,9 +20,10 @@ const { profile } = require('./fixtures');
         encoding: 'utf8', env: f.env, cwd: f.profile });
     if (!output.includes('ACC_TERMINAL_OK')) throw Error('Missing native terminal output');
     console.log('PASS native terminal output and natural cleanup');
-    const child = spawn(exe, [String(f.port)], {
+    proxy = await remoteFixture(f);
+    const child = spawn(exe, [String(f.port), ...proxy.args], {
       env: { ...f.env, AGENT_CHAT_CLI_RUNNER: path.join(process.argv[2],'server/node.exe') },
-      windowsHide: true, stdio: 'inherit', timeout: 210000,
+      windowsHide: true, stdio: 'inherit', timeout: 300000,
     });
     const result = await new Promise((resolve, reject) => {
       child.once('error', reject);
@@ -30,6 +33,7 @@ const { profile } = require('./fixtures');
     console.log(report);
     if (result !== 0 || !report.includes('PASS complete')) throw Error('Window integration failed: ' + result);
   } finally {
+    proxy?.close();
     await f.stop();
     f.clean();
   }

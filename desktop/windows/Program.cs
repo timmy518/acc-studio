@@ -44,7 +44,7 @@ namespace AccStudio
                     if (saved?.lang == "ko" || saved?.lang == "en") Language = saved.lang;
                     if (string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()))
                         throw new WebView2RuntimeNotFoundException();
-                    using (var window = new DesktopWindow(saved != null && saved.Valid ? saved : new Choice(), args))
+                    using (var window = new DesktopWindow(saved != null && saved.Valid ? saved : Choice.FirstRun(), args))
                     {
                         var registration = ThreadPool.RegisterWaitForSingleObject(wake, (_, __) => {
                             try { if (window.IsHandleCreated) window.BeginInvoke((Action)window.Restore); }

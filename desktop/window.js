@@ -4,7 +4,9 @@
 const el = id => document.getElementById(id);
 const send = (action, fields = {}) => window.chrome?.webview?.postMessage({ action, ...fields });
 const ports = { attach: 47862, own: 47863 };
-let mode = 'attach';
+const modes = ['own','attach','remote'];
+let mode = 'own';
+const address = s => s.remote ? s.remote.replace(/\/$/, '') : 'http://127.0.0.1:' + s.port;
 const lang = window.I18N.lang;
 const text = (id, value) => { el(id).textContent = value; };
 const permissionInfo = {
@@ -38,7 +40,7 @@ function showPermissions(s) {
   if (request) {
     text('title', request[1]);
     text('intro', T('이 연결과 포트에만 적용됩니다.'));
-    text('permissionOrigin', 'http://127.0.0.1:' + s.port);
+    text('permissionOrigin', address(s));
     text('permissionDetail', request[2]);
     if (changed) el('later').focus();
   }
@@ -52,20 +54,26 @@ function showPermissions(s) {
 function select(value) {
   mode = value;
   const own = mode === 'own';
-  el('attach').setAttribute('aria-pressed', String(!own));
-  el('own').setAttribute('aria-pressed', String(own));
-  el('port').value = ports[mode];
+  const remote = mode === 'remote';
+  for (const id of modes) el(id).setAttribute('aria-pressed', String(id === mode));
+  el('localField').hidden = remote;
+  el('remoteField').hidden = !remote;
+  if (!remote) el('port').value = ports[mode];
   el('lanRow').hidden = !own;
   el('accountRow').hidden = !own;
   el('accountHint').hidden = !own || !el('account').checked;
   text('go', own ? T('시작하기') : T('연결하기'));
-  text('hint', !own ? T('브라우저 주소에서 컴퓨터 이름 뒤에 표시된 포트 번호를 입력하세요.') :
+  text('hint', remote ? T('HTTPS 서버 주소나 대화 링크를 붙여 넣으세요. 비밀번호는 서버 로그인 화면에서 입력합니다.') :
+    !own ? T('이 PC에서 실행 중인 ACC Studio의 포트 번호를 입력하세요.') :
     el('lan').checked ? T('다른 기기는 접속 비밀번호가 필요합니다. 신뢰하는 네트워크에서만 허용하세요.') :
       T('이 PC에서만 접속할 수 있습니다. 창을 닫으면 서버는 트레이에서 계속 실행됩니다.'));
 }
 function show(s) {
   if (s.reset) {
-    if (s.port) ports[s.own ? 'own' : 'attach'] = s.port;
+    if (s.localPort) ports.attach = s.localPort;
+    if (s.dedicatedPort) ports.own = s.dedicatedPort;
+    if (!s.remote && s.port) ports[s.own ? 'own' : 'attach'] = s.port;
+    el('remoteAddress').value = (s.remote || s.lastRemote || '').replace(/\/$/, '');
     el('auto').checked = !!s.auto;
     el('lan').checked = !!s.lan;
     el('account').checked = !!s.sessions;
@@ -73,11 +81,12 @@ function show(s) {
       const d = s.draft;
       ports.attach = d.attachPort;
       ports.own = d.ownPort;
+      el('remoteAddress').value = d.address || '';
       el('auto').checked = d.auto;
       el('lan').checked = d.lan;
       el('account').checked = d.sessions;
     }
-    select((s.draft?.own ?? s.own) ? 'own' : 'attach');
+    select((s.draft?.remote ?? s.remote) ? 'remote' : (s.draft?.own ?? s.own) ? 'own' : 'attach');
   }
   document.body.classList.toggle('strip', !s.panel);
   for (const id of ['nav','status','browserBtn','settingsBtn']) el(id).hidden = s.panel;
@@ -87,19 +96,24 @@ function show(s) {
   text('langBtn', lang === 'en' ? 'KO' : 'English');
   text('title', s.connected ? T('데스크톱 설정') : T('작업 공간 열기'));
   text('intro', s.connected ? T('현재 작업 공간의 연결 상태와 시작 옵션을 확인하세요.') :
-    T('이 PC에서 사용할 ACC Studio 서버를 선택하세요.'));
-  text('kind', s.own ? (s.sessions ? T('전용 서버 · CLI 세션 포함') : T('전용 서버')) : T('기존 서버'));
-  text('endpoint', '127.0.0.1:' + s.port);
-  text('engine', s.version || '—');
+    T('어디에서 작업을 실행할지 선택하세요.'));
+  const remoteStatus = s.offline ? T('다시 연결하는 중…') : s.signedIn ? T('연결됨') : T('로그인 필요');
+  text('kind', s.remote ? T('원격 서버') : s.own ? (s.sessions ? T('전용 서버 · CLI 세션 포함') : T('전용 서버')) : T('기존 로컬 서버'));
+  text('endpoint', s.remote ? address(s) : '127.0.0.1:' + s.port);
+  text('engineLabel', s.remote ? T('접속 상태') : T('서버 버전'));
+  text('engine', s.remote ? remoteStatus : s.version || '—');
   text('resumeText', s.needsView ? T('작업 공간 다시 열기') : T('작업 공간으로 돌아가기'));
   el('permissions').hidden = !!s.needsView;
-  text('explain', s.detached ? T('서버는 실행 중이지만 자동 복구가 중단됐습니다. 작업이 끝나면 전용 서버를 중지한 뒤 다시 시작하세요.') :
+  text('explain', s.remote ? T('연결을 끊어도 서버의 작업과 이 PC의 로그인은 유지됩니다. 공용 PC에서는 먼저 대화창에서 로그아웃하세요.') :
+    s.detached ? T('서버는 실행 중이지만 자동 복구가 중단됐습니다. 작업이 끝나면 전용 서버를 중지한 뒤 다시 시작하세요.') :
     s.own ? T('서버를 중지하면 열린 터미널과 브라우저 탭이 닫힙니다. 작업이 진행 중이면 중지하지 않습니다.') :
     T('연결을 끊거나 프로그램을 종료해도 기존 서버와 진행 중인 작업은 유지됩니다.'));
   text('disconnect', s.own ? T('전용 서버 중지') : T('연결 끊기'));
-  text('statusText', s.offline ? T('다시 연결하는 중…') : s.detached ? T('자동 복구 중단') :
+  text('statusText', s.remote ? (s.signedIn && !s.offline ? T('원격 서버') : remoteStatus) + '  ·  ' + address(s) :
+    s.offline ? T('다시 연결하는 중…') : s.detached ? T('자동 복구 중단') :
     (s.own ? T('전용 서버') : T('기존 서버')) + '  ·  ' + (s.version || ''));
-  el('status').classList.toggle('wait', !!s.offline || !!s.detached);
+  el('status').title = el('statusText').textContent;
+  el('status').classList.toggle('wait', !!s.offline || !!s.detached || (!!s.remote && !s.signedIn));
   el('backBtn').disabled = !s.back;
   el('forwardBtn').disabled = !s.forward;
 
@@ -111,7 +125,12 @@ function show(s) {
 }
 window.chrome?.webview?.addEventListener('message', event => show(event.data));
 window.showDesktop = show;
-for (const id of ['attach','own']) el(id).onclick = () => { select(id); el('message').hidden = true; };
+for (const id of modes) el(id).onclick = () => {
+  if (mode !== 'remote') ports[mode] = el('port').value;
+  select(id);
+  el('message').hidden = true;
+  if (id === 'remote') el('remoteAddress').focus();
+};
 el('port').oninput = () => { ports[mode] = el('port').value; };
 el('lan').onchange = () => select(mode);
 el('account').onchange = () => select(mode);
@@ -120,16 +139,22 @@ el('startup').onclick = () => {
   text('message', T('Windows 키와 R을 누르고 shell:startup을 여세요. 시작프로그램 폴더에 ACC Studio의 바로 가기를 복사하면 로그인 시 실행됩니다. 해제하려면 그 바로 가기만 삭제하세요.'));
 };
 el('langBtn').onclick = () => {
-  ports[mode] = el('port').value;
+  if (mode !== 'remote') ports[mode] = el('port').value;
   send('langBtn', { draft: { attachPort: String(ports.attach), ownPort: String(ports.own), own: mode === 'own',
+    remote: mode === 'remote', address: el('remoteAddress').value,
     lan: el('lan').checked, sessions: el('account').checked, auto: el('auto').checked } });
 };
 for (const id of ['backBtn','forwardBtn','refreshBtn','settingsBtn','browserBtn','resume','exit','disconnect'])
   el(id).onclick = () => send(id);
 el('connection').onsubmit = event => {
   event.preventDefault();
+  if (mode === 'remote') {
+    const remote = el('remoteAddress').value.trim();
+    send('connect', { remote, auto: el('auto').checked });
+    return;
+  }
   const port = Number(el('port').value);
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+  if (!/^\d{4,5}$/.test(el('port').value) || !Number.isInteger(port) || port < 1024 || port > 65535) {
     el('message').hidden = false;
     text('message', T('포트는 1024부터 65535까지 입력하세요.'));
     return;
@@ -137,4 +162,4 @@ el('connection').onsubmit = event => {
   send('connect', { own: mode === 'own', port, lan: mode === 'own' && el('lan').checked,
     sessions: mode === 'own' && el('account').checked, auto: el('auto').checked });
 };
-show({ panel: true, reset: true, port: 47862, auto: true });
+show({ panel: true, reset: true, own: true, port: 47863, auto: true });

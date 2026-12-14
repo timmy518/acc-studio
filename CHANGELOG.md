@@ -4,6 +4,10 @@
 
 The server version is in `package.json` and the Windows app version is in `desktop/release.json`. The newest changes appear first.
 
+## Desktop 0.2.0 — 2026-12-15
+
+Choose Standalone, Existing local server or Remote server at startup. Sign in to another computer over HTTPS to continue a conversation and run tasks there. Each remote server address has its own sign-in, drafts, last conversation and permissions. Upgrades keep your saved connection. [Three ways to connect](docs/en/desktop.md)
+
 ## Desktop 0.1.11 — 2026-12-15
 
 Fixed Windows Installer error 1603 when running the setup EXE after installing the same build with the standalone MSI. Both installers now use the same MSI filename. [Reinstallation guide](docs/en/desktop.md)

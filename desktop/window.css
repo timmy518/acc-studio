@@ -24,18 +24,22 @@ header button{padding:5px 10px;font-size:13px}
 .strip #brandInfo{display:none}
 #nav{gap:1px;border-left:1px solid var(--line);padding-left:7px}
 #nav button{padding:5px}
-#status{font-size:12px;color:#b4bfcd;gap:8px;padding:0 12px}
-#status i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+#status{font-size:12px;color:#b4bfcd;gap:8px;padding:0 12px;min-width:0;white-space:nowrap}
+#statusText{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.strip header button{white-space:nowrap;flex-shrink:0}
+#status i{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none}
 #status.wait i{background:#e8bf45}
 main{flex:1;display:grid;place-items:center;padding:34px 30px;background:radial-gradient(ellipse at 50% 10%,#141a1f55,transparent 75%)}
-.page{width:min(670px,100%)}
+.page{width:min(790px,100%);min-width:0}
+main{grid-template-columns:minmax(0,1fr)}
+#connected,#permissionPrompt{min-width:0}
 p{margin:0;color:var(--dim)}
 #eyebrow{font:600 11px/1.4 Consolas,monospace;letter-spacing:1.7px;color:var(--green);margin-bottom:9px}
 h1{margin:0 0 7px;font-size:30px;letter-spacing:-1px;font-weight:640;line-height:1.27}
 .heading{margin-bottom:24px}
 #intro{font-size:15px}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.mode{display:grid;grid-template-columns:1fr 20px;gap:6px;align-items:start;padding:19px 21px 21px;text-align:left;border-color:#313943;background:var(--panel)}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mode{display:grid;grid-template-columns:1fr 20px;grid-template-rows:auto auto 1fr;gap:6px;align-items:start;padding:18px 17px 20px;text-align:left;border-color:#313943;background:var(--panel)}
 .mode svg{width:24px;height:24px;color:#a3afbd;margin:0 0 9px}
 .mode i{width:16px;height:16px;border-radius:50%;border:1px solid #586270;display:block;justify-self:end;margin-top:3px}
 .mode[aria-pressed=true],.mode[aria-pressed=true]:hover:not(:disabled){border-color:var(--green);background:#161f16}
@@ -48,7 +52,10 @@ h1{margin:0 0 7px;font-size:30px;letter-spacing:-1px;font-weight:640;line-height
 .field>label:first-child{font-weight:600}
 .address{background:#090b0e;border:1px solid #39424e;height:40px;padding:0 12px;gap:7px;font:15px Consolas,monospace;color:#8491a3}
 .address b{font-weight:400}
-#port{width:66px;outline:none;background:none;border:0;color:var(--white);padding:6px 0}
+#port,#remoteAddress{width:66px;outline:none;background:none;border:0;color:var(--white);padding:6px 0}
+#remoteField .address{flex:1;min-width:180px}
+#remoteAddress{width:100%;min-width:0}
+#remoteAddress::placeholder{color:#87909e}
 .address:focus-within{border-color:var(--green)}
 #lanRow{margin-left:auto}
 #accountRow{margin:0 0 18px}
@@ -69,6 +76,8 @@ input[type=checkbox]{margin:0;accent-color:var(--green);width:15px;height:15px}
 .details div+div{border-top:1px solid var(--line)}
 .details strong{color:var(--white);font-weight:550}
 #endpoint,#engine{font:15px Consolas,monospace}
+#endpoint,#permissionOrigin{overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}
+#endpoint{margin-left:16px;text-align:right;max-width:72%}
 #disconnect,#deny,#later{border-color:#3b424d}
 #permissions{margin:0 0 18px;border-bottom:1px solid var(--line);padding:0 0 14px}
 #permissions summary{color:#c7d3de;cursor:pointer;font-weight:600;padding:3px 0}
@@ -84,5 +93,6 @@ input[type=checkbox]{margin:0;accent-color:var(--green);width:15px;height:15px}
 #deny{margin-right:8px;min-height:44px;padding-inline:22px}
 footer{padding:12px 26px;color:#87909e;border-top:1px solid #21262d;font-size:12px;flex:none}
 @media(max-height:720px){main{padding:18px 30px}.heading{margin-bottom:17px}.field{margin-top:18px}.options{margin-top:17px;padding-top:10px}.mode{padding:15px 17px}.mode svg{margin-bottom:2px}#hint{min-height:25px}}
-@media(max-width:760px){#statusText,#brandInfo{display:none}#lanRow{margin-left:0}.strip header{gap:1px}.strip .brand{font-size:0;gap:0;margin:0}.strip header button{font-size:12px;padding:5px}.options,.control{flex-wrap:wrap}}
+@media(max-width:820px){.mode{padding:14px}.mode strong{font-size:15px}.mode span{font-size:13px}.modes{gap:9px}.strip .brand{font-size:0;gap:0;margin:0}}
+@media(max-width:760px){#brandInfo{display:none}#lanRow{margin-left:0}.strip header{gap:1px}.strip header button{font-size:12px;padding:5px}.options,.control{flex-wrap:wrap}}
 @media(max-width:540px){.modes{grid-template-columns:1fr}.strip #browserBtn{display:none}main{padding:18px}}

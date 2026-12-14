@@ -85,6 +85,8 @@ namespace AccStudio
             try
             {
                 Report("Started");
+                ConfigureFixture();
+                CheckOrigins();
                 Expect(ConversationFragment("#c=test_1-234") && !ConversationFragment("https://example.org/") &&
                     !ConversationFragment("#c=test?data=x") && !ConversationFragment("#c=../x") &&
                     !ConversationFragment("#c=first\n") && !ConversationFragment("#c="), "only a conversation can be restored");
@@ -94,7 +96,8 @@ namespace AccStudio
                     !Runtime.WebLink("file:///bad") && !Runtime.WebLink("https://a@localhost/") &&
                     Runtime.WebLink("https://example.org/test"), "origin and external navigation limits");
                 await Ui(panel, "document.querySelector('#connect')", "local connection page");
-                await panel.ExecuteScriptAsync("el('port').value='45211';el('port').dispatchEvent(new Event('input'));el('own').click();" +
+                await Ui(panel, "el('own').getAttribute('aria-pressed')==='true' && el('port').value==='47863' && el('auto').checked", "standalone selected on first run");
+                await panel.ExecuteScriptAsync("el('attach').click();el('port').value='45211';el('port').dispatchEvent(new Event('input'));el('own').click();" +
                     "el('lan').click();el('account').click();el('auto').click();el('port').value='47'");
                 string original = Program.Language;
                 await panel.ExecuteScriptAsync("document.getElementById('langBtn').click()");
@@ -127,7 +130,12 @@ namespace AccStudio
                 await WaitFor(() => Task.FromResult(ready && Program.Language == "en"), "restore English before connecting");
                 await panel.ExecuteScriptAsync("el('own').click();el('port').value='" + port + "';el('connect').click()");
                 await WaitFor(() => Task.FromResult(Connected && !expanded && !pending), "launch bundled server", 350);
+                var started = Runtime.Read<Choice>(Runtime.Prefs);
+                Expect(started.DedicatedPort == port && started.LocalPort == previous.port,
+                    "standalone and existing server settings keep different port numbers");
                 await Ui(workspace, "document.querySelector('#text') && document.querySelector('#go')", "real chat UI");
+                Expect(await RemoteServer.Probe(new Choice { remote = testA, port = 0 }, true) != null,
+                    "HTTPS proxy presents the ACC Studio login");
                 await Ui(workspace, "window.I18N?.lang === 'en' && document.querySelector('#agCodex') && document.querySelector('#agAgy')", "three CLI choices");
                 Expect(workspace.Top == panel.Height && workspace.Height > 200 && panel.Visible, "toolbar does not overlap the chat");
                 Expect(!workspace.CoreWebView2.Settings.IsWebMessageEnabled && !workspace.CoreWebView2.Settings.AreHostObjectsAllowed,
@@ -259,6 +267,7 @@ namespace AccStudio
                 Expect(status.pid == connectedPid, "reopening a browser retains the original server PID");
                 await Disconnect(false);
                 Expect(await Runtime.Probe(owner, false) != null, "disconnect leaves existing server alive");
+                await CheckRemote(fragment, owner);
                 var testOwner = Runtime.Owner();
                 Expect(testOwner != null && testOwner.port == port && !testOwner.detached &&
                     testOwner.serverPid == (await Runtime.Probe(owner, false)).pid, "test supervisor owns this exact worker");

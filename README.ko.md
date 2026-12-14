@@ -6,7 +6,7 @@
 
 [English](README.md) | **한국어**
 
-**Windows 데스크톱 0.1.11** · [데스크톱 빌드](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml?query=branch%3Adesktop-version)의 성공한 실행에서 `-Setup.exe`로 끝나는 파일 하나를 받으세요. WebView2가 없으면 함께 설치합니다. [기존 서버와 전용 서버에 연결](docs/ko/desktop.md)할 수 있고, 재실행하면 마지막 대화와 저장된 글 초안을 다시 엽니다. 데스크톱 설정에서 접속한 서버와 내장 서버의 버전을 구분하고 서버별 권한을 관리할 수 있습니다. 업데이트나 재설치 전에는 트레이에서 「프로그램 종료」를 선택하세요. 같은 빌드의 설치 EXE와 원래 이름의 MSI를 번갈아 사용할 수 있습니다.
+**Windows 데스크톱 0.2.0** · [데스크톱 빌드](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml?query=branch%3Adesktop-version)의 성공한 실행에서 `-Setup.exe` 파일 하나를 받으세요. WebView2가 없으면 함께 설치합니다. [연결 방식 선택](docs/ko/desktop.md)에서 **독립 실행**으로 내장 서버를 시작하거나, **기존 로컬 서버 연결**로 이 PC의 웹판을 이어 쓰거나, **원격 서버 연결**로 다른 PC의 HTTPS 주소에 로그인하세요. 원격 모드에서는 서버 PC에만 모델 CLI와 구독 로그인이 필요합니다. 업데이트 전에는 트레이에서 「프로그램 종료」를 선택하세요.
 
 <p align="center">
   <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 강조색 머리줄, 왼쪽 대화 목록, 가운데 대화, 아래 두 줄 입력줄, 오른쪽 사용량 패널" width="100%">

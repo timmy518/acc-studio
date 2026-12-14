@@ -15,7 +15,7 @@ Use Windows 10 or 11 x64 with .NET Framework 4.8 or later. Install the CLIs for 
   <img src="../images/en/dark/desktop-setup.png" alt="Check Windows components before installing" width="594">
 </p>
 
-3. Choose **Open app** to open the connection screen. For future launches use **ACC Studio Desktop** in the Start menu or on the desktop. You can put the installer away.
+3. Choose **Open app**. A fresh installation opens the connection screen. After an upgrade, the app reconnects automatically if you saved that preference. For future launches use **ACC Studio Desktop** in the Start menu or on the desktop. You can put the installer away.
 
 <p align="center">
   <img src="../images/en/dark/desktop-setup-ready.png" alt="Open the app after installing" width="594">
@@ -34,25 +34,33 @@ Compare PowerShell’s `Get-FileHash` output with `SHA256SUMS.txt` to check for 
 
 ## First launch
 
+| Mode | Where tasks run | Which history you see |
+|---|---|---|
+| Standalone | The bundled server on this PC | A separate workspace for your Windows account |
+| Existing local server | A server already running on this PC | Your existing web conversations and projects |
+| Remote server | A server on another computer | Conversations and projects on that server |
+
+**Standalone** is selected on a fresh install. Upgrades keep your saved connection. Select **Reconnect on startup** to use your choice the next time you open the app. Starting the app at Windows sign-in is a separate setting. To switch modes, open **Desktop settings** and choose **Disconnect**. In standalone mode, finish your tasks and choose **Stop dedicated server**.
+
 ### Continue with an existing web server
 
 <p align="center">
-  <img src="../images/en/dark/desktop-connect.png" alt="Connect to a server" width="100%">
+  <img src="../images/en/dark/desktop-connect.png" alt="Connect to an existing local server" width="100%">
 </p>
 
-1. Run the app on the server PC and choose **Connect to a server**. For `http://127.0.0.1:47862`, enter 47862. For a custom port, enter the number in your existing browser address.
+1. Run the app on the server PC and choose **Existing local server**. For `http://127.0.0.1:47862`, enter 47862. For a custom port, enter the number in your existing browser address.
 2. Click **Connect**. The app shares the server’s projects, conversations, models, settings and work history. It leaves that server in place and running. In **Desktop settings**, **Server version** identifies the server you are using. **Bundled server** at the bottom identifies the dedicated server installed with the app. If the versions differ, the connected server determines which features are available.
 3. Select **Reconnect on startup** to remember the connection type and port for your Windows account. Disconnect to return to the connection screen on the next launch.
 
 Drafts, unsent attachments and device notification preferences stay in the original browser. Desktop separates WebView2 profiles by connection type and port. The server’s existing access policy and [remote access](remote-access.md) settings still apply.
 
-### Start a fresh workspace
+### Standalone
 
 <p align="center">
-  <img src="../images/en/dark/desktop-start.png" alt="Start a dedicated server" width="100%">
+  <img src="../images/en/dark/desktop-start.png" alt="Start in standalone mode" width="100%">
 </p>
 
-Choose **Start a dedicated server** and click **Start server** with an available port. The default is 47863. A new profile starts in the language of the desktop window. After connecting, change the chat language in the server settings as on the web. Enable **Allow local network access** only on a trusted network.
+Choose **Standalone** and click **Start server**. The app creates the data folders and default project and starts the bundled server. No separate web installation is required. If the default port 47863 is in use, choose an available port. A new profile starts in the language of the desktop window. After connecting, change the chat language in the server settings as on the web. Enable **Allow local network access** only on a trusted network.
 
 **Show CLI sessions from this Windows account** starts off. Turn it on to discover Claude, Codex and Antigravity sessions using the same rules as the web edition. **Anyone with access to this server can see those sessions.** To change it, stop the dedicated server, select your preference and start it again. Turning it off preserves the original CLI files and conversations you have had through the dedicated server.
 
@@ -65,6 +73,31 @@ Switching the desktop language keeps the ports and checkbox choices on screen. I
 The build includes Node.js 24, jj, Dolt and node-pty for Windows. The dedicated server can open a terminal in the side pane without extra setup. Connections to existing servers use their terminal providers. Browser tabs require Edge or Chrome. WebView2 hosts the app window separately from the browser in the side pane.
 
 Install the CLIs you want on the **server PC** and sign in using your subscriptions. Choose **＋ New conversation**, select a model and send your first message. See [setup](../../README.md) and [lead mode](lead-mode.md).
+
+### Remote server
+
+To use a home PC from a laptop, leave the home server running and set up [remote access](remote-access.md) first. Only the server PC needs the model CLIs and subscription logins. Requests sent from the laptop use files and tools on the server PC. The same restrictions on remote users apply as in the web edition.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-remote.png" alt="Remote server selected with an HTTPS address" width="100%">
+</p>
+
+1. Choose **Remote server**. Enter an address such as `https://studio.example.org:8443` or paste a sign-in URL (`/login`) or chat link (`/#c=…`) from your browser. A chat link opens that conversation after sign-in. Addresses with credentials, query strings or other paths are rejected.
+2. Click **Connect** and check the server address in the toolbar before entering your password on the server’s sign-in page. If you are already signed in through the app, it opens your chat.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-remote-bar.png" alt="Check the remote server address in the toolbar before signing in" width="100%">
+</p>
+
+3. After signing in, open **Desktop settings** to check the address and connection status. Select **Reconnect on startup** before connecting to return automatically next time. A new address is saved only after a successful sign-in. Desktop connection settings never store your password.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-remote-connected.png" alt="Remote server address and connection status after sign-in" width="100%">
+</p>
+
+After a successful sign-in, the connection settings store only the server address and port from the link. Switching modes preserves the two local port choices separately. Each server address and port has its own login cookies, last conversation, drafts and permissions. **Disconnect** and **Quit** keep remote jobs running and leave you signed in. On a shared PC, choose **Sign out** in the chat window first. Signing out of a regular browser may leave the app signed in.
+
+If the connection fails, check the HTTPS address, certificate and ACC Studio sign-in page in a browser on the same PC. The app rejects servers that grant local access to remote visitors without a password or redirect the initial checks elsewhere. A NAS reverse proxy must serve ACC Studio at the root of its own host and port.
 
 ### Window and tray
 
@@ -132,7 +165,7 @@ The build adjusts the JavaScript cleanup in the bundled node-pty 1.1.0. After a 
 
 - `npm run desktop:build` creates `desktop/out/ACC Studio/ACC Studio.exe`. `npm run desktop:package` adds the single setup EXE, MSI, ZIP and `SHA256SUMS.txt` under `desktop/out`. Each build replaces this generated directory, so copy the app folder elsewhere before using it. Move older output aside if it has no build marker.
 - `npm run desktop:verify` calls the installer with `--verify` to check both embedded payloads. It then extracts the MSI and ZIP into separate temporary directories and checks the file lists and hashes without registering the app on Windows.
-- `npm run desktop:test` builds separately under `desktop/test-out` and checks requests and responses in a real Windows window with simulated CLIs.
+- `npm run desktop:test` builds separately under `desktop/test-out` and checks requests and responses in a real Windows window with simulated CLIs. The remote test uses OpenSSL from Git for Windows or PATH to create a temporary certificate. Two local HTTPS ports exercise sign-in, reconnection and isolation of drafts and permissions. The test leaves the Windows certificate store unchanged.
 - On a temporary GitHub-hosted Windows runner, the build also calls the installation operation in the setup EXE. It reinstalls the same build using the MSI after the EXE and the EXE after the MSI, checking installed files and shortcuts. It verifies that the connection screen opens and a test file in the user profile survives reinstallation and removal. It then upgrades a small fixture representing an older installation, checks that obsolete files disappear, the server is replaced and shortcuts and user data survive, attempts a downgrade and verifies removal after the upgrade. Use `desktop:verify` on a personal PC.
 
 On Windows x64 with Node.js 24 or later and Git, run `npm ci` on this branch. Run `node --test tests/desktop/desktop-test.js` to check duplicate launches, restart refusal during a job, idle restarts, retained history and shutdown with a temporary profile and fake CLIs. Keep test profiles separate from real conversations.

@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -12,6 +13,7 @@ namespace AccStudio
     {
         bool failedPage;
         string lastPage;
+        bool signedIn;
 
         // Keep only a conversation fragment, in the matching WebView2 profile.
         // Never use a stored URL, path, query, access token or text as a target.
@@ -25,6 +27,7 @@ namespace AccStudio
             permissionRead++;
             var old = workspace;
             workspace = null;
+            signedIn = false;
             failedPage = false;
             lastPage = null;
             if (old == null) return;
@@ -45,13 +48,14 @@ namespace AccStudio
             // chat page, a file preview or an external link its native bridge.
             DisposeView();
             var address = choice.Address;
-            string profile = Path.Combine(Runtime.Home, choice.own ? "private" : "connected", choice.port.ToString());
+            string profile = choice.Profile;
             // Catch an unavailable directory before starting a WebView2
             // process. The settings view has its own unaffected profile.
             Directory.CreateDirectory(profile);
             var env = await CoreWebView2Environment.CreateAsync(null, profile);
             string bookmark = Path.Combine(profile, choice.sessions ? "last-account.json" : "last-chat.json");
             string fragment = Runtime.Read<string>(bookmark);
+            string initial = choice.OpenChat ?? fragment;
             var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Ink, Visible = false };
             workspace = view;
             Controls.Add(view);
@@ -65,12 +69,44 @@ namespace AccStudio
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsBuiltInErrorPageEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
+            bool remote = choice.Remote;
+            bool restoreLogin = false;
+            if (remote) {
+                core.ServerCertificateErrorDetected += (_, e) => {
+                    e.Action = CoreWebView2ServerCertificateErrorAction.Cancel;
+#if INTEGRATION
+                    PinTestBrowser(address, e);
+#endif
+                };
+                core.WebResourceResponseReceived += async (_, e) => await RemoteResponse(view, address, e);
+            }
             core.NavigationStarting += (_, e) => {
+                if (closing || view != workspace) { e.Cancel = true; return; }
                 if (view == workspace && question != null) {
                     FinishPermission("later");
                     PaintPanel();
                 }
-                if (Runtime.SameOrigin(address, e.Uri)) return;
+                if (Runtime.SameOrigin(address, e.Uri)) {
+                    if (remote) {
+                        var page = new Uri(e.Uri);
+                        if (page.AbsolutePath == "/login") {
+                            signedIn = false;
+                            restoreLogin = true;
+                            PaintPanel();
+                        } else if (restoreLogin && page.AbsolutePath == "/") {
+                            // The web login returns to "/" without a fragment.
+                            // Restore only this server's conversation, never a URL.
+                            restoreLogin = false;
+                            string targetChat = choice.OpenChat ?? fragment;
+                            if (page.Query.Length == 0 && page.Fragment.Length == 0 && ConversationFragment(targetChat)) {
+                                e.Cancel = true;
+                                var target = new Uri(address, targetChat).AbsoluteUri;
+                                BeginInvoke((Action)(() => { if (view == workspace && !closing) core.Navigate(target); }));
+                            }
+                        }
+                    }
+                    return;
+                }
                 e.Cancel = true;
                 string destination = e.Uri;
                 if (e.IsUserInitiated && !e.IsRedirected && Runtime.WebLink(destination))
@@ -78,7 +114,7 @@ namespace AccStudio
             };
             core.NewWindowRequested += (_, e) => {
                 e.Handled = true;
-                if (!e.IsUserInitiated || !Runtime.WebLink(e.Uri)) return;
+                if (view != workspace || closing || !e.IsUserInitiated || !Runtime.WebLink(e.Uri)) return;
                 string url = e.Uri;
                 BeginInvoke((Action)(() => Program.Open(url)));
             };
@@ -90,6 +126,7 @@ namespace AccStudio
                 if (page.AbsolutePath != "/" || page.Query.Length != 0) return;
                 string id = page.Fragment;
                 if (id.Length > 0 && !ConversationFragment(id)) return;
+                if (id == choice.OpenChat) choice.OpenChat = null;
                 if (id == fragment) return;
                 try {
                     if (id.Length == 0) File.Delete(bookmark);
@@ -102,8 +139,11 @@ namespace AccStudio
             };
             core.NavigationCompleted += (_, e) => {
                 if (view != workspace || closing || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
-                failedPage = !e.IsSuccess && e.HttpStatusCode == 0;
-                if (e.IsSuccess && Runtime.SameOrigin(address, core.Source)) lastPage = core.Source;
+                failedPage = (!e.IsSuccess && e.HttpStatusCode == 0) || (remote && e.HttpStatusCode >= 500);
+                if (!failedPage && e.IsSuccess && Runtime.SameOrigin(address, core.Source)) {
+                    lastPage = core.Source;
+                    if (remote && offline) { offline = false; PaintPanel(); }
+                }
                 if (failedPage) { offline = true; PaintPanel(); }
             };
             core.DocumentTitleChanged += (_, __) => {
@@ -144,7 +184,48 @@ namespace AccStudio
                     BeginInvoke((Action)(() => Expand(true)));
                 }
             };
-            core.Navigate(ConversationFragment(fragment) ? new Uri(address, fragment).AbsoluteUri : address.AbsoluteUri);
+            core.Navigate(ConversationFragment(initial) ? new Uri(address, initial).AbsoluteUri : address.AbsoluteUri);
+        }
+
+        // Check only the response to the chat's own metadata request.
+        // No native request ever carries a user's password or session.
+        sealed class RemoteSession
+        {
+            public bool? local { get; set; }
+            public object models { get; set; }
+            public object settings { get; set; }
+            public object running { get; set; }
+        }
+
+        async Task RemoteResponse(WebView2 view, Uri origin, CoreWebView2WebResourceResponseReceivedEventArgs e)
+        {
+            try {
+                if (closing || view != workspace || signedIn || e.Request.Method != "GET" ||
+                    !Runtime.SameOrigin(origin, e.Request.Uri) || new Uri(e.Request.Uri).PathAndQuery != "/api/meta" ||
+                    e.Response.StatusCode != 200 ||
+                    !Runtime.SameOrigin(origin, view.CoreWebView2.Source)) return;
+                using (var data = await e.Response.GetContentAsync()) {
+                    if (data == null || closing || view != workspace) return;
+                    using (var reader = new StreamReader(data)) {
+                        var body = new StringBuilder();
+                        var block = new char[8192];
+                        int count;
+                        while ((count = await reader.ReadAsync(block, 0, block.Length)) != 0) {
+                            if (closing || view != workspace || signedIn || body.Length + count > 32 * 1024 * 1024) return;
+                            body.Append(block, 0, count);
+                        }
+                        var info = await Task.Run(() => Runtime.Parse<RemoteSession>(body.ToString()));
+                        if (closing || view != workspace || signedIn || info?.local != false ||
+                            info.models == null || info.settings == null || info.running == null ||
+                            !Runtime.SameOrigin(origin, view.CoreWebView2.Source) ||
+                            new Uri(view.CoreWebView2.Source).AbsolutePath != "/") return;
+                    }
+                }
+                signedIn = true;
+                if (!pending && !choice.remembered && !SaveConnection()) return;
+                PaintPanel();
+            }
+            catch (Exception) { /* A closed view or incomplete response is not proof of a successful login. */ }
         }
 
         void Retry()

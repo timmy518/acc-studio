@@ -139,7 +139,7 @@ namespace AccStudio
             if (link != null && int.TryParse(link.Substring(10), out int port) && port >= 1024 && port <= 65535)
                 choice = new Choice { port = port, remembered = true, lang = Program.Language };
             var owner = Runtime.Owner();
-            if (owner != null && link == null)
+            if (owner != null && link == null && !choice.Remote)
                 choice = new Choice { port = owner.port, own = true, lan = owner.lan, sessions = owner.sessions,
                     remembered = true, auto = choice.auto, lang = Program.Language };
             PaintPanel(true);

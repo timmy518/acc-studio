@@ -60,7 +60,7 @@ function extract(id, url, digest) {
 function compile(compiler, webview, testing) {
   const src = path.join(__dirname, 'windows');
   const files = fs.readdirSync(src).filter(f => f.endsWith('.cs')).sort().map(f => path.join(src, f));
-  if (testing) files.push(path.join(root, 'tests', 'desktop', 'WindowTest.cs'));
+  if (testing) for (const test of ['WindowTest.cs', 'RemoteTest.cs']) files.push(path.join(root, 'tests', 'desktop', test));
   const title = testing ? 'WindowTest.exe' : 'ACC Studio.exe';
   const args = ['/nologo', '/target:winexe', '/optimize+', '/platform:x64', '/utf8output',
     '/warnaserror+', '/deterministic', '/codepage:65001', '/langversion:latest',
@@ -177,6 +177,7 @@ function build() {
   for (const lang of ['ko','en']) write(lang + '.html', render(lang));
   write('strings.json', JSON.stringify(strings));
   write('Version.cs', 'using System.Reflection;\n[assembly: AssemblyTitle("ACC Studio")]\n' +
+    '[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]\n' +
     '[assembly: AssemblyProduct("ACC Studio Desktop")]\n[assembly: AssemblyVersion("' + version + '.0")]\n');
   const compiler = path.join(roslyn, 'tasks/net472/csc.exe');
   compile(compiler, webview2, false);

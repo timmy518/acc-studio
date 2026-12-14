@@ -14,8 +14,11 @@ module.exports = {
   'desktop-account': { title: 'Desktop · CLI sessions', desc: 'Check who can see account sessions when you show them on a dedicated server.', how: 'The account session option on the dedicated server screen' },
   'desktop-setup': { title: 'Desktop · Windows installation', desc: 'Check which components will be installed for this account and where.', how: 'The native setup dialog on a PC that needs WebView2' },
   'desktop-setup-ready': { title: 'Desktop · installation complete', desc: 'Open the app directly after installation.', how: 'The completion screen of the native setup dialog' },
-  'desktop-connect': { title: 'Desktop · connect to a server', desc: 'Enter the existing server port and choose whether to reconnect on startup.', how: 'The English connection screen embedded in the app' },
-  'desktop-start': { title: 'Desktop · start a dedicated server', desc: 'Check the dedicated server port. By default only this PC can connect.', how: 'Start a dedicated server selected in the embedded screen' },
+  'desktop-connect': { title: 'Desktop · existing local server', desc: 'Enter the existing server port and choose whether to reconnect on startup.', how: 'The English connection screen embedded in the app' },
+  'desktop-start': { title: 'Desktop · standalone', desc: 'Start the bundled server. By default only this PC can connect.', how: 'First launch of the English connection screen' },
+  'desktop-remote': { title: 'Desktop · remote server', desc: 'Enter the HTTPS address of a server running on another computer.', how: 'Remote server selected with an example address' },
+  'desktop-remote-bar': { title: 'Desktop · remote sign-in address', desc: 'Check the server address in the toolbar before entering a password.', how: 'The toolbar before sign-in with an example address' },
+  'desktop-remote-connected': { title: 'Desktop · remote connection details', desc: 'Review the signed-in server address and status or disconnect.', how: 'Desktop settings with a sample remote connection' },
   'desktop-connected': { title: 'Desktop · connection details', desc: 'Check the server address and version while connected to an existing server.', how: 'Embedded settings with a sample connection' },
   'desktop-bar': { title: 'Desktop · toolbar', desc: 'Back, Forward, Reload, connection status, Open in browser and Desktop settings.', how: 'Embedded toolbar with a sample connection' },
   // ---------------- chat window ----------------
