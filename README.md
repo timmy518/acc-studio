@@ -6,7 +6,7 @@
 
 **English** | [한국어](README.ko.md)
 
-**Windows desktop 0.1.8** · Open a successful [desktop build](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml?query=branch%3Adesktop-version) and download the single file ending in `-Setup.exe`. It installs WebView2 if needed. [Connect to an existing or dedicated server](docs/en/desktop.md) and reopen the last conversation and its saved text draft on restart. Manage notification, microphone and clipboard permissions for each server in Desktop settings. To update, choose **Quit** from the tray and run the new installer.
+**Windows desktop 0.1.9** · Open a successful [desktop build](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml?query=branch%3Adesktop-version) and download the single file ending in `-Setup.exe`. It installs WebView2 if needed. [Connect to an existing or dedicated server](docs/en/desktop.md) and reopen the last conversation and its saved text draft on restart. In Desktop settings, manage each server’s permissions or retry opening a workspace without restarting the server. To update, choose **Quit** from the tray and run the new installer.
 
 <p align="center">
   <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: the accent-coloured top bar, conversation list on the left, conversation in the middle, the two-line composer at the bottom, usage panel on the right" width="100%">

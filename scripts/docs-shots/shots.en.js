@@ -9,6 +9,7 @@
 module.exports = {
   'desktop-consent': { title: 'Desktop · notification request', desc: 'Review the server and what may appear in notifications.', how: 'Desktop permission prompt for a notification request' },
   'desktop-permissions': { title: 'Desktop · site permissions', desc: 'Reset notification, microphone or clipboard access individually for the current server.', how: 'Permissions for this server expanded in Desktop settings' },
+  'desktop-retry': { title: 'Desktop · reopen a workspace', desc: 'Resolve the profile issue and reopen the workspace while keeping the server connected.', how: 'Desktop settings when the workspace window fails to open' },
   'desktop-recovery': { title: 'Desktop · recovery paused', desc: 'The dedicated server is still running but automatic recovery is unavailable.', how: 'Settings after the supervisor has stopped' },
   'desktop-account': { title: 'Desktop · CLI sessions', desc: 'Check who can see account sessions when you show them on a dedicated server.', how: 'The account session option on the dedicated server screen' },
   'desktop-setup': { title: 'Desktop · Windows installation', desc: 'Check which components will be installed for this account and where.', how: 'The native setup dialog on a PC that needs WebView2' },

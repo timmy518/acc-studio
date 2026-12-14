@@ -609,9 +609,14 @@ async function shoot(page, st, shot) {
     const own = shot.desktop === 'own' || shot.desktop === 'detached';
     const state = { panel: shot.desktop !== 'bar', reset: true, port: own ? 47863 : 47862,
       own, sessions: !!shot.accountSessions, auto: true, detached: shot.desktop === 'detached',
-      connected: ['bar', 'connected', 'detached', 'consent', 'permissions'].includes(shot.desktop),
+      connected: ['bar', 'connected', 'detached', 'consent', 'permissions', 'retry'].includes(shot.desktop),
       version: require('../../package.json').version };
     if (shot.desktop === 'consent') { state.asking = 'notifications'; state.number = 1; }
+    if (shot.desktop === 'retry') {
+      state.needsView = true;
+      const key = '작업 공간을 열지 못했습니다. WebView2와 데이터 폴더 권한을 확인하세요.';
+      state.message = LANG === 'en' ? require('../../web/i18n/en.json')[key] : key;
+    }
     if (shot.desktop === 'permissions') state.permissions = { notifications: 'Allow', microphone: 'Deny', clipboard: 'Default' };
     await page.evaluate('window.showDesktop(' + JSON.stringify(state) + ')');
     if (shot.desktop === 'permissions') await page.evaluate("document.getElementById('permissions').open = true");

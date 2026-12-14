@@ -1488,5 +1488,9 @@
  "{0} 권한 초기화": "Reset permission for {0}",
  "이 연결과 포트에만 적용됩니다.": "Applies only to this connection and port.",
  "사용 시 확인": "Ask when needed",
- "알림{#데스크톱}": "Notifications"
+ "알림{#데스크톱}": "Notifications",
+ "작업 공간 다시 열기": "Reopen workspace",
+ "작업 공간을 여는 중…": "Opening the workspace…",
+ "연결 설정을 저장하지 못했습니다. 이번에는 작업 공간을 그대로 사용할 수 있습니다.": "Could not save connection settings. You can still use the workspace for this session.",
+ "작업 공간 창이 닫혔습니다. 서버에 다시 연결하지 않고 창을 열 수 있습니다.": "The workspace window closed. You can reopen it without reconnecting the server."
 }

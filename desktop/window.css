@@ -80,7 +80,7 @@ input[type=checkbox]{margin:0;accent-color:var(--green);width:15px;height:15px}
 .request{background:var(--panel);border:1px solid var(--line);padding:22px 24px;margin-bottom:22px}
 .request strong{font:16px Consolas,monospace;color:var(--green)}
 .request p{margin-top:14px;font-size:14px}
-#permissionDetail{color:#e0e6ed;font-size:16px}
+#permissionDetail{color:#e0e6ed;font-size:16px;word-break:keep-all;overflow-wrap:anywhere}
 #deny{margin-right:8px;min-height:44px;padding-inline:22px}
 footer{padding:12px 26px;color:#87909e;border-top:1px solid #21262d;font-size:12px;flex:none}
 @media(max-height:720px){main{padding:18px 30px}.heading{margin-bottom:17px}.field{margin-top:18px}.options{margin-top:17px;padding-top:10px}.mode{padding:15px 17px}.mode svg{margin-bottom:2px}#hint{min-height:25px}}

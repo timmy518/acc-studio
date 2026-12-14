@@ -4,6 +4,10 @@
 
 The server version is in `package.json` and the Windows app version is in `desktop/release.json`. The newest changes appear first.
 
+## Desktop 0.1.9 — 2026-12-14
+
+Reopen the workspace after a profile error or a lost WebView2 window without restarting the server. The current workspace remains usable if saving connection preferences fails. [Window recovery](docs/en/desktop.md)
+
 ## Desktop 0.1.8 — 2026-12-14
 
 Review requests for task notifications, microphone access and clipboard reads in the app. Reset each permission separately. [Manage site permissions](docs/en/desktop.md)

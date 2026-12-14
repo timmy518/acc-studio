@@ -181,10 +181,40 @@ namespace AccStudio
                 var owner = choice;
                 choice = new Choice { own = false, port = port, lang = "en" };
                 await Disconnect(false);
-                await Connect(choice);
+                // The first attach has a temporary profile path conflict.
+                // Runtime.Home is the isolated integration-test folder.
+                string blocked = Path.Combine(Runtime.Home, "connected", port.ToString());
+                Directory.CreateDirectory(Path.GetDirectoryName(blocked));
+                using (var marker = File.Open(blocked, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) {
+                    await Connect(choice);
+                    Expect(Connected && expanded && !pending && workspace == null && File.Exists(blocked),
+                        "profile path failure leaves the server and the blocking file alone");
+                    await Ui(panel, "el('resumeText').innerText==='Reopen workspace' && el('permissions').hidden",
+                        "settings offer to reopen the workspace");
+                }
+                File.Move(blocked, blocked + "-test-only");
+                int connectedPid = status.pid;
+                await panel.ExecuteScriptAsync("el('resume').click()");
+                await WaitFor(() => Task.FromResult(!expanded && !pending && workspace != null && status.pid == connectedPid),
+                    "retry after a temporary profile problem keeps the original server");
                 Expect(Connected && !choice.own, "attach to existing server");
                 await Ui(workspace, "!!document.querySelector('#text') && !Object.values(localStorage).includes('Unsent desktop draft')",
                     "drafts isolated from the existing-server profile");
+                var oldView = workspace;
+                LostView(oldView);
+                Expect(workspace == null && expanded && Connected, "handle a lost WebView2 browser without stopping the server");
+                using (var prefsLock = File.Open(Runtime.Prefs, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                    await panel.ExecuteScriptAsync("el('resume').click()");
+                    await WaitFor(() => Task.FromResult(expanded && !pending && workspace != null && workspace != oldView &&
+                        message.Contains("Could not save connection settings")), "report an unavailable settings file separately");
+                    await Ui(workspace, "!!document.querySelector('#text')", "the workspace stays available without saving preferences");
+                }
+                await panel.ExecuteScriptAsync("el('resume').click()");
+                await WaitFor(() => Task.FromResult(!expanded && workspace != null && workspace.Visible),
+                    "return to the reopened browser");
+                LostView(oldView);
+                await Ui(workspace, "!!document.querySelector('#text')", "an old failure event cannot close the new workspace");
+                Expect(status.pid == connectedPid, "reopening a browser retains the original server PID");
                 await Disconnect(false);
                 Expect(await Runtime.Probe(owner, false) != null, "disconnect leaves existing server alive");
                 var testOwner = Runtime.Owner();

@@ -157,6 +157,8 @@ return [
     desc: '알림을 허용하기 전에 요청한 서버와 표시 내용을 확인합니다.', how: '데스크톱 권한 화면에 알림 요청을 표시' },
   { name: 'desktop-permissions', title: '데스크톱 · 서버별 권한', desktop: 'permissions', width: 1024, height: 880,
     desc: '현재 서버의 알림, 마이크, 클립보드 읽기 권한을 각각 초기화할 수 있습니다.', how: '데스크톱 설정에서 이 서버의 권한을 펼친 화면' },
+  { name: 'desktop-retry', title: '데스크톱 · 작업 공간 다시 열기', desktop: 'retry', width: 1024, height: 740,
+    desc: '연결은 유지한 채 데이터 폴더 문제를 해결하고 창을 다시 엽니다.', how: '연결 후 창을 열지 못했을 때의 데스크톱 설정' },
   { name: 'desktop-recovery', title: '데스크톱 · 자동 복구 중단 안내', desktop: 'detached', width: 1024, height: 740,
     desc: '전용 서버는 실행 중이고 자동 복구만 중단됐을 때의 안내입니다.', how: '서버의 관리 프로세스가 종료된 상태를 표시' },
   { name: 'desktop-bar', title: '데스크톱 · 도구 모음', desktop: 'bar', width: 1120, height: 40,

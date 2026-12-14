@@ -12,7 +12,7 @@ namespace AccStudio
             if (!ready || closing) return;
             var state = new {
                 panel = expanded, reset, connected = Connected, offline, pending, message, detached = status?.detached == true,
-                permissions, asking, number = permissionSequence,
+                permissions, asking, number = permissionSequence, needsView = Connected && workspace == null,
                 choice.port, choice.own, choice.lan, choice.auto, choice.sessions, draft, version = status?.version,
                 back = workspace?.CanGoBack == true, forward = workspace?.CanGoForward == true
             };
@@ -74,7 +74,10 @@ namespace AccStudio
                     await LoadPanel();
                     PaintPanel(true, Connected ? null : req.draft);
                     break;
-                case "resume": Expand(false); break;
+                case "resume":
+                    if (Connected && workspace == null) await OpenConnectedView();
+                    else { message = ""; Expand(false); }
+                    break;
                 case "settingsBtn": Expand(true); break;
                 case "disconnect": await Disconnect(false); break;
                 case "exit": await Disconnect(true); break;
@@ -87,8 +90,8 @@ namespace AccStudio
 
         void OpenWorkspace()
         {
-            if (!Connected || workspace == null) return;
-            string url = workspace.Source?.AbsoluteUri;
+            if (!Connected) return;
+            string url = workspace?.Source?.AbsoluteUri;
             Program.Open(Runtime.SameOrigin(choice.Address, url) ? url : choice.Address.AbsoluteUri);
         }
 
@@ -107,14 +110,40 @@ namespace AccStudio
                 choice.remembered = true;
                 choice.lang = Program.Language;
                 heartbeat.Start();
-                await OpenView();
-                Runtime.Write(Runtime.Prefs, choice);
-                pending = false;
-                message = "";
-                Expand(false);
+                await OpenConnectedView();
             }
             catch (ServerError e) { Fail(T(e.Message)); }
             catch (Exception) { Fail(T("작업 공간을 열지 못했습니다. WebView2와 데이터 폴더 권한을 확인하세요.")); }
+        }
+
+        // A server may already be running jobs even when the view or its
+        // profile fails. Retrying never launches or stops a server.
+        async Task OpenConnectedView()
+        {
+            if (!Connected || closing) return;
+            pending = true;
+            message = T("작업 공간을 여는 중…");
+            PaintPanel();
+            try
+            {
+                await OpenView();
+            }
+            catch (Exception)
+            {
+                DisposeView();
+                Fail(T("작업 공간을 열지 못했습니다. WebView2와 데이터 폴더 권한을 확인하세요."));
+                return;
+            }
+            if (closing) return;
+            try { Runtime.Write(Runtime.Prefs, choice); }
+            catch (Exception)
+            {
+                Fail(T("연결 설정을 저장하지 못했습니다. 이번에는 작업 공간을 그대로 사용할 수 있습니다."));
+                return;
+            }
+            pending = false;
+            message = "";
+            Expand(false);
         }
 
         async Task Disconnect(bool exit)

@@ -81,6 +81,14 @@ Closing a connected window hides it in the notification area. Double-click the t
 
 Dedicated data lives under `%LOCALAPPDATA%\ACC Studio Desktop\data`. Avoid overwriting a live database. Start with `ACC Studio.exe --setup` to change a remembered connection. Use `ACC Studio.exe --connect=47862` to select an existing server port.
 
+### If the workspace does not open
+
+If the server address and version appear but the workspace does not open, check WebView2 and write access to the data folder. After fixing the problem, choose **Reopen workspace**. Leave the server running and avoid resending your message. The same button is available if the WebView2 window closes unexpectedly. If only the connection settings could not be saved, choose **Back to workspace** to continue.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-retry.png" alt="Reopen the workspace while keeping the server connected" width="100%">
+</p>
+
 ### Notifications, microphone and clipboard permissions
 
 When a feature such as task notifications or voice input asks for permission, review the server address and what it will use. **Allow** and **Block** save your choice in the desktop profile for this connection type and port. **Not now** declines only the current request.

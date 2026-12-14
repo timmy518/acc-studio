@@ -32,6 +32,13 @@ namespace AccStudio
             old.Dispose();
         }
 
+        void LostView(WebView2 view)
+        {
+            if (closing || view != workspace) return;
+            DisposeView();
+            if (!pending) Fail(T("작업 공간 창이 닫혔습니다. 서버에 다시 연결하지 않고 창을 열 수 있습니다."));
+        }
+
         async Task OpenView()
         {
             // The shell is a separate, resource-only document. Never give a
@@ -39,6 +46,9 @@ namespace AccStudio
             DisposeView();
             var address = choice.Address;
             string profile = Path.Combine(Runtime.Home, choice.own ? "private" : "connected", choice.port.ToString());
+            // Catch an unavailable directory before starting a WebView2
+            // process. The settings view has its own unaffected profile.
+            Directory.CreateDirectory(profile);
             var env = await CoreWebView2Environment.CreateAsync(null, profile);
             string bookmark = Path.Combine(profile, choice.sessions ? "last-account.json" : "last-chat.json");
             string fragment = Runtime.Read<string>(bookmark);
@@ -101,6 +111,10 @@ namespace AccStudio
                     Text = core.DocumentTitle + "  ·  " + Program.Name;
             };
             core.ProcessFailed += (_, e) => {
+                if (view == workspace && !closing && e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) {
+                    BeginInvoke((Action)(() => LostView(view)));
+                    return;
+                }
                 if (view == workspace && !closing && e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) {
                     FinishPermission("later");
                     failedPage = true;

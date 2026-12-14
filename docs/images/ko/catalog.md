@@ -15,6 +15,7 @@
 | **desktop-connected**<br>[그림](dark/desktop-connected.png) | **데스크톱 · 연결 상태** · 1024px<br>기존 서버와 연결된 상태에서 주소와 서버 버전을 봅니다. | 시연용 연결 정보를 사용한 내장 설정 화면 |
 | **desktop-consent**<br>[그림](dark/desktop-consent.png) | **데스크톱 · 알림 요청** · 1024px<br>알림을 허용하기 전에 요청한 서버와 표시 내용을 확인합니다. | 데스크톱 권한 화면에 알림 요청을 표시 |
 | **desktop-permissions**<br>[그림](dark/desktop-permissions.png) | **데스크톱 · 서버별 권한** · 1024px<br>현재 서버의 알림, 마이크, 클립보드 읽기 권한을 각각 초기화할 수 있습니다. | 데스크톱 설정에서 이 서버의 권한을 펼친 화면 |
+| **desktop-retry**<br>[그림](dark/desktop-retry.png) | **데스크톱 · 작업 공간 다시 열기** · 1024px<br>연결은 유지한 채 데이터 폴더 문제를 해결하고 창을 다시 엽니다. | 연결 후 창을 열지 못했을 때의 데스크톱 설정 |
 | **desktop-recovery**<br>[그림](dark/desktop-recovery.png) | **데스크톱 · 자동 복구 중단 안내** · 1024px<br>전용 서버는 실행 중이고 자동 복구만 중단됐을 때의 안내입니다. | 서버의 관리 프로세스가 종료된 상태를 표시 |
 | **desktop-bar**<br>[그림](dark/desktop-bar.png) | **데스크톱 · 도구 모음** · 1120px<br>뒤로, 앞으로, 새로고침, 연결 상태, 브라우저에서 열기, 데스크톱 설정입니다. | 시연용 연결 정보를 사용한 내장 도구 모음 |
 | **chat-overview**<br>[그림](dark/chat-overview.png) | **대화창 전체** · 1366px<br>대화 「장바구니 합계 버그 수정」을 고르고 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널. | 실제 |
