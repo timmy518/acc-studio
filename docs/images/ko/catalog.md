@@ -11,6 +11,7 @@
 | **desktop-setup-ready**<br>[그림](dark/desktop-setup-ready.png) | **데스크톱 · 설치 완료** · 1366px<br>설치를 마친 뒤 프로그램을 바로 실행할 수 있습니다. | 실제 설치 창의 완료 화면 |
 | **desktop-connect**<br>[그림](dark/desktop-connect.png) | **데스크톱 · 기존 서버 연결** · 1024px<br>기존 서버의 포트와 다음 실행 때 자동으로 연결할지 선택합니다. | 실제 프로그램에 내장하는 한국어 연결 화면 |
 | **desktop-start**<br>[그림](dark/desktop-start.png) | **데스크톱 · 전용 서버 시작** · 1024px<br>전용 서버 포트를 확인합니다. 기본 접속 범위는 이 PC입니다. | 한국어 연결 화면에서 전용 서버 시작을 선택 |
+| **desktop-account**<br>[그림](dark/desktop-account.png) | **데스크톱 · CLI 세션 표시** · 1024px<br>Windows 계정의 세션을 전용 서버에 표시할 때 볼 수 있는 사람을 확인합니다. | 전용 서버에서 CLI 세션 표시를 선택 |
 | **desktop-connected**<br>[그림](dark/desktop-connected.png) | **데스크톱 · 연결 상태** · 1024px<br>기존 서버와 연결된 상태에서 주소와 서버 버전을 봅니다. | 시연용 연결 정보를 사용한 내장 설정 화면 |
 | **desktop-bar**<br>[그림](dark/desktop-bar.png) | **데스크톱 · 도구 모음** · 1120px<br>뒤로, 앞으로, 새로고침, 연결 상태, 브라우저에서 열기, 데스크톱 설정입니다. | 시연용 연결 정보를 사용한 내장 도구 모음 |
 | **chat-overview**<br>[그림](dark/chat-overview.png) | **대화창 전체** · 1366px<br>대화 「장바구니 합계 버그 수정」을 고르고 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널. | 실제 |

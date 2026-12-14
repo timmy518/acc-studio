@@ -15,7 +15,9 @@ test('validate port, locale, reachability choice and absolute profile before mak
   assert.throws(() => options(['1234', '2', 'ko'], dir));
   assert.throws(() => options(['1234', '0', 'fr'], dir));
   assert.throws(() => options(['1234', '0', 'ko', '--lan'], dir));
-  assert.deepEqual(options(['65535', '1', 'en'], dir), { port: 65535, lan: true, lang: 'en', root: dir });
+  assert.throws(() => options(['47862', '1', 'en', 'true'], dir));
+  assert.deepEqual(options(['65535', '1', 'en'], dir), { port: 65535, lan: true, lang: 'en', root: dir, sessions: false });
+  assert.equal(options(['47862', '0', 'ko', '1'], dir).sessions, true);
 });
 
 test('a dedicated profile isolates parent jobs, tokens, storage, listener and billing', async t => {
@@ -29,6 +31,8 @@ test('a dedicated profile isolates parent jobs, tokens, storage, listener and bi
   for (const k of Object.keys(stale)) assert.notEqual(e[k], stale[k], k);
   assert.equal(e.AGENT_CHAT_LOOP_PID, '77');
   assert.equal(e.LIVE_VIEW_HOST,'127.0.0.1');
+  assert.equal(e.WORK_ISOLATE_IMPORTS, '1');
+  assert.equal(environment({ ...cfg, sessions: true }, stale, 77).WORK_ISOLATE_IMPORTS, '0');
   assert.equal(environment({ ...cfg, lan: true }, stale, 77).LIVE_VIEW_HOST, '0.0.0.0');
   seed(e);
   assert.equal(JSON.parse(fs.readFileSync(path.join(e.AGENTS_STATE_DIR,'webchat-sessions.json'))).settings.lang, 'en');
@@ -57,6 +61,36 @@ test('a worker keeps its profile even if its owning window and supervisor are lo
     assert.equal(await new Promise(resolve => second.on('exit', resolve)), 4);
     assert.ok(!fs.existsSync(path.join(f.root, 'runtime.json')));
   } finally { guard.close(); }
+});
+
+test('show account CLI sessions on request, separately from the private log', { timeout: 140000 }, async t => {
+  const f = await profile();
+  t.after(async () => { await f.stop(); f.clean(); });
+  const session = '02410000-1234-4abc-84fa-000000000001';
+  const account = path.join(f.profile, '.codex', 'sessions');
+  fs.mkdirSync(account, { recursive: true });
+  const file = path.join(account, 'rollout-2026-01-01T00-00-00-' + session + '.jsonl');
+  const text = [
+    { type: 'session_meta', payload: { id: session, cwd: path.join(f.profile, 'example'), source: 'cli' } },
+    { type: 'event_msg', payload: { type: 'user_message', message: 'Sample account turn' } },
+  ].map(v => JSON.stringify(v)).join('\n') + '\n';
+  fs.writeFileSync(file, text);
+  for (const enabled of [false, true, false]) {
+    const supervisor = spawn(process.execPath, [require.resolve('../../desktop/engine'),
+      String(f.port), '0', 'en', enabled ? '1' : '0'],
+      { env: f.env, windowsHide: true, stdio: ['ignore','ignore','inherit'] });
+    await f.ready();
+    assert.equal(f.read('runtime').sessions, enabled);
+    const page = await (await fetch('http://127.0.0.1:' + f.port + '/')).text();
+    assert.doesNotMatch(page, /ACC Studio · (작업 버전 )?시험판/);
+    const listing = await (await f.request('sessions?imports=1')).json();
+    assert.equal(listing.sessions.some(item => item.members.includes(session)), enabled);
+    assert.equal(fs.readFileSync(file, 'utf8'), text);
+    assert.doesNotMatch(fs.readFileSync(path.join(f.root, 'handoff/handoff.jsonl'), 'utf8'), /Sample account turn/);
+    await f.stop();
+    if (supervisor.exitCode == null) await new Promise(resolve => supervisor.on('exit', resolve));
+    assert.equal(supervisor.exitCode, 0);
+  }
 });
 
 test('shared HTTP engine, duplicate protection, busy refusal, restart and clean shutdown', { timeout: 190000 }, async t => {

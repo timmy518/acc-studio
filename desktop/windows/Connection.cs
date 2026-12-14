@@ -7,12 +7,12 @@ namespace AccStudio
 {
     internal sealed partial class DesktopWindow
     {
-        void PaintPanel(bool reset = false)
+        void PaintPanel(bool reset = false, Draft draft = null)
         {
             if (!ready || closing) return;
             var state = new {
                 panel = expanded, reset, connected = Connected, offline, pending, message,
-                choice.port, choice.own, choice.lan, choice.auto, version = status?.version,
+                choice.port, choice.own, choice.lan, choice.auto, choice.sessions, draft, version = status?.version,
                 back = workspace?.CanGoBack == true, forward = workspace?.CanGoForward == true
             };
             panel.CoreWebView2.PostWebMessageAsJson(Runtime.Json(state));
@@ -51,7 +51,7 @@ namespace AccStudio
             {
                 case "connect":
                     if (!Connected) await Connect(new Choice { port = req.port, lang = Program.Language, own = req.own,
-                        lan = req.own && req.lan, auto = req.auto, remembered = true });
+                        lan = req.own && req.lan, sessions = req.own && req.sessions, auto = req.auto, remembered = true });
                     break;
                 case "langBtn":
                     if (!expanded) break;
@@ -61,7 +61,7 @@ namespace AccStudio
                     TrayMenu();
                     message = "";
                     await LoadPanel();
-                    PaintPanel(true);
+                    PaintPanel(true, Connected ? null : req.draft);
                     break;
                 case "resume": Expand(false); break;
                 case "settingsBtn": Expand(true); break;

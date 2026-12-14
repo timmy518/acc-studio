@@ -53,6 +53,14 @@ Drafts, unsent attachments and device notification preferences stay in the origi
 
 Choose **Start a dedicated server** and click **Start server** with an available port. The default is 47863. A new profile starts in the language of the desktop window. After connecting, change the chat language in the server settings as on the web. Enable **Allow local network access** only on a trusted network.
 
+**Show CLI sessions from this Windows account** starts off. Turn it on to discover Claude, Codex and Antigravity sessions using the same rules as the web edition. **Anyone with access to this server can see those sessions.** To change it, stop the dedicated server, select your preference and start it again. Turning it off preserves the original CLI files and conversations you have had through the dedicated server.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-account.png" alt="Notice about showing CLI sessions on a dedicated server" width="100%">
+</p>
+
+Switching the desktop language keeps each connection mode’s port and your checkbox choices. An incomplete port number stays out of the settings file.
+
 The build includes Node.js 24, jj, Dolt and node-pty for Windows. The dedicated server can open a terminal in the side pane without extra setup. Connections to existing servers use their terminal providers. Browser tabs require Edge or Chrome. WebView2 hosts the app window separately from the browser in the side pane.
 
 Install the CLIs you want on the **server PC** and sign in using your subscriptions. Choose **＋ New conversation**, select a model and send your first message. See [setup](../../README.md) and [lead mode](lead-mode.md).
@@ -77,7 +85,7 @@ Dedicated data lives under `%LOCALAPPDATA%\ACC Studio Desktop\data`. Avoid overw
 
 Both the web server and the dedicated desktop server run `bin/server.js`. The desktop version is in `desktop/release.json` and the bundled server version is in `package.json`. The server handles lead mode, model discovery, work history, the file, terminal and browser panes, and backups. Features added to the web edition are available when you bundle the same server version.
 
-The dedicated server keeps its projects, history, uploads, settings and access credentials in a per-user data directory. It discards the parent job ID, other servers’ access settings and data paths, and API keys that could trigger usage charges. The CLIs use the subscription logins of the Windows user. The dedicated server isolates automatic imports of external sessions. Use the existing server to continue working with your web history.
+The dedicated server keeps its projects, history, uploads, settings and access credentials in a per-user data directory. It discards the parent job ID, other servers’ access settings and data paths, and API keys that could trigger usage charges. The CLIs use the subscription logins of the Windows user. Showing CLI sessions leaves web projects, conversation links and settings separate. Use the existing server to continue working with your web history.
 
 By default, only this PC can connect. If you enable access on the local network, other devices use the web edition’s [sign-in controls](remote-access.md). Avoid exposing the port directly to the internet.
 

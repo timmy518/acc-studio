@@ -42,6 +42,8 @@ namespace AccStudio
                     !Runtime.WebLink("file:///bad") && !Runtime.WebLink("https://a@localhost/") &&
                     Runtime.WebLink("https://example.org/test"), "origin and external navigation limits");
                 await Ui(panel, "document.querySelector('#connect')", "local connection page");
+                await panel.ExecuteScriptAsync("el('port').value='45211';el('port').dispatchEvent(new Event('input'));el('own').click();" +
+                    "el('lan').click();el('account').click();el('auto').click();el('port').value='47'");
                 string original = Program.Language;
                 await panel.ExecuteScriptAsync("document.getElementById('langBtn').click()");
                 await WaitFor(() => Task.FromResult(ready && Program.Language != original), "switch desktop language");
@@ -50,6 +52,10 @@ namespace AccStudio
                     await WaitFor(() => Task.FromResult(ready && Program.Language == "en"), "English desktop");
                 }
                 await Ui(panel, "document.body.innerText.includes('Open a workspace') && !/[가-힣]/.test(document.body.innerText)", "English text");
+                await Ui(panel, "el('port').value==='47' && el('lan').checked && el('account').checked && !el('auto').checked && !el('accountHint').hidden",
+                    "language change preserves dedicated settings and unfinished port");
+                await panel.ExecuteScriptAsync("el('lan').click();el('account').click();el('auto').click();el('attach').click()");
+                await Ui(panel, "el('port').value==='45211' && el('accountRow').hidden", "independent ports and account options");
                 await panel.ExecuteScriptAsync("el('port').value='1000';el('connect').click()");
                 await Ui(panel, "!el('message').hidden && el('message').innerText.includes('65535')", "port validation");
                 await panel.ExecuteScriptAsync("el('own').click();el('port').value='" + port + "';el('connect').click()");

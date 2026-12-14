@@ -607,7 +607,8 @@ async function shoot(page, st, shot) {
     const { render } = require('../../desktop/render');
     await page.go('data:text/html;charset=utf-8;base64,' + Buffer.from(render(LANG)).toString('base64'));
     const state = { panel: shot.desktop !== 'bar', reset: true, port: shot.desktop === 'own' ? 47863 : 47862,
-      own: shot.desktop === 'own', auto: true, connected: ['bar', 'connected'].includes(shot.desktop), version: require('../../package.json').version };
+      own: shot.desktop === 'own', sessions: !!shot.accountSessions, auto: true,
+      connected: ['bar', 'connected'].includes(shot.desktop), version: require('../../package.json').version };
     await page.evaluate('window.showDesktop(' + JSON.stringify(state) + ')');
   } else {
     await page.go(BASE + '/api/meta');

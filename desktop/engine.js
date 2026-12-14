@@ -8,14 +8,15 @@ const { DatabaseSync } = require('node:sqlite');
 const { checkNode, stripApiKeys } = require('../src/server/launch-guard');
 
 function options(argv, root) {
-  const [port, lan, lang] = argv;
-  if (argv.length !== 3 || !/^[1-9]\d{3,4}$/.test(port) || +port < 1024 || +port > 65535 ||
+  const [port, lan, lang, sessions = '0'] = argv;
+  if (![3,4].includes(argv.length) || !['0','1'].includes(sessions) ||
+      !/^[1-9]\d{3,4}$/.test(port) || +port < 1024 || +port > 65535 ||
       !['0', '1'].includes(lan) || !['en', 'ko'].includes(lang) || !root || !path.isAbsolute(root))
     throw Error('Invalid desktop options');
-  return { root: path.resolve(root), port: Number(port), lan: lan === '1', lang };
+  return { root: path.resolve(root), port: Number(port), lan: lan === '1', lang, sessions: sessions === '1' };
 }
 
-function environment({ root, port, lan, lang }, inherited, loop) {
+function environment({ root, port, lan, lang, sessions }, inherited, loop) {
   const env = { ...inherited };
   // Never borrow the profile, passwords, proxy, cluster or job identity of a
   // web server which happened to be the parent of the installer/desktop.
@@ -35,7 +36,7 @@ function environment({ root, port, lan, lang }, inherited, loop) {
     AGENTS_HANDOFF_PENDING: path.join(root, 'pending'), AGENTS_STATE_DIR: path.join(history, 'state'),
     AGENTS_DEFAULT_CWD: path.join(area, 'default'), WORK_VERSION_AREA: area,
     WORK_VERSION_LIBRARY: path.join(root, 'materials'), NAS_CATALOG_DIR: path.join(root, 'catalog'),
-    WORK_TRACK_ONLY: '1', WORK_ISOLATE_IMPORTS: '1', ACC_DESKTOP_LANG: lang,
+    WORK_TRACK_ONLY: '1', WORK_ISOLATE_IMPORTS: sessions ? '0' : '1', ACC_DESKTOP_LANG: lang,
   });
 }
 
@@ -87,7 +88,7 @@ function run(config) {
   }
   function launch() {
     const started = Date.now();
-    const worker = fork(__filename, ['--worker', String(port), lan ? '1' : '0', config.lang], {
+    const worker = fork(__filename, ['--worker', String(port), lan ? '1' : '0', config.lang, config.sessions ? '1' : '0'], {
       env, cwd: app, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     });
     worker.on('error', () => { /* close follows even on a launch failure */ });
@@ -109,13 +110,13 @@ function serve() {
   // Only the worker holding this lock is allowed to publish the current PID.
   if (!process.send || !process.env.AGENTS_HANDOFF_DIR) throw Error('Missing parent process');
   const root = path.dirname(process.env.AGENTS_HANDOFF_DIR);
-  const { port, lan } = options(process.argv.slice(3), root);
+  const { port, lan, sessions } = options(process.argv.slice(3), root);
   let guard;
   try { guard = exclusive(root, 'worker-lock.sqlite'); }
   catch (e) { if (e.errcode === 5) { process.exitCode = 4; return; } throw e; }
   process.once('exit', () => guard.close());
   const runtime = path.join(root, 'runtime.json');
-  const state = { pid: process.ppid, serverPid: process.pid, port, lan };
+  const state = { pid: process.ppid, serverPid: process.pid, port, lan, sessions };
   fs.writeFileSync(runtime + '.new', JSON.stringify(state));
   fs.renameSync(runtime + '.new', runtime);
   process.argv = [process.execPath, require.resolve('../bin/server'), String(port)];

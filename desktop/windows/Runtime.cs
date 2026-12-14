@@ -20,6 +20,7 @@ namespace AccStudio
         public int port { get; set; } = 47862;
         public bool lan { get; set; }
         public bool auto { get; set; } = true;
+        public bool sessions { get; set; }
         public string lang { get; set; }
         public bool remembered { get; set; }
         internal Uri Address => new Uri("http://127.0.0.1:" + port + "/");
@@ -33,6 +34,20 @@ namespace AccStudio
         public bool own { get; set; }
         public bool lan { get; set; }
         public bool auto { get; set; }
+        public bool sessions { get; set; }
+        public Draft draft { get; set; }
+    }
+
+    // The language switch reloads just the settings view. Keep unfinished
+    // values in memory only, including a port number still being entered.
+    internal sealed class Draft
+    {
+        public string attachPort { get; set; }
+        public string ownPort { get; set; }
+        public bool own { get; set; }
+        public bool auto { get; set; }
+        public bool lan { get; set; }
+        public bool sessions { get; set; }
     }
 
     internal sealed class RuntimeInfo
@@ -41,6 +56,7 @@ namespace AccStudio
         public int serverPid { get; set; }
         public int port { get; set; }
         public bool lan { get; set; }
+        public bool sessions { get; set; }
     }
 
     internal sealed class Status
@@ -136,7 +152,7 @@ namespace AccStudio
                     if (choice.own)
                     {
                         var owner = Owner();
-                        if (owner == null || owner.port != choice.port || owner.lan != choice.lan ||
+                        if (owner == null || owner.port != choice.port || owner.lan != choice.lan || owner.sessions != choice.sessions ||
                             status.pid != owner.serverPid || !IsNode(owner.serverPid)) return null;
                     }
                     if (full)
@@ -163,8 +179,8 @@ namespace AccStudio
             if (!choice.own)
                 return await Probe(choice, true) ?? throw new ServerError("이 포트에서 ACC Studio를 확인하지 못했습니다. 서버와 포트 번호를 확인하세요.");
             var owner = Owner();
-            if (owner != null && (owner.port != choice.port || owner.lan != choice.lan))
-                throw new ServerError("이미 전용 서버가 실행 중입니다. 기존 포트와 네트워크 설정으로 연결하세요.");
+            if (owner != null && (owner.port != choice.port || owner.lan != choice.lan || owner.sessions != choice.sessions))
+                throw new ServerError("전용 서버가 실행 중입니다. 기존 포트와 네트워크, CLI 세션 설정으로 연결하세요.");
             Process process = null;
             try
             {
@@ -174,7 +190,7 @@ namespace AccStudio
                         .GetActiveTcpListeners().Any(p => p.Port == choice.port))
                         throw new ServerError("다른 프로그램이 이 포트를 사용 중입니다. 다른 포트를 선택하세요.");
                     var start = new ProcessStartInfo(Node, "desktop/engine.js " + choice.port +
-                        (choice.lan ? " 1 " : " 0 ") + (choice.lang == "en" ? "en" : "ko")) {
+                        (choice.lan ? " 1 " : " 0 ") + (choice.lang == "en" ? "en" : "ko") + (choice.sessions ? " 1" : " 0")) {
                         WorkingDirectory = Server, UseShellExecute = false, CreateNoWindow = true
                     };
                     foreach (var key in new[] { "NODE_OPTIONS", "NODE_PATH", "ELECTRON_RUN_AS_NODE" })

@@ -4,6 +4,10 @@
 
 서버 버전은 `package.json`에, Windows 프로그램 버전은 `desktop/release.json`에 기록합니다. 아래는 최신 변경 순입니다.
 
+## Desktop 0.1.6 — 2026-12-14
+
+전용 서버에 Windows 계정의 CLI 세션을 표시할지 선택할 수 있습니다. 전용 서버에서 시험판 표시를 없앴습니다. 언어를 바꿔도 입력 중인 포트와 선택 내용이 유지됩니다. [세션 표시 설정](docs/ko/desktop.md)
+
 ## Desktop 0.1.5 — 2026-12-14
 
 `desktop-version`의 Windows 빌드에서 설치와 제거, 사용자 기록 보존, 세 CLI의 모의 요청을 검증합니다. 성공한 실행에서 설치 EXE, MSI, ZIP과 해시 목록을 따로 받을 수 있습니다. [받는 방법](docs/ko/desktop.md)

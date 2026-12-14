@@ -4,6 +4,10 @@
 
 The server version is in `package.json` and the Windows app version is in `desktop/release.json`. The newest changes appear first.
 
+## Desktop 0.1.6 — 2026-12-14
+
+Choose whether to show this Windows account’s CLI sessions on a dedicated server. Removed the lab label from the dedicated server. Changing languages now keeps unfinished port numbers and checkbox choices. [Session visibility](docs/en/desktop.md)
+
 ## Desktop 0.1.5 — 2026-12-14
 
 Windows builds on `desktop-version` check installation, removal, user data retention and simulated requests through all three CLIs. Successful runs provide the setup EXE, MSI, ZIP and checksums as separate downloads. [Download instructions](docs/en/desktop.md)

@@ -149,6 +149,8 @@ return [
     desc: '기존 서버의 포트와 다음 실행 때 자동으로 연결할지 선택합니다.', how: '실제 프로그램에 내장하는 한국어 연결 화면' },
   { name: 'desktop-start', title: '데스크톱 · 전용 서버 시작', desktop: 'own', width: 1024, height: 740,
     desc: '전용 서버 포트를 확인합니다. 기본 접속 범위는 이 PC입니다.', how: '한국어 연결 화면에서 전용 서버 시작을 선택' },
+  { name: 'desktop-account', title: '데스크톱 · CLI 세션 표시', desktop: 'own', width: 1024, height: 740, accountSessions: true,
+    desc: 'Windows 계정의 세션을 전용 서버에 표시할 때 볼 수 있는 사람을 확인합니다.', how: '전용 서버에서 CLI 세션 표시를 선택' },
   { name: 'desktop-connected', title: '데스크톱 · 연결 상태', desktop: 'connected', width: 1024, height: 740,
     desc: '기존 서버와 연결된 상태에서 주소와 서버 버전을 봅니다.', how: '시연용 연결 정보를 사용한 내장 설정 화면' },
   { name: 'desktop-bar', title: '데스크톱 · 도구 모음', desktop: 'bar', width: 1120, height: 40,

@@ -51,6 +51,8 @@ h1{margin:0 0 7px;font-size:30px;letter-spacing:-1px;font-weight:640;line-height
 #port{width:66px;outline:none;background:none;border:0;color:var(--white);padding:6px 0}
 .address:focus-within{border-color:var(--green)}
 #lanRow{margin-left:auto}
+#accountRow{margin:0 0 18px}
+#accountHint{font-size:13px;margin:7px 0 0 24px;color:#e2be82}
 #hint,#explain{min-height:40px;font-size:13px}
 .check{gap:9px;color:#bbc4cf;cursor:pointer;font-size:13px}
 input[type=checkbox]{margin:0;accent-color:var(--green);width:15px;height:15px}

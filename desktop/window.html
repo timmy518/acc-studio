@@ -58,6 +58,10 @@
         <label id="lanRow" class="check" hidden><input type="checkbox" id="lan">같은 네트워크에서 접속 허용</label>
       </div>
       <p id="hint">브라우저 주소에서 컴퓨터 이름 뒤에 표시된 포트 번호를 입력하세요.</p>
+      <div id="accountRow" hidden>
+        <label class="check"><input type="checkbox" id="account">이 Windows 계정의 CLI 세션도 보기</label>
+        <p id="accountHint" hidden>서버에 접속할 수 있는 사람도 이 세션을 볼 수 있습니다.</p>
+      </div>
       <div class="control">
         <label class="check"><input id="auto" type="checkbox" checked>다음에 자동으로 연결</label>
         <button class="primary" id="connect" type="submit"><span id="go">연결하기</span><svg><use href="#arrow"/></svg></button>
