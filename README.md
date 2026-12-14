@@ -6,7 +6,7 @@
 
 **English** | [한국어](README.ko.md)
 
-**Windows desktop development build 0.1.0** · [Dedicated server and isolated data](docs/en/desktop.md) explains how the desktop app shares the web edition’s engine.
+**Windows desktop 0.1.1** · [Continue in the desktop window or start a dedicated server](docs/en/desktop.md). Build with `npm run desktop:build`.
 
 <p align="center">
   <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: the accent-coloured top bar, conversation list on the left, conversation in the middle, the two-line composer at the bottom, usage panel on the right" width="100%">

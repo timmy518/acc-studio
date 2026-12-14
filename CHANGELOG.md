@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## Desktop 0.1.1 — 2026-12-14
+
+The Windows app connects to an existing server or starts a dedicated one. Includes a tray menu, Korean and English screens, per-port profiles and connection status. [Desktop guide](docs/en/desktop.md)
+
 ## Desktop 0.1.0 — 2026-12-14
 
 The dedicated Windows server shares the ACC Studio 1.8.1 entry point. It isolates profiles, blocks duplicate launches, declines shutdown during work and supports idle restarts. [Developer checks](docs/en/desktop.md)

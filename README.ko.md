@@ -6,7 +6,7 @@
 
 [English](README.md) | **한국어**
 
-**Windows 데스크톱 개발판 0.1.0** · [전용 서버와 데이터 분리](docs/ko/desktop.md)에서 설치형 프로그램이 웹판의 실행 엔진을 공유하는 방식을 설명합니다.
+**Windows 데스크톱 0.1.1** · [전용 창에서 기존 대화를 이어 쓰거나 전용 서버 시작하기](docs/ko/desktop.md). 개발용 빌드는 `npm run desktop:build`로 만듭니다.
 
 <p align="center">
   <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 강조색 머리줄, 왼쪽 대화 목록, 가운데 대화, 아래 두 줄 입력줄, 오른쪽 사용량 패널" width="100%">

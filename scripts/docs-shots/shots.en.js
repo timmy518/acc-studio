@@ -7,6 +7,10 @@
 // The words describe the English pictures: the window's text as the English window shows it (web/i18n/en.json, src/i18n/en.json)
 // and the English demo world of world.js. Text that stays Korean in the English window is said to be Korean.
 module.exports = {
+  'desktop-connect': { title: 'Desktop · connect to a server', desc: 'Enter the existing server port and choose whether to reconnect on startup.', how: 'The English connection screen embedded in the app' },
+  'desktop-start': { title: 'Desktop · start a dedicated server', desc: 'Check the dedicated server port. By default only this PC can connect.', how: 'Start a dedicated server selected in the embedded screen' },
+  'desktop-connected': { title: 'Desktop · connection details', desc: 'Check the server address and version while connected to an existing server.', how: 'Embedded settings with a sample connection' },
+  'desktop-bar': { title: 'Desktop · toolbar', desc: 'Back, Forward, Reload, connection status, Open in browser and Desktop settings.', how: 'Embedded toolbar with a sample connection' },
   // ---------------- chat window ----------------
   'chat-overview': {
     title: 'The whole chat window',

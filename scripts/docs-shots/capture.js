@@ -596,11 +596,19 @@ async function shoot(page, st, shot) {
   } else await page.send('Fetch.disable');
   await page.view(shot.width || 1366, shot.height || 860);
   // every shot starts from a clean page: what an earlier shot chose (model, open panel, side pane width) is kept in localStorage
-  await page.go(BASE + '/api/meta');
-  await page.evaluate(`try { localStorage.clear(); sessionStorage.clear(); ${shot.storage ? Object.entries(shot.storage).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') : ''} } catch (e) {}`);
-  dbg('open', shot.url || '/');
-  await page.go(resolveUrl(shot.url || '/'));
-  await sleep(shot.settle ?? 2200);
+  if (shot.desktop) {
+    const { render } = require('../../desktop/render');
+    await page.go('data:text/html;charset=utf-8;base64,' + Buffer.from(render(LANG)).toString('base64'));
+    const state = { panel: shot.desktop !== 'bar', reset: true, port: shot.desktop === 'own' ? 47863 : 47862,
+      own: shot.desktop === 'own', auto: true, connected: ['bar', 'connected'].includes(shot.desktop), version: require('../../package.json').version };
+    await page.evaluate('window.showDesktop(' + JSON.stringify(state) + ')');
+  } else {
+    await page.go(BASE + '/api/meta');
+    await page.evaluate(`try { localStorage.clear(); sessionStorage.clear(); ${shot.storage ? Object.entries(shot.storage).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') : ''} } catch (e) {}`);
+    dbg('open', shot.url || '/');
+    await page.go(resolveUrl(shot.url || '/'));
+  }
+  await sleep(shot.settle ?? (shot.desktop ? 300 : 2200));
   // the text cursor blinks, and the "↓ 맨 아래로" button follows the scrolling: neither belongs in a picture
   await page.evaluate(`(() => { const st = document.createElement('style'); st.textContent = '*{caret-color:transparent !important} #jump{display:none !important}'; document.head.appendChild(st); })()`);
   dbg('prep');
@@ -649,7 +657,7 @@ function writeCatalog(lang) {
   const K = lang === 'en' ? {
     head: ['# Screenshots (docs/images/en)', '',
       '> `node scripts/docs-shots/capture.js` makes this table and the pictures together. Do not edit it by hand: edit `scripts/docs-shots/shots.js` (the shots) and `scripts/docs-shots/shots.en.js` (the English words).',
-      '> Every picture was taken on a demo server driven by fake CLIs (an invented project `W:\\shop-cart`, computer name `DEMO-PC`), with the window in English. No real model was called and no real records were used.',
+      '> Desktop pictures use the embedded window. Other pictures use a demo server driven by fake CLIs (an invented project `W:\\shop-cart`, computer name `DEMO-PC`), with the window in English. No real model was called and no real records were used.',
       '> Each picture is `dark/<name>.png` (the window has one theme; the folder keeps its old name).',
       '> "How it was made": **Real** = what the demo server drew · **Staged** = shown through the demo server\'s real path, but the situation itself was set up · **Intercepted** = part of what the page received was replaced.', '',
       '| File | Screen · state | How it was made |', '|---|---|---|'],
@@ -657,7 +665,7 @@ function writeCatalog(lang) {
   } : {
     head: ['# 그림 목록 (docs/images/ko)', '',
       '> `node scripts/docs-shots/capture.js`가 이 표와 그림을 함께 다시 만듭니다. 손으로 고치지 말고 `scripts/docs-shots/shots.js`를 고치세요.',
-      '> 그림은 모두 가짜 CLI로 돈 시연용 서버에서 찍었습니다(가상의 프로젝트 `W:\\shop-cart`, 컴퓨터 이름 `DEMO-PC`, 화면 언어 한국어). 실제 모델 호출이나 실제 기록은 없습니다.',
+      '> 데스크톱은 프로그램의 내장 화면을 찍었습니다. 나머지는 가짜 CLI를 쓰는 시연용 서버에서 찍었습니다(가상의 프로젝트 `W:\\shop-cart`, 컴퓨터 이름 `DEMO-PC`, 화면 언어 한국어). 실제 모델 호출이나 실제 기록은 없습니다.',
       '> 그림 파일은 `dark/<이름>.png`입니다(화면 테마는 하나이고, 폴더 이름은 예전 그대로입니다).',
       '> 「만든 방법」 칸: **실제** = 시연 서버가 실제로 그린 화면 · **재현** = 시연 서버의 실제 경로로 띄웠지만 그 상황 자체는 흉내 낸 것 · **가로채기** = 페이지가 받는 응답 일부를 바꿔 채운 것.', '',
       '| 파일 | 화면 · 상태 | 만든 방법 |', '|---|---|---|'],
@@ -740,6 +748,11 @@ async function runLang(lang) {
   resetRun();
   useLang(lang);
   log(`==== ${lang}: ${lang === 'en' ? 'English' : 'Korean'} window and demo ====`);
+  if (!KEEP && ONLY.length && SHOTS.filter(want).length && SHOTS.filter(want).every(s => s.desktop)) {
+    const result = await shootAll(null);
+    writeCatalog(lang);
+    return result;
+  }
   setupDrive();
   const st = path.join(DRIVE + '\\', '_demo');
   STATE = st;

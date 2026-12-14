@@ -1,0 +1,161 @@
+using System;
+using System.Drawing;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace AccStudio
+{
+    internal sealed partial class DesktopWindow
+    {
+        void PaintPanel(bool reset = false)
+        {
+            if (!ready || closing) return;
+            var state = new {
+                panel = expanded, reset, connected = Connected, offline, pending, message,
+                choice.port, choice.own, choice.lan, choice.auto, version = status?.version,
+                back = workspace?.CanGoBack == true, forward = workspace?.CanGoForward == true
+            };
+            panel.CoreWebView2.PostWebMessageAsJson(Runtime.Json(state));
+        }
+
+        void Expand(bool value, bool reset = false)
+        {
+            expanded = value || workspace == null;
+            if (expanded)
+            {
+                panel.Dock = DockStyle.Fill;
+                if (workspace != null) workspace.Visible = false;
+                panel.Focus();
+            }
+            else
+            {
+                panel.Dock = DockStyle.Top;
+                panel.Height = (int)Math.Round(40.0 * DeviceDpi / 96);
+                workspace.Visible = true;
+                workspace.Focus();
+            }
+            PaintPanel(reset);
+        }
+
+        void Fail(string error)
+        {
+            pending = false;
+            message = error;
+            Expand(true);
+        }
+
+        async Task HandleAction(Request req)
+        {
+            if (req == null || closing || pending) return;
+            switch (req.action)
+            {
+                case "connect":
+                    if (!Connected) await Connect(new Choice { port = req.port, lang = Program.Language, own = req.own,
+                        lan = req.own && req.lan, auto = req.auto, remembered = true });
+                    break;
+                case "langBtn":
+                    if (!expanded) break;
+                    Program.Language = Program.Language == "ko" ? "en" : "ko";
+                    choice.lang = Program.Language;
+                    Runtime.Write(Runtime.Prefs, choice);
+                    TrayMenu();
+                    message = "";
+                    await LoadPanel();
+                    PaintPanel(true);
+                    break;
+                case "resume": Expand(false); break;
+                case "settingsBtn": Expand(true); break;
+                case "disconnect": await Disconnect(false); break;
+                case "exit": await Disconnect(true); break;
+                case "browserBtn": OpenWorkspace(); break;
+                case "backBtn": if (workspace?.CanGoBack == true) workspace.GoBack(); break;
+                case "forwardBtn": if (workspace?.CanGoForward == true) workspace.GoForward(); break;
+                case "refreshBtn": workspace?.Reload(); break;
+            }
+        }
+
+        void OpenWorkspace()
+        {
+            if (!Connected || workspace == null) return;
+            string url = workspace.Source?.AbsoluteUri;
+            Program.Open(Runtime.SameOrigin(choice.Address, url) ? url : choice.Address.AbsoluteUri);
+        }
+
+        async Task Connect(Choice next)
+        {
+            if (pending || Connected) return;
+            pending = true;
+            choice = next;
+            message = T("서버를 확인하는 중…");
+            PaintPanel();
+            try
+            {
+                status = await Runtime.Connect(choice);
+                if (closing) return;
+                offline = false;
+                choice.remembered = true;
+                choice.lang = Program.Language;
+                heartbeat.Start();
+                await OpenView();
+                Runtime.Write(Runtime.Prefs, choice);
+                pending = false;
+                message = "";
+                Expand(false);
+            }
+            catch (ServerError e) { Fail(T(e.Message)); }
+            catch (Exception) { Fail(T("작업 공간을 열지 못했습니다. WebView2와 데이터 폴더 권한을 확인하세요.")); }
+        }
+
+        async Task Disconnect(bool exit)
+        {
+            if (pending || closing) return;
+            if (choice.own && Connected)
+            {
+#if !INTEGRATION
+                if (MessageBox.Show(this, T("전용 서버를 중지하면 열린 터미널과 브라우저 탭이 닫힙니다. 계속하시겠습니까?"),
+                    Program.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.OK)
+                    return;
+#endif
+                pending = true;
+                message = T("전용 서버를 중지하는 중…");
+                Expand(true);
+                try { await Runtime.Stop(choice); }
+                catch (ServerError e) { Fail(T(e.Message)); return; }
+                catch (Exception) { Fail(T("중지 요청을 확인하지 못했습니다. 서버 상태를 확인하세요.")); return; }
+            }
+            heartbeat.Stop();
+            pending = false;
+            status = null;
+            offline = false;
+            message = "";
+            DisposeView();
+            if (exit) { closing = true; Close(); return; }
+            Text = Program.Name;
+            choice.remembered = false;
+            Expand(true, true);
+            Runtime.Write(Runtime.Prefs, choice);
+        }
+
+        // Detached servers can update or restart on their own. During a brief
+        // outage leave the document (including drafts and file picks) intact.
+        async Task Check()
+        {
+            if (checking || !Connected || closing || pending) return;
+            checking = true;
+            var prior = status;
+            try
+            {
+                var current = await Runtime.Probe(choice, false);
+                if (closing || pending || prior != status) return;
+                bool wasOffline = offline;
+                offline = current == null;
+                if (current != null) status = current;
+                if (wasOffline != offline || current != null && (prior.version != current.version || prior.pid != current.pid))
+                    PaintPanel();
+                if (!offline && failedPage) Retry();
+            }
+            catch (Exception) { /* A disposed view can have one probe in flight. */ }
+            finally { checking = false; }
+        }
+    }
+}

@@ -1,0 +1,123 @@
+// Compiled only into WindowTest.exe. This partial class drives the same controls
+// as the real executable. All commands use the test harness's fake CLIs.
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace AccStudio
+{
+    internal sealed partial class DesktopWindow
+    {
+        void Report(string line)
+        {
+            File.AppendAllText(Path.Combine(Runtime.Home, "test-results.txt"), line + Environment.NewLine);
+            Console.WriteLine(line);
+        }
+        void Expect(bool pass, string label)
+        {
+            if (!pass) throw new Exception(label);
+            Report("PASS " + label);
+        }
+        async Task WaitFor(Func<Task<bool>> condition, string label, int limit = 180)
+        {
+            for (int n = 0; n < limit; ++n) {
+                if (await condition()) { Report("PASS " + label); return; }
+                await Task.Delay(150);
+            }
+            throw new Exception(label + " " + message);
+        }
+        Task Ui(WebView2 browser, string condition, string label) =>
+            WaitFor(async () => await browser.ExecuteScriptAsync("Boolean(" + condition + ")") == "true", label);
+
+        async Task Exercise()
+        {
+            int port = int.Parse(args[0]);
+            try
+            {
+                Report("Started");
+                Expect(!Runtime.SameOrigin(choice.Address, "file:///bad") &&
+                    !Runtime.SameOrigin(choice.Address, "http://localhost:8080/") &&
+                    !Runtime.WebLink("javascript:alert(1)") && !Runtime.WebLink("shell:startup") &&
+                    !Runtime.WebLink("file:///bad") && !Runtime.WebLink("https://a@localhost/") &&
+                    Runtime.WebLink("https://example.org/test"), "origin and external navigation limits");
+                await Ui(panel, "document.querySelector('#connect')", "local connection page");
+                string original = Program.Language;
+                await panel.ExecuteScriptAsync("document.getElementById('langBtn').click()");
+                await WaitFor(() => Task.FromResult(ready && Program.Language != original), "switch desktop language");
+                if (Program.Language != "en") {
+                    await panel.ExecuteScriptAsync("document.getElementById('langBtn').click()");
+                    await WaitFor(() => Task.FromResult(ready && Program.Language == "en"), "English desktop");
+                }
+                await Ui(panel, "document.body.innerText.includes('Open a workspace') && !/[가-힣]/.test(document.body.innerText)", "English text");
+                await panel.ExecuteScriptAsync("el('port').value='1000';el('connect').click()");
+                await Ui(panel, "!el('message').hidden && el('message').innerText.includes('65535')", "port validation");
+                await panel.ExecuteScriptAsync("el('own').click();el('port').value='" + port + "';el('connect').click()");
+                await WaitFor(() => Task.FromResult(Connected && !expanded && !pending), "launch bundled server", 350);
+                await Ui(workspace, "document.querySelector('#text') && document.querySelector('#go')", "real chat UI");
+                await Ui(workspace, "window.I18N?.lang === 'en' && document.querySelector('#agCodex') && document.querySelector('#agAgy')", "three CLI choices");
+                Expect(workspace.Top == panel.Height && workspace.Height > 200 && panel.Visible, "toolbar does not overlap the chat");
+                Expect(!workspace.CoreWebView2.Settings.IsWebMessageEnabled && !workspace.CoreWebView2.Settings.AreHostObjectsAllowed,
+                    "no native bridge inside work pages");
+                Report("Web speech API: " + await workspace.ExecuteScriptAsync("typeof (window.SpeechRecognition||window.webkitSpeechRecognition)"));
+                await workspace.ExecuteScriptAsync("document.getElementById('leadBtn').click()");
+                await Ui(workspace, "document.querySelector('#leadDialog[open]') && document.querySelector('#leadRoster').childElementCount", "lead mode roster");
+                await workspace.ExecuteScriptAsync("document.querySelector('#leadAdd').click()");
+                await Ui(workspace, "document.querySelector('#leadRoster').childElementCount>=2", "manual worker");
+                await workspace.ExecuteScriptAsync("document.querySelector('input[name=leadMode][value=auto]').click()");
+                await Ui(workspace, "!document.querySelector('#leadAuto').hidden", "automatic workers");
+                await workspace.ExecuteScriptAsync("document.querySelector('#leadCancel').click();document.querySelector('#agClaude').click()");
+                await workspace.ExecuteScriptAsync("document.querySelector('#newChat').click()");
+                await Ui(workspace, "state.fresh && !state.sel && composerRouteReady()", "new conversation");
+                await workspace.ExecuteScriptAsync("document.querySelector('#text').value='desktop-ui-test';document.querySelector('#text').dispatchEvent(new Event('input'));document.querySelector('#go').click()");
+                await Ui(workspace, "document.body.innerText.includes('desktop-ui-test')", "submit through composer");
+                Close();
+                Expect(!Visible && !closing, "close to tray");
+                Restore();
+                await Ui(workspace, "document.body.innerText.includes('claude의 답')", "streamed reply after restore");
+                await panel.ExecuteScriptAsync("el('settingsBtn').click()");
+                await WaitFor(() => Task.FromResult(expanded && !workspace.Visible), "show settings");
+                await panel.ExecuteScriptAsync("el('resume').click()");
+                await WaitFor(() => Task.FromResult(!expanded && workspace.Visible), "resume workspace");
+                await Ui(workspace, "document.body.innerText.includes('desktop-ui-test')", "workspace survives settings");
+                foreach (var route in new[] { "versions", "backup", "cluster" }) {
+                    workspace.CoreWebView2.Navigate(new Uri(choice.Address, route).AbsoluteUri);
+                    await Ui(workspace, "location.pathname==='/" + route + "' && document.readyState==='complete' && document.body.innerText.length>50", route);
+                }
+                int originalPid = status.pid;
+                await WaitFor(async () => {
+                    using (var http = new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { UseProxy = false }))
+                    {
+                        var reply = await http.GetStringAsync(new Uri(choice.Address, "api/meta"));
+                        var state = Runtime.Parse<System.Collections.Generic.Dictionary<string, object>>(reply);
+                        return string.IsNullOrEmpty(state["busy"] as string);
+                    }
+                }, "server becomes idle after recording");
+                await Disconnect(false);
+                Expect(!Connected && Runtime.Owner() == null, "stop dedicated server");
+                await Connect(new Choice { own = true, port = port, lang = "en" });
+                Expect(Connected && status.pid != originalPid, "restart with retained data");
+                await Ui(workspace, "document.body.innerText.includes('desktop-ui-test')", "chat restored");
+                // The same local server is now accessed as an external client.
+                var owner = choice;
+                choice = new Choice { own = false, port = port, lang = "en" };
+                await Disconnect(false);
+                await Connect(choice);
+                Expect(Connected && !choice.own, "attach to existing server");
+                await Disconnect(false);
+                Expect(await Runtime.Probe(owner, false) != null, "disconnect leaves existing server alive");
+                await Runtime.Stop(owner);
+                Report("PASS complete");
+            }
+            catch (Exception ex)
+            {
+                Report("FAILED " + ex + " " + message);
+                if (workspace != null) {
+                    Report("Page: " + await workspace.ExecuteScriptAsync("document.body.innerText.slice(-600)"));
+                }
+                Environment.ExitCode = 1;
+            }
+            finally { closing = true; Close(); }
+        }
+    }
+}

@@ -141,6 +141,14 @@ const pushLog = rec => async ({ getJ }) => {
     recent: [{ project_id: p.project_id, at: new Date(Date.now() - 7 * 60e3).toISOString(), skipped: 0, remote: 'origin', branch: 'main', ...rec }] };
 };
 return [
+  { name: 'desktop-connect', title: '데스크톱 · 기존 서버 연결', desktop: 'attach', width: 1024, height: 740,
+    desc: '기존 서버의 포트와 다음 실행 때 자동으로 연결할지 선택합니다.', how: '실제 프로그램에 내장하는 한국어 연결 화면' },
+  { name: 'desktop-start', title: '데스크톱 · 전용 서버 시작', desktop: 'own', width: 1024, height: 740,
+    desc: '전용 서버 포트를 확인합니다. 기본 접속 범위는 이 PC입니다.', how: '한국어 연결 화면에서 전용 서버 시작을 선택' },
+  { name: 'desktop-connected', title: '데스크톱 · 연결 상태', desktop: 'connected', width: 1024, height: 740,
+    desc: '기존 서버와 연결된 상태에서 주소와 서버 버전을 봅니다.', how: '시연용 연결 정보를 사용한 내장 설정 화면' },
+  { name: 'desktop-bar', title: '데스크톱 · 도구 모음', desktop: 'bar', width: 1120, height: 40,
+    desc: '뒤로, 앞으로, 새로고침, 연결 상태, 브라우저에서 열기, 데스크톱 설정입니다.', how: '시연용 연결 정보를 사용한 내장 도구 모음' },
   // ---------------- 대화창 ----------------
   { name: 'chat-overview', title: '대화창 전체', url: '/#c=@fix',
     desc: '대화 「장바구니 합계 버그 수정」을 고르고 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널.',

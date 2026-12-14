@@ -2,6 +2,48 @@
 
 **English** | [한국어](../ko/desktop.md)
 
+## First launch
+
+Use Windows 10 or 11 x64 with .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime. [Install WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) if missing, then open `ACC Studio.exe`. Keep the DLLs and the `server` folder alongside the executable.
+
+### Continue with an existing web server
+
+<p align="center">
+  <img src="../images/en/dark/desktop-connect.png" alt="Connect to a server" width="100%">
+</p>
+
+1. Run the app on the server PC and choose **Connect to a server**. For `http://127.0.0.1:47862`, enter 47862. For a custom port, enter the number in your existing browser address.
+2. Click **Connect**. The app shares the server’s projects, conversations, models, settings and work history. It leaves that server in place and running. Check the actual server version under **Desktop settings**.
+3. Select **Reconnect on startup** to remember the connection type and port for your Windows account. Disconnect to return to the connection screen on the next launch.
+
+Drafts, unsent attachments and device notification preferences stay in the original browser. Desktop separates WebView2 profiles by connection type and port. The server’s existing access policy and [remote access](remote-access.md) settings still apply.
+
+### Start a fresh workspace
+
+<p align="center">
+  <img src="../images/en/dark/desktop-start.png" alt="Start a dedicated server" width="100%">
+</p>
+
+Choose **Start a dedicated server** and click **Start server** with an available port. The default is 47863. A new profile starts in the language of the desktop window. After connecting, change the chat language in the server settings as on the web. Enable **Allow local network access** only on a trusted network.
+
+The build includes Node.js 24, jj and Dolt. Install the CLIs you want on the **server PC** and sign in using your subscriptions. See [setup](../../README.md) and [lead mode](lead-mode.md). The terminal pane requires a supported Codex CLI or node-pty. Browser tabs require Edge or Chrome. WebView2 hosts the app window separately from the browser in the side pane.
+
+### Window and tray
+
+<p align="center">
+  <img src="../images/en/dark/desktop-bar.png" alt="Desktop toolbar" width="100%">
+</p>
+
+The toolbar provides history navigation and opens the current page in your default browser. **Desktop settings** keeps the workspace open behind it. Launching the app again brings the same window forward.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-connected.png" alt="Connection and quit controls" width="100%">
+</p>
+
+Closing a connected window hides it in the notification area. Double-click the tray icon to return. **Quit** disconnects from an existing server or asks before stopping a dedicated server. Stopping the dedicated server closes open shells and browser tabs. A busy server can refuse shutdown.
+
+Dedicated data lives under `%LOCALAPPDATA%\ACC Studio Desktop\data`. Avoid overwriting a live database. Start with `ACC Studio.exe --setup` to change a remembered connection. Use `ACC Studio.exe --connect=47862` to select an existing server port.
+
 ## Dedicated server
 
 Both the web server and the dedicated desktop server run `bin/server.js`. The desktop version is in `desktop/release.json` and the bundled server version is in `package.json`. The server handles lead mode, model discovery, work history, the file, terminal and browser panes, and backups. Features added to the web edition are available when you bundle the same server version.
@@ -15,5 +57,7 @@ By default, only this PC can connect. If you enable access on the local network,
 A lock prevents two dedicated servers from running on the same data directory. The web server’s restart checks apply while work is in progress. The supervisor restarts an unexpectedly terminated server and stops retrying after repeated startup failures. A restart does not guarantee that interrupted CLI processes can resume.
 
 ## Checks for developers
+
+Run `npm run desktop:build` to build `desktop/out/ACC Studio/ACC Studio.exe`. Each build replaces the generated directory `desktop/out`, so copy the app folder elsewhere before using it. Run `npm run desktop:test` to test the server and a simulated request in a real Windows window.
 
 On Windows x64 with Node.js 24 or later and Git, run `npm ci` on this branch. Run `node --test tests/desktop/desktop-test.js` to check duplicate launches, restart refusal during a job, idle restarts, retained history and shutdown with a temporary profile and fake CLIs. Keep test profiles separate from real conversations.

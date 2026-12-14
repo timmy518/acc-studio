@@ -1,12 +1,16 @@
 # Screenshots (docs/images/en)
 
 > `node scripts/docs-shots/capture.js` makes this table and the pictures together. Do not edit it by hand: edit `scripts/docs-shots/shots.js` (the shots) and `scripts/docs-shots/shots.en.js` (the English words).
-> Every picture was taken on a demo server driven by fake CLIs (an invented project `W:\shop-cart`, computer name `DEMO-PC`), with the window in English. No real model was called and no real records were used.
+> Desktop pictures use the embedded window. Other pictures use a demo server driven by fake CLIs (an invented project `W:\shop-cart`, computer name `DEMO-PC`), with the window in English. No real model was called and no real records were used.
 > Each picture is `dark/<name>.png` (the window has one theme; the folder keeps its old name).
 > "How it was made": **Real** = what the demo server drew · **Staged** = shown through the demo server's real path, but the situation itself was set up · **Intercepted** = part of what the page received was replaced.
 
 | File | Screen · state | How it was made |
 |---|---|---|
+| **desktop-connect**<br>[picture](dark/desktop-connect.png) | **Desktop · connect to a server** · 1024px<br>Enter the existing server port and choose whether to reconnect on startup. | The English connection screen embedded in the app |
+| **desktop-start**<br>[picture](dark/desktop-start.png) | **Desktop · start a dedicated server** · 1024px<br>Check the dedicated server port. By default only this PC can connect. | Start a dedicated server selected in the embedded screen |
+| **desktop-connected**<br>[picture](dark/desktop-connected.png) | **Desktop · connection details** · 1024px<br>Check the server address and version while connected to an existing server. | Embedded settings with a sample connection |
+| **desktop-bar**<br>[picture](dark/desktop-bar.png) | **Desktop · toolbar** · 1120px<br>Back, Forward, Reload, connection status, Open in browser and Desktop settings. | Embedded toolbar with a sample connection |
 | **chat-overview**<br>[picture](dark/chat-overview.png) | **The whole chat window** · 1366px<br>The conversation "Fix the cart total bug" chosen and the Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right. | Real |
 | **chat-limits**<br>[picture](dark/chat-limits.png) | **Top bar · plan limits** · 1366px<br>The limits badge showing each model's usage of its 5-hour and weekly windows. The demo values (Claude 42% and 18%, and so on) were put in beforehand. | Staged: the limit values were put into the demo's file (usage-limits.json) beforehand |
 | **chat-menu-tools**<br>[picture](dark/chat-menu-tools.png) | **The "Tools ▾" menu** · 1366px<br>The top bar's "Tools ▾" opened: the links "Work history · changes per turn", "Multi-device cluster · NAS · projects" and "Automatic backup · secret vault", the Side pane, Usage, Schedules, Teams, Project, Codex approvals and Access panels, and the connection state at the bottom. | Real |

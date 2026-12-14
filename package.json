@@ -6,6 +6,8 @@
   "private": true,
   "scripts": {
     "start": "node bin/server.js",
+    "desktop:build": "node desktop/build.js",
+    "desktop:test": "node desktop/build.js --test",
     "lab": "node bin/lab.js",
     "start:pc": "node bin/option-a.js",
     "worker": "node bin/worker.js",
