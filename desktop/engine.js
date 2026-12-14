@@ -39,9 +39,9 @@ function environment({ root, port, lan, lang }, inherited, loop) {
   });
 }
 
-function exclusive(root) {
+function exclusive(root, filename = 'desktop-lock.sqlite') {
   // A real kernel-backed lock survives a frozen window, but not a dead process.
-  const db = new DatabaseSync(path.join(root, 'desktop-lock.sqlite'));
+  const db = new DatabaseSync(path.join(root, filename));
   try { db.exec('PRAGMA busy_timeout=0; BEGIN EXCLUSIVE'); }
   catch (e) { db.close(); throw e; }
   return db;
@@ -79,13 +79,15 @@ function run(config) {
   seed(env);
   let failures = 0;
   function finish(code) {
-    try { fs.unlinkSync(runtime); } catch {}
+    try {
+      if (JSON.parse(fs.readFileSync(runtime, 'utf8')).pid === process.pid) fs.unlinkSync(runtime);
+    } catch {}
     lock.close();
     process.exitCode = code;
   }
   function launch() {
     const started = Date.now();
-    const worker = fork(path.join(app, 'bin', 'server.js'), [String(port)], {
+    const worker = fork(__filename, ['--worker', String(port), lan ? '1' : '0', config.lang], {
       env, cwd: app, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     });
     worker.on('error', () => { /* close follows even on a launch failure */ });
@@ -93,16 +95,35 @@ function run(config) {
       let request;
       try { request = JSON.parse(fs.readFileSync(stop, 'utf8')); } catch {}
       if (code === 0 && stopRequested(request, process.pid, worker.pid, Date.now())) return finish(0);
-      if (code === 3) return finish(3);
+      if (code === 3 || code === 4) return finish(code);
       if (Date.now() - started >= 30000 || code === 0) failures = 0;
       if (++failures > 3) return finish(1);
       setTimeout(launch, 700 * failures);
     });
-    fs.writeFileSync(runtime + '.new', JSON.stringify({ pid: process.pid, serverPid: worker.pid, port, lan }));
-    fs.renameSync(runtime + '.new', runtime);
   }
   launch();
 }
 
-if (require.main === module) run(options(process.argv.slice(2), process.env.ACC_DESKTOP_ROOT));
+function serve() {
+  // A surviving worker must keep its own lock even if its supervisor died.
+  // Only the worker holding this lock is allowed to publish the current PID.
+  if (!process.send || !process.env.AGENTS_HANDOFF_DIR) throw Error('Missing parent process');
+  const root = path.dirname(process.env.AGENTS_HANDOFF_DIR);
+  const { port, lan } = options(process.argv.slice(3), root);
+  let guard;
+  try { guard = exclusive(root, 'worker-lock.sqlite'); }
+  catch (e) { if (e.errcode === 5) { process.exitCode = 4; return; } throw e; }
+  process.once('exit', () => guard.close());
+  const runtime = path.join(root, 'runtime.json');
+  const state = { pid: process.ppid, serverPid: process.pid, port, lan };
+  fs.writeFileSync(runtime + '.new', JSON.stringify(state));
+  fs.renameSync(runtime + '.new', runtime);
+  process.argv = [process.execPath, require.resolve('../bin/server'), String(port)];
+  require('../bin/server');
+}
+
+if (require.main === module) {
+  if (process.argv[2] === '--worker') serve();
+  else run(options(process.argv.slice(2), process.env.ACC_DESKTOP_ROOT));
+}
 module.exports = { options, environment, seed, exclusive, stopRequested };

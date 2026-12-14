@@ -75,6 +75,16 @@ namespace AccStudio
                 Expect(!Visible && !closing, "close to tray");
                 Restore();
                 await Ui(workspace, "document.body.innerText.includes('claude의 답')", "streamed reply after restore");
+                foreach (var model in new[] { "codex", "antigravity" })
+                {
+                    var selector = model == "codex" ? "#agCodex" : "#agAgy";
+                    await workspace.ExecuteScriptAsync("document.querySelector('" + selector + "').click()");
+                    await Ui(workspace, "state.agent === '" + model + "' && !state.sending && composerRouteReady()", model + " selected");
+                    await workspace.ExecuteScriptAsync("document.querySelector('#text').value='desktop-" + model + "';document.querySelector('#text').dispatchEvent(new Event('input'));document.querySelector('#go').click()");
+                    await Ui(workspace, "document.body.innerText.includes('" + model + "의 답')", model + " simulated response");
+                }
+                await workspace.ExecuteScriptAsync("fetch('/api/terms').then(r=>r.json()).then(v=>window.termProvider=v.provider)");
+                await Ui(workspace, "window.termProvider === 'node-pty'", "dedicated terminal available");
                 await panel.ExecuteScriptAsync("el('settingsBtn').click()");
                 await WaitFor(() => Task.FromResult(expanded && !workspace.Visible), "show settings");
                 await panel.ExecuteScriptAsync("el('resume').click()");

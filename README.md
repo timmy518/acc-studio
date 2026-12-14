@@ -6,7 +6,7 @@
 
 **English** | [한국어](README.ko.md)
 
-**Windows desktop 0.1.1** · [Continue in the desktop window or start a dedicated server](docs/en/desktop.md). Build with `npm run desktop:build`.
+**Windows desktop 0.1.2** · [Connect to your existing workspace or start a dedicated server](docs/en/desktop.md). The dedicated server includes a terminal provider. Build with `npm run desktop:build`.
 
 <p align="center">
   <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: the accent-coloured top bar, conversation list on the left, conversation in the middle, the two-line composer at the bottom, usage panel on the right" width="100%">

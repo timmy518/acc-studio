@@ -1,7 +1,7 @@
 'use strict';
 // Launch the compiled WinForms/WebView2 test target on a fresh private profile.
 // No browser debug port, real CLI login or live history is required.
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { profile } = require('./fixtures');
@@ -10,6 +10,14 @@ const { profile } = require('./fixtures');
   const f = await profile();
   const exe = path.join(process.argv[2], 'WindowTest.exe');
   try {
+    // Run on the bundled Node. A leaked pipe or worker prevents natural
+    // exit even when the terminal gave the right output and an exit code.
+    const server = path.join(process.argv[2], 'server');
+    const output = execFileSync(path.join(server, 'node.exe'),
+      [path.join(__dirname, 'terminal.js'), server], { windowsHide: true, timeout: 20000,
+        encoding: 'utf8', env: f.env, cwd: f.profile });
+    if (!output.includes('ACC_TERMINAL_OK')) throw Error('Missing native terminal output');
+    console.log('PASS native terminal output and natural cleanup');
     const child = spawn(exe, [String(f.port)], {
       env: { ...f.env, AGENT_CHAT_CLI_RUNNER: path.join(process.argv[2],'server/node.exe') },
       windowsHide: true, stdio: 'inherit', timeout: 210000,

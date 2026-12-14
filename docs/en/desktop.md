@@ -26,7 +26,9 @@ Drafts, unsent attachments and device notification preferences stay in the origi
 
 Choose **Start a dedicated server** and click **Start server** with an available port. The default is 47863. A new profile starts in the language of the desktop window. After connecting, change the chat language in the server settings as on the web. Enable **Allow local network access** only on a trusted network.
 
-The build includes Node.js 24, jj and Dolt. Install the CLIs you want on the **server PC** and sign in using your subscriptions. See [setup](../../README.md) and [lead mode](lead-mode.md). The terminal pane requires a supported Codex CLI or node-pty. Browser tabs require Edge or Chrome. WebView2 hosts the app window separately from the browser in the side pane.
+The build includes Node.js 24, jj, Dolt and node-pty for Windows. The dedicated server can open a terminal in the side pane without extra setup. Connections to existing servers use their terminal providers. Browser tabs require Edge or Chrome. WebView2 hosts the app window separately from the browser in the side pane.
+
+Install the CLIs you want on the **server PC** and sign in using your subscriptions. Choose **＋ New conversation**, select a model and send your first message. See [setup](../../README.md) and [lead mode](lead-mode.md).
 
 ### Window and tray
 
@@ -57,6 +59,8 @@ By default, only this PC can connect. If you enable access on the local network,
 A lock prevents two dedicated servers from running on the same data directory. The web server’s restart checks apply while work is in progress. The supervisor restarts an unexpectedly terminated server and stops retrying after repeated startup failures. A restart does not guarantee that interrupted CLI processes can resume.
 
 ## Checks for developers
+
+The build adjusts the JavaScript cleanup in the bundled node-pty 1.1.0. After a shell exits normally and the last output arrives, the input pipe and output worker are released. The native files are unchanged. The desktop test runs a short command and checks that the bundled Node process exits on its own. It also interrupts an idle test server and checks that its replacement reads the conversation history.
 
 Run `npm run desktop:build` to build `desktop/out/ACC Studio/ACC Studio.exe`. Each build replaces the generated directory `desktop/out`, so copy the app folder elsewhere before using it. Run `npm run desktop:test` to test the server and a simulated request in a real Windows window.
 

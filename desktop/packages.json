@@ -7,6 +7,10 @@
     "https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/4.14.0/microsoft.net.compilers.toolset.4.14.0.nupkg",
     "941a9cf3ea618d88d01a3dd6b1a45a06bcf07716a9f81ce4031caa3edd24a845"
   ],
+  "pty": [
+    "https://registry.npmjs.org/node-pty/-/node-pty-1.1.0.tgz",
+    "c7517f19083ddcb05f276904680eb2b11a6b5ecab778b8e4e5685a6d645b3f60"
+  ],
   "node": [
     "https://nodejs.org/dist/v24.21.0/node-v24.21.0-win-x64.zip",
     "158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541"

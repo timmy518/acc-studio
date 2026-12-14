@@ -46,6 +46,7 @@ namespace AccStudio
             KeyPreview = true;
             panel = new WebView2 { DefaultBackgroundColor = Ink, Dock = DockStyle.Fill, AllowExternalDrop = false };
             Controls.Add(panel);
+            DpiChanged += (_, e) => { if (!expanded) panel.Height = (int)Math.Round(40.0 * e.DeviceDpiNew / 96); };
             tray = new NotifyIcon { Icon = Icon, Text = Program.Name };
             tray.DoubleClick += (_, __) => Restore();
             tray.BalloonTipClicked += (_, __) => Restore();

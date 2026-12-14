@@ -35,7 +35,7 @@ function show(s) {
   text('title', s.connected ? T('데스크톱 설정') : T('작업 공간 열기'));
   text('intro', s.connected ? T('현재 작업 공간의 연결 상태와 시작 옵션을 확인하세요.') :
     T('이 PC에서 사용할 ACC Studio 서버를 선택하세요.'));
-  text('kind', s.own ? T('전용 서버') : T('기존 서버 연결'));
+  text('kind', s.own ? T('전용 서버') : T('기존 서버'));
   text('endpoint', '127.0.0.1:' + s.port);
   text('engine', s.version || '—');
   text('explain', s.own ? T('서버를 중지하면 열린 터미널과 브라우저 탭이 닫힙니다. 작업이 진행 중이면 중지하지 않습니다.') :

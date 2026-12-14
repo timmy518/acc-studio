@@ -28,7 +28,7 @@ function copy(from, name) {
 function extract(id, url, digest) {
   const cache = path.join(process.env.LOCALAPPDATA, 'ACC-Desktop-Build');
   mkdir(cache);
-  const archive = path.join(cache, id + '.zip');
+  const archive = path.join(cache, id === 'pty' ? 'node-pty.tgz' : id + '.zip');
   if (!fs.existsSync(archive) || signature(archive) !== digest) {
     run('curl.exe', ['-fsSL', '--proto', '=https', '--retry', '3', url, '-o', archive]);
   }
@@ -100,6 +100,28 @@ function build() {
   const npm = process.env.npm_execpath || path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
   run(process.execPath, [npm, 'ci', '--ignore-scripts', '--omit=dev', '--no-audit', '--no-fund', '--no-bin-links'], path.join(app,'server'));
   fs.unlinkSync(path.join(app, 'server/node_modules/.package-lock.json'));
+  // Use the published x64 N-API binaries. No install script, compiler, npm
+  // registry or Codex subscription is required to open a local terminal.
+  const pty = path.join(deps.pty, 'package');
+  for (const file of fs.readdirSync(pty, { recursive: true })) {
+    const rel = file.split(path.sep).join('/');
+    if (['LICENSE', 'package.json', 'deps/winpty/LICENSE'].includes(rel) ||
+        (rel.startsWith('lib/') && rel.endsWith('.js') && !rel.endsWith('.test.js')) ||
+        /^prebuilds\/win32-x64\/[^/]+\.(node|dll|exe)$/.test(rel))
+      copy(path.join(pty, file), 'server/node_modules/node-pty/' + rel);
+  }
+  // The pinned node-pty 1.1.0 closes only the output pipe when a ConPTY
+  // shell exits on its own. After its last output, release the worker and
+  // input handle too. Do not kill a process by its now possibly reused PID.
+  const agent = path.join(app, 'server/node_modules/node-pty/lib/windowsPtyAgent.js');
+  const code = fs.readFileSync(agent, 'utf8');
+  const marker = '        this._outSocket.destroy();';
+  if (code.split(marker).length !== 2) throw Error('Review the node-pty cleanup for this version');
+  fs.writeFileSync(agent, code.replace(marker, [marker,
+    '        // ACC Studio Desktop: release both handles after the output has drained.',
+    '        this._inSocket.destroy();',
+    '        this._conoutSocketWorker.dispose();'].join('\n')));
+  run(path.join(app, 'server/node.exe'), ['-e', "require('node-pty')"], path.join(app, 'server'));
   write('studio.ico', icon());
   write('Assembly.manifest', fs.readFileSync(path.join(__dirname, 'Assembly.manifest'), 'utf8').replace('@VERSION@', version + '.0'));
   const { render, strings } = require('./render');

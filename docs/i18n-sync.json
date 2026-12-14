@@ -3,8 +3,8 @@
   "pairs": {
     "CHANGELOG.md": {
       "ko": "CHANGELOG.ko.md",
-      "enSha256": "b7934b696e1a63e16b59ceb072be892cb9a7d806ca726b2f64ed7f8d0f478992",
-      "koSha256": "5b9add1e73253de7207166284439b5a35ec20d5c490a1a707149b98647e502e4"
+      "enSha256": "afc78bd3a7ebbb0036f63b29cd44d1988e782f235c9b9a40b2214cfe2ad50649",
+      "koSha256": "c8ff61036ca8e0fdcb2f85802580c20f307bf2bf424cdbaf10f308c7546f16bd"
     },
     "CONTRIBUTING.md": {
       "ko": "CONTRIBUTING.ko.md",
@@ -13,8 +13,8 @@
     },
     "README.md": {
       "ko": "README.ko.md",
-      "enSha256": "cd0d9b000144fa486665bb4d14f52a6367ab2372e125d85dd618ef177a2d1c6e",
-      "koSha256": "713facfdcbcd8762ae2c81ac69511c998d2b82f883f6515892e25ac46eb27d41"
+      "enSha256": "6227288452026b25ef40edefbe1c280def4cb23f5e0e3a95b7b3c95b453431b8",
+      "koSha256": "c7a6edcd47ae35905165d4fd4c6cbfb2f959a87b20bc96c7fca1345fe2d21345"
     },
     "deploy/NAS-install-guide.md": {
       "ko": "deploy/NAS-install-guide.ko.md",
@@ -63,8 +63,8 @@
     },
     "docs/en/desktop.md": {
       "ko": "docs/ko/desktop.md",
-      "enSha256": "040ed7b50a4b42977082bde5ae53ebc54e5a5539f612a8a1b1bee8bb28979bdf",
-      "koSha256": "7d42151901265b806d7715910ae08ed15a43918542582dfbbcf10cb03dc9cf36"
+      "enSha256": "c6f6a1c164feb106787a05f8663c1687d8623c79520163d10f61116ede66c8f8",
+      "koSha256": "0f749ca33b0c02e9cee1321596b6c6ac72fac15b45c41ee36e9ab20b474dc364"
     },
     "docs/en/environment.md": {
       "ko": "docs/ko/environment.md",

@@ -6,7 +6,7 @@
 
 [English](README.md) | **한국어**
 
-**Windows 데스크톱 0.1.1** · [전용 창에서 기존 대화를 이어 쓰거나 전용 서버 시작하기](docs/ko/desktop.md). 개발용 빌드는 `npm run desktop:build`로 만듭니다.
+**Windows 데스크톱 0.1.2** · [기존 대화 이어 쓰기와 전용 서버 시작](docs/ko/desktop.md)을 지원합니다. 전용 서버에는 터미널 실행 모듈이 들어 있습니다. 개발용 빌드는 `npm run desktop:build`로 만듭니다.
 
 <p align="center">
   <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 강조색 머리줄, 왼쪽 대화 목록, 가운데 대화, 아래 두 줄 입력줄, 오른쪽 사용량 패널" width="100%">

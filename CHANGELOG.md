@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## Desktop 0.1.2 — 2026-12-14
+
+Bundled the native Windows terminal provider, protected the data directory while a worker is still running and adjusted the toolbar height when switching displays. Added window tests for switching among all three simulated agents. [Desktop guide](docs/en/desktop.md)
+
 ## Desktop 0.1.1 — 2026-12-14
 
 The Windows app connects to an existing server or starts a dedicated one. Includes a tray menu, Korean and English screens, per-port profiles and connection status. [Desktop guide](docs/en/desktop.md)

@@ -47,6 +47,18 @@ test('exit requests are scoped to one pair of processes and expire', () => {
     [{ ...marker, expires: 300000 },10,11,100]]) assert.ok(!stopRequested(...args));
 });
 
+test('a worker keeps its profile even if its owning window and supervisor are lost', async t => {
+  const f = await profile();
+  t.after(f.clean);
+  const guard = exclusive(f.root, 'worker-lock.sqlite');
+  try {
+    const second = spawn(process.execPath, [require.resolve('../../desktop/engine'), String(f.port), '0', 'ko'],
+      { env: f.env, windowsHide: true, stdio: ['ignore','ignore','inherit'] });
+    assert.equal(await new Promise(resolve => second.on('exit', resolve)), 4);
+    assert.ok(!fs.existsSync(path.join(f.root, 'runtime.json')));
+  } finally { guard.close(); }
+});
+
 test('shared HTTP engine, duplicate protection, busy refusal, restart and clean shutdown', { timeout: 190000 }, async t => {
   const f = await profile();
   const start = () => spawn(process.execPath, [require.resolve('../../desktop/engine'), String(f.port), '0', 'en'],
@@ -74,6 +86,17 @@ test('shared HTTP engine, duplicate protection, busy refusal, restart and clean 
   assert.equal((await f.request('restart', {}, 90000)).status, 200);
   const after = await f.ready(status.pid);
   assert.notEqual(status.pid, after.pid);
+  assert.ok(fs.readFileSync((await meta()).log, 'utf8').includes('Desktop smoke'));
+  // Only interrupt the idle child of this test's private supervisor.
+  const info = f.read('runtime');
+  assert.equal(info.pid, child.pid);
+  assert.equal(info.serverPid, after.pid);
+  assert.equal(info.port, f.port);
+  assert.equal((await meta()).log, first.log);
+  process.kill(info.serverPid, 'SIGKILL');
+  const recovered = await f.ready(after.pid);
+  assert.notEqual(recovered.pid, after.pid);
+  assert.equal(f.read('runtime').pid, child.pid);
   assert.ok(fs.readFileSync((await meta()).log, 'utf8').includes('Desktop smoke'));
   await f.stop();
   if (child.exitCode == null) await new Promise(resolve => child.on('exit', resolve));
