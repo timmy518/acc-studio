@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.0 — 2026-12-15
+
+Browser tabs use Chrome first and no longer launch Edge automatically. [ACC Studio for Chrome](docs/en/side-pane.md#connect-a-chrome-tab) pairs one signed-in tab with a conversation. Review each read, click or text entry in the extension window.
+
 ## 1.8.1 — 2026-12-14
 
 - Work history now compares registered folders in the conversation’s project by default. Confirmed tool edits elsewhere get separate records. See [tracking scope](docs/en/projects.md).
