@@ -4,6 +4,8 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Web.WebView2.WinForms;
+using Kind = Microsoft.Web.WebView2.Core.CoreWebView2PermissionKind;
+using State = Microsoft.Web.WebView2.Core.CoreWebView2PermissionState;
 
 namespace AccStudio
 {
@@ -29,6 +31,53 @@ namespace AccStudio
         }
         Task Ui(WebView2 browser, string condition, string label) =>
             WaitFor(async () => await browser.ExecuteScriptAsync("Boolean(" + condition + ")") == "true", label);
+
+        async Task CheckPermissions()
+        {
+            // No mic, clipboard read, external host or Windows toast. Exercise
+            // a real Notification permission request in the isolated profile.
+            var profile = workspace.CoreWebView2.Profile;
+            string server = choice.Address.GetLeftPart(UriPartial.Authority);
+            string other = "http://127.0.0.1:" + (choice.port == 40001 ? 40002 : 40001);
+            await profile.SetPermissionStateAsync(Kind.Microphone, server, State.Deny);
+            await profile.SetPermissionStateAsync(Kind.ClipboardRead, server, State.Deny);
+            await profile.SetPermissionStateAsync(Kind.Notifications, other, State.Deny);
+            await workspace.ExecuteScriptAsync("void Notification.requestPermission().then(v=>window.desktopDecision=v)");
+            await Ui(panel, "!el('permissionPrompt').hidden && el('permissionOrigin').innerText==='" + server +
+                "' && el('title').innerText.includes('notifications')", "notification permission names the current server");
+            await HandleAction(new Request { action = "allow", permission = "notifications", number = permissionSequence - 1 });
+            Expect(question != null && asking == "notifications", "stale permission response ignored");
+            await panel.ExecuteScriptAsync("el('allow').click()");
+            await Ui(workspace, "window.desktopDecision==='granted' && Notification.permission==='granted'", "notification permission granted by the user");
+            await workspace.ExecuteScriptAsync("window.noteTest=new Notification('Local test');window.noteTest.onshow=()=>window.desktopShown=true");
+            await Ui(workspace, "window.desktopShown===true", "WebView2 notification reaches desktop and reports shown");
+            await panel.ExecuteScriptAsync("el('settingsBtn').click()");
+            await Ui(panel, "!el('connected').hidden && !el('panel').hidden", "open settings to review permissions");
+            await panel.ExecuteScriptAsync("el('permissions').querySelector('summary').click()");
+            await Ui(panel, "el('state-notifications').innerText==='Allow' && el('state-clipboard').innerText==='Block' && el('state-microphone').innerText==='Block'",
+                "settings reflect three independent site permissions");
+            await panel.ExecuteScriptAsync("el('reset-notifications').click()");
+            await Ui(panel, "el('reset-notifications').disabled && el('state-notifications').innerText==='Ask when needed' && !el('reset-microphone').disabled",
+                "reset affects only the selected permission");
+            Expect(System.Linq.Enumerable.Any(await profile.GetNonDefaultPermissionSettingsAsync(),
+                p => p.PermissionKind == Kind.Notifications && p.PermissionState == State.Deny &&
+                    Runtime.SameOrigin(new Uri(other), p.PermissionOrigin)), "reset leaves other ports untouched");
+            foreach (string key in new[] { "microphone", "clipboard" }) {
+                await panel.ExecuteScriptAsync("el('reset-" + key + "').click()");
+                await Ui(panel, "el('state-" + key + "').innerText==='Ask when needed' && !el('resume').disabled",
+                    key + " reset without using the device");
+            }
+            await panel.ExecuteScriptAsync("el('resume').click()");
+            await WaitFor(() => Task.FromResult(!expanded && workspace.Visible), "return after editing permissions");
+            await workspace.ExecuteScriptAsync("void Notification.requestPermission().then(v=>window.desktopDecision=v)");
+            await Ui(panel, "!el('permissionPrompt').hidden", "a reset notification permission asks again");
+            await panel.ExecuteScriptAsync("el('later').click()");
+            await Ui(workspace, "window.desktopDecision==='denied' && Notification.permission==='default'", "not now refuses once without saving a decision");
+            await workspace.ExecuteScriptAsync("void Notification.requestPermission().then(v=>window.desktopDecision=v)");
+            await Ui(panel, "!el('permissionPrompt').hidden", "a deferred permission asks again");
+            await panel.ExecuteScriptAsync("el('deny').click()");
+            await Ui(workspace, "window.desktopDecision==='denied' && Notification.permission==='denied'", "notification permission denied by the user");
+        }
 
         async Task Exercise()
         {
@@ -72,6 +121,7 @@ namespace AccStudio
                     "speech API and control available");
                 await Ui(workspace, "!!window.Notification && !!navigator.clipboard?.writeText && !!navigator.clipboard?.readText",
                     "notification and clipboard APIs available");
+                await CheckPermissions();
                 await workspace.ExecuteScriptAsync("document.getElementById('leadBtn').click()");
                 await Ui(workspace, "document.querySelector('#leadDialog[open]') && document.querySelector('#leadRoster').childElementCount", "lead mode roster");
                 await workspace.ExecuteScriptAsync("document.querySelector('#leadAdd').click()");
@@ -124,6 +174,7 @@ namespace AccStudio
                 await Connect(new Choice { own = true, port = port, lang = "en" });
                 Expect(Connected && status.pid != originalPid, "restart with retained data");
                 await Ui(workspace, "document.body.innerText.includes('desktop-ui-test')", "chat restored");
+                await Ui(workspace, "Notification.permission==='denied'", "notification decision survives a restart");
                 await Ui(workspace, "document.querySelector('#text').value==='Unsent desktop draft'", "unsent draft restored after restart");
                 Expect(await workspace.ExecuteScriptAsync("location.hash") == fragment, "same conversation after restart");
                 // The same local server is now accessed as an external client.

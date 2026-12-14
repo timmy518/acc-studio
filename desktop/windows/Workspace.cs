@@ -20,6 +20,9 @@ namespace AccStudio
 
         void DisposeView()
         {
+            FinishPermission("later");
+            permissions = null;
+            permissionRead++;
             var old = workspace;
             workspace = null;
             failedPage = false;
@@ -53,6 +56,10 @@ namespace AccStudio
             core.Settings.IsBuiltInErrorPageEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
             core.NavigationStarting += (_, e) => {
+                if (view == workspace && question != null) {
+                    FinishPermission("later");
+                    PaintPanel();
+                }
                 if (Runtime.SameOrigin(address, e.Uri)) return;
                 e.Cancel = true;
                 string destination = e.Uri;
@@ -65,11 +72,7 @@ namespace AccStudio
                 string url = e.Uri;
                 BeginInvoke((Action)(() => Program.Open(url)));
             };
-            core.PermissionRequested += (_, e) => {
-                // The runtime prompts for microphone, clipboard and notifications
-                // on the selected local origin. No blanket permission grants.
-                if (!Runtime.SameOrigin(address, e.Uri)) e.State = CoreWebView2PermissionState.Deny;
-            };
+            core.PermissionRequested += (_, e) => OnPermission(view, address, e);
             core.HistoryChanged += (_, __) => { if (view == workspace) PaintPanel(); };
             core.SourceChanged += (_, __) => {
                 if (view != workspace || closing || !Runtime.SameOrigin(address, core.Source)) return;
@@ -99,6 +102,7 @@ namespace AccStudio
             };
             core.ProcessFailed += (_, e) => {
                 if (view == workspace && !closing && e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) {
+                    FinishPermission("later");
                     failedPage = true;
                     offline = true;
                     PaintPanel();
@@ -107,11 +111,15 @@ namespace AccStudio
             try
             {
                 core.NotificationReceived += (_, e) => {
+                    e.Handled = true;
                     if (view != workspace || closing || !Runtime.SameOrigin(address, e.SenderOrigin)) return;
                     var note = e.Notification;
+#if INTEGRATION
+                    Report("Notification received in the isolated test window");
+#else
                     string title = note.Title ?? Program.Name, body = note.Body ?? "";
-                    e.Handled = true;
-                    tray.ShowBalloonTip(5000, title, body.Length == 0 ? title : body, ToolTipIcon.Info);
+                    tray.ShowBalloonTip(5000, title, body.Length == 0 ? (title.Length == 0 ? Program.Name : title) : body, ToolTipIcon.Info);
+#endif
                     note.ReportShown();
                 };
             }

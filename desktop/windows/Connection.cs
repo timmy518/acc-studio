@@ -12,6 +12,7 @@ namespace AccStudio
             if (!ready || closing) return;
             var state = new {
                 panel = expanded, reset, connected = Connected, offline, pending, message, detached = status?.detached == true,
+                permissions, asking, number = permissionSequence,
                 choice.port, choice.own, choice.lan, choice.auto, choice.sessions, draft, version = status?.version,
                 back = workspace?.CanGoBack == true, forward = workspace?.CanGoForward == true
             };
@@ -20,7 +21,7 @@ namespace AccStudio
 
         void Expand(bool value, bool reset = false)
         {
-            expanded = value || workspace == null;
+            expanded = value || workspace == null || question != null;
             if (expanded)
             {
                 panel.Dock = DockStyle.Fill;
@@ -35,6 +36,7 @@ namespace AccStudio
                 workspace.Focus();
             }
             PaintPanel(reset);
+            if (expanded && !pending && question == null && Connected) _ = ReadPermissions();
         }
 
         void Fail(string error)
@@ -47,8 +49,17 @@ namespace AccStudio
         async Task HandleAction(Request req)
         {
             if (req == null || closing || pending) return;
+            if (question != null && req.action != "langBtn" && req.action != "exit") {
+                if (expanded && req.number == permissionSequence && req.permission == asking &&
+                    (req.action == "allow" || req.action == "deny" || req.action == "later")) {
+                    FinishPermission(req.action);
+                    Expand(false);
+                }
+                return;
+            }
             switch (req.action)
             {
+                case "resetPermission": await ResetPermission(req.permission); break;
                 case "connect":
                     if (!Connected) await Connect(new Choice { port = req.port, lang = Program.Language, own = req.own,
                         lan = req.own && req.lan, sessions = req.own && req.sessions, auto = req.auto, remembered = true });
@@ -109,6 +120,7 @@ namespace AccStudio
         async Task Disconnect(bool exit)
         {
             if (pending || closing) return;
+            if (question != null) { FinishPermission("later"); Expand(false); }
             if (choice.own && Connected)
             {
 #if !INTEGRATION

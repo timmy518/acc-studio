@@ -30,6 +30,8 @@ namespace AccStudio
     internal sealed class Request
     {
         public string action { get; set; }
+        public string permission { get; set; }
+        public int number { get; set; }
         public int port { get; set; }
         public bool own { get; set; }
         public bool lan { get; set; }

@@ -69,7 +69,19 @@ input[type=checkbox]{margin:0;accent-color:var(--green);width:15px;height:15px}
 .details div+div{border-top:1px solid var(--line)}
 .details strong{color:var(--white);font-weight:550}
 #endpoint,#engine{font:15px Consolas,monospace}
-#disconnect{border-color:#3b424d}
+#disconnect,#deny,#later{border-color:#3b424d}
+#permissions{margin:0 0 18px;border-bottom:1px solid var(--line);padding:0 0 14px}
+#permissions summary{color:#c7d3de;cursor:pointer;font-weight:600;padding:3px 0}
+#permissions summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+#permissions p{font-size:13px;margin:6px 0 12px}
+#permissionList>div{display:grid;align-items:center;grid-template-columns:1fr 1fr auto;gap:10px;font-size:14px;padding:5px 0}
+#permissionList span:nth-child(2){color:var(--dim)}
+#permissionList button{padding:4px 12px;border-color:#3b424d;font-size:13px}
+.request{background:var(--panel);border:1px solid var(--line);padding:22px 24px;margin-bottom:22px}
+.request strong{font:16px Consolas,monospace;color:var(--green)}
+.request p{margin-top:14px;font-size:14px}
+#permissionDetail{color:#e0e6ed;font-size:16px}
+#deny{margin-right:8px;min-height:44px;padding-inline:22px}
 footer{padding:12px 26px;color:#87909e;border-top:1px solid #21262d;font-size:12px;flex:none}
 @media(max-height:720px){main{padding:18px 30px}.heading{margin-bottom:17px}.field{margin-top:18px}.options{margin-top:17px;padding-top:10px}.mode{padding:15px 17px}.mode svg{margin-bottom:2px}#hint{min-height:25px}}
 @media(max-width:760px){#statusText,#brandInfo{display:none}#lanRow{margin-left:0}.strip header{gap:1px}.strip .brand{font-size:0;gap:0;margin:0}.strip header button{font-size:12px;padding:5px}.options,.control{flex-wrap:wrap}}

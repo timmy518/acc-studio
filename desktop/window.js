@@ -7,6 +7,48 @@ const ports = { attach: 47862, own: 47863 };
 let mode = 'attach';
 const lang = window.I18N.lang;
 const text = (id, value) => { el(id).textContent = value; };
+const permissionInfo = {
+  notifications: [T('알림{#데스크톱}'), T('이 서버의 알림을 허용할까요?'), T('다른 창을 보고 있을 때 작업 결과나 입력 요청이 Windows 알림에 표시됩니다. 답변 일부가 포함될 수 있습니다.')],
+  microphone: [T('마이크'), T('마이크 사용을 허용할까요?'), T('음성 입력을 위해 이 서버의 페이지에서 마이크를 사용할 수 있습니다.')],
+  clipboard: [T('클립보드 읽기'), T('클립보드 읽기를 허용할까요?'), T('이 서버의 페이지에서 클립보드에 복사한 내용을 읽을 수 있습니다.')]
+};
+let activePrompt = null;
+for (const [key, [label]] of Object.entries(permissionInfo)) {
+  const row = document.createElement('div');
+  const name = document.createElement('span'), state = document.createElement('span');
+  const button = document.createElement('button');
+  name.textContent = label;
+  state.id = 'state-' + key;
+  button.id = 'reset-' + key;
+  button.textContent = T('초기화');
+  button.setAttribute('aria-label', T('{0} 권한 초기화', label));
+  button.onclick = () => send('resetPermission', { permission: key });
+  row.append(name, state, button);
+  el('permissionList').append(row);
+}
+for (const id of ['allow', 'deny', 'later'])
+  el(id).onclick = () => { if (activePrompt) send(id, activePrompt); };
+function showPermissions(s) {
+  const request = s.asking ? permissionInfo[s.asking] : null;
+  const changed = request && activePrompt?.number !== s.number;
+  activePrompt = request ? { permission: s.asking, number: s.number } : null;
+  el('permissionPrompt').hidden = !request;
+  el('options').hidden = !!request;
+  if (!s.connected || !s.panel) el('permissions').open = false;
+  if (request) {
+    text('title', request[1]);
+    text('intro', T('이 연결과 포트에만 적용됩니다.'));
+    text('permissionOrigin', 'http://127.0.0.1:' + s.port);
+    text('permissionDetail', request[2]);
+    if (changed) el('later').focus();
+  }
+  for (const key of Object.keys(permissionInfo)) {
+    const value = s.permissions?.[key];
+    text('state-' + key, value === 'Allow' ? T('허용') : value === 'Deny' ? T('차단') :
+      value === 'Default' ? T('사용 시 확인') : '—');
+    el('reset-' + key).disabled = !!s.pending || (value !== 'Allow' && value !== 'Deny');
+  }
+}
 function select(value) {
   mode = value;
   const own = mode === 'own';
@@ -41,7 +83,7 @@ function show(s) {
   for (const id of ['nav','status','browserBtn','settingsBtn']) el(id).hidden = s.panel;
   for (const id of ['panel','foot','langBtn']) el(id).hidden = !s.panel;
   el('connection').hidden = !!s.connected;
-  el('connected').hidden = !s.connected;
+  el('connected').hidden = !s.connected || !!s.asking;
   text('langBtn', lang === 'en' ? 'KO' : 'English');
   text('title', s.connected ? T('데스크톱 설정') : T('작업 공간 열기'));
   text('intro', s.connected ? T('현재 작업 공간의 연결 상태와 시작 옵션을 확인하세요.') :
@@ -60,6 +102,7 @@ function show(s) {
   el('forwardBtn').disabled = !s.forward;
 
   for (const i of document.querySelectorAll('main input, main button, #langBtn')) i.disabled = !!s.pending;
+  showPermissions(s);
   el('message').hidden = !s.message;
   el('message').className = s.pending ? 'pending' : '';
   text('message', s.message || '');

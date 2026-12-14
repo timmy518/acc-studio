@@ -609,8 +609,12 @@ async function shoot(page, st, shot) {
     const own = shot.desktop === 'own' || shot.desktop === 'detached';
     const state = { panel: shot.desktop !== 'bar', reset: true, port: own ? 47863 : 47862,
       own, sessions: !!shot.accountSessions, auto: true, detached: shot.desktop === 'detached',
-      connected: ['bar', 'connected', 'detached'].includes(shot.desktop), version: require('../../package.json').version };
+      connected: ['bar', 'connected', 'detached', 'consent', 'permissions'].includes(shot.desktop),
+      version: require('../../package.json').version };
+    if (shot.desktop === 'consent') { state.asking = 'notifications'; state.number = 1; }
+    if (shot.desktop === 'permissions') state.permissions = { notifications: 'Allow', microphone: 'Deny', clipboard: 'Default' };
     await page.evaluate('window.showDesktop(' + JSON.stringify(state) + ')');
+    if (shot.desktop === 'permissions') await page.evaluate("document.getElementById('permissions').open = true");
   } else {
     await page.go(BASE + '/api/meta');
     await page.evaluate(`try { localStorage.clear(); sessionStorage.clear(); ${shot.storage ? Object.entries(shot.storage).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') : ''} } catch (e) {}`);

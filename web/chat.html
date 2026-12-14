@@ -1853,7 +1853,7 @@ if(SR){$('#mic').style.display='inline-block';
     const rec=new SR();rec.lang=I18N.locale;rec.interimResults=true;rec.continuous=true;voice.rec=rec;voice.base=$('#text').value;
     let finalText='';
     rec.onresult=ev=>{let interim='';for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)finalText+=t;else interim+=t}$('#text').value=(voice.base+(voice.base&&!/\s$/.test(voice.base)?' ':'')+finalText+interim).replace(/^ /,'')};
-    rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')alert(T('마이크 사용이 허용되지 않았습니다. 브라우저 주소창의 마이크 권한을 허용해 주세요.'));else if(ev.error!=='no-speech'&&ev.error!=='aborted')alert(T('음성 인식 오류: {0}', ev.error))};
+    rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')alert(T('마이크를 사용할 수 없습니다. 이 서버의 마이크 권한과 기기의 음성 입력 설정을 확인하세요.'));else if(ev.error!=='no-speech'&&ev.error!=='aborted')alert(T('음성 인식 오류: {0}', ev.error))};
     rec.onend=()=>{voice.on=false;$('#mic').classList.remove('on');$('#mic').textContent='◉';$('#text').focus()};
     try{rec.start();voice.on=true;$('#mic').classList.add('on');$('#mic').textContent='⏹'}catch(e){alert(T('음성 인식을 시작할 수 없습니다: {0}', e.message))}
   };

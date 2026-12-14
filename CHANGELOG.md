@@ -4,6 +4,10 @@
 
 The server version is in `package.json` and the Windows app version is in `desktop/release.json`. The newest changes appear first.
 
+## Desktop 0.1.8 — 2026-12-14
+
+Review requests for task notifications, microphone access and clipboard reads in the app. Reset each permission separately. [Manage site permissions](docs/en/desktop.md)
+
 ## Desktop 0.1.7 — 2026-12-14
 
 Reconnect to the selected conversation and its saved text draft. If only the supervisor exits, the dedicated server can finish the active response and accept a stop request when idle. [Recovery guide](docs/en/desktop.md)

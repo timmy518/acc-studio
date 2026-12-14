@@ -81,6 +81,22 @@ Closing a connected window hides it in the notification area. Double-click the t
 
 Dedicated data lives under `%LOCALAPPDATA%\ACC Studio Desktop\data`. Avoid overwriting a live database. Start with `ACC Studio.exe --setup` to change a remembered connection. Use `ACC Studio.exe --connect=47862` to select an existing server port.
 
+### Notifications, microphone and clipboard permissions
+
+When a feature such as task notifications or voice input asks for permission, review the server address and what it will use. **Allow** and **Block** save your choice in the desktop profile for this connection type and port. **Not now** declines only the current request.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-consent.png" alt="The notification request shows the server and offers Allow, Block and Not now" width="100%">
+</p>
+
+Open **Desktop settings** and expand **Permissions for this server**. Choose **Reset** for notifications, microphone or clipboard reads to be asked again when that permission is requested. Other ports and your regular browser keep their settings. To request notifications again, turn chat notifications off and back on.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-permissions.png" alt="Reset individual permissions for the current server" width="100%">
+</p>
+
+Notifications may show part of a reply. Also check the Windows settings for notifications and microphone access. Voice recognition depends on your device and speech service.
+
 ## Dedicated server
 
 Both the web server and the dedicated desktop server run `bin/server.js`. The desktop version is in `desktop/release.json` and the bundled server version is in `package.json`. The server handles lead mode, model discovery, work history, the file, terminal and browser panes, and backups. Features added to the web edition are available when you bundle the same server version.

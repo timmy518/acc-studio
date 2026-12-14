@@ -60,6 +60,10 @@ namespace AccStudio
             };
             heartbeat.Tick += async (_, __) => await Check();
             FormClosing += (_, e) => {
+                if (question != null) {
+                    FinishPermission("later");
+                    if (!closing && e.CloseReason == CloseReason.UserClosing) Expand(false);
+                }
                 if (closing || e.CloseReason != CloseReason.UserClosing) return;
                 if (!Connected && !pending) { closing = true; return; }
                 e.Cancel = true;
