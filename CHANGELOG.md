@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## Desktop 0.1.0 — 2026-12-14
+
+The dedicated Windows server shares the ACC Studio 1.8.1 entry point. It isolates profiles, blocks duplicate launches, declines shutdown during work and supports idle restarts. [Developer checks](docs/en/desktop.md)
+
 ## 1.8.1 — 2026-12-14
 
 - Work history now compares registered folders in the conversation’s project by default. Confirmed tool edits elsewhere get separate records. See [tracking scope](docs/en/projects.md).

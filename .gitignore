@@ -63,3 +63,6 @@ acc-studio-open-proxy.cmd
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Generated Windows release and integration test builds
+/desktop/out/
