@@ -62,13 +62,16 @@ namespace AccStudio
                 case "resetPermission": await ResetPermission(req.permission); break;
                 case "connect":
                     if (!Connected) await Connect(new Choice { port = req.port, lang = Program.Language, own = req.own,
-                        lan = req.own && req.lan, sessions = req.own && req.sessions, auto = req.auto, remembered = true });
+                        lan = req.own && req.lan, sessions = req.own && req.sessions, auto = req.auto });
                     break;
                 case "langBtn":
                     if (!expanded) break;
-                    Program.Language = Program.Language == "ko" ? "en" : "ko";
-                    choice.lang = Program.Language;
-                    Runtime.Write(Runtime.Prefs, choice);
+                    // The active choice may come from --connect, a failed attempt or
+                    // an unsaved workspace. Only change the persisted language.
+                    var saved = Runtime.Read<Choice>(Runtime.Prefs) ?? new Choice();
+                    saved.lang = Program.Language == "ko" ? "en" : "ko";
+                    Runtime.Write(Runtime.Prefs, saved);
+                    choice.lang = Program.Language = saved.lang;
                     TrayMenu();
                     message = "";
                     await LoadPanel();
@@ -99,13 +102,13 @@ namespace AccStudio
         {
             if (pending || Connected) return;
             pending = true;
-            choice = next;
             message = T("서버를 확인하는 중…");
             PaintPanel();
             try
             {
-                status = await Runtime.Connect(choice);
+                status = await Runtime.Connect(next);
                 if (closing) return;
+                choice = next;
                 offline = false;
                 choice.remembered = true;
                 choice.lang = Program.Language;

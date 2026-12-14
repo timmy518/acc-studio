@@ -1325,6 +1325,7 @@
  "데스크톱 창을 열 수 없습니다. 설치 파일과 데이터 폴더 권한을 확인하세요.": "Could not open the desktop window. Check the installation and data folder permissions.",
  "브라우저 주소에서 컴퓨터 이름 뒤에 표시된 포트 번호를 입력하세요.": "Enter the number after the computer name in your browser’s address bar.",
  "브라우저에서 열기": "Open in browser",
+ "내장 서버": "Bundled server",
  "서버 버전": "Server version",
  "서버 상태가 바뀌었습니다. 잠시 후 다시 시도하세요.": "The server state changed. Try again in a moment.",
  "서버 주소": "Server address",

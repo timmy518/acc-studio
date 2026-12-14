@@ -40,7 +40,7 @@ Compare PowerShell’s `Get-FileHash` output with `SHA256SUMS.txt` to check for 
 </p>
 
 1. Run the app on the server PC and choose **Connect to a server**. For `http://127.0.0.1:47862`, enter 47862. For a custom port, enter the number in your existing browser address.
-2. Click **Connect**. The app shares the server’s projects, conversations, models, settings and work history. It leaves that server in place and running. Check the actual server version under **Desktop settings**.
+2. Click **Connect**. The app shares the server’s projects, conversations, models, settings and work history. It leaves that server in place and running. In **Desktop settings**, **Server version** identifies the server you are using. **Bundled server** at the bottom identifies the dedicated server installed with the app. If the versions differ, the connected server determines which features are available.
 3. Select **Reconnect on startup** to remember the connection type and port for your Windows account. Disconnect to return to the connection screen on the next launch.
 
 Drafts, unsent attachments and device notification preferences stay in the original browser. Desktop separates WebView2 profiles by connection type and port. The server’s existing access policy and [remote access](remote-access.md) settings still apply.
@@ -59,7 +59,7 @@ Choose **Start a dedicated server** and click **Start server** with an available
   <img src="../images/en/dark/desktop-account.png" alt="Notice about showing CLI sessions on a dedicated server" width="100%">
 </p>
 
-Switching the desktop language keeps each connection mode’s port and your checkbox choices. An incomplete port number stays out of the settings file.
+Switching the desktop language keeps the ports and checkbox choices on screen. If a connection fails, correct the port and try again. Changing the language alone cannot save the failed port or connection type, or turn automatic reconnection back on.
 
 The build includes Node.js 24, jj, Dolt and node-pty for Windows. The dedicated server can open a terminal in the side pane without extra setup. Connections to existing servers use their terminal providers. Browser tabs require Edge or Chrome. WebView2 hosts the app window separately from the browser in the side pane.
 

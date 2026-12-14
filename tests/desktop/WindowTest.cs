@@ -104,12 +104,27 @@ namespace AccStudio
                     await WaitFor(() => Task.FromResult(ready && Program.Language == "en"), "English desktop");
                 }
                 await Ui(panel, "document.body.innerText.includes('Open a workspace') && !/[가-힣]/.test(document.body.innerText)", "English text");
+                await Ui(panel, "el('bundle').innerText.includes('Bundled server')", "bundled version is labelled separately from the connected server");
                 await Ui(panel, "el('port').value==='47' && el('lan').checked && el('account').checked && !el('auto').checked && !el('accountHint').hidden",
                     "language change preserves dedicated settings and unfinished port");
                 await panel.ExecuteScriptAsync("el('lan').click();el('account').click();el('auto').click();el('attach').click()");
                 await Ui(panel, "el('port').value==='45211' && el('accountRow').hidden", "independent ports and account options");
                 await panel.ExecuteScriptAsync("el('port').value='1000';el('connect').click()");
                 await Ui(panel, "!el('message').hidden && el('message').innerText.includes('65535')", "port validation");
+                // The fixture has allocated its port but has not started the server yet.
+                var previous = new Choice { port = port == 45211 ? 45212 : 45211, auto = false, lang = "en" };
+                Runtime.Write(Runtime.Prefs, previous);
+                await panel.ExecuteScriptAsync("el('port').value='" + port + "';el('connect').click()");
+                await Ui(panel, "!el('message').hidden && el('message').innerText.includes('ACC Studio') && !el('connect').disabled",
+                    "unavailable existing server does not open a workspace");
+                await panel.ExecuteScriptAsync("el('langBtn').click()");
+                await WaitFor(() => Task.FromResult(ready && Program.Language == "ko"), "switch language after a failed connection");
+                var kept = Runtime.Read<Choice>(Runtime.Prefs);
+                Expect(kept != null && kept.lang == "ko" && kept.port == previous.port && !kept.auto && !kept.remembered,
+                    "changing language never remembers the failed port or enables reconnect");
+                await Ui(panel, "el('port').value==='" + port + "' && el('auto').checked", "failed port remains editable in this window");
+                await panel.ExecuteScriptAsync("el('langBtn').click()");
+                await WaitFor(() => Task.FromResult(ready && Program.Language == "en"), "restore English before connecting");
                 await panel.ExecuteScriptAsync("el('own').click();el('port').value='" + port + "';el('connect').click()");
                 await WaitFor(() => Task.FromResult(Connected && !expanded && !pending), "launch bundled server", 350);
                 await Ui(workspace, "document.querySelector('#text') && document.querySelector('#go')", "real chat UI");
@@ -136,14 +151,20 @@ namespace AccStudio
                 Close();
                 Expect(!Visible && !closing, "close to tray");
                 Restore();
-                await Ui(workspace, "document.body.innerText.includes('claude의 답')", "streamed reply after restore");
+                await Ui(workspace, "state.sel && !state.fresh && state.entries.some(e=>e.role==='assistant' && " +
+                    "state.sel.members.includes(e.session_id) && e.summary.includes('claude의 답') && e.summary.includes('desktop-ui-test')) " +
+                    "&& document.querySelector('#scroll').innerText.includes('claude의 답')", "streamed reply after restore");
+                string firstConversation = await workspace.ExecuteScriptAsync("location.hash");
                 foreach (var model in new[] { "codex", "antigravity" })
                 {
                     var selector = model == "codex" ? "#agCodex" : "#agAgy";
                     await workspace.ExecuteScriptAsync("document.querySelector('" + selector + "').click()");
                     await Ui(workspace, "state.agent === '" + model + "' && !state.sending && composerRouteReady()", model + " selected");
                     await workspace.ExecuteScriptAsync("document.querySelector('#text').value='desktop-" + model + "';document.querySelector('#text').dispatchEvent(new Event('input'));document.querySelector('#go').click()");
-                    await Ui(workspace, "document.body.innerText.includes('" + model + "의 답')", model + " simulated response");
+                    await Ui(workspace, "location.hash===" + firstConversation + " && state.sel && state.entries.some(e=>" +
+                        "e.role==='assistant' && state.sel.members.includes(e.session_id) && e.summary.includes('" + model +
+                        "의 답') && e.summary.includes('desktop-" + model + "')) && document.querySelector('#scroll').innerText.includes('" +
+                        model + "의 답')", model + " simulated response in the same conversation");
                 }
                 await workspace.ExecuteScriptAsync("fetch('/api/terms').then(r=>r.json()).then(v=>window.termProvider=v.provider)");
                 await Ui(workspace, "window.termProvider === 'node-pty'", "dedicated terminal available");
@@ -200,6 +221,25 @@ namespace AccStudio
                 Expect(Connected && !choice.own, "attach to existing server");
                 await Ui(workspace, "!!document.querySelector('#text') && !Object.values(localStorage).includes('Unsent desktop draft')",
                     "drafts isolated from the existing-server profile");
+                await Ui(workspace, "state.convsReady && state.convs.length===1 && '#c='+state.convs[0].root===" + firstConversation +
+                    " && state.convs[0].members.length===3 && state.convs[0].count===6",
+                    "the existing server lists one conversation with three sessions and six records");
+                await workspace.ExecuteScriptAsync("location.hash=" + fragment);
+                await Ui(workspace, "composerRouteReady() && location.hash===" + fragment +
+                    " && ['desktop-ui-test','claude의 답','codex의 답','antigravity의 답'].every(t=>document.querySelector('#scroll').innerText.includes(t))",
+                    "all recorded turns open in the attached workspace");
+                await workspace.ExecuteScriptAsync("document.querySelector('#text').value='Attached draft';document.querySelector('#text').dispatchEvent(new Event('input'))");
+                await Ui(workspace, "localStorage.getItem(draftKey())==='Attached draft'", "attached profile keeps its own draft");
+                await workspace.ExecuteScriptAsync("document.querySelector('#workHistoryLink').click()");
+                await Ui(workspace, "location.pathname==='/versions' && location.hash===" + fragment +
+                    " && document.readyState==='complete' && document.body.innerText.length>50", "open work history for the selected conversation");
+                await Ui(panel, "!el('backBtn').disabled", "back available from history");
+                await panel.ExecuteScriptAsync("el('backBtn').click()");
+                await Ui(workspace, "composerRouteReady() && location.hash===" + fragment +
+                    " && document.querySelector('#text').value==='Attached draft'", "back restores the conversation and draft");
+                await Ui(panel, "!el('forwardBtn').disabled", "forward available after going back");
+                await panel.ExecuteScriptAsync("el('forwardBtn').click()");
+                await Ui(workspace, "location.pathname==='/versions' && location.hash===" + fragment, "forward reopens the same history");
                 var oldView = workspace;
                 LostView(oldView);
                 Expect(workspace == null && expanded && Connected, "handle a lost WebView2 browser without stopping the server");
@@ -212,6 +252,8 @@ namespace AccStudio
                 await panel.ExecuteScriptAsync("el('resume').click()");
                 await WaitFor(() => Task.FromResult(!expanded && workspace != null && workspace.Visible),
                     "return to the reopened browser");
+                await Ui(workspace, "composerRouteReady() && location.hash===" + fragment +
+                    " && document.querySelector('#text').value==='Attached draft'", "reopening restores the attached server draft");
                 LostView(oldView);
                 await Ui(workspace, "!!document.querySelector('#text')", "an old failure event cannot close the new workspace");
                 Expect(status.pid == connectedPid, "reopening a browser retains the original server PID");

@@ -610,7 +610,8 @@ async function shoot(page, st, shot) {
     const state = { panel: shot.desktop !== 'bar', reset: true, port: own ? 47863 : 47862,
       own, sessions: !!shot.accountSessions, auto: true, detached: shot.desktop === 'detached',
       connected: ['bar', 'connected', 'detached', 'consent', 'permissions', 'retry'].includes(shot.desktop),
-      version: require('../../package.json').version };
+      // An existing server can still be running an earlier release.
+      version: shot.desktop === 'connected' ? '1.8.0' : require('../../package.json').version };
     if (shot.desktop === 'consent') { state.asking = 'notifications'; state.number = 1; }
     if (shot.desktop === 'retry') {
       state.needsView = true;

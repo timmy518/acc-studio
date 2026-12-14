@@ -14,6 +14,12 @@ const [who, ...args] = process.argv.slice(2);
 const LOG = process.env.AGENTS_HANDOFF_LOG;
 const END = '<<<HANDOFF_CONTEXT_END>>>';
 let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(path.dirname(LOG), 'fake.json'), 'utf8')); } catch (e) { /* defaults */ }
+// Packaged servers probe the binary before recording the first turn. Like a
+// real CLI, a version query must never create a session or append an answer.
+if (args.length === 1 && args[0] === '--version') {
+  process.stdout.write((cfg.cliVersion || '9.9.9') + '\n');
+  return;
+}
 if (who === 'claude' && args.includes('--input-format') && args.includes('--strict-mcp-config') && args.includes('--no-session-persistence')) {
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
   if (input.type !== 'control_request' || input.request?.subtype !== 'initialize') throw Error('Unexpected model discovery request');
