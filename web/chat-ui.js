@@ -270,48 +270,83 @@ function stepPager(parent, before, go) {
 function createLeadPanel(){
   const dialog=$('#leadDialog'), roster=$('#leadRoster'), bar=$('#leadBar');
   const key='agentchat.leadRoster';
-  let current=null;
-  function available(){
-    const m=state.meta.models;
-    return (state.meta.leadAgents||Object.keys(NAME)).filter(a=>m[a]?.some(x=>x.slug)&&(a!=='antigravity'||state.meta.agy!==false));
+  let current=null, applied=null, menu, generation=0;
+  const marker='!unavailable';
+  const choices=a=>menu.choices.filter(row=>row.agent===a);
+  function composer(a){
+    const model=lsGet('agentchat.model.'+a);
+    const effort=a==='antigravity'?'':lsGet('agentchat.effort.'+a);
+    const id=(state.meta.models[a]||[]).find(x=>x.slug===model)?.id;
+    return {agent:a,model,effort,...(model&&id?{resolvedModel:id}:{})};
   }
   function choice(value,leader){
     const box=document.createElement('div');
     box.className='leadChoice';
-    const list=available();
     box.innerHTML='<select data-key="agent"></select><select data-key="model"></select><select data-key="effort"></select>';
     const [agent,model,effort]=box.querySelectorAll('select');
-    function option(x,name){return '<option value="'+esc(x)+'">'+esc(name)+'</option>'}
+    const option=(x,name)=>'<option value="'+esc(x)+'">'+esc(name)+'</option>';
+    function invalid(el,name){
+      const full=T('{0} · 사용 불가',name);
+      el.insertAdjacentHTML('afterbegin','<option disabled value="'+marker+'" title="'+esc(full)+'">'+esc(el===effort?'⚠ '+name:full)+'</option>');
+      el.value=marker;
+    }
     agent.setAttribute('aria-label',T('실행 도구'));
     model.setAttribute('aria-label',T('모델'));
     effort.setAttribute('aria-label',T('추론 강도'));
-    agent.innerHTML=list.map(a=>option(a,NAME[a])).join('');
-    if(list.includes(value.agent))agent.value=value.agent;
-    function setEffort(cur){
-      const a=agent.value;
-      if(a==='antigravity')effort.innerHTML=agyLevelOpts(model.value,cur);
-      else {
-        const levels=a==='claude'?state.meta.models.claudeEfforts:codexEfforts(model.value||dfOf(a).model);
-        effort.innerHTML=(leader?option('',dfEffortLabel(a,model.value)):'')+levels.map(e=>option(e,e)).join('');
-        if(levels.includes(cur))effort.value=cur;
-        else if(!leader&&levels.includes('medium'))effort.value='medium';
-      }
-      effort.disabled=!effort.value&&effort.options.length<=1;
+    agent.innerHTML=menu.agents.map(a=>option(a,NAME[a])).join('');
+    if(value.agent&&!menu.agents.includes(value.agent))invalid(agent,NAME[value.agent]||value.agent);
+    else if(value.agent)agent.value=value.agent;
+    const keyOf=row=>row.family||row.model;
+    function candidates(){
+      const a=agent.value, slug=model.value||dfOf(a).model;
+      return choices(a).filter(x=>model.value?keyOf(x)===model.value:x.model===slug);
+    }
+    function setEffort(cur,keep){
+      const a=agent.value, variants=candidates();
+      const def=leader&&!model.value&&!dfOf(a).model;
+      const levels=def?(menu.defaults[a]?.efforts||[]):variants.flatMap(x=>x.efforts);
+      const agy=a==='antigravity';
+      const first=leader&&(!agy||!model.value)||!levels.length;
+      effort.innerHTML=(first?option('',leader&&!agy?dfEffortLabel(a,model.value):T('해당 없음')):'')+
+        [...new Set(levels)].map(e=>option(e,e)).join('');
+      if(cur&&levels.includes(cur))effort.value=cur;
+      else if(keep&&cur)invalid(effort,cur);
+      else if(!first&&levels.includes('medium'))effort.value='medium';
+      effort.disabled=effort.options.length===1&&effort.value!==marker;
     }
     function fill(pick){
-      const a=agent.value;
-      const first=leader?option('',dfModelLabel(a)):'';
-      const options=a==='antigravity'?agyFamilies().map(f=>({slug:f.base,name:f.name})):state.meta.models[a];
-      model.innerHTML=first+options.filter(x=>x.slug).map(x=>option(x.slug,x.name)).join('');
-      const slug=pick.model||(!leader&&(dfOf(a).model||options.find(x=>x.isDefault)?.slug))||'';
-      const target=a==='antigravity'?agySplit(slug).base:slug;
-      if(options.some(x=>x.slug===target))model.value=target;
-      setEffort(a==='antigravity'?agySplit(slug).level:pick.effort);
+      const a=agent.value, options=choices(a);
+      const families=new Map();
+      for(const x of options)if(!families.has(keyOf(x))){
+        const name=x.name||x.model;
+        families.set(keyOf(x),x.family?name.replace(/\s*[(\[][^\])]+[)\]]\s*$/,'')||x.family:name);
+      }
+      model.innerHTML=(leader?option('',dfModelLabel(a)):'')+[...families].map(([k,n])=>option(k,n)).join('');
+      const saved=pick.model;
+      const row=options.find(x=>x.model===saved);
+      const fallback=options.find(x=>x.model===dfOf(a).model)||options.find(x=>x.isDefault);
+      if(saved&&(!row||(pick.resolvedModel&&pick.resolvedModel!==row.resolvedModel))){
+        invalid(model,pick.resolvedModel||saved);
+      }else if(row)model.value=keyOf(row);
+      else if(!leader&&fallback)model.value=keyOf(fallback);
+      const level=a==='antigravity'?row?.efforts[0]:pick.effort;
+      if(model.value===marker||agent.value===marker){
+        effort.innerHTML=option(level||'',level||'—');
+        effort.disabled=true;
+      }else setEffort(level,!!level);
     }
     fill(value);
-    agent.onchange=()=>fill({});
-    model.onchange=()=>setEffort(effort.value);
-    box.read=()=>({agent:agent.value,model:agent.value==='antigravity'?agySlug(model.value,effort.value):model.value,effort:effort.value});
+    agent.onchange=()=>{fill({});validate()};
+    model.onchange=()=>{setEffort(effort.value,false);validate()};
+    effort.onchange=validate;
+    box.read=()=>{
+      if(agent.value===marker||model.value===marker)return {...value};
+      const a=agent.value;
+      const row=candidates().find(x=>!x.family||x.efforts.includes(effort.value));
+      return {agent:a,model:model.value?(row?.model||model.value):'',
+        effort:effort.value===marker?value.effort:effort.value,
+        ...(model.value&&row?.resolvedModel?{resolvedModel:row.resolvedModel}:{})};
+    };
     return box;
   }
   function renumber(){
@@ -333,61 +368,112 @@ function createLeadPanel(){
     const copy=row.querySelector('[data-copy]'),remove=row.querySelector('[data-remove]');
     copy.textContent=T('복제');remove.textContent=T('제거');
     copy.onclick=()=>add(row.read()).focus();
-    remove.onclick=()=>{row.remove();renumber()};
+    remove.onclick=()=>{row.remove();renumber();validate()};
     roster.appendChild(row);
     renumber();
     return input;
   }
   const mode=()=>dialog.querySelector('input[name="leadMode"]:checked').value;
+  function validate(){
+    let invalid=false;
+    for(const el of dialog.querySelectorAll('.leadChoice select')){
+      const stale=el.value===marker;
+      el.setAttribute('aria-invalid',String(stale));
+      if(stale&&(mode()==='manual'||!roster.contains(el)))invalid=true;
+    }
+    $('#leadError').textContent=invalid?T('사용할 수 없는 모델이나 강도가 있습니다. 표시된 항목을 다시 선택하세요.'):'';
+    $('#leadApply').disabled=invalid||!menu?.agents?.length;
+    return !$('#leadApply').disabled;
+  }
   function switchMode(){
     $('#leadManual').hidden=mode()!=='manual';
     $('#leadAuto').hidden=mode()!=='auto';
-    $('#leadError').textContent='';
+    validate();
   }
   function sync(){
-    if(state.agent==='both')current=null;
+    if(state.agent==='both')current=applied=null;
+    if(current&&applied?.agent!==state.agent)applied=composer(state.agent);
     bar.hidden=!current;
     if(current)$('#leadEdit').textContent=T('지휘 모델 · {0}  /  {1}',NAME[state.agent],current.mode==='auto'?T('자동 선택'):T('직접 지정 · {0}명',current.workers.length));
   }
+  const readRows=()=>[...roster.children].map(x=>x.read());
+  async function refresh(leader,workers){
+    const request=++generation, scroll=dialog.querySelector('.leadScroll');
+    $('#leadRefresh').disabled=$('#leadApply').disabled=scroll.inert=true;
+    $('#leadRefresh').textContent=T('목록 확인 중…');
+    $('#leadError').textContent='';
+    try{
+      const response=await fetch('/api/lead-models',{method:'POST',headers:{'X-Agent-Chat':'1','Content-Type':'application/json'},body:'{}'});
+      const data=await response.json();
+      if(!response.ok||!data.agents?.length)throw Error();
+      // The composer and the dialog must know the same new IDs on Apply.
+      await loadMeta();
+      if(request!==generation||!dialog.open)return;
+      menu=data;
+      $('#leadChoice').replaceChildren(choice(leader,true));
+      roster.replaceChildren();
+      if(Array.isArray(workers)&&workers.length)workers.forEach(w=>add(w||{}));
+      else add({agent:menu.agents.find(x=>x!==leader.agent)||leader.agent});
+      scroll.hidden=false;
+      switchMode();
+    }catch{
+      if(request!==generation||!dialog.open)return;
+      $('#leadError').textContent=T('모델 목록을 불러오지 못했습니다. 설치 상태를 확인하고 다시 시도하세요.');
+    }finally{
+      if(request===generation){
+        $('#leadRefresh').textContent=T('목록 새로고침');
+        $('#leadRefresh').disabled=false;
+        scroll.inert=scroll.hidden;
+      }
+    }
+  }
   function open(){
     closeMenus();
-    if(!state.meta?.models||!available().length)return toast(T('모델 목록을 불러온 후 다시 시도하세요.'),'err');
     let saved;
     try{saved=JSON.parse(lsGet(key)||'{}')}catch{saved={}}
     const a=state.agent==='both'?multiList()[0]:state.agent;
-    const leader={agent:a, model:lsGet('agentchat.model.'+a), effort:lsGet('agentchat.effort.'+a)};
-    $('#leadChoice').replaceChildren(choice(leader,true));
+    const leader=applied||composer(a);
     const last=current?.workers||saved?.workers;
-    roster.replaceChildren();
-    if(Array.isArray(last)&&last.length)last.forEach(w=>add(w||{}));
-    else add({agent:available().find(x=>x!==a)||a});
     const useAuto=(current||saved)?.mode==='auto';
     dialog.querySelector('input[value="'+(useAuto?'auto':'manual')+'"]').checked=true;
-    switchMode();
     $('#leadReset').hidden=!current;
+    dialog.querySelector('.leadScroll').hidden=true;
+    $('#leadRefresh').onclick=()=>dialog.querySelector('.leadScroll').hidden?refresh(leader,last):refresh($('#leadChoice').firstChild.read(),readRows());
     dialog.showModal();
     dialog.querySelector('.leadScroll').scrollTop=0;
+    refresh(leader,last);
   }
-  function clear(){current=null;sync();if(dialog.open)dialog.close()}
+  function clear(){current=applied=null;sync();if(dialog.open)dialog.close()}
+  dialog.addEventListener('close',()=>{if(!dialog.open)generation++});
   $('#leadAdd').onclick=()=>add(roster.lastElementChild.read()).focus();
   for(const radio of dialog.querySelectorAll('[name="leadMode"]'))radio.onchange=switchMode;
   $('#leadBtn').onclick=$('#leadEdit').onclick=open;
   $('#leadOff').onclick=$('#leadReset').onclick=clear;
   $('#leadClose').onclick=$('#leadCancel').onclick=()=>dialog.close();
   $('#leadApply').onclick=()=>{
+    if(!validate())return;
     const leader=$('#leadChoice').firstChild.read();
-    const workers=[...roster.children].map(x=>x.read());
+    const workers=readRows();
     if(mode()==='manual'&&workers.some(w=>!w.model)){
       $('#leadError').textContent=T('모든 하위 모델을 선택하세요.');return;
     }
     lsSet(key,JSON.stringify({mode:mode(),workers}));
     lsSet('agentchat.model.'+leader.agent,leader.model);
     if(leader.agent!=='antigravity')lsSet('agentchat.effort.'+leader.agent,leader.effort);
+    applied=leader;
     current=mode()==='auto'?{mode:'auto'}:{mode:'manual',workers};
     $('#debatePanel').style.display='none';
     setAgent(leader.agent);sync();dialog.close();$('#text').focus();
   };
-  return {sync,clear,plan:()=>current};
+  return {sync,clear,plan:()=>current,
+    changed(){if(current)applied=composer(state.agent)},
+    applyTo(body){
+      if(!current||!applied)return;
+      body.command=applied.resolvedModel?{...current,resolvedModel:applied.resolvedModel}:current;
+      body.model=applied.model;
+      body.effort=applied.agent==='antigravity'?'':applied.effort;
+    }};
+
 }
 
 // Display the worker number even if several instances share one model.

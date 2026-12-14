@@ -71,8 +71,8 @@ When you leave the model or effort on **Default** in the composer, the values se
 
 | Name (on screen) | What it does | Default | Values | Takes effect | Saved in | Agent |
 |---|---|---|---|---|---|---|
-| Claude · Model | Default model for Claude turns | Tool default | Tool default, Fable, Opus, Sonnet, Haiku | Next turn | Server | `defaults.claude.model` |
-| Claude · Effort | Default reasoning effort for Claude turns | Tool default | Tool default, low, medium, high, xhigh, max | Next turn | Server | `defaults.claude.effort` |
+| Claude · Model | Default model for Claude turns | Tool default | Tool default or a model or alias listed by the CLI | Next turn | Server | `defaults.claude.model` |
+| Claude · Effort | Default reasoning effort for Claude turns | Tool default | Tool default or an effort supported by the chosen model | Next turn | Server | `defaults.claude.effort` |
 | Codex · Model | Default model for Codex turns | Tool default | The model list the installed Codex reports | Next turn | Server | `defaults.codex.model` |
 | Codex · Effort | Default reasoning effort for Codex turns | Tool default | Only the levels the chosen model supports are shown | Next turn | Server | `defaults.codex.effort` |
 | Antigravity · Model | Default model for Antigravity turns | Tool default | The models `agy models` reports | Next turn | Server | `defaults.antigravity.model` |
@@ -80,7 +80,7 @@ When you leave the model or effort on **Default** in the composer, the values se
 
 - For Antigravity the effort is attached to the end of the model identifier (for example `…-high`). So the screen shows model and effort separately, but the saved value is a single identifier, and there is only one agent key, `defaults.antigravity.model`.
 - The Antigravity row is hidden if the server cannot find the Antigravity CLI.
-- If you change the Codex model and the current effort does not exist for the new model, the effort is saved as **Tool default**.
+- If you change the default Claude or Codex model and it lacks the previous effort, the setting returns to **Tool default**. [Lead mode](lead-mode.md) asks you to replace a saved model or effort that has disappeared.
 - You can select `persistent` only for models that Codex lists as supporting it. With **Tool default**, the server checks the default model reported by Codex. If you choose another model for a single turn, the saved `persistent` effort applies only if that model supports it.
 
 ### 1-2. When the window first opens

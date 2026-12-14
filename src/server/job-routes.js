@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { needsCatalog, MODEL_TOKEN } = require('./model-choices');
 const { T } = require('./i18n');
 const { byLang, CONTEXT_END, ultraLine } = require('./prompts');
 
@@ -37,7 +38,7 @@ function createJobRoutes({
   jobs, queues, nextJobId, enqueue, preemptJob, finishJob,
   conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
   messaging: { jobRoot, attachToConversation, lastAgentOf, lastChoiceFor, quoteRecent },
-  models: { AGENTS, asAgent, asMode, EFFORT_RE, refreshCodexModels, supportsPersistent, defaultsOf },
+  models: { AGENTS, asAgent, asMode, EFFORT_RE, refreshCodexModels, supportsEffort, defaultsOf },
   folders: { defaultCwd, norm, versions, shouldVersion, registry },
 }) {
   function post(action) {
@@ -50,6 +51,7 @@ function createJobRoutes({
   }
 
   const actions = new Map([
+    ['/api/lead-models', post(async res => json(res, 200, await command.menu()))],
     ['/api/upload', upload], ['/api/send', post(send)], ['/api/preempt', post(preempt)],
     ['/api/stop', post(stop)], ['/api/relay', post(relay)], ['/api/fork', post(fork)],
   ]);
@@ -71,8 +73,9 @@ function createJobRoutes({
   }
 
   function choices(b) {
-    const model = /^[a-z0-9.\-]{0,40}$/i.test(String(b.model || '')) ? String(b.model || '') : '';
-    const effort = EFFORT_RE.test(String(b.effort || '')) ? String(b.effort || '') : '';
+    const model = typeof b.model === 'string' && MODEL_TOKEN.test(b.model) ? b.model : '';
+    const raw = typeof b.effort === 'string' ? b.effort : '';
+    const effort = EFFORT_RE.test(raw) || (raw && supportsEffort(b.agent, model || defaultsOf()[b.agent]?.model, raw)) ? raw : '';
     return { model, effort };
   }
 
@@ -117,10 +120,14 @@ function createJobRoutes({
       if (!alt) return json(res, 400, { error: T`폴더가 없습니다: ${cwd}` });
       movedFrom = cwd; cwd = alt;
     }
-    const { model, effort } = choices(b);
-    if (effort === 'persistent' && agent === 'codex') await refreshCodexModels();
-    if (effort === 'persistent' && !supportsPersistent(agent, model || defaultsOf()[agent]?.model)) {
-      return json(res, 400, { error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') });
+    // Lead choices must reach per-model validation intact. Never turn a stale
+    // or newly introduced option into a request for the default.
+    const verify = b.command == null && needsCatalog(b.effort);
+    if (verify && agent === 'codex') await refreshCodexModels();
+    const { model, effort } = b.command != null ? { model: b.model ?? '', effort: b.effort ?? '' } : choices(b);
+    if (verify && (!effort || !supportsEffort(agent, model || defaultsOf()[agent]?.model, effort))) {
+      return json(res, 400, { error: effort === 'persistent' ? T('선택한 모델은 persistent 강도를 지원하지 않습니다.') :
+        T('선택한 모델은 이 추론 강도를 지원하지 않습니다.') });
     }
     // Claude Code's multi-agent workflows ("ultracode") are allowed only when the prompt itself carries the keyword.
     const ultracode = agent === 'claude' && b.ultracode === true;
@@ -142,8 +149,11 @@ function createJobRoutes({
     };
     if (b.command != null) {
       if (b.group || !AGENTS.includes(b.agent)) return json(res, 400, { error: T('지휘 모델을 하나만 선택하세요.') });
-      await refreshCodexModels();
-      try { job.command = command.plan(b.command, job); }
+      if (typeof model !== 'string' || typeof effort !== 'string') return json(res, 400, { error: T('지휘 모델을 하나만 선택하세요.') });
+      try {
+        await command.refreshModels(true);
+        job.command = command.plan(b.command, job);
+      }
       catch (e) { return json(res, 400, { error: e.message }); }
     }
     const batch = /^[\w-]{6,40}$/.test(String(b.group || '')) ? sendBatch(String(b.group)) : null; // one message sent to several models at once

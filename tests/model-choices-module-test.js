@@ -116,3 +116,52 @@ test('a failed lookup stops later lookups and the next request retries', () => {
   choices();
   assert.deepEqual(calls, ['levels', 'agy']);
 });
+
+test('new effort names come from each provider and never act as config syntax', () => {
+  const { effortNames, modelEfforts, MODEL_TOKEN } = require('../src/server/model-choices');
+  assert.deepEqual(effortNames(['new-level', 'new-level', 'New_1.2', 'none', 'bad=1', '-x', '', '"', 'x\ny', null, {}]),
+    ['new-level', 'New_1.2', 'none']);
+  for (const name of ['provider/product:v3', 'next.v2@rc', 'opus[1m]']) assert.ok(MODEL_TOKEN.test(name));
+  for (const name of ['--model', 'name;exit', 'x\nother', 'a"b']) assert.ok(!MODEL_TOKEN.test(name));
+  const models = { claudeEfforts: ['medium'], codexLevels: ['low', 'next'] };
+  assert.deepEqual(modelEfforts(models, 'claude', { levels: ['new-level'] }), ['new-level']);
+  assert.deepEqual(modelEfforts(models, 'claude', { levels: [] }), []);
+  assert.deepEqual(modelEfforts(models, 'codex', { levels: [] }), []);
+  assert.deepEqual(modelEfforts(models, 'codex', { levels: ['next'] }), ['next']);
+});
+
+test('Antigravity labels can introduce a level while named variants stay whole', () => {
+  const { agyVariants } = require('../src/server/model-choices');
+  const rows = [
+    { slug: 'family-deep-focus', name: 'Family (Deep Focus)' },
+    { slug: 'family-high', name: 'Family (High)' },
+    { slug: 'orchestrator', name: 'Orchestrator (Carbon)' },
+    { slug: 'orchestrator-neon', name: 'Orchestrator (Neon)' },
+    { slug: 'gemini-20', name: 'Gemini 20' },
+  ];
+  const got = agyVariants(rows);
+  assert.deepEqual(got.slice(0, 2).map(x => [x.family, x.effort]), [['family', 'deep-focus'], ['family', 'high']]);
+  assert.deepEqual(got.slice(2), rows.slice(2));
+  assert.equal(rows[0].effort, undefined);
+});
+
+test('a forced refresh is shared, distinguishes failure from withdrawal and bypasses the normal TTL', async () => {
+  const { createCatalogCache } = require('../src/server/model-choices');
+  let result = [{ slug: 'first' }], calls = 0;
+  const read = createCatalogCache({ bin: 'fake', query: async () => {
+    calls++;
+    if (!result) throw Error('offline');
+    return result;
+  } });
+  await read.refresh();
+  result = [{ slug: 'new' }];
+  assert.equal((await read.refresh())[0].slug, 'first');
+  await Promise.all(Array.from({ length: 100 }, () => read.refresh(true)));
+  assert.equal(calls, 2);
+  assert.equal(read.current()[0].slug, 'new');
+  result = null;
+  assert.deepEqual(await read.refresh(true), [{ slug: 'new' }]);
+  result = [];
+  assert.deepEqual(await read.refresh(true), []);
+  assert.equal(read.known(), true);
+});

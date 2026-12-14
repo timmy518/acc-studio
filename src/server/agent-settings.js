@@ -15,7 +15,7 @@ const { parseOwner } = require('../studio/vcs/coauthors');
 const AGENTS = ['claude', 'codex', 'antigravity'];
 const AGENT_NAME = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' };
 const MODE_NAME = { safe: '안전 · 명령은 물어봄', auto: '자동 · 위험한 것만 검토', bypass: '권한 무시 · 아무것도 묻지 않음', readonly: '읽기만', plan: '계획만' };
-const MODEL_RE = /^[a-z0-9._\-]{0,80}$/i;          // what /api/setting keeps for a default model
+const { MODEL_TOKEN } = require('./model-choices');
 const REVIEW_MODEL_RE = /^[a-z0-9.\-]{0,40}$/i;     // what /api/review keeps for a reviewer's model
 
 // Areas the tool does not change: they are lists of things (or live in the browser) and stay on the screen.
@@ -47,15 +47,16 @@ function createAgentSettings(d) {
   // Use the same effective model as the composer and settings panel.
   function effortChoices(a, model) {
     const m = d.models() || {};
+    const slug = model || (d.defaultsOf()[a] || {}).model;
+    const hit = (m[a] || []).find(row => slug ? row.slug === slug : a === 'claude' ? !row.slug : row.isDefault);
+    if (Array.isArray(hit?.levels)) return ['', ...hit.levels];
     if (a === 'claude') return ['', ...(m.claudeEfforts || [])];
-    const slug = model || (d.defaultsOf().codex || {}).model;
-    const hit = (m.codex || []).find(row => slug ? row.slug === slug : row.isDefault);
-    return ['', ...(hit?.levels?.length ? hit.levels : (m.codexLevels || []).filter(level => level !== 'persistent'))];
+    return ['', ...(m.codexLevels || []).filter(level => level !== 'persistent')];
   }
 
   // ---- window settings (⚙) ----
   for (const a of AGENTS) {
-    add({ key: `defaults.${a}.model`, label: `${AGENT_NAME[a]} 기본 모델`, type: 'enum', choices: () => modelChoices(a), labels: () => modelLabels(a), free: MODEL_RE,
+    add({ key: `defaults.${a}.model`, label: `${AGENT_NAME[a]} 기본 모델`, type: 'enum', choices: () => modelChoices(a), labels: () => modelLabels(a), free: MODEL_TOKEN,
       applies: '모델을 「기본」으로 둔 다음 요청부터', note: '예약·자동 검토·팀·위임 중 모델을 따로 정하지 않은 것에도 쓰인다',
       get: () => (d.defaultsOf()[a] || {}).model || '', set: v => d.applySetting({ defaults: { [a]: { model: v } } }) });
     if (a !== 'antigravity') add({ key: `defaults.${a}.effort`, label: `${AGENT_NAME[a]} 기본 강도`, type: 'enum', choices: () => effortChoices(a), labels: () => ({ '': '도구 기본값' }),
@@ -231,7 +232,7 @@ function createAgentSettings(d) {
       return { v: s };
     }
     const s = String(raw == null ? '' : raw).trim(); const list = k.choices(c);
-    if (!list) return k.free && k.free.test(s) ? { v: s } : { error: `${k.key}: 모델 이름 형식이 아니다` };
+    if (!list) return k.free && (!s || k.free.test(s)) ? { v: s } : { error: `${k.key}: 모델 이름 형식이 아니다` };
     let hit = list.find(v => String(v) === s);
     if (hit === undefined) hit = list.find(v => String(v).toLowerCase() === s.toLowerCase());
     if (hit === undefined && k.labels) { const l = k.labels(); hit = list.find(v => l[v] != null && String(l[v]).toLowerCase() === s.toLowerCase()); }

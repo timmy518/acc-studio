@@ -46,6 +46,16 @@ const after = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1
 
 // ---- calls that are not turns ----
 if (args[0] === '--version') { process.stdout.write(who === 'claude' ? '9.9.9 (Claude Code)\n' : who === 'codex' ? 'codex-cli 9.9.9\n' : 'agy 9.9.9\n'); process.exit(0); }
+if (who === 'claude' && args.includes('--input-format') && args.includes('--strict-mcp-config') && args.includes('--no-session-persistence')) {
+  const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+  if (input.type !== 'control_request' || input.request?.subtype !== 'initialize') throw Error('Unexpected model discovery request');
+  const models = ['default', 'fable', 'opus', 'sonnet', 'haiku'].map(value => ({
+    value, displayName: value[0].toUpperCase() + value.slice(1), supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+  }));
+  process.stdout.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success',
+    request_id: input.request_id, response: { models } } }) + '\n');
+  return;
+}
 if (who === 'antigravity' && args[0] === 'models') { process.stdout.write('gemini-4-neon-high\tGemini 4 Neon (High)\ngemini-4-carbon-medium\tGemini 4 Carbon (Medium)\n'); process.exit(0); }
 if (who === 'antigravity' && args.includes('/usage')) { process.exit(0); }
 if (who === 'claude' && args[0] === 'update') { process.stdout.write('Current version: 9.9.9\nClaude Code is up to date (9.9.9)\n'); process.exit(0); }

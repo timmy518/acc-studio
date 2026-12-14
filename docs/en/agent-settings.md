@@ -211,6 +211,7 @@ Say something like "have Codex do it" or "do it with a Claude skill", and the mo
 - The card of the turn that handed the work over shows `Delegated to <model>: …`, and when it finishes, `✓ <model> delegate task done: …`. The turn that took the work also appears as a turn in the same conversation.
 - The permission for delegated work is Read-only by default and cannot exceed the permission of the turn that delegates. Making files or controlling the screen needs Safe or higher.
 - Regular `delegate` requires another provider. In [lead mode](lead-mode.md), `command_workers` can start multiple independent sessions of the same model.
+- **Refresh models** in [lead mode](lead-mode.md) checks the current CLI models and reasoning efforts. In Automatic, the lead can refresh its list using `command_workers(op="status", refresh=true)`.
 - If the model that took the work needs to check something while working, it can ask the model that handed it over.
 - A model also delegates on its own, without being told, when it judges that splitting the work is better. In that case it is set to pick a model that is not working and still has 5-hour and weekly quota left. To prevent or reduce this, set the depth limit, times per turn and quota to keep under ⚙ **Forwarding and delegation between models**.
 - The waiting time is 10 minutes by default, at most 25 minutes. When Antigravity is the one delegating, it comes back as "in progress" every 150 seconds and checks again.

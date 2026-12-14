@@ -1299,5 +1299,10 @@
  "추론 강도": "Reasoning effort",
  "하위 에이전트 배정": "Worker assignments",
  "하위 작업 #{0}": "Worker #{0}",
- "＋ 하위 에이전트 추가": "＋ Add worker"
+ "＋ 하위 에이전트 추가": "＋ Add worker",
+ "{0} · 사용 불가": "{0} · Unavailable",
+ "모델 목록을 불러오지 못했습니다. 설치 상태를 확인하고 다시 시도하세요.": "Could not load the models. Check the installed programs and try again.",
+ "목록 새로고침": "Refresh models",
+ "목록 확인 중…": "Checking models…",
+ "사용할 수 없는 모델이나 강도가 있습니다. 표시된 항목을 다시 선택하세요.": "A model or reasoning effort is unavailable. Choose a replacement for each highlighted item."
 }

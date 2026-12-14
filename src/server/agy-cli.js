@@ -3,6 +3,7 @@
 // initial reads and owns ACP sessions, worker selection and limit storage.
 const fs = require('node:fs');
 
+const { MODEL_TOKEN } = require('./model-choices');
 const MODEL_TTL = 60 * 60000;
 const MODEL_RETRY = 5 * 60000;
 const USAGE_TTL = 10 * 60000;
@@ -43,38 +44,47 @@ function createAgyCli({ AGY_BIN, spawnModel, cleanChildEnv, helperDir, broadcast
     }
   }
 
-  // Return the current list immediately, including while a refresh is pending.
-  function agyModels() {
-    if (models.busy || Date.now() - models.at < MODEL_TTL) return models.list;
+  // Keep ordinary menus non-blocking. Lead mode can wait for a fresh list,
+  // including an explicitly empty one. A failed read keeps the last good list.
+  function agyModels(force = false) {
+    if (models.busy || (!force && Date.now() - models.at < MODEL_TTL)) return models.list;
     models.busy = true;
     models.at = Date.now();
-    const retrySoon = () => { models.at = Date.now() - (MODEL_TTL - MODEL_RETRY); };
-    let out = '', c;
+    let resolve;
+    models.pending = new Promise(done => { resolve = done; });
+    let out = '', child, timer, done = false;
+    function finish(code) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      models.busy = false;
+      const list = out.split(/\r?\n/).map(l => l.split('\t'))
+        .filter(p => p.length >= 2 && MODEL_TOKEN.test(p[0].trim()))
+        .map(p => ({ slug: p[0].trim(), name: p[1].trim() || p[0].trim() }));
+      if (code === 0 && (list.length || !out.trim())) {
+        const changed = JSON.stringify(models.list) !== JSON.stringify(list);
+        models.list = list;
+        models.at = Date.now();
+        if (changed) broadcast('meta.changed', {});
+      } else models.at = Date.now() - (MODEL_TTL - MODEL_RETRY);
+      resolve(models.list);
+    }
     try {
-      c = spawnModel(AGY_BIN, ['models'], {
+      child = spawnModel(AGY_BIN, ['models'], {
         stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
         env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }),
       });
-    } catch {
-      models.busy = false;
-      retrySoon();
-      return models.list;
-    }
-    const timer = setTimeout(() => { try { c.kill(); } catch { /* already exited */ } }, 20000);
-    c.stdout.on('data', d => out += d);
-    c.on('error', () => { clearTimeout(timer); models.busy = false; retrySoon(); });
-    c.on('close', () => {
-      clearTimeout(timer);
-      models.busy = false;
-      const list = String(out).split(/\r?\n/).map(l => l.split('\t'))
-        .filter(p => p.length >= 2 && /^[a-z0-9.-]+$/i.test(p[0].trim()))
-        .map(p => ({ slug: p[0].trim(), name: p[1].trim() }));
-      if (!list.length) return retrySoon();
-      const first = !models.list.length;
-      models.list = list;
-      if (first) broadcast('meta.changed', {});
-    });
+    } catch { finish(-1); return models.list; }
+    timer = setTimeout(() => { finish(-1); try { child.kill(); } catch {} }, 20000);
+    child.stdout.setEncoding?.('utf8');
+    child.stdout.on('data', d => out += d);
+    child.on('error', () => finish(-1));
+    child.on('close', finish);
     return models.list;
+  }
+  function refreshAgyModels(force) {
+    agyModels(force);
+    return models.busy ? models.pending : Promise.resolve(models.list);
   }
 
   function agyLimitsRefresh(force) {
@@ -103,7 +113,7 @@ function createAgyCli({ AGY_BIN, spawnModel, cleanChildEnv, helperDir, broadcast
     });
   }
 
-  return { agyModels, noteAgySessionModels, agyLimitsRefresh };
+  return { agyModels, refreshAgyModels, noteAgySessionModels, agyLimitsRefresh };
 }
 
 module.exports = { createAgyCli };

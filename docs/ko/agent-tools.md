@@ -217,7 +217,7 @@
 
 | `op` | 사용법 |
 |---|---|
-| `status` | 계획, 작업 목록과 진행 상태를 봅니다. 자동 선택에서는 지원 모델과 강도도 돌려줍니다. |
+| `status` | 계획과 진행 상황을 조회합니다. 자동 선택에서는 `catalog`에 모델별 `efforts`가 들어갑니다. `refresh:true`로 실행 중에도 최신 목록을 요청할 수 있습니다. |
 | `run` | `tasks` 배열을 한꺼번에 검증하고 각각 독립 세션에 배정합니다. 직접 지정은 `slot`(1부터)과 `instruction`, 자동 선택은 `instruction`, `agent`, `model`, 지원하는 `effort`, `difficulty`(`simple`, `standard`, `complex`), `reason`을 보냅니다. `role`은 선택 사항입니다. |
 | `wait` | 아직 받지 않은 결과를 회수합니다. `id`를 지정하면 해당 결과만 다시 볼 수 있습니다. |
 | `message`, `stop` | `id`가 가리키는 자신의 작업에만 `message`를 보내거나 중단합니다. 전달할 수 없어도 다른 세션을 열지 않습니다. |
@@ -235,6 +235,8 @@
 ```
 
 자동 선택은 `command`에 `{"mode":"auto"}`를 사용합니다. 지휘 모델이 호출하는 도구는 `POST /api/agent/command_workers`로 연결되며 자신의 실행 중인 턴 열쇠가 필요합니다.
+
+직접 지정 화면은 `POST /api/lead-models`의 `choices`를 사용합니다. 자동 선택은 `command_workers(op="status", refresh=true)`로 같은 출처에서 현재 사용 가능한 항목을 조회합니다. 같은 실행 도구의 동시 실행 한도가 1이면 자동 선택 목록에서 지휘 모델의 실행 도구를 제외합니다. 모델별 `efforts`가 비었으면 `effort`를 생략하고, 값이 있으면 목록에 적힌 이름을 그대로 씁니다. Antigravity의 `model`은 강도를 포함한 전체 ID입니다. 직접 지정에서 `resolvedModel`을 함께 보내면 Claude 별칭이 가리키는 모델이 바뀌었는지 확인합니다.
 
 ### delegate_status
 

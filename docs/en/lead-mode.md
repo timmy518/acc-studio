@@ -38,6 +38,20 @@ For example, “Review coupon and rounding rules before release. Test boundary v
 
 The lead decides how many workers to use and chooses a model and effort for each task. It receives guidance to prefer low effort for simple checks, medium for implementation and high for difficult design or verification. The lead makes the actual choice. The server checks model availability, supported effort and remaining quota. It rejects the entire batch before launch if a task lacks a difficulty rating or rationale, or uses an unsupported combination. Antigravity uses the model identifier that includes the effort level.
 
+## Using new models and reasoning efforts
+
+Opening lead mode reads the installed CLIs on this PC. If an option becomes available while the dialog is open, select **Refresh models**. Your role descriptions stay in place. As long as the CLI reports new choices in the same format, you can use them without updating Studio or restarting the server.
+
+- In **Manual**, choose a model for the lead and each worker. The effort picker shows only that model’s levels. A worker with no separate effort setting shows **N/A**.
+- In **Automatic**, the lead can request an updated list during a task and assign a new effort to a model that supports it.
+- **Unavailable** means a saved choice is missing or an alias now points to a different model. Replace the highlighted choice or remove the worker. Both modes check the lead. Switching to Automatic leaves the saved manual workers out of the request.
+
+<p align="center">
+  <img src="../images/en/dark/chat-lead-unavailable.png" alt="The first worker needs a replacement model and the second needs a different effort" width="692">
+</p>
+
+The server checks the list before dispatch and again when a queued job gets a slot. A withdrawn choice prevents a new launch. Jobs already running continue. A temporary lookup error keeps the last successful list. The next successful response replaces it.
+
 ## Following and stopping work
 
 <p align="center">

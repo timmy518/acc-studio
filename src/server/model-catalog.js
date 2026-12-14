@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { createCodexModelList } = require('./codex-models');
 
+const { effortNames } = require('./model-choices');
 const LEVEL_ORDER = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'];
 const NAS_FALLBACK_CODEX_MODELS = [
   { slug: 'gpt-6.2-sol', name: 'GPT-6.2-Sol', default_level: 'high', levels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'] },
@@ -79,7 +80,7 @@ function createModelCatalog({ STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster
       return NAS_FALLBACK_CODEX_MODELS;
     }
     const local = localCodex.current();
-    if (local.length) return local;
+    if (local.length || (localCodex.known() && fs.existsSync(CODEX_BIN))) return local;
     if (fromCluster.length) return fromCluster;
     return workerModelsCache.codex;
   }
@@ -106,9 +107,11 @@ function createModelCatalog({ STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster
   function codexLevelUnion() {
     const levels = new Set();
     for (const model of effectiveCodexModels()) {
-      for (const level of model.levels || []) levels.add(level);
+      for (const level of effortNames(model.levels)) levels.add(level);
     }
     const sorted = LEVEL_ORDER.filter(level => levels.has(level));
+    // The known order is presentation only. Never filter new options out.
+    for (const level of levels) if (!LEVEL_ORDER.includes(level)) sorted.push(level);
     return sorted.length ? sorted : ['low', 'medium', 'high', 'xhigh'];
   }
   function refreshCodexModels() {
@@ -117,7 +120,7 @@ function createModelCatalog({ STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster
   }
 
   setImmediate(refreshCodexModels);
-  return { refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion };
+  return { localCodex, refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion };
 }
 
 module.exports = { createModelCatalog };

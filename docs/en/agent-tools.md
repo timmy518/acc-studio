@@ -217,7 +217,7 @@ In [lead mode](lead-mode.md), `AGENT_CHAT_COMMAND` is `lead` for the lead turn o
 
 | `op` | Usage |
 |---|---|
-| `status` | Inspect the plan, assignments and progress. Automatic mode also lists supported models and efforts. |
+| `status` | Inspect the plan and progress. In Automatic, `catalog` includes `efforts` for each model. Pass `refresh:true` to read new choices during the turn. |
 | `run` | Validate the whole `tasks` array, then start each assignment in a separate session. Manual tasks take `slot` (starting at 1) and `instruction`. Automatic tasks take `instruction`, `agent`, `model`, a supported `effort`, `difficulty` (`simple`, `standard`, `complex`) and `reason`. `role` is optional. |
 | `wait` | Collect outstanding results. Pass `id` to retrieve a specific result again. |
 | `message`, `stop` | Send a `message` to or stop the lead’s own job by `id`. A failed delivery never starts a new session. |
@@ -235,6 +235,8 @@ This manual request uses the same `mode` as the composer. Workers default to rea
 ```
 
 For automatic selection send `{"mode":"auto"}` as `command`. The tool calls `POST /api/agent/command_workers` with the active turn’s own key.
+
+The manual picker reads `choices` from `POST /api/lead-models`. In Automatic, `command_workers(op="status", refresh=true)` reads current choices from the same source. With a concurrency limit of one, the automatic list excludes the lead’s own provider. Omit `effort` for an empty `efforts` array. Otherwise use a listed value verbatim. Antigravity takes the full `model` ID including the level. In Manual, send `resolvedModel` to check whether a Claude alias still points to the selected model.
 
 ### delegate_status
 

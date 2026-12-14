@@ -199,9 +199,11 @@ test('malformed caches and unavailable storage do not prevent in-memory worker u
 test('Codex effort levels are deduplicated, filtered and ordered with a fallback', t => {
   const f = fixture(t);
   const api = createModelCatalog(f.deps);
-  f.worker.codex = [{ levels: ['ultra', 'minimal', 'max'] }, { levels: ['max', 'unsupported', 'xhigh', 'persistent'] }, {}];
-  assert.deepEqual(api.codexLevelUnion(), ['minimal', 'xhigh', 'max', 'ultra', 'persistent']);
-  f.worker.codex = [{ levels: ['unknown'] }];
+  f.worker.codex = [{ levels: ['ultra', 'minimal', 'max'] }, { levels: ['max', 'new-level', 'xhigh', 'persistent', 'bad flag', '--bad', null] }, {}];
+  assert.deepEqual(api.codexLevelUnion(), ['minimal', 'xhigh', 'max', 'ultra', 'persistent', 'new-level']);
+  f.worker.codex = [{ levels: ['future_1'] }];
+  assert.deepEqual(api.codexLevelUnion(), ['future_1']);
+  f.worker.codex = [{ levels: [] }];
   assert.deepEqual(api.codexLevelUnion(), ['low', 'medium', 'high', 'xhigh']);
 });
 

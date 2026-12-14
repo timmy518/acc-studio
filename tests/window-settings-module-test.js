@@ -68,9 +68,9 @@ test('language, grants and remote controls notify in order and unset cleanly', (
 });
 
 test('explicit unsupported persistent is rejected, changing models clears an inherited value', () => {
-  const { applySetting, defaultsOf, supportsPersistent, models, events } = fixture();
-  assert.equal(supportsPersistent('codex', ''), true);
-  assert.equal(supportsPersistent('claude', 'one'), false);
+  const { applySetting, defaultsOf, supportsEffort, models, events } = fixture();
+  assert.equal(supportsEffort('codex', '', 'persistent'), true);
+  assert.equal(supportsEffort('claude', 'one', 'persistent'), false);
   assert.ok(applySetting({ defaults: { codex: { effort: 'persistent' } } }).ok);
   events.length = 0;
   const bad = applySetting({ parallel: 2, defaults: { codex: { model: 'two', effort: 'persistent' } } });
@@ -80,7 +80,7 @@ test('explicit unsupported persistent is rejected, changing models clears an inh
   applySetting({ defaults: { codex: { model: 'two' } } });
   assert.deepEqual(defaultsOf().codex, { model: 'two', effort: '' });
   models[0].levels = ['high'];
-  assert.equal(supportsPersistent('codex', ''), false);
+  assert.equal(supportsEffort('codex', '', 'persistent'), false);
 });
 
 test('turn defaults respect explicit choices, the current model catalog and replaced settings', () => {
@@ -169,4 +169,18 @@ test('conversation role and review are saved before broadcast, flags and names s
   assert.equal(setConvRole('r', {}).role, null);
   setConvName('r', '');
   assert.deepEqual(sessions.names, { other: 'keep' });
+});
+
+test('a new advertised effort works as a saved default and is never inherited on another model', () => {
+  const { models, applySetting, applyDefaults, defaultsOf } = fixture();
+  models[0].levels = ['next-mode'];
+  assert.ok(applySetting({ defaults: { codex: { model: 'one', effort: 'next-mode' } } }).ok);
+  const job = { agent: 'codex' };
+  applyDefaults(job);
+  assert.equal(job.effort, 'next-mode');
+  const wrong = { agent: 'codex', model: 'two' };
+  applyDefaults(wrong);
+  assert.ok(!wrong.effort);
+  assert.ok(applySetting({ defaults: { codex: { model: 'two', effort: 'next-mode' } } }).error);
+  assert.equal(defaultsOf().codex.model, 'one');
 });

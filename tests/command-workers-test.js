@@ -19,7 +19,7 @@ const task = { ...pick, instruction: 'Test', difficulty: 'complex', reason: 'Dee
 const allowed = () => ({ available: true });
 const list = workerCatalog(catalog, () => true, allowed);
 
-function harness(config = auto, parallel = 'unlimited') {
+function harness(config = auto, parallel = 'unlimited', models = catalog) {
   const jobs = new Map(), queues = {}, running = {}, events = [], limits = {}, blocked = new Set();
   const AGENTS = ['claude', 'codex', 'antigravity'];
   for (const a of AGENTS) { queues[a] = []; running[a] = new Set(); }
@@ -41,7 +41,7 @@ function harness(config = auto, parallel = 'unlimited') {
   }
   let n = 0;
   const command = createCommand({ jobs, queues, running, broadcast, getSettings, nextJobId: () => 'J' + ++n,
-    enqueue: queue.enqueue, finishJob: finish, modelChoices: () => catalog, hasAgentAvailable: () => true,
+    enqueue: queue.enqueue, finishJob: finish, modelChoices: () => models, hasAgentAvailable: () => true,
     availability: (a, m) => ({ available: !blocked.has(m) }),
     messaging: { jobRoot, agentLimitsOf: () => limits, overTurnLimit: () => '', msgParty: j => ({ jobId: j.id }),
       messenger: { incoming: () => ({ promise: new Promise(() => {}), cancel() {} }),
@@ -172,4 +172,16 @@ test('only command turns receive the dedicated MCP tool, with worker-only ask', 
     if (role === 'worker') assert.deepEqual(command.inputSchema.properties.op.enum, ['ask']);
     if (role === 'lead') assert.ok(command.inputSchema.properties.op.enum.includes('followup'));
   }
+});
+
+test('automatic dispatch cannot silently redirect a known alias before the next status read', async () => {
+  const entry = { slug: 'opus', id: 'opus-v1', levels: ['high'] };
+  const { run, op, jobs } = harness(auto, 'unlimited', { ...catalog, claude: [entry] });
+  entry.id = 'opus-v2';
+  await assert.rejects(run([task]), /status/);
+  assert.equal(jobs.size, 1);
+  const { catalog: fresh } = await op('status', { refresh: true });
+  assert.equal(fresh.find(x => x.model === 'opus').resolvedModel, 'opus-v2');
+  await run([task]);
+  assert.equal(jobs.get('J1').worker.resolvedModel, 'opus-v2');
 });

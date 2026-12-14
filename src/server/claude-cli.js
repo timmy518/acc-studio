@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { MODEL_TOKEN, createCatalogCache, effortNames } = require('./model-choices');
 const { num } = require('./usage');
 
 // ---- Claude model names with their versions, and a Claude CLI that keeps itself current ----
@@ -30,6 +31,62 @@ function claudeModelName(id) {
   if (!fam) return '';
   const nums = s.split(/[-_.@]/).filter(t => /^\d{1,2}$/.test(t));
   return fam[0].toUpperCase() + fam.slice(1) + (nums.length ? ' ' + nums.join('.') : '');
+}
+
+// Only the initialize control message, no user input, session, tools or turn.
+// The response also contains account data. Only project model fields out of it.
+function claudeCatalog(models) {
+  if (!Array.isArray(models)) throw Error('Invalid Claude model list');
+  const seen = new Set(), rows = [];
+  for (const m of models) {
+    if (!m || m.hidden || typeof m.value !== 'string' || !MODEL_TOKEN.test(m.value) || seen.has(m.value)) continue;
+    seen.add(m.value);
+    const slug = m.value === 'default' ? '' : m.value;
+    const id = typeof m.resolvedModel === 'string' && MODEL_TOKEN.test(m.resolvedModel) ? m.resolvedModel : '';
+    const levels = m.supportsEffort === false ? [] : effortNames(m.supportedEffortLevels);
+    const name = String(m.displayName || id || slug);
+    rows.push({ slug, name: slug ? name : '기본', levels, ...(id ? { id } : {}),
+      ...(!slug && id ? { resolved: claudeModelName(id) || id } : {}) });
+  }
+  if (!seen.has('default')) rows.unshift({ slug: '', name: '기본', levels: [] });
+  return rows;
+}
+
+function queryClaudeModels(bin, { spawnModel, cleanChildEnv, helperDir }) {
+  return new Promise((resolve, reject) => {
+    const request_id = crypto.randomUUID();
+    const child = spawnModel(bin, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json',
+      '--verbose', '--no-session-persistence', '--strict-mcp-config', '--tools', '', '--setting-sources', 'user'], {
+      cwd: helperDir(), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'],
+      env: cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1' }),
+    });
+    const lines = require('node:readline').createInterface({ input: child.stdout, crlfDelay: Infinity });
+    let done = false;
+    const timer = setTimeout(() => end(Error('Claude model list timed out')), 15000);
+    function end(error, rows) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      lines.close();
+      if (error) { try { child.kill(); } catch {} reject(error); }
+      else {
+        const grace = setTimeout(() => { try { child.kill(); } catch {} }, 1500);
+        grace.unref();
+        child.once('exit', () => clearTimeout(grace));
+        resolve(rows);
+      }
+    }
+    child.on('error', end);
+    child.stdin.on('error', end);
+    child.on('close', () => end(Error('Claude model list unavailable')));
+    lines.on('line', line => {
+      let msg;
+      try { msg = JSON.parse(line); } catch { return; }
+      if (msg?.type !== 'control_response' || msg.response?.request_id !== request_id) return;
+      try { end(null, claudeCatalog(msg.response.response?.models)); } catch (e) { end(e); }
+    });
+    child.stdin.end(JSON.stringify({ type: 'control_request', request_id, request: { subtype: 'initialize' } }) + '\n');
+  });
 }
 
 function createClaudeCli({
@@ -84,7 +141,12 @@ function createClaudeCli({
   }
 
   // the picker's list: an alias that has been read shows its model ("Opus 5.5"); "기본" keeps its name and carries the model as `resolved`
+  const localClaude = createCatalogCache({
+    bin: CLAUDE_BIN, query: bin => queryClaudeModels(bin, { spawnModel, cleanChildEnv, helperDir }),
+    onChange: () => broadcast('meta.changed', {}),
+  });
   function claudeModelList() {
+    if (localClaude.known()) return localClaude.current();
     return CLAUDE_MODELS.map(m => {
       const id = claudeCli.ids[m.slug], nm = claudeModelName(id);
       if (!nm) return m;
@@ -262,7 +324,7 @@ function createClaudeCli({
   }
 
   return {
-    claudeModelList,
+    localClaude, claudeModelList,
     claudeCliState,
     claudeNoteModel,
     claudeProbe,
@@ -273,4 +335,4 @@ function createClaudeCli({
   };
 }
 
-module.exports = { claudeModelName, createClaudeCli };
+module.exports = { claudeCatalog, queryClaudeModels, claudeModelName, createClaudeCli };

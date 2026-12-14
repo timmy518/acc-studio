@@ -187,7 +187,7 @@
 </aside>
 </div>
 <dialog id="leadDialog" aria-labelledby="leadHeading">
-  <div class="leadHead"><h2 id="leadHeading">지휘 모드</h2><button class="icon" id="leadClose" aria-label="닫기">×</button></div>
+  <div class="leadHead"><h2 id="leadHeading">지휘 모드</h2><button class="sm" id="leadRefresh">목록 새로고침</button><button class="icon" id="leadClose" aria-label="닫기">×</button></div>
   <div class="leadScroll">
     <h3>지휘 모델</h3>
     <div id="leadChoice"></div>
@@ -205,8 +205,8 @@
       <p>지휘 모델이 작업을 나누고, 사용 가능한 모델 중에서 난이도에 맞게 선택합니다. 실행 중에 모델과 추론 강도, 선택 이유를 확인할 수 있습니다.</p>
     </div>
     <p class="leadHint">모두 같은 작업 폴더를 사용합니다. 각 하위 작업은 해당 서비스의 사용량에 포함되며 동시 실행 설정을 따릅니다.</p>
-    <div id="leadError" role="alert"></div>
   </div>
+  <div id="leadError" role="alert"></div>
   <div class="leadFoot"><button class="tb" id="leadReset">지휘 끄기</button><span class="grow"></span><button class="tb" id="leadCancel">취소</button><button class="go" id="leadApply">적용</button></div>
 </dialog>
 <div id="toasts"></div>
@@ -669,14 +669,17 @@ async function saveReview(c,patch){
 }
 // Antigravity lists one entry per model and level (gemini-4-argon-high). The pickers show the model and the level apart and put the two back together into that entry's slug, so what is stored and sent stays the slug.
 const AGY_LV=['minimal','low','medium','high','xhigh','max'];
-function agySplit(slug){const m=/^(.+?)-(minimal|low|medium|high|xhigh|max)$/i.exec(String(slug||''));return m?{base:m[1],level:m[2].toLowerCase()}:{base:String(slug||''),level:''}}
+function agySplit(slug){
+  const row=state.meta?.models?.antigravity?.find(x=>x.slug===slug);
+  if(row?.family&&row.effort)return {base:row.family,level:row.effort};
+  const m=/^(.+?)-(minimal|low|medium|high|xhigh|max)$/i.exec(String(slug||''));return m?{base:m[1],level:m[2].toLowerCase()}:{base:String(slug||''),level:''}}
 function agyName(name){return String(name||'').replace(/[\s\-·(\[]+(minimal|low|medium|high|xhigh|max)[)\]]?\s*$/i,'').trim()}
 function agyFamilies(keep){
   const m=state.meta&&state.meta.models;let list=((m&&m.antigravity)||[]).map(x=>({slug:x.slug,name:x.name}));
   if(keep&&!list.some(x=>x.slug===keep))list=list.concat([{slug:keep,name:keep}]); // a saved choice the CLI no longer lists stays visible
   const fams=[];
   for(const x of list){const sp=agySplit(x.slug);let f=fams.find(y=>y.base===sp.base);
-    if(!f){f={base:sp.base,name:agyName(x.name)||sp.base,group:/^gemini/i.test(sp.base)?'Gemini':/^(claude|gpt)/i.test(sp.base)?T('Claude·GPT (Antigravity 별도 한도)'):T('기타'),levels:[]};fams.push(f)}
+    if(!f){f={base:sp.base,name:(sp.level?x.name.replace(/\s*[(\[][^\])]+[)\]]\s*$/,''):agyName(x.name))||sp.base,group:/^gemini/i.test(sp.base)?'Gemini':/^(claude|gpt)/i.test(sp.base)?T('Claude·GPT (Antigravity 별도 한도)'):T('기타'),levels:[]};fams.push(f)}
     f.levels.push({level:sp.level,slug:x.slug})}
   for(const f of fams)f.levels.sort((p,q)=>AGY_LV.indexOf(p.level)-AGY_LV.indexOf(q.level));
   return fams}
@@ -694,13 +697,18 @@ function agySlug(base,lv,keep){
   if(!base)return '';const f=agyFamilies(keep||'').find(x=>x.base===base);if(!f)return base+(lv?'-'+lv:'');
   return (f.levels.find(x=>x.level===lv)||f.levels[0]).slug}
 function modelOptions(agent,cur){const m=state.meta&&state.meta.models;if(!m)return T('<option value="">기본</option>');if(agent==='antigravity')return agyModelOpts(cur,true);const list=agent==='claude'?m.claude:[{slug:'',name:T('기본')}].concat((m.codex||[]).map(x=>({slug:x.slug,name:x.name})));return list.map(x=>'<option value="'+esc(x.slug)+'"'+(x.slug===(cur||'')?' selected':'')+'>'+esc(x.slug?x.name:dfModelLabel(agent))+'</option>').join('')}
+function claudeEfforts(model){
+  const catalog=state.meta?.models||{};
+  const hit=(catalog.claude||[]).find(x=>x.slug===(model||''));
+  return hit?.levels??catalog.claudeEfforts??[];
+}
 function codexEfforts(model) {
   const catalog=state.meta&&state.meta.models||{}, rows=catalog.codex||[];
   const hit=model ? rows.find(x=>x.slug===model) : rows.find(x=>x.isDefault);
-  if(hit&&Array.isArray(hit.levels)&&hit.levels.length)return hit.levels;
+  if(hit&&Array.isArray(hit.levels))return hit.levels;
   return (catalog.codexLevels||['low','medium','high','xhigh','max','ultra']).filter(level=>level!=='persistent');
 }
-function effortOptions(agent,cur,model){const m=state.meta&&state.meta.models;const levels=agent==='claude'?((m&&m.claudeEfforts)||[]):agent==='antigravity'?[]:codexEfforts(model||dfOf('codex').model);return '<option value="">'+esc(dfEffortLabel(agent,model))+'</option>'+levels.map(l=>'<option value="'+esc(l)+'"'+(l===(cur||'')?' selected':'')+'>'+esc(l)+'</option>').join('')}
+function effortOptions(agent,cur,model){const m=state.meta&&state.meta.models;const levels=agent==='claude'?claudeEfforts(model||dfOf(agent).model):agent==='antigravity'?[]:codexEfforts(model||dfOf('codex').model);return '<option value="">'+esc(dfEffortLabel(agent,model))+'</option>'+levels.map(l=>'<option value="'+esc(l)+'"'+(l===(cur||'')?' selected':'')+'>'+esc(l)+'</option>').join('')}
 async function openReview(c){
   const box=$('#reviewPanel');box.style.display='block';const cur=c.review||{};const models=cur.models||{},efforts=cur.efforts||{};
   const tpl=(state.meta&&state.meta.settings&&state.meta.settings.reviewPrompt)||'';const def=(state.meta&&state.meta.reviewDefault)||'';
@@ -908,7 +916,7 @@ function fillPair(a,mEl,eEl){const m=state.meta&&state.meta.models;if(!m||!mEl||
   const curM=lsGet('agentchat.model.'+a);
   mEl.innerHTML=models.map(x=>'<option value="'+esc(x.slug)+'"'+(x.slug===curM?' selected':'')+'>'+esc(x.slug?x.name:dfModelLabel(a))+'</option>').join('');
   const sel=mEl.value;
-  const levels=a==='claude'?m.claudeEfforts:codexEfforts(sel||dfOf(a).model);
+  const levels=a==='claude'?claudeEfforts(sel||dfOf(a).model):codexEfforts(sel||dfOf(a).model);
   const curE=lsGet('agentchat.effort.'+a);
   eEl.innerHTML='<option value="">'+esc(dfEffortLabel(a,sel))+'</option>'+levels.map(l=>'<option value="'+esc(l)+'"'+(l===curE?' selected':'')+'>'+esc(l)+'</option>').join('')}
 function pairChange(a,mEl,eEl,isModel){
@@ -945,18 +953,22 @@ function fillModelsIn(){
   if(a==='both')return fillMulti(); // one pair of pickers per model in the list
   if(a==='antigravity'){ // model and level apart; what is stored and sent is the full slug
     const cur=lsGet('agentchat.model.antigravity');
-    $('#model').innerHTML=agyModelOpts(cur);$('#effort').innerHTML=agyLevelOpts($('#model').value,agySplit(cur).level);
-    if((m.antigravity||[]).length){const now=agySlug($('#model').value,$('#effort').value);if(now!==cur)lsSet('agentchat.model.antigravity',now)} // a stored entry the CLI dropped falls back to what the pickers show
+    $('#model').innerHTML=agyModelOpts(cur,true);$('#effort').innerHTML=agyLevelOpts($('#model').value,agySplit(cur).level,cur);
     return}
   const models=a==='claude'?m.claude:[{slug:'',name:T('기본')}].concat((m.codex||[]).map(x=>({slug:x.slug,name:x.name})));
   const curM=lsGet('agentchat.model.'+a);
-  $('#model').innerHTML=models.map(x=>'<option value="'+esc(x.slug)+'"'+(x.slug===curM?' selected':'')+'>'+esc(x.slug?x.name:dfModelLabel(a))+'</option>').join('');
+  const missing=curM&&!models.some(x=>x.slug===curM);
+  $('#model').innerHTML=(missing?'<option selected disabled value="'+esc(curM)+'">'+esc(T('{0} · 사용 불가',curM))+'</option>':'')+models.map(x=>'<option value="'+esc(x.slug)+'"'+(x.slug===curM?' selected':'')+'>'+esc(x.slug?x.name:dfModelLabel(a))+'</option>').join('');
   const sel=$('#model').value;
-  let levels=a==='claude'?m.claudeEfforts:codexEfforts(sel||dfOf(a).model);
+  let levels=a==='claude'?claudeEfforts(sel||dfOf(a).model):codexEfforts(sel||dfOf(a).model);
   const curE=lsGet('agentchat.effort.'+a);
-  $('#effort').innerHTML='<option value="">'+esc(dfEffortLabel(a,sel))+'</option>'+levels.map(l=>'<option value="'+esc(l)+'"'+(l===curE?' selected':'')+'>'+esc(l)+'</option>').join('');
+  const stale=leadMode.plan()&&curE&&!levels.includes(curE);
+  $('#effort').innerHTML=(stale?'<option selected disabled value="'+esc(curE)+'">'+esc(T('{0} · 사용 불가',curE))+'</option>':'')+'<option value="">'+esc(dfEffortLabel(a,sel))+'</option>'+levels.map(l=>'<option value="'+esc(l)+'"'+(l===curE?' selected':'')+'>'+esc(l)+'</option>').join('');
 }
-$('#model').addEventListener('change',()=>{if(state.agent==='antigravity'){$('#effort').innerHTML=agyLevelOpts($('#model').value,$('#effort').value);lsSet('agentchat.model.antigravity',agySlug($('#model').value,$('#effort').value));return}lsSet('agentchat.model.'+state.agent,$('#model').value);fillModels()});
+$('#model').addEventListener('change',()=>{if(state.agent==='antigravity'){$('#effort').innerHTML=agyLevelOpts($('#model').value,$('#effort').value);lsSet('agentchat.model.antigravity',agySlug($('#model').value,$('#effort').value));return}lsSet('agentchat.model.'+state.agent,$('#model').value);
+  const levels=(state.agent==='claude'?claudeEfforts:codexEfforts)($('#model').value||dfOf(state.agent).model);
+  if(!levels.includes($('#effort').value))lsSet('agentchat.effort.'+state.agent,'');
+  fillModels()});
 $('#effort').addEventListener('change',()=>{pickTitles();if(state.agent==='antigravity'){lsSet('agentchat.model.antigravity',agySlug($('#model').value,$('#effort').value));return}lsSet('agentchat.effort.'+state.agent,$('#effort').value)});
 $('#mode').addEventListener('change',pickTitles);
 function sessKey(){return state.agent+'|'+$('#folder').value.replace(/\\/g,'/').replace(/\/+$/,'').toLowerCase()}
@@ -982,6 +994,7 @@ function pickAgent(a){
   if(m.includes(a)){if(m.length<=2)return setAgent(m.find(x=>x!==a));m=m.filter(x=>x!==a)}else m=m.concat([a]);
   lsSet('agentchat.multi',JSON.stringify(m));setAgent('both')}
 const leadMode=createLeadPanel();
+for(const id of ['#model','#effort'])$(id).addEventListener('change',leadMode.changed);
 function setAgent(a){state.agent=a;leadMode.sync();const multi=a==='both',m=multi?multiList():[];
   for(const k of Object.keys(AG_BTN)){const b=$(AG_BTN[k]);b.classList.toggle('on',a===k);b.classList.toggle('member',multi&&m.includes(k))}
   $('#agBoth').classList.toggle('on',multi);
@@ -996,7 +1009,7 @@ function ultraSet(on){const b=$('#ultraBtn');b.setAttribute('aria-pressed',on?'t
 ultraSet(lsGet('agentchat.ultracode')==='1');$('#ultraBtn').addEventListener('click',()=>{ultraSet(!ultraOn());lsSet('agentchat.ultracode',ultraOn()?'1':'0')});
 $('#agClaude').onclick=()=>pickAgent('claude');$('#agCodex').onclick=()=>pickAgent('codex');$('#agAgy').onclick=()=>pickAgent('antigravity');$('#agBoth').onclick=()=>setAgent(state.agent==='both'?multiList()[0]:'both');
 async function postSend(body){const r=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(body)});if(r.status===401){location.href='/login';return{error:T('로그인이 필요합니다')}}const t=await r.text();try{return t?JSON.parse(t):{error:T('서버 응답이 비었습니다 (HTTP {0} · 재시작 중일 수 있으니 잠시 뒤 다시 시도하세요)', r.status)}}catch(e){return{error:T('서버 응답 오류 (HTTP {0}', r.status)+'): '+t.slice(0,120)}}}
-function agentBody(a,text){const useResume=state.fresh?false:$('#resume').checked;const b={agent:a,text,cwd:$('#folder').value.trim(),mode:$('#mode').value,resume:useResume,attachments:state.attachments.map(x=>({path:x.path,name:x.name,type:x.type}))};if(a==='claude')b.ultracode=ultraOn();if(state.agent==='both'){b.model=lsGet('agentchat.model.'+a);b.effort=lsGet('agentchat.effort.'+a);if(a==='codex'&&b.effort&&!codexEfforts(b.model||dfOf(a).model).includes(b.effort))b.effort=''}else if(a==='antigravity'){b.model=agySlug($('#model').value,$('#effort').value);b.effort=''}else{b.model=$('#model').value;b.effort=$('#effort').value}if(state.sel&&useResume)b.sessionId=state.sel.root;if(!state.sel&&projState.newProj)b.project=projState.newProj;if(leadMode.plan()&&state.agent!=='both')b.command=leadMode.plan();return b}
+function agentBody(a,text){const useResume=state.fresh?false:$('#resume').checked;const b={agent:a,text,cwd:$('#folder').value.trim(),mode:$('#mode').value,resume:useResume,attachments:state.attachments.map(x=>({path:x.path,name:x.name,type:x.type}))};if(a==='claude')b.ultracode=ultraOn();if(state.agent==='both'){b.model=lsGet('agentchat.model.'+a);b.effort=lsGet('agentchat.effort.'+a);if(a==='codex'&&b.effort&&!codexEfforts(b.model||dfOf(a).model).includes(b.effort))b.effort=''}else if(a==='antigravity'){b.model=agySlug($('#model').value,$('#effort').value,lsGet('agentchat.model.antigravity'));b.effort=''}else{b.model=$('#model').value;b.effort=$('#effort').value}if(state.sel&&useResume)b.sessionId=state.sel.root;if(!state.sel&&projState.newProj)b.project=projState.newProj;if(state.agent!=='both')leadMode.applyTo(b);return b}
 async function reviewByOther(e,to){
   const target=to||reviewTargetOf(e.agent);
   const conv=state.convs.find(x=>x.members.includes(e.session_id));
@@ -1957,11 +1970,11 @@ function dfAll(){return (state.meta&&state.meta.settings&&state.meta.settings.de
 function dfOf(a){return dfAll()[a]||{}}
 function dfName(a){const d=dfOf(a),m=state.meta&&state.meta.models;if(!m)return '';if(!d.model){const z=a==='claude'&&(m.claude||[]).find(y=>!y.slug);return (z&&z.resolved)||''} /* no window default: the model the Claude CLI picks by itself, when the server has read it */const x=((a==='claude'?m.claude:a==='codex'?m.codex:m.antigravity)||[]).find(y=>y.slug===d.model);return x?x.name:d.model}
 function dfModelLabel(a){const n=dfName(a);return T('기본{0}', (n?' · '+n:''))}
-function dfEffortLabel(a,sel){const d=dfOf(a),m=state.meta&&state.meta.models;if(!d.effort||a==='antigravity')return T('기본');if(a==='codex'&&m&&!codexEfforts(sel||d.model).includes(d.effort))return T('기본');return T('기본 · {0}', d.effort)}
+function dfEffortLabel(a,sel){const d=dfOf(a),m=state.meta&&state.meta.models;if(!d.effort||a==='antigravity')return T('기본');if(m&&!(a==='claude'?claudeEfforts:codexEfforts)(sel||d.model).includes(d.effort))return T('기본');return T('기본 · {0}', d.effort)}
 function fillSettings(){const m=state.meta&&state.meta.models;if(!m)return;const d=dfAll(),opt=(v,t,cur)=>'<option value="'+esc(v)+'"'+(v===(cur||'')?' selected':'')+'>'+esc(t)+'</option>';
   const c=d.claude||{},x=d.codex||{},g=d.antigravity||{};
   $('#dfClaudeModel').innerHTML=m.claude.map(y=>opt(y.slug,y.slug?y.name:T('도구 기본값{0}', (y.resolved?' · '+y.resolved:'')),c.model)).join('');
-  $('#dfClaudeEffort').innerHTML=opt('',T('도구 기본값'),c.effort)+(m.claudeEfforts||[]).map(l=>opt(l,l,c.effort)).join('');
+  $('#dfClaudeEffort').innerHTML=opt('',T('도구 기본값'),c.effort)+claudeEfforts(c.model).map(l=>opt(l,l,c.effort)).join('');
   $('#dfCodexModel').innerHTML=opt('',T('도구 기본값'),x.model)+(m.codex||[]).map(y=>opt(y.slug,y.name,x.model)).join('');
   const lv=codexEfforts(x.model);
   $('#dfCodexEffort').innerHTML=opt('',T('도구 기본값'),x.effort)+lv.map(l=>opt(l,l,x.effort)).join('');
@@ -1979,7 +1992,8 @@ $('#settingsClose').onclick=()=>{$('#settingsPanel').style.display='none'};
 // the UI language: one setting on the server for every page and device; the page reloads into it, keeping the draft
 $('#langSel').value=I18N.chosen||'';
 $('#langSel').onchange=async e=>{const v=e.target.value;const r=await fetch('/api/setting',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({lang:v})}).then(y=>y.json()).catch(()=>({error:T('저장하지 못했습니다')}));if(r.error){alert(r.error);e.target.value=I18N.chosen||'';return}reloadKeep()};
-$('#dfClaudeModel').onchange=$('#dfClaudeEffort').onchange=()=>saveDefaults({claude:{model:$('#dfClaudeModel').value,effort:$('#dfClaudeEffort').value}});
+$('#dfClaudeModel').onchange=()=>{const m=$('#dfClaudeModel').value,e=$('#dfClaudeEffort').value;saveDefaults({claude:{model:m,effort:claudeEfforts(m).includes(e)?e:''}})};
+$('#dfClaudeEffort').onchange=()=>saveDefaults({claude:{model:$('#dfClaudeModel').value,effort:$('#dfClaudeEffort').value}});
 $('#dfCodexModel').onchange=()=>{const lv=codexEfforts($('#dfCodexModel').value),e=$('#dfCodexEffort').value;saveDefaults({codex:{model:$('#dfCodexModel').value,effort:lv.includes(e)?e:''}})};
 $('#dfCodexEffort').onchange=()=>saveDefaults({codex:{model:$('#dfCodexModel').value,effort:$('#dfCodexEffort').value}});
 $('#dfAgyModel').onchange=()=>{const keep=dfOf('antigravity').model||'';$('#dfAgyEffort').innerHTML=agyLevelOpts($('#dfAgyModel').value,$('#dfAgyEffort').value,keep);saveDefaults({antigravity:{model:agySlug($('#dfAgyModel').value,$('#dfAgyEffort').value,keep)}})};

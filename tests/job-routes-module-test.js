@@ -37,7 +37,7 @@ function fixture() {
     models: {
       AGENTS: ['claude', 'codex', 'antigravity'], asAgent: a => a || 'claude', asMode: m => m || 'safe',
       EFFORT_RE: /^(high|low|persistent)$/, refreshCodexModels: record('refreshModels'),
-      supportsPersistent(agent, model) { events.push(['support', agent, model]); return model === 'supported'; },
+      supportsEffort(agent, model, effort) { events.push(['support', agent, model]); return model === 'supported' && ['persistent', 'next-level'].includes(effort); },
       defaultsOf: () => ({ codex: { model: 'supported' } }),
     },
     folders: {
@@ -105,6 +105,8 @@ test('Codex refreshes the catalog before checking persistent for the default or 
   assert.equal((await call('send', { ...body, model: 'unsupported' })).code, 400);
   assert.deepEqual(seen('support').map(e => e[2]), ['supported', 'unsupported']);
   assert.equal(jobs.size, 1);
+  assert.equal((await call('send', { ...body, effort: 'next-level' })).data.effort, 'next-level');
+  assert.equal((await call('send', { ...body, effort: 'invalid' })).code, 400);
 });
 
 test('a removed folder falls back to the latest surviving folder of a conversation member', async () => {
@@ -131,7 +133,7 @@ test('the first send settles group reuse, while single sends use their folder or
   assert.equal((await send({ group: 'batch2' })).group, first.group);
   assert.equal(seen('shared').length, 1);
   assert.equal((await send({})).resumeId, 'last');
-  const job = await send({ resume: false, project: 'valid', model: 'bad model', effort: 'invalid' });
+  const job = await send({ resume: false, project: 'valid', model: 'bad model' });
   assert.equal(job.resumeId, null);
   assert.equal(job.chosenProject, 'valid');
   assert.equal(job.model, '');

@@ -66,7 +66,7 @@ At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so s
 - **Where**: the two pickers on the composer's second line (the model row): the model first, the effort second. They carry no **Model** or **Effort** label; hover to see the current choice, as in **Model · Opus …** or **Effort · high**.
 - **What happens**: they set the model name and reasoning effort for this request. Choosing **Default** uses **Per-model defaults** in ⚙ Settings, and if that is empty too, the model set in each CLI. The model that will actually be used is shown next to **Default** (for example **Default · Opus …**).
 - **Ultracode**: with Claude picked, a **↯ Ultracode** button sits right after the effort picker (after Claude's button when Claude is among **Multiple models**). Each press turns it on or off. When on, the button has dark text on Claude's colour, and a keyword line (`ultracode`) that allows Claude Code's multi-agent workflow goes in front of the request to Claude. Several agents run, so it uses a lot of the limit. A request card sent with it on carries the **Ultracode** mark. This browser remembers it. When the model row is short of room the button keeps only ↯; hover to see its name.
-- **Antigravity**: the list is grouped into Gemini, "Claude·GPT (separate Antigravity limit)" and others. The **Effort** box shows the levels that model has (some of minimal, low, medium, high, xhigh, max), and the request actually goes out under the combined name (for example `…-high`).
+- **Antigravity** groups models under Gemini, **Claude·GPT (separate Antigravity limit)** and Other. For models with one ID per effort, the window sends the full listed ID, such as `…-high`.
 - **Codex** uses the model list reported by the CLI that runs the turn. With **Default** selected, the picker shows the efforts for the model set in Settings. For GPT-6.3-Astra, choose `persistent` to request long-running work. If a project sets its own model or effort, ACC Studio checks the final combination before starting the turn.
 - **Keep in mind**: the chosen values are saved per model in this browser (`localStorage`). The server reads the model lists from each CLI.
 
@@ -379,6 +379,8 @@ When you select a conversation, a banner appears above the records. The banner k
 ### 4.12 Lead mode
 
 Open **Options ▾ → Lead mode** in the composer. Choose one lead. **Manual** lets you specify each worker’s model, effort and role. **Automatic** lets the lead choose the number of workers, models and efforts and explain its choices.
+
+The list comes from the CLIs on this PC. **Refresh models** picks up new models and efforts and keeps the roles you entered. Replace highlighted choices that are no longer available. In Automatic, the lead can refresh the list while working.
 
 <p align="center">
   <img src="../images/en/dark/chat-lead-manual.png" alt="A manually chosen lead and two workers" width="692">
@@ -822,7 +824,7 @@ The following features have a route on the server but no button in the chat wind
 - `src/server/conversation-batches.js` tracks requests sent together, finds the conversation shared by the selected models and identifies earlier sends that can be merged.
 - `src/server/open-session.js` — `claudeAppLinks`, `handOffToClaudeApp`, `openElsewhere`
 - `src/server/model-catalog.js` selects the Codex and Antigravity model lists and orders the reasoning effort choices supported by the Codex models.
-- `src/server/model-choices.js` supplies the same model lists and effort options to the window and the `settings` tool. The selected Codex model must support `persistent` to use that effort.
+- `src/server/model-choices.js` passes each model’s advertised effort levels to the window and tools. New levels are accepted as the CLI reports them.
 - `src/server/auto-review.js` selects a reviewer and its permission mode, builds the review prompt and schedules the review in the same conversation after five seconds.
 - `src/server/context-continuation.js` prepares a context pack for a fresh session, builds an index of older turns for a model joining the conversation, and passes `turn_context` queries to the turn store.
 - `src/server/conversation-helpers.js` generates titles for untitled conversations and summarizes conversation transcripts with Claude Haiku.

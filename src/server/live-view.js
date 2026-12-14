@@ -127,10 +127,10 @@ const access = createWindowAccess({
 const { TOKEN_DIR, TOKEN_FILE, LOGIN_GLOBAL_LIMIT, authed } = access;
 
 // ---------- model choices ----------
-const { agyModels, noteAgySessionModels, agyLimitsRefresh } = require('./agy-cli').createAgyCli({
+const { agyModels, refreshAgyModels, noteAgySessionModels, agyLimitsRefresh } = require('./agy-cli').createAgyCli({
   AGY_BIN, spawnModel, cleanChildEnv, helperDir, broadcast, noteLimits: (...args) => noteLimits(...args),
 });
-const { refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion } = require('./model-catalog').createModelCatalog({
+const { localCodex, refreshCodexModels, syncWorkerModelsCache, effectiveCodexModels, effectiveAgyModels, hasAgentAvailable, codexLevelUnion } = require('./model-catalog').createModelCatalog({
   HOME, STATE_DIR, CLAUDE_BIN, CODEX_BIN, AGY_BIN, cluster, agyModels, broadcast,
 });
 
@@ -234,14 +234,14 @@ timers.scheduleSnapshotCleanup(pruneSnapshots);
 // The page and the settings tool use the same setters. Queues, approvals and schedules
 // are initialized later, so their callbacks resolve the current handler at call time.
 const {
-  turnTimeoutMs, codexEffortModel, supportsPersistent, defaultsOf, defaultCwd, applyDefaults,
+  turnTimeoutMs, effortModel, supportsEffort, defaultsOf, defaultCwd, applyDefaults,
   applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
 } = require('./window-settings').createWindowSettings({
   getSessions: () => sessions, saveSessions, norm, broadcast, T, i18n,
   invalidatePageBuild: () => live.current.assets.invalidatePageBuild(),
   pump: () => pump(), isMissedChoice: value => MISSED_CHOICES.includes(value),
   revokeCodex: id => revokeCodex(id), onBrowserSettingChanged: () => browserPane.settingChanged(),
-  effectiveCodexModels, AGENTS, MODES, EFFORT_RE, HOME, DEFAULT_CWD_ENV, ENV_TIMEOUT_MS,
+  effectiveCodexModels, claudeModels: () => claudeModelList(), AGENTS, MODES, EFFORT_RE, HOME, DEFAULT_CWD_ENV, ENV_TIMEOUT_MS,
 });
 // the window's commit settings for auto-push (studio/vcs/studio-catalog.js runAutoPush reads versions.commitCredit)
 if (versions) versions.commitCredit = () => sessions.settings.commit || {};
@@ -306,7 +306,7 @@ const { enqueue, pump, queuedView, preemptJob } = require('./job-queue').createJ
 });
 // Claude CLI discovery and automatic updates share the live queue and restart state.
 const {
-  claudeModelList, claudeCliState, claudeNoteModel, claudeProbe, claudeUpdate,
+  localClaude, claudeModelList, claudeCliState, claudeNoteModel, claudeProbe, claudeUpdate,
   getClaudeIds, isClaudeUpdating, CLAUDE_PROBE_RETRY,
 } = createClaudeCli({
   STATE_DIR, CLAUDE_BIN, spawnModel, cleanChildEnv, helperDir, recordUsage, claudeUsage,
@@ -383,6 +383,19 @@ function leadAvailable(agent) {
   const bin = leadBins[agent];
   return !!(bin && (fs.existsSync(bin) || (!path.isAbsolute(bin) && require('../studio/ops/studio-bins').findBin(bin))));
 }
+// A local lead cannot run a NAS fallback or a model reported by another PC.
+const leadChoices = createModelChoices({
+  claudeModelList: localClaude.current, effectiveCodexModels: localCodex.current,
+  codexLevelUnion: () => [], effectiveAgyModels: () => leadAvailable('antigravity') ? agyModels() : [],
+});
+async function refreshLeadModels(force = false, only) {
+  const needs = a => (!only || only === a) && leadAvailable(a);
+  await Promise.all([
+    needs('claude') && !isClaudeUpdating() && localClaude.refresh(force),
+    needs('codex') && localCodex.refresh(force),
+    needs('antigravity') && refreshAgyModels(force),
+  ]);
+}
 const windowStatus = createWindowStatus({
   json, windowEvents, AGENTS, LOG, LAN, PORT, sessions, norm, defaultCwd, instructionsFor,
   cache, refresh, running, queues, jobRoot, queuedView, pendingApprovals, busyReason,
@@ -432,7 +445,8 @@ function buildGeneration(require, assets, live, initial) {
     });
   const command = require('./command-workers').createCommand({
     jobs, queues, running, getSettings: () => sessions.settings, nextJobId, enqueue,
-    finishJob: live.finishJob, modelChoices, hasAgentAvailable: leadAvailable, availability, broadcast, messaging,
+    finishJob: live.finishJob, modelChoices: leadChoices, hasAgentAvailable: leadAvailable, availability, broadcast, messaging,
+    refreshModels: refreshLeadModels, applyDefaults,
   });
   const { finishJob } = require('./turn-completion').createTurnCompletion({
     command,
@@ -496,7 +510,7 @@ function buildGeneration(require, assets, live, initial) {
   const { startJob } = createTurnRunner({
     command,
     running, broadcast, finishJob, flushPreNotes, sessions,
-    setup: { refreshCodexModels, applyDefaults, resolveProject, codexEffortModel, maybeStartFresh, prepareCross },
+    setup: { refreshCodexModels, applyDefaults, resolveProject, effortModel, maybeStartFresh, prepareCross },
     records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
     buildCommand, composePrompt, shouldUseWorker, runRemoteTurn, codexRunner, startCliProcess,
     antigravity: { agyCreditsOn, AGY_CREDITS_MSG, startAgyAcp, AGY_PRINT },
@@ -535,7 +549,7 @@ function buildGeneration(require, assets, live, initial) {
     json, readBody, broadcast, uploads, jobs, queues, nextJobId, enqueue, preemptJob, finishJob: live.finishJob,
     conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
     messaging,
-    models: { AGENTS, asAgent, asMode, EFFORT_RE, refreshCodexModels, supportsPersistent, defaultsOf },
+    models: { AGENTS, asAgent, asMode, EFFORT_RE, refreshCodexModels, supportsEffort, defaultsOf },
     folders: { defaultCwd, norm, versions, shouldVersion, registry },
   });
 

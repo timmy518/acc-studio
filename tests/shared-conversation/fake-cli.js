@@ -14,8 +14,18 @@ const [who, ...args] = process.argv.slice(2);
 const LOG = process.env.AGENTS_HANDOFF_LOG;
 const END = '<<<HANDOFF_CONTEXT_END>>>';
 let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(path.dirname(LOG), 'fake.json'), 'utf8')); } catch (e) { /* defaults */ }
+if (who === 'claude' && args.includes('--input-format') && args.includes('--strict-mcp-config') && args.includes('--no-session-persistence')) {
+  const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+  if (input.type !== 'control_request' || input.request?.subtype !== 'initialize') throw Error('Unexpected model discovery request');
+  const models = cfg.claudeCatalog || ['default', 'fable', 'opus', 'sonnet', 'haiku'].map(value => ({
+    value, displayName: value[0].toUpperCase() + value.slice(1), supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'],
+  }));
+  process.stdout.write(JSON.stringify({ type: 'control_response', response: { subtype: 'success',
+    request_id: input.request_id, response: { models } } }) + '\n');
+  return;
+}
 if (who === 'antigravity' && args[0] === 'models') {
-  process.stdout.write('gemini-test\tGemini Test\n');
+  process.stdout.write(cfg.agyCatalog ?? 'gemini-test\tGemini Test\n');
   return;
 }
 if (who === 'antigravity' && args.includes('/usage')) {

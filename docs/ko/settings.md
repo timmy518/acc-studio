@@ -71,8 +71,8 @@
 
 | 이름(화면) | 하는 일 | 기본값 | 고를 수 있는 값 | 적용 | 저장 | 에이전트 |
 |---|---|---|---|---|---|---|
-| Claude · 모델 | Claude 턴의 기본 모델 | 도구 기본값 | 도구 기본값, Fable, Opus, Sonnet, Haiku | 다음 턴 | 서버 | `defaults.claude.model` |
-| Claude · 강도 | Claude 턴의 기본 추론 강도 | 도구 기본값 | 도구 기본값, low, medium, high, xhigh, max | 다음 턴 | 서버 | `defaults.claude.effort` |
+| Claude · 모델 | Claude 턴의 기본 모델 | 도구 기본값 | 도구 기본값 또는 CLI가 제공하는 모델과 별칭 | 다음 턴 | 서버 | `defaults.claude.model` |
+| Claude · 강도 | Claude 턴의 기본 추론 강도 | 도구 기본값 | 도구 기본값 또는 선택한 모델이 지원하는 강도 | 다음 턴 | 서버 | `defaults.claude.effort` |
 | Codex · 모델 | Codex 턴의 기본 모델 | 도구 기본값 | 설치된 Codex가 알려 주는 모델 목록 | 다음 턴 | 서버 | `defaults.codex.model` |
 | Codex · 강도 | Codex 턴의 기본 추론 강도 | 도구 기본값 | 고른 모델이 지원하는 단계만 보입니다 | 다음 턴 | 서버 | `defaults.codex.effort` |
 | Antigravity · 모델 | Antigravity 턴의 기본 모델 | 도구 기본값 | `agy models`가 알려 주는 모델 | 다음 턴 | 서버 | `defaults.antigravity.model` |
@@ -80,7 +80,7 @@
 
 - Antigravity는 강도가 모델 식별자 끝에 붙어 있습니다(예: `…-high`). 그래서 화면은 모델과 강도를 따로 보여 주지만 저장되는 값은 식별자 하나이고, 에이전트 키도 `defaults.antigravity.model` 하나뿐입니다.
 - Antigravity 줄은 서버가 Antigravity CLI를 찾지 못하면 숨겨집니다.
-- Codex 모델을 바꿨을 때 지금 강도가 새 모델에 없으면 강도는 「도구 기본값」으로 저장됩니다.
+- Claude 또는 Codex의 기본 모델을 바꿀 때 새 모델이 기존 강도를 지원하지 않으면 강도를 「도구 기본값」으로 저장합니다. [지휘 모드](lead-mode.md)에서 저장한 모델이나 강도가 사라지면 해당 항목을 다시 선택해야 합니다.
 - `persistent`는 Codex가 지원한다고 알려 준 모델에서만 고를 수 있습니다. 모델을 「도구 기본값」으로 두면 Codex의 기본 모델을 기준으로 확인합니다. 입력줄에서 다른 모델을 골라도 그 모델이 `persistent`를 지원하면 저장한 강도가 적용됩니다.
 
 ### 1-2. 창을 처음 열었을 때

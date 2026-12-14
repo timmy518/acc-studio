@@ -66,6 +66,7 @@ module.exports = {
   },
   'chat-lead-manual': { title: 'Lead mode · Manual', desc: 'Claude leads two instances of the same GPT model with different roles and reasoning efforts.' },
   'chat-lead-auto': { title: 'Lead mode · Automatic', desc: 'Let the lead choose models and efforts to suit the difficulty of each task.' },
+  'chat-lead-unavailable': { title: 'Lead mode · unavailable choices', desc: 'If a saved model or reasoning effort disappears, choose a replacement for each highlighted option before applying.' },
   'chat-lead-mobile': { title: 'Lead mode on a phone', desc: 'Assign different roles and reasoning efforts to the same model on a phone.' },
   'chat-lead-composer': { title: 'Lead mode · before sending', desc: 'Check or change the lead and worker count, or turn off lead mode.' },
   'chat-lead-running': { title: 'Lead mode · automatic assignments', desc: 'Two tasks to verify order totals. Each shows the model, effort, difficulty and reason for the choice.' },

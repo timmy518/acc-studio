@@ -184,3 +184,20 @@ test('a synchronous launch failure clears the update lock and resumes the queue'
   assert.ok(claudeCliState().updateError);
   assert.deepEqual(state.events, ['hold', 'release', 'pump']);
 });
+
+test('Claude initialization advertises exact models, aliases and levels without retaining unrelated fields', () => {
+  const { claudeCatalog } = require('../src/server/claude-cli');
+  const rows = claudeCatalog([
+    { value: 'default', resolvedModel: 'new-default', supportedEffortLevels: ['next'] },
+    { value: 'aurora', resolvedModel: 'aurora-7', displayName: 'Aurora 7',
+      supportedEffortLevels: ['deep-focus', 'new_2', 'new_2', '--bad'], extra: 'ignore' },
+    { value: 'rapid', supportsEffort: false, supportedEffortLevels: ['high'] },
+    { value: 'retired', hidden: true }, { value: '--flag' }, { value: 'aurora' }, null,
+  ]);
+  assert.equal(rows[0].slug, '');
+  assert.equal(rows[0].resolved, 'new-default');
+  assert.deepEqual(rows[1], { slug: 'aurora', id: 'aurora-7', name: 'Aurora 7', levels: ['deep-focus', 'new_2'] });
+  assert.deepEqual(rows[2].levels, []);
+  assert.equal(rows.length, 3);
+  assert.throws(() => claudeCatalog(null));
+});

@@ -22,6 +22,7 @@
 | **chat-composer-options**<br>[그림](dark/chat-composer-options.png) | **입력줄 · 「옵션 ▾」** · 1366px<br>「옵션 ▾」를 연 모습. 스냅샷, 지휘 모드와 토론 모드. (울트라코드는 이 메뉴가 아니라 둘째 줄의 「↯ 울트라코드」 단추입니다.) | 실제 |
 | **chat-lead-manual**<br>[그림](dark/chat-lead-manual.png) | **지휘 모드 · 직접 지정** · 1366px<br>지휘 모델은 Claude, 두 하위 작업은 같은 GPT 모델에 서로 다른 강도와 역할을 지정합니다. | 실제 |
 | **chat-lead-auto**<br>[그림](dark/chat-lead-auto.png) | **지휘 모드 · 자동 선택** · 1366px<br>지휘 모델이 각 작업의 난이도에 맞게 하위 모델과 강도를 고르는 설정입니다. | 실제 |
+| **chat-lead-unavailable**<br>[그림](dark/chat-lead-unavailable.png) | **지휘 모드 · 저장한 모델이나 강도가 사라진 경우** · 1366px<br>저장한 모델 또는 강도가 사라지면 해당 항목을 표시하고 다시 선택할 때까지 적용을 막습니다. | 실제 |
 | **chat-lead-mobile**<br>[그림](dark/chat-lead-mobile.png) | **휴대폰 · 지휘 모드** · 390px<br>휴대폰에서 같은 모델에 서로 다른 역할과 강도를 지정합니다. | 실제 |
 | **chat-lead-composer**<br>[그림](dark/chat-lead-composer.png) | **지휘 모드 · 전송 전 확인** · 1366px<br>전송 전 지휘 모델과 하위 인원을 확인하고 변경하거나 지휘를 끌 수 있습니다. | 실제 |
 | **chat-lead-running**<br>[그림](dark/chat-lead-running.png) | **지휘 모드 · 자동 배정** · 1366px<br>주문 금액을 검토하는 두 작업에 지휘 모델이 선택한 모델과 강도, 난이도, 이유가 표시됩니다. | 실제 |

@@ -13,7 +13,7 @@ const port = 47912;
 const url = 'http://127.0.0.1:' + port;
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'lead-window-'));
 const work = path.join(folder, 'work');
-const cfg = { recordChoices: true, prompts: true, args: true, codexCatalog: [{
+const cfg = { agyCatalog: 'fake-model\tFake Model\n', recordChoices: true, prompts: true, args: true, codexCatalog: [{
   model: 'gpt-test', isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: 'medium' }, { reasoningEffort: 'high' }],
 }] };
 const fake = options => fs.writeFileSync(path.join(folder, 'fake.json'), JSON.stringify({ ...cfg, ...options }));
@@ -185,6 +185,75 @@ async function run() {
     assert.equal(evidence(ids2[10], 'session/set_model').model, 'fake-model');
     assert.ok((await finished(acpLead)).ok);
     console.log('PASS Antigravity ACP lead, ten concurrent Codex app-server sessions and one ACP worker');
+
+    // Change the three providers while the same window and an automatic lead
+    // are running. A new name must survive all the way to argv / RPC.
+    const fresh = {
+      claudeCatalog: [
+        { value: 'sonnet', resolvedModel: 'claude-sonnet-12', supportedEffortLevels: ['high'] },
+        { value: 'aurora', resolvedModel: 'claude-aurora-7', displayName: 'Aurora', supportedEffortLevels: ['deep_focus.v2'] },
+        { value: 'swift', supportsEffort: false, supportedEffortLevels: ['high'] },
+      ],
+      codexCatalog: [
+        ...cfg.codexCatalog,
+        { model: 'labs/gpt-new:2040', supportedReasoningEfforts: ['extended-2', { reasoningEffort: 'future' }, 'bad"flag'] },
+      ],
+      agyCatalog: 'new-gemini-high\tNew Gemini (High)\nnew-gemini-focus\tNew Gemini (Focus)\n',
+    };
+    fake({ delay: { codex: 5500 } });
+    const changing = (await api('/api/send', { ...base, agent: 'codex', model: 'gpt-test', command: { mode: 'auto' } })).jobId;
+    await until(() => evidence(changing, 'turn/start'));
+    fake(fresh);
+    const status = await control(changing, 'status', { refresh: true });
+    assert.deepEqual(status.catalog.find(x => x.model === 'labs/gpt-new:2040').efforts, ['extended-2', 'future']);
+    assert.deepEqual(status.catalog.find(x => x.model === 'swift').efforts, []);
+    assert.ok(!status.catalog.some(x => x.model === 'opus'));
+    const ui = await api('/api/lead-models', {});
+    assert.deepEqual(ui.choices, status.catalog);
+    const changeTasks = [
+      { ...autoTask, agent: 'claude', model: 'aurora', effort: 'deep_focus.v2' },
+      { ...autoTask, model: 'labs/gpt-new:2040', effort: 'extended-2' },
+      { ...autoTask, agent: 'antigravity', model: 'new-gemini-focus', effort: 'focus' },
+    ];
+    for (const wrong of [{ ...autoTask, ...worker }, { ...autoTask, effort: 'future' }]) {
+      assert.ok((await control(changing, 'run', { tasks: [changeTasks[0], wrong] })).error);
+    }
+    assert.equal((await control(changing, 'status')).workers.length, 0);
+    const moved = await control(changing, 'run', { tasks: changeTasks });
+    assert.equal(moved.workers?.length, 3, JSON.stringify(moved));
+    assert.ok(moved.workers.every(w => w.ok));
+    const [cl, cx, ag] = moved.workers.map(w => w.id);
+    assert.ok(argsOf(cl).includes('aurora'));
+    assert.ok(argsOf(cl).includes('deep_focus.v2'));
+    assert.equal(evidence(cx, 'thread/start').model, 'labs/gpt-new:2040');
+    assert.equal(evidence(cx, 'turn/start').effort, 'extended-2');
+    assert.equal(evidence(ag, 'session/set_model').model, 'new-gemini-focus');
+    assert.ok((await finished(changing)).ok);
+
+    const newer = { ...base, model: 'aurora', effort: 'deep_focus.v2',
+      command: { mode: 'manual', resolvedModel: 'claude-aurora-7',
+        workers: [{ agent: 'codex', model: 'labs/gpt-new:2040', effort: 'future' }] } };
+    await api('/api/send', { ...newer, command: manual }, 400);
+    await api('/api/send', { ...newer, model: 'opus' }, 400);
+    await api('/api/send', { ...newer, effort: 'high' }, 400);
+    await api('/api/send', { ...newer, command: { ...newer.command, resolvedModel: 'claude-aurora-6' } }, 400);
+    fake({ ...fresh, delay: { claude: 3000 } });
+    const pinned = (await api('/api/send', newer)).jobId;
+    await until(() => promptOf(pinned));
+    assert.ok(argsOf(pinned).includes('deep_focus.v2'));
+    fake({ ...fresh, codexCatalog: [] });
+    const manualTask = [{ slot: 1, instruction: 'follow the new list' }];
+    assert.ok((await control(pinned, 'run', { tasks: manualTask })).error);
+    assert.ok(!(await api('/api/lead-models', {})).agents.includes('codex'));
+    fake(fresh);
+    const newSlots = await control(pinned, 'run', { tasks: manualTask });
+    assert.ok(newSlots.workers[0].ok);
+    assert.equal(evidence(newSlots.workers[0].id, 'turn/start').effort, 'future');
+    assert.ok((await finished(pinned)).ok);
+    fake({});
+    await api('/api/lead-models', {});
+    await api('/api/send', newer, 400);
+    console.log('PASS both modes follow live additions, withdrawals, changed aliases and new reasoning levels without a restart');
 
     // A scheduled --ephemeral run can leave a useful transcript without a resumable rollout.
     const chat = { ...base, agent: 'codex', model: 'gpt-test', mode: 'readonly', text: 'saved-before-missing' };

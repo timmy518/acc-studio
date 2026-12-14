@@ -205,6 +205,7 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'applica
 ### 모델 이름 읽기
 
 - 선택창의 Claude 모델 「Fable」, 「Opus」, 「Sonnet」, 「Haiku」는 별칭입니다. 어떤 모델로 풀리는지는 설치된 CLI 버전이 정합니다(예: 2.1.318의 `fable`은 Fable 5.1, 2.1.321부터는 Fable 5.2).
+- [지휘 모드](lead-mode.md)는 사용자 요청을 보내지 않고 Claude의 `initialize` 제어 응답에서 선택 가능한 이름, 별칭의 실제 모델과 `supportedEffortLevels`를 읽습니다. Codex는 `model/list`의 모델별 `supportedReasoningEfforts`, Antigravity는 `agy models`에서 받은 전체 ID를 사용합니다. CLI가 해당 형식으로 제공하는 새 항목은 코드 변경 없이 직접 지정과 자동 선택에 모두 나타납니다. 각 CLI를 동시에 한 번씩 조회하고, 같은 시점에 들어온 조회는 진행 중인 응답을 공유합니다.
 - 서버는 시작 90초 뒤부터 `claude -p /cost --model <별칭>`을 별칭마다 하나씩 실행해, 첫 줄에 적힌 실제 모델을 읽고 「Opus 5.5」처럼 보여 줍니다. 「기본」에는 CLI가 스스로 고르는 모델을 덧붙입니다. 이 명령은 모델을 부르지 않습니다(2.1.318과 2.1.339에서 확인한 내용이 코드 주석에 있음).
 - 실패한 별칭은 30분 뒤 다시 읽습니다. Claude 턴의 첫 줄로도 갱신합니다. 실행 파일의 크기나 수정 시각이 바뀌면 읽은 값을 버리고 다시 읽습니다.
 - 앞으로 CLI가 이 명령에 토큰을 쓰게 되면, 서버는 그 사용량을 사용량 기록에 `limits` 종류로 남기고 그 빌드에서는 다시 읽지 않습니다.

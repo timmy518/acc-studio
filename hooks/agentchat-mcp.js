@@ -86,12 +86,12 @@ if (commandRole === 'lead' || commandRole === 'worker') {
   TOOLS.push({
     name: 'command_workers',
     description: worker ? 'Ask this task’s lead a question. The reply comes into this turn.' :
-      'Lead the selected workers. run launches tasks in parallel, waits by default. Manual tasks require slot and instruction. Automatic tasks require agent, model, supported effort, difficulty, reason and instruction. New tasks have fresh sessions and share your folder. Request safe or auto for edits. status lists choices and job IDs. wait collects outstanding results or a single id. message sends guidance to a running id, stop cancels it. followup resumes a completed id with a new instruction. Collect all results before finishing.',
+      'Lead the selected workers. run launches tasks in parallel, waits by default. Manual tasks require slot and instruction. Automatic tasks require agent, model, supported effort, difficulty, reason and instruction. New tasks have fresh sessions and share your folder. Request safe or auto for edits. status lists choices and job IDs. Set refresh=true on status to read current CLI models and reasoning efforts. Use the exact listed values. wait collects outstanding results or a single id. message sends guidance to a running id, stop cancels it. followup resumes a completed id with a new instruction. Collect all results before finishing.',
     inputSchema: { type: 'object', properties: worker ? {
       op: { type: 'string', enum: ['ask'] }, message: text,
     } : {
       op: { type: 'string', enum: ['status', 'run', 'wait', 'message', 'stop', 'followup'] },
-      id: text, message: text, instruction: text, permission,
+      id: text, message: text, instruction: text, permission, refresh: { type: 'boolean' },
       tasks: { type: 'array', items: { type: 'object', properties: {
         slot: { type: 'integer', minimum: 1 }, agent: { type: 'string', enum: ['claude', 'codex', 'antigravity'] },
         model: text, effort: text, instruction: text, permission, role: text,
@@ -142,7 +142,7 @@ if(process.env.WORK_CAP){
 async function run(name, a) {
   if (name === 'command_workers' && commandRole) {
     const seconds = Math.min(Math.max(Number(a.timeout_sec) || 600, 1), 1500, MAX_WAIT || 1500);
-    return call('command_workers', { op: a.op, id: a.id, tasks: a.tasks, instruction: a.instruction,
+    return call('command_workers', { op: a.op, refresh: a.refresh === true, id: a.id, tasks: a.tasks, instruction: a.instruction,
       message: a.message, permission: a.permission, wait: a.wait !== false, timeout_sec: seconds }, (seconds + 20) * 1000);
   }
   a = a || {};

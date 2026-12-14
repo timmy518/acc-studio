@@ -207,6 +207,7 @@ For a full restart, an external helper can poll `busy` from `GET /api/meta` (hea
 ### Reading model names
 
 - The Claude models **Fable**, **Opus**, **Sonnet** and **Haiku** in the picker are aliases. Which model each resolves to is decided by the installed CLI version (for example, `fable` is Fable 5.1 in 2.1.318 and Fable 5.2 from 2.1.321).
+- [Lead mode](lead-mode.md) reads names, resolved aliases and `supportedEffortLevels` from Claude’s `initialize` control response without submitting a user prompt. Codex provides `supportedReasoningEfforts` per model in `model/list`. Antigravity provides full IDs via `agy models`. New entries in those formats appear in both modes without a code change. The server queries the CLIs in parallel and shares each pending query with concurrent requests.
 - From 90 seconds after startup, the server runs `claude -p /cost --model <alias>` once per alias, reads the actual model written on the first line, and shows it like **Opus 5.5**. **Default** gets the model the CLI picks by itself appended. This command does not call a model (the code comments note this was checked on 2.1.318 and 2.1.339).
 - An alias that failed is read again 30 minutes later. The first line of a Claude turn also updates it. If the executable's size or modification time changes, the values read are dropped and read again.
 - If the CLI ever starts spending tokens on this command, the server records that usage in the usage record as kind `limits` and does not read it again for that build.

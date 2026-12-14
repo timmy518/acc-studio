@@ -7,6 +7,7 @@ Changes in ACC Studio that users should know about, by version, newest first. Th
 ## 1.8.0 — 2026-12-14
 
 - [Lead mode](docs/en/lead-mode.md) lets you choose a lead and workers or let the lead select models and reasoning efforts per task.
+- Both modes read models and reasoning efforts from the installed CLIs. **Refresh models** picks up new options. The window asks you to choose again if a saved option disappears or an alias points to a different model.
 - Multiple instances of the same model run concurrently in separate sessions. The lead can direct individual jobs, collect results and resume a worker for follow-up work.
 - Live cards and completed records show assignments. Stopping the lead also cancels its workers. Ordinary chat continuation and delegation remain unchanged.
 - Fixed a Codex `app-server` failure when resuming a missing session. The new session receives saved conversation history. Earlier requests are never automatically resubmitted.

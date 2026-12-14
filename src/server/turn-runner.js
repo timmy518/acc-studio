@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { needsCatalog, effortNames } = require('./model-choices');
 const { T } = require('./i18n');
 
 // A note can arrive before the page knows the request and model. The completion
@@ -36,7 +37,7 @@ function startEvent(job) {
 function createTurnRunner({
   command,
   running, broadcast, finishJob, flushPreNotes, sessions,
-  setup: { refreshCodexModels, applyDefaults, resolveProject, codexEffortModel, maybeStartFresh, prepareCross },
+  setup: { refreshCodexModels, applyDefaults, resolveProject, effortModel, maybeStartFresh, prepareCross },
   records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
   buildCommand, composePrompt, shouldUseWorker, runRemoteTurn, codexRunner, startCliProcess,
   antigravity: { agyCreditsOn, AGY_CREDITS_MSG, startAgyAcp, AGY_PRINT },
@@ -64,23 +65,25 @@ function createTurnRunner({
     running[job.agent].add(job);
     job.startedAt = new Date().toISOString();
     job.status = 'running';
-    if (job.agent === 'codex') {
-      await refreshCodexModels();
+    if (job.command || job.worker || job.agent === 'codex') {
+      if (job.command || job.worker) await command.refreshModels(!!job.queuedWhy, job.worker?.agent);
+      else await refreshCodexModels();
       if (job.status === 'done') return;
       if (job.stopped) return finishJob(job, { ok: false, error: T('사용자가 중단') });
     }
 
-    if (!job.worker) applyDefaults(job);
+    if (!job.worker && !job.commandChoice) applyDefaults(job);
     resolveProject(job);
     if (versions) {
       try { job.studio = versions.studio.runtime.prepare(job); }
       catch (e) { return finishJob(job, { ok: false, error: e.message }); }
     }
     // A checkout can override both model and effort. Validate the final choice.
-    if (job.effort === 'persistent') {
-      const model = job.agent === 'codex' && codexEffortModel(job.model);
-      if (!model?.levels?.includes('persistent')) {
-        return finishJob(job, { ok: false, error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') });
+    if (!job.command && !job.worker && needsCatalog(job.effort)) {
+      const model = effortModel(job.agent, job.model);
+      if (!effortNames(model?.levels).includes(job.effort)) {
+        return finishJob(job, { ok: false, error: job.effort === 'persistent' ?
+          T('선택한 모델은 persistent 강도를 지원하지 않습니다.') : T('선택한 모델은 이 추론 강도를 지원하지 않습니다.') });
       }
       if (!job.model) job.model = model.slug;
     }

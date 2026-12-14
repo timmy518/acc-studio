@@ -22,6 +22,7 @@
 | **chat-composer-options**<br>[picture](dark/chat-composer-options.png) | **Composer · "Options ▾"** · 1366px<br>"Options ▾" opened: Snapshots, Lead mode and Debate mode. (Ultracode is not in this menu: it is the "↯ Ultracode" button on the second row.) | Real |
 | **chat-lead-manual**<br>[picture](dark/chat-lead-manual.png) | **Lead mode · Manual** · 1366px<br>Claude leads two instances of the same GPT model with different roles and reasoning efforts. | Real |
 | **chat-lead-auto**<br>[picture](dark/chat-lead-auto.png) | **Lead mode · Automatic** · 1366px<br>Let the lead choose models and efforts to suit the difficulty of each task. | Real |
+| **chat-lead-unavailable**<br>[picture](dark/chat-lead-unavailable.png) | **Lead mode · unavailable choices** · 1366px<br>If a saved model or reasoning effort disappears, choose a replacement for each highlighted option before applying. | Real |
 | **chat-lead-mobile**<br>[picture](dark/chat-lead-mobile.png) | **Lead mode on a phone** · 390px<br>Assign different roles and reasoning efforts to the same model on a phone. | Real |
 | **chat-lead-composer**<br>[picture](dark/chat-lead-composer.png) | **Lead mode · before sending** · 1366px<br>Check or change the lead and worker count, or turn off lead mode. | Real |
 | **chat-lead-running**<br>[picture](dark/chat-lead-running.png) | **Lead mode · automatic assignments** · 1366px<br>Two tasks to verify order totals. Each shows the model, effort, difficulty and reason for the choice. | Real |

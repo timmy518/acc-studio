@@ -31,7 +31,7 @@ function fixture(t, bin = __filename) {
   return { ...api, state, children: state.children };
 }
 
-test('models refresh in the background once an hour and announce only the first populated list', t => {
+test('models refresh in the background once an hour and announce changed choices', t => {
   const { agyModels, state, children } = fixture(t);
   assert.deepEqual(agyModels(), []);
   assert.deepEqual(agyModels(), []);
@@ -50,7 +50,7 @@ test('models refresh in the background once an hour and announce only the first 
   assert.deepEqual(agyModels(), first);
   children[1].finish('new\tNew');
   assert.deepEqual(agyModels(), [{ slug: 'new', name: 'New' }]);
-  assert.deepEqual(state.events, [['meta.changed', {}]]);
+  assert.deepEqual(state.events, [['meta.changed', {}], ['meta.changed', {}]]);
 });
 
 test('ACP sessions seed the cache and empty offers leave the list and its age alone', t => {
@@ -83,7 +83,7 @@ test('failed model launches, child errors and unusable output keep the cache and
     assert.deepEqual(agyModels(), old);
     assert.equal(state.attempts, attempt + 1);
     if (attempt === 1) children[0].emit('error', Error('failed'));
-    if (attempt === 2) children[1].finish('bad/id\tInvalid\n');
+    if (attempt === 2) children[1].finish('bad id\tInvalid\n');
   }
   children[2].finish('ok\tOK');
   assert.equal(agyModels()[0].slug, 'ok');

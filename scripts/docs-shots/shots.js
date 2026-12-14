@@ -85,6 +85,7 @@ const QUIET_CLUSTER = { coordinator: { hostname: 'DEMO-PC', role: 'coordinator',
 const NO_GH = { ok: false, error: lang === 'en' ? 'gh CLI is not logged in' : 'gh CLI 로그인 안 됨' };
 const leadSetup = (auto, start = false) => [
   { click: '#agClaude' }, { click: '#optMenu > button' }, { click: '#leadBtn' },
+  { waitFor: '#leadDialog[open] .leadScroll:not([hidden]) #leadChoice select', ms: 18000 },
   { eval: `(() => {
     const change = (e,v) => { e.value=v; e.dispatchEvent(new Event('change')); };
     const pick = (row, a, m, e) => {
@@ -187,6 +188,18 @@ return [
     prep: leadSetup(false), clip: '#leadDialog', pad: 1, desc: '지휘 모델은 Claude, 두 하위 작업은 같은 GPT 모델에 서로 다른 강도와 역할을 지정합니다.' },
   { name: 'chat-lead-auto', title: '지휘 모드 · 자동 선택', url: '/#c=@fix',
     prep: leadSetup(true), clip: '#leadDialog', pad: 1, desc: '지휘 모델이 각 작업의 난이도에 맞게 하위 모델과 강도를 고르는 설정입니다.' },
+  { name: 'chat-lead-unavailable', title: '지휘 모드 · 저장한 모델이나 강도가 사라진 경우', url: '/#c=@fix', height: 960,
+    storage: { 'agentchat.model.claude': 'opus', 'agentchat.effort.claude': 'high',
+      'agentchat.leadRoster': JSON.stringify({ mode: 'manual', workers: [
+        { agent: 'codex', model: 'gpt-legacy', effort: 'medium', role: lang==='en'?'Coupon rules':'쿠폰 규칙 검토' },
+        { agent: 'codex', model: 'gpt-6.3-astra', effort: 'legacy', role: lang==='en'?'Rounding':'반올림 시험' },
+      ] }) },
+    prep: [{ click: '#agClaude' }, { click: '#optMenu > button' }, { click: '#leadBtn' },
+      { waitFor: '#leadError:not(:empty)' }, { eval: `(() => {
+        if(!document.querySelector('#leadApply').disabled || document.querySelectorAll('#leadRoster [aria-invalid="true"]').length!==2)
+          throw Error('Missing model or effort must be marked unavailable');
+      })()` }],
+    clip: '#leadDialog', pad: 1, desc: '저장한 모델 또는 강도가 사라지면 해당 항목을 표시하고 다시 선택할 때까지 적용을 막습니다.' },
   { name: 'chat-lead-mobile', title: '휴대폰 · 지휘 모드', url: '/#c=@fix', width: 390, height: 844,
     prep: [{ click: '#cfgToggle' }, ...leadSetup(false), { eval: `(() => {
       const scroll=document.querySelector('#leadDialog .leadScroll');

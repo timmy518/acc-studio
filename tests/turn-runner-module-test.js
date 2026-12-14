@@ -23,7 +23,7 @@ function fixture(fields = {}) {
     finishJob(j, result) { j.status = 'done'; calls.push('finish'); results.push(result); },
     setup: {
       refreshCodexModels: track('refresh'), applyDefaults: track('defaults'), resolveProject: track('project'),
-      codexEffortModel: track('model', { slug: 'supported', levels: ['high', 'persistent'] }),
+      effortModel: track('model', { slug: 'supported', levels: ['high', 'persistent'] }),
       maybeStartFresh: track('fresh'), prepareCross: track('cross'),
     },
     records: {
@@ -72,7 +72,8 @@ test('checks persistent after defaults and checkout, including resumed turns wit
       j.model = ''; j.effort = 'persistent';
       return { name: 'checkout' };
     } } } };
-    f.deps.setup.codexEffortModel = id => {
+    f.deps.setup.effortModel = (agent, id) => {
+      assert.equal(agent, 'codex');
       assert.equal(id, '');
       return { slug: 'resolved', levels: [level] };
     };
@@ -231,4 +232,17 @@ test('Antigravity checks credits before either local mode and notes the automati
       }
     }
   }
+});
+
+test('a queued worker refreshes its CLI before launch and cannot run a withdrawn choice', async () => {
+  const f = fixture({ worker: { agent: 'claude' }, queuedWhy: 'capacity' });
+  let refreshed = false;
+  f.deps.command = {
+    async refreshModels(force, only) { assert.equal(force, true); assert.equal(only, 'claude'); refreshed = true; },
+    prepare() { assert.equal(refreshed, true); throw Error('withdrawn'); },
+  };
+  await f.run();
+  assert.equal(f.launches.length, 0);
+  assert.equal(f.results[0].error, 'withdrawn');
+  assert.equal(f.calls.includes('defaults'), false);
 });

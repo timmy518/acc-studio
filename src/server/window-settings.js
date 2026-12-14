@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const { needsCatalog, effortNames, MODEL_TOKEN } = require('./model-choices');
 
 // Only an explicit choice lifts the per-model limit. Older installations
 // keep their numeric setting and the default of three.
@@ -19,7 +20,7 @@ function isDirectory(folder) {
 // Read the live settings and model catalog each time a turn resolves its defaults.
 function createWindowSettings({
   getSessions, saveSessions, norm, broadcast, T, i18n, invalidatePageBuild,
-  pump, isMissedChoice, revokeCodex, onBrowserSettingChanged, effectiveCodexModels,
+  pump, isMissedChoice, revokeCodex, onBrowserSettingChanged, effectiveCodexModels, claudeModels = () => [],
   AGENTS, MODES, EFFORT_RE, HOME, DEFAULT_CWD_ENV, ENV_TIMEOUT_MS,
 }) {
   function turnTimeoutMs() {
@@ -33,8 +34,14 @@ function createWindowSettings({
     return slug ? models.find(m => m.slug === slug) : models.find(m => m.isDefault);
   }
 
-  function supportsPersistent(agent, model) {
-    return agent === 'codex' && !!codexEffortModel(model)?.levels?.includes('persistent');
+  function effortModel(agent, model) {
+    if (agent === 'codex') return codexEffortModel(model);
+    if (agent === 'claude') return claudeModels().find(m => m.slug === (model || ''));
+  }
+  function supportsEffort(agent, model, effort) {
+    const row = effortModel(agent, model);
+    if (Array.isArray(row?.levels)) return effortNames(row.levels).includes(effort);
+    return !needsCatalog(effort) && EFFORT_RE.test(effort);
   }
 
   function defaultsOf() {
@@ -60,10 +67,7 @@ function createWindowSettings({
     const d = defaultsOf()[job.agent] || {};
     if (!job.model && d.model) job.model = d.model;
     if (!job.effort && d.effort && job.agent !== 'antigravity') {
-      const m = job.agent === 'codex' ? codexEffortModel(job.model) : null;
-      if (d.effort === 'persistent') {
-        if (m?.levels?.includes('persistent')) job.effort = d.effort;
-      } else if (!m || !m.levels?.length || m.levels.includes(d.effort)) job.effort = d.effort;
+      if (supportsEffort(job.agent, job.model, d.effort)) job.effort = d.effort;
     }
   }
 
@@ -71,10 +75,11 @@ function createWindowSettings({
     const cur = { ...defaultsOf() };
     for (const a of AGENTS) if (x[a] && typeof x[a] === 'object') {
       const t = { ...(cur[a] || {}) };
-      if (typeof x[a].model === 'string' && /^[a-z0-9._\-]{0,80}$/i.test(x[a].model)) t.model = x[a].model;
-      if (typeof x[a].effort === 'string' && EFFORT_RE.test(x[a].effort)) t.effort = a === 'antigravity' ? '' : x[a].effort;
-      if (t.effort === 'persistent' && !supportsPersistent(a, t.model)) {
-        if (x[a].effort === 'persistent') return { error: T('선택한 모델은 persistent 강도를 지원하지 않습니다.') };
+      if (typeof x[a].model === 'string' && (!x[a].model || MODEL_TOKEN.test(x[a].model))) t.model = x[a].model;
+      if (typeof x[a].effort === 'string') t.effort = a === 'antigravity' ? '' : x[a].effort;
+      if (t.effort && !supportsEffort(a, t.model, t.effort)) {
+        if (x[a].effort) return { error: t.effort === 'persistent' ? T('선택한 모델은 persistent 강도를 지원하지 않습니다.') :
+          T('선택한 모델은 이 추론 강도를 지원하지 않습니다.') };
         t.effort = '';
       }
       cur[a] = t;
@@ -217,7 +222,7 @@ function createWindowSettings({
   }
 
   return {
-    turnTimeoutMs, codexEffortModel, supportsPersistent, defaultsOf, defaultCwd, applyDefaults,
+    turnTimeoutMs, codexEffortModel, effortModel, supportsEffort, defaultsOf, defaultCwd, applyDefaults,
     applySetting, setInstructions, setConvRole, setConvReview, setConvFlags, setConvName,
   };
 }

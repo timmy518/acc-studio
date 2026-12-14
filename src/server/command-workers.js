@@ -4,8 +4,7 @@ const { T } = require('./i18n');
 const { byLang, CONTEXT_END } = require('./prompts');
 const { parallelSetting } = require('./window-settings');
 
-const efforts = /^(none|minimal|low|medium|high|xhigh|max|ultra|persistent)$/;
-const agyLevel = slug => /-(minimal|low|medium|high|xhigh|max)$/.exec(slug)?.[1] || '';
+const { AGENTS, MODEL_TOKEN, modelAt, modelEfforts, agyVariants } = require('./model-choices');
 const label = value => typeof value === 'string' ? value.trim() : '';
 const active = job => job && !job.stopped && job.status === 'running';
 const requireValue = (value, message) => { if (!value) throw Error(message); };
@@ -14,29 +13,42 @@ const requireValue = (value, message) => { if (!value) throw Error(message); };
 // reasoning in the slug. Never send a second, contradictory effort flag.
 function workerCatalog(models, installed, availability) {
   const rows = [];
-  for (const agent of ['claude', 'codex', 'antigravity']) {
+  for (const agent of AGENTS) {
     if (!installed(agent)) continue;
-    for (const { slug, levels } of models[agent] || []) {
-      if (!slug || !/^[a-z0-9._-]{1,80}$/i.test(slug)) continue;
-      const supported = agent === 'antigravity' ? [agyLevel(slug)] :
-        (agent === 'claude' ? models.claudeEfforts : levels?.length ? levels :
-          (models.codexLevels || []).filter(e => e !== 'persistent')).filter(e => efforts.test(e));
-      if (!availability(agent, slug).available) continue;
-      rows.push({ agent, model: slug, efforts: supported.filter(Boolean) });
+    const options = agent === 'antigravity' ? agyVariants(models[agent]) : models[agent];
+    for (const row of options || []) {
+      const { slug, name, family, id } = row;
+      if (typeof slug !== 'string' || !MODEL_TOKEN.test(slug) || !availability(agent, slug).available) continue;
+      rows.push({ agent, model: slug, efforts: modelEfforts(models, agent, row),
+        ...(name && name !== slug ? { name } : {}), ...(family ? { family } : {}),
+        ...(id ? { resolvedModel: id } : {}), ...(row.isDefault ? { isDefault: true } : {}) });
     }
   }
   return rows;
 }
 
+function validateLead(lead, models, expected) {
+  const { agent, model = '', effort = '' } = lead;
+  const row = modelAt(models, agent, model);
+  // No model and no effort explicitly requested lets the CLI use its default.
+  requireValue((!model && !effort || row) && (!effort || (agent !== 'antigravity' &&
+    modelEfforts(models, agent, row).includes(effort))) &&
+    (!expected?.resolvedModel || expected.resolvedModel === row?.id) &&
+    (!expected || (expected.model === model && expected.effort === effort)),
+    T('지휘 모델이나 추론 강도가 변경되었습니다. 최신 목록에서 다시 선택하세요.'));
+  return { model, effort, ...(row?.id && model ? { resolvedModel: row.id } : {}) };
+}
+
 function workerChoice(catalog, input) {
   const row = catalog.find(x => x.agent === input?.agent && x.model === input.model);
-  requireValue(row, T('사용 가능한 하위 모델을 선택하세요. 설치 상태와 구독 한도를 확인하세요.'));
-  const effort = label(input.effort) || (row.agent === 'antigravity' ? agyLevel(row.model) : '');
+  requireValue(row && (!input.resolvedModel || row.resolvedModel === input.resolvedModel), T('사용 가능한 하위 모델을 선택하세요. 설치 상태와 구독 한도를 확인하세요.'));
+  const effort = label(input.effort) || (row.agent === 'antigravity' ? row.efforts[0] || '' : '');
   requireValue(row.efforts.length ? row.efforts.includes(effort) : !effort,
     T('선택한 하위 모델에서 지원하는 추론 강도를 지정하세요.'));
   const role = label(input.role);
   requireValue(role.length <= 80 && !role.includes(CONTEXT_END), T('역할은 80자 이내로 입력하세요.'));
-  return { agent: row.agent, model: row.model, effort, role };
+  return { agent: row.agent, model: row.model, effort, role,
+    ...(row.resolvedModel ? { resolvedModel: row.resolvedModel } : {}) };
 }
 
 function commandPlan(input, catalog) {
@@ -53,13 +65,13 @@ function leadPrompt(plan, catalog) {
   return byLang(
     '[지휘 모드 · 이번 요청 전용] 사용자가 너를 지휘 모델로 지정했다. 사용자의 목표를 구체적인 작업으로 나누고 반드시 agentchat의 command_workers(op="run", tasks=[...])로 직접 지휘하라. ' +
     (manual ? '사용자가 정한 아래 모든 slot에 각각 instruction을 부여하라. 같은 모델도 번호별로 서로 다른 작업자다. 모델과 강도를 바꾸지 마라. ' :
-      '작업마다 적임 모델을 직접 선택하라. tasks의 항목마다 instruction, role, difficulty(simple/standard/complex), 선택 이유 reason, agent, model, effort를 지정하라. 단순 조회에는 낮은 강도, 구현에는 중간 강도, 복잡한 설계·검증에는 높은 강도를 우선하되 실제 난이도와 모델의 역량에 맞춰라. 제공 목록의 값만 쓰고 강도가 없으면 생략하라. ') +
+      '작업마다 적임 모델을 직접 선택하라. tasks의 항목마다 instruction, role, difficulty(simple/standard/complex), 선택 이유 reason, agent, model, effort를 지정하라. 단순 조회에는 낮은 강도, 구현에는 중간 강도, 복잡한 설계·검증에는 높은 강도를 우선하되 실제 난이도와 모델의 역량에 맞춰라. status(refresh=true)로 최신 목록과 새 강도를 확인하라. 목록이 바뀌면 다시 조회해 선택하라. 목록에 있는 값만 쓰고 강도가 없으면 생략하라. ') +
     '각 작업자는 새 세션에서 네가 준 지시만 본다. 목적·경로·검증 기준을 명시하고 공유 폴더에서 쓰는 파일이 겹치지 않게 하라. permission은 기본 readonly, 수정은 safe 또는 auto다. ' +
     '같은 모델도 여러 번 병렬로 쓸 수 있다. 독립 작업은 한 번의 run으로 병렬 실행하라. status로 확인하고 message로 지시하거나 stop으로 중단하라. wait=false 또는 시간 초과 시 wait로 결과를 모두 회수하라. 같은 세션에 재지시하려면 followup을 써라. ' +
     '오류를 확인하고 부족한 부분은 재배정하거나 직접 해결하라. 모든 결과를 검증·통합한 후에만 최종 답변하라. 사용자의 추가 지시와 중단을 존중하라. 다른 위임 수단은 쓰지 마라. 목록 ' + choices,
     '[Lead mode · this request only] The user chose you to lead. Break down the goal and dispatch work using the agentchat tool command_workers(op="run", tasks=[...]). You must use this tool. ' +
     (manual ? 'Give every listed slot an instruction. Repeated models are separate workers. Keep the assigned models and efforts. ' :
-      'Choose the best fit for each task. Set instruction, role, difficulty (simple/standard/complex), reason for the choice, agent, model and effort in each task. Prefer low effort for lookups, medium for implementation and high for difficult design or verification. Adjust to complexity and capability. Use the exact options below. Omit effort if none are listed. ') +
+      'Choose the best fit for each task. Set instruction, role, difficulty (simple/standard/complex), reason for the choice, agent, model and effort in each task. Prefer low effort for lookups, medium for implementation and high for difficult design or verification. Adjust to complexity and capability. Use status with refresh=true to discover new models and efforts. If choices change, refresh and choose again. Use only listed options. Omit effort if none are listed. ') +
     'Each worker starts fresh with your instructions. Specify purpose, paths and acceptance criteria. Assign disjoint files for edits in the shared folder. Permission defaults to readonly. Request safe or auto for edits. ' +
     'You can reuse a model in parallel. Dispatch independent tasks in a single run. Use status, message and stop to supervise. After wait=false or a timeout, collect all results with wait. Use followup for a new instruction in the same worker session. ' +
     'Check failures, reassign or resolve gaps and verify and integrate all results before the final answer. Respect user corrections and stops. Use only this tool for delegation. Choices ' + choices);
@@ -79,12 +91,29 @@ function workerPrompt(job) {
 
 function createCommand({
   jobs, queues, running, getSettings, nextJobId, enqueue, finishJob, modelChoices, hasAgentAvailable,
-  availability, broadcast, messaging: { jobRoot, agentLimitsOf, overTurnLimit, messenger, msgParty },
+  refreshModels, applyDefaults, availability, broadcast, messaging: { jobRoot, agentLimitsOf, overTurnLimit, messenger, msgParty },
 }) {
   const catalog = () => workerCatalog(modelChoices(), hasAgentAvailable, availability);
+  async function menu() {
+    await refreshModels(true);
+    const models = modelChoices();
+    const choices = workerCatalog(models, hasAgentAvailable, availability);
+    const agents = AGENTS.filter(a => choices.some(x => x.agent === a));
+    return { agents, choices, defaults: Object.fromEntries(agents.map(a => {
+      const row = modelAt(models, a, '');
+      return [a, { efforts: modelEfforts(models, a, row), model: row?.slug || '' }];
+    })) };
+  }
   function plan(input, lead) {
     const plan = commandPlan(input, catalog());
     requireValue(hasAgentAvailable(lead.agent), T('이 PC에서 지휘 모델을 실행할 수 없습니다.'));
+    applyDefaults?.(lead);
+    const models = modelChoices();
+    if (lead.agent === 'codex' && lead.effort && !lead.model) {
+      lead.model = modelAt(models, 'codex', '')?.slug || '';
+    }
+    lead.commandChoice = validateLead(lead, models, input.resolvedModel ?
+      { model: lead.model, effort: lead.effort, resolvedModel: input.resolvedModel } : null);
     const parallel = parallelSetting(getSettings().parallel);
     requireValue(parallel !== 1 || !plan.workers?.some(w => w.agent === lead.agent),
       T('지휘 모델과 같은 실행 도구를 쓰려면 모델별 동시 실행을 2 이상으로 설정하세요.'));
@@ -97,6 +126,13 @@ function createCommand({
     const parallel = parallelSetting(getSettings().parallel);
     return catalog().filter(x => parallel !== 1 || x.agent !== lead.agent);
   }
+  // Remember what the lead was shown. Even between a status read and a run,
+  // a CLI update can redirect an alias to a different model.
+  function rememberAliases(lead, options) {
+    lead.offeredAliases = new Map(options.filter(x => x.resolvedModel)
+      .map(x => [x.agent + '/' + x.model, x.resolvedModel]));
+    return options;
+  }
   function prepare(job) {
     if (job.worker) {
       const w = job.worker;
@@ -108,9 +144,11 @@ function createCommand({
       return;
     }
     requireValue(job.agentTools && !job.agyPrint, T('지휘 모드에는 창 도구를 사용할 수 있는 실행 방식이 필요합니다.'));
+    validateLead(job, modelChoices(), job.commandChoice);
     const available = choicesFor(job);
     requireValue(available.length, T('사용 가능한 하위 모델이 없습니다.'));
     for (const worker of job.command.workers || []) workerChoice(available, worker);
+    if (job.command.mode === 'auto') rememberAliases(job, available);
     job.commandPrompt = leadPrompt(job.command, available);
     // State belongs to the turn, including across a live update. Results survive
     // expiration of the short-lived jobs cache until the lead finishes.
@@ -163,6 +201,9 @@ function createCommand({
       workerChoice(available, choice);
     } else {
       choice = workerChoice(available, task);
+      const offered = lead.offeredAliases?.get(choice.agent + '/' + choice.model);
+      requireValue(!offered || choice.resolvedModel === offered,
+        T('모델 별칭이 가리키는 모델이 바뀌었습니다. status로 목록을 다시 확인하세요.'));
       requireValue(['simple', 'standard', 'complex'].includes(task.difficulty) && label(task.reason),
         T('작업 난이도와 모델·강도 선택 이유를 입력하세요.'));
       choice.difficulty = task.difficulty;
@@ -246,13 +287,17 @@ function createCommand({
     const lead = me.command ? me : jobs.get(me.delegateFrom);
     requireValue(active(lead) && lead.assignments && (!me.worker || (op === 'ask' && lead.assignments.has(me.id))),
       T('이 작업을 지휘할 수 없습니다.'));
+    if (refreshModels && (op === 'run' || op === 'followup' || (op === 'status' && lead.command.mode === 'auto'))) {
+      await refreshModels(op !== 'status' || b.refresh === true);
+      requireValue(active(lead), T('지휘 턴이 종료되었습니다.'));
+    }
     const all = [...lead.assignments.values()];
     const selected = b.id ? lead.assignments.get(b.id) : null;
     if (b.id || ['stop', 'message', 'followup'].includes(op)) {
       requireValue(selected, T('이 지휘 턴에서 배정한 작업 번호가 아닙니다.'));
     }
     if (op === 'status') {
-      return { ok: true, plan: lead.command, ...(lead.command.mode === 'auto' ? { catalog: choicesFor(lead) } : {}),
+      return { ok: true, plan: lead.command, ...(lead.command.mode === 'auto' ? { catalog: rememberAliases(lead, choicesFor(lead)) } : {}),
         workers: (selected ? [selected] : all).map(r => view(r, false)) };
     }
     if (op === 'wait') return collect(lead, selected ? [selected] : all.filter(r => !r.collected), { ...b, wait: true });
@@ -289,7 +334,7 @@ function createCommand({
     return collect(lead, batch.map(item => start(lead, item)), b);
   }
 
-  return { plan, prepare, execute, stopChildren, checkCompletion };
+  return { menu, refreshModels, plan, prepare, execute, stopChildren, checkCompletion };
 }
 
 module.exports = { workerCatalog, workerChoice, commandPlan, createCommand };
