@@ -89,7 +89,10 @@ function run(config) {
   function launch() {
     const started = Date.now();
     const worker = fork(__filename, ['--worker', String(port), lan ? '1' : '0', config.lang, config.sessions ? '1' : '0'], {
-      env, cwd: app, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      // Losing only the Windows supervisor must not end active model calls.
+      // Keep IPC and the normal shutdown/exit handling in the supervisor.
+      env, cwd: app, windowsHide: true, detached: process.platform === 'win32',
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     });
     worker.on('error', () => { /* close follows even on a launch failure */ });
     worker.once('close', code => {
@@ -114,11 +117,30 @@ function serve() {
   let guard;
   try { guard = exclusive(root, 'worker-lock.sqlite'); }
   catch (e) { if (e.errcode === 5) { process.exitCode = 4; return; } throw e; }
-  process.once('exit', () => guard.close());
   const runtime = path.join(root, 'runtime.json');
   const state = { pid: process.ppid, serverPid: process.pid, port, lan, sessions };
-  fs.writeFileSync(runtime + '.new', JSON.stringify(state));
-  fs.renameSync(runtime + '.new', runtime);
+  function publish() {
+    fs.writeFileSync(runtime + '.new', JSON.stringify(state));
+    fs.renameSync(runtime + '.new', runtime);
+  }
+  process.once('exit', () => {
+    // We still hold the worker lock. A surviving worker owns its own
+    // cleanup because the supervisor can no longer remove this record.
+    if (state.detached) {
+      try {
+        if (JSON.parse(fs.readFileSync(runtime, 'utf8')).serverPid === process.pid) fs.unlinkSync(runtime);
+      } catch {}
+    }
+    guard.close();
+  });
+  process.once('disconnect', () => {
+    // Never interrupt an active turn when only the supervisor disappears.
+    // There is no remaining loop to perform a normal server restart.
+    delete process.env.AGENT_CHAT_LOOP_PID;
+    state.detached = true;
+    try { publish(); } catch { /* Keep running if the profile is temporarily read-only. */ }
+  });
+  publish();
   process.argv = [process.execPath, require.resolve('../bin/server'), String(port)];
   require('../bin/server');
 }

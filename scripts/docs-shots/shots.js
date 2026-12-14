@@ -153,6 +153,8 @@ return [
     desc: 'Windows 계정의 세션을 전용 서버에 표시할 때 볼 수 있는 사람을 확인합니다.', how: '전용 서버에서 CLI 세션 표시를 선택' },
   { name: 'desktop-connected', title: '데스크톱 · 연결 상태', desktop: 'connected', width: 1024, height: 740,
     desc: '기존 서버와 연결된 상태에서 주소와 서버 버전을 봅니다.', how: '시연용 연결 정보를 사용한 내장 설정 화면' },
+  { name: 'desktop-recovery', title: '데스크톱 · 자동 복구 중단 안내', desktop: 'detached', width: 1024, height: 740,
+    desc: '전용 서버는 실행 중이고 자동 복구만 중단됐을 때의 안내입니다.', how: '서버의 관리 프로세스가 종료된 상태를 표시' },
   { name: 'desktop-bar', title: '데스크톱 · 도구 모음', desktop: 'bar', width: 1120, height: 40,
     desc: '뒤로, 앞으로, 새로고침, 연결 상태, 브라우저에서 열기, 데스크톱 설정입니다.', how: '시연용 연결 정보를 사용한 내장 도구 모음' },
   // ---------------- 대화창 ----------------

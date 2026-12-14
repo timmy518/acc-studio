@@ -49,11 +49,13 @@ function show(s) {
   text('kind', s.own ? (s.sessions ? T('전용 서버 · CLI 세션 포함') : T('전용 서버')) : T('기존 서버'));
   text('endpoint', '127.0.0.1:' + s.port);
   text('engine', s.version || '—');
-  text('explain', s.own ? T('서버를 중지하면 열린 터미널과 브라우저 탭이 닫힙니다. 작업이 진행 중이면 중지하지 않습니다.') :
+  text('explain', s.detached ? T('서버는 실행 중이지만 자동 복구가 중단됐습니다. 작업이 끝나면 전용 서버를 중지한 뒤 다시 시작하세요.') :
+    s.own ? T('서버를 중지하면 열린 터미널과 브라우저 탭이 닫힙니다. 작업이 진행 중이면 중지하지 않습니다.') :
     T('연결을 끊거나 프로그램을 종료해도 기존 서버와 진행 중인 작업은 유지됩니다.'));
   text('disconnect', s.own ? T('전용 서버 중지') : T('연결 끊기'));
-  text('statusText', s.offline ? T('다시 연결하는 중…') : (s.own ? T('전용 서버') : T('기존 서버')) + '  ·  ' + (s.version || ''));
-  el('status').classList.toggle('wait', !!s.offline);
+  text('statusText', s.offline ? T('다시 연결하는 중…') : s.detached ? T('자동 복구 중단') :
+    (s.own ? T('전용 서버') : T('기존 서버')) + '  ·  ' + (s.version || ''));
+  el('status').classList.toggle('wait', !!s.offline || !!s.detached);
   el('backBtn').disabled = !s.back;
   el('forwardBtn').disabled = !s.forward;
 

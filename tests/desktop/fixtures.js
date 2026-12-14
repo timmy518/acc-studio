@@ -37,8 +37,8 @@ async function profile() {
     if (!fs.existsSync(path.join(root, 'runtime.json'))) return;
     const status = await ready(), info = read('runtime');
     if (info.port !== port || status.pid !== info.serverPid) throw Error('Unexpected server');
-    fs.writeFileSync(path.join(root, 'stop.json'), JSON.stringify({ ...info, expires: Date.now() + 90000 }));
-    const response = await request('restart', {}, 90000);
+    if (!info.detached) fs.writeFileSync(path.join(root, 'stop.json'), JSON.stringify({ ...info, expires: Date.now() + 90000 }));
+    const response = await request('restart', { force: info.detached === true }, 90000);
     if (!response.ok) throw Error('Stop failed: ' + response.status);
     for (let n = 0; n < 100; n++) {
       if (!fs.existsSync(path.join(root, 'runtime.json'))) return;

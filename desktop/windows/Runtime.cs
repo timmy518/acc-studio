@@ -52,6 +52,7 @@ namespace AccStudio
 
     internal sealed class RuntimeInfo
     {
+        public bool detached { get; set; }
         public int pid { get; set; }
         public int serverPid { get; set; }
         public int port { get; set; }
@@ -61,6 +62,7 @@ namespace AccStudio
 
     internal sealed class Status
     {
+        public bool detached { get; set; }
         public bool ok { get; set; }
         public int pid { get; set; }
         public string version { get; set; }
@@ -134,7 +136,7 @@ namespace AccStudio
         internal static RuntimeInfo Owner()
         {
             var info = Read<RuntimeInfo>(Running);
-            return info != null && IsNode(info.pid) ? info : null;
+            return info != null && IsNode(info.detached ? info.serverPid : info.pid) ? info : null;
         }
 
         internal static async Task<Status> Probe(Choice choice, bool full)
@@ -154,6 +156,7 @@ namespace AccStudio
                         var owner = Owner();
                         if (owner == null || owner.port != choice.port || owner.lan != choice.lan || owner.sessions != choice.sessions ||
                             status.pid != owner.serverPid || !IsNode(owner.serverPid)) return null;
+                        status.detached = owner.detached;
                     }
                     if (full)
                     {
@@ -223,12 +226,16 @@ namespace AccStudio
             var owner = Owner();
             var status = await Probe(choice, false);
             if (owner == null && status == null && Owner() == null && !IsNode(Read<RuntimeInfo>(Running)?.serverPid ?? 0)) return;
-            if (owner == null || status == null || owner.serverPid != status.pid)
+            if (owner == null || status == null || owner.serverPid != status.pid || owner.detached != status.detached)
                 throw new ServerError("서버 상태가 바뀌었습니다. 잠시 후 다시 시도하세요.");
-            Write(StopFile, new { owner.pid, owner.serverPid, expires = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 110000 });
+            if (!owner.detached)
+                Write(StopFile, new { owner.pid, owner.serverPid, expires = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 110000 });
             try
             {
-                using (var body = new StringContent("{}", Encoding.UTF8, "application/json"))
+                // The user explicitly asked to stop this verified worker. When it
+                // lost its parent, only waive the missing-loop condition. The
+                // server always enforces its busy and syntax checks.
+                using (var body = new StringContent(Json(new { force = owner.detached }), Encoding.UTF8, "application/json"))
                 using (var response = await Http.PostAsync(new Uri(choice.Address, "api/restart"), body))
                 {
                     if (response.StatusCode == HttpStatusCode.Conflict)
@@ -243,12 +250,12 @@ namespace AccStudio
                 }
                 for (int n = 0; n < 100; ++n)
                 {
-                    if (!IsNode(owner.pid) && !IsNode(owner.serverPid)) return;
+                    if ((owner.detached || !IsNode(owner.pid)) && !IsNode(owner.serverPid)) return;
                     await Task.Delay(100);
                 }
                 throw new ServerError("중지 요청을 확인하지 못했습니다. 서버 상태를 확인하세요.");
             }
-            finally { File.Delete(StopFile); }
+            finally { if (!owner.detached) File.Delete(StopFile); }
         }
     }
 }

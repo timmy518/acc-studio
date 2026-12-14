@@ -36,6 +36,9 @@ namespace AccStudio
             try
             {
                 Report("Started");
+                Expect(ConversationFragment("#c=test_1-234") && !ConversationFragment("https://example.org/") &&
+                    !ConversationFragment("#c=test?data=x") && !ConversationFragment("#c=../x") &&
+                    !ConversationFragment("#c=first\n") && !ConversationFragment("#c="), "only a conversation can be restored");
                 Expect(!Runtime.SameOrigin(choice.Address, "file:///bad") &&
                     !Runtime.SameOrigin(choice.Address, "http://localhost:8080/") &&
                     !Runtime.WebLink("javascript:alert(1)") && !Runtime.WebLink("shell:startup") &&
@@ -65,7 +68,10 @@ namespace AccStudio
                 Expect(workspace.Top == panel.Height && workspace.Height > 200 && panel.Visible, "toolbar does not overlap the chat");
                 Expect(!workspace.CoreWebView2.Settings.IsWebMessageEnabled && !workspace.CoreWebView2.Settings.AreHostObjectsAllowed,
                     "no native bridge inside work pages");
-                Report("Web speech API: " + await workspace.ExecuteScriptAsync("typeof (window.SpeechRecognition||window.webkitSpeechRecognition)"));
+                await Ui(workspace, "typeof (window.SpeechRecognition||window.webkitSpeechRecognition)==='function' && !!document.querySelector('#mic')",
+                    "speech API and control available");
+                await Ui(workspace, "!!window.Notification && !!navigator.clipboard?.writeText && !!navigator.clipboard?.readText",
+                    "notification and clipboard APIs available");
                 await workspace.ExecuteScriptAsync("document.getElementById('leadBtn').click()");
                 await Ui(workspace, "document.querySelector('#leadDialog[open]') && document.querySelector('#leadRoster').childElementCount", "lead mode roster");
                 await workspace.ExecuteScriptAsync("document.querySelector('#leadAdd').click()");
@@ -96,6 +102,10 @@ namespace AccStudio
                 await panel.ExecuteScriptAsync("el('resume').click()");
                 await WaitFor(() => Task.FromResult(!expanded && workspace.Visible), "resume workspace");
                 await Ui(workspace, "document.body.innerText.includes('desktop-ui-test')", "workspace survives settings");
+                await workspace.ExecuteScriptAsync("document.querySelector('#text').value='Unsent desktop draft';document.querySelector('#text').dispatchEvent(new Event('input'))");
+                await Ui(workspace, "localStorage.getItem(draftKey())==='Unsent desktop draft'", "unsent draft saved");
+                string fragment = await workspace.ExecuteScriptAsync("location.hash");
+                Expect(ConversationFragment(Runtime.Parse<string>(fragment)), "unsent draft belongs to a selected conversation");
                 foreach (var route in new[] { "versions", "backup", "cluster" }) {
                     workspace.CoreWebView2.Navigate(new Uri(choice.Address, route).AbsoluteUri);
                     await Ui(workspace, "location.pathname==='/" + route + "' && document.readyState==='complete' && document.body.innerText.length>50", route);
@@ -114,15 +124,32 @@ namespace AccStudio
                 await Connect(new Choice { own = true, port = port, lang = "en" });
                 Expect(Connected && status.pid != originalPid, "restart with retained data");
                 await Ui(workspace, "document.body.innerText.includes('desktop-ui-test')", "chat restored");
+                await Ui(workspace, "document.querySelector('#text').value==='Unsent desktop draft'", "unsent draft restored after restart");
+                Expect(await workspace.ExecuteScriptAsync("location.hash") == fragment, "same conversation after restart");
                 // The same local server is now accessed as an external client.
                 var owner = choice;
                 choice = new Choice { own = false, port = port, lang = "en" };
                 await Disconnect(false);
                 await Connect(choice);
                 Expect(Connected && !choice.own, "attach to existing server");
+                await Ui(workspace, "!!document.querySelector('#text') && !Object.values(localStorage).includes('Unsent desktop draft')",
+                    "drafts isolated from the existing-server profile");
                 await Disconnect(false);
                 Expect(await Runtime.Probe(owner, false) != null, "disconnect leaves existing server alive");
-                await Runtime.Stop(owner);
+                var testOwner = Runtime.Owner();
+                Expect(testOwner != null && testOwner.port == port && !testOwner.detached &&
+                    testOwner.serverPid == (await Runtime.Probe(owner, false)).pid, "test supervisor owns this exact worker");
+                using (var supervisor = System.Diagnostics.Process.GetProcessById(testOwner.pid)) {
+                    Expect(string.Equals(supervisor.MainModule.FileName, Runtime.Node, StringComparison.OrdinalIgnoreCase),
+                        "only the test build supervisor can be interrupted");
+                    supervisor.Kill();
+                    await WaitFor(() => Task.FromResult(Runtime.Owner()?.detached == true), "worker reports parent loss");
+                }
+                await Connect(owner);
+                Expect(Connected && status.detached && status.pid == testOwner.serverPid, "reconnect to surviving worker without a duplicate");
+                await Ui(panel, "el('statusText').innerText.includes('Recovery paused')", "missing recovery warning");
+                await Disconnect(false);
+                Expect(!Connected && Runtime.Owner() == null, "explicit idle stop of surviving worker");
                 Report("PASS complete");
             }
             catch (Exception ex)

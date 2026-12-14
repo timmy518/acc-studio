@@ -93,6 +93,36 @@ test('show account CLI sessions on request, separately from the private log', { 
   }
 });
 
+test('a disconnected supervisor leaves the worker and active turn available until an explicit idle stop', { timeout: 150000 }, async t => {
+  const f = await profile();
+  const supervisor = spawn(process.execPath, [require.resolve('../../desktop/engine'), String(f.port), '0', 'en'],
+    { env: f.env, windowsHide: true, stdio: ['ignore','ignore','inherit'] });
+  t.after(async () => { await f.stop(); f.clean(); });
+  const status = await f.ready();
+  assert.equal(f.read('runtime').pid, supervisor.pid);
+  const meta = async () => (await f.request('meta')).json();
+  const start = await meta();
+  const job = await (await f.request('send', { agent: 'claude', text: 'Turn survived supervisor exit',
+    cwd: start.defaultCwd, mode: 'readonly', resume: false })).json();
+  assert.ok(job.jobId);
+  const stopped = new Promise(resolve => supervisor.once('exit', resolve));
+  supervisor.kill();
+  await stopped;
+  for (let n = 0; n < 80 && !f.read('runtime').detached; n++) await sleep(50);
+  assert.equal(f.read('runtime').detached, true);
+  assert.equal(f.read('runtime').serverPid, status.pid);
+  assert.equal((await f.request('restart', { force: true })).status, 409);
+  for (let n = 0; n < 120 && (await meta()).busy; n++) await sleep(250);
+  assert.ok(!(await meta()).busy);
+  const saved = fs.readFileSync(start.log, 'utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));
+  assert.ok(saved.some(entry => entry.role === 'assistant' && entry.summary.includes('claude')));
+  assert.ok(fs.readFileSync(start.log, 'utf8').includes('Turn survived supervisor exit'));
+  assert.equal((await f.request('restart', {}, 90000)).status, 409);
+  assert.equal((await f.ready()).pid, status.pid);
+  await f.stop();
+  assert.ok(!fs.existsSync(path.join(f.root, 'runtime.json')));
+});
+
 test('shared HTTP engine, duplicate protection, busy refusal, restart and clean shutdown', { timeout: 190000 }, async t => {
   const f = await profile();
   const start = () => spawn(process.execPath, [require.resolve('../../desktop/engine'), String(f.port), '0', 'en'],

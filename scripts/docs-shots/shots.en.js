@@ -7,6 +7,7 @@
 // The words describe the English pictures: the window's text as the English window shows it (web/i18n/en.json, src/i18n/en.json)
 // and the English demo world of world.js. Text that stays Korean in the English window is said to be Korean.
 module.exports = {
+  'desktop-recovery': { title: 'Desktop · recovery paused', desc: 'The dedicated server is still running but automatic recovery is unavailable.', how: 'Settings after the supervisor has stopped' },
   'desktop-account': { title: 'Desktop · CLI sessions', desc: 'Check who can see account sessions when you show them on a dedicated server.', how: 'The account session option on the dedicated server screen' },
   'desktop-setup': { title: 'Desktop · Windows installation', desc: 'Check which components will be installed for this account and where.', how: 'The native setup dialog on a PC that needs WebView2' },
   'desktop-setup-ready': { title: 'Desktop · installation complete', desc: 'Open the app directly after installation.', how: 'The completion screen of the native setup dialog' },

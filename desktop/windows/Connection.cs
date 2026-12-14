@@ -11,7 +11,7 @@ namespace AccStudio
         {
             if (!ready || closing) return;
             var state = new {
-                panel = expanded, reset, connected = Connected, offline, pending, message,
+                panel = expanded, reset, connected = Connected, offline, pending, message, detached = status?.detached == true,
                 choice.port, choice.own, choice.lan, choice.auto, choice.sessions, draft, version = status?.version,
                 back = workspace?.CanGoBack == true, forward = workspace?.CanGoForward == true
             };
@@ -150,7 +150,8 @@ namespace AccStudio
                 bool wasOffline = offline;
                 offline = current == null;
                 if (current != null) status = current;
-                if (wasOffline != offline || current != null && (prior.version != current.version || prior.pid != current.pid))
+                if (wasOffline != offline || current != null &&
+                    (prior.version != current.version || prior.pid != current.pid || prior.detached != current.detached))
                     PaintPanel();
                 if (!offline && failedPage) Retry();
             }

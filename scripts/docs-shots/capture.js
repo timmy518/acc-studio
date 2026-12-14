@@ -606,9 +606,10 @@ async function shoot(page, st, shot) {
   if (shot.desktop) {
     const { render } = require('../../desktop/render');
     await page.go('data:text/html;charset=utf-8;base64,' + Buffer.from(render(LANG)).toString('base64'));
-    const state = { panel: shot.desktop !== 'bar', reset: true, port: shot.desktop === 'own' ? 47863 : 47862,
-      own: shot.desktop === 'own', sessions: !!shot.accountSessions, auto: true,
-      connected: ['bar', 'connected'].includes(shot.desktop), version: require('../../package.json').version };
+    const own = shot.desktop === 'own' || shot.desktop === 'detached';
+    const state = { panel: shot.desktop !== 'bar', reset: true, port: own ? 47863 : 47862,
+      own, sessions: !!shot.accountSessions, auto: true, detached: shot.desktop === 'detached',
+      connected: ['bar', 'connected', 'detached'].includes(shot.desktop), version: require('../../package.json').version };
     await page.evaluate('window.showDesktop(' + JSON.stringify(state) + ')');
   } else {
     await page.go(BASE + '/api/meta');

@@ -13,6 +13,11 @@ namespace AccStudio
         bool failedPage;
         string lastPage;
 
+        // Keep only a conversation fragment, in the matching WebView2 profile.
+        // Never use a stored URL, path, query, access token or text as a target.
+        internal static bool ConversationFragment(string value) =>
+            System.Text.RegularExpressions.Regex.IsMatch(value ?? "", @"\A#c=[a-zA-Z0-9_.-]{1,160}\z");
+
         void DisposeView()
         {
             var old = workspace;
@@ -32,6 +37,8 @@ namespace AccStudio
             var address = choice.Address;
             string profile = Path.Combine(Runtime.Home, choice.own ? "private" : "connected", choice.port.ToString());
             var env = await CoreWebView2Environment.CreateAsync(null, profile);
+            string bookmark = Path.Combine(profile, choice.sessions ? "last-account.json" : "last-chat.json");
+            string fragment = Runtime.Read<string>(bookmark);
             var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Ink, Visible = false };
             workspace = view;
             Controls.Add(view);
@@ -64,6 +71,22 @@ namespace AccStudio
                 if (!Runtime.SameOrigin(address, e.Uri)) e.State = CoreWebView2PermissionState.Deny;
             };
             core.HistoryChanged += (_, __) => { if (view == workspace) PaintPanel(); };
+            core.SourceChanged += (_, __) => {
+                if (view != workspace || closing || !Runtime.SameOrigin(address, core.Source)) return;
+                var page = new Uri(core.Source);
+                if (page.AbsolutePath != "/" || page.Query.Length != 0) return;
+                string id = page.Fragment;
+                if (id.Length > 0 && !ConversationFragment(id)) return;
+                if (id == fragment) return;
+                try {
+                    if (id.Length == 0) File.Delete(bookmark);
+                    else Runtime.Write(bookmark, id);
+                    fragment = id;
+                    lastPage = page.AbsoluteUri;
+                }
+                catch (IOException) { /* Browsing still works on a read-only profile. */ }
+                catch (UnauthorizedAccessException) { }
+            };
             core.NavigationCompleted += (_, e) => {
                 if (view != workspace || closing || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
                 failedPage = !e.IsSuccess && e.HttpStatusCode == 0;
@@ -99,7 +122,7 @@ namespace AccStudio
                     BeginInvoke((Action)(() => Expand(true)));
                 }
             };
-            core.Navigate(address.AbsoluteUri);
+            core.Navigate(ConversationFragment(fragment) ? new Uri(address, fragment).AbsoluteUri : address.AbsoluteUri);
         }
 
         void Retry()

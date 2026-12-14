@@ -4,6 +4,10 @@
 
 The server version is in `package.json` and the Windows app version is in `desktop/release.json`. The newest changes appear first.
 
+## Desktop 0.1.7 — 2026-12-14
+
+Reconnect to the selected conversation and its saved text draft. If only the supervisor exits, the dedicated server can finish the active response and accept a stop request when idle. [Recovery guide](docs/en/desktop.md)
+
 ## Desktop 0.1.6 — 2026-12-14
 
 Choose whether to show this Windows account’s CLI sessions on a dedicated server. Removed the lab label from the dedicated server. Changing languages now keeps unfinished port numbers and checkbox choices. [Session visibility](docs/en/desktop.md)

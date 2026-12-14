@@ -137,7 +137,7 @@ namespace AccStudio
             var owner = Runtime.Owner();
             if (owner != null && link == null)
                 choice = new Choice { port = owner.port, own = true, lan = owner.lan, sessions = owner.sessions,
-                    remembered = true, lang = Program.Language };
+                    remembered = true, auto = choice.auto, lang = Program.Language };
             PaintPanel(true);
 #if INTEGRATION
             await Exercise();

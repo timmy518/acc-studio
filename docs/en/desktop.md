@@ -91,7 +91,15 @@ By default, only this PC can connect. If you enable access on the local network,
 
 ## Startup and shutdown
 
+Reconnecting with the same mode and port reopens the last selected conversation. The dedicated server remembers a separate selection for each CLI session visibility setting. The app stores only the conversation identifier for navigation. Text drafts stay in the corresponding web profile. The app never sends to an unavailable or deleted conversation automatically. You may have to pick unsent attachments again after quitting.
+
 A lock prevents two dedicated servers from running on the same data directory. The web server’s restart checks apply while work is in progress. The supervisor restarts an unexpectedly terminated server and stops retrying after repeated startup failures. A restart does not guarantee that interrupted CLI processes can resume.
+
+**Recovery paused** means the dedicated server is still running after the supervisor exited. You can wait for the current response. When work finishes, open **Desktop settings**, choose **Stop dedicated server**, then start it again to restore automatic recovery. The server refuses a stop request while work is active.
+
+<p align="center">
+  <img src="../images/en/dark/desktop-recovery.png" alt="Dedicated server after the supervisor exits" width="100%">
+</p>
 
 ## Checks for developers
 

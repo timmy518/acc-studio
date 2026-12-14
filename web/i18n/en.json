@@ -1382,5 +1382,7 @@
  "이 Windows 계정의 CLI 세션도 보기": "Show CLI sessions from this Windows account",
  "서버에 접속할 수 있는 사람도 이 세션을 볼 수 있습니다.": "Anyone with access to this server can also see these sessions.",
  "전용 서버 · CLI 세션 포함": "Dedicated server with CLI sessions",
- "전용 서버가 실행 중입니다. 기존 포트와 네트워크, CLI 세션 설정으로 연결하세요.": "A dedicated server is running. Use its current port, network and CLI session settings."
+ "전용 서버가 실행 중입니다. 기존 포트와 네트워크, CLI 세션 설정으로 연결하세요.": "A dedicated server is running. Use its current port, network and CLI session settings.",
+ "서버는 실행 중이지만 자동 복구가 중단됐습니다. 작업이 끝나면 전용 서버를 중지한 뒤 다시 시작하세요.": "The server is running without automatic recovery. Once work finishes, stop the dedicated server and start it again.",
+ "자동 복구 중단": "Recovery paused"
 }

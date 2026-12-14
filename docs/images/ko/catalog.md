@@ -13,6 +13,7 @@
 | **desktop-start**<br>[그림](dark/desktop-start.png) | **데스크톱 · 전용 서버 시작** · 1024px<br>전용 서버 포트를 확인합니다. 기본 접속 범위는 이 PC입니다. | 한국어 연결 화면에서 전용 서버 시작을 선택 |
 | **desktop-account**<br>[그림](dark/desktop-account.png) | **데스크톱 · CLI 세션 표시** · 1024px<br>Windows 계정의 세션을 전용 서버에 표시할 때 볼 수 있는 사람을 확인합니다. | 전용 서버에서 CLI 세션 표시를 선택 |
 | **desktop-connected**<br>[그림](dark/desktop-connected.png) | **데스크톱 · 연결 상태** · 1024px<br>기존 서버와 연결된 상태에서 주소와 서버 버전을 봅니다. | 시연용 연결 정보를 사용한 내장 설정 화면 |
+| **desktop-recovery**<br>[그림](dark/desktop-recovery.png) | **데스크톱 · 자동 복구 중단 안내** · 1024px<br>전용 서버는 실행 중이고 자동 복구만 중단됐을 때의 안내입니다. | 서버의 관리 프로세스가 종료된 상태를 표시 |
 | **desktop-bar**<br>[그림](dark/desktop-bar.png) | **데스크톱 · 도구 모음** · 1120px<br>뒤로, 앞으로, 새로고침, 연결 상태, 브라우저에서 열기, 데스크톱 설정입니다. | 시연용 연결 정보를 사용한 내장 도구 모음 |
 | **chat-overview**<br>[그림](dark/chat-overview.png) | **대화창 전체** · 1366px<br>대화 「장바구니 합계 버그 수정」을 고르고 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널. | 실제 |
 | **chat-limits**<br>[그림](dark/chat-limits.png) | **위쪽 줄 · 구독 한도 표시** · 1366px<br>모델마다 5시간 창과 주간 창의 사용률을 보여 주는 한도 표시. 시연 값(Claude 42%·18% 등)은 미리 넣어 둔 것입니다. | 재현: 한도 값은 시연용 파일(usage-limits.json)에 미리 넣음 |
