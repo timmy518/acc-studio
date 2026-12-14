@@ -4,6 +4,8 @@
 
 ## Install on Windows
 
+Sign in to GitHub and open the latest [desktop build](https://github.com/timmy518/acc-studio/actions/workflows/ci.yml?query=branch%3Adesktop-version) with a successful **Windows desktop** job. Check the version and file names under **Artifacts**. If a download expires, use a more recent build or follow the developer steps below to build it locally. These packages leave the web edition in place.
+
 Use Windows 10 or 11 x64 with .NET Framework 4.8 or later. Install the CLIs for the models you use and sign in to the corresponding subscriptions on the PC running the server.
 
 1. Run the **single file** ending in `-Setup.exe`. If the app is already running, finish your work and choose **Quit** in the system tray first.
@@ -90,5 +92,6 @@ The build adjusts the JavaScript cleanup in the bundled node-pty 1.1.0. After a 
 - `npm run desktop:build` creates `desktop/out/ACC Studio/ACC Studio.exe`. `npm run desktop:package` adds the single setup EXE, MSI, ZIP and `SHA256SUMS.txt` under `desktop/out`. Each build replaces this generated directory, so copy the app folder elsewhere before using it. Move older output aside if it has no build marker.
 - `npm run desktop:verify` calls the installer with `--verify` to check both embedded payloads. It then extracts the MSI and ZIP into separate temporary directories and checks the file lists and hashes without registering the app on Windows.
 - `npm run desktop:test` builds separately under `desktop/test-out` and checks requests and responses in a real Windows window with simulated CLIs.
+- On a temporary GitHub-hosted Windows runner, the build also calls the installation operation in the setup EXE. It checks the installed files and shortcuts, opens the connection screen, removes the app and verifies that a test file in the user profile survives. Use `desktop:verify` on a personal PC.
 
 On Windows x64 with Node.js 24 or later and Git, run `npm ci` on this branch. Run `node --test tests/desktop/desktop-test.js` to check duplicate launches, restart refusal during a job, idle restarts, retained history and shutdown with a temporary profile and fake CLIs. Keep test profiles separate from real conversations.

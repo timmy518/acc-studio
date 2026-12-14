@@ -55,3 +55,58 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:all
+
+  desktop:
+    name: Windows desktop
+    if: ${{ github.ref == 'refs/heads/desktop-version' && github.event_name != 'pull_request' }}
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:package
+      - run: npm run desktop:verify
+      - name: Install, open and remove on a clean hosted runner
+        shell: powershell
+        env:
+          ACC_RUNNER: ${{ runner.environment }}
+        run: ./tests/desktop/install-runner.ps1
+      - name: Test the actual window with three simulated CLIs
+        run: npm run desktop:test
+      - name: Record checksums
+        shell: pwsh
+        run: |
+          '### Windows x64' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content desktop/out/SHA256SUMS.txt | ForEach-Object { "    $_" >> $env:GITHUB_STEP_SUMMARY }
+      # Ship only the four public files, with no checkout, cache or test profile.
+      - name: Windows installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: desktop/out/*-Setup.exe
+          archive: false
+          if-no-files-found: error
+      - name: Windows Installer package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: desktop/out/*.msi
+          archive: false
+          if-no-files-found: error
+      - name: Portable build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: desktop/out/*.zip
+          archive: false
+          if-no-files-found: error
+      - name: SHA-256 checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: desktop/out/SHA256SUMS.txt
+          archive: false
+          if-no-files-found: error

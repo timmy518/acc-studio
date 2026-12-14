@@ -4,6 +4,10 @@
 
 서버 버전은 `package.json`에, Windows 프로그램 버전은 `desktop/release.json`에 기록합니다. 아래는 최신 변경 순입니다.
 
+## Desktop 0.1.5 — 2026-12-14
+
+`desktop-version`의 Windows 빌드에서 설치와 제거, 사용자 기록 보존, 세 CLI의 모의 요청을 검증합니다. 성공한 실행에서 설치 EXE, MSI, ZIP과 해시 목록을 따로 받을 수 있습니다. [받는 방법](docs/ko/desktop.md)
+
 ## Desktop 0.1.4 — 2026-12-14
 
 한영 설치 프로그램 한 파일에 MSI와 WebView2 오프라인 설치본을 넣었습니다. 구성 요소를 확인하고 설치한 뒤 같은 창에서 바로 실행합니다. [설치 화면](docs/ko/desktop.md)
