@@ -90,3 +90,44 @@ foreach ($file in (@($exe) + $links)) {
 }
 if ([IO.File]::ReadAllText($marker) -ne 'retained') { throw 'Uninstall modified user data' }
 Write-Output 'PASS uninstall removed the program and shortcuts and retained user data'
+
+# Exercise an upgrade separately from the clean install. The fixture uses
+# the shipping installer generator and its own data-free, tiny file tree.
+$fixture = & node.exe (Join-Path $PSScriptRoot 'upgrade-fixture.js')
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $fixture -PathType Leaf)) { throw 'Fixture build failed' }
+function Invoke-DesktopTestMsi([string]$mode, [string]$path) {
+    $result = Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'msiexec.exe') -WindowStyle Hidden -Wait -PassThru -ArgumentList ($mode + ' "' + $path + '" /qn /norestart')
+    return $result.ExitCode
+}
+$oldOnly = Join-Path $destination 'old-only.txt'
+$engine = Join-Path $destination 'server\desktop\engine.js'
+$expected = (Get-FileHash -LiteralPath (Join-Path $source 'server\desktop\engine.js')).Hash
+if ((Invoke-DesktopTestMsi '/i' $fixture) -ne 0) { throw 'Previous version did not install' }
+$removePackage = $fixture
+try {
+    if ([IO.File]::ReadAllText($oldOnly) -ne 'obsolete' -or (Get-FileHash -LiteralPath $engine).Hash -eq $expected) {
+        throw 'Previous version did not set up the upgrade test'
+    }
+    $code = $entry.GetMethod('Install', $flags).Invoke($null, [object[]]@($progress, $false))
+    if ($code -ne 0) { throw "Upgrade failed with code $code" }
+    $removePackage = $package
+    if ((Test-Path -LiteralPath $oldOnly) -or (Get-FileHash -LiteralPath $engine).Hash -ne $expected) {
+        throw 'Upgrade did not remove obsolete files or replace the server'
+    }
+    foreach ($file in $links) {
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw 'Upgrade lost a shortcut' }
+    }
+    if ([IO.File]::ReadAllText($marker) -ne 'retained') { throw 'Upgrade modified user data' }
+    Write-Output 'PASS upgrade removed obsolete files, replaced the server and preserved shortcuts and user data'
+    $result = Invoke-DesktopTestMsi '/i' $fixture
+    if ($result -notin @(1603, 1638) -or (Test-Path -LiteralPath $oldOnly) -or
+        (Get-FileHash -LiteralPath $engine).Hash -ne $expected) { throw "Downgrade was not blocked ($result)" }
+    Write-Output 'PASS downgrade rejected with the installed server intact'
+} finally {
+    if ((Invoke-DesktopTestMsi '/x' $removePackage) -ne 0) { throw 'Could not uninstall the upgrade test' }
+}
+foreach ($file in (@($exe, $engine, $oldOnly) + $links)) {
+    if (Test-Path -LiteralPath $file) { throw 'Uninstall after upgrade left a program file or shortcut' }
+}
+if ([IO.File]::ReadAllText($marker) -ne 'retained') { throw 'Uninstall after upgrade modified user data' }
+Write-Output 'PASS uninstall after upgrade retained user data'

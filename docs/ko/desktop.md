@@ -108,6 +108,6 @@ Node.js 24, jj, Dolt와 Windows용 node-pty를 포함합니다. 전용 서버는
 - `npm run desktop:build`는 `desktop/out/ACC Studio/ACC Studio.exe`를 만듭니다. `npm run desktop:package`는 `desktop/out`에 단일 설치 EXE, MSI, ZIP과 `SHA256SUMS.txt`를 추가합니다. 빌드는 매번 `desktop/out`을 다시 만들므로 프로그램은 다른 폴더로 복사해서 사용하세요. 이전 빌드에 생성 표식이 없으면 먼저 폴더를 옮기세요.
 - `npm run desktop:verify`는 설치 EXE의 `--verify` 모드로 내장 MSI와 WebView2의 해시를 검사합니다. 이어서 Windows에 앱을 등록하지 않고 MSI와 ZIP을 임시 폴더에 각각 풀어 파일 목록과 해시를 확인합니다.
 - `npm run desktop:test`는 `desktop/test-out`에 따로 빌드하고 실제 Windows 창에서 가짜 CLI로 요청과 응답을 확인합니다.
-- GitHub의 임시 Windows 환경에서는 먼저 설치 EXE의 실제 설치 절차를 호출합니다. 설치한 파일과 두 바로 가기를 확인하고 연결 창을 연 뒤 프로그램을 제거합니다. 사용자 데이터용 확인 파일이 남는지도 검사합니다. 개인 PC에서는 `desktop:verify`를 사용하세요.
+- GitHub의 임시 Windows 환경에서는 먼저 설치 EXE의 실제 설치 절차를 호출합니다. 설치한 파일과 두 바로 가기를 확인하고 연결 창을 연 뒤 프로그램을 제거합니다. 사용자 데이터용 확인 파일이 남는지도 검사합니다. 이어서 작은 구버전 시험 패키지 위에 새 버전을 설치합니다. 예전 파일 정리, 서버 파일 교체, 바로 가기와 사용자 데이터 유지, 구버전 덮어쓰기 차단, 업데이트 후 제거를 확인합니다. 개인 PC에서는 `desktop:verify`를 사용하세요.
 
 Windows x64에서 Node.js 24 이상과 Git을 준비하고 이 브랜치에서 `npm ci`를 실행하세요. `node --test tests/desktop/desktop-test.js`는 임시 프로필과 가짜 CLI로 중복 기동, 사용 중 재시작 거절, 유휴 재시작, 기록 유지와 종료를 확인합니다. 기존 대화의 데이터 경로로 시험하지 마세요.
