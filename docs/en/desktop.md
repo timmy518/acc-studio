@@ -2,9 +2,17 @@
 
 **English** | [한국어](../ko/desktop.md)
 
-## First launch
+## Install on Windows
 
-Use Windows 10 or 11 x64 with .NET Framework 4.8 and the Microsoft Edge WebView2 Runtime. [Install WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) if missing, then open `ACC Studio.exe`. Keep the DLLs and the `server` folder alongside the executable.
+Use Windows 10 or 11 x64 with .NET Framework 4.8 and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Install the CLIs for the models you use and sign in to the corresponding subscriptions on the PC running the server.
+
+- Open the **MSI** to install under `%LOCALAPPDATA%\Programs\ACC Studio Desktop` for this Windows account. Open **ACC Studio Desktop** from the Start menu or desktop shortcut.
+- Extract the entire **ZIP** into a folder you choose and run `ACC Studio.exe`. Keep the DLLs and the `server` folder beside it. Conversation history lives outside this folder.
+- Before **updating**, finish active work and choose **Quit** from the tray. Run the new MSI or extract the new ZIP into a fresh folder. To uninstall the MSI version, use Installed apps in Windows Settings. Both methods leave user data in place.
+
+Compare PowerShell’s `Get-FileHash` output with `SHA256SUMS.txt` to check for corruption. This build is unsigned.
+
+## First launch
 
 ### Continue with an existing web server
 
@@ -62,6 +70,8 @@ A lock prevents two dedicated servers from running on the same data directory. T
 
 The build adjusts the JavaScript cleanup in the bundled node-pty 1.1.0. After a shell exits normally and the last output arrives, the input pipe and output worker are released. The native files are unchanged. The desktop test runs a short command and checks that the bundled Node process exits on its own. It also interrupts an idle test server and checks that its replacement reads the conversation history.
 
-Run `npm run desktop:build` to build `desktop/out/ACC Studio/ACC Studio.exe`. Each build replaces the generated directory `desktop/out`, so copy the app folder elsewhere before using it. Run `npm run desktop:test` to test the server and a simulated request in a real Windows window.
+- `npm run desktop:build` creates `desktop/out/ACC Studio/ACC Studio.exe`. `npm run desktop:package` adds an MSI, a ZIP and `SHA256SUMS.txt` under `desktop/out`. Each build replaces this generated directory, so copy the app folder elsewhere before using it. Move older output aside if it has no build marker.
+- `npm run desktop:verify` extracts the two packages into separate temporary directories and checks the file lists and hashes without registering the app on Windows.
+- `npm run desktop:test` builds separately under `desktop/test-out` and checks requests and responses in a real Windows window with simulated CLIs.
 
 On Windows x64 with Node.js 24 or later and Git, run `npm ci` on this branch. Run `node --test tests/desktop/desktop-test.js` to check duplicate launches, restart refusal during a job, idle restarts, retained history and shutdown with a temporary profile and fake CLIs. Keep test profiles separate from real conversations.

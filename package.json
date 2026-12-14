@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node bin/server.js",
     "desktop:build": "node desktop/build.js",
+    "desktop:package": "node desktop/build.js --package",
+    "desktop:verify": "node tests/desktop/package-test.js",
     "desktop:test": "node desktop/build.js --test",
     "lab": "node bin/lab.js",
     "start:pc": "node bin/option-a.js",

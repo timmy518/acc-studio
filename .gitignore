@@ -66,3 +66,4 @@ Thumbs.db
 
 # Generated Windows release and integration test builds
 /desktop/out/
+/desktop/test-out/

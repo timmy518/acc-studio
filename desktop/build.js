@@ -9,10 +9,12 @@ const { version } = require('./release.json');
 const packages = require('./packages.json');
 const { icon } = require('./artwork');
 const root = path.resolve(__dirname, '..');
-const out = path.join(__dirname, 'out');
-const app = path.join(out, 'ACC Studio');
 const windowOnly = process.argv.includes('--test-window');
 const check = windowOnly || process.argv.includes('--test');
+const pack = process.argv.includes('--package');
+const out = path.join(__dirname, check ? 'test-out' : 'out');
+const app = path.join(out, 'ACC Studio');
+const markerText = 'ACC Studio Desktop build output';
 const signature = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const mkdir = dir => fs.mkdirSync(dir, { recursive: true });
 const write = (name, data) => fs.writeFileSync(path.join(out, name), data);
@@ -60,14 +62,18 @@ function compile(compiler, webview, testing) {
 function build() {
   if (process.platform !== 'win32' || process.arch !== 'x64' || Number(process.versions.node.split('.')[0]) < 24)
     throw Error('Use Windows and x64 Node.js 24+');
+  if (check && pack) throw Error('Tests and packaging use separate builds');
   const clean = dir => {
-    if (path.dirname(dir) !== __dirname || path.basename(dir) !== 'out' ||
-        fs.lstatSync(dir).isSymbolicLink() || fs.realpathSync(dir) !== path.join(fs.realpathSync(__dirname), 'out'))
-      throw Error('Unexpected output directory');
+    const marker = path.join(dir, '.acc-generated');
+    if (path.dirname(dir) !== __dirname || !['out', 'test-out'].includes(path.basename(dir)) ||
+        fs.lstatSync(dir).isSymbolicLink() || fs.realpathSync(dir) !== path.join(fs.realpathSync(__dirname), path.basename(dir)) ||
+        !fs.existsSync(marker) || !fs.lstatSync(marker).isFile() || fs.readFileSync(marker, 'utf8') !== markerText)
+      throw Error('Move the previous output aside before rebuilding: ' + dir);
     fs.rmSync(dir, { recursive: true, maxRetries: 3, retryDelay: 300 });
   };
   if (fs.existsSync(out)) clean(out);
   mkdir(app);
+  write('.acc-generated', markerText);
   const deps = {};
   for (const [id, values] of Object.entries(packages)) {
     deps[id] = extract(id, ...values);
@@ -137,6 +143,20 @@ function build() {
     compile(compiler, webview2, true);
     try { run(process.execPath, ['tests/desktop/run.js', app]); }
     finally { fs.unlinkSync(path.join(app, 'WindowTest.exe')); }
+  }
+  if (pack) {
+    deps.wix314 = extract('wix314',
+      'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip',
+      '6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31');
+    const name = 'ACC-Studio-Desktop-' + version + '-win-x64';
+    require('./installer')({ deps, app, out, name, version, run, write });
+    run(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-cf', name + '.zip', 'ACC Studio'], out);
+    const hashes = ['msi', 'zip'].map(ext => {
+      const file = name + '.' + ext;
+      return signature(path.join(out, file)) + '  ' + file;
+    });
+    write('SHA256SUMS.txt', hashes.join('\n') + '\n');
+    console.log(hashes.join('\n'));
   }
 }
 build();

@@ -2,7 +2,11 @@
 
 [English](CHANGELOG.md) | **한국어**
 
-ACC Studio에서 사용자가 알아야 할 변화를 버전별로 적습니다. 가장 새 것이 위에 있습니다. 버전은 `package.json`의 `version`입니다.
+서버 버전은 `package.json`에, Windows 프로그램 버전은 `desktop/release.json`에 기록합니다. 아래는 최신 변경 순입니다.
+
+## Desktop 0.1.3 — 2026-12-14
+
+Windows 사용자별 설치용 MSI와 압축을 풀어 쓰는 ZIP을 만듭니다. 빌드한 프로그램과 두 배포본의 모든 파일을 SHA-256으로 대조합니다. [설치 안내](docs/ko/desktop.md)
 
 ## Desktop 0.1.2 — 2026-12-14
 

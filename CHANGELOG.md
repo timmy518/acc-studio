@@ -2,7 +2,11 @@
 
 **English** | [한국어](CHANGELOG.ko.md)
 
-Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
+The server version is in `package.json` and the Windows app version is in `desktop/release.json`. The newest changes appear first.
+
+## Desktop 0.1.3 — 2026-12-14
+
+Build a per-user Windows MSI and a portable ZIP. Check the SHA-256 of every file in both packages against the original build. [Installation guide](docs/en/desktop.md)
 
 ## Desktop 0.1.2 — 2026-12-14
 

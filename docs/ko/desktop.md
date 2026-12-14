@@ -2,9 +2,17 @@
 
 [English](../en/desktop.md) | **한국어**
 
-## 첫 실행
+## Windows에 설치하기
 
-Windows 10 또는 11 x64에서 .NET Framework 4.8과 Microsoft Edge WebView2 런타임을 사용합니다. [WebView2 설치](https://developer.microsoft.com/microsoft-edge/webview2/)가 필요하면 먼저 설치하고 `ACC Studio.exe`를 실행하세요. DLL과 `server` 폴더는 실행 파일과 함께 보관하세요.
+Windows 10 또는 11 x64에서 .NET Framework 4.8과 [Microsoft Edge WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)이 필요합니다. 서버가 실행되는 PC에는 사용할 모델의 CLI를 설치하고 구독 계정으로 로그인하세요.
+
+- **MSI**를 열면 현재 Windows 사용자 계정의 `%LOCALAPPDATA%\Programs\ACC Studio Desktop`에 설치하고 시작 메뉴와 바탕 화면에 바로 가기를 만듭니다. 설치한 뒤 **ACC Studio Desktop**을 실행하세요.
+- **ZIP**은 원하는 폴더에 전부 풀고 안의 `ACC Studio.exe`를 엽니다. 함께 들어 있는 DLL과 `server` 폴더가 필요합니다. 대화 기록은 이 폴더 밖에 보관합니다.
+- **업데이트** 전에 진행 중인 작업을 끝내고 트레이에서 「프로그램 종료」를 선택하세요. 설치판은 새 MSI를 실행하고 ZIP판은 새 폴더에 푸세요. 설치판은 Windows 설정의 설치된 앱에서 지울 수 있습니다. 두 방식 모두 사용자 데이터는 남겨 둡니다.
+
+`SHA256SUMS.txt`의 값과 PowerShell의 `Get-FileHash` 결과를 비교해 파일이 손상되지 않았는지 확인하세요. 이 빌드에는 코드 서명이 없습니다.
+
+## 첫 실행
 
 ### 기존 웹판을 이어 쓰기
 
@@ -62,6 +70,8 @@ Node.js 24, jj, Dolt와 Windows용 node-pty를 포함합니다. 전용 서버는
 
 빌드할 때 포함된 node-pty 1.1.0의 자바스크립트 정리 절차를 보완합니다. 셸이 정상 종료하고 마지막 출력이 도착하면 입력 파이프와 출력 작업자를 해제합니다. 네이티브 파일은 그대로 둡니다. 데스크톱 시험은 짧은 명령을 실행한 뒤 함께 배포하는 Node 프로세스가 스스로 종료되는지 확인합니다. 유휴 상태인 시험 서버를 강제로 종료한 뒤 새로 뜬 서버가 대화 기록을 읽는지도 확인합니다.
 
-`npm run desktop:build`로 `desktop/out/ACC Studio/ACC Studio.exe`를 만듭니다. 빌드할 때마다 생성 폴더 `desktop/out`을 다시 만들므로 프로그램은 다른 폴더로 복사해서 사용하세요. `npm run desktop:test`는 서버 시험 뒤 실제 Windows 창에서 모의 요청을 확인합니다.
+- `npm run desktop:build`는 `desktop/out/ACC Studio/ACC Studio.exe`를 만듭니다. `npm run desktop:package`는 `desktop/out`에 MSI와 ZIP, `SHA256SUMS.txt`를 추가합니다. 빌드는 매번 `desktop/out`을 다시 만들므로 프로그램은 다른 폴더로 복사해서 사용하세요. 이전 빌드에 생성 표식이 없으면 먼저 폴더를 옮기세요.
+- `npm run desktop:verify`는 Windows에 앱을 등록하지 않고 두 배포본을 임시 폴더에 각각 풀어 파일 목록과 해시를 확인합니다.
+- `npm run desktop:test`는 `desktop/test-out`에 따로 빌드하고 실제 Windows 창에서 가짜 CLI로 요청과 응답을 확인합니다.
 
 Windows x64에서 Node.js 24 이상과 Git을 준비하고 이 브랜치에서 `npm ci`를 실행하세요. `node --test tests/desktop/desktop-test.js`는 임시 프로필과 가짜 CLI로 중복 기동, 사용 중 재시작 거절, 유휴 재시작, 기록 유지와 종료를 확인합니다. 기존 대화의 데이터 경로로 시험하지 마세요.
