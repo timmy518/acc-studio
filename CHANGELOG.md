@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.2 — 2026-12-15
+
+The [update banner](docs/en/screens.md) shows when to apply files, restart the server or refresh a window. Open windows detect server-only changes too. After starting the server on 1.9.2, you can apply new API rates live and recalculate past usage while work continues.
+
 ## 1.9.1 — 2026-12-15
 
 The [Usage panel](docs/en/operations.md#cost-estimates-in-the-usage-tab) includes historical GPT-6.3 Astra turns and helper threads in API cost estimates. When request sizes are available, only long requests receive long-context rates. The window also counts Codex cache writes just once in displayed input totals.
