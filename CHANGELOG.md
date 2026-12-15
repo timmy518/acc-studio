@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.3 — 2026-12-15
+
+Choose a start and end date in [Usage](docs/en/features.md#102-usage-panel). View total, input and output tokens, daily and per-model usage and estimated API costs for those dates in Korea time. The **Subagents by day** table uses the same dates. The comparison still includes the seven-day estimate.
+
 ## 1.9.2 — 2026-12-15
 
 The [update banner](docs/en/screens.md) shows when to apply files, restart the server or refresh a window. Open windows detect server-only changes too. After starting the server on 1.9.2, you can apply new API rates live and recalculate past usage while work continues.
