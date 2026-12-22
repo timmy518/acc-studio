@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.8 — 2026-12-22
+
+- When you choose Bypass for Antigravity (Gemini), Codex workers and delegates assigned Safe or Auto run without approval prompts. Read-only tasks stay read-only.
+
 ## 1.9.7 — 2026-12-16
 
 - Usage now opens at the top with subscription limits, the comparison for today, the last seven days and all time, and the past week’s API estimates. Select **Date range ↓** to jump to the date controls and totals below.
