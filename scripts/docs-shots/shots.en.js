@@ -33,6 +33,11 @@ module.exports = {
     desc: 'The limits badge showing each model\'s usage of its 5-hour and weekly windows. The demo values (Claude 42% and 18%, and so on) were put in beforehand.',
     how: 'Staged: the limit values were put into the demo\'s file (usage-limits.json) beforehand'
   },
+  'chat-nas-standby': {
+    title: 'Read-only NAS workspace',
+    desc: 'The Tools menu and the disabled composer during a NAS migration rehearsal.',
+    how: 'The demo metadata reports a coordinator in standby'
+  },
   'chat-menu-tools': {
     title: 'The "Tools ▾" menu',
     desc: 'The top bar\'s "Tools ▾" opened: the links "Work history · changes per turn", "Multi-device cluster · NAS · projects" and "Automatic backup · secret vault", the Side pane, Usage, Schedules, Teams, Project, Codex approvals and Access panels, and the connection state at the bottom.'
@@ -505,6 +510,11 @@ module.exports = {
     title: 'Automatic backup · a window opened on another device',
     desc: '/backup opened on another device (a signed-in phone and so on) with a button pressed. The message "This setting can only be viewed and changed in a window opened on this PC (http://localhost:<server port>). …" appears and the status is empty. The port in the address is the one the server really uses (47881, the demo server\'s, in the picture).',
     how: 'Real (an X-Forwarded-For header makes it look like another device; signed in with the demo password, signed out after the shot)'
+  },
+  'cluster-nas': {
+    title: 'NAS coordinator and working copy size',
+    desc: 'Check NAS capacity and available PCs, choose folders and exclusions, set a cache budget, and preview disk use.',
+    how: 'Sample project, worker and size estimate responses'
   },
   'cluster-overview': {
     title: 'Multi-device cluster page',

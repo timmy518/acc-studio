@@ -63,3 +63,10 @@ acc-studio-open-proxy.cmd
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Private NAS deployment, including the Tailscale identity
+deploy/central/instance/
+deploy/central/.env
+deploy/central/*.tar
+deploy/central/*.tar.gz
+deploy/central/*.zip

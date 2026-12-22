@@ -4,6 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.10.0 — 2026-12-22
+
+- The optional [central NAS server](docs/en/nas-central.md) supports LAN HTTPS and Tailscale independently of WebDAV, mapped drives and the existing reverse proxy. Rehearse migration in read-only mode, verify backups before activation, roll back or restore to a new directory.
+- The NAS keeps shared conversations, queued work and usage. PC workers can resume sessions, relay approvals and conversation tools, transfer attachments and deliver results after an outage. A disconnect leaves accepted work with its original worker.
+- Compare selected project files with free space on the PC. Concurrent edits to the same file preserve the NAS original and the unmerged copy on the worker.
+
 ## 1.9.8 — 2026-12-22
 
 - When you choose Bypass for Antigravity (Gemini), Codex workers and delegates assigned Safe or Auto run without approval prompts. Read-only tasks stay read-only.
