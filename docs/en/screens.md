@@ -432,6 +432,7 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 | Side pane | **Tools ▾**, a file link in an answer, a file name under **Changed files**, ▤ in the steps, a model's terminal or browser tool | Shows, as tabs, a file's text, preview or picture and the turn's change, terminals, the output of Codex's commands, and browser pages | [side-pane.md](side-pane.md) |
 | ⚙ Settings | ⚙ in the top bar | Language, per-model defaults, choices when the window first opens, behaviour, limits on forwarding and delegation between models, commit credit, side pane, this device | [settings.md](settings.md) |
 | Usage | **Tools ▾**, the limits display | Subscription limits, turns and tokens, API-equivalent cost, turns per day, totals per model | [features.md](features.md) |
+| AI accounts | **Tools ▾**, ⚙ Settings | Choose Claude and Codex accounts per chat or save names and switch Google accounts for Antigravity | [settings.md](settings.md#ai-accounts) |
 | Schedules | **Tools ▾** | Running instructions at set times, daily digest | [features.md](features.md) |
 | Teams | **Tools ▾** | Splits one task among a group of conversations that have roles | [features.md](features.md) |
 | Projects | **Tools ▾**, **Conversation ▾** | Folder groups, project per conversation, memory folder clashes | [projects.md](projects.md) |
@@ -443,6 +444,8 @@ Panels open in the drawer on the right, one at a time, and close with each panel
 | Forward to another conversation | ⇢ button, the answer's ⋯ menu, **Conversation ▾** → **Forward** | Sends content and an instruction to another conversation as a new turn | [features.md](features.md) |
 | Role | **Conversation ▾** → **Role** | The conversation's role name and role instructions | [features.md](features.md) |
 | Helper session work log | A helper session's name below a conversation row | The work steps and token use of a Codex helper thread or a Claude subagent, read again every 5 seconds | [features.md](features.md#31-conversation-list) |
+
+**[AI accounts](settings.md#ai-accounts)** lets you add Claude and Codex logins and choose one for each conversation. For Antigravity, choose **Save current account** to give a login a name, then **Sign in with another account** to switch. Each execution PC uses one active account at a time. Google sign-in is required when switching.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings with Concurrent runs set to Unlimited" width="464">

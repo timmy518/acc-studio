@@ -35,6 +35,7 @@ function startEvent(job) {
 }
 
 function createTurnRunner({
+  accounts,
   command,
   running, broadcast, finishJob, flushPreNotes, sessions,
   setup: { refreshCodexModels, applyDefaults, resolveProject, effortModel, maybeStartFresh, prepareCross },
@@ -42,13 +43,23 @@ function createTurnRunner({
   buildCommand, composePrompt, shouldUseWorker, runRemoteTurn, codexRunner, startCliProcess,
   antigravity: { agyCreditsOn, AGY_CREDITS_MSG, startAgyAcp, AGY_PRINT },
 }) {
-  function launch(job, bin, args, prompt) {
-    if (shouldUseWorker(job, bin)) return runRemoteTurn(job, prompt);
+  async function launch(job, bin, args, prompt) {
+    if (shouldUseWorker(job, bin)) {
+      if (job.account && (job.account.id !== 'auto' || job.verifyAccount))
+        return finishJob(job, { ok: false, error: T('이 계정을 사용할 수 없습니다. AI 계정 관리에서 로그인과 실행 PC를 확인하세요.') });
+      return runRemoteTurn(job, prompt);
+    }
     if (job.agent === 'codex' && codexRunner && sessions.settings.codexRunner !== 'exec') {
       job.runner = 'app-server';
       return codexRunner.run(job, prompt);
     }
     if (job.agent === 'antigravity') {
+      if (job.verifyAccount) {
+        try { await job.verifyAccount(); }
+        catch (e) { return finishJob(job, { ok: false, error: e.message }); }
+        if (job.status === 'done') return;
+        if (job.stopped) return finishJob(job, { ok: false, error: T('사용자가 중단') });
+      }
       if (agyCreditsOn() && process.env.AGY_ALLOW_CREDITS !== '1') {
         return finishJob(job, { ok: false, error: T(AGY_CREDITS_MSG) });
       }
@@ -65,6 +76,7 @@ function createTurnRunner({
     running[job.agent].add(job);
     job.startedAt = new Date().toISOString();
     job.status = 'running';
+    try { accounts?.start(job); } catch (e) { return finishJob(job, { ok: false, error: e.message }); }
     if (job.command || job.worker || job.agent === 'codex') {
       if (job.command || job.worker) await command.refreshModels(!!job.queuedWhy, job.worker?.agent);
       else await refreshCodexModels();

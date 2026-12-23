@@ -403,7 +403,7 @@ function createLeadPanel(){
     $('#leadRefresh').textContent=T('목록 확인 중…');
     $('#leadError').textContent='';
     try{
-      const response=await fetch('/api/lead-models',{method:'POST',headers:{'X-Agent-Chat':'1','Content-Type':'application/json'},body:'{}'});
+      const response=await fetch('/api/lead-models',{method:'POST',headers:{'X-Agent-Chat':'1','Content-Type':'application/json'},body:JSON.stringify({root:state.sel?.root||''})});
       const data=await response.json();
       if(!response.ok||!data.agents?.length)throw Error();
       // The composer and the dialog must know the same new IDs on Apply.
@@ -502,4 +502,261 @@ function renderCommandJob(div,j,history=false){
     if(choice)strip.prepend(choice+'  /  ');
   }
   div.querySelector('.meta')?.after(strip);
+}
+
+// Account management lives in the settings drawer. Keep even partial OAuth
+// responses outside the page. The server returns a short status object only.
+function setupAccounts() {
+  const panel = $('#accountsPanel'), content = $('#accountList'), feedback = $('#accountFeedback');
+  const element = (tag, css, text) => {
+    const el = document.createElement(tag);
+    if (css) el.className = css;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const button = (text, click, disabled = false) => {
+    const el = element('button', 'sm', text);
+    el.type = 'button'; el.onclick = click; el.disabled = disabled;
+    return el;
+  };
+  const name = r => r.id === 'auto' ? T('기존 CLI 로그인') : r.alias;
+  const current = () => state.sel?.root || '';
+  const visible = () => panel.style.display !== 'none';
+  let seq = 0, timer, last, root = '';
+  function feedbackText(msg, error = false) {
+    feedback.textContent = msg;
+    feedback.classList.toggle('bad', error);
+  }
+  async function request(op, extra = {}) {
+    const serial = ++seq;
+    clearTimeout(timer);
+    const forRoot = root;
+    content.inert = true;
+    if (op === 'status') feedbackText(T('로그인 상태 확인 중…'));
+    try {
+      const res = await fetch('/api/ai-accounts', { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' },
+        body: JSON.stringify({ op, root: forRoot, ...extra }) });
+      const data = await res.json();
+      if (serial !== seq || !visible()) return;
+      if (!res.ok || !data.accounts) throw Error(data.error || T('계정 목록을 불러오지 못했습니다.'));
+      last = data;
+      feedbackText(op === 'select' ? T('저장했습니다. 다음 요청부터 적용됩니다.') :
+        op === 'add' ? T('계정을 추가했습니다. 로그인한 뒤 사용할 계정으로 선택하세요.') : '');
+      draw(data);
+      if (data.accounts.some(r => r.pending || r.checking)) timer = setTimeout(() => {
+        if (visible() && serial === seq) request('list');
+      }, 1300);
+      return data;
+    } catch (e) {
+      if (serial !== seq) return;
+      feedbackText(e.message || T('계정 목록을 불러오지 못했습니다.'), true);
+      if (last) draw(last);
+    } finally { if (serial === seq) content.inert = false; }
+  }
+  function aliasForm(parent, agent, r, shared) {
+    const form = element('form', 'acct-actions');
+    const input = element('input');
+    input.type = 'text'; input.required = true; input.maxLength = 48;
+    input.placeholder = T('계정 별칭'); input.setAttribute('aria-label', input.placeholder);
+    input.autocomplete = 'off'; input.value = r?.alias || '';
+    const save = element('button', 'sm go', T('저장'));
+    form.append(input, save, button(T('취소'), () => form.remove()));
+    form.onsubmit = e => {
+      e.preventDefault();
+      const alias = input.value.trim();
+      if (!alias) return;
+      if (shared) request(r ? 'rename' : 'remember', { agent, id: 'auto', target: r?.id, generation: shared.generation, alias });
+      else request(r ? 'rename' : 'add', { agent, id: r?.id, alias });
+    };
+    content.querySelector('form')?.remove(); parent.append(form); input.focus();
+  }
+  function selector(parent, choice, items, override) {
+    const value = override ? choice.override : choice.default;
+    const label = element('label', 'f', override ? T('이 대화') : T('기본 계정'));
+    const select = element('select');
+    select.dataset.scope = override ? 'conversation' : 'default';
+    function add(value, title, disabled) {
+      const item = element('option', '', title);
+      item.value = value; item.disabled = !!disabled; select.append(item);
+    }
+    if (override) add('', T('기본 계정 따르기'));
+    for (const r of items) add(r.id, name(r), r.id !== 'auto' && !r.signedIn);
+    if (value && !items.some(r => r.id === value)) add(value, T('연결되지 않은 계정'), true);
+    select.value = value;
+    select.onchange = () => {
+      if (root !== current()) { open(); return; }
+      const msg = override ?
+        T('이 대화의 다음 요청부터 선택한 계정을 사용합니다. 새 CLI 세션에 이 대화의 이전 기록을 전달해도 될까요?') :
+        T('별도 지정이 없는 모든 대화와 예약·위임의 다음 요청에 적용합니다. 계정이 바뀌면 이전 대화 기록이 새 CLI 세션에 전달됩니다. 계속할까요?');
+      if (!confirm(msg)) { select.value = value; return; }
+      request('select', { agent: choice.agent, id: select.value, scope: select.dataset.scope, confirm: true });
+    };
+    label.append(select); parent.append(label);
+  }
+  function addUsage(row, usage) {
+    if (!usage) return;
+    const amount = usage.priced ? '$' + usage.cost.toFixed(2) + (usage.priced < usage.rows ? T(' (일부)') : '') : T('환산 불가');
+    row.append(element('div', 'acct-info', T('누적 {0} 토큰 · API 환산 {1}', usage.tokens.toLocaleString(I18N.locale), amount)));
+  }
+  function agyControls(row, r, active) {
+    const { agent, id, shared } = r;
+    const busy = !!(r.running || r.checking || r.pending);
+    const send = (op, target) => request(op, { agent, id, target: target?.id, generation: shared.generation, confirm: true });
+    const switchTo = target => {
+      const how = target ? T('Google 로그인 화면에서 「{0}」 계정을 선택하세요.', target.alias) :
+        T('Google 로그인 화면에서 다른 계정을 선택하세요.');
+      const warning = r.signedIn ? T('현재 Antigravity 계정에서 로그아웃합니다. 같은 로그인을 쓰는 앱에도 영향을 주며 취소하면 로그아웃 상태로 남을 수 있습니다.') : '';
+      if (confirm([warning, how, T('이 PC의 모든 대화에 적용됩니다. 다음 요청부터 이전 대화의 맥락을 새 계정에 전달해도 될까요?')].filter(Boolean).join('\n\n')))
+        send('change', target);
+    };
+    function edit(actions, parent, item) {
+      actions.append(button(T('별칭 변경'), () => aliasForm(parent, agent, item, shared), busy));
+      actions.append(button(T('목록에서 삭제'), () => {
+        if (confirm(T('「{0}」 별칭을 삭제할까요? 로그인과 대화 기록, 사용량은 유지됩니다.', item.alias)))
+          send('forget', item);
+      }, busy || shared.blocked));
+    }
+    const actions = element('div', 'acct-actions');
+    if (r.pending === 'login') {
+      if (shared.expected) row.append(element('div', 'acct-info', T('Google 로그인 화면에서 「{0}」 계정을 선택하세요.', shared.expected)));
+      actions.append(button(T('로그인 취소'), () => send('cancel')));
+    } else if (!r.pending) {
+      if (shared.blocked && r.signedIn) {
+        row.append(element('div', 'acct-error', T('「{0}」과 다른 계정으로 로그인해 요청을 중지했습니다. 다시 전환하거나 현재 계정 사용을 확인하세요.', shared.expected)));
+        actions.append(button(T('현재 계정 사용'), () => {
+          if (confirm(T('이 PC의 모든 대화에 적용됩니다. 다음 요청부터 이전 대화의 맥락을 새 계정에 전달해도 될까요?'))) send('accept');
+        }, busy || !r.email));
+      }
+      if (r.signedIn) {
+        if (!active && !shared.blocked && r.email)
+          actions.append(button(T('현재 계정 저장'), () => aliasForm(row, agent, null, shared), busy));
+        actions.append(button(T('다른 계정으로 로그인'), () => switchTo(), busy));
+        actions.append(button(T('로그아웃'), () => {
+          if (confirm(T('이 PC의 기존 CLI에서 로그아웃합니다. 같은 로그인을 쓰는 다른 앱에도 영향을 줄 수 있습니다. 계속할까요?'))) send('logout');
+        }, busy));
+        if (active) edit(actions, row, active);
+      } else if (r.signedIn === false) {
+        actions.append(button(T('로그인'), () => {
+          if (confirm(T('이 PC의 모든 대화에 적용됩니다. 다음 요청부터 이전 대화의 맥락을 새 계정에 전달해도 될까요?'))) send('login');
+        }, busy));
+      } else actions.append(button(T('상태 다시 확인'), () => request('status', { agent, id }), busy));
+    }
+    if (actions.childElementCount) row.append(actions);
+    if (r.running) row.append(element('div', 'hint', T('실행 중이거나 대기 중인 Antigravity 작업이 끝나면 전환할 수 있습니다.')));
+    const group = element('div', 'acct-saved');
+    for (const item of shared.saved) {
+      if (active === item) continue;
+      const card = element('div', 'acct-row');
+      const header = element('div', 'acct-head');
+      header.append(element('b', '', item.alias), button(T('이 계정으로 전환'), () => switchTo(item), busy || r.signedIn == null));
+      card.append(header);
+      addUsage(card, item.usage);
+      const tools = element('div', 'acct-actions');
+      edit(tools, card, item);
+      card.append(tools); group.append(card);
+    }
+    if (group.childElementCount) {
+      group.prepend(element('div', 'hint', T('저장한 계정')));
+      return group;
+    }
+  }
+  function accountRow(r, choice, data) {
+    const selected = r.id === choice.selected && (!r.shared || (r.signedIn && !r.shared.blocked && !r.pending));
+    const row = element('div', 'acct-row' + (selected ? ' chosen' : ''));
+    const head = element('div', 'acct-head');
+    const active = r.shared?.saved.find(x => x.id === r.shared.active);
+    head.append(element('b', '', active?.alias || name(r)));
+    if (selected) head.append(element('span', 'acct-selected', T('선택됨')));
+    if (r.running) head.append(element('span', '', T('작업 {0}개', r.running)));
+    row.append(head);
+    const signed = r.pending === 'login' ? T('실행 PC의 브라우저에서 로그인을 마치세요.') :
+      r.pending ? T('로그아웃 중…') : r.failed ? T('CLI 상태 확인 실패') :
+      r.signedIn == null ? T('상태 미확인') : r.signedIn ? T('로그인됨') : T('로그인 필요');
+    row.append(element('div', 'acct-info', [signed, r.email, r.plan].filter(Boolean).join(' · ')));
+    const keys = Object.keys(r.windows || {});
+    const stats = element('div', 'acct-stats');
+    for (const k of keys) {
+      const w = r.windows[k];
+      if (!w || w.stale || !Number.isFinite(w.pct)) continue;
+      const label = k === 'five_hour' ? T('5시간') : k === 'seven_day' ? T('주간') :
+        k.replace('5시간', T('5시간')).replace('주간', T('주간'));
+      const reset = w.resetsAt ? new Date(w.resetsAt).toLocaleString(I18N.locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      const metric = element('div', 'acct-metric');
+      const remaining = Math.min(100, Math.max(0, Math.round(100 - w.pct)));
+      metric.append(element('span', '', T('{0} · {1}% 남음', label, remaining)));
+      if (reset) metric.append(element('small', '', T('{0} 초기화', reset)));
+      const bar = element('div', 'acct-meter'), fill = element('i');
+      fill.style.width = remaining + '%'; bar.append(fill); metric.append(bar); stats.append(metric);
+    }
+    if (stats.childElementCount) row.append(stats);
+    addUsage(row, r.usage);
+    if (r.error) row.append(element('div', 'acct-error', r.error));
+    if (r.shared) {
+      const saved = agyControls(row, r, active);
+      if (saved) {
+        const fragment = document.createDocumentFragment();
+        fragment.append(row, saved);
+        return fragment;
+      }
+    } else if (data.local) {
+      const actions = element('div', 'acct-actions');
+      const send = op => {
+        const ask = op === 'login' ? T('실행 PC의 브라우저에서 로그인합니다. 이 계정을 사용하는 대화의 다음 요청부터 이전 대화의 맥락이 전달될 수 있습니다. 계속할까요?') :
+          op === 'logout' ? (r.id === 'auto' ? T('이 PC의 기존 CLI에서 로그아웃합니다. 같은 로그인을 쓰는 다른 앱에도 영향을 줄 수 있습니다. 계속할까요?') :
+            T('이 계정에서 로그아웃할까요? 기존 기록은 유지됩니다.')) : '';
+        if (!ask || confirm(ask)) request(op, { agent: r.agent, id: r.id, confirm: true });
+      };
+      if (r.pending === 'login') actions.append(button(T('로그인 취소'), () => send('cancel')));
+      else if (!r.pending) {
+        if (!r.signedIn) actions.append(button(T('로그인'), () => send('login'), !!r.running));
+        if (r.signedIn) actions.append(button(T('로그아웃'), () => send('logout'), !!r.running));
+        if (r.id !== 'auto') actions.append(button(T('별칭 변경'), () => aliasForm(row, r.agent, r)));
+      }
+      if (actions.childElementCount) row.append(actions);
+    }
+    return row;
+  }
+  function draw(data) {
+    content.replaceChildren();
+    const context = state.sel?.name || state.sel?.title || T('현재 대화');
+    content.append(element('div', 'acct-scope', root ? T('이 대화 · {0}', context) : T('전체 기본값')));
+    content.append(element('div', 'hint', root ? T('이 대화에서 선택한 계정이 기본 계정보다 우선합니다. 이미 보낸 요청의 계정은 유지됩니다.') :
+      T('대화를 선택한 뒤 이 화면을 열면 대화별로 계정을 지정할 수 있습니다.')));
+    if (!data.local) content.append(element('div', 'hint', T('계정 추가와 로그인은 실행 PC의 로컬 ACC 창에서 하세요. 도메인이나 Tailscale 주소에서는 대화별 Claude·Codex 계정만 선택할 수 있습니다.')));
+    const pending = data.accounts.some(r => r.pending || r.checking);
+    for (const choice of data.choices) {
+      const { agent } = choice, items = data.accounts.filter(r => r.agent === agent);
+      const section = element('section', 'acct-group');
+      section.dataset.agent = agent;
+      const head = element('div', 'acct-head');
+      const title = element('b', 'who ' + agent, agent === 'codex' ? 'GPT (Codex)' : agent === 'claude' ? 'Claude Code' : 'Antigravity');
+      head.append(title);
+      if (agent !== 'antigravity' && data.local) head.append(button(T('＋ 계정 추가'), () => aliasForm(head, agent), pending));
+      section.append(head);
+      if (agent !== 'antigravity') {
+        const picks = element('div', 'row');
+        if (data.local) selector(picks, choice, items, false);
+        if (root) selector(picks, choice, items, true);
+        if (picks.childElementCount) section.append(picks);
+      } else if (data.local) section.append(element('div', 'hint', T('계정을 별칭으로 저장해 두고 전환할 때 Google에서 다시 로그인하세요. 이 PC에서는 한 번에 한 계정만 사용합니다.')));
+      else section.append(element('div', 'hint', T('Antigravity 계정은 실행 PC의 AI 계정 관리에서 전환하세요.')));
+      if (!items.some(r => r.id === choice.selected)) section.append(element('div', 'acct-error', T('선택한 계정이 연결되지 않았습니다. 다른 계정으로 자동 전환하지 않습니다.')));
+      for (const r of items) section.append(accountRow(r, choice, data));
+      content.append(section);
+    }
+    content.append(element('div', 'hint', T('한도와 플랜은 CLI에서 제공할 때 표시됩니다. 계정별 합계는 계정을 기록하기 시작한 시점부터 집계합니다.')));
+  }
+  async function open() {
+    panel.style.display = 'block';
+    root = current(); last = null; content.replaceChildren();
+    feedbackText(T('계정 목록을 불러오는 중…'));
+    const data = await request('list');
+    if (data?.local && !data.accounts.some(r => r.pending || r.checking)) await request('status');
+  }
+  $('#accountsBtn').onclick = open;
+  $('#accountsMenuBtn').onclick = open;
+  $('#accountsRefresh').onclick = open;
+  $('#accountsBack').onclick = openSettings;
+  return () => { if (visible() && root !== current()) open(); };
 }

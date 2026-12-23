@@ -14,6 +14,28 @@ const [who, ...args] = process.argv.slice(2);
 const LOG = process.env.AGENTS_HANDOFF_LOG;
 const END = '<<<HANDOFF_CONTEXT_END>>>';
 let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(path.dirname(LOG), 'fake.json'), 'utf8')); } catch (e) { /* defaults */ }
+const accountHome = who === 'codex' ? process.env.CODEX_HOME : who === 'claude' ? process.env.CLAUDE_CONFIG_DIR : '';
+const mockLogin = path.join(accountHome || path.dirname(LOG), 'fake-login-' + who);
+function signedIn() { return fs.existsSync(mockLogin) ? fs.readFileSync(mockLogin, 'utf8') === 'yes' : !accountHome; }
+if (cfg.accounts && ['auth', 'login', 'logout'].includes(args[0])) {
+  const identityFile = mockLogin + '-identity';
+  if (args.includes('status') || args.includes('--status')) {
+    if (who === 'claude') console.log(JSON.stringify({ loggedIn: signedIn(), subscriptionType: 'Max', privateData: 'NEVER-EMIT' }));
+    else if (who === 'antigravity' && signedIn()) {
+      const name = fs.existsSync(identityFile) ? fs.readFileSync(identityFile, 'utf8') : 'first';
+      console.log('Signed in as ' + name + '@local.test (Google OAuth).');
+    }
+    else console.log(signedIn() ? 'Signed in' : 'Signed out');
+    process.exitCode = signedIn() ? 0 : 1;
+  } else {
+    console.log('NEVER-EMIT');
+    setTimeout(() => {
+      if (who === 'antigravity' && args[0] === 'login') fs.writeFileSync(identityFile, cfg.agyLogin || 'second');
+      fs.writeFileSync(mockLogin, args.includes('logout') ? 'no' : 'yes');
+    }, cfg.signInDelay || 5);
+  }
+  return;
+}
 if (who === 'claude' && args.includes('--input-format') && args.includes('--strict-mcp-config') && args.includes('--no-session-persistence')) {
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
   if (input.type !== 'control_request' || input.request?.subtype !== 'initialize') throw Error('Unexpected model discovery request');
@@ -149,7 +171,7 @@ if (who === 'codex' && args[0] === 'app-server') {
       if (c) out({ method: 'thread/tokenUsage/updated', params: { threadId: thread, turnId: tid, tokenUsage: { total: {}, last: { inputTokens: c - 7, cachedInputTokens: Math.max(0, c - 20), cacheWriteInputTokens: 0, outputTokens: 7, reasoningOutputTokens: 0, totalTokens: c }, modelContextWindow: Number(cfg.codexWindow) || 258400 } } });
       const answer = `codex의 답 · ${resumed ? '이어서' : '새 세션'} · ${said.replace(/\s+/g, ' ').slice(0, 60)}`;
       const base = { agent: who, host: 'TEST', cwd: process.cwd(), project: path.basename(process.cwd()), session_id: thread };
-      fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');
+      if (!cfg.accounts || !accountHome) fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');
       out({ method: 'item/completed', params: { threadId: thread, turnId: tid, item: { type: 'agentMessage', id: 'm' + n, text: answer, phase: 'final_answer' } } });
       out({ method: 'turn/completed', params: { threadId: thread, turn: { id: tid, status: 'completed', error: null, items: [] } } });
     }, delay + (cc ? (Number(cc.holdMs) || 0) + 50 : 0));
@@ -161,6 +183,10 @@ if (who === 'codex' && args[0] === 'app-server') {
       let m; try { m = JSON.parse(line); } catch (e) { continue; }
       if (m.id === undefined) continue; // initialized, and answers this fake never asked for
       if (m.method === 'initialize') reply(m.id, { userAgent: 'fake-codex' });
+      else if (cfg.accounts && m.method === 'account/read') reply(m.id, {
+        account: signedIn() ? { type: 'chatgpt', planType: 'Pro', token: 'NEVER-EMIT' } : null });
+      else if (cfg.accounts && m.method === 'account/rateLimits/read') reply(m.id, {
+        rateLimits: { primary: { windowDurationMins: 300, usedPercent: accountHome ? 24 : 61 } } });
       else if (m.method === 'model/list') reply(m.id, { data: cfg.codexCatalog || [], nextCursor: null });
       else if (m.method === 'thread/start' || m.method === 'thread/resume') {
         recordInvocation();
@@ -226,7 +252,7 @@ if (who === 'antigravity' && args[0] === 'acp') {
     const answer = `antigravity의 답 · ${got.join(' ') || '물은 것 없음'} · ${said.replace(/\s+/g, ' ').slice(0, 40)}`;
     update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: answer } });
     const base = { agent: who, host: 'TEST', cwd: process.cwd(), project: path.basename(process.cwd()), session_id: session };
-    fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');
+    if (!cfg.accounts || !accountHome) fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');
     out({ jsonrpc: '2.0', id: m.id, result: { stopReason: 'end_turn', usage: { inputTokens: 1, outputTokens: 1 } } });
   };
   process.stdin.on('data', d => {
@@ -317,7 +343,7 @@ process.stdin.on('data', d => { input += d; }).on('end', () => {
   setTimeout(() => {
     const answer = `${who}의 답 · ${resume ? '이어서' : '새 세션'} · ${said.replace(/\s+/g, ' ').slice(0, 60)}`;
     const base = { agent: who, host: 'TEST', cwd: process.cwd(), project: path.basename(process.cwd()), session_id: sid };
-    fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');
+    if (!cfg.accounts || !accountHome) fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');
     if (who === 'claude' && cfg.rateLimit) out({ type: 'rate_limit_event', rate_limit_info: cfg.rateLimit, uuid: crypto.randomUUID(), session_id: sid });
     // fake.json "tools": [{ name, input, output, error }] are reported as tool calls with their results before the answer;
     // "ctxTokens" is the context size each model call reports (what the window compares with its new-session threshold).

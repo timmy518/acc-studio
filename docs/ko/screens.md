@@ -432,6 +432,7 @@ Codex가 앱 서버 방식으로 물을 때는 질문마다 고를 답이 따로
 | 옆 패널 | 「도구 ▾」, 답 안의 파일 링크, 「바뀐 파일」의 파일 이름, 작업 과정의 ▤, 모델의 터미널·브라우저 도구 | 파일 원문·미리보기·그림과 그 턴의 변경, 터미널, Codex 명령의 실행 출력, 브라우저를 탭으로 봄 | [side-pane.md](side-pane.md) |
 | ⚙ 설정 | 위쪽 줄 ⚙ | 화면 언어, 모델별 기본값, 처음 열었을 때의 선택, 동작, 모델 간 전달·위임 제한, 커밋 표기, 옆 패널, 이 기기 | [settings.md](settings.md) |
 | 사용량 | 「도구 ▾」, 한도 표시 | 구독 한도, 턴·토큰, API 환산액, 일별 턴 수, 모델별 합계 | [features.md](features.md) |
+| AI 계정 관리 | 「도구 ▾」, ⚙ 설정 | Claude·Codex 대화별 계정 선택, Antigravity 별칭 저장과 Google 계정 전환 | [settings.md](settings.md#ai-계정-관리) |
 | 예약 | 「도구 ▾」 | 정한 시각의 지시 실행, 일일 다이제스트 | [features.md](features.md) |
 | 팀 | 「도구 ▾」 | 역할을 가진 대화 묶음에 한 작업을 나눠 맡김 | [features.md](features.md) |
 | 프로젝트 | 「도구 ▾」, 「대화 메뉴 ▾」 | 폴더 묶음, 대화별 프로젝트 지정, 메모리 폴더 충돌 | [projects.md](projects.md) |
@@ -443,6 +444,8 @@ Codex가 앱 서버 방식으로 물을 때는 질문마다 고를 답이 따로
 | 다른 대화로 전달 | ⇢ 단추, 답변 ⋯ 메뉴, 「대화 메뉴 ▾」 → 「전달」 | 내용과 지시를 다른 대화의 새 턴으로 보냄 | [features.md](features.md) |
 | 역할 | 「대화 메뉴 ▾」 → 「역할」 | 대화의 역할 이름과 역할 지시문 | [features.md](features.md) |
 | 보조 세션 작업 로그 | 대화 줄 아래 보조 세션의 이름 | Codex 하위 스레드나 Claude 하위 에이전트의 작업 단계와 쓴 토큰, 5초마다 다시 읽음 | [features.md](features.md#31-대화-목록) |
+
+**[AI 계정 관리](settings.md#ai-계정-관리)**에서 Claude와 Codex 계정을 추가하고 대화마다 다른 계정을 쓸 수 있습니다. Antigravity에서는 **현재 계정 저장**으로 별칭을 등록하고 **다른 계정으로 로그인**으로 전환합니다. 실행 PC마다 한 계정이 활성화되며 전환할 때 Google에서 다시 로그인합니다.
 
 <p align="center">
   <img src="../images/ko/dark/chat-panel-settings.png" alt="⚙ 설정에서 동시 실행을 무제한으로 선택한 예" width="464">

@@ -35,7 +35,7 @@ module.exports = {
   },
   'chat-menu-tools': {
     title: 'The "Tools ▾" menu',
-    desc: 'The top bar\'s "Tools ▾" opened: the links "Work history · changes per turn", "Multi-device cluster · NAS · projects" and "Automatic backup · secret vault", the Side pane, Usage, Schedules, Teams, Project, Codex approvals and Access panels, and the connection state at the bottom.'
+    desc: 'The top bar\'s "Tools ▾" opened: the links "Work history · changes per turn", "Multi-device cluster · NAS · projects" and "Automatic backup · secret vault", the Side pane, Usage, AI accounts, Schedules, Teams, Project, Codex approvals and Access panels, and the connection state at the bottom.'
   },
   'chat-menu-filter': {
     title: 'The "Filter" menu',
@@ -217,7 +217,11 @@ module.exports = {
   // ---------------- drawer panels ----------------
   'chat-panel-settings': {
     title: '⚙ Settings panel',
-    desc: '⚙ Settings: Language, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs set to “Unlimited”, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), side pane (allow terminal input and driving the browser from other devices), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
+    desc: '⚙ Settings includes Language, AI accounts, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs set to “Unlimited”, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), side pane (allow terminal input and driving the browser from other devices), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
+  },
+  'chat-panel-accounts': {
+    title: '⚙ Settings · AI accounts',
+    desc: 'Check CLI sign-ins and limits and choose accounts for each chat. For Antigravity, select a saved name and sign in again with Google.'
   },
   'chat-panel-settings-lang': {
     title: '⚙ Settings · Language',

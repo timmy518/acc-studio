@@ -50,6 +50,40 @@ Press the **⚙** button at the right end of the top bar and the **⚙ Settings*
   <img src="../images/en/dark/chat-panel-settings.png" alt="⚙ Settings panel: the groups from Language down to This device" width="464">
 </p>
 
+### AI accounts
+
+Open **Tools ▾ → AI accounts** or **⚙ Settings → AI accounts** to see the current CLI sign-ins and select an account. All three providers start with **Existing CLI login**. Leave this selected to continue using the login you already have.
+
+<p align="center">
+  <img src="../images/en/dark/chat-panel-accounts.png" alt="Default account, this chat’s account, sign-in status and remaining limits" width="464">
+</p>
+
+1. In a local window on the PC that runs the model, choose **＋ Add account** under Claude Code or GPT (Codex). Give it a unique name for that provider and choose **Save**.
+2. Choose **Sign in** on the new row and authenticate in the browser on that PC. Keep passwords and authorization codes out of ACC. If you closed the browser page, choose **Cancel sign-in** and try again.
+3. Set **Default account** to use it across chats. To change just one conversation, open that chat and select an account under **This chat**. Choose **Use default** to clear the override. Requests already sent keep their original account, including queued requests.
+4. Choose **Refresh** to recheck the CLI. Remaining limits and reset times appear when the CLI reports them. Account totals include tokens and estimated API costs from the start of account tracking. Earlier records remain in the overall usage totals.
+
+#### Switch Google accounts in Antigravity
+
+1. Under **Antigravity** on the execution PC, check the signed-in email. Choose **Save current account** and enter a name such as “Work”. Keep email addresses and passwords out of the name.
+2. Choose **Sign in with another account**, confirm, then select the account on Google’s sign-in page. Once the new email appears, choose **Save current account** to add a second name. You can also switch without saving a name.
+3. To return to a saved account, choose **Saved accounts → Switch to this account** and sign in to that account with Google again. If the login differs from the one you chose, ACC blocks requests. Switch again or choose **Use current account** only after checking the displayed email.
+4. Renaming or removing a saved entry keeps the login, conversations and usage intact.
+
+[Google authentication](https://antigravity.google/docs/install/?tab=cli) shares one Antigravity login across the app and CLI for the same OS user. **Switching affects all Antigravity chats on this PC.** Wait for active and queued jobs to finish. Switching signs you out first. If you cancel and remain signed out, choose **Sign in**.
+
+ACC keeps account names and local identifiers on the PC. It never copies Google passwords or tokens. If you change accounts in a terminal, choose **Refresh**. Saving a name requires the CLI to report an email.
+
+#### Shared settings
+
+**Sharing chat history** · When a different account takes over, ACC keeps the conversation and passes context from it to a new CLI session. Check the scope in the confirmation dialog. Schedules, teams, reviews and delegated tasks follow the chat’s choice for the target model first. If a selected account is unavailable or signed out, sign in again on the execution PC or select another account.
+
+**Open in a terminal** · A CLI session reopens with its original login. If a change of account prevents it from opening, sign back in to the original account and choose **Refresh**. Sessions from separate profiles cannot be opened in the provider’s desktop app.
+
+**Storage and access** · Added Claude subscriptions and Codex accounts use separate profiles under `%LOCALAPPDATA%\.acc-studio\cli-accounts` on the execution PC, or `.acc-studio/cli-accounts` under the user’s home on other systems. Each CLI manages its own login and settings in that profile. ACC only links transcripts from separate profiles to the ACC server that started those sessions. Turning off CLI session imports in Desktop also disables imports from those profiles. Keep this folder private and outside projects because it holds credentials. Profiles do not provide a security boundary between programs running as the same OS user.
+
+When connected through a domain or Tailscale, you can select an existing Claude or Codex account for this chat. Open ACC at the local address on the PC running the CLIs to add accounts or switch Antigravity. A domain connection counts as remote even on the same PC. Signing in, signing out and viewing email addresses require a local window. Account management is unavailable through the model settings tool.
+
 ### 1-0. Language
 
 <p align="center">
