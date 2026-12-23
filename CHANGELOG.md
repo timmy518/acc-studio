@@ -4,6 +4,11 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.11.1 — 2026-12-23
+
+- **[AI accounts](docs/en/settings.md#ai-accounts)** now remembers multiple Antigravity accounts by name. Sign in with Google to switch. If the login differs from the selected account, requests stay blocked until you confirm or switch again.
+- Switching preserves usage for each account. A central NAS can select the active account on a particular PC for each chat.
+
 ## 1.11.0 — 2026-12-23
 
 - **[AI accounts](docs/en/settings.md#ai-accounts)** lets you add Claude and Codex logins and choose one for each conversation. Antigravity can switch the shared sign-in on the execution PC. Existing CLI logins still work.
