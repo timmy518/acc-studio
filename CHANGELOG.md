@@ -4,6 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.11.2 — 2026-12-23
+
+- **[Connect a Chrome tab](docs/en/side-pane.md#connect-a-chrome-tab)** follows the remote browser control setting. Turning it off ends remote codes and connections.
+- **ACC Studio for Chrome 1.1.0** runs Auto and Bypass requests immediately. Safe offers one-time, turn, site and global permissions with revocation. Read only and Plan block clicks and typing.
+- NAS migration now preserves each conversation’s CLI selection and account usage under the correct execution PC.
+
 ## 1.11.1 — 2026-12-23
 
 - **[AI accounts](docs/en/settings.md#ai-accounts)** now remembers multiple Antigravity accounts by name. Sign in with Google to switch. If the login differs from the selected account, requests stay blocked until you confirm or switch again.
