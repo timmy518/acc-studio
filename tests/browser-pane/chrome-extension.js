@@ -93,6 +93,14 @@ async function run() {
       return route.abort();
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // The worker event can precede registration of the extension action.
+    await worker.evaluate(async () => {
+      const end = Date.now() + 8000;
+      while (!chrome.action.onClicked.hasListeners()) {
+        if (Date.now() >= end) throw Error('The extension action did not register');
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    });
     const id = new URL(worker.url()).host;
     const target = context.pages()[0];
     await target.goto(sample);

@@ -80,7 +80,7 @@ const profile = (() => {
       credentials: 'same-origin', signal: AbortSignal.timeout(5000) });
     const info = r.ok && await r.json();
     if (!info.chrome && !(info.control && 'accGemini' in d)) return { disabled: true };
-    return { conv: info.chrome && d.accConversation || '', gemini: info.control && d.accGemini || '', title: d.accTitle || '' };
+    return { workspace: !!info.control && 'accGemini' in d, conv: info.chrome && d.accConversation || '', gemini: info.control && d.accGemini || '', title: d.accTitle || '' };
   }
   async function probe(tabId, server, doc) {
     try {
@@ -96,6 +96,7 @@ const profile = (() => {
       ['/', '/index.html'].includes(new URL(t.url).pathname));
     const rows = await Promise.all(hosts.map(t => probe(t.id, server)));
     const choices = rows.filter(x => x && !x.disabled).map(x => gemini ? { ...x, conv: x.gemini } : x);
+    if (gemini === 'workspace') return choices.filter(x=>x.workspace);
     return [...new Map(choices.filter(x => x.conv).map(x => [x.conv, x])).values()];
   }
   function bridge(server, conv, name) {

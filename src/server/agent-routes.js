@@ -162,6 +162,10 @@ function createAgentRoutes({
       return json(res, 200, { error: T('지휘 모드에서는 command_workers를 사용하세요.') });
     }
     switch (op) {
+      case 'gemini':
+        if (!me || me.status !== 'running' || !myConv || !settingsToolOn(me) || me.worker || readOnlyTurn ||
+            !geminiWeb?.fromAgent) return json(res, 403, { error: 'Gemini Web unavailable for this turn' });
+        return json(res, 200, geminiWeb.fromAgent(me, myRoot, b, overTurnLimit));
       case 'turns': return turns(res, ctx);
       case 'context':
         if (versions) return context(res, ctx);

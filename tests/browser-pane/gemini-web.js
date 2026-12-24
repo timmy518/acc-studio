@@ -43,21 +43,25 @@ send.onclick = () => {
 
 async function run() {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'acc-gemini-test-'));
+  const cwd = path.join(dir,'work');
+  fs.mkdirSync(cwd);
+  fs.writeFileSync(path.join(cwd,'public.txt'),'local text');
+  let workspace = false, serial = -1;
   const LOG = path.join(dir, 'log.jsonl'), ext = path.join(dir, 'extension');
   fs.cpSync(path.resolve(__dirname, '../../chrome-extension'), ext, { recursive: true });
   const manifest = require(path.join(ext, 'manifest.json'));
-  // Only the isolated, synthetic ACC site is pre-granted in this test copy.
-  manifest.host_permissions = ['http://127.0.0.1/*'];
+  // Pre-grant only the loopback server and intercepted Gemini fixture in this disposable profile.
+  manifest.host_permissions = ['http://127.0.0.1/*','https://gemini.google.com/*'];
   fs.writeFileSync(path.join(ext, 'manifest.json'), JSON.stringify(manifest));
   const owner = { key: {}, valid: () => true }, other = { key: {}, valid: () => true };
-  const convo = { root: 'demo', name: 'Web test', project: 'Demo', members: ['demo'], agents: ['codex'],
+  const convo = { cwd, root: 'demo', name: 'Web test', project: 'Demo', members: ['demo'], agents: ['codex'],
     latest: { codex: 'demo' }, agent: 'codex', webchat: true, last_ts: new Date().toISOString() };
   const { json, readBody } = createWindowHttp();
   const cache = { entries: [] }, errors = [], jobs = [], attempts = [];
   const gemini = createGeminiWeb({
     json, readBody, isLoopback: () => true, chromeLogin: req => req.headers['x-other'] ? other : owner,
     browserPane: { meta: () => ({ control: true }) }, remoteAllowed: () => true,
-    findConversation: root => root === 'demo' ? convo : null, cache, LOG, extensionZip,
+    findConversation: root => root === 'demo' ? convo : root === 'second' ? { ...convo, root, name:'Second', members:[root] } : null, cache, LOG, extensionZip,
     refresh() { if (fs.existsSync(LOG)) cache.entries = fs.readFileSync(LOG, 'utf8').trim().split('\n').map(s => JSON.parse(s)); },
     broadcast() {}
   });
@@ -92,18 +96,35 @@ async function run() {
     };
     context = await chromium.launchPersistentContext('', {
       channel: 'chromium', headless:true, chromiumSandbox:true, locale:'en-US', serviceWorkers:'allow',
-      args:['--disable-extensions-except=' + ext, '--load-extension=' + ext, '--enable-unsafe-extension-debugging']
+      args:['--host-resolver-rules=MAP gemini.google.com ~NOTFOUND','--disable-extensions-except=' + ext, '--load-extension=' + ext, '--enable-unsafe-extension-debugging']
     });
     context.setDefaultTimeout(13000);
     context.on('weberror', e => errors.push(e.error().message));
     await context.route('**/*', route => {
       const url = route.request().url();
       if (url.startsWith('chrome-extension://') || url.startsWith(origin + '/')) return route.continue();
+      if (workspace && /^https:\/\/gemini\.google\.com\/app(?:\/linked-\d+)?$/.test(url)) {
+        const blank = url.endsWith('/app');
+        const page = fixture.replace('<body>','<body><a id="person" aria-label="Google Account: Test (user@example.org)">User</a>')
+          .replace(/<section id="thread">[\s\S]*?<\/section>/, '<section id="thread"></section>')
+          .replace('/app/first-chat', '/app/linked-'+(blank ? ++serial : 0))
+          .replace("'Final ' + sent.length", "value.includes('Use a tool') && /ACC_ACTION [\\w-]+/.test(value) ? value.match(/ACC_ACTION [\\w-]+/)[0]+' '+JSON.stringify({tool:'read',path:'public.txt'}) : 'Final ' + sent.length")
+          .replace('2450','360');
+        return route.fulfill({contentType:'text/html',body:page});
+      }
       if (url === 'https://gemini.google.com/app') return route.fulfill({ contentType:'text/html', body:fixture });
       if (!url.endsWith('/favicon.ico')) attempts.push(new URL(url).origin);
       return route.abort();
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    // The worker event can precede registration of the extension action.
+    await worker.evaluate(async () => {
+      const end = Date.now() + 8000;
+      while (!chrome.action.onClicked.hasListeners()) {
+        if (Date.now() >= end) throw Error('The extension action did not register');
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    });
     const id = new URL(worker.url()).host;
     async function icon(page) {
       await page.bringToFront();
@@ -240,6 +261,130 @@ async function run() {
     assert.deepEqual(attempts, []);
     assert.deepEqual(errors, []);
     console.log('PASS manual record without another send, ACC and Gemini navigation disconnect, no CLI job or network calls');
+
+    // The only "Google" origin is a test route. No account, model or
+    // browser permission outside the disposable profile is involved.
+    const home = await context.newPage();
+    workspace = true;
+    await home.goto('https://gemini.google.com/app');
+    const hub = await icon(home);
+    await hub.waitForSelector('#account');
+    // A chrome.tabs.create navigation starts before the automation layer attaches
+    // its route. Split only that first navigation in the disposable test window.
+    // DNS for this host is also blocked, even if a test route is missed.
+    await hub.evaluate(() => {
+      const openTab = chrome.tabs.create.bind(chrome.tabs);
+      chrome.tabs.create = async props => {
+        if (!props.url?.startsWith('https://gemini.google.com/app')) throw Error('Unexpected tab');
+        const page = await openTab({...props,url:'about:blank'});
+        await new Promise(resolve=>setTimeout(resolve,500));
+        return chrome.tabs.update(page.id,{url:props.url});
+      };
+    });
+    assert.equal(await hub.isChecked('#restoreAccount'),false);
+    await hub.check('#restoreAccount');
+    await hub.click('#account');
+    await hub.waitForSelector('body[data-state=ready]');
+    const wait = async (fn, ms=16000) => {
+      const until=Date.now()+ms;
+      do { const r=await fn(); if(r)return r; await delay(150); } while(Date.now()<until);
+      throw Error('Timeout: '+String(fn).slice(0,120));
+    };
+    const thread = name => context.pages().find(p=>p.url() === 'https://gemini.google.com/app/'+name);
+    const ask = async (question, style='chat', custom) => {
+      await acc.click('#agGeminiWeb');
+      await acc.waitForSelector('#gwDialog[data-link=ready] #gwFreshBox');
+      await acc.selectOption('#gwStyle',style);
+      await acc.fill('#gwQuestion',question);
+      if (custom) await custom();
+      await acc.click('#gwSend');
+    };
+    const done = async () => acc.waitForSelector('#gwDialog',{state:'hidden',timeout:35000});
+    await ask('Workspace question','chat',async()=>{
+      await acc.check('#gwShare');
+      await acc.waitForFunction(()=>document.querySelector('#gwContext').value.includes('Manually pasted reply'));
+      await acc.fill('#gwContext','edited public context');
+    });
+    await done();
+    const one = await wait(()=>thread('linked-1'));
+    assert.equal(await one.evaluate(()=>sent.length),1);
+    const first = await one.evaluate(()=>sent[0]);
+    assert.match(first,/edited public context/);
+    assert.doesNotMatch(first,/Manually pasted reply|private old chat|Private unsent CLI/);
+    assert.equal((await call('status',{conv:'second'})).account,true);
+    const shared = (await call('status',{conv:'second'})).link;
+    const sid = randomUUID();
+    assert.equal((await call('ask',{link:shared,id:sid,conv:'second',question:'Other conversation'})).ok,true);
+    await hub.waitForSelector('body[data-state=review]');
+    assert.match(await hub.innerText('#conversation'),/Second/);
+    assert.equal(thread('linked-2'),undefined);
+    await hub.click('#approve');
+    await hub.waitForSelector('body[data-state=saved]');
+    const two = await wait(()=>thread('linked-2'));
+    assert.deepEqual(await two.evaluate(()=>sent),['Other conversation']);
+    assert.equal(cache.entries.at(-1).session_id,'second');
+    await ask('Follow up');
+    await done();
+    assert.equal(await one.evaluate(()=>sent[1]),'Follow up');
+    assert.equal(await two.evaluate(()=>sent.length),1);
+    console.log('PASS account link, editable context, distinct chats, other sign-in consent and return to first chat');
+    await ask('Use a tool','tools');
+    await acc.waitForSelector('#gwApprove');
+    assert.match(await acc.innerText('#gwProposal'),/public.txt/);
+    assert.match(await acc.innerText('#gwProposal'),/Read file/);
+    assert.match(await acc.innerText('#gwProposal'),/1 – 100/);
+    assert.doesNotMatch(await acc.innerText('#gwProposal'),/[가-힣]/);
+    await acc.click('#gwApprove');
+    await acc.waitForSelector('#gwReturn');
+    assert.match(await acc.inputValue('#gwResult'),/local text/);
+    assert.equal(await one.evaluate(()=>sent.length),3);
+    await acc.fill('#gwResult','selected lines only');
+    await acc.click('#gwReturn');
+    await done();
+    const returned = await one.evaluate(()=>sent[3]);
+    assert.match(returned,/selected lines only/);
+    assert.doesNotMatch(returned,/local text/);
+    await one.close();
+    await ask('Reopen this conversation');
+    await done();
+    const reopened = await wait(()=>thread('linked-1'));
+    assert.deepEqual(await reopened.evaluate(()=>sent),['Reopen this conversation']);
+    await reopened.locator('#person').evaluate(x=>x.setAttribute('aria-label','Google Account: Other (other@example.org)'));
+    await ask('Do not send this');
+    await acc.waitForFunction(()=>document.querySelector('#gwNotice').textContent.includes('account'));
+    assert.equal(await reopened.evaluate(()=>sent.length),1);
+    await acc.click('#gwClose');
+    await ask('New chat please','chat',()=>acc.check('#gwFresh'));
+    await done();
+    assert.deepEqual(await (await wait(()=>thread('linked-3'))).evaluate(()=>sent),['New chat please']);
+    await acc.reload();
+    await wait(async()=> (await call('status')).account && (await hub.locator('body').getAttribute('data-state'))==='ready',25000);
+    await ask('After ACC reload');
+    await done();
+    assert.deepEqual(await thread('linked-3').evaluate(()=>sent),['New chat please','After ACC reload']);
+    const storage = await hub.evaluate(async()=>JSON.stringify(await chrome.storage.local.get(null)));
+    assert.doesNotMatch(storage,/example\.org|Workspace question|"demo"|"second"|local text|selected lines/i);
+    assert.match(storage,/acc\.gemini\.restore\.v1/);
+    // Closing the controller ends the live connection. Simulate a new
+    // browser session entirely within this isolated extension profile.
+    await hub.close();
+    await wait(async()=> (await call('status')).state==='offline');
+    await worker.evaluate(()=>chrome.storage.session.remove('acc.gemini.opened.v1'));
+    const readyWindow = context.waitForEvent('page',{timeout:20000});
+    await acc.reload();
+    const restored = await readyWindow;
+    await restored.waitForSelector('body[data-state=ready]');
+    assert.match(restored.url(),/\/gemini\.html$/);
+    assert.equal((await call('status')).account,true);
+    assert.equal(await home.evaluate(()=>sent.length),0);
+    await restored.click('#end');
+    await wait(async()=> (await call('status')).state==='offline');
+    await wait(()=>restored.evaluate(async()=>!Object.keys(await chrome.storage.local.get('acc.gemini.restore.v1')).length));
+    console.log('PASS opt-in same-account restore after a simulated new Chrome session and explicit disconnect');
+    assert.deepEqual(jobs,[]);
+    assert.deepEqual(attempts,[]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS real Chrome tool consent and result editing, saved match, account switch block, fresh chat and reload');
   } catch (e) {
     console.error('Browser errors', errors);
     for (const p of context?.pages() || []) {

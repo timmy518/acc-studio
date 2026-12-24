@@ -118,7 +118,22 @@ const QUIET_CLUSTER = { coordinator: { hostname: 'DEMO-PC', role: 'coordinator',
 const gwQ = lang === 'en' ? 'Which cases should I check when rounding a price?' : '가격을 반올림할 때 어떤 경우를 확인하면 좋을까요?';
 const gwA = lang === 'en' ? 'Try values just below, at and above the midpoint. For two decimal places, compare 1.234, 1.235 and 1.236.' :
   '반올림 경계 바로 앞과 경계값, 바로 뒤를 비교하세요. 소수 둘째 자리까지 표시한다면 1.234, 1.235, 1.236을 확인하면 됩니다.';
-const gwReady = { '/api/gemini-web': { ok: true, state: 'ready', link: 'sample', mine: true } };
+const gwReady = { '/api/gemini-web': { ok: true, state: 'ready', link: 'sample', mine: true, account: true } };
+const gwCheck = state => ({ '/api/gemini-web': { ...gwReady['/api/gemini-web'], state, sender:true,
+  id:'sample-request', actionId:'sample-action', style:'tools', mode:'safe', folder:'checkout',
+  proposal: { tool:'edit', path:'tests/rounding.js', before:'check(1.235, 1.24);',
+    after:'check(1.234, 1.23);\ncheck(1.235, 1.24);\ncheck(1.236, 1.24);' },
+  result: lang === 'en' ? 'Saved · tests/rounding.js · 184 bytes\n\nAdded cases for 1.234, 1.235 and 1.236.' :
+    '파일 저장 완료 · tests/rounding.js · 184 bytes\n\n1.234, 1.235, 1.236 세 경우를 추가했습니다.' } });
+const gwLead = `(() => {
+  const el = id => document.getElementById(id);
+  el('gwStyle').value = 'lead';
+  for (const box of el('gwPeers').querySelectorAll('input')) box.checked = box.value !== 'antigravity';
+  el('gwShare').checked = true;
+  el('gwContext').value = ${JSON.stringify(lang === 'en' ? 'Checkout · Price rounding\n\nUser · Round the unit price to two decimal places.\nGPT · I will check the midpoint first.' :
+    '결제 · 가격 반올림\n\n사용자 · 단가를 소수점 둘째 자리까지 표시해 주세요.\nGPT · 먼저 경곗값을 확인하겠습니다.')};
+  el('gwStyle').dispatchEvent(new Event('change'));
+})()`;
 const gwFill = `document.querySelector('#gwQuestion').value = ${JSON.stringify(gwQ)}; document.querySelector('#gwQuestion').dispatchEvent(new Event('input'))`;
 const gwPaste = `document.querySelector('#gwReply').value = ${JSON.stringify(gwA)}; document.querySelector('#gwReply').dispatchEvent(new Event('input'))`;
 const gwPrep = [{ click: '#agGeminiWeb' }, { waitFor: '#gwDialog[data-link="ready"]' }, { eval: gwFill }];
@@ -233,14 +248,23 @@ return [
     how: '재현: 이 대화에서는 메뉴가 높이 제한(560px)보다 길어 안에서 스크롤되므로, 찍을 때만 제한을 풀어 항목 전체를 한 번에 찍음',
     clip: '#banner|#banner .menuwrap .menu', pad: 6,
     desc: '고른 대화 줄의 「대화 메뉴 ▾」를 연 모습. 이름 바꾸기, 작업 기록, 고정, 숨기기, 내보내기(.md), 요약, 스냅샷, 검토 설정, 포크, 전달, 역할, 프로젝트, 「다른 곳에서 열기」(터미널·앱), 맨 아래 구분선 아래의 「대화 삭제」.' },
-  { name: 'chat-gemini-web', title: 'Gemini Web · Chrome 연결 안내', url: '/#c=@fix',
+  { name: 'chat-gemini-web', title: 'Gemini Web · Chrome 연결 안내', url: '/#c=@fix', height: 1080,
     prep: [{ click: '#agGeminiWeb' }, { waitFor: '#gwSetup[open]' }], clip: '#gwDialog', pad: 6,
-    desc: '같은 대화를 연 Chrome에서 ACC 주소를 등록하고 Gemini 탭을 선택하는 순서와 확장 프로그램 ZIP.' },
+    desc: 'Chrome에 ACC 주소를 등록하고 모든 대화 또는 한 대화만 연결하는 순서와 확장 프로그램 ZIP.' },
   { name: 'chat-gemini-ready', title: 'Gemini Web · 질문 보내기', url: '/#c=@fix',
     intercept: gwReady, prep: gwPrep, clip: '#gwDialog', pad: 6,
-    desc: '연결된 Gemini 탭에 전송할 질문만 입력합니다. 기존 CLI 초안과 파일은 그대로 둡니다.' },
+    desc: '계정 연결 후 대화에 맞는 Gemini 탭을 열거나 새로 시작합니다. 작업 방식과 공유할 맥락을 고릅니다.' },
+  { name: 'chat-gemini-lead', title: 'Gemini Web · 협업 모델과 맥락 선택', url: '/#c=@fix', height: 1080,
+    intercept: gwReady, prep: [...gwPrep, { eval: gwLead }], clip: '#gwDialog', pad: 6,
+    desc: 'Gemini 지휘를 고른 뒤 함께할 모델을 선택하고 전송할 대화 내용을 편집합니다.', how: '예시 대화로 채운 맥락 미리보기' },
+  { name: 'chat-gemini-proposal', title: 'Gemini Web · 도구 요청 확인', url: '/#c=@fix',
+    intercept: gwCheck('proposal'), prep: [{ click: '#agGeminiWeb' }, { waitFor: '#gwDialog[data-link="proposal"]' }],
+    clip: '#gwDialog', pad: 6, desc: '프로젝트 폴더, 대상 파일과 변경 내용을 확인하고 한 번만 허용하거나 거절합니다.' },
+  { name: 'chat-gemini-result', title: 'Gemini Web · 공유할 결과 편집', url: '/#c=@fix',
+    intercept: gwCheck('result'), prep: [{ click: '#agGeminiWeb' }, { waitFor: '#gwDialog[data-link="result"]' }],
+    clip: '#gwDialog', pad: 6, desc: '필요한 내용만 편집해 Gemini에 보내거나 원래 결과를 ACC에만 기록합니다.' },
   { name: 'chat-gemini-mobile', title: 'Gemini Web · 휴대폰에서 질문 보내기', url: '/#c=@fix',
-    intercept: gwReady, prep: gwPrep, width: 390, height: 844,
+    intercept: { '/api/gemini-web': {...gwReady['/api/gemini-web'],mine:false} }, prep: gwPrep, width: 390, height: 844,
     desc: '다른 기기에서 질문을 보내면 연결한 Chrome 확장 창에서 내용을 확인합니다.' },
   { name: 'chat-gemini-manual', title: 'Gemini Web · 직접 기록', url: '/#c=@fix', height: 1040,
     prep: [{ click: '#agGeminiWeb' }, { waitFor: '#gwSetup[open]' }, { click: '#gwSetup summary' },
@@ -248,9 +272,11 @@ return [
     desc: '연결 없이도 질문을 복사하고, Gemini에서 받은 답변을 붙여넣어 기록할 수 있습니다.', how: '실제 입력창에 예시 질문과 답변 입력' },
   { name: 'chat-gemini-answer', title: '대화 기록 · Gemini Web 답변', url: '/#c=@fix',
     prep: [{ eval: gwCard }], clip: '.gw-card', pad: 6,
-    desc: '한 쌍의 질문과 답변이 출처와 함께 표시됩니다. 답변 본문만 복사할 수 있습니다.', how: '실제 카드에 예시 질문과 답변 표시' },
-  { name: 'chrome-gemini-choose', title: 'Chrome 확장 · Gemini에 연결할 대화', geminiPanel: 'choose', width: 442, height: 716, settle: 200,
-    desc: 'Gemini 탭에서 확장 아이콘을 누르고 ACC 주소와 연결할 대화를 확인합니다.', how: '실제 확장 창에 예시 대화 표시' },
+    desc: '한 쌍의 질문과 답변이 출처와 함께 표시됩니다. 답변을 복사하거나 다른 모델의 초안으로 가져올 수 있습니다.', how: '실제 카드에 예시 질문과 답변 표시' },
+  { name: 'chrome-gemini-choose', title: 'Chrome 확장 · Gemini에 연결할 대화', geminiPanel: 'choose', width: 442, height: 938, settle: 200,
+    desc: '확장 창에서 계정 연결과 자동 재연결 여부를 선택하거나 대화 하나에만 연결합니다.', how: '실제 확장 창에 예시 대화 표시' },
+  { name: 'chrome-gemini-account', title: 'Chrome 확장 · 모든 ACC 대화 연결', geminiPanel: 'account', width: 442, height: 632, settle: 200,
+    desc: '계정 연결 상태를 확인하고 저장한 대화 연결을 지우거나 계정을 분리합니다.', how: '실제 확장 창에 예시 서버 표시' },
   { name: 'chrome-gemini-review', title: 'Chrome 확장 · Gemini에 보낼 질문 확인', geminiPanel: 'review', width: 442, height: 758, settle: 200,
     desc: '다른 ACC 로그인에서 온 질문을 검토하고 이번 질문만 전송하거나 거절합니다.', how: '실제 확장 창에 예시 질문 표시' },
   { name: 'chat-composer', title: '입력줄', url: '/#c=@fix', clip: '#composer', pad: 0,

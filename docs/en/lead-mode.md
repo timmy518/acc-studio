@@ -6,6 +6,8 @@
 
 Send one goal. The lead splits it into tasks, directs the workers, checks their results and writes the final answer. Each worker starts in its own session, even when several use the same model.
 
+To **let Gemini Web lead**, open [Gemini Web](side-pane.md#gemini-web) and choose **Mode → Gemini leads**. Review and approve each assignment round. Return only the parts that Gemini needs for its synthesis. You may select GPT, Claude and AGY once each in this conversation. If Gemini replies in prose, you can ask the selected models for a read-only review.
+
 ## Getting started
 
 1. Choose a conversation or select **＋ New conversation**. Check the working folder and permission.

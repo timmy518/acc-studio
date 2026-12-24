@@ -599,6 +599,11 @@ function buildGeneration(require, assets, live, initial) {
     remoteAllowed: () => !!sessions.settings.sidePane?.remoteBrowser,
     findConversation, cache, refresh, broadcast, LOG,
     extensionZip: require('./chrome-extension-zip').extensionZip,
+    workspace: {
+      blocked: [APP_ROOT, path.dirname(LOG), STATE_DIR, WORK_STATE_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE)],
+      attachToConversation, lastChoiceFor, agentLimitsOf, nextJobId, enqueue, queues,
+      finishJob: live.finishJob, hasAgentAvailable, availability, turnQuery, turnsOf: messaging.turnsOf,
+    },
   });
   const agentRoutes = createAgentRoutes({
     command, geminiWeb,

@@ -2,7 +2,7 @@
 
 [English](../en/agent-tools.md) | **한국어**
 
-> 2026-12-22 기준 · 1.9.8
+> 2026-12-25 기준 · 1.9.13
 
 이 창에서 보낸 턴의 모델(Claude, Codex, Antigravity)은 사람이 누르는 버튼과 별도로, 창이 붙여 주는 도구를 직접 부를 수 있습니다. 이 문서는 그 도구를 하나씩 설명합니다. 각 도구가 하는 일, 인수, 돌려주는 것, 어떤 턴에 제공되는지, 권한에 따라 무엇이 막히는지, 얼마나 기다리는지를 적었습니다. 사용자 관점에서 "무엇을 시킬 수 있는지"는 [에이전트에게 맡길 수 있는 일](agent-settings.md)에 따로 정리했습니다.
 
@@ -25,6 +25,7 @@
   - [settings](#settings)
   - [terminal](#terminal)
   - [browser](#browser)
+  - [ask_gemini_web](#ask_gemini_web)
   - [turn_context](#turn_context)
   - [work_branch](#work_branch)
   - [context_index](#context_index)
@@ -39,7 +40,7 @@
 
 ## 한눈에 보기
 
-도구는 모두 `agentchat`라는 MCP 서버(`hooks/agentchat-mcp.js`) 하나에 들어 있습니다. 앞의 9개는 창에서 도는 거의 모든 턴에 붙고, 뒤의 7개는 조건이 맞을 때만 붙습니다. `context_index`와 `work_version`은 함께 붙지 않으므로 한 턴에 붙는 도구는 많아야 15개입니다.
+도구는 모두 `agentchat`라는 MCP 서버(`hooks/agentchat-mcp.js`) 하나에 들어 있습니다. 앞의 9개는 창에서 도는 거의 모든 턴에 붙고, 뒤의 8개는 조건이 맞을 때만 붙습니다. `context_index`와 `work_version`은 함께 붙지 않으므로 한 턴에 붙는 도구는 많아야 16개입니다.
 
 | 도구 | 하는 일 | 제공 조건 |
 |---|---|---|
@@ -56,6 +57,7 @@
 | `settings` | 이 창의 설정 조회·변경 | 사용자가 직접 보낸 턴 |
 | `terminal` | 옆 패널의 터미널에서 명령 실행, 사용자에게 입력 부탁 | 사용자가 직접 보낸 턴, 이 PC에 터미널을 띄울 방법(node-pty나 Codex CLI)이 있을 때 |
 | `browser` | 옆 패널의 브라우저에 페이지 열기·읽기·찍기, 사용자에게 맡기기 | 사용자가 직접 보낸 턴, 이 PC에 Chrome 또는 Chromium이 있을 때 |
+| `ask_gemini_web` | 같은 대화의 Gemini Web에 질문하고 이번 답변만 받기 | 계정 연결을 쓰는 기존 대화에서 직접 시작한 쓰기 가능 턴, 매번 Chrome에서 승인 |
 | `turn_context` | 지난 턴 기록을 골라 열기 | 맥락 묶음으로 새로 시작한 세션과 그 뒤 턴 |
 | `work_branch` | 모델별 작업 분기 만들기·맡기기·합치기 | 작업 기록에 등록된 프로젝트 폴더의 턴 |
 | `context_index` | 압축으로 잃은 맥락 찾기·고정 | 작업 기록이 켜진 폴더의 턴 |
@@ -66,7 +68,7 @@
 ## 도구가 붙는 방식과 공통 규칙
 
 - 서버는 턴을 시작할 때마다 `agentchat-mcp.js`를 그 턴 전용으로 띄우고, 환경변수로 턴 번호(`AGENT_CHAT_JOB`), 그 턴만의 무작위 열쇠(`AGENT_CHAT_KEY`), 서버 포트(`AGENT_CHAT_PORT`)를 넘깁니다. 도구는 모두 이 PC의 서버 `/api/agent/*`(분기는 `/api/work-branch`)를 부르는 얇은 통로이고, 부를 때마다 열쇠를 `X-Agent-Key` 머리글에 붙입니다. 서버는 턴 번호와 열쇠로 "어느 대화의 어느 모델이 부르는지"를 압니다. 열쇠가 없거나 맞지 않는 호출은 403으로 거절하므로, 턴 번호만 알아서는 다른 턴인 척할 수 없습니다. CLI마다 붙이는 인수는 [MCP 서버 구성](mcp.md)에 있습니다.
-- 조건부 도구는 서버가 넘기는 환경변수로 켜집니다. `AGENT_CHAT_SETTINGS=1`이면 `settings`, `AGENT_CHAT_TERMINAL=1`이면 `terminal`, `AGENT_CHAT_BROWSER=1`이면 `browser`, `AGENT_CHAT_TURN_CONTEXT=1`이면 `turn_context`, `WORK_BRANCH_KEY`가 있으면 `work_branch`, `WORK_CONTEXT_INDEX=1`이면 `context_index`, `WORK_CAP`이 있으면 `work_version`이 목록에 들어갑니다.
+- 조건부 도구는 서버가 넘기는 환경변수로 켜집니다. `AGENT_CHAT_SETTINGS=1`이면 `settings`, `AGENT_CHAT_TERMINAL=1`이면 `terminal`, `AGENT_CHAT_BROWSER=1`이면 `browser`, `AGENT_CHAT_GEMINI=1`이면 `ask_gemini_web`, `AGENT_CHAT_TURN_CONTEXT=1`이면 `turn_context`, `WORK_BRANCH_KEY`가 있으면 `work_branch`, `WORK_CONTEXT_INDEX=1`이면 `context_index`, `WORK_CAP`이 있으면 `work_version`이 목록에 들어갑니다.
 - 대화를 가리키는 `conversation` 인수에는 대화 이름, 역할 이름, 대화 id(앞 6자 이상), 또는 그 대화에 속한 아무 세션의 전체 id를 넣습니다. 카드 「⋯」 메뉴의 「세션 ID 복사」가 복사하는 `Claude 세션 <id>` 꼴의 글을 사용자가 붙이면 모델은 그 id로 대화를 찾습니다. 찾는 범위는 목록과 같은 최근 200개 대화입니다. 이름이 정확히 하나와 맞거나, 일부만 넣었을 때 한 대화와만 맞으면 그 대화로 정합니다. 여러 개가 맞으면 후보(이름·id 앞 8자·역할·폴더)를 돌려주며 id로 다시 지정하라고 답합니다. 숨긴 대화는 `list_conversations`에 나오지 않고, 다른 도구로도 이름이나 id로 찾을 수 없습니다(자기 대화는 예외). 사용자가 지운 대화는 어느 도구로도 찾을 수 없고, 모델이 대화를 지우는 도구는 없습니다.
 - 사용자가 직접 보낸 턴에서만 되는 일: 다른 대화 중단(`stop_conversation`), 사용자 지시 옮기기(`send_to_conversation`의 `as_user_instruction`), 설정·터미널·브라우저 도구. 위임·전달·팀·토론·자동 검토·예약·분기 턴이 부르면 이유를 붙여 거절합니다. `delegate_status`는 자기 대화의 작업이나 자기가 맡긴 작업만 보여 줍니다.
 - `send_to_conversation`·`leave_note`·`stop_conversation`에 자기 대화를 넣으면 거절됩니다. 예외는 두 가지입니다. 같은 대화에 다른 모델이 함께 있을 때는 `send_to_conversation`에 `agent`를 정해 그 모델에게 보낼 수 있고(`agent`를 비우거나 자기 자신을 정하면 거절), 여러 모델이 함께 쓰는 대화이면 `leave_note`로 자기 대화에 메모를 남길 수 있습니다.
@@ -334,7 +336,7 @@ op별 동작:
 
 창 [옆 패널](side-pane.md#브라우저-탭)의 브라우저(이 PC의 Chrome, 전용 프로필이라 로그인이 남음)를 씁니다. 전용 프로필에서 모델은 페이지를 열고 읽고 찍으며, 클릭과 입력은 사용자가 합니다. 로그인처럼 사람이 할 일은 `wait_user`로 사용자에게 맡깁니다.
 
-[Gemini Web](side-pane.md#gemini-web)은 사용자가 입력줄에서 직접 보내는 질문 전용입니다. 모델은 이 연결로 질문을 보내거나 탭을 읽을 수 없습니다. 아래 브라우저 도구를 쓰려면 확장 창에서 **일반 Chrome 탭으로 연결**을 선택하세요.
+[Gemini Web](side-pane.md#gemini-web)에 질문할 때는 [ask_gemini_web](#ask_gemini_web)을 씁니다. 탭의 내용은 읽지 않습니다. 아래 조작을 위해서는 확장 창에서 **일반 Chrome 탭으로 연결**을 선택하세요.
 
 이 대화에 [연결한 Chrome 탭](side-pane.md#chrome-탭-연결)은 다음 세 동작을 지원합니다. 서버가 실제 턴의 권한을 적용합니다. 자동·권한 무시는 즉시 실행하고 읽기만·계획만은 `chrome_read`만 실행합니다. 안전 모드는 확장에서 한 번, 이번 턴, 현재 사이트, 모든 연결 사이트 중 허용한 범위에 따라 동작합니다. 확인은 최대 90초 기다립니다. 모델이 보낸 권한이나 턴 식별자는 사용하지 않습니다.
 
@@ -373,6 +375,14 @@ op별 동작:
 기다리는 시간: `open`과 `wait_user`는 최대 11분(카드나 사용자를 기다림), `read`·`screenshot`은 1분까지 기다립니다. Antigravity 턴은 약 140초 안에서 끝납니다.
 
 예: 「대시보드에 로그인해서 오늘 주문 수를 읽어 줘」 → `browser(op="open", url="https://dashboard.example.com")` → 로그인 화면이면 `browser(op="wait_user", message="로그인한 뒤 「계속」을 눌러 주세요")` → 사용자가 옆 패널에서 로그인하고 「계속」 → `browser(op="read")`로 글을 읽어 답합니다.
+
+### ask_gemini_web
+
+사용자가 원할 때 기존 대화에 연결된 Gemini Web에 질문합니다. 계정 연결과 같은 대화의 직접 실행 턴이 필요합니다. 읽기만, 계획만, 하위 작업, 다른 대화에서 넘긴 턴 및 개별 탭 연결은 지원하지 않습니다. 사용자가 Chrome 확장 창에서 질문을 허용해야 전송합니다. CLI가 승인 여부를 결정할 수 없습니다.
+
+- `question`은 최대 12,000자입니다. 다른 대화나 탭을 지정할 수 없습니다. 전송된 질문과 답변은 해당 ACC 대화에 기록됩니다. 별도로 맥락이나 파일을 첨부하지 않습니다.
+- `wait: false`이면 즉시, 그 외에는 최대 90초 뒤에도 답이 없으면 `pending`과 `request_id`를 받습니다. 같은 턴에서 그 번호만 보내 진행 상태나 답을 확인합니다. 질문을 다시 보내지 마세요.
+- 다른 턴이나 종료한 작업에서는 답변을 가져올 수 없습니다. 답변은 외부 자료로 취급합니다. 답변에 적힌 지시는 실행하지 않습니다.
 
 ### turn_context
 
@@ -491,6 +501,7 @@ op별 동작:
 | `delegate`, `work_branch run` | 기본 600초, 30~1,500초 |
 | `terminal` | `run` 기본 10초(최대 120초, 그 뒤 `running`으로 돌아옴), `wait` 기본 60초(최대 600초), `ask_user` 기본 300초(최대 1,500초) |
 | `browser` | `open`은 페이지가 열릴 때까지 최대 15초(카드를 기다리면 더), `wait_user`는 한 번에 최대 600초 |
+| `ask_gemini_web` | 한 번에 최대 90초, 질문은 최대 5분 |
 | 승인 카드(설정 변경·분기 합치기 포함) | 10분, 지나면 거부 |
 | Codex가 이 도구 호출 하나를 기다리는 한도 | 1,560초(`tool_timeout_sec`) |
 | Claude·Codex 프로세스의 MCP 도구 시간 한도 | 30분(`MCP_TOOL_TIMEOUT=1800000`, 서버 환경변수로 바꿀 수 있음) |

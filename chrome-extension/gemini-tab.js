@@ -2,11 +2,13 @@
 
 // Serialized by chrome.scripting after a toolbar click. This is the only code
 // on the Gemini page. No ACC URL, login, selector or transcript is passed in.
-function installGeminiTab(name, nonce) {
+function installGeminiTab(name, nonce, workspace = false) {
   const route = () => location.origin === 'https://gemini.google.com' &&
     /^\/(?:u\/\d+\/)?app(?:\/[a-zA-Z0-9_-]+)?\/?$/.test(location.pathname);
   if (window !== top || !route() || globalThis.accGeminiSelection?.nonce !== nonce ||
       globalThis.accGeminiSelection.href !== location.href) return 'invalid';
+  const sameUser = globalThis.accGeminiSelection.sameUser;
+  if (workspace && !sameUser?.()) return 'login';
   const accountRoute = new URL(location.href).searchParams.get('authuser');
   if (globalThis.accStudioTab) return 'busy';
   globalThis.accStudioTab = true;
@@ -57,7 +59,7 @@ function installGeminiTab(name, nonce) {
       (!b.closest('input-area-v2') || b.closest('input-area-v2').contains(el))));
   }
   function valid() {
-    if (!route() || new URL(location.href).searchParams.get('authuser') !== accountRoute || signedOut()) return false;
+    if (workspace && !sameUser?.() || !route() || new URL(location.href).searchParams.get('authuser') !== accountRoute || signedOut()) return false;
     if (location.pathname === path) return true;
     // A blank chat gets one conversation ID on its first send. Never follow
     // the user to a different conversation, account or new blank chat.
@@ -85,7 +87,7 @@ function installGeminiTab(name, nonce) {
     const id = task.id;
     clearInterval(task.timer);
     task = null;
-    port.postMessage(answer ? { type: 'answer', id, answer } : { type: 'failed', id, code });
+    port.postMessage(answer ? { type: 'answer', id, answer, path:location.pathname } : { type: 'failed', id, code });
   }
   const queries = () => all(document, 'user-query,[data-test-id="user-query"]').filter(
     q => !q.parentElement?.closest('user-query,[data-test-id="user-query"]'));
@@ -172,6 +174,7 @@ function installGeminiTab(name, nonce) {
     if (!button) return finish('unavailable');
     t.questions = new Set(queries());
     t.responses = new Set(responses());
+    if (workspace && /\/app\/?$/.test(path) && (t.questions.size || t.responses.size)) return finish('changed');
     t.clicked = true;
     // One dispatch, even when the page goes offline before acknowledging it.
     button.click();

@@ -4,6 +4,11 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.13 — 2026-12-25
+
+- [Gemini Web](docs/en/side-pane.md#gemini-web) now connects one account across conversations with Chrome extension 1.4.0. Resume each chat, opt into reconnection, preview recent context, review tool requests and share results. Gemini can lead assignments, debate or compare answers.
+- Direct CLI turns can use [ask_gemini_web](docs/en/agent-tools.md#ask_gemini_web) to consult the matching Gemini chat. Each question requires approval in Chrome.
+
 ## 1.9.12 — 2026-12-24
 
 - Added [Gemini Web](docs/en/side-pane.md#gemini-web) to the PC composer. Chrome extension 1.3.0 sends each question to the Gemini tab you select and saves the new reply in the same conversation. Review requests from another ACC sign-in individually in Chrome, or save a pasted reply manually.

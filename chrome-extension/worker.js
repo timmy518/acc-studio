@@ -1,6 +1,63 @@
 'use strict';
 
-importScripts('profile.js');
+importScripts('profile.js','gemini-workspace.js');
+
+// Optional one-time restore on a new Chrome session. It never opens a site
+// or sends text. It requires existing signed-in tabs on both origins.
+let restoringGemini = false, restoreRetry;
+async function restoreGemini(retries = 3) {
+  if (restoringGemini) return;
+  restoringGemini = true;
+  clearTimeout(restoreRetry);
+  try {
+    await profile.ready;
+    const server = profile.saved();
+    if (!server || (await chrome.storage.session.get(openedKey))[openedKey]) return;
+    const saved = await chrome.storage.local.get([rememberKey,'acc.gemini.salt.v1']);
+    const user = saved[rememberKey], salt = saved['acc.gemini.salt.v1'];
+    if (!salt || user?.server !== server || !user.fingerprint || !await chrome.permissions.contains(geminiGrant)) return;
+    // An SPA may not have mounted the editor or signed-in header at load.
+    if (retries) restoreRetry = setTimeout(()=>restoreGemini(retries-1).catch(()=>{}),3500);
+    if (!(await profile.find(server,'workspace')).length) return;
+    const tabs = await chrome.tabs.query({url:geminiGrant.origins});
+    for (const tab of tabs) {
+      if (tab.incognito || tab.status !== 'complete' || tab.pendingUrl) continue;
+      const nonce = crypto.randomUUID();
+      const [x] = await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},world:'ISOLATED',
+        func:identifyGemini,args:[salt,nonce,false,user.fingerprint]}).catch(()=>[]);
+      if (!x?.documentId || x.frameId !== 0 || x.result?.fingerprint !== user.fingerprint || !x.result.ready) continue;
+      if (profile.saved() !== server || (await chrome.storage.session.get(openedKey))[openedKey]) return;
+      if ((await chrome.storage.local.get(rememberKey))[rememberKey]?.fingerprint !== user.fingerprint) return;
+      clearTimeout(restoreRetry);
+      await chrome.storage.session.set({[openedKey]:true});
+      const ref = [tab.id,x.documentId,nonce,'restore'].join('/');
+      await chrome.windows.create({type:'popup',focused:false,width:462,height:644,
+        url:chrome.runtime.getURL('gemini.html')+'#'+ref});
+      return;
+    }
+  } finally { restoringGemini = false; }
+}
+chrome.runtime.onStartup.addListener(()=>{ restoreGemini().catch(()=>{}); });
+chrome.tabs.onUpdated.addListener((_,change,tab)=>{
+  if (change.status !== 'complete' || !tab.url || tab.incognito) return;
+  // A cold service worker can receive the tab event before local storage
+  // resolves. Wait for the saved address before deciding which tab changed.
+  profile.ready.then(()=>{
+    const server = profile.saved();
+    if (server && ['https://gemini.google.com',server].includes(profile.origin(tab.url))) return restoreGemini();
+  }).catch(()=>{});
+});
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if (area==='local' && changes['acc.profile.origin.v1']) {
+    chrome.storage.local.get(rememberKey).then(v=>{
+      if (v[rememberKey]?.server !== changes['acc.profile.origin.v1'].newValue) return chrome.storage.local.remove(rememberKey);
+    }).catch(()=>{});
+  }
+});
+chrome.permissions.onRemoved.addListener(()=>chrome.permissions.contains(geminiGrant).then(ok=>{
+  if (!ok) return chrome.storage.local.remove(rememberKey);
+}).catch(()=>{}));
+
 // A browser without the optional ACC grant exposes no matching URL here.
 // Loading the registered ACC page marks it ready, with no target selected.
 chrome.tabs.onUpdated.addListener((_, change, tab) => {
@@ -8,8 +65,8 @@ chrome.tabs.onUpdated.addListener((_, change, tab) => {
 });
 chrome.permissions.onRemoved.addListener(() => profile.lostPermission().catch(() => {}));
 
-// Only a toolbar click selects a target. The optional permission is for
-// one ACC host, so the popup can find its signed-in conversation.
+// A toolbar click selects the initial tab. Only an explicitly remembered
+// Gemini account may restore a workspace on a later browser start.
 chrome.action.onClicked.addListener(async tab => {
   let key = 'invalid';
   try {

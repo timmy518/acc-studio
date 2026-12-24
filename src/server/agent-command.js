@@ -18,7 +18,10 @@ function createAgentCommand({
     else if (shouldVersion(job.cwd)) env.WORK_CONTEXT_INDEX = '1';
     if (job.branchKey) env.WORK_BRANCH_KEY = job.branchKey;
     if (tcToolOn(job)) env.AGENT_CHAT_TURN_CONTEXT = '1';
-    if (settingsToolOn(job)) env.AGENT_CHAT_SETTINGS = '1';
+    if (settingsToolOn(job)) {
+      env.AGENT_CHAT_SETTINGS = '1';
+      if (job.root && !job.worker && !['plan','readonly'].includes(job.mode)) env.AGENT_CHAT_GEMINI = '1';
+    }
     if (termToolOn(job)) env.AGENT_CHAT_TERMINAL = '1';
     if (browserToolOn(job)) env.AGENT_CHAT_BROWSER = '1';
     return env;

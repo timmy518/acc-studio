@@ -63,6 +63,7 @@ const SUITES = [
   ['limits/claude', 'window', s('tests/limits/claude-limits-test.js')],
   ['claude-cli', 'window', s('tests/claude-cli/claude-cli-test.js')],
   ['usage-cost', 'window', s('tests/usage/usage-cost-test.js')],
+  ['gemini-queue', 'window', s('tests/browser-pane/gemini-queue.js')],
   ['subagents', 'window', s('tests/subagents/subagents-test.js')],
   ['token-opt', 'window', s('tests/token-opt/token-opt-test.js')],
   ['work-branch', 'window', s('tests/work-branch/work-branch-test.js')],
@@ -112,6 +113,7 @@ function missing(needs) {
 const LEFT_OUT = {
   'tests/browser-pane/chrome-extension.js': 'npm run test:chrome with disposable Chrome for Testing',
   'tests/browser-pane/gemini-web.js': 'npm run test:chrome with an intercepted Gemini tab',
+  'tests/browser-pane/gemini-restart.js': 'npm run test:chrome with a private test profile across four browser starts',
   'tests/shared-conversation/fake-cli.js': 'helper: the fake claude / codex / agy CLI the window suites start',
   'tests/shared-conversation/instance.js': 'helper: starts a test server instance',
   'tests/codex-appserver/fake/app-server': 'helper: the scripted stand-in for `codex app-server`',

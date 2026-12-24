@@ -661,3 +661,32 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   #gwDialog .gw-scroll, #gwDialog .gw-top { padding: 12px }
   #gwDialog textarea { font-size: 16px }
 }
+#gwOptions { display: grid; gap: 10px; margin: 14px 0 0 }
+#gwOptions .gw-line, #gwPeers, #gwOptions label { display: flex; gap: 7px; align-items: center; flex-wrap: wrap }
+#gwOptions label { cursor: pointer; color: var(--bright) }
+#gwOptions input { margin: 0; accent-color: var(--accent); width: 14px; height: 14px }
+#gwDialog #gwStyle { color: var(--bright); background: var(--panel); font: inherit; padding: 5px 9px; border: 1px solid var(--line2); max-width: 100% }
+#gwOptions .gw-line, #gwPeers { gap: 8px 14px }
+#gwFreshBox { margin-left: auto }
+#gwDialog #gwPolicy, #gwPreview p { margin: 0; line-height: 1.5 }
+#gwDialog #gwContext { margin-top: 7px }
+#gwReview { border: 1px solid var(--gemini-web); background: var(--user-bg); margin: 12px 0 10px; padding: 12px }
+#gwReview h3 { margin: 0; font-size: 14px; color: var(--bright) }
+#gwDialog #gwReviewHelp { color: var(--bright); white-space: pre-line }
+#gwReview pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 230px; overflow-y: auto; padding: 10px; background: var(--bg); font-size: 12px; line-height: 1.55; margin: 10px 0 }
+#gwProposal { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); gap: 5px 10px; align-items: baseline; margin: 12px 0 }
+#gwProposal strong { font-size: 12px; color: var(--bright); max-width: 120px; word-break: normal }
+#gwProposal pre { margin: 0; padding: 6px 10px; min-width: 0; word-break: break-word; border-inline-start: 2px solid var(--line2) }
+#gwProposal .gw-before { border-color: var(--warn) }
+#gwProposal .gw-after { border-color: var(--accent) }
+#gwDialog #gwResult { margin: 0 0 10px; min-height: 152px }
+#gwDialog:is([data-link="proposal"],[data-link="result"]) #gwStatus { color: var(--warn) }
+#gwDialog:is([data-link="proposal"],[data-link="result"],[data-link="running"]) :is(#gwOptions,.gw-label,#gwQuestion,.gw-hint,#gwSend,#gwManual) { display: none }
+#gwDialog :is(#gwOptions,#gwReview,#gwPreview) { min-width: 0 }
+@media (max-width: 470px) {
+  #gwOptions #gwFreshBox { margin-left: 0 }
+  #gwProposal { grid-template-columns: minmax(0, 1fr) }
+  #gwProposal strong { max-width: none }
+  #gwDialog #gwReview .gw-actions { gap: 6px }
+  #gwReview .gw-space { display: none }
+}

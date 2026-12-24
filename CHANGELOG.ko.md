@@ -4,6 +4,11 @@
 
 ACC Studio에서 사용자가 알아야 할 변화를 버전별로 적습니다. 가장 새 것이 위에 있습니다. 버전은 `package.json`의 `version`입니다.
 
+## 1.9.13 — 2026-12-25
+
+- [Gemini Web](docs/ko/side-pane.md#gemini-web)에서 Chrome 확장 1.4.0으로 한 계정을 모든 대화에 연결합니다. 대화별 탭 복원, 선택한 계정의 자동 재연결, 최근 기록 미리보기, 도구 실행과 결과 공유, 지휘·토론·답변 비교를 지원합니다.
+- 직접 시작한 CLI 턴에서 [ask_gemini_web](docs/ko/agent-tools.md#ask_gemini_web)으로 같은 대화의 Gemini에 물어볼 수 있습니다. Chrome에서 한 건씩 확인합니다.
+
 ## 1.9.12 — 2026-12-24
 
 - PC판 입력줄에 [Gemini Web](docs/ko/side-pane.md#gemini-web)을 추가했습니다. Chrome 확장 1.3.0에서 직접 고른 Gemini 탭에 질문하고 새 답변을 같은 대화에 기록합니다. 다른 ACC 로그인에서 보낸 질문은 Chrome에서 건별로 확인합니다. 직접 붙여넣어 기록하는 방법도 지원합니다.

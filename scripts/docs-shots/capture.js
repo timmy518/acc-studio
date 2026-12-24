@@ -627,7 +627,13 @@ async function shoot(page, st, shot) {
         server = 'https://acc.example.com';
         const titles = ko ? ['가격 반올림 검토', '결제 단계 확인'] : ['Review rounding', 'Check the checkout flow'];
         const rows = titles.map((title, i) => ({ title, conv: ['0424a0a2', '8e4521b4'][i] }));
+        hostRow = rows[0];
         if (${shot.geminiPanel === 'choose'}) choose(rows);
+        else if (${shot.geminiPanel === 'account'}) {
+          row = hostRow;
+          hub = {};
+          render('ready',ko ? '모든 대화에 연결됐습니다' : 'Connected to all conversations',accountKeep);
+        }
         else {
           row = rows[0];
           fromAcc({ type:'request', id:'demo', review:true, question: ko ? '가격을 반올림할 때 어떤 경우를 확인하면 좋을까요?' : 'Which cases should I check when rounding a price?' });

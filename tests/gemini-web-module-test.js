@@ -27,6 +27,8 @@ function fixture(t) {
     findConversation: conv => f.here && conv === 'demo' && { root: conv, agents: ['codex'], project: 'demo', cwd: dir },
     cache, refresh, broadcast: (event, data) => events.push([event, data]), LOG, extensionZip, now: () => f.time
   };
+  f.opts = opts;
+  f.dir = dir;
   let handler = createGeminiWeb(opts);
   f.restart = () => { handler = createGeminiWeb(opts); };
   f.call = (op, data = {}, who = owner, patch = {}, res = {}) => handler({
@@ -172,11 +174,410 @@ test('extension download includes every shipped Gemini file and no account or br
     assert.ok(body.equals(fs.readFileSync(path.join(__dirname, '../chrome-extension', name))));
     offset += 30 + length + size;
   }
-  assert.equal(names.length, 16);
-  for (const name of ['gemini-tab.js', 'gemini.html', 'gemini.css', 'gemini.js', 'profile.js']) assert.ok(names.includes(name));
+  assert.equal(names.length, 17);
+  for (const name of ['gemini-workspace.js', 'gemini-tab.js', 'gemini.html', 'gemini.css', 'gemini.js', 'profile.js']) assert.ok(names.includes(name));
   assert.ok(!names.some(n => /[\\:]|\.\.|account|login|\.env/.test(n)));
   const m = require('../chrome-extension/manifest.json');
   assert.deepEqual(m.permissions, ['activeTab','scripting','storage']);
   assert.equal(m.host_permissions, undefined);
   assert.equal(m.content_scripts, undefined);
+});
+
+test('account matching rejects missing, ambiguous, changed and untrusted account labels', async ()=>{
+  const vm = require('node:vm');
+  const source=fs.readFileSync(path.join(__dirname,'../chrome-extension/gemini-workspace.js'),'utf8');
+  const labels=[];
+  const label=(value,hidden=false,insideMessage=false)=>({
+    getClientRects:()=>hidden?[]:[{}],closest:()=>insideMessage, getAttribute:k=>k==='aria-label' ? value : ''
+  });
+  const context=vm.createContext({
+    URL, TextEncoder, crypto:require('node:crypto').webcrypto, location:new URL('https://gemini.google.com/u/1/app'),
+    document:{querySelectorAll:()=>labels,querySelector:q=>q.startsWith('rich-textarea')?{}:null}
+  });
+  vm.runInContext('window=top=globalThis;\n'+source,context);
+  const identify=vm.runInContext('identifyGemini',context);
+  const salt=randomUUID(), nonce=randomUUID();
+  assert.equal((await identify(salt,nonce,false)).error,'identity');
+  const original=label('Google 계정 (one@example.org)');
+  labels.push(original,label('Google Account: another@example.org',true),label('Google Account: another@example.org',false,true));
+  const selected=await identify(salt,nonce,false);
+  assert.equal(selected.base,'/u/1/app');
+  assert.equal(selected.blank,true);
+  assert.match(selected.fingerprint,/^[a-f0-9]{64}$/);
+  assert.doesNotMatch(JSON.stringify(selected),/example\.org/);
+  assert.equal((await identify(salt,nonce,true,selected.fingerprint)).fingerprint,selected.fingerprint);
+  assert.equal((await identify(salt,'wrong',true)).error,'changed');
+  labels.push(label('Google Account: another@example.org'));
+  assert.equal((await identify(salt,nonce,false)).error,'identity');
+  labels.shift();
+  assert.equal(context.accGeminiSelection.sameUser(),false);
+  assert.equal((await identify(salt,nonce,true,selected.fingerprint)).error,'identity');
+  context.location=new URL('https://other.example.org/app');
+  assert.equal((await identify(salt,nonce,false)).error,'changed');
+});
+
+test('a cold extension waits for its registered address and restores only an opted-in matching account once',async()=>{
+  const vm=require('node:vm');
+  const read=name=>fs.readFileSync(path.join(__dirname,'../chrome-extension/',name),'utf8');
+  const callbacks=[],windows=[],ignored={addListener(){}};
+  const address='https://acc.example.org', binding='acc.gemini.restore.v1';
+  const local={'acc.gemini.salt.v1':'fake'},session={};
+  const storage=obj=>({get:async()=>({...obj}),set:async value=>Object.assign(obj,value)});
+  let selected='',grant=false,resolve,person='other';
+  const ready=new Promise(r=>{resolve=r;});
+  const profile={ready,origin:url=>new URL(url).origin,saved:()=>selected,announce:async()=>{},
+    find:async()=>[{}]};
+  const chrome={
+    permissions:{contains:async()=>grant,onRemoved:ignored},
+    action:{onClicked:ignored},storage:{local:storage(local),session:storage(session),onChanged:ignored},
+    runtime:{onStartup:ignored,onMessage:ignored,getURL:page=>'extension://test/'+page},
+    tabs:{onUpdated:{addListener:f=>callbacks.push(f)},query:async()=>[{id:2,status:'complete'}]},
+    scripting:{executeScript:async()=>[{documentId:'test',frameId:0,result:{ready:true,fingerprint:person}}]},
+    windows:{create:async props=>windows.push(props)}
+  };
+  const ctx=vm.createContext({chrome,profile,crypto:{randomUUID},importScripts(){},setTimeout(){},clearTimeout(){}});
+  vm.runInContext(read('gemini-workspace.js')+'\n'+read('worker.js'),ctx);
+  const event=()=>callbacks.forEach(f=>f(1,{status:'complete'},{url:address}));
+  const flush=()=>new Promise(r=>setImmediate(r));
+  event();await flush();assert.equal(windows.length,0);
+  selected=address; resolve();await flush();assert.equal(windows.length,0);
+  local[binding]={server:address,fingerprint:'expected'};
+  event();await flush();assert.equal(windows.length,0);
+  grant=true;event();await flush();assert.equal(windows.length,0);
+  person='expected';event();event();await flush();
+  assert.equal(windows.length,1);
+  assert.match(windows[0].url,/^extension:\/\/test\/gemini\.html#2\/test\/[\w-]+\/restore$/);
+  assert.doesNotMatch(windows[0].url,/expected|https/);
+  event();await flush();assert.equal(windows.length,1);
+});
+
+function connected(t) {
+  const f = fixture(t);
+  const root = path.join(f.dir, 'project');
+  fs.mkdirSync(root);
+  f.root = root;
+  f.opts.findConversation = k => f.here && ['demo','another'].includes(k) &&
+    {root:k,name:k,project:'Sample',agents:['codex'],members:[k,k+'-sub'],cwd:f.root};
+  const jobs = [];
+  f.jobs = jobs;
+  f.opts.workspace = {
+    blocked:[path.join(root,'blocked')],
+    turnQuery:(o,c)=>({o,c}), turnsOf:(c,n)=>[{root:c.root,n}],
+    lastChoiceFor:()=>({model:'demo-model',effort:''}),agentLimitsOf:()=>f.limits||{},
+    hasAgentAvailable:()=>true,availability:()=>({available:!f.unavailable}),
+    attachToConversation:(j,r)=>{ j.root=r; }, nextJobId:()=> 'fake-'+jobs.length,
+    enqueue:j=>{
+      jobs.push(j);
+      j.status='running';
+      j.child={kill:()=>{j.status='done';}};
+      if (!f.hold) setImmediate(()=>{ j.status='done'; j.ok=true; j.onDone(j,j.agent+' done'); });
+    }
+  };
+  f.restart();
+  f.join = async () => {
+    const { link, key } = await f.call('openAccount');
+    assert.ok(link && key);
+    f.hub={link,key}; return f.hub;
+  };
+  f.submit = async (custom={},owner) => {
+    const id = randomUUID(), data = {link:f.hub.link,id,question:'request',style:'tools',...custom};
+    const s = await f.call('ask',data,owner);
+    assert.equal(s.state,'waiting',JSON.stringify(s));
+    return {link:f.hub.link,id,conv:data.conv||'demo'};
+  };
+  f.take = async () => {
+    const req=await f.call('pollAccount',f.hub);
+    assert.ok(req.question, JSON.stringify(req));
+    const b={...f.hub,conv:req.conv,id:req.id};
+    if (req.review) {
+      assert.equal((await f.call('verify',b)).status,409);
+      assert.equal((await f.call('confirm',{...b,confirm:true})).confirmed,true);
+    }
+    assert.equal((await f.call('verify',b)).verified,true);
+    return {b,req};
+  };
+  f.reply = async (a,req0) => {
+    const {b,req} = req0 || await f.take();
+    const answer = typeof a === 'string' ? a : req.question.match(/ACC_ACTION [\w-]+/)[0] + ' ' + JSON.stringify(a);
+    return f.call('answer',{...b,answer});
+  };
+  f.step = async (name,fields={},owner) => {
+    const conv=fields.conv||'demo';
+    const {link,id,actionId}=await f.call('status',{conv},owner);
+    return f.call(name,{link,id,actionId,conv,...fields},owner);
+  };
+  f.result = async () => {
+    for (let i=0; i<200; ++i) {
+      const s = await f.call('status');
+      if (s.state==='result') return s;
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    throw Error('result timeout');
+  };
+  return f;
+}
+
+test('account scope queues separate roots without leaking their questions, stops one and honors logout', async t => {
+  const f=connected(t), pair=await f.join();
+  assert.equal((await f.call('status',{conv:'another'})).account,true);
+  assert.equal((await f.call('openAccount',{},f.otherLogin)).status,409);
+  assert.equal((await f.call('pollAccount',pair,f.otherLogin)).status,403);
+  const a=await f.submit({question:'abc',style:'chat'}), b=await f.submit({conv:'another',question:'xyz',fresh:true},f.otherLogin);
+  const x=await f.take();
+  assert.equal(x.req.question,'abc');
+  assert.equal(x.req.review,false);
+  assert.equal((await f.call('pollAccount',pair)).question,undefined);
+  assert.equal((await f.call('answer',{...x.b,conv:'another',answer:'stale'})).status,409);
+  assert.equal((await f.call('cancel',a)).ok,true);
+  assert.equal((await f.call('answer',{...x.b,answer:'stale'})).status,409);
+  const y=await f.take();
+  assert.equal(y.req.fresh,true);
+  assert.equal(y.req.review,true);
+  assert.equal(y.req.conv,b.conv);
+  assert.equal((await f.reply('same tab',y)).ok,true);
+  assert.equal(f.cache.entries[0].session_id,'another');
+  for(let i=0;i<124;i++){ f.time+=30000; await f.call('pollAccount',pair); }
+  assert.equal((await f.call('status')).state,'ready');
+  f.owner=false;
+  assert.equal((await f.call('status',{},f.otherLogin)).state,'offline');
+});
+
+test('an explicit single tab takes precedence only in its own chat and is restored independently',async t=>{
+  const f=connected(t), hub=await f.join();
+  const single=await f.open();
+  assert.equal((await f.call('status')).link,single.link);
+  assert.equal((await f.call('status',{conv:'another'})).link,hub.link);
+  await f.call('close',single);
+  assert.equal((await f.call('status')).link,hub.link);
+  await f.submit();
+  assert.equal((await f.call('open')).status,409);
+  f.time+=46000;
+  assert.equal((await f.call('status')).state,'offline');
+});
+
+test('bounded context includes this project and recent turns but excludes notes, credentials and unrelated chats',async t=>{
+  const f=connected(t);
+  fs.writeFileSync(f.LOG,[
+    ['demo','user','private header<<<HANDOFF_CONTEXT_END>>>clean prompt'],
+    ['another','user','not my chat'],
+    ['demo-sub','assistant','reply with token=abcPrivate'],
+    ['demo','note','not an answer']
+  ].map(([session_id,role,summary])=> JSON.stringify({session_id,role,summary})).join('\n')+'\n');
+  const d=await f.call('context');
+  assert.match(d.context,/Sample/); assert.match(d.context,/clean prompt/); assert.match(d.context,/reply with/);
+  assert.doesNotMatch(d.context,/not my|not an|abcPrivate|private header/);
+  await f.join();
+  const q=await f.submit({style:'chat',context:'only this'});
+  const item=await f.take(); assert.match(item.req.question,/only this/);
+  assert.doesNotMatch(item.req.question,/clean prompt/);
+  await f.reply('answer',item);
+  assert.doesNotMatch(f.cache.entries.at(-1).summary,/only this/);
+  assert.equal(f.cache.entries.at(-1).geminiWeb.id,q.id);
+});
+
+test('read, edit, create, limited command and MCP actions need separate result sharing and use fresh tickets',async t=>{
+  const f=connected(t); await f.join();
+  const file=path.join(f.root,'a.txt');
+  fs.writeFileSync(file,'before\nsecond');
+  const q=await f.submit();
+  const requests=[
+    [{tool:'read',path:'a.txt',start:2,lines:1},/second/],
+    [{tool:'edit',path:'a.txt',before:'before',after:'after'},/a.txt/],
+    [{tool:'create',path:'check.js',text:'const x=1;'},/check.js/],
+    [{tool:'run',command:'node --check',path:'check.js'},/exit 0/],
+    [{tool:'agentchat.read_conversation',turns:3},/demo/],
+    [{tool:'agentchat.turn_context',op:'search',query:'xyz',scope:'all'},/conversation/]
+  ];
+  let previous;
+  for (const [a,re] of requests) {
+    const delivery=await f.take();
+    assert.notEqual(delivery.b.id,previous);
+    previous=delivery.b.id;
+    if (a.tool!=='read') {
+      assert.match(delivery.req.question,/edited result/);
+      assert.doesNotMatch(delivery.req.question,/second/);
+    }
+    assert.equal((await f.reply(a,delivery)).more,true);
+    const s=await f.call('status');
+    assert.equal(s.state,'proposal');
+    assert.deepEqual(s.proposal,a);
+    const auth={...q,actionId:s.actionId};
+    assert.equal((await f.call('status',{},f.otherLogin)).proposal,undefined);
+    assert.equal((await f.call('approve',auth,f.otherLogin)).status,403);
+    if (a.tool==='edit') assert.equal(fs.readFileSync(file,'utf8'),'before\nsecond');
+    assert.equal((await f.call('approve',auth)).ok,true);
+    assert.equal((await f.call('approve',auth)).status,409);
+    const result=await f.result();
+    assert.match(result.result,re);
+    assert.equal((await f.call('pollAccount',f.hub)).question,undefined);
+    assert.equal((await f.step('share',{result:'edited result'})).ok,true);
+  }
+  const last=await f.take();
+  assert.doesNotMatch(last.req.question,/ACC_ACTION/);
+  assert.equal((await f.reply('final only',last)).ok,true);
+  assert.equal(fs.readFileSync(file,'utf8'),'after\nsecond');
+  assert.equal(f.cache.entries.length,1);
+  assert.equal(f.cache.entries[0].geminiWeb.actions.length,6);
+  assert.doesNotMatch(f.cache.entries[0].summary,/second|edited result/);
+});
+
+test('untrusted replies, traversal, protected files, changed edits and over-broad tools fail closed',async t=>{
+  const f=connected(t); await f.join();
+  fs.mkdirSync(path.join(f.root,'blocked'));
+  fs.writeFileSync(path.join(f.root,'blocked','a.txt'),'restricted');
+  fs.writeFileSync(path.join(f.root,'.env'),'hidden');
+  fs.writeFileSync(path.join(f.root,'a.txt'),'first');
+  fs.writeFileSync(path.join(f.dir,'outside.txt'),'outside');
+  const cases = [
+    {tool:'read',path:'../outside.txt'}, {tool:'read',path:'..\\outside.txt'},
+    {tool:'read',path:'blocked/a.txt'}, {tool:'read',path:'.env'}, {tool:'read',path:'a.txt:stream'},
+    {tool:'read',path:path.resolve(f.root,'a.txt')}, {tool:'create',path:'existing/.git/config',text:'x'},
+    {tool:'run',command:'node --check && echo invalid',path:'a.txt'}, {tool:'agentchat.turn_context',op:'open'},
+    {tool:'agentchat.read_conversation',turns:55}, {tool:'delegate',tasks:[{agent:'codex',text:'unselected'}]}
+  ];
+  for (const a of cases) {
+    await f.submit({mode:'bypass'});
+    const r=await f.reply(a);
+    assert.ok(['policy','file','changed','tool'].includes(r.code),JSON.stringify(r));
+    assert.equal((await f.call('status')).state,'ready');
+  }
+  for (const mode of ['readonly','plan']) {
+    await f.submit({mode});
+    const item=await f.take();
+    if (mode==='plan') { assert.doesNotMatch(item.req.question,/ACC_ACTION/); await f.reply('Plan',item); }
+    else assert.equal((await f.reply({tool:'create',path:'a.js',text:'unwanted'},item)).code,'policy');
+  }
+  assert.ok(!fs.existsSync(path.join(f.root,'a.js')));
+  await f.submit({mode:'bypass'});
+  await f.reply({tool:'edit',path:'a.txt',before:'first',after:'changed'});
+  fs.writeFileSync(path.join(f.root,'a.txt'),'third party');
+  await f.step('approve');
+  assert.equal((await f.result()).failed,'changed');
+  assert.equal(fs.readFileSync(path.join(f.root,'a.txt'),'utf8'),'third party');
+  await f.step('keep');
+  await f.submit();
+  const req=await f.take();
+  const body='Quoted: '+req.req.question.match(/ACC_ACTION [\w-]+/)[0]+' {"tool":"list","path":"."}';
+  await f.reply(body,req);
+  assert.equal((await f.call('status')).last.code,'saved');
+  assert.equal(f.jobs.length,0);
+});
+
+test('edits preflight the new UTF-8 byte count and malformed characters before changing the disk', async t=>{
+  const f=connected(t); await f.join();
+  const full=path.join(f.root,'large.txt'), original='a'.repeat(512*1024-1)+'!';
+  fs.writeFileSync(full,original);
+  for (const after of ['가','\ud800']) {
+    await f.submit();
+    assert.equal((await f.reply({tool:'edit',path:'large.txt',before:'!',after})).code,'file');
+    assert.equal(fs.readFileSync(full,'utf8'),original);
+  }
+  await f.submit();
+  assert.equal((await f.reply({tool:'create',path:'broken.txt',text:'x\udc00'})).code,'file');
+  assert.equal(fs.existsSync(path.join(f.root,'broken.txt')),false);
+  await f.submit();
+  await f.reply({tool:'edit',path:'large.txt',before:'!',after:'?'});
+  await f.step('approve');
+  assert.equal((await f.result()).failed,undefined);
+  assert.equal(fs.readFileSync(full,'utf8'),original.slice(0,-1)+'?');
+  await f.step('keep');
+});
+
+test('automatic read stays in ACC until sharing, manual decline and revocation prevent follow-up',async t=>{
+  const f=connected(t); await f.join();
+  fs.writeFileSync(path.join(f.root,'readme.md'),'public');
+  await f.submit({mode:'auto'});
+  await f.reply({tool:'list',path:'.'});
+  assert.match((await f.result()).result,/readme/);
+  assert.equal((await f.call('pollAccount',f.hub)).question,undefined);
+  await f.step('keep');
+  const q=await f.submit();
+  await f.reply({tool:'create',path:'no.txt',text:'no'});
+  const auth={...q,actionId:(await f.call('status')).actionId};
+  await f.step('reject');
+  assert.equal((await f.call('approve',auth)).status,409);
+  assert.equal(fs.existsSync(path.join(f.root,'no.txt')),false);
+  await f.submit();
+  await f.reply({tool:'list',path:'.'});
+  f.enabled=false;
+  assert.equal((await f.call('status')).status,403);
+  f.enabled=true;
+  f.owner=false;
+  assert.equal((await f.call('status',{},f.otherLogin)).state,'offline');
+});
+
+test('lead dispatches the selected CLIs into the same conversation only after approval, then collects replies', async t=>{
+  const f=connected(t); await f.join();
+  const agents=['codex','claude','antigravity'], style='lead';
+  const a={tool:'delegate',tasks:agents.map(agent=>({agent,text:'Check '+agent}))};
+  await f.submit({style,agents,mode:'bypass'});
+  const job=await f.take();
+  assert.match(job.req.question,/delegate/);
+  await f.reply(a,job);
+  assert.equal(f.jobs.length,0);
+  await f.step('approve');
+  const answer=await f.result();
+  for (const agent of agents) assert.ok(answer.result.includes(agent+' done'));
+  assert.equal(f.jobs.length,3);
+  assert.ok(f.jobs.every(j=>j.root==='demo' && j.mode==='safe' && j.model==='demo-model'));
+  await f.step('share',{result:answer.result});
+  const second=await f.take();
+  assert.match(second.req.question,/antigravity done/);
+  await f.reply('joint conclusion',second);
+  assert.match(f.cache.entries.at(-1).summary,/joint conclusion/);
+  for (const [cond,expected] of [[{limits:{perTurn:2}},'limit'],[{limits:{},unavailable:true},'limit']]) {
+    Object.assign(f,cond);
+    await f.submit({style,agents});
+    assert.equal((await f.reply(a)).code,expected);
+  }
+  f.unavailable=false;
+  await f.submit({style,agents:['codex']});
+  assert.equal((await f.reply(a)).code,'policy');
+  assert.equal(f.jobs.length,3);
+});
+
+test('a plain lead draft offers read-only review to chosen peers and malformed actions never trigger a job',async t=>{
+  const f=connected(t); await f.join();
+  const request = {style:'lead',agents:['codex'],mode:'auto'};
+  await f.submit(request);
+  await f.reply('First draft with suggestions for another agent.');
+  const s=await f.call('status');
+  assert.equal(s.tasks.length,1);
+  assert.equal(s.tasks[0].agent,'codex');
+  assert.equal(s.tasks[0].mode,'readonly');
+  assert.match(s.tasks[0].text,/First draft/);
+  assert.equal(f.jobs.length,0);
+  await f.step('approve');
+  assert.match((await f.result()).result,/codex done/);
+  await f.step('keep');
+  await f.submit(request);
+  assert.equal((await f.reply('ACC_ACTION stale {}')).code,'format');
+  assert.equal(f.jobs.length,1);
+});
+
+test('debate, independent panel, and cancellations respect read-only workers and conversation boundaries',async t=>{
+  const f=connected(t); await f.join();
+  for (const style of ['debate','panel']) {
+    await f.submit({style,agents:['codex','claude']});
+    await f.reply('opening argument');
+    const s=await f.call('status');
+    assert.equal(s.opening,'opening argument');
+    assert.equal(s.tasks.every(t=>t.mode==='readonly'),true);
+    assert.equal(s.tasks[0].text.includes('opening argument'),style==='debate');
+    await f.step('approve');
+    await f.step('share',{result:(await f.result()).result});
+    await f.reply('compared');
+    assert.equal(f.cache.entries.at(-1).geminiWeb.style,style);
+  }
+  f.hold=true;
+  const request=await f.submit({style:'debate',agents:['antigravity']});
+  await f.reply('Review');
+  await f.step('approve');
+  assert.equal((await f.call('status')).state,'running');
+  assert.equal((await f.call('cancel',{...request,conv:'another'})).status,409);
+  assert.equal(f.jobs.at(-1).status,'running');
+  await f.call('cancel',request);
+  assert.equal(f.jobs.at(-1).stopped,true);
+  assert.equal(f.jobs.at(-1).status,'done');
+  assert.equal((await f.call('status')).state,'ready');
 });
