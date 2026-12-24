@@ -1,7 +1,7 @@
 'use strict';
 
-// One short-lived invitation per conversation. The extension gets a separate
-// loopback listener with no access to the window API, its credentials or SSE.
+// One Chrome connection per conversation. A signed-in ACC page carries
+// account traffic. A manual invitation uses a separate loopback listener.
 const crypto = require('node:crypto');
 const net = require('node:net');
 const { T } = require('./i18n');
@@ -22,8 +22,9 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
   const entries = new Map();
   function status(root) {
     const e = entries.get(root);
-    if (!e) return { state: 'idle' };
-    return { state: e.origin ? 'connected' : 'waiting', id: e.id, origin: e.origin, expires: e.expires, pending: !!e.task };
+    if (e?.owner && !e.owner.valid()) disconnect(e);
+    if (!e || entries.get(root) !== e) return { state: 'idle' };
+    return { state: e.origin ? 'connected' : 'waiting', id: e.id, origin: e.origin, expires: e.expires, pending: !!e.task, managed: !!e.managed, ...(e.channel && { account: true }) };
   }
   function disconnect(e) {
     if (!e || entries.get(e.root) !== e) return;
@@ -31,8 +32,11 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
     clearTimeout(e.timeout);
     clearInterval(e.heartbeat);
     e.task?.done({ error: 'Chrome 탭 연결이 끝났다. 결과를 확인하고 자동으로 다시 시도하지 마라.' });
-    for (const client of e.server.clients) client.terminate();
-    e.server.close();
+    if (e.channel) e.socket.terminate();
+    if (e.server) {
+      for (const client of e.server.clients) client.terminate();
+      e.server.close();
+    }
   }
   function receive(e, msg) {
     const task = e.task;
@@ -53,10 +57,46 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
     task.done({ ok: true, origin: e.origin, text: msg.text, truncated: msg.truncated === true, controls });
   }
 
-  async function invite(root, title) {
+  // Only the signed-in ACC window can transport requests for the extension.
+  // It posts through the normal origin, login and remote-control checks. The
+  // channel key is short lived and is never included in the status API.
+  function account(b, remote, owner) {
+    const root = b?.conv;
+    const denied = { ok: false, closed: true, status: 403 };
+    if (!owner?.key || !owner.valid() || !isText(root, 200) || !root.trim() || root === '*') return denied;
+    if (b.action === 'open') {
+      const title = conversation(root);
+      if (!title || !site(b.origin)) return denied;
+      if (entries.has(root) || entries.size >= max) return { ok: false, code: 'busy', status: 409 };
+      const e = { root, remote, owner, turns: new WeakMap(), id: crypto.randomUUID(),
+        origin: b.origin, managed: true, expires: Date.now() + lifetime, refs: new Map() };
+      const current = () => entries.get(root) === e && owner.valid() && Date.now() < e.expires;
+      e.channel = require('./chrome-channel').createChannel({
+        hello: { type: 'paired', permissions: 'acc-v1', title: String(title).slice(0, 100), expires: e.expires },
+        receive: msg => receive(e, msg), disconnect: () => disconnect(e), current
+      });
+      e.socket = e.channel.socket;
+      entries.set(root, e);
+      e.timeout = setTimeout(() => disconnect(e), lifetime);
+      e.heartbeat = setInterval(() => { if (!current()) disconnect(e); }, 1000);
+      return { ok: true, ...e.channel.hello };
+    }
+    const e = entries.get(root);
+    if (!e?.channel || e.owner.key !== owner.key || e.remote !== remote ||
+        b.connection !== e.channel.connection || !['poll', 'reply', 'close', 'verify'].includes(b.action)) return denied;
+    // The user may leave a review window open while signing out on a
+    // different device. Confirm this exact live request before executing.
+    if (b.action === 'verify') {
+      return { verified: !!e.task && e.task.id === b.id && e.task.running() &&
+        Date.now() < Math.min(e.task.until, e.expires) };
+    }
+    return e.channel.request(b.action, b.message);
+  }
+
+  async function invite(root, title, remote, owner) {
     if (entries.has(root) || entries.size >= max) throw Error(T('기존 Chrome 연결을 먼저 끊어 주세요.'));
     const { WebSocketServer } = require('ws');
-    const e = { root, id: crypto.randomUUID(), origin: '', expires: Date.now() + ttl, refs: new Map() };
+    const e = { root, remote, owner, turns: new WeakMap(), id: crypto.randomUUID(), origin: '', expires: Date.now() + ttl, refs: new Map() };
     let token = crypto.randomBytes(32).toString('base64url');
     const server = e.server = new WebSocketServer({
       host: '127.0.0.1', port: 0, path: '/tab', perMessageDeflate: false, maxPayload: 192 * 1024,
@@ -75,13 +115,15 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
       });
       ws.on('message', (raw, binary) => {
         try {
-          if (binary || entries.get(root) !== e || Date.now() >= e.expires) return ws.terminate();
+          if (binary || (owner && !owner.valid()) || entries.get(root) !== e || Date.now() >= e.expires) return ws.terminate();
           const msg = JSON.parse(raw.toString());
           if (ws === e.socket) return receive(e, msg);
           if (e.socket || !token || msg?.type !== 'hello' || msg.token !== token || !site(msg.origin)) return ws.terminate();
           token = null;
           e.socket = ws;
           e.origin = msg.origin;
+          // Both sides must opt in. A 1.0 extension still shows its own review.
+          e.managed = msg.permissions === 'acc-v1';
           clearTimeout(hello);
           clearTimeout(e.timeout);
           e.expires = Date.now() + lifetime;
@@ -89,11 +131,11 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
           let alive = true;
           ws.on('pong', () => { alive = true; });
           e.heartbeat = setInterval(() => {
-            if (!alive || ws.readyState !== 1) return disconnect(e);
+            if (!alive || (owner && !owner.valid()) || ws.readyState !== 1) return disconnect(e);
             alive = false;
             ws.ping();
           }, 20000);
-          ws.send(JSON.stringify({ type: 'paired', title: String(title).slice(0, 100), expires: e.expires }));
+          ws.send(JSON.stringify({ type: 'paired', title: String(title).slice(0, 100), expires: e.expires, permissions: e.managed ? 'acc-v1' : undefined }));
         } catch { ws.terminate(); }
       });
     });
@@ -106,7 +148,8 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
     return { ...status(root), code: 'ACC1:' + server.address().port + ':' + token };
   }
 
-  async function route(op, b) {
+  async function route(op, b, remote = false, owner) {
+    if (op === 'chrome-account') return account(b, remote, owner);
     const root = b?.conv;
     if (!isText(root, 200) || !root.trim() || root === '*') return { ok: false, error: T('먼저 대화를 선택하세요.') };
     const e = entries.get(root);
@@ -118,21 +161,23 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
     if (op === 'chrome-pair') {
       const title = conversation(root);
       if (!title) return { ok: false, error: T('먼저 대화를 선택하세요.') };
-      return { ok: true, ...await invite(root, title) };
+      return { ok: true, ...await invite(root, title, remote, owner) };
     }
     return { ok: false, error: T('지원하지 않는 요청') };
   }
 
   async function tool(me, b, ctx) {
     const e = entries.get(ctx.root);
+    if (e?.owner && !e.owner.valid()) { disconnect(e); return { error: 'Chrome 연결이 만료되었다.' }; }
     if (!e || !e.origin || e.socket.readyState !== 1 || Date.now() >= e.expires)
-      return { error: '이 대화에 연결한 Chrome 탭이 없다. 사용자가 이 PC의 옆 패널에서 「Chrome 탭 연결」을 열고 확장으로 연결해야 한다.' };
-    if (e.task) return { error: '이미 Chrome 창에서 사용자 확인을 기다리는 요청이 있다.' };
+      return { error: '이 대화에 연결한 Chrome 탭이 없다. 사용자가 ACC 대화를 선택하고 공유할 HTTPS 탭에서 확장 아이콘을 눌러야 한다.' };
+    if (e.task) return { error: '이 탭에서 다른 요청을 처리하고 있다.' };
     const op = b.op;
     if (!['chrome_read', 'chrome_click', 'chrome_fill'].includes(op)) return { error: '지원하지 않는 Chrome 작업이다.' };
+    const readOnly = ctx.readOnly || ctx.mode === 'readonly' || ctx.mode === 'plan';
     const request = { type: op, id: crypto.randomUUID(), agent: me.agent };
     if (op !== 'chrome_read') {
-      if (ctx.readOnly) return { error: '읽기 전용 턴에서는 Chrome 탭을 조작할 수 없다.' };
+      if (readOnly) return { error: '읽기 전용 턴에서는 Chrome 탭을 조작할 수 없다.' };
       if (e.reader !== me || !isId(b.ref) || e.refs.get(b.ref) !== op.slice(7))
         return { error: '같은 턴의 최근 chrome_read가 반환한 해당 동작의 ref가 필요하다.' };
       request.ref = b.ref;
@@ -142,6 +187,13 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
       }
     }
     if (!ctx.running()) return { error: '턴이 끝났다.' };
+    // Derive access only from the running job. Never trust a model's mode,
+    // grant or turn ID. The random handle has no meaning outside this pairing.
+    if (e.managed) {
+      request.access = readOnly ? 'read' : ['auto', 'bypass'].includes(ctx.mode) ? 'control' : 'ask';
+      if (!e.turns.has(me)) e.turns.set(me, crypto.randomUUID());
+      request.turn = e.turns.get(me);
+    }
     e.refs.clear();
     e.reader = null;
     const until = Date.now() + Math.min(90000, ctx.maxWait > 0 ? Math.max(5, ctx.maxWait - 8) * 1000 : 90000);
@@ -156,10 +208,14 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
         if (e.socket.readyState === 1) e.socket.send(JSON.stringify({ type: 'cancel', id: request.id }));
         done({ error: 'Chrome 확인 시간이 지났거나 턴이 끝났다. 결과를 확인하고 자동으로 다시 시도하지 마라.' });
       }, 250);
-      e.task = { id: request.id, op, reader: me, running: ctx.running, done };
+      e.task = { id: request.id, op, reader: me, running: ctx.running, until, done };
       e.socket.send(JSON.stringify({ ...request, until }));
     });
   }
-  return { route, tool, close() { for (const e of entries.values()) disconnect(e); } };
+  return {
+    route, tool,
+    closeRemote() { for (const e of entries.values()) if (e.remote) disconnect(e); },
+    close() { for (const e of entries.values()) disconnect(e); }
+  };
 }
 module.exports = { createChromeTabs };

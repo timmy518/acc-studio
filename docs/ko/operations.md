@@ -183,7 +183,7 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'applica
 | `live-view.js` 또는 검사 대상 모듈에 문법 오류가 있음 | 저장된 … 에 문법 오류가 있어 다시 시작하지 않았습니다. … |
 | 자동 실행 루프가 없음 | 자동 실행 루프가 돌고 있지 않아, 지금 끄면 서버가 다시 뜨지 않습니다. … |
 
-`GET /api/meta`의 `busy`에는 재시작을 막는 작업이 표시됩니다. 작업이 없으면 빈 문자열입니다. 서버는 `node --check`로 `live-view.js`를 먼저 확인하고 [`CHECKED_MODULES`](../../src/server/restart-guard.js)에 있는 모듈을 순서대로 검사합니다. 문법 오류가 있으면 처음 실패한 파일의 이름을 알려 줍니다. 목록에 없는 모듈과 화면 파일은 이 검사에서 제외됩니다.
+`GET /api/meta`의 `busy`에는 재시작을 막는 작업이 표시됩니다. 작업이 없으면 빈 문자열입니다. 서버는 `node --check`로 `live-view.js`를 먼저 확인하고 [`CHECKED_MODULES`](../../src/server/restart-guard.js)에 있는 모듈을 순서대로 검사합니다. 문법 오류가 있으면 처음 실패한 파일의 이름을 알려 줍니다. 브라우저와 Chrome 연결, 확장 다운로드 모듈도 검사합니다. 목록에 없는 모듈과 화면 파일은 이 검사에서 제외됩니다.
 
 `npm test`에서는 분리한 모듈이 검사 목록에 있는지 확인합니다. 또 소스에 경로가 적힌 상대 경로 참조를 따라가면서 서버 모듈이 `live-view.js`를 다시 불러오거나 다른 파일을 거쳐 자기 자신을 불러오는지 검사합니다.
 
@@ -355,7 +355,8 @@ Codex 앱 서버가 요청별 사용량을 보내면 캐시를 포함한 그 요
 | Claude 턴이 전부 바로 실패하고, 오류에 "이 PC의 Claude CLI 로그인이 만료됐습니다"가 붙음 | Claude CLI 로그인 만료. 서버는 오류에 `Failed to authenticate`, `OAuth session expired`, `not logged in`, `Please run /login`, `Invalid API key`가 있으면 이 안내를 붙입니다 | 터미널에서 `claude auth login`. 확인은 `claude auth status`. 옆 패널의 「파일 ▾」 → 「새 탭」 → 「새 터미널」에서 쳐도 됩니다(서버와 같은 `CLAUDE_CONFIG_DIR`을 씀) |
 | 옆 패널 「파일 ▾」의 「새 탭」에 「새 터미널」이 없음 | 이 PC에 터미널을 띄울 방법이 없음(`node-pty`도 Codex CLI도 없음), 또는 다른 기기의 창이라 입력이 허용되지 않음 | `npm install node-pty` 뒤 서버를 다시 시작하거나 Codex CLI를 설치합니다. `/api/meta`의 `terminal.on`·`provider`로 확인합니다. 다른 기기라면 이 PC 창의 ⚙ → 「옆 패널」에서 허용합니다 |
 | 「새 브라우저 탭」이 없음 | 이 PC에 Chrome도 Chromium도 없음, 또는 `AGENTCHAT_BROWSER=off` | Chrome 또는 Chromium을 설치하거나 `AGENTCHAT_BROWSER_BIN`에 실행 파일 경로를 넣고 서버를 다시 시작합니다. `/api/meta`의 `browser.available`로 확인합니다 |
-| 「Chrome 탭 연결」이 없거나 코드가 작동하지 않음 | 원격 창이거나 서버 또는 확장 파일이 오래됐거나 코드가 만료됨 | 서버 PC의 로컬 창에서 서버 버전(1.9.0 이상)과 Chrome 설치를 확인합니다. 소스에서 업데이트했다면 `npm ci`로 의존성을 설치한 뒤 서버를 시작합니다. Chrome 확장을 새로고침하고 [새 코드로 연결](side-pane.md#chrome-탭-연결)합니다 |
+| 「Chrome 탭 연결」이 없거나 대화를 찾지 못함 | 원격 조작이 꺼졌거나 ACC 주소, 프로필, 버전이 다름 | 서버 PC의 Chrome 설치와 원격 조작 설정을 확인합니다. PC판 1.9.10과 확장 1.2.0을 적용해 서버가 한가할 때 재시작하고 `chrome://extensions`에서 확장을 새로고침합니다. 같은 프로필에서 등록한 ACC 주소로 다시 로그인하고 [자동 연결을 켭니다](side-pane.md#chrome-탭-연결). 대화를 고른 뒤 **다시 찾기**를 누르세요 |
+| Chrome 탭 연결이 사용 중이거나 허용 요청이 반복됨 | 기존 연결이나 발급한 코드가 남아 있거나 안전 모드에서 한 번만 허용함 | 옆 패널에서 기존 연결을 끊고 공유할 탭의 아이콘을 누릅니다. 안전 모드에서는 확장 창에서 필요한 범위만 허용하세요 |
 | 휴대폰에서 옆 패널 터미널에 칠 수 없고 「보기 전용 · …」이 보임 | 다른 기기는 기본으로 보기만 함 | 이 PC 창의 ⚙ → 「옆 패널」 → 「다른 기기에서 터미널 입력 허용」(브라우저는 「다른 기기에서 브라우저 조작 허용」). 이 PC에서 명령을 실행하게 하는 것과 같으니 필요한 동안만 켭니다 |
 | 옆 패널 브라우저가 주소를 「막은 주소: …」로 거절함 | `http`·`https`가 아닌 주소이거나 이 대화창 서버 자신의 주소 | 바꿀 수 없는 제한입니다([옆 패널](side-pane.md#열지-않는-주소와-안-되는-일)). 대화창은 브라우저의 다른 탭에서 엽니다 |
 | 보낸 요청이 「폴더가 없습니다: …」로 거절됨 | ⌂ 칸이나 ⚙ 「작업 폴더」의 폴더가 디스크에 없음 | ⌂ 칸에 있는 폴더를 넣거나 ⚙ → 「창을 처음 열었을 때」 → 「작업 폴더」를 고칩니다([getting-started.md](getting-started.md#1-처음-열-때의-작업-폴더)) |

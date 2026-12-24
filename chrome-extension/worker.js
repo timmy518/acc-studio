@@ -1,13 +1,30 @@
 'use strict';
 
-// Only an explicit toolbar click can start a connection. No persistent host grant.
+importScripts('profile.js');
+// A browser without the optional ACC grant exposes no matching URL here.
+// Loading the registered ACC page marks it ready, with no target selected.
+chrome.tabs.onUpdated.addListener((_, change, tab) => {
+  if (change.status === 'complete' && tab.url) profile.announce(tab).catch(() => {});
+});
+chrome.permissions.onRemoved.addListener(() => profile.lostPermission().catch(() => {}));
+
+// Only a toolbar click selects a target. The optional permission is for
+// one ACC host, so the popup can find its signed-in conversation.
 chrome.action.onClicked.addListener(async tab => {
   let key = 'invalid';
   try {
     const u = new URL(tab.url);
-    if (u.protocol === 'https:' && !u.username && !u.password && u.hostname.includes('.') &&
-        !/(^|\.)(localhost|local|internal|lan)\.?$|^[\d.]+$/i.test(u.hostname) &&
-        tab.status === 'complete' && !tab.pendingUrl && !tab.incognito) {
+    const ready = tab.status === 'complete' && !tab.pendingUrl && !tab.incognito && !u.username && !u.password;
+    if (ready && ['/', '/index.html'].includes(u.pathname) && (u.protocol === 'https:' ||
+        (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname)))) {
+      const [r] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED',
+        func: url => location.href === url && document.documentElement.dataset.accChrome === 'v1', args: [tab.url]
+      });
+      if (r.frameId === 0 && r.documentId && r.result) key = ['profile', tab.id, r.documentId, encodeURIComponent(u.origin)].join('/');
+    }
+    if (ready && key === 'invalid' && u.protocol === 'https:' && u.hostname.includes('.') &&
+        !/(^|\.)(localhost|local|internal|lan)\.?$|^[\d.]+$/i.test(u.hostname)) {
       const name = crypto.randomUUID();
       const [r] = await chrome.scripting.executeScript({
         target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED', func: attach, args: [tab.url, name]
@@ -16,10 +33,10 @@ chrome.action.onClicked.addListener(async tab => {
       else if (r.result === 'busy') key = 'busy';
     }
   } catch { /* Chrome may refuse this page or the tab may have gone away. */ }
-  await chrome.windows.create({ type: 'popup', width: 462, height: 595, url: chrome.runtime.getURL('panel.html') + '#' + key });
+  await chrome.windows.create({ type: 'popup', width: 462, height: 626, url: chrome.runtime.getURL('panel.html') + '#' + key });
 });
 
-// Serialized by chrome.scripting. Only the extension window talks to the server.
+// Serialized by chrome.scripting. Never send the target's full URL to ACC.
 // Keep element references in this document. Never act on a selector from a model.
 function attach(url, name) {
   if (window !== top || location.href !== url) return 'invalid';

@@ -340,19 +340,38 @@ module.exports = {
     desc: 'The "Output: …" tab with the output of npm test that Codex is running in the conversation "README install guide". At its head "● Running · Command run by Codex · read only"; the screen shows the output so far (one test name per line) and takes no input. It opens from the ▤ button on that command\'s row in the turn\'s steps.',
     how: 'Staged: taken while a fake Codex run through app-server (codexRunner appserver) sends the command\'s output in pieces'
   },
+  'chrome-account': {
+    title: 'Chrome extension · auto-connect', desc: 'Check the signed-in ACC address and enable auto-connect for this Chrome profile.', how: 'Real extension window with a sample address'
+  },
+  'chrome-choose': {
+    title: 'Chrome extension · conversation picker', desc: 'When several conversations are open at one ACC address, pick one to share with.', how: 'Real extension window with sample conversations'
+  },
   'chrome-connect': {
     title: 'Chrome extension · pairing', desc: 'The selected site and the pairing code field.', how: 'Real extension window with a sample site'
   },
   'chrome-review': {
-    title: 'Chrome extension · review', desc: 'Check the conversation and request, then allow once or deny.', how: 'Real extension window with a simulated request'
+    title: 'Chrome extension · review', desc: 'In Safe, deny or allow once, for this turn, for this site or for all connected sites.', how: 'Real extension window with a simulated request'
+  },
+  'chrome-permissions': {
+    title: 'Chrome extension · saved permissions', desc: 'Revoke access for the connected site or clear saved permissions.', how: 'Real extension window with a sample site'
   },
   'side-pane-chrome-menu': {
     title: 'Side pane · new tab menu',
     desc: 'Under New tab in the Files menu, open a new browser tab or connect a signed-in Chrome tab.'
   },
+  'side-pane-chrome-linked': {
+    title: 'Side pane · connected through ACC',
+    desc: 'Check the site shared with this conversation and disconnect it.',
+    how: 'Simulated connection to an example site with remote control enabled'
+  },
+  'side-pane-chrome-ready': {
+    title: 'Side pane · Chrome ready to auto-connect',
+    desc: 'ACC has a signed-in session and a registered extension. The user can now choose a tab to share.',
+    how: 'Simulated readiness with remote control enabled and no tab shared'
+  },
   'side-pane-chrome': {
     title: 'Side pane · connect a Chrome tab',
-    desc: 'Steps for pairing a Chrome tab with this conversation and the button to generate a one-time code.',
+    desc: 'Download the extension, connect through your ACC login or request a one-time code for the server PC.',
     how: 'Real pairing screen before generating a code'
   },
   'side-pane-browser': {

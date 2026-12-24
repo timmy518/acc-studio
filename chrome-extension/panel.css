@@ -8,6 +8,7 @@ select,input,button{font:inherit;border:1px solid #3b424d;border-radius:4px;back
 select{margin-left:auto;font-size:13px;padding:4px 6px}
 #site{color:#9bd35a;font:15px/1.5 Consolas,monospace}
 #site,#conversation,#target,pre{overflow-wrap:anywhere;unicode-bidi:plaintext}
+#accountSource{color:#a6b0bf;overflow-wrap:anywhere;font-size:13px}
 #conversation{margin-top:4px;color:#d4d9e0}
 h1{font-size:22px;line-height:1.3;margin:14px 0 8px}
 p{color:#bac2ce;margin:0;overflow-wrap:anywhere;word-break:keep-all}
@@ -17,11 +18,19 @@ input,button{display:block;width:100%;padding:10px 13px;margin-top:8px}
 input{font-family:Consolas,monospace;background:#111418}
 button,select{cursor:pointer}
 button{font-weight:650;margin-top:14px}
-#connect,#allow{border-color:transparent;background:#9bd35a;color:#0b0d10}
+#connect,#allow,#enable{border-color:transparent;background:#9bd35a;color:#0b0d10}
 button:disabled{opacity:.46;cursor:default}
 button:enabled:hover{filter:brightness(1.12)}
 :focus-visible{outline:2px solid #9bd35a;outline-offset:2px}
 .actions{display:flex;gap:10px}
+#remember button,#grants button{margin-top:7px;padding:7px 10px;font-size:13px}
+#grants{margin:14px 0 0}
+#grantInfo{color:#9bd35a;font-size:13px}
+#always{background:transparent}
+#profileBox{margin:12px 0}
+#server{font:14px/1.5 Consolas,monospace;overflow-wrap:anywhere;color:#9bd35a}
+#choices button{text-align:left;overflow-wrap:anywhere;unicode-bidi:plaintext}
+#forget{color:#bac2ce;background:transparent;font-size:13px;padding:7px}
 #review{border-left:2px solid #9bd35a;padding:12px;background:#171b21}
 #target{margin-top:4px;white-space:pre-wrap}
 pre{max-height:160px;overflow:auto;background:#0b0d10;padding:10px;white-space:pre-wrap}

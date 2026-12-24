@@ -98,6 +98,7 @@ const sidePane = (type, args, ready, { view, wait = 900, readyJs, ms = 10000 } =
   { pane: type, args, ready, readyJs, ms, wait },
   ...(view ? [{ click: `#sidePanel .sp-host:not([hidden]) .sp-seg button[data-view="${view}"]`, wait: 900 }] : [])
 ];
+const REMOTE_CHROME = { '/api/browser/tabs': async ({ getJ }) => ({ ...await getJ('/api/browser/tabs'), remote: true }) };
 const FILE_READY = '.sp-src, .sp-md, .sp-img, .code-diff-card';
 const paneFile = (p, o = {}) => sidePane('file', { path: p, conv: '@conv', cwd: '@cwd' }, FILE_READY, o);
 // terminal tabs (web/side-terminal.js) draw with xterm.js; what they show is in its rows
@@ -552,18 +553,35 @@ return [
     clip: '#sidePanel', pad: 0,
     desc: '대화 「README 설치 안내」에서 Codex가 실행하고 있는 npm test의 출력을 연 「실행 출력: …」 탭. 머리에 「● 실행 중 · Codex가 실행한 명령 · 읽기 전용」이 있고, 화면에는 지금까지 온 출력(테스트 이름이 한 줄씩)이 보이며 입력은 받지 않습니다. 작업 과정의 그 명령 줄에 생기는 ▤ 단추로 엽니다.',
     how: '재현: app-server 방식(codexRunner appserver)으로 돈 가짜 Codex가 명령 출력을 조각으로 보내는 동안 찍음' },
-  { name: 'chrome-connect', title: 'Chrome 확장 · 탭 연결', chromePanel: 'connect', width: 442, height: 498, settle: 200,
+  { name: 'chrome-account', title: 'Chrome 확장 · 자동 연결 설정', chromePanel: 'account', width: 442, height: 426, settle: 200,
+    desc: '로그인한 ACC 주소를 확인하고 이 Chrome 프로필에서 자동 연결을 켭니다.', how: '실제 확장 화면에 예시 주소 표시' },
+  { name: 'chrome-choose', title: 'Chrome 확장 · 대화 선택', chromePanel: 'choose', width: 442, height: 585, settle: 200,
+    desc: '같은 주소에서 여러 대화가 열려 있을 때 공유할 대화 하나를 고릅니다.', how: '실제 확장 화면에 예시 대화 표시' },
+  { name: 'chrome-connect', title: 'Chrome 확장 · 탭 연결', chromePanel: 'connect', width: 442, height: 570, settle: 200,
     desc: '확장 아이콘을 누른 탭의 사이트와 코드 입력란.', how: '실제 확장 화면에 예시 사이트 표시' },
-  { name: 'chrome-review', title: 'Chrome 확장 · 요청 확인', chromePanel: 'review', width: 442, height: 516, settle: 200,
-    desc: '대화와 요청 내용을 보고 한 번 허용하거나 거절하는 화면.', how: '실제 확장 화면에 모의 요청 표시' },
+  { name: 'chrome-review', title: 'Chrome 확장 · 요청 확인', chromePanel: 'review', width: 442, height: 743, settle: 200,
+    desc: '안전 모드에서 한 번, 이번 턴, 이 사이트 또는 항상 허용을 고르거나 거절하는 화면.', how: '실제 확장 화면에 모의 요청 표시' },
+  { name: 'chrome-permissions', title: 'Chrome 확장 · 저장한 허용 취소', chromePanel: 'permissions', width: 442, height: 600, settle: 200,
+    desc: '연결한 사이트의 허용을 취소하거나 저장한 허용을 모두 지울 수 있습니다.', how: '실제 확장 화면에 예시 사이트 표시' },
   { name: 'side-pane-chrome-menu', title: '옆 패널 · 새 탭 메뉴', url: '/#c=@fix', height: 990,
     prep: [{ waitFor: '#banner .bn', ms: 10000 }, ...paneFile('src/cart.js'), { click: '#sidePaneMenuBtn', wait: 850 }],
     clip: '#sidePaneMenuBtn|#sidePaneMenu', pad: 6,
     desc: '「파일 ▾」 메뉴의 「새 탭」에서 새 브라우저 탭을 열거나 로그인한 Chrome 탭을 연결합니다.' },
-  { name: 'side-pane-chrome', title: '옆 패널 · Chrome 탭 연결', url: '/#c=@fix', height: 680,
+  { name: 'side-pane-chrome-linked', title: '옆 패널 · ACC 로그인으로 연결됨', url: '/#c=@fix', height: 605,
+    intercept: { ...REMOTE_CHROME, '/api/browser/chrome-status': { ok: true, state: 'connected', id: 'demo', account: true, managed: true, origin: 'https://example.com' } },
+    prep: [{ waitFor: '#banner .bn', ms: 10000 }, ...sidePane('chrome', {}, '.sb-chrome.is-linked')],
+    clip: '#sidePanel', pad: 0,
+    desc: '이 대화에 공유한 사이트를 확인하고 연결을 끊을 수 있습니다.', how: '원격 조작이 켜진 상태와 예시 사이트 연결을 재현' },
+  { name: 'side-pane-chrome-ready', title: '옆 패널 · Chrome 자동 연결 준비', url: '/#c=@fix', height: 605,
+    intercept: REMOTE_CHROME,
+    prep: [{ waitFor: '#banner .bn', ms: 10000 }, { eval: "document.documentElement.dataset.accReady='v1'" },
+      ...sidePane('chrome', {}, '.sb-chrome.is-ready')],
+    clip: '#sidePanel', pad: 0,
+    desc: 'ACC 로그인과 확장 등록을 확인하고 탭 선택을 기다립니다.', how: '원격 조작이 켜진 상태와 확장의 준비 신호를 재현하고 실제 탭은 공유하지 않음' },
+  { name: 'side-pane-chrome', title: '옆 패널 · Chrome 탭 연결', url: '/#c=@fix', height: 810,
     prep: [{ waitFor: '#banner .bn', ms: 10000 }, ...sidePane('chrome', {}, '.sb-chrome-actions')],
     clip: '#sidePanel', pad: 0,
-    desc: '선택한 대화에 Chrome 탭을 연결하는 안내와 일회용 코드 발급 버튼입니다.', how: '실제 연결 화면. 코드는 발급하지 않음' },
+    desc: '확장 다운로드, ACC 로그인으로 연결하는 방법과 서버 PC용 일회용 코드 발급 버튼입니다.', how: '실제 연결 화면. 코드는 발급하지 않음' },
   { name: 'side-pane-browser', title: '옆 패널 · 브라우저', url: '/#c=@fix', height: 780,
     // the tab belongs to the conversation on screen, so the selection from the address has to be there before it opens
     prep: [{ waitFor: '#banner .bn', ms: 10000 }, { browserOpen: '/', wait: 800 },

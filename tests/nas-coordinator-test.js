@@ -72,6 +72,7 @@ test('2. NAS coordinator with NO local CLIs auto-offloads chat turns to online P
 
   const env = {
     ...process.env,
+    SHARED_TEST_DIR: dataRoot, // Keep fake workers independent of the host CLI account catalogue.
     NAS_DATA_DIR: dataRoot,
     NAS_DEFAULT_BACKUP_MOUNT: backupMount,
     AGENTCHAT_MASTER_KEY_FILE: keyFile,
@@ -282,6 +283,7 @@ test('3. NAS scrypt one-way login auth: zero plaintext, hot-reload set-password,
 
   const env = {
     ...process.env,
+    SHARED_TEST_DIR: dataRoot, // Keep fake workers independent of the host CLI account catalogue.
     NAS_DATA_DIR: dataRoot,
     AGENTCHAT_MASTER_KEY_FILE: keyFile,
     PORT: String(port),
@@ -519,6 +521,7 @@ test('5. Remote browser approval cards work end-to-end for Claude, Codex, and An
 
   const env = {
     ...process.env,
+    SHARED_TEST_DIR: dataRoot, // Keep fake workers independent of the host CLI account catalogue.
     NAS_DATA_DIR: dataRoot,
     AGENTCHAT_MASTER_KEY_FILE: keyFile,
     PORT: String(port),

@@ -619,16 +619,33 @@ async function shoot(page, st, shot) {
   if (shot.chromePanel) {
       // Use the shipping extension page with a fictional site and no connection.
       await page.go(require('node:url').pathToFileURL(path.resolve(__dirname, '../../chrome-extension/panel.html')).href);
-      const sample = { type: 'chrome_read', agent: 'Codex' };
+      const sample = { type: 'chrome_read', agent: 'Codex', access: 'ask' };
       await page.evaluate(`(() => {
         lang.value = ${JSON.stringify(LANG)};
         closed = false;
         document.querySelector('#site').textContent = 'https://example.com';
-        if (${shot.chromePanel === 'review'}) {
-          ws = {};
-          pending = ${JSON.stringify(sample)};
+        if (${shot.chromePanel === 'account'}) {
+          document.querySelector('#site').textContent = '';
+          server = 'https://acc.example.com';
+          render('setup');
+        } else if (${shot.chromePanel === 'choose'}) {
+          server = 'https://acc.example.com';
+          const titles = lang.value === 'ko' ? ['장바구니 검토', '결제 단계 확인'] : ['Review the cart', 'Check the checkout flow'];
+          choices = titles.map((title, i) => ({ title, conv: ['0424a0a2', '8e4521b4'][i] }));
+          profile.saved = () => server;
+          render('choose');
+        } else if (${shot.chromePanel !== 'connect'}) {
+          managed = account = true;
+          server = 'https://acc.example.com';
           document.querySelector('#conversation').textContent = lang.value === 'ko' ? '장바구니 검토' : 'Review the cart';
-          render('review');
+          if (${shot.chromePanel === 'review'}) {
+            pending = ${JSON.stringify(sample)};
+            render('review');
+          } else {
+            localStorage.setItem(siteKey(), '1');
+            render('paired');
+            localStorage.removeItem(siteKey());
+          }
         } else render('enter');
       })()`);
     } else await page.go(resolveUrl(shot.url || '/'));

@@ -554,7 +554,7 @@ function createBrowserPane(o) {
     });
   }
   function list(req, stats) {
-    return { chrome: available && o.isLocal(req), available, name: found ? found.name : '', control: available && canControl(req), remote: !!o.allowRemote(), max: MAX_TABS, tabs: [...tabs.values()].map(t => view(t, stats)) };
+    return { chrome: available && canControl(req), available, name: found ? found.name : '', control: available && canControl(req), remote: !!o.allowRemote(), max: MAX_TABS, tabs: [...tabs.values()].map(t => view(t, stats)) };
   }
   async function handle(req, res, url) {
     if (url.pathname !== '/api/browser' && !url.pathname.startsWith('/api/browser/')) return false;
@@ -562,6 +562,17 @@ function createBrowserPane(o) {
     if (site === 'cross-site' || site === 'same-site') { json(res, 403, { ok: false, code: 'cross-site', error: T('다른 사이트에서 온 요청은 받지 않습니다.') }); return true; }
     const op = url.pathname.slice('/api/browser/'.length);
     if (req.method === 'GET') {
+      if (op === 'chrome-extension.zip') {
+        if (!available || !canControl(req)) { json(res, 403, { ok: false, code: 'view-only' }); return true; }
+        try {
+          const archive = await require('./chrome-extension-zip').extensionZip();
+          res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': archive.length,
+            'Content-Disposition': 'attachment; filename="ACC-Studio-for-Chrome.zip"',
+            'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+          res.end(archive);
+        } catch { json(res, 404, { ok: false, code: 'missing' }); }
+        return true;
+      }
       if (op === 'tabs') { json(res, 200, list(req, url.searchParams.get('stats') === '1')); return true; }
       const tab = tabs.get(String(url.searchParams.get('tab') || ''));
       if (op === 'stream' || op === 'frame') {
@@ -580,8 +591,15 @@ function createBrowserPane(o) {
     if (!b) { json(res, 400, { ok: false, error: 'bad json' }); return true; }
     try {
       const extension = op.startsWith('chrome-');
-      if (extension && !o.isLocal(req)) { json(res, 403, { ok: false, error: T('이 PC의 창에서만 할 수 있습니다') }); return true; }
-      const r = extension ? await chrome.route(op, b) : await route(op, b);
+      // The local owner can revoke access while a request body is arriving.
+      if (!canControl(req)) { json(res, 403, { ok: false, code: 'view-only', error: T('이 PC의 창에서만 할 수 있습니다') }); return true; }
+      const remote = !o.isLocal(req);
+      const login = extension && o.chromeLogin ? o.chromeLogin(req) : null;
+      if ((extension && o.chromeLogin && !login) ||
+          (op === 'chrome-account' && (!login || (remote && !req.headers.origin?.startsWith('https://'))))) {
+        json(res, 403, { ok: false, closed: true }); return true;
+      }
+      const r = extension ? await chrome.route(op, b, remote, login) : await route(op, b);
       json(res, r.status || (r.ok === false ? 400 : 200), r);
     } catch (e) { json(res, 500, { ok: false, error: e.message }); }
     return true;
@@ -753,7 +771,10 @@ function createBrowserPane(o) {
     handle,
     tool,
     meta: req => ({ available, name: found ? found.name : '', control: available && canControl(req), remote: !!o.allowRemote() }),
-    settingChanged: () => broadcast('browser.tabs', { tabs: [...tabs.values()].map(t => view(t)) }),
+    settingChanged() {
+      if (!o.allowRemote()) chrome.closeRemote();
+      broadcast('browser.tabs', { tabs: [...tabs.values()].map(t => view(t)) });
+    },
     running: () => !!proc,
     close() { // the server is ending: the pipe would end the browser anyway; this makes it at once
       chrome.close();

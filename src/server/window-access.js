@@ -70,7 +70,7 @@ function createWindowAccess({ APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT
   let logins = {}; try { logins = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8')) || {}; } catch (e) { /* none */ }
   function saveLogins() { try { fs.mkdirSync(STATE_DIR, { recursive: true }); fs.writeFileSync(AUTH_FILE, JSON.stringify(logins, null, 1)); } catch (e) { /* memory only */ } }
   const LOGIN_TTL = 30 * 86400000;
-  function loginOk(sid) { const s = sid && logins[sid]; if (!s) return false; if (Date.now() - new Date(s.created).getTime() > LOGIN_TTL) { delete logins[sid]; saveLogins(); return false; } const now = Date.now(); if (!s.lastMs || now - s.lastMs > 600000) { s.lastMs = now; s.last = new Date(now).toISOString(); saveLogins(); } return true; }
+  function loginOk(sid) { const s = sid && Object.hasOwn(logins, sid) && logins[sid]; if (!s) return false; const created = Date.parse(s.created); if (!Number.isFinite(created) || Date.now() - created > LOGIN_TTL) { delete logins[sid]; saveLogins(); return false; } const now = Date.now(); if (!s.lastMs || now - s.lastMs > 600000) { s.lastMs = now; s.last = new Date(now).toISOString(); saveLogins(); } return true; }
   // Only a session id from /api/login opens the door. (A cookie holding the password itself was accepted too until 1.3.0; it was
   // checked on every request without counting failures, so it let anyone guess the password with no limit.)
   const authed = req => { if (HASH_AUTH) syncAuthHash(); if (isLoopback(req)) return true; const c = cookies(req).agentchat || ''; return !!c && loginOk(c); };
@@ -154,6 +154,17 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
     res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"error":"login required"}');
   }
 
+  // Browser channels are scoped to this login object, never to a cookie value
+  // sent to the extension. A rotation/revocation replaces or removes the object.
+  const localChrome = {};
+  function chromeLogin(req) {
+    if (isLoopback(req)) return { key: localChrome, valid: () => true };
+    const sid = cookies(req).agentchat;
+    if (!sid || !Object.hasOwn(logins, sid) || !loginOk(sid)) return null;
+    const key = logins[sid];
+    return { key, valid: () => logins[sid] === key && Date.now() - Date.parse(key.created) <= LOGIN_TTL };
+  }
+
   function logout(req, res) {
     const sid = cookies(req).agentchat; if (sid && logins[sid]) { delete logins[sid]; saveLogins(); }
     res.writeHead(200, { 'Set-Cookie': 'agentchat=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0', 'Content-Type': 'application/json' }); return res.end('{"ok":true}');
@@ -213,7 +224,7 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
     };
   }
 
-  return { TOKEN_DIR, TOKEN_FILE, HASH_AUTH, LOGIN_GLOBAL_LIMIT, authed, guest, logout, rotate, changePassword, recoveryCode, logoutAll, info };
+  return { TOKEN_DIR, TOKEN_FILE, HASH_AUTH, LOGIN_GLOBAL_LIMIT, authed, guest, chromeLogin, logout, rotate, changePassword, recoveryCode, logoutAll, info };
 }
 
 module.exports = { createWindowAccess, safeEq };

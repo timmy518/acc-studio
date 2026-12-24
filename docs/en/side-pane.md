@@ -75,7 +75,7 @@ The side pane opens to the right of the conversation. **File tabs** show files t
 | **Tools ▾** → **Side pane** | Opens the pane. With no tab open, the [empty pane](#the-files-menu-and-the-empty-pane) shows. |
 | **Files ▾** → **New tab** → **New terminal** | Opens a shell in the selected conversation's working folder ([Opening a new terminal](#opening-a-new-terminal)). |
 | **Files ▾** → **New tab** → **New browser tab** | Opens an empty browser tab ([Opening a new browser tab](#opening-a-new-browser-tab)). |
-| **Files ▾** → **New tab** → **Connect a Chrome tab** | Generate a code to [pair a signed-in tab](#connect-a-chrome-tab) with this conversation. |
+| **Files ▾** → **New tab** → **Connect a Chrome tab** | [Download the extension and connect a tab](#connect-a-chrome-tab) from a signed-in device or disconnect it. |
 | Click the ▤ button on a Codex command row in a turn's steps | Opens that command's **Command output** tab (named **Output: <command>**). |
 | A model uses its terminal or browser tool | The tab appears by itself, in that turn's conversation. When the model waits for your input or your go-ahead, the pane opens with that tab in front; while you look at another conversation, the pane stays and that conversation's row in the list gets **❯ Input needed** ([When a model uses the terminal](#when-a-model-uses-the-terminal), [When a model uses the browser](#when-a-model-uses-the-browser), [When a tab of another conversation waits for you](#when-a-tab-of-another-conversation-waits-for-you)). |
 
@@ -172,7 +172,7 @@ When a file can be shown more than one way, the left of the button row holds whi
 **Files ▾** in the title row opens a menu.
 
 - **Files this conversation worked on**: the files the selected conversation's turns changed (40, newest first). Each shows its name and folder; a deleted file is marked **· deleted**. Click one to open it in the **Change** view. With no conversation selected it says **Pick a conversation first**.
-- Under **New tab**, choose **New terminal** for a shell in this conversation’s folder or **New browser tab** for a web page. Only windows with input permission offer a terminal. A local window on the server computer also offers **Connect a Chrome tab**.
+- Under **New tab**, choose **New terminal** for a shell in this conversation’s folder or **New browser tab** for a web page. Only windows with input permission offer a terminal. **Connect a Chrome tab** is available locally and to signed-in remote windows with browser control enabled.
 - **Reopen a closed tab**: reopens a tab recently closed in this conversation (up to 5). Shown only when a tab of this conversation was closed.
 - **Close all tabs**: closes every open tab of this conversation; other conversations' tabs stay. Shown only when this conversation has tabs open.
 
@@ -290,36 +290,79 @@ When a Codex turn runs a shell command, the server collects its output as it com
 
 ## Connect a Chrome tab
 
-Add **ACC Studio for Chrome** once to work with a signed-in tab. The web and Windows desktop editions use the same extension. Check the site and conversation before sharing a page with a model.
+With **ACC Studio for Chrome 1.2.0** and the **1.9.10** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Each device needs the extension and an ACC login, even when you use the same Google account in Chrome.
 
-1. On the computer running the server, open a regular window in Chrome 106 or later. Go to `chrome://extensions`, turn on **Developer mode** and choose **Load unpacked**.
-2. Select the program's `chrome-extension` folder. For an installed desktop copy, use `%LOCALAPPDATA%\Programs\ACC Studio Desktop\chrome-extension`. For the ZIP, look beside `ACC Studio.exe`. Pin the extension. After updating the files, use **Reload** on its extension card.
-3. On the same computer, select a conversation in ACC Studio and open **Side pane → Files ▾ → New tab → Connect a Chrome tab**. This requires server 1.9.0 or later. If Desktop uses an existing local server, update that server first. For remote access, pair on the server computer.
+1. To use another device, open **⚙ Settings → Side pane → Allow driving the browser from other devices** in a local window on the server PC. This also lets signed-in devices control the server PC’s side pane browser. Use HTTPS to reach ACC remotely.
+2. In the Chrome profile you want to use, sign in to ACC and choose a conversation. Open **Tools ▾ → Side pane → Files ▾ → New tab → Connect a Chrome tab** and choose **Download Chrome extension (.zip)**.
 
 <p align="center">
   <img src="../images/en/dark/side-pane-chrome-menu.png" alt="Connect a Chrome tab in the Files menu" width="248">
 </p>
 
-4. In Chrome, open the HTTPS tab you want to use and click **ACC Studio for Chrome**. In ACC Studio, choose **Generate code**, then **Copy code**. Paste it only into the small extension window, select **Connect** and keep both windows open.
-
 <p align="center">
-  <img src="../images/en/dark/side-pane-chrome.png" alt="Generate a code in the side pane" width="464">
+  <img src="../images/en/dark/side-pane-chrome.png" alt="Download the extension and set up auto-connect" width="464">
 </p>
 
+3. Extract the ZIP to a folder you plan to keep. Open `chrome://extensions` in a regular Chrome window. Turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. You can also use the bundled `chrome-extension` folder. When updating, replace the files in the same folder, reload the extension on its card and refresh the ACC tab.
+4. Once per profile, click the extension icon in the **signed-in ACC tab**. Check your ACC address, choose **Enable auto-connect on this device** and allow that site in Chrome. You can close the setup window. The profile remembers one address. Registering another one removes the previous address and its saved grants.
+
 <p align="center">
-  <img src="../images/en/dark/chrome-connect.png" alt="The selected site and the code field" width="442">
+  <img src="../images/en/dark/chrome-account.png" alt="Check your ACC address and enable auto-connect" width="442">
 </p>
 
-In that conversation, try “Read the connected Chrome tab and summarize the page.” Check the model, site and action in the extension window. Select **Allow once** or **Deny**. Reading the page, clicking a control and filling an empty field each need a separate decision. Read-only turns can only request a read. Switch the extension language with **KO** and **EN**.
+On your next sign-in to that address in this Chrome profile, the extension automatically recognizes ACC. **Ready to auto-connect** means you can choose a tab. No tab content has been shared yet. The registered address stays in local extension storage. Neither the address nor the login is synced to other devices.
+
+<p align="center">
+  <img src="../images/en/dark/side-pane-chrome-ready.png" alt="Ready to auto-connect after signing in" width="464">
+</p>
+
+5. Leave your ACC conversation open and click the extension icon on the **HTTPS tab you want to share**. One open conversation connects automatically. If several are open, select one. Check the site, conversation and ACC address shown in the extension window. Keep that window and both tabs open. All other tabs stay private.
+
+<p align="center">
+  <img src="../images/en/dark/chrome-choose.png" alt="Choose one of several open ACC conversations" width="442">
+</p>
+
+Once connected, the side pane shows the site shared with this conversation. Choose **Disconnect** to stop sharing. Your Chrome profile stays ready for the next tab. If you revoke site access in Chrome, registering that ACC address again clears the action permissions you saved for it.
+
+<p align="center">
+  <img src="../images/en/dark/side-pane-chrome-linked.png" alt="Shared site and Disconnect button" width="464">
+</p>
+
+**To reconnect** when the extension cannot find a conversation, sign in at the saved ACC address in the same profile, select a conversation and choose **Check again**. To remove the address, click the icon in the ACC tab and choose **Forget this ACC address**. Disconnect any existing tab or pending code for the conversation in the side pane first.
+
+**To use a code on the server PC**, choose **Get a code for the server PC → Copy code** in the side pane. Paste it only into the extension window for the HTTPS tab you selected on that PC. Choose **Connect** and leave the extension window and tab open. Even codes generated remotely must be entered on the server PC. Keep codes and login details out of chat.
+
+<p align="center">
+  <img src="../images/en/dark/chrome-connect.png" alt="Auto-connect instructions and the optional server PC code" width="442">
+</p>
+
+In that conversation, try “Read this tab and summarize it.” The **permission mode of the current turn** determines how the extension responds. Use **KO** or **EN** to change the extension language.
+
+| ACC Studio mode | What happens on the tab you selected |
+|---|---|
+| Read only or Plan | Reading starts immediately. Clicks and typing stay blocked even with saved permissions. |
+| Auto or Bypass | Reading, clicking and filling empty fields run without a prompt. |
+| Safe | If no grant applies, review the site, conversation, model and request. Deny or choose one of the following scopes. |
+
+- **Allow once** covers just the action shown.
+- **Allow for this turn** covers the model’s current turn on this connection.
+- **Always allow on this site** covers the exact HTTPS host and port. Subdomains and other ports are separate.
+- **Always allow** covers every site you explicitly connect to the same ACC address in this profile. Code-based connections have separate grants. Click the icon for each new tab you want to share.
 
 <p align="center">
   <img src="../images/en/dark/chrome-review.png" alt="Review a model’s request to read the tab" width="442">
 </p>
 
-- Each code works once within five minutes. A conversation can connect to one tab at a time. Switching conversations does not transfer access.
+Site and global choices stay in this Chrome profile. Select **Revoke for this site** to remove a site grant. **Clear all permissions** removes saved choices and turn grants in this window. Auto and Bypass continue to run immediately. To stop access, select **Disconnect**.
+
+<p align="center">
+  <img src="../images/en/dark/chrome-permissions.png" alt="Revoke the current site or clear saved choices" width="442">
+</p>
+
+- Codes work once within five minutes. A conversation can connect to one tab at a time. Changing the conversation or closing the ACC tab used for auto-connect ends the connection. Revoking the remote login or disabling remote control also ends the affected connection.
 - An approved read sends up to 20,000 characters of page text and up to 80 visible controls to the model. Shared text may appear in the conversation or work history. Avoid sensitive pages.
 - Handle sign-ins and payments yourself. The extension excludes passwords, existing drafts, file inputs and other frames from text entry. A site may process input immediately. Disconnecting cannot undo an action.
-- Choose **Disconnect** in the extension window or the side pane. Closing or reloading the tab or extension window, changing the tab's address or reaching one hour ends the connection. Reconnect with a new code.
+- Choose **Disconnect** in the extension window or side pane. The connection ends after one hour, when the shared tab’s address changes or when you close or reload the shared tab or extension window. Click the icon to reconnect. For manual pairing, generate a new code.
 - Incognito windows, IP addresses, local-only names and internal browser pages are unsupported. Chrome may restrict extension access on some HTTPS sites too. Check both windows and inspect the original tab before repeating an uncertain action.
 
 ## Browser tabs
@@ -409,7 +452,7 @@ On another signed-in device, you can view files, terminal output and pages in th
 | ❐ File | Viewing files in the range above | Opening files whose names suggest secrets. Another device gets no confirm button: **A file that may hold secrets can be viewed only in a window opened on this PC.** |
 | ❯ Terminal, ▤ Command output | Watching the output live, copying | Opening a new terminal, typing, resizing, ending, **Input done** |
 | ◎ Browser | Seeing the page | Going to an address, clicking, typing, opening and closing tabs, **Continue**, answering the page's questions |
-| ◉ Connect a Chrome tab | The menu item is hidden | Pairing, reviewing requests and disconnecting require the server computer, even when browser control from other devices is enabled. |
+| ◉ Connect a Chrome tab | Hidden by default. Remote control enables extension download, pairing and disconnection | Enable auto-connect in the signed-in ACC tab on that device. Turning off remote control ends remote codes and connections. |
 
 - A tab another device may not control carries a note at the top of its content. Terminal: **View only · you can type into terminals only in a window opened on this PC (allow it in ⚙ Settings → Side pane)**. Browser: **View only · the browser can be driven only from a window opened on this PC (⚙ Settings → Side pane on this PC can allow it)**. Closing a browser tab on another device removes it from that window only; the server's tab stays.
 - **Allowing it**: in a window opened on this PC, turn on **Allow terminal input from other devices** or **Allow driving the browser from other devices** under ⚙ Settings → **Side pane**. Both are off by default and ask once when turned on. Another device cannot turn them on ([Settings](settings.md)). Allowing terminal input lets any signed-in device run commands on this PC; allowing browser control lets other devices use the sign-ins kept in that browser. What that means is in [Login, remote access and secret vault](security.md).

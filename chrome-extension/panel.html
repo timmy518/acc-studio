@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>ACC Studio for Chrome</title>
   <link rel="stylesheet" href="panel.css">
+  <script defer src="profile.js"></script>
   <script defer src="panel.js"></script>
 </head>
 <body>
@@ -14,7 +15,16 @@
   <main>
     <div id="site"></div>
     <div id="conversation"></div>
+    <div id="accountSource" hidden></div>
     <section role="status"><h1 id="title"></h1><p id="detail"></p></section>
+    <section id="profileBox" hidden>
+      <div id="server"></div>
+      <button id="enable" hidden></button>
+      <div id="choices"></div>
+      <button id="retry" hidden></button>
+      <button id="openAcc" hidden></button>
+      <button id="forget" hidden></button>
+    </section>
     <form hidden autocomplete="off">
       <label for="code"></label>
       <input id="code" type="password" required autocomplete="new-password" placeholder="ACC1:…" spellcheck="false">
@@ -25,8 +35,18 @@
       <p id="target"></p>
       <pre id="text" hidden></pre>
       <div class="actions"><button id="reject"></button><button id="allow"></button></div>
+      <div id="remember" hidden>
+        <button id="turn"></button>
+        <button id="allowSite"></button>
+        <button id="always"></button>
+      </div>
     </section>
     <button id="stop" hidden></button>
+    <section id="grants" hidden>
+      <p id="grantInfo"></p>
+      <button id="forgetSite" hidden></button>
+      <button id="forgetAll"></button>
+    </section>
     <p id="note"></p>
   </main>
 </body>

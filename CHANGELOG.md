@@ -4,6 +4,11 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.10 — 2026-12-24
+
+- Download extension 1.2.0 from [Connect a Chrome tab](docs/en/side-pane.md#connect-a-chrome-tab). Enable auto-connect in a signed-in ACC window to connect a tab from that device without a code. Choose a conversation if several are open.
+- Safe can approve one request, a turn, a site or all connected sites. Auto and Bypass run immediately. Read only and Plan are limited to reading.
+
 ## 1.9.9 — 2026-12-23
 
 - In [AI accounts](docs/en/settings.md#ai-accounts) on the PC server, choose default and per-chat Claude and Codex accounts. Antigravity checks the Google login when you switch to a saved name.

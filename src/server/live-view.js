@@ -249,6 +249,7 @@ const terminals = require('./terminals').createTerminals({
 // The side pane's browser (src/server/browser-pane.js): this PC's Chrome without a window, shown in a 「브라우저」 tab and
 // driven from windows opened on this PC (or every signed-in device with ⚙ sidePane.remoteBrowser). Its profile is <state>/browser-profile-chrome.
 const browserPane = require('./browser-pane').createBrowserPane({
+  chromeLogin: access.chromeLogin,
   conversation: root => {
     const c = findConversation(root);
     if (c) return c.name || c.root;
