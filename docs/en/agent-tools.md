@@ -228,7 +228,7 @@ Guidance from the lead has its own heading. A worker question includes the worke
 
 `run` and `followup` wait by default. With `wait=false` they return job IDs immediately. `timeout_sec` defaults to 600 seconds and allows up to 1,500 seconds, or 150 on Antigravity. After a timeout or incoming question, check `pending` and collect remaining results with `wait`. Check each job’s `ok`, answer (up to 20,000 characters with `truncated` indicating clipping), files and error. Each assigned task consumes one call toward the per-turn limit.
 
-This manual request uses the same `mode` as the composer. Workers default to read-only unless the lead requests another `permission`. Manual and automatic worker selection both follow the Bypass rule described under `delegate` above.
+This manual request uses the same `mode` as the composer. Workers default to read-only unless the lead requests another `permission`. With either manual or automatic selection, Codex and Antigravity workers inherit Bypass from an Antigravity lead for `safe` or `auto` assignments.
 
 ```json
 {"text":"Check the coupon","agent":"codex","mode":"safe","command":{"mode":"manual","workers":[{"agent":"claude","model":"opus","effort":"high","role":"Review rules"}]}}

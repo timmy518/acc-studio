@@ -269,7 +269,7 @@ Turns a person did not send from the composer get their permission by these rule
 
 Turns started by delegation, forwarding, a team, a debate, an automatic review, a schedule or a branch have no settings, terminal or browser tool, and cannot stop another conversation or carry a user's instruction. The step limit and the number per turn set in ⚙ Settings → **Forwarding and delegation between models** apply to both delegation and forwarding ([Features 4.9](features.md#49-delegation-the-models-decide-on)).
 
-In [lead mode](lead-mode.md), `command_workers` checks the running lead’s key and the assignment ID. Workers default to read-only. The lead can request Safe or Auto up to its own permission. Workers of a Plan turn are read-only. Workers can only use this tool to ask their lead a question. They share the lead’s folder. The same Bypass rule applies to Codex workers under Antigravity. In that case Codex runs commands without a sandbox and can change files outside the working folder.
+In [lead mode](lead-mode.md), `command_workers` checks the running lead’s key and the assignment ID. Workers default to read-only. The lead can request Safe or Auto up to its own permission. Workers of a Plan turn are read-only. Workers can only use this tool to ask their lead a question. They share the lead’s folder. When an Antigravity lead runs in Bypass, both Codex and Antigravity workers inherit Bypass for Safe and Auto assignments. Read-only assignments stay read-only. In that case Codex runs commands without a sandbox and can change files outside the working folder.
 
 ---
 

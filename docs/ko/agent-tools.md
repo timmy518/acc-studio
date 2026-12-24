@@ -228,7 +228,7 @@
 
 `run`과 `followup`은 기본적으로 결과를 기다립니다. `wait=false`이면 곧바로 작업 ID를 돌려줍니다. `timeout_sec`은 기본 600초, 최대 1,500초이며 Antigravity는 최대 150초입니다. 시간이 지나거나 질문이 도착하면 `pending`을 확인하고 `wait`로 남은 결과를 받습니다. 작업별 `ok`, 답변(최대 20,000자, 잘리면 `truncated`), 파일과 오류를 확인하세요. 배정된 작업 하나마다 턴당 횟수 1회를 씁니다.
 
-직접 지정한 요청의 예입니다. 입력줄의 권한과 같은 `mode`를 쓰며 하위 작업은 별도로 `permission`을 정하지 않으면 읽기 전용입니다. 직접 지정과 자동 선택 모두 위의 `delegate`와 같은 권한 무시 규칙을 따릅니다.
+직접 지정한 요청의 예입니다. 입력줄의 권한과 같은 `mode`를 쓰며 하위 작업은 별도로 `permission`을 정하지 않으면 읽기 전용입니다. 직접 지정과 자동 선택 모두 Antigravity 지휘 턴이 권한 무시이면 Codex와 Antigravity 작업자가 `safe` 또는 `auto`로 맡은 작업을 승인 없이 실행합니다.
 
 ```json
 {"text":"쿠폰을 확인해 줘","agent":"codex","mode":"safe","command":{"mode":"manual","workers":[{"agent":"claude","model":"opus","effort":"high","role":"규칙 검토"}]}}
