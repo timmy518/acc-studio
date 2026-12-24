@@ -440,6 +440,7 @@ CLI가 결과를 보내거나 프로세스가 종료되면 서버는 `src/server
 | 모델별 컨텍스트 창 크기(컨텍스트 사용률의 분모) | `<상태 폴더>/context-windows.json` | 서버 |
 | 옆 패널 브라우저의 전용 프로필(로그인·쿠키) | `<상태 폴더>/browser-profile-chrome` | 서버가 띄운 Chrome·Chromium |
 | 개인 Chrome 탭 연결 | 연결 키와 턴별 허용은 일시적입니다. ACC 주소 하나와 연결 방식별 사이트·전체 허용은 확장 페이지의 로컬 저장소에 남습니다. 읽은 글은 작업 기록에 포함될 수 있습니다 | 서버와 Chrome 확장 |
+| Gemini Web | 대화별 연결 키와 대기 요청은 메모리에만 있습니다. 완료한 질문과 답변은 공유 로그의 `role: note` 한 건으로 묶고 `geminiWeb`에 출처와 본문 위치를 기록합니다 | 서버와 Chrome 확장 |
 | 모델의 `browser` 도구가 찍은 화면 | 임시 폴더의 `acc-studio-browser\` (1시간 뒤 지움) | 서버 |
 | 옆 패널 터미널의 출력 | 서버 메모리만(터미널마다 최근 256K자, 끝난 것은 30개까지). 서버를 다시 시작하면 사라짐 | 서버 |
 | 그 밖의 상태 | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | 서버 |
@@ -490,6 +491,7 @@ API 묶음입니다(전부 나열하지 않았습니다).
 | 옆 패널 터미널 | `GET /api/terms[?conv=]`, `GET /api/term?id=`, `POST /api/term/open`·`input`·`resize`·`kill`·`done`·`close` | 터미널 목록과 기능 상태, 기억한 출력, 열기·입력·크기·끝내기·「입력 끝」·닫기. POST는 이 PC의 창(또는 ⚙에서 허용한 기기)만 |
 | 옆 패널 브라우저 | `GET /api/browser/tabs`, `GET /api/browser/stream?tab=`·`frame?tab=`, `POST /api/browser/open`·`nav`·`input`·`resize`·`close`·`dialog`·`continue`·`copy` | 탭 목록, 화면 그림(JPEG 스트림·한 장), 주소 열기, 뒤로·앞으로·새로 고침, 클릭·키, 크기, 닫기, 페이지 질문에 답하기, 「계속」, 고른 글 복사. POST는 이 PC의 창(또는 ⚙에서 허용한 기기)만 |
 | [Chrome 탭 연결](side-pane.md#chrome-탭-연결) | `GET /api/browser/chrome-extension.zip`, `POST /api/browser/chrome-account`, `chrome-pair`, `chrome-status`, `chrome-close` | 설치 파일은 지정된 확장 파일만 포함합니다. 로그인한 ACC 탭이 연결과 명령 수신, 실행 전 확인, 응답, 종료를 처리합니다. 서버는 로그인 세션과 대화, 일시적인 연결 키를 확인합니다. 상태에는 키가 없습니다. 서버 PC용 코드는 임시 루프백의 `/tab`에서 한 번만 사용합니다 |
+| [Gemini Web](side-pane.md#gemini-web) | `POST /api/gemini-web` | 로그인과 대화를 확인하고 연결, 전송 대기, 다른 로그인 요청 확인, 클릭 직전 재검사, 답변 기록, 취소, 직접 기록과 확장 다운로드를 처리합니다. CLI 작업을 만들지 않습니다 |
 | 모델 전용 | `/api/agent/*` | MCP 서버가 부르는 창 도구(옆 패널의 `terminal`·`browser` 포함) |
 | 작업 기록 | `/api/work-versions/*` | 작업 기록, 프로젝트 등록, 백업, 자동 푸시 상태, 금고 상태 |
 | 클러스터 | `/api/cluster/status`, `/api/cluster/dispatch`, `/api/cluster/fanout`, `/api/cluster/dispatch-agent`, 워커용 `register`·`heartbeat`·`poll`·`stream`·`approval`·`complete`·`unregister` | [cluster.md](cluster.md) |
@@ -688,6 +690,7 @@ flowchart TB
 - `src/server/terminals.js` — `createTerminals`, `pickProvider`, `shellEnv`
 - `src/server/browser-pane.js` — `createBrowserPane`, `findBrowser`, `checkUrl`
 - `src/server/chrome-tab.js`, `chrome-channel.js`, `chrome-extension-zip.js`, `chrome-extension/` — 대화별 Chrome 탭 연결, 로그인 확인, 확장 다운로드와 허용 관리
+- `src/server/gemini-web.js`, `web/gemini-web.js`, `chrome-extension/gemini*.js` — 직접 입력한 질문을 선택한 탭에 한 번 전달하고 새 답변을 같은 대화에 기록합니다.
 
 ### 함께 쓰는 파일
 

@@ -334,6 +334,8 @@ Example: "Push this repository" → `terminal(op="run", command="git push")` →
 
 Uses the browser of the window's [side pane](side-pane.md#browser-tabs) (this PC's Chrome, with its own profile so sign-ins stay). In that dedicated profile, the model can open, read and capture pages. The user controls clicks and typing. Things a person must do, such as signing in, go to the user with `wait_user`.
 
+[Gemini Web](side-pane.md#gemini-web) handles questions sent by the user in the composer. Models cannot send questions or read the tab through this connection. To use the browser operations below, choose **Use as a regular Chrome tab** in the extension.
+
 A [paired Chrome tab](side-pane.md#connect-a-chrome-tab) supports three additional operations. The server uses the running turn’s permissions. Auto and Bypass run immediately. Read only and Plan allow only `chrome_read`. Safe uses the extension’s one-time, turn, site or all-sites grant and waits up to 90 seconds for a decision if needed. A model cannot supply its own permission or turn ID.
 
 - `chrome_read` returns the site origin, up to 20,000 characters of page text and up to 80 visible controls with `ref`, `label` and `action`.

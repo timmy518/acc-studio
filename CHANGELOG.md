@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.12 — 2026-12-24
+
+- Added [Gemini Web](docs/en/side-pane.md#gemini-web) to the PC composer. Chrome extension 1.3.0 sends each question to the Gemini tab you select and saves the new reply in the same conversation. Review requests from another ACC sign-in individually in Chrome, or save a pasted reply manually.
+
 ## 1.9.11 — 2026-12-24
 
 - Fixed approval prompts for Antigravity workers assigned Safe or Auto by an Antigravity lead running in Bypass. Read-only assignments stay read-only.

@@ -15,6 +15,23 @@ chrome.action.onClicked.addListener(async tab => {
   try {
     const u = new URL(tab.url);
     const ready = tab.status === 'complete' && !tab.pendingUrl && !tab.incognito && !u.username && !u.password;
+    if (ready && u.origin === 'https://gemini.google.com' && /^\/(?:u\/\d+\/)?app(?:\/[\w-]+)?\/?$/.test(u.pathname)) {
+      const [r] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED', args: [tab.url],
+        func: url => {
+          if (window !== top || location.href !== url || globalThis.accStudioTab) return false;
+          globalThis.accGeminiSelection = { href: url, nonce: crypto.randomUUID() };
+          return globalThis.accGeminiSelection.nonce;
+        }
+      });
+      if (r?.frameId === 0 && r.documentId && r.result) {
+        const hash = [tab.id, r.documentId, r.result].join('/');
+        await chrome.windows.create({ type: 'popup', width: 462, height: 644,
+          url: chrome.runtime.getURL('gemini.html') + '#' + hash });
+        return;
+      }
+      key = 'busy';
+    }
     if (ready && ['/', '/index.html'].includes(u.pathname) && (u.protocol === 'https:' ||
         (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname)))) {
       const [r] = await chrome.scripting.executeScript({
@@ -34,6 +51,23 @@ chrome.action.onClicked.addListener(async tab => {
     }
   } catch { /* Chrome may refuse this page or the tab may have gone away. */ }
   await chrome.windows.create({ type: 'popup', width: 462, height: 626, url: chrome.runtime.getURL('panel.html') + '#' + key });
+});
+
+// Keep the ordinary single-tab workflow available from the Gemini picker.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'ordinary' || sender.id !== chrome.runtime.id ||
+      sender.url?.split('#')[0] !== chrome.runtime.getURL('gemini.html')) return;
+  (async () => {
+    const target = { tabId: msg.tabId, documentIds: [msg.doc] };
+    const [r] = await chrome.scripting.executeScript({ target, world: 'ISOLATED', args: [msg.nonce],
+      func: nonce => location.origin === 'https://gemini.google.com' && globalThis.accGeminiSelection?.nonce === nonce &&
+        globalThis.accGeminiSelection.href === location.href && location.href });
+    if (r?.frameId !== 0 || !r.result) return reply(false);
+    const name = crypto.randomUUID();
+    const [result] = await chrome.scripting.executeScript({ target, world: 'ISOLATED', func: attach, args: [r.result, name] });
+    reply(result.result === 'ok' && name);
+  })().catch(() => reply(false));
+  return true;
 });
 
 // Serialized by chrome.scripting. Never send the target's full URL to ACC.

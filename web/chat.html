@@ -14,6 +14,7 @@
 <script src="/side-pane.js" defer></script>
 <script src="/side-terminal.js" defer></script>
 <script src="/side-browser.js" defer></script>
+<script src="/gemini-web.js" defer></script>
 </head>
 <body data-acc-build="{{ACC_BUILD}}">
 <header>
@@ -91,7 +92,7 @@
     </div>
     <div id="chips" style="display:none"></div>
     <div class="cbar" id="cbar">
-        <span class="seg"><button id="agClaude" class="on claude">Claude</button><button id="agCodex" class="codex">GPT (Codex)</button><button id="agAgy" class="antigravity" title="Antigravity CLI(Gemini · Google 요금제 한도)로 보냅니다">Antigravity</button><button id="agBoth" class="both" title="같은 내용을 여러 모델에게 한꺼번에 보냅니다. 켠 뒤 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상)">여러 모델</button></span>
+        <span class="seg"><button id="agClaude" class="on claude">Claude</button><button id="agCodex" class="codex">GPT<span class="ag-full"> (Codex)</span></button><button id="agAgy" class="antigravity" title="Antigravity CLI(Gemini · Google 요금제 한도)로 보냅니다"><span class="ag-full">Antigravity</span><span class="ag-short">AGY</span></button><button type="button" id="agGeminiWeb" aria-haspopup="dialog" aria-controls="gwDialog" title="선택한 Chrome 탭에서 Gemini 웹 한도로 질문합니다">Gemini Web</button><button id="agBoth" class="both" title="같은 내용을 여러 모델에게 한꺼번에 보냅니다. 켠 뒤 모델 이름을 눌러 받을 모델을 넣고 뺍니다(둘 이상)">여러 모델</button></span>
         <span class="crow" id="crow">
           <span id="multiPick" style="display:none"></span>
           <label class="f" id="modelWrap"><select id="model" aria-label="모델"></select></label>
@@ -220,6 +221,35 @@
   <div id="leadError" role="alert"></div>
   <div class="leadFoot"><button class="tb" id="leadReset">지휘 끄기</button><span class="grow"></span><button class="tb" id="leadCancel">취소</button><button class="go" id="leadApply">적용</button></div>
 </dialog>
+<dialog id="gwDialog" aria-labelledby="gwHeading">
+  <div class="gw-top"><h2 id="gwHeading"><span aria-hidden="true">✦</span> Gemini Web</h2><button class="tb" id="gwClose">닫기</button></div>
+  <div class="gw-scroll">
+    <div class="gw-route"><span id="gwConversation" data-i18n="skip" dir="auto"></span><strong id="gwStatus" role="status"></strong></div>
+    <p class="gw-help" id="gwHelp"></p>
+    <details id="gwSetup">
+      <summary>Chrome에서 연결하기</summary>
+      <ol>
+        <li>Chrome에서 이 ACC 주소로 로그인해 같은 대화를 여세요. 처음에는 ACC 확장 아이콘을 눌러 주소를 등록하세요.</li>
+        <li>Gemini에서 Google 계정과 대화를 확인한 뒤 확장 아이콘을 누르세요. 목록에서 이 ACC 대화를 선택하세요.</li>
+        <li>확장 창과 두 탭을 열어 두세요. 다른 ACC 로그인에서 보낸 질문은 확장 창에서 확인합니다.</li>
+      </ol>
+      <div class="gw-actions"><a class="tb" id="gwOpen" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini 열기 ↗</a><button class="tb" id="gwDownload">확장 프로그램 ZIP</button></div>
+    </details>
+    <div class="gw-label"><label for="gwQuestion">Gemini에 보낼 질문</label><button class="sm" id="gwDraft">입력 중인 글 가져오기</button></div>
+    <textarea id="gwQuestion" rows="5" maxlength="32000" dir="auto"></textarea>
+    <p class="gw-hint">파일과 ACC 대화 기록은 보내지 않습니다. 선택한 Gemini 대화의 맥락과 웹 사용 한도가 적용됩니다.</p>
+    <div class="gw-actions"><button class="tb" id="gwDisconnect" hidden>연결 끊기</button><span class="gw-space"></span><button class="go" id="gwSend" disabled>Gemini에 보내기</button></div>
+    <p id="gwNotice" role="status" hidden></p>
+    <details id="gwManual">
+      <summary>직접 복사해서 답변 기록하기</summary>
+      <p>질문을 복사해 Gemini에서 직접 보내고 답변을 붙여넣으세요. 기록할 때 질문을 다시 보내지 않습니다.</p>
+      <div class="gw-actions"><button class="tb" id="gwCopy">질문 복사</button><a class="tb" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini 열기 ↗</a></div>
+      <label for="gwReply">Gemini에서 복사한 답변</label>
+      <textarea id="gwReply" rows="4" maxlength="160000" dir="auto"></textarea>
+      <div class="gw-actions"><span class="gw-space"></span><button class="tb" id="gwSave" disabled>이 대화에 기록</button></div>
+    </details>
+  </div>
+</dialog>
 <div id="toasts"></div>
 <div id="scrim"></div>
 <script src="/context-usage.js"></script>
@@ -322,7 +352,7 @@ function whoLabel(u,agent){const have=(u.dataset.uagents||'').split(',').filter(
 function sender(s){s=String(s||'').replace(/^\s+/,'');return /^\[(위임|Delegated task)/.test(s)?T('다른 모델이 맡김'):/^\[(다른 대화의 모델이 보냄|Sent by a model of another conversation)/.test(s)?T('다른 대화의 모델'):/^\[(자동 검토|Auto review)\]/.test(s)?T('자동 검토'):/^\[(토론 모드|Debate \d)/.test(s)?T('토론'):T('사용자')}
 // several notes in a row fold into one line that opens
 function noteCount(g){g.querySelector('summary').textContent=T('알림 {0}개', g.querySelectorAll('.card.note').length)}
-function putCard(list,c,e){if(e.role==='note'){const last=list.lastElementChild;if(last&&last.classList.contains('notes')){last.appendChild(c);noteCount(last);return}
+function putCard(list,c,e){if(e.role==='note'&&!e.geminiWeb){const last=list.lastElementChild;if(last&&last.classList.contains('notes')){last.appendChild(c);noteCount(last);return}
     if(last&&last.classList.contains('note')){const g=document.createElement('details');g.className='notes';g.innerHTML='<summary></summary>';list.replaceChild(g,last);g.appendChild(last);g.appendChild(c);noteCount(g);return}}
   list.appendChild(c)}
 function ultraChip(div,e){if(userText(e.summary)===String(e.summary||'')||div.querySelector('.uchip'))return;const m=div.querySelector('.meta');if(!m)return;const uc=document.createElement('span');uc.className='uchip';uc.title=T('다중 에이전트 워크플로 허용(ultracode)을 켜고 보낸 요청');uc.textContent=T('울트라코드');m.insertBefore(uc,m.querySelector('.ctx,.menuwrap,button'))}
@@ -334,6 +364,12 @@ function foldLiveUser(e,div){const k=sendKey(e.summary),t=new Date(e.ts).getTime
     const mine=(u.dataset.jobs||'').split(' ').filter(Boolean).some(id=>{const j=state.jobs[id];return j&&(j.sessionId===e.session_id||(j.root&&j.root===r))});if(!mine)continue;
     for(const a of (u.dataset.uagents||'').split(',').filter(Boolean))whoLabel(div,a);u.style.display='none'}}
 function card(e){
+  if(e.role==='note'&&e.geminiWeb){
+    if(window.GeminiWeb)return window.GeminiWeb.card(e);
+    // The first history request can finish before the deferred composer script.
+    const pending=document.createElement('div');pending.className='card gw-pending';pending.textContent=e.summary||'';pending.dataset.i18n='skip';
+    pending._gemini=e;return pending;
+  }
   if(e.role==='note'){const nd=document.createElement('div');nd.className='card note '+(e.agent||'');nd.dataset.ts=e.ts||'';nd.innerHTML=T('<div class="meta"><span class="who">알림</span><span>{0}', kst(e.ts))+'</span><span>⌂ '+esc(e.project||'?')+'</span><button class="sm" data-pick="'+esc(e.session_id||'')+T('" data-agent="{0}">이 대화 선택</button></div><div class="body">{1}', esc(e.agent||''), md(e.summary||''))+'</div>';return nd}
   const who=e.role==='user'?(sender(e.summary)+' → '+NAME[e.agent]):NAME[e.agent];
   const div=document.createElement('div');div.className='card '+(e.agent||'')+(e.role==='user'?' user':'');div.dataset.sid=e.session_id||'';div.dataset.agent=e.agent||'';div.dataset.ts=e.ts||'';
@@ -2418,7 +2454,7 @@ function settleDone(){settleLive(state.entries);drawEnded()}
 setInterval(()=>{for(const id of Object.keys(state.jobs)){const j=state.jobs[id];if(j.status!=='running'||!j.startedAt)continue;const c=document.getElementById('live-'+id),w=c&&c.querySelector('.who');if(w)w.textContent=T('{0} · 진행 중 {1}', NAME[j.agent], fmtMs(Date.now()-new Date(j.startedAt).getTime()))}},1000);
 // the words searched for stand out in the records; a long answer whose first hit lies under the fold opens
 function markHits(){const q=state.f&&state.f.text;if(!q)return;const list=$('#list');let n=0;
-  for(const b of list.querySelectorAll('.body')){const w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+  for(const b of list.querySelectorAll('.body,.gw-text')){const w=document.createTreeWalker(b,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())nodes.push(w.currentNode);
     for(const t of nodes){const s=t.nodeValue,low=s.toLowerCase();let i=low.indexOf(q);if(i<0||n>3000)continue;const f=document.createDocumentFragment();let p=0;
       while(i>=0){f.appendChild(document.createTextNode(s.slice(p,i)));const m=document.createElement('mark');m.textContent=s.slice(i,i+q.length);f.appendChild(m);n++;p=i+q.length;i=low.indexOf(q,p)}
       f.appendChild(document.createTextNode(s.slice(p)));t.parentNode.replaceChild(f,t)}}

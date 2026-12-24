@@ -78,8 +78,9 @@ const profile = (() => {
     if (d.accChrome !== 'v1') return;
     const r = await fetch('/api/browser/tabs', { cache: 'no-store', redirect: 'error',
       credentials: 'same-origin', signal: AbortSignal.timeout(5000) });
-    if (!r.ok || !(await r.json()).chrome) return { disabled: true };
-    return { conv: d.accConversation || '', title: d.accTitle || '' };
+    const info = r.ok && await r.json();
+    if (!info.chrome && !(info.control && 'accGemini' in d)) return { disabled: true };
+    return { conv: info.chrome && d.accConversation || '', gemini: info.control && d.accGemini || '', title: d.accTitle || '' };
   }
   async function probe(tabId, server, doc) {
     try {
@@ -88,13 +89,14 @@ const profile = (() => {
       if (x.frameId === 0 && x.documentId && x.result) return { ...x.result, tabId, doc: x.documentId, server };
     } catch {}
   }
-  async function find(server) {
+  async function find(server, gemini = false) {
     if (!server || saved() !== server || !await chrome.permissions.contains(grant(server))) return [];
     const tabs = await chrome.tabs.query({ url: grant(server).origins });
     const hosts = tabs.filter(t => t.url && !t.incognito && !t.pendingUrl && origin(t.url) === server &&
       ['/', '/index.html'].includes(new URL(t.url).pathname));
     const rows = await Promise.all(hosts.map(t => probe(t.id, server)));
-    return [...new Map(rows.filter(x => x?.conv && !x.disabled).map(x => [x.conv, x])).values()];
+    const choices = rows.filter(x => x && !x.disabled).map(x => gemini ? { ...x, conv: x.gemini } : x);
+    return [...new Map(choices.filter(x => x.conv).map(x => [x.conv, x])).values()];
   }
   function bridge(server, conv, name) {
     const valid = () => window === top && location.origin === server &&

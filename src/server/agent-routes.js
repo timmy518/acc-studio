@@ -39,7 +39,7 @@ function delegateResult(j) {
 }
 
 function createAgentRoutes({
-  command,
+  command, geminiWeb,
   json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
   jobs, queues, nextJobId, enqueue, finishJob, refresh, findConversation, conversationList,
   approvals: { askTool, approvalAsk, approvalSummary, approvalDecide },
@@ -54,6 +54,7 @@ function createAgentRoutes({
   function match(req, url) {
     if (req.method !== 'POST') return null;
     switch (url.pathname) {
+      case '/api/gemini-web': return geminiWeb || null;
       case '/api/approval/ask': return requestApproval;
       case '/api/approval/decide': return decideApproval;
       case '/api/work-branch': return branch;

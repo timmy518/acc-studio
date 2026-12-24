@@ -111,6 +111,7 @@ function missing(needs) {
 // Files under tests/ that are not suites, or that this runner leaves out on purpose (the files stay).
 const LEFT_OUT = {
   'tests/browser-pane/chrome-extension.js': 'npm run test:chrome with disposable Chrome for Testing',
+  'tests/browser-pane/gemini-web.js': 'npm run test:chrome with an intercepted Gemini tab',
   'tests/shared-conversation/fake-cli.js': 'helper: the fake claude / codex / agy CLI the window suites start',
   'tests/shared-conversation/instance.js': 'helper: starts a test server instance',
   'tests/codex-appserver/fake/app-server': 'helper: the scripted stand-in for `codex app-server`',

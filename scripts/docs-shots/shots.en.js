@@ -72,9 +72,30 @@ module.exports = {
     desc: 'The chosen conversation\'s "Conversation ▾" opened: Rename, Work history, Pin, Hide, Export (.md), Summarize, Snapshots, Review settings, Fork, Forward, Role, Project, "Open elsewhere" (terminal, app), and below a line at the bottom "Delete conversation".',
     how: 'Staged: for this conversation the menu is longer than its height limit (560 px) and scrolls inside, so the limit was lifted for the shot to show every item at once'
   },
+  'chat-gemini-web': {
+    title: 'Gemini Web · Chrome setup', desc: 'Register the ACC address in Chrome, select a Gemini tab or download the extension ZIP.'
+  },
+  'chat-gemini-ready': {
+    title: 'Gemini Web · send a question', desc: 'Type the question for the selected Gemini tab. The existing CLI draft and files stay in ACC.'
+  },
+  'chat-gemini-mobile': {
+    title: 'Gemini Web · send from a phone', desc: 'Review questions from a different sign-in in the connected Chrome extension window.'
+  },
+  'chat-gemini-manual': {
+    title: 'Gemini Web · manual entry', desc: 'Copy a question and paste the reply from Gemini without connecting the extension.', how: 'Real composer with a sample question and reply'
+  },
+  'chat-gemini-answer': {
+    title: 'Conversation history · Gemini Web reply', desc: 'A question and reply appear together with their source. Copy just the reply.', how: 'Real card with a sample question and reply'
+  },
+  'chrome-gemini-choose': {
+    title: 'Chrome extension · connect Gemini', desc: 'Click the extension icon on Gemini and check the ACC address and conversation.', how: 'Real extension window with sample conversations'
+  },
+  'chrome-gemini-review': {
+    title: 'Chrome extension · review a Gemini question', desc: 'Review a question from another ACC sign-in and approve or decline it once.', how: 'Real extension window with a sample question'
+  },
   'chat-composer': {
     title: 'Composer',
-    desc: 'The composer. Two rows on top: the first holds the receiving model tabs (Claude, GPT (Codex), Antigravity, Multiple models) with the permission choice and "Options ▾", the second the model and effort choices with the "↯ Ultracode" button (for Claude). Below them the conversation it sends to, the text box with ＋ attach, ⇢ to another conversation, ◉ voice input, the context usage (%) and Send, and at the bottom the folder row (⌂ working folder, Continue, session, New conversation, Instructions). ("Permission · folder ▾" appears only at phone width.)'
+    desc: 'The composer. Two rows on top: the first holds the receiving model tabs (Claude, GPT (Codex), Antigravity, Gemini Web, Multiple models) with the permission choice and "Options ▾", the second the model and effort choices with the "↯ Ultracode" button (for Claude). Below them the conversation it sends to, the text box with ＋ attach, ⇢ to another conversation, ◉ voice input, the context usage (%) and Send, and at the bottom the folder row (⌂ working folder, Continue, session, New conversation, Instructions). ("Permission · folder ▾" appears only at phone width.)'
   },
   'chat-composer-options': {
     title: 'Composer · "Options ▾"',

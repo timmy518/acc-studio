@@ -616,7 +616,24 @@ async function shoot(page, st, shot) {
   await page.go(BASE + '/api/meta');
   await page.evaluate(`try { localStorage.clear(); sessionStorage.clear(); ${shot.storage ? Object.entries(shot.storage).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') : ''} } catch (e) {}`);
   dbg('open', shot.url || '/');
-  if (shot.chromePanel) {
+  if (shot.geminiPanel) {
+      // Give this local extension document the same browser language as the demo.
+      const override = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `if (location.protocol === 'file:') Object.defineProperty(navigator, 'language', {value:${JSON.stringify(LANG)}});`
+      });
+      try { await page.go(require('node:url').pathToFileURL(path.resolve(__dirname, '../../chrome-extension/gemini.html')).href); }
+      finally { await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: override.identifier }); }
+      await page.evaluate(`(() => {
+        server = 'https://acc.example.com';
+        const titles = ko ? ['가격 반올림 검토', '결제 단계 확인'] : ['Review rounding', 'Check the checkout flow'];
+        const rows = titles.map((title, i) => ({ title, conv: ['0424a0a2', '8e4521b4'][i] }));
+        if (${shot.geminiPanel === 'choose'}) choose(rows);
+        else {
+          row = rows[0];
+          fromAcc({ type:'request', id:'demo', review:true, question: ko ? '가격을 반올림할 때 어떤 경우를 확인하면 좋을까요?' : 'Which cases should I check when rounding a price?' });
+        }
+      })()`);
+    } else if (shot.chromePanel) {
       // Use the shipping extension page with a fictional site and no connection.
       await page.go(require('node:url').pathToFileURL(path.resolve(__dirname, '../../chrome-extension/panel.html')).href);
       const sample = { type: 'chrome_read', agent: 'Codex', access: 'ask' };

@@ -594,8 +594,14 @@ function buildGeneration(require, assets, live, initial) {
     children: { claudeSubFiles, claudeModelName, codexChildren, readWorkPage },
     steps: turnSteps, jobs, jobRoot, versions, fileJournal, turnFilesFor, snapshotStore, snapshotsOn, git,
   });
+  const geminiWeb = require('./gemini-web').createGeminiWeb({
+    json, readBody, isLoopback, chromeLogin: access.chromeLogin, browserPane,
+    remoteAllowed: () => !!sessions.settings.sidePane?.remoteBrowser,
+    findConversation, cache, refresh, broadcast, LOG,
+    extensionZip: require('./chrome-extension-zip').extensionZip,
+  });
   const agentRoutes = createAgentRoutes({
-    command,
+    command, geminiWeb,
     json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
     jobs, queues, nextJobId, enqueue, finishJob: live.finishJob, refresh, findConversation, conversationList,
     approvals, messaging,

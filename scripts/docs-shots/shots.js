@@ -115,6 +115,18 @@ const sectionOf = (card, re) => `[...${card}.querySelectorAll('details.record-se
 module.exports = ({ lang, D, ui, uiRe }) => {
 // /cluster with no workers and no gh login (the project shots are about the registration list below)
 const QUIET_CLUSTER = { coordinator: { hostname: 'DEMO-PC', role: 'coordinator', platform: 'win32', cpus: 8, memFreeMb: 9120, memTotalMb: 16384 }, onlineWorkers: 0, totalCpus: 8, totalMemFreeMb: 9120, capabilities: {}, tailscale: { available: false }, workers: [], tasks: [] };
+const gwQ = lang === 'en' ? 'Which cases should I check when rounding a price?' : '가격을 반올림할 때 어떤 경우를 확인하면 좋을까요?';
+const gwA = lang === 'en' ? 'Try values just below, at and above the midpoint. For two decimal places, compare 1.234, 1.235 and 1.236.' :
+  '반올림 경계 바로 앞과 경계값, 바로 뒤를 비교하세요. 소수 둘째 자리까지 표시한다면 1.234, 1.235, 1.236을 확인하면 됩니다.';
+const gwReady = { '/api/gemini-web': { ok: true, state: 'ready', link: 'sample', mine: true } };
+const gwFill = `document.querySelector('#gwQuestion').value = ${JSON.stringify(gwQ)}; document.querySelector('#gwQuestion').dispatchEvent(new Event('input'))`;
+const gwPaste = `document.querySelector('#gwReply').value = ${JSON.stringify(gwA)}; document.querySelector('#gwReply').dispatchEvent(new Event('input'))`;
+const gwPrep = [{ click: '#agGeminiWeb' }, { waitFor: '#gwDialog[data-link="ready"]' }, { eval: gwFill }];
+const gwCard = `(() => {
+  const card = GeminiWeb.card({ role: 'note', agent: 'codex', ts: '2026-05-28T06:45:00.000Z', session_id: state.sel.root,
+    summary: ${JSON.stringify(gwQ + gwA)}, geminiWeb: { start: 0, length: ${gwQ.length}, answer: ${gwQ.length} } });
+  document.querySelector('#list').append(card); card.scrollIntoView({block:'center'});
+})()`;
 const NO_GH = { ok: false, error: lang === 'en' ? 'gh CLI is not logged in' : 'gh CLI 로그인 안 됨' };
 const leadSetup = (auto, start = false) => [
   { click: '#agClaude' }, { click: '#optMenu > button' }, { click: '#leadBtn' },
@@ -221,8 +233,28 @@ return [
     how: '재현: 이 대화에서는 메뉴가 높이 제한(560px)보다 길어 안에서 스크롤되므로, 찍을 때만 제한을 풀어 항목 전체를 한 번에 찍음',
     clip: '#banner|#banner .menuwrap .menu', pad: 6,
     desc: '고른 대화 줄의 「대화 메뉴 ▾」를 연 모습. 이름 바꾸기, 작업 기록, 고정, 숨기기, 내보내기(.md), 요약, 스냅샷, 검토 설정, 포크, 전달, 역할, 프로젝트, 「다른 곳에서 열기」(터미널·앱), 맨 아래 구분선 아래의 「대화 삭제」.' },
+  { name: 'chat-gemini-web', title: 'Gemini Web · Chrome 연결 안내', url: '/#c=@fix',
+    prep: [{ click: '#agGeminiWeb' }, { waitFor: '#gwSetup[open]' }], clip: '#gwDialog', pad: 6,
+    desc: '같은 대화를 연 Chrome에서 ACC 주소를 등록하고 Gemini 탭을 선택하는 순서와 확장 프로그램 ZIP.' },
+  { name: 'chat-gemini-ready', title: 'Gemini Web · 질문 보내기', url: '/#c=@fix',
+    intercept: gwReady, prep: gwPrep, clip: '#gwDialog', pad: 6,
+    desc: '연결된 Gemini 탭에 전송할 질문만 입력합니다. 기존 CLI 초안과 파일은 그대로 둡니다.' },
+  { name: 'chat-gemini-mobile', title: 'Gemini Web · 휴대폰에서 질문 보내기', url: '/#c=@fix',
+    intercept: gwReady, prep: gwPrep, width: 390, height: 844,
+    desc: '다른 기기에서 질문을 보내면 연결한 Chrome 확장 창에서 내용을 확인합니다.' },
+  { name: 'chat-gemini-manual', title: 'Gemini Web · 직접 기록', url: '/#c=@fix', height: 1040,
+    prep: [{ click: '#agGeminiWeb' }, { waitFor: '#gwSetup[open]' }, { click: '#gwSetup summary' },
+      { click: '#gwManual summary' }, { eval: gwFill + '; ' + gwPaste }], clip: '#gwDialog', pad: 6,
+    desc: '연결 없이도 질문을 복사하고, Gemini에서 받은 답변을 붙여넣어 기록할 수 있습니다.', how: '실제 입력창에 예시 질문과 답변 입력' },
+  { name: 'chat-gemini-answer', title: '대화 기록 · Gemini Web 답변', url: '/#c=@fix',
+    prep: [{ eval: gwCard }], clip: '.gw-card', pad: 6,
+    desc: '한 쌍의 질문과 답변이 출처와 함께 표시됩니다. 답변 본문만 복사할 수 있습니다.', how: '실제 카드에 예시 질문과 답변 표시' },
+  { name: 'chrome-gemini-choose', title: 'Chrome 확장 · Gemini에 연결할 대화', geminiPanel: 'choose', width: 442, height: 716, settle: 200,
+    desc: 'Gemini 탭에서 확장 아이콘을 누르고 ACC 주소와 연결할 대화를 확인합니다.', how: '실제 확장 창에 예시 대화 표시' },
+  { name: 'chrome-gemini-review', title: 'Chrome 확장 · Gemini에 보낼 질문 확인', geminiPanel: 'review', width: 442, height: 758, settle: 200,
+    desc: '다른 ACC 로그인에서 온 질문을 검토하고 이번 질문만 전송하거나 거절합니다.', how: '실제 확장 창에 예시 질문 표시' },
   { name: 'chat-composer', title: '입력줄', url: '/#c=@fix', clip: '#composer', pad: 0,
-    desc: '입력줄. 위쪽 두 줄: 첫 줄은 받는 모델 탭(Claude·GPT (Codex)·Antigravity·여러 모델)과 권한 선택·「옵션 ▾」, 둘째 줄은 모델·강도 선택과 「↯ 울트라코드」 단추(Claude일 때). 그 아래 보낼 대화, 입력칸과 ＋ 첨부·⇢ 다른 대화로·◉ 음성 입력·컨텍스트 사용률(%)·보내기, 맨 아래 폴더 줄(⌂ 작업 폴더, 이어서, 세션, 새 대화, 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.)' },
+    desc: '입력줄. 위쪽 두 줄: 첫 줄은 받는 모델 탭(Claude·GPT (Codex)·Antigravity·Gemini Web·여러 모델)과 권한 선택·「옵션 ▾」, 둘째 줄은 모델·강도 선택과 「↯ 울트라코드」 단추(Claude일 때). 그 아래 보낼 대화, 입력칸과 ＋ 첨부·⇢ 다른 대화로·◉ 음성 입력·컨텍스트 사용률(%)·보내기, 맨 아래 폴더 줄(⌂ 작업 폴더, 이어서, 세션, 새 대화, 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.)' },
   { name: 'chat-composer-options', title: '입력줄 · 「옵션 ▾」', url: '/#c=@fix', prep: [{ click: '#optMenu > button' }],
     clip: '#composer|#optMenu.open .menu', pad: 0, desc: '「옵션 ▾」를 연 모습. 스냅샷, 지휘 모드와 토론 모드. (울트라코드는 이 메뉴가 아니라 둘째 줄의 「↯ 울트라코드」 단추입니다.)' },
   { name: 'chat-lead-manual', title: '지휘 모드 · 직접 지정', url: '/#c=@fix', height: 960,

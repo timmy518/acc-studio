@@ -1,0 +1,36 @@
+* { box-sizing: border-box }
+:root { color-scheme: dark; font: 14px/1.55 "Segoe UI", "Malgun Gothic", sans-serif; background: #10161e; color: #edf3fc }
+body { min-height: 100vh; margin: 0; display: flex; flex-direction: column }
+[hidden] { display: none !important }
+header, footer, .route, .actions { display: flex; align-items: center; gap: 10px }
+header, footer { padding: 14px 22px; border-bottom: 1px solid #2a3545 }
+header span { margin-left: auto; color: #a1b0c4; font-size: 12px }
+main { padding: 20px 22px; flex: 1 }
+.route { gap: 14px; margin-bottom: 18px }
+i { font: 28px/48px "Segoe UI Symbol", sans-serif; width: 48px; text-align: center; color: #bdd5ff; border-radius: 15px; background: linear-gradient(135deg,#213f65,#3c2d59) }
+h1, h2, p { margin: 0 }
+h1 { font-size: 20px; letter-spacing: -.4px; line-height: 1.2 }
+h2 { font-size: 16px; margin: 18px 0 6px }
+small, #privacy { color: #a9bbd2; font-size: 12px }
+p { color: #c8d6e7; text-wrap: pretty; word-break: keep-all; overflow-wrap: anywhere }
+section { padding: 12px 14px; border: 1px solid #34445a; background: #182332; border-radius: 12px }
+#destination b,#conversation { display: block; overflow-wrap: anywhere }
+#conversation { color: #a9d9ff }
+button { background: #202e40; border: 1px solid #3e526d; color: #e3ecfa; border-radius: 9px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer }
+button:hover { border-color: #94c7ff; filter: brightness(1.12) }
+button:focus-visible { outline: 2px solid #84cbff; outline-offset: 3px }
+button.primary { background: #89dfc7; color: #102722; border-color: transparent }
+#choices button { display: flex; justify-content: space-between; width: 100%; text-align: left; margin-top: 10px; align-items: center; gap: 12px }
+#choices button span { overflow-wrap: anywhere }
+#choices button b { color: #91e0cc; flex: none }
+#check { margin: 12px 0 0 }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; font: inherit }
+.actions { justify-content: flex-end }
+.actions button { margin-top: 14px }
+#privacy { border-top: 1px solid #2a3545; margin-top: 18px; padding-top: 14px }
+footer { border-top: 1px solid #2a3545; border-bottom: none; justify-content: space-between; background: #141d29 }
+footer button { font-size: 13px }
+#ordinary { color: #a9d9ff; padding: 6px 0; background: none; border: 0 }
+body[data-state="ready"] h2, body[data-state="saved"] h2 { color: #8fe2c5 }
+body[data-state="review"] h2, body[data-state="error"] h2 { color: #ffcd86 }
+#end { color: #ffc5b7 }

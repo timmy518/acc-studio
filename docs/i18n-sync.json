@@ -3,8 +3,8 @@
   "pairs": {
     "CHANGELOG.md": {
       "ko": "CHANGELOG.ko.md",
-      "enSha256": "e43fa6c3e51659f91c3ffc6d265b583e84a495a9b3fca46a7f280e044d3342d5",
-      "koSha256": "dca91e2c6c69548369f215e78ceca2bcef3225c568723736d0d71d70fa7cace7"
+      "enSha256": "737b9d6099d83e78846f55ffebfb579a5dba9467804b09621fa6632cee1c89a5",
+      "koSha256": "3e3bbdec03f35376c39f776129b2c4b7514b205d46c43464c23e21398f298b21"
     },
     "CONTRIBUTING.md": {
       "ko": "CONTRIBUTING.ko.md",
@@ -13,8 +13,8 @@
     },
     "README.md": {
       "ko": "README.ko.md",
-      "enSha256": "072f2f3dc62c452f478c41ab341b7f84c9810abafd24eee21553e802cd9c5444",
-      "koSha256": "32b7027b30c4215dfdd58d46b9ef26b11e00c2feb37e7e9dad9d028fa39a4cd3"
+      "enSha256": "8f1a6ddd54656272f99d0990ac06390bfce7e1fa583735939c323db1e896e2dd",
+      "koSha256": "47b4649fa731f8a4d37fe9d3789b4c97a3faf6d5f19686b5a334f8a2ec4e87be"
     },
     "deploy/NAS-install-guide.md": {
       "ko": "deploy/NAS-install-guide.ko.md",
@@ -33,8 +33,8 @@
     },
     "docs/en/agent-tools.md": {
       "ko": "docs/ko/agent-tools.md",
-      "enSha256": "fe02f71e75430417bac6b8a11bef10651bc23bc2906a6c89cc3d02c610266823",
-      "koSha256": "68c2844ff419b507a6aa68db2516c4c8ee358ad7c74f9272c36b600c4f87ce95"
+      "enSha256": "db7cb21fd503a0a54a84ac749b9d8ca2659bf61585ef9368e913b3badbae3693",
+      "koSha256": "cc964dbec2df14c7a63dedbe57a397d305928a6f885edb126407c0624564be31"
     },
     "docs/en/backup.md": {
       "ko": "docs/ko/backup.md",
@@ -68,8 +68,8 @@
     },
     "docs/en/features.md": {
       "ko": "docs/ko/features.md",
-      "enSha256": "084948a929007345e265a8890455f711bf14817fc1b993256004041c7ce34e9f",
-      "koSha256": "175a0cd44b86050b449c1d102eb9f8e68195f74b737b5d2da90e2e49681de85f"
+      "enSha256": "f7040c53c67b917d2d97fe960140b4d4e232c6bf64b043956a51040a8f258f86",
+      "koSha256": "d9894d51167758d72a818138171bed459e72d8d974db1941b879930a03706ac3"
     },
     "docs/en/getting-started.md": {
       "ko": "docs/ko/getting-started.md",
@@ -83,8 +83,8 @@
     },
     "docs/en/how-it-works.md": {
       "ko": "docs/ko/how-it-works.md",
-      "enSha256": "81b30516fc4f685411c8fc1c4a9905f61c2765a74fc376fe16daeff50400a555",
-      "koSha256": "4df78679dd4b1357713e7a5e2d05d2010d3df5c8886a9eea7f882d9e6b5b7c4d"
+      "enSha256": "32c66272663482811b5164a1f730abff7564be45fd83998aad0ec59913e86ba4",
+      "koSha256": "d0073bddb714abe4fa9582b7f85b3b50b93749aff932824fd888a85fcea20c8f"
     },
     "docs/en/lead-mode.md": {
       "ko": "docs/ko/lead-mode.md",
@@ -98,8 +98,8 @@
     },
     "docs/en/operations.md": {
       "ko": "docs/ko/operations.md",
-      "enSha256": "4b139145076e14f2f5996457f5d4c7df0ed65b9c860a0a23f3cd3dd26fd6f404",
-      "koSha256": "10ee028fecd0a4b5db2e978a7b82267358de2f27d9da92a7f32c7de84f82587a"
+      "enSha256": "fb11f89bc26d1a82494d069793c602c7d6fac9bf0c9ced93f5f7d1e4b92d233b",
+      "koSha256": "5684a4b9350ee2f5317e561e42bd6b1764d64bfac7fe52b553b7af5de6ce9f68"
     },
     "docs/en/permissions.md": {
       "ko": "docs/ko/permissions.md",
@@ -123,8 +123,8 @@
     },
     "docs/en/security.md": {
       "ko": "docs/ko/security.md",
-      "enSha256": "48d39f460cf63b011a79b9448257c8069a87e1d99124f56bfaa1972ca6408d48",
-      "koSha256": "a4d9914d82cf5d02d16f9a84cb0a2ad881e3af190cdbd0219b01e8a0ac4b069c"
+      "enSha256": "773b3412c62d82748de275be5b055d1ebb4cd0b334a8f06c6f70e36bc8c77620",
+      "koSha256": "e6ed560c2d9a8a346eb48fe987162b26d2107fb1702d5cf3b407ead38d76b76b"
     },
     "docs/en/settings-env.md": {
       "ko": "docs/ko/settings-env.md",
@@ -138,8 +138,8 @@
     },
     "docs/en/side-pane.md": {
       "ko": "docs/ko/side-pane.md",
-      "enSha256": "7ad141612a88f272a12f163d8fd5c66d90983ccd1baa8ddfdb46e82648c8a811",
-      "koSha256": "be8cdd9c51882c740ce86a9f10ec31c324ba2b95167213a6aaf5c2831bb735a5"
+      "enSha256": "6df343f17a9a1aed9d696faeefda5b85521ca37a165c53658a033cc35059def6",
+      "koSha256": "88eba0704d0c9cb9a1e74672788de5e3ce2c944794626f965fd657f6ac409aad"
     },
     "docs/en/version-control.md": {
       "ko": "docs/ko/version-control.md",

@@ -28,6 +28,7 @@ The side pane opens to the right of the conversation. **File tabs** show files t
   - [The output of commands Codex runs](#the-output-of-commands-codex-runs)
   - [Terminal lifetime and limits](#terminal-lifetime-and-limits)
 - [Connect a Chrome tab](#connect-a-chrome-tab)
+- [Gemini Web](#gemini-web)
 - [Browser tabs](#browser-tabs)
   - [Opening a new browser tab](#opening-a-new-browser-tab)
   - [The parts of a browser tab](#the-parts-of-a-browser-tab)
@@ -290,7 +291,7 @@ When a Codex turn runs a shell command, the server collects its output as it com
 
 ## Connect a Chrome tab
 
-With **ACC Studio for Chrome 1.2.0** and the **1.9.10** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Each device needs the extension and an ACC login, even when you use the same Google account in Chrome.
+With **ACC Studio for Chrome 1.3.0** and the **1.9.12** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Each device needs the extension and an ACC login, even when you use the same Google account in Chrome.
 
 1. To use another device, open **⚙ Settings → Side pane → Allow driving the browser from other devices** in a local window on the server PC. This also lets signed-in devices control the server PC’s side pane browser. Use HTTPS to reach ACC remotely.
 2. In the Chrome profile you want to use, sign in to ACC and choose a conversation. Open **Tools ▾ → Side pane → Files ▾ → New tab → Connect a Chrome tab** and choose **Download Chrome extension (.zip)**.
@@ -364,6 +365,59 @@ Site and global choices stay in this Chrome profile. Select **Revoke for this si
 - Handle sign-ins and payments yourself. The extension excludes passwords, existing drafts, file inputs and other frames from text entry. A site may process input immediately. Disconnecting cannot undo an action.
 - Choose **Disconnect** in the extension window or side pane. The connection ends after one hour, when the shared tab’s address changes or when you close or reload the shared tab or extension window. Click the icon to reconnect. For manual pairing, generate a new code.
 - Incognito windows, IP addresses, local-only names and internal browser pages are unsupported. Chrome may restrict extension access on some HTTPS sites too. Check both windows and inspect the original tab before repeating an uncertain action.
+
+## Gemini Web
+
+With PC version **1.9.12** and **ACC Studio for Chrome 1.3.0**, you can save a reply from [Gemini](https://gemini.google.com/app) in an existing ACC conversation. The extension uses the signed-in Chrome tab. Check your Google account, model, chat context and usage limits there. ACC does not ask for a Gemini API key or switch automatically when you reach an AGY limit.
+
+### One-time setup
+
+1. Select an existing ACC conversation and choose **Gemini Web → Connect in Chrome → Chrome extension ZIP** in the composer. Follow the [extension installation steps](#connect-a-chrome-tab). To update, replace the files in the same folder and reload **ACC Studio for Chrome** at `chrome://extensions`. Reload the ACC page too.
+2. Sign in to ACC in the Chrome profile you use for Gemini and select the same conversation. Click the extension icon on the **ACC tab**, verify the address and select **Enable auto-connect on this device**. Register the address once per profile.
+3. On other devices, use the registered HTTPS address. Enabling **⚙ Settings → Side pane → Allow driving the browser from other devices** on the server PC also lets signed-in devices control the server browser. You can use manual entry below if you prefer to keep it off.
+
+<p align="center">
+  <img src="../images/en/dark/chat-gemini-web.png" alt="Gemini Web setup and Chrome extension download" width="580">
+</p>
+
+### Connect a conversation and send
+
+1. Choose **Open Gemini ↗** and sign in on a regular Chrome tab. Check the Google account and model. Open an existing or new Gemini chat and clear any draft or attachments first.
+2. Click the ACC extension icon on the **Gemini tab**. Check the ACC address, conversation name and short ID, then click **Connect →**. Pick one of the ACC conversations open in this profile. For the ordinary browser tools, choose **Use as a regular Chrome tab**.
+3. Keep the extension window and both tabs open. Choose **Gemini Web** in ACC. When you see **Ready to send**, type a question and choose **Send to Gemini** or press **Ctrl+Enter** (**⌘+Enter** on Mac). **Use current draft** copies only the text in the main input box. Files, instructions and past ACC messages stay in ACC.
+
+<p align="center">
+  <img src="../images/en/dark/chrome-gemini-choose.png" alt="Choosing an ACC conversation from the extension on Gemini" width="442">
+</p>
+<p align="center">
+  <img src="../images/en/dark/chat-gemini-ready.png" alt="Writing a question for the connected Gemini chat" width="580">
+</p>
+
+Questions from the same ACC sign-in go directly to Gemini. Local windows on the server PC share the same local access. You can also open the same conversation on the same server in the desktop app or on your phone. Questions from another sign-in reach the Gemini input box only after you click **Send this question** in the connected Chrome extension window. Choose **Decline** to reject one. Regular Chrome tab grants and CLI permission modes do not affect this review.
+
+<p align="center">
+  <img src="../images/en/dark/chat-gemini-mobile.png" alt="Gemini Web input on a phone" width="390">
+</p>
+<p align="center">
+  <img src="../images/en/dark/chrome-gemini-review.png" alt="Reviewing a question from another ACC sign-in in Chrome" width="442">
+</p>
+
+When the reply is complete, ACC saves the question and the new reply together as text. Ask follow-up questions in the same tab to continue the Gemini chat. Images and files in the reply stay in Gemini. Like other conversation material, the saved text may be included in context for later models.
+
+<p align="center">
+  <img src="../images/en/dark/chat-gemini-answer.png" alt="Gemini reply imported from Chrome with a Copy reply button" width="100%">
+</p>
+
+### Disconnect or save manually
+
+- Each conversation supports one connection and one question at a time. Questions can contain up to 32,000 characters and replies up to 160,000. A connection lasts up to one hour and expires after 45 seconds without contact from the extension. A request times out after five minutes.
+- Choose **Disconnect** or close the extension window or either connected tab. Switching conversations in the linked ACC tab or opening another Gemini chat also disconnects. Closing just the question dialog in ACC keeps the link open.
+- If you disconnect during a request or the reply cannot be confirmed, check the Gemini tab first. Gemini may still be processing a question already sent. ACC never retries automatically. Changes to Google's page can affect sending and reply detection.
+- Under **Copy and save a reply manually**, copy the question, send it in Gemini, paste the reply and select **Save in this conversation**. If you already sent the question, just copy the reply. Manual entry works without the extension or remote control and sends nothing back to Google.
+
+<p align="center">
+  <img src="../images/en/dark/chat-gemini-manual.png" alt="Copying a question and saving a Gemini reply manually" width="580">
+</p>
 
 ## Browser tabs
 

@@ -35,7 +35,8 @@
     const c = typeof state === 'object' && state && state.sel;
     d.accChrome = 'v1';
     d.accConversation = st.info?.chrome && c?.root && c.root !== '*' ? c.root : '';
-    d.accTitle = d.accConversation ? String(c.name || c.title || '').slice(0, 100) : '';
+    d.accGemini = st.info?.control && c?.root && c.root !== '*' ? c.root : '';
+    d.accTitle = d.accConversation || d.accGemini ? String(c.name || c.title || '').slice(0, 100) : '';
   }
   window.addEventListener('agentchat:select', shareSelection);
   shareSelection();

@@ -6,6 +6,7 @@ const { crc32 } = require('node:zlib');
 // A tiny, stored ZIP of the shipping extension. Never enumerate a user's
 // installation folder or include preferences, account data or other files.
 const files = ['manifest.json', 'worker.js', 'profile.js', 'panel.html', 'panel.css', 'panel.js',
+  'gemini.html', 'gemini.js', 'gemini-tab.js', 'gemini.css',
   'icon16.png', 'icon32.png', 'icon48.png', 'icon128.png', '_locales/ko/messages.json', '_locales/en/messages.json'];
 const bytes = (size, value) => { const b = Buffer.alloc(size); b.writeUIntLE(value, 0, size); return b; };
 const short = n => bytes(2, n);
