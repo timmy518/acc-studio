@@ -4,6 +4,11 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.14 — 2026-12-25
+
+- [Gemini Web](docs/en/side-pane.md#gemini-web) account connections now offer **Auto-approve questions from other devices** in Chrome extension 1.4.1. It starts off. Turn it on to send questions and results you explicitly share from any HTTPS sign-in to the same ACC server without a second prompt.
+- Change the setting in Chrome while connected. Enabling it leaves pending questions, model requests, individual tab links and tool permissions unchanged.
+
 ## 1.9.13 — 2026-12-25
 
 - [Gemini Web](docs/en/side-pane.md#gemini-web) now connects one account across conversations with Chrome extension 1.4.0. Resume each chat, opt into reconnection, preview recent context, review tool requests and share results. Gemini can lead assignments, debate or compare answers.

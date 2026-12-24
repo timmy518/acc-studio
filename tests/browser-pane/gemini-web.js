@@ -58,8 +58,16 @@ async function run() {
     latest: { codex: 'demo' }, agent: 'codex', webchat: true, last_ts: new Date().toISOString() };
   const { json, readBody } = createWindowHttp();
   const cache = { entries: [] }, errors = [], jobs = [], attempts = [];
+  let releaseDelivery;
   const gemini = createGeminiWeb({
-    json, readBody, isLoopback: () => true, chromeLogin: req => req.headers['x-other'] ? other : owner,
+    json(res,status,data) {
+      if (data.autoApproved && data.question==='Delayed until withdrawal') {
+        releaseDelivery=()=>json(res,status,data);
+        return;
+      }
+      return json(res,status,data);
+    },
+    readBody, isLoopback: req => !req.headers['x-other'], chromeLogin: req => req.headers['x-other'] ? other : owner,
     browserPane: { meta: () => ({ control: true }) }, remoteAllowed: () => true,
     findConversation: root => root === 'demo' ? convo : root === 'second' ? { ...convo, root, name:'Second', members:[root] } : null, cache, LOG, extensionZip,
     refresh() { if (fs.existsSync(LOG)) cache.entries = fs.readFileSync(LOG, 'utf8').trim().split('\n').map(s => JSON.parse(s)); },
@@ -90,7 +98,7 @@ async function run() {
     await once(server, 'listening');
     const origin = 'http://127.0.0.1:' + server.address().port;
     const call = async (op, data = {}) => {
-      const r = await fetch(origin + '/api/gemini-web', { method:'POST', headers:{'X-Agent-Chat':'1','X-Other':'1'},
+      const r = await fetch(origin + '/api/gemini-web', { method:'POST', headers:{'X-Agent-Chat':'1','X-Other':'1',Origin:'https://acc.example.com'},
         body:JSON.stringify({ op,conv:'demo',...data }) });
       return r.json();
     };
@@ -282,6 +290,7 @@ async function run() {
       };
     });
     assert.equal(await hub.isChecked('#restoreAccount'),false);
+    assert.equal(await hub.isChecked('#autoApprove'),false);
     await hub.check('#restoreAccount');
     await hub.click('#account');
     await hub.waitForSelector('body[data-state=ready]');
@@ -328,6 +337,43 @@ async function run() {
     assert.equal(await one.evaluate(()=>sent[1]),'Follow up');
     assert.equal(await two.evaluate(()=>sent.length),1);
     console.log('PASS account link, editable context, distinct chats, other sign-in consent and return to first chat');
+    assert.equal((await call('status')).autoApprove,false);
+    await hub.check('#autoApprove');
+    await wait(async()=> (await call('status')).autoApprove && await hub.isEnabled('#autoApprove'));
+    await acc.click('#agGeminiWeb');
+    await acc.waitForFunction(()=>document.querySelector('#gwHelp').textContent.includes('Auto-approval is on'));
+    await acc.click('#gwClose');
+    const otherQuestion = question => call('ask',{link:shared,id:randomUUID(),conv:'second',question});
+    assert.equal((await otherQuestion('From an authenticated laptop')).ok,true);
+    await wait(async()=> (await call('status',{conv:'second'})).last?.code==='saved' && await two.evaluate(()=>sent.length===2));
+    await hub.waitForSelector('body[data-state=saved]');
+    assert.deepEqual(await two.evaluate(()=>sent),['Other conversation','From an authenticated laptop']);
+    assert.equal(await one.evaluate(()=>sent.length),2);
+    // Hold a poll response in transit while the controller changes its mind.
+    // Neither its text nor a stale denial may interfere with the next request.
+    assert.equal((await otherQuestion('Delayed until withdrawal')).ok,true);
+    await wait(()=>releaseDelivery);
+    await hub.uncheck('#autoApprove');
+    await wait(async()=> !(await call('status')).autoApprove && await hub.isEnabled('#autoApprove'));
+    await hub.check('#autoApprove');
+    await wait(async()=> (await call('status')).autoApprove && await hub.isEnabled('#autoApprove'));
+    releaseDelivery();
+    await hub.waitForSelector('body[data-state=ready]');
+    assert.equal((await call('status',{conv:'second'})).last.code,'cancelled');
+    assert.equal(await two.evaluate(()=>sent.length),2);
+    assert.equal((await two.innerText('.ql-editor')).trim(),'');
+    console.log('PASS delayed automatic delivery after off and back on never reaches the editor');
+    await hub.uncheck('#autoApprove');
+    await wait(async()=> !(await call('status')).autoApprove && await hub.isEnabled('#autoApprove'));
+    assert.equal((await otherQuestion('After turning it off')).ok,true);
+    await hub.waitForSelector('body[data-state=review]');
+    assert.equal(await hub.innerText('#question'),'After turning it off');
+    assert.equal(await two.evaluate(()=>sent.length),2);
+    await hub.click('#deny');
+    await hub.waitForSelector('body[data-state=error]');
+    await hub.check('#autoApprove');
+    await wait(async()=> (await call('status')).autoApprove && await hub.isEnabled('#autoApprove'));
+    console.log('PASS authenticated remote question without a click, normal review and no send after switching off');
     await ask('Use a tool','tools');
     await acc.waitForSelector('#gwApprove');
     assert.match(await acc.innerText('#gwProposal'),/public.txt/);
@@ -359,6 +405,7 @@ async function run() {
     assert.deepEqual(await (await wait(()=>thread('linked-3'))).evaluate(()=>sent),['New chat please']);
     await acc.reload();
     await wait(async()=> (await call('status')).account && (await hub.locator('body').getAttribute('data-state'))==='ready',25000);
+    assert.equal((await call('status')).autoApprove,true);
     await ask('After ACC reload');
     await done();
     assert.deepEqual(await thread('linked-3').evaluate(()=>sent),['New chat please','After ACC reload']);
@@ -376,6 +423,8 @@ async function run() {
     await restored.waitForSelector('body[data-state=ready]');
     assert.match(restored.url(),/\/gemini\.html$/);
     assert.equal((await call('status')).account,true);
+    assert.equal((await call('status')).autoApprove,true);
+    assert.equal(await restored.isChecked('#autoApprove'),true);
     assert.equal(await home.evaluate(()=>sent.length),0);
     await restored.click('#end');
     await wait(async()=> (await call('status')).state==='offline');

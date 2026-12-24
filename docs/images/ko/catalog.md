@@ -23,15 +23,15 @@
 | **chat-banner**<br>[그림](dark/chat-banner.png) | **고른 대화의 줄** · 1366px<br>대화를 고르면 대화 영역 위에 뜨는 줄. 모델 꼬리표와 이름, 폴더·세션 수·첫 요청, 자동 검토 선택, 「대화 메뉴 ▾」, 「전체 보기」. | 실제 |
 | **chat-banner-menu**<br>[그림](dark/chat-banner-menu.png) | **「대화 메뉴 ▾」** · 1366px<br>고른 대화 줄의 「대화 메뉴 ▾」를 연 모습. 이름 바꾸기, 작업 기록, 고정, 숨기기, 내보내기(.md), 요약, 스냅샷, 검토 설정, 포크, 전달, 역할, 프로젝트, 「다른 곳에서 열기」(터미널·앱), 맨 아래 구분선 아래의 「대화 삭제」. | 재현: 이 대화에서는 메뉴가 높이 제한(560px)보다 길어 안에서 스크롤되므로, 찍을 때만 제한을 풀어 항목 전체를 한 번에 찍음 |
 | **chat-gemini-web**<br>[그림](dark/chat-gemini-web.png) | **Gemini Web · Chrome 연결 안내** · 1366px<br>Chrome에 ACC 주소를 등록하고 모든 대화 또는 한 대화만 연결하는 순서와 확장 프로그램 ZIP. | 실제 |
-| **chat-gemini-ready**<br>[그림](dark/chat-gemini-ready.png) | **Gemini Web · 질문 보내기** · 1366px<br>계정 연결 후 대화에 맞는 Gemini 탭을 열거나 새로 시작합니다. 작업 방식과 공유할 맥락을 고릅니다. | 가로채기: /api/gemini-web |
+| **chat-gemini-ready**<br>[그림](dark/chat-gemini-ready.png) | **Gemini Web · 질문 보내기** · 1366px<br>다른 기기의 질문 자동 승인 상태를 확인하고 작업 방식과 공유할 맥락을 고릅니다. | 가로채기: /api/gemini-web |
 | **chat-gemini-lead**<br>[그림](dark/chat-gemini-lead.png) | **Gemini Web · 협업 모델과 맥락 선택** · 1366px<br>Gemini 지휘를 고른 뒤 함께할 모델을 선택하고 전송할 대화 내용을 편집합니다. | 예시 대화로 채운 맥락 미리보기 |
 | **chat-gemini-proposal**<br>[그림](dark/chat-gemini-proposal.png) | **Gemini Web · 도구 요청 확인** · 1366px<br>프로젝트 폴더, 대상 파일과 변경 내용을 확인하고 한 번만 허용하거나 거절합니다. | 가로채기: /api/gemini-web |
 | **chat-gemini-result**<br>[그림](dark/chat-gemini-result.png) | **Gemini Web · 공유할 결과 편집** · 1366px<br>필요한 내용만 편집해 Gemini에 보내거나 원래 결과를 ACC에만 기록합니다. | 가로채기: /api/gemini-web |
-| **chat-gemini-mobile**<br>[그림](dark/chat-gemini-mobile.png) | **Gemini Web · 휴대폰에서 질문 보내기** · 390px<br>다른 기기에서 질문을 보내면 연결한 Chrome 확장 창에서 내용을 확인합니다. | 가로채기: /api/gemini-web |
+| **chat-gemini-mobile**<br>[그림](dark/chat-gemini-mobile.png) | **Gemini Web · 휴대폰에서 질문 보내기** · 390px<br>자동 승인이 켜져 있으면 로그인한 휴대폰에서 직접 보낸 질문이 Chrome에서 추가 확인 없이 전송됩니다. | 가로채기: /api/gemini-web |
 | **chat-gemini-manual**<br>[그림](dark/chat-gemini-manual.png) | **Gemini Web · 직접 기록** · 1366px<br>연결 없이도 질문을 복사하고, Gemini에서 받은 답변을 붙여넣어 기록할 수 있습니다. | 실제 입력창에 예시 질문과 답변 입력 |
 | **chat-gemini-answer**<br>[그림](dark/chat-gemini-answer.png) | **대화 기록 · Gemini Web 답변** · 1366px<br>한 쌍의 질문과 답변이 출처와 함께 표시됩니다. 답변을 복사하거나 다른 모델의 초안으로 가져올 수 있습니다. | 실제 카드에 예시 질문과 답변 표시 |
-| **chrome-gemini-choose**<br>[그림](dark/chrome-gemini-choose.png) | **Chrome 확장 · Gemini에 연결할 대화** · 442px<br>확장 창에서 계정 연결과 자동 재연결 여부를 선택하거나 대화 하나에만 연결합니다. | 실제 확장 창에 예시 대화 표시 |
-| **chrome-gemini-account**<br>[그림](dark/chrome-gemini-account.png) | **Chrome 확장 · 모든 ACC 대화 연결** · 442px<br>계정 연결 상태를 확인하고 저장한 대화 연결을 지우거나 계정을 분리합니다. | 실제 확장 창에 예시 서버 표시 |
+| **chrome-gemini-choose**<br>[그림](dark/chrome-gemini-choose.png) | **Chrome 확장 · Gemini에 연결할 대화** · 442px<br>계정 연결 전에 자동 재연결과 다른 기기의 질문 자동 승인을 각각 선택합니다. 대화 하나만 연결할 수도 있습니다. | 실제 확장 창에 예시 대화 표시 |
+| **chrome-gemini-account**<br>[그림](dark/chrome-gemini-account.png) | **Chrome 확장 · 모든 ACC 대화 연결** · 442px<br>연결 중에 다른 기기의 질문 자동 승인을 켜거나 끄고, 저장한 대화 연결을 지우거나 연결을 끊습니다. | 실제 확장 창에 예시 서버 표시 |
 | **chrome-gemini-review**<br>[그림](dark/chrome-gemini-review.png) | **Chrome 확장 · Gemini에 보낼 질문 확인** · 442px<br>다른 ACC 로그인에서 온 질문을 검토하고 이번 질문만 전송하거나 거절합니다. | 실제 확장 창에 예시 질문 표시 |
 | **chat-composer**<br>[그림](dark/chat-composer.png) | **입력줄** · 1366px<br>입력줄. 위쪽 두 줄: 첫 줄은 받는 모델 탭(Claude·GPT (Codex)·Antigravity·Gemini Web·여러 모델)과 권한 선택·「옵션 ▾」, 둘째 줄은 모델·강도 선택과 「↯ 울트라코드」 단추(Claude일 때). 그 아래 보낼 대화, 입력칸과 ＋ 첨부·⇢ 다른 대화로·◉ 음성 입력·컨텍스트 사용률(%)·보내기, 맨 아래 폴더 줄(⌂ 작업 폴더, 이어서, 세션, 새 대화, 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.) | 실제 |
 | **chat-composer-options**<br>[그림](dark/chat-composer-options.png) | **입력줄 · 「옵션 ▾」** · 1366px<br>「옵션 ▾」를 연 모습. 스냅샷, 지휘 모드와 토론 모드. (울트라코드는 이 메뉴가 아니라 둘째 줄의 「↯ 울트라코드」 단추입니다.) | 실제 |

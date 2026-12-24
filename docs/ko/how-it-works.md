@@ -2,7 +2,7 @@
 
 [English](../en/how-it-works.md) | **한국어**
 
-> 2026-12-16 기준 · 1.9.6
+> 2026-12-25 기준 · 1.9.14
 
 ACC Studio는 Node 서버 하나(`src/server/live-view.js`)가 이 PC에 설치된 Claude Code·Codex·Antigravity CLI를 프로세스로 띄워 돌리고, 그 출력을 브라우저에 실시간으로 넘기는 프로그램입니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다. 이 문서는 요청 하나가 들어와서 답과 기록으로 남기까지 무엇이 어떤 순서로 일어나는지, 그리고 그 결과가 어느 파일에 남는지를 설명합니다.
 
@@ -440,7 +440,7 @@ CLI가 결과를 보내거나 프로세스가 종료되면 서버는 `src/server
 | 모델별 컨텍스트 창 크기(컨텍스트 사용률의 분모) | `<상태 폴더>/context-windows.json` | 서버 |
 | 옆 패널 브라우저의 전용 프로필(로그인·쿠키) | `<상태 폴더>/browser-profile-chrome` | 서버가 띄운 Chrome·Chromium |
 | 개인 Chrome 탭 연결 | 연결 키와 턴별 허용은 일시적입니다. ACC 주소 하나와 연결 방식별 사이트·전체 허용은 확장 페이지의 로컬 저장소에 남습니다. 읽은 글은 작업 기록에 포함될 수 있습니다 | 서버와 Chrome 확장 |
-| Gemini Web | 서버의 계정·개별 탭 연결 키와 대기 요청은 메모리에만 있습니다. Chrome 프로필에 대화별 연결을 저장합니다. 완료한 질문과 답변은 공유 로그의 `role: note` 한 건으로 묶고 `geminiWeb`에 출처, 처리한 도구 이름과 본문 위치를 기록합니다 | 서버와 Chrome 확장 |
+| Gemini Web | 서버의 계정·개별 탭 연결 키와 대기 요청은 메모리에만 있습니다. Chrome 프로필에 대화별 연결을 저장합니다. 자동 재연결을 선택하면 같은 서버와 Google 계정에 한해 질문 자동 승인 설정도 복원합니다. 완료한 질문과 답변은 공유 로그의 `role: note` 한 건으로 묶고 `geminiWeb`에 출처, 처리한 도구 이름과 본문 위치를 기록합니다 | 서버와 Chrome 확장 |
 | 모델의 `browser` 도구가 찍은 화면 | 임시 폴더의 `acc-studio-browser\` (1시간 뒤 지움) | 서버 |
 | 옆 패널 터미널의 출력 | 서버 메모리만(터미널마다 최근 256K자, 끝난 것은 30개까지). 서버를 다시 시작하면 사라짐 | 서버 |
 | 그 밖의 상태 | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | 서버 |
@@ -690,7 +690,7 @@ flowchart TB
 - `src/server/terminals.js` — `createTerminals`, `pickProvider`, `shellEnv`
 - `src/server/browser-pane.js` — `createBrowserPane`, `findBrowser`, `checkUrl`
 - `src/server/chrome-tab.js`, `chrome-channel.js`, `chrome-extension-zip.js`, `chrome-extension/` — 대화별 Chrome 탭 연결, 로그인 확인, 확장 다운로드와 허용 관리
-- `src/server/gemini-web.js`, `src/server/gemini-tools.js`, `web/gemini-web.js`, `chrome-extension/gemini*.js`에서 대화별 전달과 복원, 요청마다 다른 식별자로 작업 검증, 결과 공유와 기록을 처리합니다. `ask_gemini_web`은 현재 CLI 턴에서 같은 대화의 계정 연결만 사용합니다.
+- `src/server/gemini-web.js`, `src/server/gemini-tools.js`, `web/gemini-web.js`, `chrome-extension/gemini*.js`에서 대화별 전달과 복원, 요청마다 다른 식별자로 작업 검증, 결과 공유와 기록을 처리합니다. 자동 승인 설정은 연결한 확장 창에서만 바꿉니다. HTTPS 로그인에서 사용자가 질문하거나 결과를 공유할 때의 허용 상태를 전달 직전에 다시 확인합니다. 허용을 껐다 켜도 예전 대기 요청에는 적용하지 않습니다. `ask_gemini_web`은 같은 대화의 계정 연결에서 항상 한 건씩 확인합니다.
 
 ### 함께 쓰는 파일
 

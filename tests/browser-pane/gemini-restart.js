@@ -27,8 +27,12 @@ async function boot(phase,account,delay) {
   if(url===host+'/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html data-acc-chrome="v1" data-acc-gemini="demo"><body>ACC mock</body></html>'});
   if(url===host+'/api/browser/tabs')return route.fulfill({json:{chrome:true,control:true}});
   if(url===host+'/api/gemini-web'){
-    const {op}=route.request().postDataJSON();
-    if(op==='openAccount'){opened++;return route.fulfill({json:{ok:true,link:randomUUID(),key:randomUUID()}})}
+    const {op,autoApprove}=route.request().postDataJSON();
+    if(op==='openAccount'){
+      opened++;
+      if(autoApprove!==true)changed.push('lost opt-in');
+      return route.fulfill({json:{ok:true,link:randomUUID(),key:randomUUID(),autoApprove}});
+    }
     if(op==='pollAccount'){polled++;return route.fulfill({json:{ok:true,state:'ready'}})}
     if(op!=='closeAccount')changed.push(op);
     return route.fulfill({json:{ok:true,state:'offline'}});
@@ -58,7 +62,9 @@ async function boot(phase,account,delay) {
     const register=await press(acc);await register.click('#enable');await register.waitForSelector('#forget');await register.close();
     await google.goto(site);
     await google.waitForSelector('rich-textarea div');
-    const w=await press(google);await w.check('#restoreAccount');await w.click('#account');
+    const w=await press(google);
+    assert.equal(await w.isChecked('#autoApprove'),false);
+    await w.check('#restoreAccount');await w.check('#autoApprove');await w.click('#account');
     await w.waitForSelector('body[data-state=ready]');
     await check(async()=>await w.evaluate(async()=>!!(await chrome.storage.local.get('acc.gemini.restore.v1'))['acc.gemini.restore.v1']));
     assert.equal(opened,1);assert.equal(popup().length,1);
@@ -71,13 +77,14 @@ async function boot(phase,account,delay) {
     if(phase===3){
       const win=await check(()=>popup()[0],20000);
       await win.waitForSelector('body[data-state=ready]');
+      assert.equal(await win.isChecked('#autoApprove'),true);
       await check(()=>polled>=1);
       assert.equal(opened,1);assert.equal(popup().length,1);
       await google.reload();await sleep(1650);
       assert.equal(popup().length,1);assert.equal(opened,1);
       await win.click('#end');
       await check(()=>win.evaluate(async()=>!(await chrome.storage.local.get('acc.gemini.restore.v1'))['acc.gemini.restore.v1']));
-      console.log('PASS same account with slow editor after full restart reconnects automatically exactly once');
+      console.log('PASS same account with slow editor reconnects exactly once with the explicit auto-approval setting');
     }else{
       await google.waitForSelector('rich-textarea div');await sleep(4400);
       assert.equal(opened,0);assert.equal(popup().length,0);

@@ -76,7 +76,7 @@ module.exports = {
     title: 'Gemini Web · Chrome setup', desc: 'Register the ACC address in Chrome, connect one or all conversations, or download the extension ZIP.'
   },
   'chat-gemini-ready': {
-    title: 'Gemini Web · send a question', desc: 'Open the matching Gemini chat or start fresh. Choose a task and decide what context to share.'
+    title: 'Gemini Web · send a question', desc: 'Check whether automatic approval is on for other devices, choose a task and select the context to share.'
   },
   'chat-gemini-lead': {
     title: 'Gemini Web · choose collaborators and context', desc: 'Choose Gemini as lead, select other models, and edit the conversation excerpt before sending.', how: 'Context preview with a sample conversation'
@@ -88,7 +88,7 @@ module.exports = {
     title: 'Gemini Web · edit the result to share', desc: 'Send only the parts Gemini needs or save the original result in ACC alone.'
   },
   'chat-gemini-mobile': {
-    title: 'Gemini Web · send from a phone', desc: 'Review questions from a different sign-in in the connected Chrome extension window.'
+    title: 'Gemini Web · send from a phone', desc: 'With auto-approval on, send from a signed-in phone without a second prompt in Chrome.'
   },
   'chat-gemini-manual': {
     title: 'Gemini Web · manual entry', desc: 'Copy a question and paste the reply from Gemini without connecting the extension.', how: 'Real composer with a sample question and reply'
@@ -97,10 +97,10 @@ module.exports = {
     title: 'Conversation history · Gemini Web reply', desc: 'A question and reply appear together with their source. Copy the reply or put it in a draft for another model.', how: 'Real card with a sample question and reply'
   },
   'chrome-gemini-choose': {
-    title: 'Chrome extension · connect Gemini', desc: 'Connect the account, opt into reconnection, or link just one conversation.', how: 'Real extension window with sample conversations'
+    title: 'Chrome extension · connect Gemini', desc: 'Choose automatic reconnection and approval separately before connecting the account, or link just one conversation.', how: 'Real extension window with sample conversations'
   },
   'chrome-gemini-account': {
-    title: 'Chrome extension · all ACC conversations', desc: 'Check the account connection, clear saved chat matches or disconnect.', how: 'Real extension window with a sample server'
+    title: 'Chrome extension · all ACC conversations', desc: 'Change auto-approval while connected, clear saved chat matches or disconnect.', how: 'Real extension window with a sample server'
   },
   'chrome-gemini-review': {
     title: 'Chrome extension · review a Gemini question', desc: 'Review a question from another ACC sign-in and approve or decline it once.', how: 'Real extension window with a sample question'

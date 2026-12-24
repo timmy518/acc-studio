@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-16 · v1.9.6
+> As of 2026-12-25 · v1.9.14
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -440,7 +440,7 @@ The default locations in the table below are for starting with `npm start` (`bin
 | Context window per model (what context usage divides by) | `<state folder>/context-windows.json` | Server |
 | The side pane browser's own profile (sign-ins, cookies) | `<state folder>/browser-profile-chrome` | The Chrome or Chromium the server starts |
 | Paired Chrome tab | Connection keys and turn grants are temporary. The extension stores one ACC address and separate site and global grants for each pairing method locally. Shared text may appear in work history | Server and Chrome extension |
-| Gemini Web | Account and single-tab keys and requests stay in server memory. Chrome stores chat matches in the profile. Each completed pair occupies one `role: note` entry in the shared log. Its `geminiWeb` field identifies the source, action names and text offsets | Server and Chrome extension |
+| Gemini Web | Account and single-tab keys and requests stay in server memory. Chrome stores chat matches in the profile. If you select automatic reconnection, the extension also restores your auto-approval choice for the same server and Google account. Each completed pair occupies one `role: note` entry in the shared log. Its `geminiWeb` field identifies the source, action names and text offsets | Server and Chrome extension |
 | Screenshots taken by the models' `browser` tool | `acc-studio-browser\` in the temp folder (deleted after an hour) | Server |
 | Side pane terminal output | Server memory only (the last 256K characters per terminal, up to 30 finished ones). Gone after a server restart | Server |
 | Other state | `snapshots.json`, `claude-models.json`, `worker-models-cache.json`, `merge-log.jsonl`, `records-migration-report.md` | Server |
@@ -690,7 +690,7 @@ flowchart TB
 - `src/server/terminals.js` — `createTerminals`, `pickProvider`, `shellEnv`
 - `src/server/browser-pane.js` — `createBrowserPane`, `findBrowser`, `checkUrl`
 - `src/server/chrome-tab.js`, `chrome-channel.js`, `chrome-extension-zip.js`, `chrome-extension/` — Chrome pairing by conversation, session checks, extension download and permission management
-- `src/server/gemini-web.js`, `src/server/gemini-tools.js`, `web/gemini-web.js` and `chrome-extension/gemini*.js` handle chat routing and recovery, action checks with a fresh identifier per request, result sharing and recording. `ask_gemini_web` uses only the account link in the current CLI turn’s conversation.
+- `src/server/gemini-web.js`, `src/server/gemini-tools.js`, `web/gemini-web.js` and `chrome-extension/gemini*.js` handle chat routing and recovery, action checks with a fresh identifier per request, result sharing and recording. Only the connected extension can change auto-approval. The server checks that the grant held when an HTTPS user sent a question or shared a result is still active at delivery. Turning it off and back on never approves earlier requests. `ask_gemini_web` always requires individual review in the same conversation’s account connection.
 
 ### Related files
 

@@ -30,6 +30,7 @@ function fixture(t) {
   f.opts = opts;
   f.dir = dir;
   let handler = createGeminiWeb(opts);
+  f.fromAgent = (...args) => handler.fromAgent(...args);
   f.restart = () => { handler = createGeminiWeb(opts); };
   f.call = (op, data = {}, who = owner, patch = {}, res = {}) => handler({
     method: 'POST', headers: { origin: 'https://acc.example.com', 'x-agent-chat': '1', 'sec-fetch-site': 'same-origin' },
@@ -274,8 +275,8 @@ function connected(t) {
     }
   };
   f.restart();
-  f.join = async () => {
-    const { link, key } = await f.call('openAccount');
+  f.join = async (settings={}) => {
+    const { link, key } = await f.call('openAccount',settings);
     assert.ok(link && key);
     f.hub={link,key}; return f.hub;
   };
@@ -340,6 +341,114 @@ test('account scope queues separate roots without leaking their questions, stops
   assert.equal((await f.call('status')).state,'ready');
   f.owner=false;
   assert.equal((await f.call('status',{},f.otherLogin)).state,'offline');
+});
+
+test('only an account controller opts in, for current and new authenticated HTTPS senders', async t=>{
+  const f=connected(t), hub=await f.join({autoApprove:'true'});
+  const change={...hub,autoApprove:true};
+  assert.equal((await f.call('status')).autoApprove,false);
+  assert.equal((await f.call('setAutoApprove',change,f.otherLogin)).status,403);
+  assert.equal((await f.call('setAutoApprove',{link:hub.link,autoApprove:true})).status,403);
+  assert.equal((await f.call('setAutoApprove',{...change,autoApprove:1})).status,400);
+  const pending=await f.submit({autoApprove:true,review:false,mode:'bypass'},f.otherLogin);
+  assert.equal((await f.call('setAutoApprove',change)).autoApprove,true);
+  assert.equal((await f.call('pollAccount',hub)).review,true,'no retroactive approval');
+  await f.call('cancel',pending);
+  for (const user of [f.otherLogin,{key:{},valid:()=>true}]) {
+    const status=await f.call('status',{},user);
+    assert.equal(status.autoApprove,true);
+    assert.equal(status.key,undefined);
+    const q=await f.submit({style:'chat'},user);
+    const r=await f.call('pollAccount',hub);
+    assert.equal(r.review,false);
+    assert.equal(r.autoApproved,true);
+    assert.equal(r.state,'received');
+    assert.equal((await f.call('verify',{...q,...hub},user)).status,403);
+    assert.equal((await f.call('verify',{...q,...hub})).verified,true);
+    assert.equal((await f.call('verify',{...q,...hub})).ok,false);
+    await f.call('answer',{...q,...hub,answer:'OK'});
+  }
+  assert.equal(f.cache.entries.length,2);
+  const unauth={link:hub.link,id:randomUUID(),question:'No permission'};
+  assert.equal((await f.call('ask',unauth,null)).status,403);
+  for(const [origin,site] of [['http://acc.example.com','same-origin'],['https://acc.example.com','cross-site']]){
+    assert.equal((await f.call('ask',unauth,f.otherLogin,{headers:{'x-agent-chat':'1',origin,'sec-fetch-site':site}})).status,403);
+  }
+  assert.equal((await f.call('closeAccount',hub)).ok,true);
+  await f.join();
+  assert.equal((await f.call('status')).autoApprove,false);
+  assert.equal((await f.call('setAutoApprove',change)).status,409);
+});
+
+test('auto-approval cannot outlive a withdrawal, authentication, remote permission or the request',async t=>{
+  for (const reason of ['off','logout','owner','remote','cancel','timeout','closed','queue']) {
+    const f=connected(t), hub=await f.join({autoApprove:true});
+    const q=await f.submit({style:'chat'},f.otherLogin);
+    const toggle=autoApprove=>f.call('setAutoApprove',{...hub,autoApprove});
+    if (reason==='queue') {
+      await toggle(false);
+      await toggle(true);
+      assert.equal((await f.call('pollAccount',hub)).review,true);
+      continue;
+    }
+    assert.equal((await f.call('pollAccount',hub)).autoApproved,true);
+    if(reason==='off') { await toggle(false); await toggle(true); }
+    if(reason==='logout') f.other=false;
+    if(reason==='owner') f.owner=false;
+    if(reason==='remote') f.enabled=false;
+    if(reason==='cancel') await f.call('cancel',q,f.otherLogin);
+    if(reason==='timeout') f.time+=46000;
+    if(reason==='closed') await f.call('closeAccount',hub);
+    assert.equal((await f.call('verify',{...hub,...q})).ok,false,reason);
+    assert.equal((await f.call('answer',{...hub,...q,answer:'late'})).ok,false,reason);
+    assert.equal(f.cache.entries.length,0);
+  }
+});
+
+test('auto-approval leaves agent requests, individual links and unauthenticated local origins under review',async t=>{
+  const f=connected(t), hub=await f.join({autoApprove:true});
+  const job={agent:'codex',status:'running',mode:'bypass'};
+  const request=f.fromAgent(job,'demo',{question:'From CLI',autoApprove:true},()=>null);
+  assert.equal(request.pending,true);
+  const r=await f.call('pollAccount',hub);
+  assert.equal(r.agent,'codex');
+  assert.equal(r.review,true);
+  assert.equal(r.autoApproved,false);
+  assert.equal((await f.call('verify',{...hub,id:r.id})).ok,false);
+  await f.call('fail',{...hub,id:r.id,code:'denied'});
+  const local={id:randomUUID(),link:hub.link,question:'Other window'};
+  await f.call('ask',local,f.otherLogin,{local:true});
+  assert.equal((await f.call('pollAccount',hub)).review,true);
+  await f.call('cancel',local);
+  const single=await f.open();
+  assert.equal((await f.call('status')).autoApprove,false);
+  await f.call('ask',{link:single.link,id:randomUUID(),question:'Individual',autoApprove:true},f.otherLogin);
+  assert.equal((await f.call('poll',single)).review,true);
+  await f.call('close',single);
+});
+
+test('auto-approval only forwards an explicit share and leaves workspace actions under the sender’s control',async t=>{
+  const f=connected(t), hub=await f.join({autoApprove:true});
+  const sender=f.otherLogin, file=path.join(f.root,'review.txt');
+  await f.submit({style:'tools',mode:'bypass'},sender);
+  const first=await f.take();
+  assert.equal(first.req.autoApproved,true);
+  await f.reply({tool:'create',path:'review.txt',text:'approved'},first);
+  assert.equal(fs.existsSync(file),false);
+  const action=await f.call('status',{},sender);
+  assert.equal(action.state,'proposal');
+  assert.equal((await f.call('approve',{id:action.id,link:hub.link,actionId:action.actionId})).status,403);
+  await f.step('approve',{},sender);
+  assert.equal(fs.readFileSync(file,'utf8'),'approved');
+  await f.result();
+  assert.equal((await f.call('pollAccount',hub)).question,undefined);
+  await f.step('share',{result:'only these words'},sender);
+  const next=await f.take();
+  assert.equal(next.req.autoApproved,true);
+  assert.equal(next.req.follow,true);
+  assert.match(next.req.question,/only these words/);
+  assert.doesNotMatch(next.req.question,/review\.txt/);
+  await f.reply('done',next);
 });
 
 test('an explicit single tab takes precedence only in its own chat and is restored independently',async t=>{

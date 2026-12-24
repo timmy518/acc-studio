@@ -632,6 +632,7 @@ async function shoot(page, st, shot) {
         else if (${shot.geminiPanel === 'account'}) {
           row = hostRow;
           hub = {};
+          $('autoApprove').checked = true;
           render('ready',ko ? '모든 대화에 연결됐습니다' : 'Connected to all conversations',accountKeep);
         }
         else {

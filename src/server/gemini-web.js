@@ -67,11 +67,18 @@ function createGeminiWeb({
     e.last = { id:e.task.id, code };
     stopTask(e,code,answer);
   }
-  function state(e, who) {
+  // Only the account controller can issue or withdraw this in-memory grant.
+  // A request holds the grant from submission, never a value from the sender.
+  // Turning it on (even again) cannot approve an older request in the queue.
+  function directGrant(e, remote) {
+    return remote && e.hub && remoteAllowed() ? e.hub.grant : null;
+  }
+  function state(e, who, remote) {
     if (!e) return {ok:true,state:'offline'};
     const h = hubOf(e), t = e.task, sender = t && t.sender.key === who.key;
     return {ok:true, link:h.id, state:t?.step || 'ready', id:t?.id,
       mine:h.owner.key === who.key, last:e.last, until:h.until, account:!!e.hub, sender:!!sender,
+      autoApprove:!!e.hub?.grant && (h.owner.key === who.key || !!directGrant(e,remote)),
       ...(sender ? {style:t.style, mode:t.mode, step:t.steps, actionId:t.actionId,
         ...(t.step === 'proposal' ? {proposal:t.proposal, tasks:t.plan.tasks, folder:t.cwd} : {}),
         ...(t.step === 'result' ? {result:t.result, failed:t.failed} : {}),
@@ -80,9 +87,12 @@ function createGeminiWeb({
   function wire(e, c) {
     const t = e.task;
     if (t?.step !== 'waiting') return { state:t?.step || 'ready', id:t?.wire };
-    const review = t.sender.key !== e.owner.key;
+    const other = t.sender.key !== e.owner.key;
+    const autoApproved = other && !t.agent && !!t.grant && t.grant === directGrant(e,t.remote);
+    const review = other && !autoApproved;
+    t.autoApproved = autoApproved;
     t.step = review ? 'review' : 'received';
-    return { id:t.wire, state:t.step, review, question:t.out, ...(e.hub ?
+    return { id:t.wire, state:t.step, review, autoApproved, question:t.out, ...(e.hub ?
       {conv:e.conv,title:String(c.name || c.title || '').slice(0,100),agent:t.agent,fresh:t.fresh && !t.steps,follow:!!t.steps} : {}) };
   }
   const toolCode = err => ['policy','file','changed','limit','format'].includes(err?.message) ? err.message : 'tool';
@@ -211,15 +221,27 @@ function createGeminiWeb({
     sweep();
     if (op === 'openAccount') {
       if (account) return fail('occupied',409);
-      account = {owner:who, remote, seen:now(), id:randomUUID(), key:randomBytes(32).toString('base64url'), sessions:new Map()};
+      account = {owner:who, remote, seen:now(), id:randomUUID(), key:randomBytes(32).toString('base64url'),
+        grant:b.autoApprove === true ? {} : null, sessions:new Map()};
       account.timer = setInterval(sweep,3000);
       account.timer.unref();
-      return send({link:account.id,key:account.key});
+      return send({link:account.id,key:account.key,autoApprove:!!account.grant});
     }
-    if (op === 'pollAccount' || op === 'closeAccount') {
+    if (op === 'pollAccount' || op === 'closeAccount' || op === 'setAutoApprove') {
       if (!account || b.link !== account.id) return fail('offline',409);
       if (b.key !== account.key || who.key !== account.owner.key || remote !== account.remote) return fail('blocked',403);
       if (op === 'closeAccount') { closeAccount(); return send({state:'offline'}); }
+      if (op === 'setAutoApprove') {
+        if (typeof b.autoApprove !== 'boolean') return fail('invalid');
+        if (b.autoApprove !== !!account.grant) {
+          account.grant = b.autoApprove ? {} : null;
+          // A prepared automatic send still needs verify before Chrome clicks.
+          for (const e of account.sessions.values()) {
+            if (e.task?.step === 'received' && e.task.autoApproved) finish(e,'cancelled');
+          }
+        }
+        return send({autoApprove:!!account.grant});
+      }
       account.seen = now();
       const sessions = [...account.sessions.values()];
       const current = sessions.find(e => ['received','review','working'].includes(e.task?.step));
@@ -253,7 +275,7 @@ function createGeminiWeb({
       return send({link:e.id,key:e.key,until:e.until});
     }
     const e = single || shared || (account && {conv,hub:account,owner:account.owner});
-    if (op === 'status') return send(state(e,who));
+    if (op === 'status') return send(state(e,who,remote));
     if (!e || b.link !== hubOf(e).id) return fail('offline',409);
     const h = hubOf(e);
     if (op === 'ask') {
@@ -268,6 +290,7 @@ function createGeminiWeb({
       try { opts = options(b); } catch { return fail('invalid'); }
       if (opts.fresh && !e.hub) return fail('invalid');
       const t = { ...opts, id, wire:id, question, remote, sender:who, cwd:c.cwd, until:now()+deadline, step:'waiting' };
+      t.grant = directGrant(e,remote);
       t.out = prompt(t,true,question);
       if (t.out.length > 32000) return fail('size');
       if (e.hub) {
@@ -280,7 +303,7 @@ function createGeminiWeb({
       }
       remember(id);
       e.task = t;
-      return send(state(e,who));
+      return send(state(e,who,remote));
     }
     const t = e.task;
     if (op === 'disconnect' || op === 'cancel') {
@@ -289,7 +312,7 @@ function createGeminiWeb({
       if (e.hub && op === 'disconnect') closeAccount();
       else if (e.hub) finish(e,'cancelled');
       else drop(e);
-      return send(state(active(e) ? e : null,who));
+      return send(state(active(e) ? e : null,who,remote));
     }
     if (['approve','reject','share','keep'].includes(op)) {
       if (!t || t.id !== id || !uuid(b.actionId) || b.actionId !== t.actionId) return fail('stale',409);
@@ -303,6 +326,7 @@ function createGeminiWeb({
       else if (t.step === 'result' && op === 'share') {
         if (!text(b.result,maxResult)) return fail('invalid');
         t.out = prompt(t,false,b.result);
+        t.grant = directGrant(e,remote);
         t.wire = randomUUID();
         t.actionId = null;
         t.step = 'waiting'; t.until = now()+deadline;
@@ -313,7 +337,7 @@ function createGeminiWeb({
         if (!record(c,t.id,t.question,result,false,t)) return fail('write',500);
         finish(e,'saved');
       } else return fail('stale',409);
-      return send(state(e,who));
+      return send(state(e,who,remote));
     }
     if (h.key !== b.key || h.owner.key !== who.key || h.remote !== remote) return fail('blocked',403);
     h.seen = now();

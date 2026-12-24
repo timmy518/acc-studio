@@ -2,7 +2,7 @@
 
 // Executed only in the isolated world of a signed-in ACC document. The
 // in-memory capability never leaves this world, even on an account link.
-function geminiBridge(server, conv, name) {
+function geminiBridge(server, conv, name, autoApprove) {
   const shared = conv === null;
   const valid = () => window === top && location.origin === server &&
     ['/', '/index.html'].includes(location.pathname) && document.documentElement.dataset.accChrome === 'v1' &&
@@ -40,6 +40,12 @@ function geminiBridge(server, conv, name) {
     if (closed || !valid()) return close();
     try {
       if (!link || !key) return;
+      if (shared && msg.type === 'setAutoApprove' && typeof msg.enabled === 'boolean') {
+        const r = await post('setAutoApprove',{autoApprove:msg.enabled});
+        if (closed || !valid() || r.autoApprove !== msg.enabled) return close();
+        port.postMessage({type:'autoApprove',enabled:r.autoApprove});
+        return;
+      }
       if (msg.type === 'pulse') {
         if (polling) return;
         polling = true;
@@ -48,8 +54,8 @@ function geminiBridge(server, conv, name) {
         if (closed || !valid()) return close();
         if (r.question) {
           route = {id:r.id,conv:shared ? r.conv : conv};
-          port.postMessage({type:'request',...route,question:r.question,review:r.review,
-            title:r.title,agent:r.agent,fresh:r.fresh,follow:r.follow});
+          port.postMessage({type:'request',...route,question:r.question,review:r.review,revision:msg.revision,
+            title:r.title,agent:r.agent,fresh:r.fresh,follow:r.follow,autoApproved:r.autoApproved});
         } else port.postMessage({type:'state',id:r.id});
         return;
       }
@@ -70,7 +76,13 @@ function geminiBridge(server, conv, name) {
         if (!closed && valid()) port.postMessage({type:'done',id,code:answer ? r.code || (r.more ? 'more':'saved') : msg.code});
       }
     } catch (err) {
-      if (shared && err.message === 'stale') { route = null; port.postMessage({type:'state'}); return; }
+      if (shared && err.message === 'stale' && msg.id) {
+        if (route?.id === msg.id) route = null;
+        // A withdrawal can cancel the request before our denial arrives.
+        // Clear that one task even if the window is already finishing it.
+        port.postMessage({type:'state',staleId:msg.id});
+        return;
+      }
       if (shared) port.postMessage({type:'revoked'});
       close();
     }
@@ -83,12 +95,12 @@ function geminiBridge(server, conv, name) {
     p.onDisconnect.addListener(close);
     p.onMessage.addListener(receive);
     try {
-      const result = await post(shared ? 'openAccount' : 'open');
+      const result = shared ? await post('openAccount',{autoApprove:autoApprove === true}) : await post('open');
       link = result.link; key = result.key;
       if (!link || !key) return close();
       if (closed) { release(); return; }
       if (!valid()) return close();
-      port.postMessage({type:'ready'});
+      port.postMessage({type:'ready',autoApprove:result.autoApprove});
     } catch (e) {
       if (!closed) port.postMessage({type:e.message === 'occupied' ? 'occupied':'revoked'});
       close();
@@ -112,12 +124,17 @@ $('approve').textContent = T('이 질문만 보내기', 'Send this question');
 $('ordinary').textContent = T('일반 Chrome 탭으로 연결', 'Use as a regular Chrome tab');
 $('dismiss').textContent = T('닫기', 'Close');
 $('privacy').textContent = T(
-  '이 ACC 로그인에서 직접 보낸 질문은 바로 전송됩니다. 다른 로그인이나 모델이 보낸 질문은 여기서 확인합니다. Gemini의 기존 대화 맥락과 Google 계정 설정이 적용됩니다.',
-  'Questions you send from this ACC sign-in go directly to Gemini. Review questions from models or other sign-ins here. Your existing Gemini chat context and Google account settings apply.');
+  '같은 ACC 로그인에서 보낸 질문은 바로 전송됩니다. 모델이 보낸 질문은 항상 확인합니다. Google 계정의 활동 설정이 적용됩니다.',
+  'Questions from this ACC sign-in go straight to Gemini. Always review model requests here. Your Google activity settings apply.');
 const keep = T('이 창과 두 탭을 열어 두세요. 최대 1시간 동안 연결됩니다.','Keep this window and both tabs open. The connection lasts up to one hour.');
 const allLabel = T('이 계정으로 모든 ACC 대화 연결','Connect all ACC conversations with this account');
 $('account').textContent = allLabel;
 $('restoreLabel').textContent = T('Chrome을 다시 열 때 같은 계정이면 자동 연결', 'Reconnect to the same account when Chrome restarts');
+$('autoLabel').textContent = T('다른 기기의 질문 자동 승인','Auto-approve questions from other devices');
+const auto = $('autoApprove');
+const autoInfo = T('이 서버에 HTTPS로 로그인한 모든 기기에서 직접 보낸 질문과 공유한 결과가 바로 전송됩니다. 새 로그인도 포함됩니다.',
+  'Send questions and results you choose to share from all HTTPS sign-ins to this server, including new ones.');
+$('autoInfo').textContent = autoInfo;
 $('scopeInfo').textContent = T('첫 질문 때 대화별 Gemini 탭을 열고 다음부터 이어갑니다. 이 Chrome 프로필에 대화 연결을 기억합니다.',
   'Opens a separate Gemini chat on the first question in each conversation. This Chrome profile remembers the matches.');
 $('forgetThreads').textContent = T('저장한 대화 연결 지우기','Forget saved chat matches');
@@ -136,15 +153,20 @@ const errors = {
   occupied: T('이 대화가 이미 연결되어 있거나 연결 수가 가득 찼습니다.', 'This chat is already connected or all slots are in use.'),
   offline: T('ACC 로그인과 선택한 두 탭을 확인하고 Gemini에서 확장 아이콘을 다시 누르세요.', 'Check your ACC sign-in and both tabs, then click the extension on Gemini again.')
 };
-let hub, hostRow, reconnecting = false, pendingAccount = false;
+let hub, hostRow, reconnecting = false, pendingAccount = false, changing = false, supported = true;
+let approvalRevision = 0;
 let server, row, acc, target, timer, task, ended = false, joined = false, search = 0;
 function render(state, title, text) {
   document.body.dataset.state = state;
   $('status').textContent = title;
   $('description').textContent = text;
   $('choices').replaceChildren();
-  $('scope').hidden = ended || state !== 'choose' || !hostRow;
+  const choosing = state === 'choose' && !!hostRow;
+  $('scope').hidden = ended || !choosing && !(hub && ['ready','saved','error','more'].includes(state));
+  for (const id of ['account','scopeInfo','restoreOption']) $(id).hidden = !choosing;
+  auto.disabled = changing || !supported;
   $('forgetThreads').hidden = !hub || ended || !!task || !['ready','saved','error'].includes(state);
+  $('forgetThreads').disabled = changing;
   $('check').hidden = state !== 'review';
   $('question').textContent = state === 'review' ? task.question : '';
   $('retry').hidden = state !== 'missing' && state !== 'choose';
@@ -225,7 +247,7 @@ async function connect(r) {
 async function bind() {
   const name = crypto.randomUUID();
   const [x] = await chrome.scripting.executeScript({target:{tabId:row.tabId,documentIds:[row.doc]},
-    world:'ISOLATED',func:geminiBridge,args:[server,hub ? null : row.conv,name]});
+    world:'ISOLATED',func:geminiBridge,args:[server,hub ? null : row.conv,name,!!hub && auto.checked]});
   if (ended || !x?.result || x.frameId !== 0 || profile.saved() !== server) return stop('offline');
   const port = chrome.tabs.connect(row.tabId,{documentId:row.doc,name});
   acc = port;
@@ -267,6 +289,7 @@ $('account').onclick = async () => {
       const binding = (await chrome.storage.local.get(rememberKey))[rememberKey];
       if (!binding?.fingerprint || binding.server !== server || !await chrome.permissions.contains(geminiGrant)) return stop('offline');
       expected = binding.fingerprint;
+      auto.checked = binding.autoApprove === true;
     } else if (!await chrome.permissions.request(geminiGrant)) return;
     row = hostRow;
     render('connecting',T('Google 계정 확인 중','Verifying the Google account'),accountKeep);
@@ -276,12 +299,27 @@ $('account').onclick = async () => {
   } catch (err) { stop(err.message === 'identity' ? 'identity' : 'offline'); }
   finally { pendingAccount = false; }
 };
+// The checkbox never grants permission in a conversation-specific link.
+// Only this extension window can change the account controller's setting.
+function updateApproval() {
+  if (!hub || !acc || ended || changing || !supported) return;
+  changing = auto.disabled = true;
+  $('forgetThreads').disabled = true;
+  if (!auto.checked) {
+    ++approvalRevision;
+    hub.remember($('restoreAccount').checked,false).catch(()=>stop('offline'));
+  }
+  try { acc.postMessage({type:'setAutoApprove',enabled:auto.checked}); }
+  catch { stop('offline'); }
+}
+auto.onchange = updateApproval;
 $('forgetThreads').onclick = async () => {
   if (!hub || task || ended || !confirm(T('이 프로필과 계정의 대화 연결만 지웁니다. 실제 대화는 남습니다. 계속할까요?',
     'Remove saved matches for this profile and account? The chats themselves will stay.'))) return;
-  await hub.forget();
   $('restoreAccount').checked = false;
+  if (auto.checked) { auto.checked = false; updateApproval(); }
   await hub.remember(false);
+  await hub.forget();
   $('forgetThreads').textContent = T('대화 연결을 지웠습니다','Saved matches removed');
 };
 function releaseTarget() {
@@ -335,7 +373,7 @@ function prepare() {
 function pulse() {
   if (!acc || ended) return;
   try {
-    acc.postMessage({type:'pulse',busy:!!task});
+    acc.postMessage({type:'pulse',busy:!!task || changing,revision:approvalRevision});
     if (task && !task.finishing) target?.postMessage({type:'pulse'});
   } catch { stop('offline'); }
 }
@@ -345,9 +383,24 @@ function fromAcc(m) {
     if (hub) hub.remember(false).catch(()=>{});
     return stop('offline');
   }
+  if (m.type === 'autoApprove' && hub && changing) {
+    if (m.enabled !== auto.checked) return stop('offline');
+    changing = auto.disabled = $('forgetThreads').disabled = false;
+    hub.remember($('restoreAccount').checked,auto.checked).catch(()=>stop('offline'));
+    pulse();
+    return;
+  }
   if (m.type === 'ready') {
     clearTimeout(joined);
-    if (hub) hub.remember($('restoreAccount').checked).catch(()=>stop('offline'));
+    if (hub) {
+      changing = false;
+      supported = typeof m.autoApprove === 'boolean';
+      if (supported && m.autoApprove !== auto.checked) return stop('offline');
+      auto.checked = m.autoApprove === true;
+      $('autoInfo').textContent = supported ? autoInfo :
+        T('자동 승인을 사용하려면 ACC 서버를 업데이트하세요.', 'Update the ACC server to use auto-approval.');
+      hub.remember($('restoreAccount').checked,auto.checked).catch(()=>stop('offline'));
+    }
     render('ready',hub ? T('모든 대화에 연결됐습니다','Connected to all conversations') : T('연결됐습니다','Connected'),
       hub ? accountKeep : T('ACC에서 Gemini Web을 눌러 질문하세요. ','Choose Gemini Web in ACC to ask a question. ')+keep);
     timer = setInterval(pulse,1500);
@@ -355,10 +408,14 @@ function fromAcc(m) {
   } else if (m.type === 'request') {
     if (task) return stop('offline');
     task = m;
+    // A delayed poll from before a withdrawal cannot type into Gemini,
+    // even if the user has already switched automatic approval back on.
+    if (m.agent && !m.review || m.autoApproved && (!hub || !auto.checked || m.agent || m.revision !== approvalRevision))
+      return failTask('denied');
     if (m.review) render('review',m.agent ? T('다른 모델이 보낸 질문','Question from another model') : T('다른 ACC 로그인에서 온 질문','Question from another ACC sign-in'),
       T('이 Google 계정으로 보낼 내용을 먼저 확인하세요.','Review the text before sending it with this Google account.'));
     else prepare();
-  } else if (m.type === 'state' && task && !task.finishing && m.id !== task.id) {
+  } else if (m.type === 'state' && task && (m.staleId ? m.staleId === task.id : !task.finishing && m.id !== task.id)) {
     if (!hub) return stop('offline');
     releaseTarget();
     task = null;
@@ -394,7 +451,14 @@ $('end').onclick = () => {
   if (hub) hub.remember(false).catch(()=>{});
   stop();
 };
-$('dismiss').onclick = () => window.close();
+$('dismiss').onclick = async () => {
+  if (hub && !ended) {
+    const forget = hub.remember(false);
+    stop();
+    await forget.catch(()=>{});
+  }
+  window.close();
+};
 $('retry').onclick = find;
 $('ordinary').onclick = async () => {
   if (row || ended) return;

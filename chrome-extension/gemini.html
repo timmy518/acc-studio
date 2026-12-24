@@ -17,9 +17,11 @@
 <section id="destination" hidden><small id="destLabel"></small><b id="server" dir="auto"></b><div id="conversation" dir="auto"></div></section>
 <div id="info" aria-live="polite"><h2 id="status"></h2><p id="description"></p></div>
 <section id="scope" hidden>
-  <button id="account" class="primary"></button>
   <p id="scopeInfo"></p>
-  <label><input type="checkbox" id="restoreAccount"><span id="restoreLabel"></span></label>
+  <label id="restoreOption"><input type="checkbox" id="restoreAccount" autocomplete="off"><span id="restoreLabel"></span></label>
+  <label><input type="checkbox" id="autoApprove" autocomplete="off" aria-describedby="autoInfo"><span id="autoLabel"></span></label>
+  <p id="autoInfo"></p>
+  <button id="account" class="primary"></button>
 </section>
 <div id="choices"></div>
 <button id="forgetThreads" hidden></button>

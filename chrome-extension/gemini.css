@@ -36,9 +36,14 @@ body[data-state="review"] h2, body[data-state="error"] h2 { color: #ffcd86 }
 #end { color: #ffc5b7 }
 
 #scope { margin: 14px 0 10px; background: #132728; border-color: #265655 }
-#scope button { width: 100%; padding: 10px 12px }
-#scopeInfo { margin-top: 9px; font-size: 12px; color: #bef0e7 }
+#scope button { width: 100%; padding: 9px 12px; margin-top: 12px }
+#scopeInfo { font-size: 12px; color: #bef0e7 }
+#autoInfo { margin: 4px 0 0 21px; color: #bad0d1; font-size: 12px }
+#autoLabel { font-weight: 600 }
+#autoApprove:checked + span { color: #91e0cc }
 #forgetThreads { margin-top: 14px; color: #c8d6e7; font-size: 12px }
 body[data-state="more"] h2 { color: #ffcf85 }
-#scope label { margin-top: 10px; display: flex; align-items: flex-start; gap: 7px; color: #e1f3ed; font-size: 12px }
-#scope input { margin: 3px 0 0; accent-color: #91e0cc }
+#scope label { display: flex; align-items: flex-start; gap: 7px; color: #e1f3ed; font-size: 13px; cursor: pointer }
+#scopeInfo:not([hidden]) + label, #restoreOption:not([hidden]) + label { margin-top: 9px }
+#scope input { margin: 3px 0 0; accent-color: #91e0cc; flex: none }
+#scope input:focus-visible { outline: 2px solid #84cbff; outline-offset: 3px }

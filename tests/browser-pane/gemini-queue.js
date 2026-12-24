@@ -54,7 +54,8 @@ async function queueTest() {
     await until(()=>output.includes(':'+port));
     assert.ok((await api('sessions')).sessions.some(c=>c.root===root));
     const gw=(op,fields={})=>api('gemini-web',{op,conv:root,...fields});
-    const {link,key}=await gw('openAccount');
+    const {link,key,autoApprove}=await gw('openAccount',{autoApprove:true});
+    assert.equal(autoApprove,true);
     const channel={link,key};
     const answer=async reply=>{
       const r=await gw('pollAccount',channel);
@@ -121,6 +122,7 @@ async function queueTest() {
     const inbox=await gw('pollAccount',channel);
     assert.equal(inbox.agent,'codex');
     assert.equal(inbox.review,true);
+    assert.equal(inbox.autoApproved,false);
     assert.equal(inbox.id,pending.request_id);
     const request={...channel,id:inbox.id};
     await gw('confirm',{...request,confirm:true});

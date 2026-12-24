@@ -114,9 +114,9 @@ async function createGeminiWorkspace(server, tabId, doc, nonce, expected) {
     await store.remove(Object.keys(all).filter(k=>k.startsWith(prefix)));
     tabs.clear();
   }
-  async function remember(on) {
+  async function remember(on, autoApprove = false) {
     await chrome.storage.session.set({[openedKey]:true});
-    if (on && profile.saved() === server) await store.set({[rememberKey]:{server,fingerprint:person.fingerprint}});
+    if (on && profile.saved() === server) await store.set({[rememberKey]:{server,fingerprint:person.fingerprint,autoApprove:autoApprove === true}});
     else await store.remove(rememberKey);
   }
   return {connect,forget,remember};
