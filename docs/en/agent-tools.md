@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-25 · v1.9.14
+> As of 2026-12-25 · v1.9.15
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -336,7 +336,7 @@ Example: "Push this repository" → `terminal(op="run", command="git push")` →
 
 Uses the browser of the window's [side pane](side-pane.md#browser-tabs) (this PC's Chrome, with its own profile so sign-ins stay). In that dedicated profile, the model can open, read and capture pages. The user controls clicks and typing. Things a person must do, such as signing in, go to the user with `wait_user`.
 
-Use [ask_gemini_web](#ask_gemini_web) to consult [Gemini Web](side-pane.md#gemini-web). It cannot read the tab. To use the browser operations below, choose **Use as a regular Chrome tab** in the extension.
+Use [ask_gemini_web](#ask_gemini_web) to consult [Gemini Web](side-pane.md#gemini-web). It cannot read the tab. To use the browser operations below, choose **Use as a regular Chrome tab** in the extension popup.
 
 A [paired Chrome tab](side-pane.md#connect-a-chrome-tab) supports three additional operations. The server uses the running turn’s permissions. Auto and Bypass run immediately. Read only and Plan allow only `chrome_read`. Safe uses the extension’s one-time, turn, site or all-sites grant and waits up to 90 seconds for a decision if needed. A model cannot supply its own permission or turn ID.
 
@@ -378,7 +378,7 @@ Example: "Sign in to the dashboard and read today's order count" → `browser(op
 
 ### ask_gemini_web
 
-Consult the matching Gemini Web chat at the user’s request. This requires account mode and a direct turn in an existing conversation. Read-only, Plan only, workers, relayed turns and single-tab links are excluded. The user must approve the question in the Chrome extension. Auto-approval for other devices does not cover questions from models. The CLI cannot grant approval.
+Consult the matching Gemini Web chat at the user’s request. This requires account mode and a direct turn in an existing conversation. Read-only, Plan only, workers, relayed turns and single-tab links are excluded. The user must approve the question in the Chrome extension popup. Auto-approval for other devices does not cover questions from models. The CLI cannot grant approval.
 
 - `question` accepts up to 12,000 characters. A caller cannot name another conversation or tab. The pair is recorded in this ACC conversation. No context or file is attached automatically.
 - With `wait: false`, or if the reply is still pending after up to 90 seconds, the tool returns `pending` and a `request_id`. Send just that ID on the same turn for status or the answer. Do not resend the question.

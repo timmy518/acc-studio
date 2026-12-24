@@ -2,7 +2,7 @@
 
 [English](../en/how-it-works.md) | **한국어**
 
-> 2026-12-25 기준 · 1.9.14
+> 2026-12-25 기준 · 1.9.15
 
 ACC Studio는 Node 서버 하나(`src/server/live-view.js`)가 이 PC에 설치된 Claude Code·Codex·Antigravity CLI를 프로세스로 띄워 돌리고, 그 출력을 브라우저에 실시간으로 넘기는 프로그램입니다. 모델 API를 직접 부르지 않으므로 각 CLI에 로그인해 둔 구독을 그대로 씁니다. 이 문서는 요청 하나가 들어와서 답과 기록으로 남기까지 무엇이 어떤 순서로 일어나는지, 그리고 그 결과가 어느 파일에 남는지를 설명합니다.
 
@@ -690,7 +690,8 @@ flowchart TB
 - `src/server/terminals.js` — `createTerminals`, `pickProvider`, `shellEnv`
 - `src/server/browser-pane.js` — `createBrowserPane`, `findBrowser`, `checkUrl`
 - `src/server/chrome-tab.js`, `chrome-channel.js`, `chrome-extension-zip.js`, `chrome-extension/` — 대화별 Chrome 탭 연결, 로그인 확인, 확장 다운로드와 허용 관리
-- `src/server/gemini-web.js`, `src/server/gemini-tools.js`, `web/gemini-web.js`, `chrome-extension/gemini*.js`에서 대화별 전달과 복원, 요청마다 다른 식별자로 작업 검증, 결과 공유와 기록을 처리합니다. 자동 승인 설정은 연결한 확장 창에서만 바꿉니다. HTTPS 로그인에서 사용자가 질문하거나 결과를 공유할 때의 허용 상태를 전달 직전에 다시 확인합니다. 허용을 껐다 켜도 예전 대기 요청에는 적용하지 않습니다. `ask_gemini_web`은 같은 대화의 계정 연결에서 항상 한 건씩 확인합니다.
+- `chrome-extension/worker.js`가 연결별로 `tab-session.js`와 `gemini-session.js`를 실행합니다. `popup.js`는 도구 모음 아이콘 아래에 현재 상태를 보여 줍니다. 팝업을 닫아도 연결은 유지되고 대기 중인 요청만 숫자로 셉니다. 승인할 때 연결과 요청의 식별자를 모두 확인합니다.
+- `src/server/gemini-web.js`, `src/server/gemini-tools.js`, `web/gemini-web.js`, `chrome-extension/gemini*.js`에서 대화별 전달과 복원, 요청마다 다른 식별자로 작업 검증, 결과 공유와 기록을 처리합니다. 자동 승인 설정은 연결한 확장 팝업에서만 바꿉니다. HTTPS 로그인에서 사용자가 질문하거나 결과를 공유할 때의 허용 상태를 전달 직전에 다시 확인합니다. 허용을 껐다 켜도 예전 대기 요청에는 적용하지 않습니다. `ask_gemini_web`은 같은 대화의 계정 연결에서 항상 한 건씩 확인합니다.
 
 ### 함께 쓰는 파일
 

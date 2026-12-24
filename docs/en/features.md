@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-25 · v1.9.14
+> As of 2026-12-25 · v1.9.15
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -729,7 +729,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
   - **File** (❐): opens files as tabs to show their text (line numbers, highlighting), a Markdown preview, pictures and the turn's change.
   - **Terminal** (❯): opens a shell (PowerShell on Windows) in the conversation's working folder for you to type in. Commands a model runs with its `terminal` tool show here live too, and when a model asks for input (**Input needed**) you type it in that tab. The output of commands Codex runs shows in read-only **Command output** (▤) tabs.
   - **Browser** (◎): runs this PC's Chrome without a window, shows its picture in the tab and hands back clicks, the wheel and keys. It has its own profile, so sign-ins stay. A model opens and reads pages with its `browser` tool and hands things a person must do, such as signing in, over with **The model is waiting: …** and **Continue**.
-  - **[Connect a Chrome tab](side-pane.md#connect-a-chrome-tab)** (◉) provides the extension and connects a tab you choose on a signed-in device. Auto-connect skips the code. Auto and Bypass execute immediately. Safe lets you choose the scope. Read only and Plan block clicks and typing.
+  - **[Connect a Chrome tab](side-pane.md#connect-a-chrome-tab)** (◉) provides the extension and connects a tab you choose on a signed-in device. Auto-connect skips the code. Auto and Bypass execute immediately. Safe lets you choose the scope. Read only and Plan block clicks and typing. Closing the toolbar popup keeps the link active. Click the numbered icon to review pending requests.
 - **Where**: it opens by itself when you click a file link in an answer or a file name under **Changed files**. **Tools ▾** → **Side pane** opens it too. Under **Files ▾** → **New tab**, choose **New terminal**, **New browser tab** or **Connect a Chrome tab**.
 - **Keep in mind**:
   - File tabs open only files in the conversation's working folders or a registered project folder, or files its turn records name. They never open the server's password or state folder, and a file whose name suggests secrets opens only after a confirmation in a window opened on this PC. After a reload the file tabs left open come back per conversation (this browser remembers them).

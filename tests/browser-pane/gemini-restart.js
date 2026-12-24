@@ -44,17 +44,9 @@ async function boot(phase,account,delay) {
  const check=async(fn,ms=15000)=>{const end=Date.now()+ms;do{const value=await fn();if(value)return value;await sleep(100)}while(Date.now()<end);throw Error('Timeout '+String(fn))};
  try{
   const worker=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');
-  const id=new URL(worker.url()).host;
-  await check(()=>worker.evaluate(()=>chrome.action.onClicked.hasListeners()));
-  const popup=()=>c.pages().filter(p=>p.url().includes('/gemini.html'));
-  async function press(page) {
-    await page.bringToFront();
-    const sess=await c.browser().newBrowserCDPSession();
-    const {targetInfos}=await sess.send('Target.getTargets',{filter:[{type:'tab'}]});
-    const {targetId}=targetInfos.find(t=>t.url===page.url());
-    const [win]=await Promise.all([c.waitForEvent('page'),sess.send('Extensions.triggerAction',{id,targetId})]);
-    await sess.detach();await win.waitForLoadState();return win;
-  }
+  const press=page=>require('./toolbar').toolbar(c,worker,page);
+  const popup=()=>worker.evaluate(async()=>(await chrome.runtime.getContexts({contextTypes:['POPUP']})).length);
+  const badge=()=>worker.evaluate(()=>chrome.action.getBadgeText({}));
   const acc=c.pages()[0]||await c.newPage();
   const google=await c.newPage();
   if(phase===1) {
@@ -67,7 +59,15 @@ async function boot(phase,account,delay) {
     await w.check('#restoreAccount');await w.check('#autoApprove');await w.click('#account');
     await w.waitForSelector('body[data-state=ready]');
     await check(async()=>await w.evaluate(async()=>!!(await chrome.storage.local.get('acc.gemini.restore.v1'))['acc.gemini.restore.v1']));
-    assert.equal(opened,1);assert.equal(popup().length,1);
+    assert.equal(opened,1);assert.equal(await popup(),1);
+    await w.close();
+    await check(()=>polled>=2);
+    const baseline=polled;
+    await sleep(32500);
+    assert(polled-baseline>=15,'background Gemini polling stopped while the popup was closed');
+    assert.equal(opened,1);
+    assert.equal(await popup(),0);
+    assert.equal(await badge(),'ON');
     console.log('PASS consent in disposable browser, with the extension action ready at first click');
   }else{
     const binding=await worker.evaluate(async()=>!!(await chrome.storage.local.get('acc.gemini.restore.v1'))['acc.gemini.restore.v1']);
@@ -75,19 +75,24 @@ async function boot(phase,account,delay) {
     await google.goto(site);
     await acc.goto(host+'/');
     if(phase===3){
-      const win=await check(()=>popup()[0],20000);
+      await check(()=>polled>=1,20000);
+      assert.equal(await popup(),0);
+      assert.equal(await badge(),'ON');
+      const win=await press(google);
       await win.waitForSelector('body[data-state=ready]');
       assert.equal(await win.isChecked('#autoApprove'),true);
       await check(()=>polled>=1);
-      assert.equal(opened,1);assert.equal(popup().length,1);
+      assert.equal(opened,1);assert.equal(await popup(),1);
+      await win.close();
       await google.reload();await sleep(1650);
-      assert.equal(popup().length,1);assert.equal(opened,1);
-      await win.click('#end');
-      await check(()=>win.evaluate(async()=>!(await chrome.storage.local.get('acc.gemini.restore.v1'))['acc.gemini.restore.v1']));
+      assert.equal(await popup(),0);assert.equal(opened,1);
+      const last=await press(google);
+      await last.click('#end');
+      await check(()=>last.evaluate(async()=>!(await chrome.storage.local.get('acc.gemini.restore.v1'))['acc.gemini.restore.v1']));
       console.log('PASS same account with slow editor reconnects exactly once with the explicit auto-approval setting');
     }else{
       await google.waitForSelector('rich-textarea div');await sleep(4400);
-      assert.equal(opened,0);assert.equal(popup().length,0);
+      assert.equal(opened,0);assert.equal(await popup(),0);
       console.log('PASS no reconnect after restart for '+(phase===2?'a different account':'explicit disconnect'));
     }
   }

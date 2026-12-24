@@ -30,9 +30,9 @@
 | **chat-gemini-mobile**<br>[그림](dark/chat-gemini-mobile.png) | **Gemini Web · 휴대폰에서 질문 보내기** · 390px<br>자동 승인이 켜져 있으면 로그인한 휴대폰에서 직접 보낸 질문이 Chrome에서 추가 확인 없이 전송됩니다. | 가로채기: /api/gemini-web |
 | **chat-gemini-manual**<br>[그림](dark/chat-gemini-manual.png) | **Gemini Web · 직접 기록** · 1366px<br>연결 없이도 질문을 복사하고, Gemini에서 받은 답변을 붙여넣어 기록할 수 있습니다. | 실제 입력창에 예시 질문과 답변 입력 |
 | **chat-gemini-answer**<br>[그림](dark/chat-gemini-answer.png) | **대화 기록 · Gemini Web 답변** · 1366px<br>한 쌍의 질문과 답변이 출처와 함께 표시됩니다. 답변을 복사하거나 다른 모델의 초안으로 가져올 수 있습니다. | 실제 카드에 예시 질문과 답변 표시 |
-| **chrome-gemini-choose**<br>[그림](dark/chrome-gemini-choose.png) | **Chrome 확장 · Gemini에 연결할 대화** · 442px<br>계정 연결 전에 자동 재연결과 다른 기기의 질문 자동 승인을 각각 선택합니다. 대화 하나만 연결할 수도 있습니다. | 실제 확장 창에 예시 대화 표시 |
-| **chrome-gemini-account**<br>[그림](dark/chrome-gemini-account.png) | **Chrome 확장 · 모든 ACC 대화 연결** · 442px<br>연결 중에 다른 기기의 질문 자동 승인을 켜거나 끄고, 저장한 대화 연결을 지우거나 연결을 끊습니다. | 실제 확장 창에 예시 서버 표시 |
-| **chrome-gemini-review**<br>[그림](dark/chrome-gemini-review.png) | **Chrome 확장 · Gemini에 보낼 질문 확인** · 442px<br>다른 ACC 로그인에서 온 질문을 검토하고 이번 질문만 전송하거나 거절합니다. | 실제 확장 창에 예시 질문 표시 |
+| **chrome-gemini-choose**<br>[그림](dark/chrome-gemini-choose.png) | **Chrome 확장 · Gemini에 연결할 대화** · 410px<br>계정 연결 전에 자동 재연결과 다른 기기의 질문 자동 승인을 각각 선택합니다. 대화 하나만 연결할 수도 있습니다. | 실제 확장 창에 예시 대화 표시 |
+| **chrome-gemini-account**<br>[그림](dark/chrome-gemini-account.png) | **Chrome 확장 · 모든 ACC 대화 연결** · 410px<br>연결 중에 다른 기기의 질문 자동 승인을 켜거나 끄고, 저장한 대화 연결을 지우거나 연결을 끊습니다. | 실제 확장 창에 예시 서버 표시 |
+| **chrome-gemini-review**<br>[그림](dark/chrome-gemini-review.png) | **Chrome 확장 · Gemini에 보낼 질문 확인** · 410px<br>다른 ACC 로그인에서 온 질문을 검토하고 이번 질문만 전송하거나 거절합니다. | 실제 확장 창에 예시 질문 표시 |
 | **chat-composer**<br>[그림](dark/chat-composer.png) | **입력줄** · 1366px<br>입력줄. 위쪽 두 줄: 첫 줄은 받는 모델 탭(Claude·GPT (Codex)·Antigravity·Gemini Web·여러 모델)과 권한 선택·「옵션 ▾」, 둘째 줄은 모델·강도 선택과 「↯ 울트라코드」 단추(Claude일 때). 그 아래 보낼 대화, 입력칸과 ＋ 첨부·⇢ 다른 대화로·◉ 음성 입력·컨텍스트 사용률(%)·보내기, 맨 아래 폴더 줄(⌂ 작업 폴더, 이어서, 세션, 새 대화, 지시문). (「권한·폴더 ▾」 단추는 휴대폰 폭에서만 나옵니다.) | 실제 |
 | **chat-composer-options**<br>[그림](dark/chat-composer-options.png) | **입력줄 · 「옵션 ▾」** · 1366px<br>「옵션 ▾」를 연 모습. 스냅샷, 지휘 모드와 토론 모드. (울트라코드는 이 메뉴가 아니라 둘째 줄의 「↯ 울트라코드」 단추입니다.) | 실제 |
 | **chat-lead-manual**<br>[그림](dark/chat-lead-manual.png) | **지휘 모드 · 직접 지정** · 1366px<br>지휘 모델은 Claude, 두 하위 작업은 같은 GPT 모델에 서로 다른 강도와 역할을 지정합니다. | 실제 |
@@ -100,11 +100,11 @@
 | **side-pane-terminal-ask**<br>[그림](dark/side-pane-terminal-ask.png) | **옆 패널 · 터미널 입력 요청** · 1366px<br>Claude가 창의 터미널 도구로 실행한 git push가 사용자 이름을 묻는 장면. 모델이 사용자에게 입력을 맡기자(ask_user) 옆 패널이 저절로 열리고 그 탭이 앞으로 나왔습니다. 머리에 「● 실행 중 · 모델이 실행한 명령」, 그 아래 「입력이 필요합니다」와 모델의 안내문, 「아래 터미널을 눌러 입력하세요. 다 했으면 「입력 끝」을 누릅니다.」와 「입력 끝」 단추. 화면에는 git의 Username 프롬프트가 보입니다. | 재현: 가짜 Claude의 권한 무시 턴이 터미널 도구(/api/agent/terminal의 run과 ask_user)를 실제 경로로 부름. 터미널은 정해진 출력을 내는 가짜 터미널(demo-pty.js) |
 | **side-pane-waiting**<br>[그림](dark/side-pane-waiting.png) | **옆 패널 · 다른 대화의 입력 대기** · 1366px<br>대화 「README 설치 안내」를 보고 있는 동안, 다른 대화 「장바구니 합계 버그 수정」에서 Claude가 창의 터미널 도구로 실행한 git push가 사용자 입력을 기다리는 장면. 옆 패널은 지금 대화의 것이라 그대로 두고, 왼쪽 목록의 그 대화 줄에 「❯ 입력 대기」가 붙었습니다(턴이 아직 돌고 있어 움직이는 점도 붙어 있습니다). 그 줄을 누르면 그 대화로 바뀌면서 옆 패널이 열리고 기다리는 터미널 탭이 앞으로 옵니다. | 재현: 가짜 Claude의 권한 무시 턴이 터미널 도구(/api/agent/terminal의 run과 ask_user)를 실제 경로로 부름. 터미널은 정해진 출력을 내는 가짜 터미널(demo-pty.js) |
 | **side-pane-terminal-output**<br>[그림](dark/side-pane-terminal-output.png) | **옆 패널 · Codex 실행 출력** · 1366px<br>대화 「README 설치 안내」에서 Codex가 실행하고 있는 npm test의 출력을 연 「실행 출력: …」 탭. 머리에 「● 실행 중 · Codex가 실행한 명령 · 읽기 전용」이 있고, 화면에는 지금까지 온 출력(테스트 이름이 한 줄씩)이 보이며 입력은 받지 않습니다. 작업 과정의 그 명령 줄에 생기는 ▤ 단추로 엽니다. | 재현: app-server 방식(codexRunner appserver)으로 돈 가짜 Codex가 명령 출력을 조각으로 보내는 동안 찍음 |
-| **chrome-account**<br>[그림](dark/chrome-account.png) | **Chrome 확장 · 자동 연결 설정** · 442px<br>로그인한 ACC 주소를 확인하고 이 Chrome 프로필에서 자동 연결을 켭니다. | 실제 확장 화면에 예시 주소 표시 |
-| **chrome-choose**<br>[그림](dark/chrome-choose.png) | **Chrome 확장 · 대화 선택** · 442px<br>같은 주소에서 여러 대화가 열려 있을 때 공유할 대화 하나를 고릅니다. | 실제 확장 화면에 예시 대화 표시 |
-| **chrome-connect**<br>[그림](dark/chrome-connect.png) | **Chrome 확장 · 탭 연결** · 442px<br>확장 아이콘을 누른 탭의 사이트와 코드 입력란. | 실제 확장 화면에 예시 사이트 표시 |
-| **chrome-review**<br>[그림](dark/chrome-review.png) | **Chrome 확장 · 요청 확인** · 442px<br>안전 모드에서 한 번, 이번 턴, 이 사이트 또는 항상 허용을 고르거나 거절하는 화면. | 실제 확장 화면에 모의 요청 표시 |
-| **chrome-permissions**<br>[그림](dark/chrome-permissions.png) | **Chrome 확장 · 저장한 허용 취소** · 442px<br>연결한 사이트의 허용을 취소하거나 저장한 허용을 모두 지울 수 있습니다. | 실제 확장 화면에 예시 사이트 표시 |
+| **chrome-account**<br>[그림](dark/chrome-account.png) | **Chrome 확장 · 자동 연결 설정** · 410px<br>로그인한 ACC 주소를 확인하고 이 Chrome 프로필에서 자동 연결을 켭니다. | 실제 확장 화면에 예시 주소 표시 |
+| **chrome-choose**<br>[그림](dark/chrome-choose.png) | **Chrome 확장 · 대화 선택** · 410px<br>같은 주소에서 여러 대화가 열려 있을 때 공유할 대화 하나를 고릅니다. | 실제 확장 화면에 예시 대화 표시 |
+| **chrome-connect**<br>[그림](dark/chrome-connect.png) | **Chrome 확장 · 탭 연결** · 410px<br>확장 아이콘을 누른 탭의 사이트와 코드 입력란. | 실제 확장 화면에 예시 사이트 표시 |
+| **chrome-review**<br>[그림](dark/chrome-review.png) | **Chrome 확장 · 요청 확인** · 410px<br>안전 모드에서 한 번, 이번 턴, 이 사이트 또는 항상 허용을 고르거나 거절하는 화면. | 실제 확장 화면에 모의 요청 표시 |
+| **chrome-permissions**<br>[그림](dark/chrome-permissions.png) | **Chrome 확장 · 저장한 허용 취소** · 410px<br>연결한 사이트의 허용을 취소하거나 저장한 허용을 모두 지울 수 있습니다. | 실제 확장 화면에 예시 사이트 표시 |
 | **side-pane-chrome-menu**<br>[그림](dark/side-pane-chrome-menu.png) | **옆 패널 · 새 탭 메뉴** · 1366px<br>「파일 ▾」 메뉴의 「새 탭」에서 새 브라우저 탭을 열거나 로그인한 Chrome 탭을 연결합니다. | 실제 |
 | **side-pane-chrome-linked**<br>[그림](dark/side-pane-chrome-linked.png) | **옆 패널 · ACC 로그인으로 연결됨** · 1366px<br>이 대화에 공유한 사이트를 확인하고 연결을 끊을 수 있습니다. | 원격 조작이 켜진 상태와 예시 사이트 연결을 재현 |
 | **side-pane-chrome-ready**<br>[그림](dark/side-pane-chrome-ready.png) | **옆 패널 · Chrome 자동 연결 준비** · 1366px<br>ACC 로그인과 확장 등록을 확인하고 탭 선택을 기다립니다. | 원격 조작이 켜진 상태와 확장의 준비 신호를 재현하고 실제 탭은 공유하지 않음 |

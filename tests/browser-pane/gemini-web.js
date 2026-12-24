@@ -125,25 +125,13 @@ async function run() {
       return route.abort();
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
-    // The worker event can precede registration of the extension action.
-    await worker.evaluate(async () => {
-      const end = Date.now() + 8000;
-      while (!chrome.action.onClicked.hasListeners()) {
-        if (Date.now() >= end) throw Error('The extension action did not register');
-        await new Promise(resolve => setTimeout(resolve, 50));
-      }
-    });
-    const id = new URL(worker.url()).host;
-    async function icon(page) {
-      await page.bringToFront();
-      const session = await context.browser().newBrowserCDPSession();
-      const { targetInfos } = await session.send('Target.getTargets', { filter:[{ type:'tab' }] });
-      const { targetId } = targetInfos.find(t => t.url === page.url());
-      const [popup] = await Promise.all([context.waitForEvent('page'), session.send('Extensions.triggerAction', { id, targetId })]);
-      await session.detach();
-      await popup.waitForLoadState();
-      return popup;
-    }
+    const {toolbar,until}=require('./toolbar');
+    const icon=async page=>{
+      const view=await toolbar(context,worker,page);
+      await view.locator('#lang').selectOption('en');
+      return view;
+    };
+    const badge=()=>worker.evaluate(()=>chrome.action.getBadgeText({}));
     const acc = context.pages()[0];
     await acc.goto(origin + '/#c=demo');
     await acc.waitForSelector('html[data-acc-gemini="demo"]');
@@ -165,7 +153,7 @@ async function run() {
     await site.goto('https://gemini.google.com/app');
     async function connect() {
       const w = await icon(site);
-      assert.ok(w.url().includes('/gemini.html'));
+      assert.ok(w.url().endsWith('/panel.html'));
       await w.waitForSelector('#choices button');
       assert.match(await w.innerText('#choices'), /Web test/);
       assert.deepEqual(await call('status').then(d => d.state), 'offline');
@@ -174,9 +162,13 @@ async function run() {
       await acc.waitForSelector('#gwDialog[data-link="ready"]');
       return w;
     }
-    const popup = await connect();
+    let popup = await connect();
     assert.doesNotMatch(await popup.innerText('body'), /[가-힣]/);
+    await popup.close();
     await acc.click('#gwSend');
+    await acc.waitForSelector('.gw-card');
+    assert.equal(await badge(),'ON');
+    popup=await icon(site);
     await popup.waitForSelector('body[data-state=saved]');
     await acc.waitForSelector('.gw-card');
     assert.deepEqual(await site.evaluate(() => sent.map(s => s.replace(/\s+/g,' '))), ['First question 둘째 줄']);
@@ -207,8 +199,11 @@ async function run() {
     await site.evaluate(() => document.querySelector('.attachment-chip').remove());
     const { link } = await call('status');
     for (const approve of [false,true]) {
+      await popup.close();
       const question = approve ? 'Approved second turn' : 'Not approved';
       assert.equal((await call('ask',{ link, id:randomUUID(), question })).ok, true);
+      await until(async()=>await badge()==='1','Gemini review badge');
+      popup=await icon(acc);
       await popup.waitForSelector('#check:not([hidden])');
       assert.equal(await popup.innerText('#question'), question);
       assert.equal((await site.innerText('.ql-editor')).trim(), '');
@@ -259,7 +254,10 @@ async function run() {
     await site.evaluate(() => document.querySelector('.ql-editor').setAttribute('contenteditable','true'));
     const regular = await icon(site);
     await regular.click('#ordinary');
-    await regular.waitForURL('**/panel.html*');
+    await regular.waitForSelector('body[data-kind=tab]');
+    await regular.waitForSelector('#stop');
+    await regular.click('#stop');
+    await regular.waitForSelector('body[data-state=offline]');
     await regular.close();
     await acc.reload();
     await acc.waitForFunction(() => document.querySelectorAll('.gw-answer').length >= 3);
@@ -275,12 +273,12 @@ async function run() {
     const home = await context.newPage();
     workspace = true;
     await home.goto('https://gemini.google.com/app');
-    const hub = await icon(home);
+    let hub = await icon(home);
     await hub.waitForSelector('#account');
     // A chrome.tabs.create navigation starts before the automation layer attaches
     // its route. Split only that first navigation in the disposable test window.
     // DNS for this host is also blocked, even if a test route is missed.
-    await hub.evaluate(() => {
+    await worker.evaluate(() => {
       const openTab = chrome.tabs.create.bind(chrome.tabs);
       chrome.tabs.create = async props => {
         if (!props.url?.startsWith('https://gemini.google.com/app')) throw Error('Unexpected tab');
@@ -309,6 +307,7 @@ async function run() {
       await acc.click('#gwSend');
     };
     const done = async () => acc.waitForSelector('#gwDialog',{state:'hidden',timeout:35000});
+    await hub.close();
     await ask('Workspace question','chat',async()=>{
       await acc.check('#gwShare');
       await acc.waitForFunction(()=>document.querySelector('#gwContext').value.includes('Manually pasted reply'));
@@ -324,6 +323,8 @@ async function run() {
     const shared = (await call('status',{conv:'second'})).link;
     const sid = randomUUID();
     assert.equal((await call('ask',{link:shared,id:sid,conv:'second',question:'Other conversation'})).ok,true);
+    await until(async()=>await badge()==='1','account review badge');
+    hub=await icon(acc);
     await hub.waitForSelector('body[data-state=review]');
     assert.match(await hub.innerText('#conversation'),/Second/);
     assert.equal(thread('linked-2'),undefined);
@@ -344,8 +345,10 @@ async function run() {
     await acc.waitForFunction(()=>document.querySelector('#gwHelp').textContent.includes('Auto-approval is on'));
     await acc.click('#gwClose');
     const otherQuestion = question => call('ask',{link:shared,id:randomUUID(),conv:'second',question});
+    await hub.close();
     assert.equal((await otherQuestion('From an authenticated laptop')).ok,true);
     await wait(async()=> (await call('status',{conv:'second'})).last?.code==='saved' && await two.evaluate(()=>sent.length===2));
+    hub=await icon(home);
     await hub.waitForSelector('body[data-state=saved]');
     assert.deepEqual(await two.evaluate(()=>sent),['Other conversation','From an authenticated laptop']);
     assert.equal(await one.evaluate(()=>sent.length),2);
@@ -412,16 +415,17 @@ async function run() {
     const storage = await hub.evaluate(async()=>JSON.stringify(await chrome.storage.local.get(null)));
     assert.doesNotMatch(storage,/example\.org|Workspace question|"demo"|"second"|local text|selected lines/i);
     assert.match(storage,/acc\.gemini\.restore\.v1/);
-    // Closing the controller ends the live connection. Simulate a new
-    // browser session entirely within this isolated extension profile.
+    // Dismissing the action does not stop polling. There must be no
+    // duplicate after the ACC document reloads while the popup is hidden.
     await hub.close();
-    await wait(async()=> (await call('status')).state==='offline');
-    await worker.evaluate(()=>chrome.storage.session.remove('acc.gemini.opened.v1'));
-    const readyWindow = context.waitForEvent('page',{timeout:20000});
+    assert.equal(await badge(),'ON');
+    assert.equal((await call('status')).account,true);
     await acc.reload();
-    const restored = await readyWindow;
+    await acc.waitForSelector('html[data-acc-gemini="demo"]');
+    await wait(async()=> (await call('status')).account);
+    const restored=await icon(home);
     await restored.waitForSelector('body[data-state=ready]');
-    assert.match(restored.url(),/\/gemini\.html$/);
+    assert.equal((await worker.evaluate(async()=> (await chrome.windows.getAll()).length)),1);
     assert.equal((await call('status')).account,true);
     assert.equal((await call('status')).autoApprove,true);
     assert.equal(await restored.isChecked('#autoApprove'),true);
@@ -429,7 +433,7 @@ async function run() {
     await restored.click('#end');
     await wait(async()=> (await call('status')).state==='offline');
     await wait(()=>restored.evaluate(async()=>!Object.keys(await chrome.storage.local.get('acc.gemini.restore.v1')).length));
-    console.log('PASS opt-in same-account restore after a simulated new Chrome session and explicit disconnect');
+    console.log('PASS hidden account link, ACC reload, no extra browser windows and explicit disconnect');
     assert.deepEqual(jobs,[]);
     assert.deepEqual(attempts,[]);
     assert.deepEqual(errors,[]);

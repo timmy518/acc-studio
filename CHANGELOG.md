@@ -4,6 +4,11 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.15 — 2026-12-25
+
+- Chrome extension 1.5.0 opens a [toolbar popup](docs/en/side-pane.md#connect-a-chrome-tab) in Chrome 116 or later. Shared tabs and Gemini Web stay connected when you close it.
+- **ON** on the icon indicates an active link. A number shows how many requests need review. Click the icon to review them. Optional reconnection restores the same account without opening a window.
+
 ## 1.9.14 — 2026-12-25
 
 - [Gemini Web](docs/en/side-pane.md#gemini-web) account connections now offer **Auto-approve questions from other devices** in Chrome extension 1.4.1. It starts off. Turn it on to send questions and results you explicitly share from any HTTPS sign-in to the same ACC server without a second prompt.

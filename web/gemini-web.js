@@ -223,14 +223,14 @@
       s.connected = connected;
     }
     el('gwHelp').textContent = status === 'blocked' ? errorText.blocked :
-      status === 'review' ? T('연결한 Chrome 확장 창에서 질문을 확인하고 허용하세요.') :
+      status === 'review' ? T('연결한 Chrome에서 숫자가 표시된 ACC 확장 아이콘을 눌러 질문을 확인하세요.') :
       ['result','proposal','running'].includes(status) ? (data.sender ? names[data.style] || 'Gemini Web' : T('다른 로그인에서 진행 중인 요청입니다.')) :
       status === 'ready' && data.account && data.autoApprove ? (data.mine ?
-        T('다른 기기의 질문 자동 승인이 켜져 있습니다. 연결한 Chrome 확장 창에서 끌 수 있습니다.') :
+        T('다른 기기의 질문 자동 승인이 켜져 있습니다. 연결한 Chrome에서 ACC 확장 아이콘을 눌러 끌 수 있습니다.') :
         T('질문 자동 승인 중입니다. 여기서 보낸 질문과 직접 공유한 결과는 Chrome에서 다시 확인하지 않습니다.')) :
       status === 'ready' && data.account ? (data.mine ? T('계정 연결 중입니다. 이 대화에 맞는 Gemini 탭을 자동으로 엽니다.') :
         T('연결한 Chrome에서 질문을 승인하면 이 대화의 Gemini 탭을 엽니다.')) :
-      status === 'ready' ? T('지정한 Gemini 탭으로 전송합니다. 확장 창과 두 탭을 계속 열어 두세요.') :
+      status === 'ready' ? T('지정한 Gemini 탭으로 전송합니다. 두 탭을 열어 두면 팝업을 닫아도 연결됩니다.') :
       status === 'error' ? T('ACC 연결을 확인하세요. 아래에서 질문과 답변을 직접 복사할 수 있습니다.') :
       connected ? T('연결을 끊어도 이미 전송된 질문은 Gemini에서 계속 처리될 수 있습니다.') :
       T('Chrome에서 이 대화를 Gemini 탭에 연결하세요. 연결 없이 직접 복사할 수도 있습니다.');

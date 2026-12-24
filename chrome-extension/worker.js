@@ -1,6 +1,6 @@
 'use strict';
 
-importScripts('profile.js','gemini-workspace.js');
+importScripts('profile.js','gemini-workspace.js','gemini-tab.js','gemini-session.js','tab-session.js');
 
 // Optional one-time restore on a new Chrome session. It never opens a site
 // or sends text. It requires existing signed-in tabs on both origins.
@@ -30,9 +30,7 @@ async function restoreGemini(retries = 3) {
       if ((await chrome.storage.local.get(rememberKey))[rememberKey]?.fingerprint !== user.fingerprint) return;
       clearTimeout(restoreRetry);
       await chrome.storage.session.set({[openedKey]:true});
-      const ref = [tab.id,x.documentId,nonce,'restore'].join('/');
-      await chrome.windows.create({type:'popup',focused:false,width:462,height:644,
-        url:chrome.runtime.getURL('gemini.html')+'#'+ref});
+      resumeAccount(tab.id,x.documentId,nonce);
       return;
     }
   } finally { restoringGemini = false; }
@@ -49,6 +47,8 @@ chrome.tabs.onUpdated.addListener((_,change,tab)=>{
 });
 chrome.storage.onChanged.addListener((changes,area)=>{
   if (area==='local' && changes['acc.profile.origin.v1']) {
+    const origin=changes['acc.profile.origin.v1'];
+    for (const host of [origin.oldValue,origin.newValue]) if (host) revokeGrants(grantsKey+host+'/').catch(()=>{});
     chrome.storage.local.get(rememberKey).then(v=>{
       if (v[rememberKey]?.server !== changes['acc.profile.origin.v1'].newValue) return chrome.storage.local.remove(rememberKey);
     }).catch(()=>{});
@@ -65,67 +65,200 @@ chrome.tabs.onUpdated.addListener((_, change, tab) => {
 });
 chrome.permissions.onRemoved.addListener(() => profile.lostPermission().catch(() => {}));
 
-// A toolbar click selects the initial tab. Only an explicitly remembered
-// Gemini account may restore a workspace on a later browser start.
-chrome.action.onClicked.addListener(async tab => {
-  let key = 'invalid';
+
+// A toolbar view is short-lived. Sessions own the two document-bound ports,
+// pending questions and expiry timers. None of those move to disk.
+const sessions = new Map(), viewers = new Set();
+const popupURL = chrome.runtime.getURL('panel.html');
+let lastBadge;
+function refresh() {
+  const live = [...sessions.values()].filter(s => s.keep);
+  const count = live.filter(s => s.review).length;
+  const badge = count ? String(count) : live.length ? 'ON' : '';
+  if (badge !== lastBadge) {
+    lastBadge = badge;
+    chrome.action.setBadgeBackgroundColor({color:count ? '#AC4506' : '#186549'}).catch(()=>{});
+    chrome.action.setBadgeText({text:badge}).catch(()=>{});
+  }
+  for (const v of viewers) {
+    const s = v.current;
+    if (!s?.data) continue;
+    const list = live.map(x => ({id:x.id, label:x.label, review:!!x.review}));
+    try { v.port.postMessage({id:s.id, kind:s.kind, list, data:s.data, here:s.tabId===v.tabId && !s.workspace}); }
+    catch { /* The popup may be gone. Never release an active session here. */ }
+  }
+}
+function createSession(kind, tabId) {
+  const s = {
+    id:crypto.randomUUID(), tabId, kind, keep:false, closed:false,
+    publish(data) {
+      if (s.closed) return;
+      s.data = data;
+      s.review = data.reviewId;
+      s.keep = data.active && !data.ended;
+      s.label = kind === 'gemini' ? 'Gemini Web' : data.site;
+      if (data.conversation) s.label += ' · ' + data.conversation;
+      if (data.ended) {
+        s.closed = true;
+        sessions.delete(s.id);
+      }
+      refresh();
+    }
+  };
+  sessions.set(s.id,s);
+  return s;
+}
+function release(s) {
+  if (s && !s.keep && !s.closed && ![...viewers].some(v=>v.current===s)) {
+    s.stop?.();
+    sessions.delete(s.id);
+  }
+}
+function display(v,s) {
+  const old = v.current;
+  v.current = s;
+  if (old !== s) release(old);
+  refresh();
+}
+function resumeAccount(tabId,doc,nonce) {
+  if ([...sessions.values()].some(s=>s.workspace)) return;
+  const s = createSession('gemini',tabId);
+  startGemini(s,{tabId,doc,nonce,restore:true});
+}
+const geminiPage = u => u.origin === 'https://gemini.google.com' && /^\/(?:u\/\d+\/)?app(?:\/[\w-]+)?\/?$/.test(u.pathname);
+async function selectTab(v, initial = false, ordinary = false) {
+  const ticket = ++v.ticket;
+  const current = () => viewers.has(v) && v.ticket === ticket;
+  let tab, key = 'invalid';
   try {
+    tab = await chrome.tabs.get(v.tabId);
+    if (!current()) return;
+    if (!tab.active || tab.incognito || tab.windowId !== v.windowId) throw Error();
+    const live = [...sessions.values()].filter(s=>s.keep);
+    // Opening a badge must never attach the unrelated tab under the pointer.
+    const review = initial && live.find(s=>s.review);
+    const same = live.find(s=>s.tabId===tab.id && !s.workspace);
+    if (review || same) return display(v,review || same);
     const u = new URL(tab.url);
-    const ready = tab.status === 'complete' && !tab.pendingUrl && !tab.incognito && !u.username && !u.password;
-    if (ready && u.origin === 'https://gemini.google.com' && /^\/(?:u\/\d+\/)?app(?:\/[\w-]+)?\/?$/.test(u.pathname)) {
+    const ready = tab.status === 'complete' && !tab.pendingUrl && !u.username && !u.password;
+    if (ordinary && !geminiPage(u)) throw Error();
+    if (ready && !ordinary && geminiPage(u)) {
+      const account = live.find(s=>s.workspace);
+      if (initial && account) return display(v,account);
       const [r] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED', args: [tab.url],
+        target:{tabId:tab.id,frameIds:[0]},world:'ISOLATED',args:[tab.url],
         func: url => {
           if (window !== top || location.href !== url || globalThis.accStudioTab) return false;
-          globalThis.accGeminiSelection = { href: url, nonce: crypto.randomUUID() };
+          globalThis.accGeminiSelection = {href:url,nonce:crypto.randomUUID()};
           return globalThis.accGeminiSelection.nonce;
         }
       });
-      if (r?.frameId === 0 && r.documentId && r.result) {
-        const hash = [tab.id, r.documentId, r.result].join('/');
-        await chrome.windows.create({ type: 'popup', width: 462, height: 644,
-          url: chrome.runtime.getURL('gemini.html') + '#' + hash });
+      if (!current()) return;
+      if (r?.frameId===0 && r.documentId && r.result) {
+        const s = createSession('gemini',tab.id);
+        s.sourceDoc=r.documentId;
+        display(v,s);
+        startGemini(s,{tabId:tab.id, doc:r.documentId, nonce:r.result});
         return;
       }
       key = 'busy';
     }
-    if (ready && ['/', '/index.html'].includes(u.pathname) && (u.protocol === 'https:' ||
-        (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname)))) {
+    if (ready && ['/', '/index.html'].includes(u.pathname) && profile.origin(tab.url)) {
       const [r] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED',
-        func: url => location.href === url && document.documentElement.dataset.accChrome === 'v1', args: [tab.url]
+        target:{tabId:tab.id,frameIds:[0]},world:'ISOLATED',args:[tab.url],
+        func: url => location.href===url && document.documentElement.dataset.accChrome==='v1'
       });
-      if (r.frameId === 0 && r.documentId && r.result) key = ['profile', tab.id, r.documentId, encodeURIComponent(u.origin)].join('/');
+      if (r?.frameId===0 && r.documentId && r.result) key = {profile:true,doc:r.documentId,server:u.origin};
     }
-    if (ready && key === 'invalid' && u.protocol === 'https:' && u.hostname.includes('.') &&
+    if (!current()) return;
+    // ON can also mean "manage my link". Do not grant an unrelated site
+    // a new session unless the user explicitly chooses Connect current tab.
+    if (initial && key==='invalid' && live.length) return display(v,live[0]);
+    if (ready && key==='invalid' && u.protocol==='https:' && u.hostname.includes('.') &&
         !/(^|\.)(localhost|local|internal|lan)\.?$|^[\d.]+$/i.test(u.hostname)) {
       const name = crypto.randomUUID();
       const [r] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id, frameIds: [0] }, world: 'ISOLATED', func: attach, args: [tab.url, name]
+        target:ordinary ? {tabId:tab.id,documentIds:[v.current.sourceDoc]} : {tabId:tab.id,frameIds:[0]},
+        world:'ISOLATED',func:attach,args:[tab.url,name]
       });
-      if (r.frameId === 0 && r.documentId && r.result === 'ok') key = [tab.id, r.documentId, name].join('/');
-      else if (r.result === 'busy') key = 'busy';
+      if (r?.frameId===0 && r.documentId && r.result==='ok') key = {doc:r.documentId,name};
+      else if (r?.result==='busy') key = 'busy';
     }
-  } catch { /* Chrome may refuse this page or the tab may have gone away. */ }
-  await chrome.windows.create({ type: 'popup', width: 462, height: 626, url: chrome.runtime.getURL('panel.html') + '#' + key });
+  } catch { /* A restricted page or a document that has gone away. */ }
+  if (!current()) {
+    // The view can close while injection is in flight. Release the content
+    // listener immediately instead of leaving a busy tab for 15 seconds.
+    if (key.name) chrome.tabs.connect(v.tabId,{documentId:key.doc,name:key.name}).disconnect();
+    return;
+  }
+  const s = createSession('tab',v.tabId);
+  display(v,s);
+  startTab(s,key);
+}
+chrome.runtime.onConnect.addListener(port=>{
+  const sender = port.sender;
+  if (port.name !== 'toolbar' || sender?.id !== chrome.runtime.id || sender.url !== popupURL ||
+      sender.origin !== new URL(popupURL).origin || sender.tab || sender.frameId > 0) return;
+  const v = {port,ticket:0};
+  port.onDisconnect.addListener(()=>{
+    void chrome.runtime.lastError;
+    viewers.delete(v);
+    release(v.current);
+  });
+  viewers.add(v);
+  port.onMessage.addListener(async msg=>{
+    if (!viewers.has(v)) return;
+    try {
+      if (msg?.type==='open' && !v.opened) {
+        v.opened=true;
+        const [popup] = await chrome.runtime.getContexts({contextTypes:['POPUP'],documentUrls:[popupURL],incognito:false});
+        if (!popup || popup.incognito || !viewers.has(v)) return port.disconnect();
+        v.tabId = msg.tabId;
+        v.windowId = msg.windowId;
+        await Promise.all([profile.ready,grantReady]);
+        if (Array.isArray(msg.grants) && msg.grants.length) {
+          await importGrants(msg.grants);
+          port.postMessage({migrated:true});
+        }
+        if (!viewers.has(v)) return;
+        return await selectTab(v,true);
+      }
+      const s = v.current;
+      if (!s || s.id!==msg?.id) return;
+      if (msg.type==='switch') {
+        if (msg.to==='current') return await selectTab(v);
+        const other=sessions.get(msg.to);
+        if (other?.keep) { ++v.ticket; display(v,other); }
+        else refresh();
+        return;
+      }
+      if (s.closed || msg.type==='view') return;
+      if (msg.type==='ordinary' && s.kind==='gemini' && !s.keep) {
+        if (!await s.original() || v.current!==s || s.keep) return s.stop('offline');
+        return await selectTab(v,false,true);
+      }
+      await s.command(msg);
+    } catch { v.current?.stop?.('offline'); }
+  });
 });
-
-// Keep the ordinary single-tab workflow available from the Gemini picker.
-chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== 'ordinary' || sender.id !== chrome.runtime.id ||
-      sender.url?.split('#')[0] !== chrome.runtime.getURL('gemini.html')) return;
-  (async () => {
-    const target = { tabId: msg.tabId, documentIds: [msg.doc] };
-    const [r] = await chrome.scripting.executeScript({ target, world: 'ISOLATED', args: [msg.nonce],
-      func: nonce => location.origin === 'https://gemini.google.com' && globalThis.accGeminiSelection?.nonce === nonce &&
-        globalThis.accGeminiSelection.href === location.href && location.href });
-    if (r?.frameId !== 0 || !r.result) return reply(false);
-    const name = crypto.randomUUID();
-    const [result] = await chrome.scripting.executeScript({ target, world: 'ISOLATED', func: attach, args: [r.result, name] });
-    reply(result.result === 'ok' && name);
-  })().catch(() => reply(false));
-  return true;
+const endTab = id => {
+  for (const s of sessions.values()) if (s.tabId===id && !s.workspace) s.stop('offline');
+};
+chrome.tabs.onRemoved.addListener(endTab);
+chrome.tabs.onReplaced.addListener((_,id)=>endTab(id));
+chrome.tabs.onUpdated.addListener((id,change)=>{
+  if (change.status==='loading' || change.url!==undefined || change.discarded) {
+    for (const s of sessions.values()) if (s.kind==='tab' && !s.setup && s.tabId===id) s.stop('offline');
+  }
 });
+addEventListener('acc-address',()=>{
+  for (const s of sessions.values()) s.addressChanged?.();
+});
+chrome.permissions.onRemoved.addListener(()=>{
+  for (const s of sessions.values()) s.checkAccess?.().catch(()=>s.stop('offline'));
+});
+// Chrome can retain a badge after a service worker has been reclaimed.
+refresh();
 
 // Serialized by chrome.scripting. Never send the target's full URL to ACC.
 // Keep element references in this document. Never act on a selector from a model.

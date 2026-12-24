@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-25 · v1.9.14
+> As of 2026-12-25 · v1.9.15
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -690,6 +690,7 @@ flowchart TB
 - `src/server/terminals.js` — `createTerminals`, `pickProvider`, `shellEnv`
 - `src/server/browser-pane.js` — `createBrowserPane`, `findBrowser`, `checkUrl`
 - `src/server/chrome-tab.js`, `chrome-channel.js`, `chrome-extension-zip.js`, `chrome-extension/` — Chrome pairing by conversation, session checks, extension download and permission management
+- `chrome-extension/worker.js` manages each connection with `tab-session.js` or `gemini-session.js`. The toolbar view in `popup.js` can close while sessions remain active. The badge counts pending reviews. Decisions must match both the connection and the request.
 - `src/server/gemini-web.js`, `src/server/gemini-tools.js`, `web/gemini-web.js` and `chrome-extension/gemini*.js` handle chat routing and recovery, action checks with a fresh identifier per request, result sharing and recording. Only the connected extension can change auto-approval. The server checks that the grant held when an HTTPS user sent a question or shared a result is still active at delivery. Turning it off and back on never approves earlier requests. `ask_gemini_web` always requires individual review in the same conversation’s account connection.
 
 ### Related files

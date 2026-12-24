@@ -111,6 +111,7 @@ function missing(needs) {
 
 // Files under tests/ that are not suites, or that this runner leaves out on purpose (the files stay).
 const LEFT_OUT = {
+  'tests/browser-pane/toolbar.js': 'helper: drives the Chrome toolbar popup for npm run test:chrome',
   'tests/browser-pane/chrome-extension.js': 'npm run test:chrome with disposable Chrome for Testing',
   'tests/browser-pane/gemini-web.js': 'npm run test:chrome with an intercepted Gemini tab',
   'tests/browser-pane/gemini-restart.js': 'npm run test:chrome with a private test profile across four browser starts',

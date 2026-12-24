@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/side-pane.md)
 
-> As of 2026-12-25 · v1.9.14
+> As of 2026-12-25 · v1.9.15
 
 The side pane opens to the right of the conversation. **File tabs** show files that models mention or change. **Terminal tabs** let you run commands and watch commands a model runs. Open a **browser tab** in the dedicated Chrome profile or [connect a Chrome tab](#connect-a-chrome-tab) where you have already signed in. For the rest of the window, see the [screen guide](screens.md) and [feature list](features.md).
 
@@ -291,7 +291,12 @@ When a Codex turn runs a shell command, the server collects its output as it com
 
 ## Connect a Chrome tab
 
-With **ACC Studio for Chrome 1.4.1** and the **1.9.14** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Install the extension and sign in to ACC on each device that shares an ordinary tab. Devices that only send questions to [Gemini Web](#gemini-web) can use the main PC’s connection.
+With **ACC Studio for Chrome 1.5.0** and the **1.9.15** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Install the extension and sign in to ACC on each device that shares an ordinary tab. Devices that only send questions to [Gemini Web](#gemini-web) can use the main PC’s connection.
+
+In **Chrome 116 or later**, pin ACC from the Extensions menu. Click the icon to open a popup just below it. Click outside to hide the popup. Choose **Disconnect** to end sharing.
+
+- **ON** means a link is active. Use the list at the top of the popup to switch between links.
+- **A number** counts pending reviews. Click the icon from another tab to review a request without sharing the tab you are viewing.
 
 1. To use another device, open **⚙ Settings → Side pane → Allow driving the browser from other devices** in a local window on the server PC. This also lets signed-in devices control the server PC’s side pane browser. Use HTTPS to reach ACC remotely.
 2. In the Chrome profile you want to use, sign in to ACC and choose a conversation. Open **Tools ▾ → Side pane → Files ▾ → New tab → Connect a Chrome tab** and choose **Download Chrome extension (.zip)**.
@@ -305,10 +310,10 @@ With **ACC Studio for Chrome 1.4.1** and the **1.9.14** direct PC server, sign i
 </p>
 
 3. Extract the ZIP to a folder you plan to keep. Open `chrome://extensions` in a regular Chrome window. Turn on **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. You can also use the bundled `chrome-extension` folder. When updating, replace the files in the same folder, reload the extension on its card and refresh the ACC tab.
-4. Once per profile, click the extension icon in the **signed-in ACC tab**. Check your ACC address, choose **Enable auto-connect on this device** and allow that site in Chrome. You can close the setup window. The profile remembers one address. Registering another one removes the previous address and its saved grants.
+4. Once per profile, click the extension icon in the **signed-in ACC tab**. Check your ACC address, choose **Enable auto-connect on this device** and allow that site in Chrome. You can close the setup popup. The profile remembers one address. Registering another one removes the previous address and its saved grants.
 
 <p align="center">
-  <img src="../images/en/dark/chrome-account.png" alt="Check your ACC address and enable auto-connect" width="442">
+  <img src="../images/en/dark/chrome-account.png" alt="Check your ACC address and enable auto-connect" width="410">
 </p>
 
 On your next sign-in to that address in this Chrome profile, the extension automatically recognizes ACC. **Ready to auto-connect** means you can choose a tab. No tab content has been shared yet. The registered address stays in local extension storage. Neither the address nor the login is synced to other devices.
@@ -317,10 +322,10 @@ On your next sign-in to that address in this Chrome profile, the extension autom
   <img src="../images/en/dark/side-pane-chrome-ready.png" alt="Ready to auto-connect after signing in" width="464">
 </p>
 
-5. Leave your ACC conversation open and click the extension icon on the **HTTPS tab you want to share**. One open conversation connects automatically. If several are open, select one. Check the site, conversation and ACC address shown in the extension window. Keep that window and both tabs open. All other tabs stay private.
+5. Leave your ACC conversation open and click the icon on the **HTTPS tab you want to share**. If you see an existing connection or a pending review, select **Connect current tab** from the list at the top. One open conversation connects automatically. If several are open, select one. Check the site, conversation and ACC address. Keep both tabs open. You can close the popup.
 
 <p align="center">
-  <img src="../images/en/dark/chrome-choose.png" alt="Choose one of several open ACC conversations" width="442">
+  <img src="../images/en/dark/chrome-choose.png" alt="Choose one of several open ACC conversations" width="410">
 </p>
 
 Once connected, the side pane shows the site shared with this conversation. Choose **Disconnect** to stop sharing. Your Chrome profile stays ready for the next tab. If you revoke site access in Chrome, registering that ACC address again clears the action permissions you saved for it.
@@ -331,10 +336,10 @@ Once connected, the side pane shows the site shared with this conversation. Choo
 
 **To reconnect** when the extension cannot find a conversation, sign in at the saved ACC address in the same profile, select a conversation and choose **Check again**. To remove the address, click the icon in the ACC tab and choose **Forget this ACC address**. Disconnect any existing tab or pending code for the conversation in the side pane first.
 
-**To use a code on the server PC**, choose **Get a code for the server PC → Copy code** in the side pane. Paste it only into the extension window for the HTTPS tab you selected on that PC. Choose **Connect** and leave the extension window and tab open. Even codes generated remotely must be entered on the server PC. Keep codes and login details out of chat.
+**To use a code on the server PC**, choose **Get a code for the server PC → Copy code** in the side pane. Paste it only into the extension popup for the HTTPS tab you selected on that PC. Choose **Connect** and keep the shared tab open. You can close the popup. Even codes generated remotely must be entered on the server PC. Keep codes and login details out of chat.
 
 <p align="center">
-  <img src="../images/en/dark/chrome-connect.png" alt="Auto-connect instructions and the optional server PC code" width="442">
+  <img src="../images/en/dark/chrome-connect.png" alt="Auto-connect instructions and the optional server PC code" width="410">
 </p>
 
 In that conversation, try “Read this tab and summarize it.” The **permission mode of the current turn** determines how the extension responds. Use **KO** or **EN** to change the extension language.
@@ -351,24 +356,24 @@ In that conversation, try “Read this tab and summarize it.” The **permission
 - **Always allow** covers every site you explicitly connect to the same ACC address in this profile. Code-based connections have separate grants. Click the icon for each new tab you want to share.
 
 <p align="center">
-  <img src="../images/en/dark/chrome-review.png" alt="Review a model’s request to read the tab" width="442">
+  <img src="../images/en/dark/chrome-review.png" alt="Review a model’s request to read the tab" width="410">
 </p>
 
-Site and global choices stay in this Chrome profile. Select **Revoke for this site** to remove a site grant. **Clear all permissions** removes saved choices and turn grants in this window. Auto and Bypass continue to run immediately. To stop access, select **Disconnect**.
+Site and global choices stay in this Chrome profile. Select **Revoke for this site** to remove a site grant. **Clear all permissions** removes saved choices and turn grants on all active tab connections in this profile. Auto and Bypass continue to run immediately. To stop access, select **Disconnect**.
 
 <p align="center">
-  <img src="../images/en/dark/chrome-permissions.png" alt="Revoke the current site or clear saved choices" width="442">
+  <img src="../images/en/dark/chrome-permissions.png" alt="Revoke the current site or clear saved choices" width="410">
 </p>
 
 - Codes work once within five minutes. A conversation can connect to one tab at a time. Changing the conversation or closing the ACC tab used for auto-connect ends the connection. Revoking the remote login or disabling remote control also ends the affected connection.
 - An approved read sends up to 20,000 characters of page text and up to 80 visible controls to the model. Shared text may appear in the conversation or work history. Avoid sensitive pages.
 - Handle sign-ins and payments yourself. The extension excludes passwords, existing drafts, file inputs and other frames from text entry. A site may process input immediately. Disconnecting cannot undo an action.
-- Choose **Disconnect** in the extension window or side pane. The connection ends after one hour, when the shared tab’s address changes or when you close or reload the shared tab or extension window. Click the icon to reconnect. For manual pairing, generate a new code.
-- Incognito windows, IP addresses, local-only names and internal browser pages are unsupported. Chrome may restrict extension access on some HTTPS sites too. Check both windows and inspect the original tab before repeating an uncertain action.
+- Choose **Disconnect** in the extension popup or side pane. The connection ends after one hour, when the shared tab’s address changes or when you close or reload the shared tab. Click the icon to reconnect. For manual pairing, generate a new code.
+- Incognito windows, IP addresses, local-only names and internal browser pages are unsupported. Chrome may restrict extension access on some HTTPS sites too. Check the popup and conversation and inspect the original tab before repeating an uncertain action.
 
 ## Gemini Web
 
-With **1.9.14** on the PC and **ACC Studio for Chrome 1.4.1**, connect a Google account once to use [Gemini](https://gemini.google.com/app) across existing and future ACC conversations. Each conversation gets its own Gemini chat. The model, web limits and activity settings come from the signed-in Google account in Chrome. No API key is needed. ACC does not switch to the web service automatically when AGY reaches a limit.
+With **1.9.15** on the PC and **ACC Studio for Chrome 1.5.0**, connect a Google account once to use [Gemini](https://gemini.google.com/app) across existing and future ACC conversations. Each conversation gets its own Gemini chat. The model, web limits and activity settings come from the signed-in Google account in Chrome. No API key is needed. ACC does not switch to the web service automatically when AGY reaches a limit.
 
 ### Connect once for all conversations
 
@@ -376,18 +381,18 @@ With **1.9.14** on the PC and **ACC Studio for Chrome 1.4.1**, connect a Google 
 2. Sign in to ACC in the Chrome profile you use for Gemini. Click the extension icon on the **ACC tab**, check the address and select **Enable auto-connect on this device**. Skip this step if the same address is already registered.
 3. On the main PC, sign in to Gemini in a regular Chrome tab. Check the Google account and click the extension icon on the **Gemini tab**. To send remotely without a second prompt, select **Auto-approve questions from other devices**. To keep that choice across restarts, also select **Reconnect to the same account when Chrome restarts**.
 4. Choose **Connect all ACC conversations with this account** and grant access to the Gemini site when Chrome asks.
-5. Keep **the extension window and a signed-in ACC tab** open on the main PC. On a laptop, phone or connected desktop app, sign in to the same server and open a conversation. You can skip signing in to Gemini on that device. A standalone installation running its own server has a separate connection.
+5. Keep **Chrome and a signed-in ACC tab** open on the main PC. Once you see **ON** on the icon, you can close the popup. On a laptop, phone or connected desktop app, sign in to the same server and open a conversation. You can skip signing in to Gemini on that device. A standalone installation running its own server has a separate connection.
 
 <p align="center">
   <img src="../images/en/dark/chat-gemini-web.png" alt="Gemini Web connection steps and extension download" width="580">
 </p>
 
 <p align="center">
-  <img src="../images/en/dark/chrome-gemini-choose.png" alt="Choose automatic reconnection and approval for other devices" width="442">
+  <img src="../images/en/dark/chrome-gemini-choose.png" alt="Choose automatic reconnection and approval for other devices" width="410">
 </p>
 
 <p align="center">
-  <img src="../images/en/dark/chrome-gemini-account.png" alt="Change auto-approval while connected to all conversations" width="442">
+  <img src="../images/en/dark/chrome-gemini-account.png" alt="Change auto-approval while connected to all conversations" width="410">
 </p>
 
 ### Send remotely without a second prompt on the main PC
@@ -396,14 +401,14 @@ On the server PC, enable **⚙ Settings → Side pane → Allow driving the brow
 
 - **Auto-approve questions from other devices** starts off. It covers **all current and future HTTPS sign-ins** to this server. Leave it off if you share server access with other people.
 - The connected Google account receives the questions and context you send and the results you explicitly share after review. Chrome still asks about every model request and questions from other sign-ins on individual tab links. Review file changes, commands, assignments and sharing in ACC on the requesting device.
-- Change the setting in the extension window while connected. Questions already waiting when you enable it still need review. Turn it off to review new questions again. This cannot recall a message already sent.
+- Change the setting in the extension popup while connected. Questions already waiting when you enable it still need review. Turn it off to review new questions again. This cannot recall a message already sent.
 
 ### How conversations continue
 
 - Choose **Gemini Web** in an existing conversation. When you see **Ready to send**, type your question and choose **Send to Gemini** or press **Ctrl+Enter** (**⌘+Enter** on Mac). The first question opens a dedicated tab. Later questions use the same Gemini chat, reopening it if needed. **Fresh Gemini chat** starts over for this ACC conversation only. The match changes after a reply arrives. The original Google chat stays available.
 - **Include recent messages and project details** starts unchecked. It previews the project name, conversation title and up to eight recent user, model and Gemini entries in this conversation. Edit up to 8,000 characters before sending. Check for private data even though some secrets are masked. **Use current draft** copies only the text of the current draft. ACC does not automatically send attachments or the project folder.
-- Questions you send from the connected ACC sign-in go straight to Gemini. Local windows on the same PC share local access. When ACC is waiting for Chrome, review the text in the extension window and click **Send this question** or **Decline**. A declined request never reaches the Gemini text box. Regular tab grants and CLI permissions have no effect on this check.
-- Each ACC server supports one account connection. To link an existing Gemini chat directly, click the extension icon in that tab and choose **Connect →** beside the open ACC conversation. That link takes priority for this conversation only. Keep the extension window and both tabs open. Changing chats, closing a tab or reaching one hour ends this individual link. Choose **Use as a regular Chrome tab** to use the ordinary browser tools.
+- Questions you send from the connected ACC sign-in go straight to Gemini. Local windows on the same PC share local access. When ACC is waiting for Chrome, click the numbered icon, review the text and click **Send this question** or **Decline**. A declined request never reaches the Gemini text box. Regular tab grants and CLI permissions have no effect on this check.
+- Each ACC server supports one account connection. To link an existing Gemini chat directly, click the extension icon in that tab. If the account link appears, select **Connect current tab**. Choose **Connect →** beside the open ACC conversation. That link takes priority for this conversation only. Keep both tabs open. You can close the popup. Changing chats, closing a tab or reaching one hour ends this individual link. Choose **Use as a regular Chrome tab** to use the ordinary browser tools.
 
 <p align="center">
   <img src="../images/en/dark/chat-gemini-ready.png" alt="Choose a mode or a fresh Gemini chat after connecting" width="580">
@@ -414,7 +419,7 @@ On the server PC, enable **⚙ Settings → Side pane → Allow driving the brow
 </p>
 
 <p align="center">
-  <img src="../images/en/dark/chrome-gemini-review.png" alt="Review and approve or decline a question from another sign-in" width="442">
+  <img src="../images/en/dark/chrome-gemini-review.png" alt="Review and approve or decline a question from another sign-in" width="410">
 </p>
 
 ### Modes and collaboration
@@ -455,7 +460,7 @@ ACC saves the question and final text reply as a pair. It does not import pictur
 
 ### Reconnecting, stopping and saving manually
 
-- If you opted in, the next Chrome session can reopen the connection window once when both the registered ACC page and Gemini with the same Google account are open in the same signed-in profile. After confirming the same account and server, Chrome restores your auto-approval choice. Reconnection itself opens no site and sends no question. If the account or page cannot be verified, reconnect from that tab. Matches stay in this Chrome profile and do not sync to other devices.
+- If you opted in, the next Chrome session can reconnect once in the background when both the registered ACC page and Gemini with the same Google account are open in the same signed-in profile. After confirming the same account and server, Chrome restores your auto-approval choice. Reconnection itself opens no site and sends no question. If the account or page cannot be verified, reconnect from that tab. Matches stay in this Chrome profile and do not sync to other devices.
 - **Stop this request** affects only that request. **Disconnect account** ends the account connection across conversations. **Disconnect** in the extension also clears automatic reconnection and saved auto-approval. **Forget saved chat matches** turns both off and removes the matches for this profile, server and account. Your Google and ACC conversations stay in place. Closing the ACC question dialog alone keeps work running.
 - Queue at most one request per conversation and six per account connection. Chrome handles one at a time. The link expires after 45 seconds without a heartbeat. Each send allows up to 32,000 characters including context and instructions. Replies can be up to 160,000 characters and shared results up to 12,000. Each exchange has five minutes, each review fifteen minutes and each round of model work thirty minutes.
 - If a connection drops or Google changes the page, check the Gemini tab first. An earlier question may still be processing. ACC never resends automatically. Under **Copy and save a reply manually**, enter the question, paste the reply and select **Save in this conversation**. This works without the extension or remote control and sends nothing to Google.

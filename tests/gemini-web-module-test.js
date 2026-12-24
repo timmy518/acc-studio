@@ -175,12 +175,14 @@ test('extension download includes every shipped Gemini file and no account or br
     assert.ok(body.equals(fs.readFileSync(path.join(__dirname, '../chrome-extension', name))));
     offset += 30 + length + size;
   }
-  assert.equal(names.length, 17);
-  for (const name of ['gemini-workspace.js', 'gemini-tab.js', 'gemini.html', 'gemini.css', 'gemini.js', 'profile.js']) assert.ok(names.includes(name));
+  assert.equal(names.length, 19);
+  for (const name of ['gemini-workspace.js', 'gemini-tab.js', 'panel.html', 'popup.js', 'gemini-session.js', 'tab-session.js', 'gemini.css', 'gemini.js', 'profile.js']) assert.ok(names.includes(name));
   assert.ok(!names.some(n => /[\\:]|\.\.|account|login|\.env/.test(n)));
   const m = require('../chrome-extension/manifest.json');
   assert.deepEqual(m.permissions, ['activeTab','scripting','storage']);
+  assert.equal(m.action.default_popup,'panel.html');
   assert.equal(m.host_permissions, undefined);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../chrome-extension/worker.js'),'utf8'), /windows\.create|action\.onClicked/);
   assert.equal(m.content_scripts, undefined);
 });
 
@@ -220,7 +222,7 @@ test('account matching rejects missing, ambiguous, changed and untrusted account
 test('a cold extension waits for its registered address and restores only an opted-in matching account once',async()=>{
   const vm=require('node:vm');
   const read=name=>fs.readFileSync(path.join(__dirname,'../chrome-extension/',name),'utf8');
-  const callbacks=[],windows=[],ignored={addListener(){}};
+  const callbacks=[],links=[],ignored={addListener(){}};
   const address='https://acc.example.org', binding='acc.gemini.restore.v1';
   const local={'acc.gemini.salt.v1':'fake'},session={};
   const storage=obj=>({get:async()=>({...obj}),set:async value=>Object.assign(obj,value)});
@@ -230,26 +232,29 @@ test('a cold extension waits for its registered address and restores only an opt
     find:async()=>[{}]};
   const chrome={
     permissions:{contains:async()=>grant,onRemoved:ignored},
-    action:{onClicked:ignored},storage:{local:storage(local),session:storage(session),onChanged:ignored},
-    runtime:{onStartup:ignored,onMessage:ignored,getURL:page=>'extension://test/'+page},
-    tabs:{onUpdated:{addListener:f=>callbacks.push(f)},query:async()=>[{id:2,status:'complete'}]},
+    action:{setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}},storage:{local:storage(local),session:storage(session),onChanged:ignored},
+    runtime:{onConnect:ignored,onStartup:ignored,onMessage:ignored,getURL:page=>'extension://test/'+page},
+    tabs:{onRemoved:ignored,onReplaced:ignored,onUpdated:{addListener:f=>callbacks.push(f)},query:async()=>[{id:2,status:'complete'}]},
     scripting:{executeScript:async()=>[{documentId:'test',frameId:0,result:{ready:true,fingerprint:person}}]},
-    windows:{create:async props=>windows.push(props)}
+    windows:{create(){assert.fail('unexpected window')}}
   };
-  const ctx=vm.createContext({chrome,profile,crypto:{randomUUID},importScripts(){},setTimeout(){},clearTimeout(){}});
+  const ctx=vm.createContext({chrome,profile,crypto:{randomUUID},addEventListener(){},
+    startGemini(s,ref){links.push(ref);},importScripts(){},setTimeout(){},clearTimeout(){}});
   vm.runInContext(read('gemini-workspace.js')+'\n'+read('worker.js'),ctx);
   const event=()=>callbacks.forEach(f=>f(1,{status:'complete'},{url:address}));
   const flush=()=>new Promise(r=>setImmediate(r));
-  event();await flush();assert.equal(windows.length,0);
-  selected=address; resolve();await flush();assert.equal(windows.length,0);
+  event();await flush();assert.equal(links.length,0);
+  selected=address; resolve();await flush();assert.equal(links.length,0);
   local[binding]={server:address,fingerprint:'expected'};
-  event();await flush();assert.equal(windows.length,0);
-  grant=true;event();await flush();assert.equal(windows.length,0);
+  event();await flush();assert.equal(links.length,0);
+  grant=true;event();await flush();assert.equal(links.length,0);
   person='expected';event();event();await flush();
-  assert.equal(windows.length,1);
-  assert.match(windows[0].url,/^extension:\/\/test\/gemini\.html#2\/test\/[\w-]+\/restore$/);
-  assert.doesNotMatch(windows[0].url,/expected|https/);
-  event();await flush();assert.equal(windows.length,1);
+  assert.equal(links.length,1);
+  assert.equal(links[0].tabId,2);
+  assert.equal(links[0].doc,'test');
+  assert.equal(links[0].restore,true);
+  assert.doesNotMatch(JSON.stringify(links[0]),/expected|https/);
+  event();await flush();assert.equal(links.length,1);
 });
 
 function connected(t) {

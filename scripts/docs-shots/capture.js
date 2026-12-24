@@ -616,63 +616,31 @@ async function shoot(page, st, shot) {
   await page.go(BASE + '/api/meta');
   await page.evaluate(`try { localStorage.clear(); sessionStorage.clear(); ${shot.storage ? Object.entries(shot.storage).map(([k, v]) => `localStorage.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('') : ''} } catch (e) {}`);
   dbg('open', shot.url || '/');
-  if (shot.geminiPanel) {
-      // Give this local extension document the same browser language as the demo.
-      const override = await page.send('Page.addScriptToEvaluateOnNewDocument', {
-        source: `if (location.protocol === 'file:') Object.defineProperty(navigator, 'language', {value:${JSON.stringify(LANG)}});`
-      });
-      try { await page.go(require('node:url').pathToFileURL(path.resolve(__dirname, '../../chrome-extension/gemini.html')).href); }
-      finally { await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: override.identifier }); }
-      await page.evaluate(`(() => {
-        server = 'https://acc.example.com';
-        const titles = ko ? ['가격 반올림 검토', '결제 단계 확인'] : ['Review rounding', 'Check the checkout flow'];
-        const rows = titles.map((title, i) => ({ title, conv: ['0424a0a2', '8e4521b4'][i] }));
-        hostRow = rows[0];
-        if (${shot.geminiPanel === 'choose'}) choose(rows);
-        else if (${shot.geminiPanel === 'account'}) {
-          row = hostRow;
-          hub = {};
-          $('autoApprove').checked = true;
-          render('ready',ko ? '모든 대화에 연결됐습니다' : 'Connected to all conversations',accountKeep);
-        }
-        else {
-          row = rows[0];
-          fromAcc({ type:'request', id:'demo', review:true, question: ko ? '가격을 반올림할 때 어떤 경우를 확인하면 좋을까요?' : 'Which cases should I check when rounding a price?' });
-        }
-      })()`);
-    } else if (shot.chromePanel) {
-      // Use the shipping extension page with a fictional site and no connection.
-      await page.go(require('node:url').pathToFileURL(path.resolve(__dirname, '../../chrome-extension/panel.html')).href);
-      const sample = { type: 'chrome_read', agent: 'Codex', access: 'ask' };
-      await page.evaluate(`(() => {
-        lang.value = ${JSON.stringify(LANG)};
-        closed = false;
-        document.querySelector('#site').textContent = 'https://example.com';
-        if (${shot.chromePanel === 'account'}) {
-          document.querySelector('#site').textContent = '';
-          server = 'https://acc.example.com';
-          render('setup');
-        } else if (${shot.chromePanel === 'choose'}) {
-          server = 'https://acc.example.com';
-          const titles = lang.value === 'ko' ? ['장바구니 검토', '결제 단계 확인'] : ['Review the cart', 'Check the checkout flow'];
-          choices = titles.map((title, i) => ({ title, conv: ['0424a0a2', '8e4521b4'][i] }));
-          profile.saved = () => server;
-          render('choose');
-        } else if (${shot.chromePanel !== 'connect'}) {
-          managed = account = true;
-          server = 'https://acc.example.com';
-          document.querySelector('#conversation').textContent = lang.value === 'ko' ? '장바구니 검토' : 'Review the cart';
-          if (${shot.chromePanel === 'review'}) {
-            pending = ${JSON.stringify(sample)};
-            render('review');
-          } else {
-            localStorage.setItem(siteKey(), '1');
-            render('paired');
-            localStorage.removeItem(siteKey());
-          }
-        } else render('enter');
-      })()`);
-    } else await page.go(resolveUrl(shot.url || '/'));
+  if (shot.geminiPanel || shot.chromePanel) {
+    // Render the same action popup as Chrome with a local, credential-free
+    // snapshot. There is no extension service worker in this file: page.
+    await page.go(require('node:url').pathToFileURL(path.resolve(__dirname,'../../chrome-extension/panel.html')).href);
+    const gemini=!!shot.geminiPanel, which=shot.geminiPanel || shot.chromePanel;
+    const state = gemini ? ({account:'ready',choose:'choose',review:'review'})[which] :
+      ({account:'setup',choose:'choose',review:'review',connect:'enter',permissions:'paired'})[which];
+    const active=['paired','ready','review'].includes(state);
+    const ko=LANG==='ko';
+    const names = gemini ? (ko?['가격 반올림 검토','결제 단계 확인']:['Review rounding','Check the checkout flow']) :
+      (ko?['장바구니 검토','결제 단계 확인']:['Review the cart','Check the checkout flow']);
+    const choices=names.map((title,i)=>({title,conv:['0424a0a2','8e4521b4'][i]}));
+    const data={
+      state,active,managed:active,setup:state==='setup',site:gemini || state==='setup'?'':'https://example.com',
+      server:state==='enter'?'':'https://acc.example.com',registered:!['setup','enter'].includes(state),
+      account:gemini || active,workspace:gemini && active,autoApprove:state==='ready',remember:state==='ready',
+      choices:state==='choose'?choices:[],grants:{site:state==='paired',any:state==='paired'},
+      current:gemini && state==='review'?choices[0]:null,conversation:active?names[0]:'',
+      reviewId:state==='review'?'demo':null, pending:state==='review'?{type:'chrome_read',agent:'Codex',access:'ask'}:null,
+      question:ko?'가격을 반올림할 때 어떤 경우를 확인하면 좋을까요?':'Which cases should I check when rounding a price?'
+    };
+    const list=active?[{id:'demo',label:gemini?'Gemini Web':'https://example.com',review:!!data.reviewId}]:[];
+    const snapshot={id:'demo',kind:gemini?'gemini':'tab',here:!data.workspace,list,data};
+    await page.evaluate(`(() => { lang.value=${JSON.stringify(LANG)}; draw(${JSON.stringify(snapshot)}); })()`);
+  } else await page.go(resolveUrl(shot.url || '/'));
   await sleep(shot.settle ?? 2200);
   // the text cursor blinks, and the "↓ 맨 아래로" button follows the scrolling: neither belongs in a picture
   await page.evaluate(`(() => { const st = document.createElement('style'); st.textContent = '*{caret-color:transparent !important} #jump{display:none !important}'; document.head.appendChild(st); })()`);

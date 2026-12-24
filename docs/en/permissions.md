@@ -2,11 +2,11 @@
 
 **English** | [한국어](../ko/permissions.md)
 
-> As of 2026-12-25 · v1.9.14
+> As of 2026-12-25 · v1.9.15
 
 **Permission** in the composer decides whether a model edits files or runs commands without asking, asks with an approval card, or is blocked. Since 1.5.0 the permissions follow each program's own modes (Claude Code, Codex, Antigravity) as they come, and one more, **Bypass**, asks nothing at all. Even under the same permission name the CLIs differ, so the way the permission is passed on and the details of its behaviour differ. This document describes, based on the code, what each of the five permissions does for each model, how approval cards appear and what happens when you do not answer, and the security limits you must know about.
 
-**[Gemini Web](side-pane.md#gemini-web)** has its own approval dialog. Auto and Bypass automate reads only. Review each file change, command or assignment, then edit the result before sharing. Read-only blocks changes and commands. Plan only blocks local tools. **Auto-approve questions from other devices** only skips the second Chrome prompt for questions and results a signed-in user chooses to send. Chrome always asks about model requests and other sign-ins using individual tab links.
+**[Gemini Web](side-pane.md#gemini-web)** has its own approval dialog. Auto and Bypass automate reads only. Review each file change, command or assignment, then edit the result before sharing. Read-only blocks changes and commands. Plan only blocks local tools. **Auto-approve questions from other devices** in the extension popup only skips the second Chrome prompt for questions and results a signed-in user chooses to send. Chrome always asks about model requests and other sign-ins using individual tab links. Click the numbered icon to review pending requests. Closing the popup leaves a decision pending.
 
 ## Contents
 

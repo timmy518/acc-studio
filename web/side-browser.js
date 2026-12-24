@@ -117,14 +117,14 @@
       box.append(el('p', '', T('먼저 대화를 선택하세요.')));
       return;
     }
-    const intro = el('p', '', T('자동·권한 무시는 바로 실행합니다. 안전 모드에서는 확장 창에서 허용 범위를 고릅니다. 읽기만·계획만은 글만 읽습니다.'));
+    const intro = el('p', '', T('자동·권한 무시는 바로 실행합니다. 안전 모드에서는 숫자가 뜬 확장 아이콘을 눌러 요청을 확인하세요. 읽기만·계획만은 글만 읽습니다.'));
     const download = el('a', 'sb-extension', T('Chrome 확장 다운로드 (.zip)'));
     download.href = '/api/browser/chrome-extension.zip';
     download.download = 'ACC-Studio-for-Chrome.zip';
     const steps = el('ol');
     steps.append(el('li', '', T('확장 파일을 풀고 chrome://extensions에서 개발자 모드 → 압축해제된 확장 프로그램 로드로 폴더를 선택하세요.')),
       el('li', '', T('처음 한 번, 로그인한 이 ACC 탭에서 확장 아이콘을 눌러 자동 연결을 켜고 주소를 허용하세요.')),
-      el('li', '', T('이 대화를 열어 두고 공유할 HTTPS 탭에서 아이콘을 누르세요. 대화가 여러 개면 하나를 고르세요.')));
+      el('li', '', T('공유할 HTTPS 탭에서 아이콘을 누르세요. 다른 연결이 보이면 ‘현재 탭 연결’을 고르고 대화를 선택하세요.')));
     const status = el('strong'), origin = el('div', 'sb-chrome-site');
     status.setAttribute('role', 'status');
     const field = el('input', 'sb-url');
@@ -150,7 +150,7 @@
       }
       if (!current) {
         status.textContent = ready ? T('자동 연결 준비됨') : T('연결 전');
-        info.textContent = ready ? T('이 Chrome에서 연결할 HTTPS 탭을 열고 확장 아이콘을 누르세요. 이 대화에 탭 하나만 공유됩니다.') :
+        info.textContent = ready ? T('공유할 HTTPS 탭에서 확장 아이콘을 누르세요. 다른 연결이 보이면 목록에서 ‘현재 탭 연결’을 고르세요.') :
           T('서버 PC의 Chrome에는 일회용 코드로도 연결할 수 있습니다.');
       }
       steps.hidden = ready || !!current;
@@ -170,8 +170,8 @@
       origin.textContent = data.origin || '';
       status.textContent = paired ? (data.pending ? T('Chrome 요청 처리 중') : data.account ? T('ACC 로그인으로 연결됨') : T('연결됨')) : waiting ? T('코드 입력 대기 중') : T('연결 전');
       info.textContent = paired && !data.managed ? T('현재 버전은 요청마다 확인합니다. 서버와 확장을 업데이트하고 새 코드로 연결하세요.') :
-        paired && data.account ? T('ACC와 확장 창, 공유 탭을 열어 두세요. 대화를 바꾸거나 로그아웃하면 연결이 끝납니다.') :
-        paired ? T('확장 창과 탭을 열어 두세요. 주소가 바뀌거나 1시간이 지나면 연결이 끝납니다.') :
+        paired && data.account ? T('ACC와 공유 탭을 열어 두세요. 팝업을 닫아도 연결됩니다. 대화를 바꾸거나 로그아웃하면 연결이 끝납니다.') :
+        paired ? T('공유 탭을 열어 두세요. 팝업을 닫아도 연결됩니다. 주소가 바뀌거나 1시간이 지나면 연결이 끝납니다.') :
         waiting && !field.value ? T('이전에 발급한 코드가 없으면 연결을 끊고 다시 발급하세요.') :
         waiting ? T('코드는 5분 동안 한 번만 쓸 수 있습니다. 대화에 보내지 마세요.') :
         '';
