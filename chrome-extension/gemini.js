@@ -11,16 +11,16 @@ function drawGemini(d,mount) {
   $('ordinary').textContent = T('일반 Chrome 탭으로 연결', 'Use as a regular Chrome tab');
   $('dismiss').textContent = T('닫기', 'Close');
   $('privacy').textContent = T(
-    '같은 ACC 로그인에서 보낸 질문은 바로 전송됩니다. 모델이 보낸 질문은 항상 확인합니다. Google 계정의 활동 설정이 적용됩니다.',
-    'Questions from this ACC sign-in go straight to Gemini. Always review model requests here. Your Google activity settings apply.');
+    '같은 ACC 로그인에서 보낸 질문은 바로 전송됩니다. 자동 승인이 꺼져 있으면 다른 기기와 모델의 질문은 여기에서 확인합니다. Google 계정의 활동 설정이 적용됩니다.',
+    'Questions from this ACC sign-in go straight to Gemini. When auto-approval is off, questions from other devices and models are reviewed here. Your Google activity settings apply.');
   const keep = T('두 탭을 열어 두세요. 팝업을 닫아도 최대 1시간 동안 연결됩니다.','Keep both tabs open. You can close the popup. The link lasts up to an hour.');
   const allLabel = T('이 계정으로 모든 ACC 대화 연결','Connect all ACC conversations with this account');
   $('account').textContent = allLabel;
   $('restoreLabel').textContent = T('Chrome을 다시 열 때 같은 계정이면 자동 연결', 'Reconnect to the same account when Chrome restarts');
-  $('autoLabel').textContent = T('다른 기기의 질문 자동 승인','Auto-approve questions from other devices');
+  $('autoLabel').textContent = T('다른 기기·모델의 질문 자동 승인','Auto-approve questions from other devices and models');
   const auto = $('autoApprove');
-  const autoInfo = T('이 서버에 HTTPS로 로그인한 모든 기기에서 직접 보낸 질문과 공유한 결과가 바로 전송됩니다. 새 로그인도 포함됩니다.',
-    'Send questions and results you choose to share from all HTTPS sign-ins to this server, including new ones.');
+  const autoInfo = T('이 서버에 HTTPS로 로그인한 다른 기기에서 보낸 질문·결과와, 같은 대화의 다른 AI 모델(ask_gemini_web)이 보낸 질문이 바로 전송됩니다.',
+    'Send questions and shared results from HTTPS sign-ins on other devices, as well as questions from other AI models (ask_gemini_web) in this conversation, without another prompt.');
   $('autoInfo').textContent = autoInfo;
   $('scopeInfo').textContent = T('첫 질문에 대화별 Gemini 탭을 열고 이 프로필에서 이어갑니다.',
     'This profile remembers a separate Gemini chat for each conversation.');
@@ -102,6 +102,7 @@ function drawGemini(d,mount) {
     const id=model.id,button=$('account');
     const options={remember:$('restoreAccount').checked,autoApprove:auto.checked,search:d.search};
     button.disabled=true;
+    send('armAccount',options);
     try {
       if (await chrome.permissions.request({origins:['https://gemini.google.com/*']})) {
         if (model.id===id) send('account',options);

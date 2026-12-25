@@ -150,6 +150,7 @@ function drawTab(d,mount) {
     if (closed || !['setup','denied'].includes(state)) return;
     const button=el('enable'), current=model.id;
     button.disabled=true;
+    send('armProfile');
     try {
       const ok=await profile.remember(server);
       if (model.id===current) send(ok?'registered':'denied');

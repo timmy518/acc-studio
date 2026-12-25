@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/agent-tools.md)
 
-> As of 2026-12-25 · v1.9.15
+> As of 2026-12-25 · v1.9.16
 
 Apart from the buttons people press, the model in a turn sent from this window (Claude, Codex, Antigravity) can call tools the window attaches for it. This document describes those tools one by one: what each does, its arguments, what it returns, which turns get it, what each permission blocks, and how long it waits. What you can ask the models to do, from the user's point of view, is collected separately in [What you can hand to the agents](agent-settings.md).
 
@@ -57,7 +57,7 @@ All the tools live in one MCP server called `agentchat` (`hooks/agentchat-mcp.js
 | `settings` | Reads and changes this window's settings | Turns the user sent directly |
 | `terminal` | Runs commands in a side pane terminal, asks the user to type | Turns the user sent directly, when this PC can start a terminal (node-pty or the Codex CLI) |
 | `browser` | Opens, reads and screenshots pages in the side pane browser, hands things over to the user | Turns the user sent directly, when this PC has Chrome or Chromium |
-| `ask_gemini_web` | Ask Gemini Web in this conversation and get its new reply | Direct writable turn in an existing conversation with account mode, with approval in Chrome each time |
+| `ask_gemini_web` | Ask Gemini Web in this conversation and get its new reply | Direct writable turn in an existing conversation with account mode (sends immediately when auto-approval is on, otherwise reviewed in Chrome) |
 | `turn_context` | Opens selected parts of past turn records | Sessions newly started with a context pack, and the turns after them |
 | `work_branch` | Creates, assigns and merges per-model work branches | Turns in a project folder registered with the work record |
 | `context_index` | Finds and pins context lost to compaction | Turns in folders where the work record is on |
@@ -378,7 +378,7 @@ Example: "Sign in to the dashboard and read today's order count" → `browser(op
 
 ### ask_gemini_web
 
-Consult the matching Gemini Web chat at the user’s request. This requires account mode and a direct turn in an existing conversation. Read-only, Plan only, workers, relayed turns and single-tab links are excluded. The user must approve the question in the Chrome extension popup. Auto-approval for other devices does not cover questions from models. The CLI cannot grant approval.
+Consult the matching Gemini Web chat at the user’s request. This requires account mode and a direct turn in an existing conversation. Read-only, Plan only, workers, relayed turns and single-tab links are excluded. When **Auto-approve questions from other devices and models** is on in the Chrome extension popup, the question sends immediately; otherwise the user must approve it in Chrome. The CLI cannot grant approval.
 
 - `question` accepts up to 12,000 characters. A caller cannot name another conversation or tab. The pair is recorded in this ACC conversation. No context or file is attached automatically.
 - With `wait: false`, or if the reply is still pending after up to 90 seconds, the tool returns `pending` and a `request_id`. Send just that ID on the same turn for status or the answer. Do not resend the question.

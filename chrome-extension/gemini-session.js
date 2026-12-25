@@ -149,6 +149,8 @@ function startGemini(s,{tabId,doc,nonce,restore:startup=false}) {
   function stop(reason) {
     if (ended) return;
     ended=true;
+    s.armed=false;
+    clearPendingGrant('gemini',s);
     clearInterval(timer);
     clearTimeout(joined);
     target?.disconnect(); acc?.disconnect();
@@ -215,6 +217,8 @@ function startGemini(s,{tabId,doc,nonce,restore:startup=false}) {
   async function connectAccount(restoreAccount, allow) {
     if (!hostRow || row || ended || pendingAccount || !tabId || !doc || !nonce) return;
     if ([...sessions.values()].some(other=>other!==s && other.workspace)) return stop('occupied');
+    s.armed=false;
+    clearPendingGrant('gemini',s);
     pendingAccount=s.workspace=true;
     row=hostRow;
     remember=restoreAccount===true;
@@ -334,7 +338,9 @@ function startGemini(s,{tabId,doc,nonce,restore:startup=false}) {
       task = m;
       // A delayed poll from before a withdrawal cannot type into Gemini,
       // even if the user has already switched automatic approval back on.
-      if (m.agent && !m.review || m.autoApproved && (!hub || !autoApprove || m.agent || m.revision !== approvalRevision))
+      if (m.autoApproved && (!hub || !autoApprove || m.revision !== approvalRevision))
+        return failTask('denied');
+      if (m.agent && !m.review && !m.autoApproved)
         return failTask('denied');
 
       if (m.review) render('review');
@@ -371,6 +377,8 @@ function startGemini(s,{tabId,doc,nonce,restore:startup=false}) {
   s.command=async m=>{
     if (ended) return;
     if (m.type==='retry') return find();
+    if (m.type==='armAccount' && state==='choose' && m.search===search && hostRow)
+      return armPendingGrant({kind:'gemini',session:s,options:{remember:m.remember,autoApprove:m.autoApprove,search:m.search}});
     if (m.type==='account' && state==='choose' && m.search===search) return connectAccount(m.remember,m.autoApprove);
     if (m.type==='choose' && state==='choose' && m.search===search && choices[m.index]) return connect(choices[m.index]);
     if (m.type==='auto' && typeof m.enabled==='boolean' && m.revision===approvalRevision) return updateApproval(m.enabled);

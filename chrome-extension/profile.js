@@ -50,8 +50,9 @@ const profile = (() => {
     if (selected && !await allowed(selected)) await store.remove(key);
   }
   const allowed = server => chrome.permissions.contains(grant(server));
-  async function remember(server) {
-    if (!server || origin(server) !== server || !await chrome.permissions.request(grant(server))) return false;
+  async function completeRemember(server) {
+    await ready;
+    if (!server || origin(server) !== server || !await allowed(server)) return false;
     const previous = saved();
     await store.set({ [key]: server });
     selected = server;
@@ -61,6 +62,10 @@ const profile = (() => {
     const tabs = await chrome.tabs.query({ url: grant(server).origins });
     await Promise.allSettled(tabs.map(announce));
     return true;
+  }
+  async function remember(server) {
+    if (!server || origin(server) !== server || !await chrome.permissions.request(grant(server))) return false;
+    return completeRemember(server);
   }
   async function forget() {
     const server = saved();
@@ -181,5 +186,5 @@ const profile = (() => {
     port.postMessage({ type: 'hello', origin: targetOrigin });
     return port;
   }
-  return { origin, saved, ready, allowed, remember, forget, announce, lostPermission, probe, find, open };
+  return { origin, saved, ready, allowed, remember, completeRemember, forget, announce, lostPermission, probe, find, open };
 })();

@@ -76,7 +76,7 @@ module.exports = {
     title: 'Gemini Web · Chrome setup', desc: 'Register the ACC address in Chrome, connect one or all conversations, or download the extension ZIP.'
   },
   'chat-gemini-ready': {
-    title: 'Gemini Web · send a question', desc: 'Check whether automatic approval is on for other devices, choose a task and select the context to share.'
+    title: 'Gemini Web · send a question', desc: 'Check whether automatic approval is on for other devices and models, choose a task and select the context to share.'
   },
   'chat-gemini-lead': {
     title: 'Gemini Web · choose collaborators and context', desc: 'Choose Gemini as lead, select other models, and edit the conversation excerpt before sending.', how: 'Context preview with a sample conversation'

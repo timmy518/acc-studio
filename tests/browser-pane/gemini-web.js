@@ -376,7 +376,14 @@ async function run() {
     await hub.waitForSelector('body[data-state=error]');
     await hub.check('#autoApprove');
     await wait(async()=> (await call('status')).autoApprove && await hub.isEnabled('#autoApprove'));
-    console.log('PASS authenticated remote question without a click, normal review and no send after switching off');
+    const cliJob = { agent:'codex', status:'running', mode:'bypass' };
+    const cliReq = gemini.fromAgent(cliJob,'second',{question:'From CLI subagent'},()=>null);
+    assert.equal(cliReq.pending,true);
+    await wait(async()=> gemini.fromAgent(cliJob,'second',{request_id:cliReq.request_id},()=>null).ok === true);
+    assert.match(gemini.fromAgent(cliJob,'second',{request_id:cliReq.request_id},()=>null).answer,/^Final 3 /);
+    assert.equal(await two.evaluate(()=>sent.length),3);
+    assert.match(await two.evaluate(()=>sent[2]),/\[codex → Gemini Web\][\s\S]*From CLI subagent/);
+    console.log('PASS authenticated remote and CLI agent auto-approval, normal review and no send after switching off');
     await ask('Use a tool','tools');
     await acc.waitForSelector('#gwApprove');
     assert.match(await acc.innerText('#gwProposal'),/public.txt/);

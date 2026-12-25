@@ -272,8 +272,9 @@ function startTab(s,key) {
       return end('forgotten');
     }
     if (setup) {
-      if (m.type==='denied') return render('denied');
-      if (m.type==='registered' && server===profile.saved()) return render('enabled');
+      if (m.type==='armProfile' && server) return armPendingGrant({kind:'profile',server});
+      if (m.type==='denied') { clearPendingGrant('profile'); return render('denied'); }
+      if (m.type==='registered' && server===profile.saved()) { clearPendingGrant('profile'); return render('enabled'); }
       return;
     }
     if (m.type==='retry' && ['choose','missing'].includes(state)) return discover();

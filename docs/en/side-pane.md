@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/side-pane.md)
 
-> As of 2026-12-25 · v1.9.15
+> As of 2026-12-25 · v1.9.16
 
 The side pane opens to the right of the conversation. **File tabs** show files that models mention or change. **Terminal tabs** let you run commands and watch commands a model runs. Open a **browser tab** in the dedicated Chrome profile or [connect a Chrome tab](#connect-a-chrome-tab) where you have already signed in. For the rest of the window, see the [screen guide](screens.md) and [feature list](features.md).
 
@@ -291,7 +291,7 @@ When a Codex turn runs a shell command, the server collects its output as it com
 
 ## Connect a Chrome tab
 
-With **ACC Studio for Chrome 1.5.0** and the **1.9.15** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Install the extension and sign in to ACC on each device that shares an ordinary tab. Devices that only send questions to [Gemini Web](#gemini-web) can use the main PC’s connection.
+With **ACC Studio for Chrome 1.5.1** and the **1.9.16** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Install the extension and sign in to ACC on each device that shares an ordinary tab. Devices that only send questions to [Gemini Web](#gemini-web) can use the main PC’s connection.
 
 In **Chrome 116 or later**, pin ACC from the Extensions menu. Click the icon to open a popup just below it. Click outside to hide the popup. Choose **Disconnect** to end sharing.
 
@@ -373,14 +373,14 @@ Site and global choices stay in this Chrome profile. Select **Revoke for this si
 
 ## Gemini Web
 
-With **1.9.15** on the PC and **ACC Studio for Chrome 1.5.0**, connect a Google account once to use [Gemini](https://gemini.google.com/app) across existing and future ACC conversations. Each conversation gets its own Gemini chat. The model, web limits and activity settings come from the signed-in Google account in Chrome. No API key is needed. ACC does not switch to the web service automatically when AGY reaches a limit.
+With **1.9.16** on the PC and **ACC Studio for Chrome 1.5.1**, connect a Google account once to use [Gemini](https://gemini.google.com/app) across existing and future ACC conversations. Each conversation gets its own Gemini chat. The model, web limits and activity settings come from the signed-in Google account in Chrome. No API key is needed. ACC does not switch to the web service automatically when AGY reaches a limit.
 
 ### Connect once for all conversations
 
 1. In an existing conversation, choose **Gemini Web → Connect in Chrome → Chrome extension ZIP**. Follow the [installation instructions](#connect-a-chrome-tab). To update, replace the files in the same folder and reload **ACC Studio for Chrome** at `chrome://extensions`. Reload the ACC page too.
-2. Sign in to ACC in the Chrome profile you use for Gemini. Click the extension icon on the **ACC tab**, check the address and select **Enable auto-connect on this device**. Skip this step if the same address is already registered.
-3. On the main PC, sign in to Gemini in a regular Chrome tab. Check the Google account and click the extension icon on the **Gemini tab**. To send remotely without a second prompt, select **Auto-approve questions from other devices**. To keep that choice across restarts, also select **Reconnect to the same account when Chrome restarts**.
-4. Choose **Connect all ACC conversations with this account** and grant access to the Gemini site when Chrome asks.
+2. Sign in to ACC in the Chrome profile you use for Gemini. Click the extension icon on the **ACC tab**, check the address and select **Enable auto-connect on this device**. Even if Chrome closes the popup while showing its permission prompt, clicking **Allow** completes registration in the background. Skip this step if the same address is already registered.
+3. On the main PC, sign in to Gemini in a regular Chrome tab. Check the Google account and click the extension icon on the **Gemini tab**. To send from other devices or other AI models without a second prompt, select **Auto-approve questions from other devices and models**. To keep that choice across restarts, also select **Reconnect to the same account when Chrome restarts**.
+4. Choose **Connect all ACC conversations with this account** and grant access to the Gemini site when Chrome asks. Even if Chrome closes the popup during the permission prompt, allowing access completes the connection in the background and shows **ON** on the icon.
 5. Keep **Chrome and a signed-in ACC tab** open on the main PC. Once you see **ON** on the icon, you can close the popup. On a laptop, phone or connected desktop app, sign in to the same server and open a conversation. You can skip signing in to Gemini on that device. A standalone installation running its own server has a separate connection.
 
 <p align="center">
@@ -399,8 +399,8 @@ With **1.9.15** on the PC and **ACC Studio for Chrome 1.5.0**, connect a Google 
 
 On the server PC, enable **⚙ Settings → Side pane → Allow driving the browser from other devices**. This also lets signed-in devices control the server browser. Sign in at the registered HTTPS address on the other device and check the auto-approval message in **Gemini Web**.
 
-- **Auto-approve questions from other devices** starts off. It covers **all current and future HTTPS sign-ins** to this server. Leave it off if you share server access with other people.
-- The connected Google account receives the questions and context you send and the results you explicitly share after review. Chrome still asks about every model request and questions from other sign-ins on individual tab links. Review file changes, commands, assignments and sharing in ACC on the requesting device.
+- **Auto-approve questions from other devices and models** starts off. It covers **all current and future HTTPS sign-ins** to this server, as well as questions from other AI models (`ask_gemini_web`) in the same conversation. Leave it off if you share server access with other people.
+- The connected Google account receives the questions and context you send, the results you explicitly share after review, and questions sent by other AI models via `ask_gemini_web`. Chrome still asks about questions from other sign-ins on individual tab links. Review file changes, commands, assignments and sharing in ACC on the requesting device.
 - Change the setting in the extension popup while connected. Questions already waiting when you enable it still need review. Turn it off to review new questions again. This cannot recall a message already sent.
 
 ### How conversations continue
@@ -436,7 +436,7 @@ On the server PC, enable **⚙ Settings → Side pane → Allow driving the brow
   <img src="../images/en/dark/chat-gemini-lead.png" alt="Choose collaborators and edit context with Gemini as lead" width="580">
 </p>
 
-Collaboration uses each CLI’s allowance and ACC’s delegation limits. The web workflow supports a subset of the regular lead controls. If another model needs approval, close the dialog, review its card in the conversation and reopen **Gemini Web**. In the other direction, a direct writable CLI turn can use [ask_gemini_web](agent-tools.md#ask_gemini_web) at your request to ask the matching Gemini chat. Each such question requires approval in Chrome.
+Collaboration uses each CLI’s allowance and ACC’s delegation limits. The web workflow supports a subset of the regular lead controls. If another model needs approval, close the dialog, review its card in the conversation and reopen **Gemini Web**. In the other direction, a direct writable CLI turn can use [ask_gemini_web](agent-tools.md#ask_gemini_web) at your request to ask the matching Gemini chat. When **Auto-approve questions from other devices and models** is on, it sends immediately; otherwise each question requires approval in Chrome.
 
 ### Running actions and sharing results
 

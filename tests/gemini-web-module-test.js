@@ -410,17 +410,37 @@ test('auto-approval cannot outlive a withdrawal, authentication, remote permissi
   }
 });
 
-test('auto-approval leaves agent requests, individual links and unauthenticated local origins under review',async t=>{
+test('auto-approval covers agent requests when enabled while keeping off-state, older queued, individual links and local origins under review',async t=>{
   const f=connected(t), hub=await f.join({autoApprove:true});
   const job={agent:'codex',status:'running',mode:'bypass'};
-  const request=f.fromAgent(job,'demo',{question:'From CLI',autoApprove:true},()=>null);
-  assert.equal(request.pending,true);
+  const autoReq=f.fromAgent(job,'demo',{question:'From CLI auto'},()=>null);
+  assert.equal(autoReq.pending,true);
+  const autoPoll=await f.call('pollAccount',hub);
+  assert.equal(autoPoll.agent,'codex');
+  assert.equal(autoPoll.review,false);
+  assert.equal(autoPoll.autoApproved,true);
+  assert.equal((await f.call('verify',{...hub,id:autoPoll.id})).verified,true);
+  assert.equal((await f.call('answer',{...hub,id:autoPoll.id,answer:'Auto CLI reply'})).ok,true);
+  assert.equal(f.fromAgent(job,'demo',{request_id:autoReq.request_id},()=>null).answer,'Auto CLI reply');
+  await f.call('setAutoApprove',{...hub,autoApprove:false});
+  const offReq=f.fromAgent(job,'demo',{question:'From CLI off',autoApprove:true},()=>null);
+  assert.equal(offReq.pending,true);
+  // Turning auto-approval back on cannot retroactively approve an older queued agent request.
+  await f.call('setAutoApprove',{...hub,autoApprove:true});
   const r=await f.call('pollAccount',hub);
   assert.equal(r.agent,'codex');
   assert.equal(r.review,true);
   assert.equal(r.autoApproved,false);
   assert.equal((await f.call('verify',{...hub,id:r.id})).ok,false);
   await f.call('fail',{...hub,id:r.id,code:'denied'});
+  // Turning auto-approval off cancels an auto-approved agent request before verify.
+  const midReq=f.fromAgent(job,'demo',{question:'Cancelled mid-flight'},()=>null);
+  const midPoll=await f.call('pollAccount',hub);
+  assert.equal(midPoll.autoApproved,true);
+  await f.call('setAutoApprove',{...hub,autoApprove:false});
+  assert.equal((await f.call('verify',{...hub,id:midPoll.id})).ok,false);
+  assert.match(f.fromAgent(job,'demo',{request_id:midReq.request_id},()=>null).error,/cancelled/);
+  await f.call('setAutoApprove',{...hub,autoApprove:true});
   const local={id:randomUUID(),link:hub.link,question:'Other window'};
   await f.call('ask',local,f.otherLogin,{local:true});
   assert.equal((await f.call('pollAccount',hub)).review,true);
@@ -430,6 +450,46 @@ test('auto-approval leaves agent requests, individual links and unauthenticated 
   await f.call('ask',{link:single.link,id:randomUUID(),question:'Individual',autoApprove:true},f.otherLogin);
   assert.equal((await f.call('poll',single)).review,true);
   await f.call('close',single);
+});
+
+test('toolbar popup permission grants complete in the service worker via permissions.onAdded after popup close',async()=>{
+  const vm=require('node:vm');
+  const read=name=>fs.readFileSync(path.join(__dirname,'../chrome-extension/',name),'utf8');
+  const addedListeners=[], ignored={addListener(){}};
+  const session={};
+  const storage=obj=>({get:async()=>({...obj}),set:async v=>Object.assign(obj,v),remove:async k=>delete obj[k]});
+  const remembered=[], accountCmds=[];
+  let profileAllowed=false, geminiAllowed=false;
+  const profile={ready:Promise.resolve(),origin:url=>new URL(url).origin,saved:()=>'',announce:async()=>{},
+    allowed:async()=>profileAllowed,completeRemember:async s=>{remembered.push(s);return true;},find:async()=>[]};
+  const chrome={
+    permissions:{contains:async()=>geminiAllowed,onAdded:{addListener:f=>addedListeners.push(f)},onRemoved:ignored},
+    action:{setBadgeText:async()=>{},setBadgeBackgroundColor:async()=>{}},
+    storage:{local:storage({}),session:storage(session),onChanged:ignored},
+    runtime:{onConnect:ignored,onStartup:ignored,onMessage:ignored,getURL:page=>'extension://test/'+page},
+    tabs:{onRemoved:ignored,onReplaced:ignored,onUpdated:ignored,query:async()=>[]},
+    scripting:{executeScript:async()=>[]}
+  };
+  const ctx=vm.createContext({chrome,profile,crypto:{randomUUID},addEventListener(){},
+    importScripts(){},setTimeout:()=>1,clearTimeout(){}});
+  vm.runInContext(read('gemini-workspace.js')+'\n'+read('worker.js'),ctx);
+  assert.equal(addedListeners.length,1);
+  // 1) Profile registration survives popup close.
+  ctx.armPendingGrant({kind:'profile',server:'http://127.0.0.1:47831'});
+  profileAllowed=true;
+  await addedListeners[0]();
+  assert.deepEqual(remembered,['http://127.0.0.1:47831']);
+  // 2) Armed Gemini session is not killed by release() when popup closes, then connects on permissions.onAdded.
+  const s=ctx.createSession('gemini',1);
+  let stopped=false;
+  s.stop=()=>{stopped=true;};
+  s.command=async m=>{accountCmds.push(m);};
+  ctx.armPendingGrant({kind:'gemini',session:s,options:{remember:true,autoApprove:true,search:1}});
+  ctx.release(s);
+  assert.equal(stopped,false);
+  geminiAllowed=true;
+  await addedListeners[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(accountCmds)),[{type:'account',remember:true,autoApprove:true,search:1}]);
 });
 
 test('auto-approval only forwards an explicit share and leaves workspace actions under the sender’s control',async t=>{

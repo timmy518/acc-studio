@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/features.md)
 
-> As of 2026-12-25 · v1.9.15
+> As of 2026-12-25 · v1.9.16
 
 This document collects every feature a person can use in the chat window (address `/`). For each feature it says what it is, where on the screen you find it, what happens when you use it, and what to keep in mind. The screen layout itself is covered in detail by the [screen guide](screens.md), and permissions and approval cards by [Permissions and approval cards](permissions.md).
 
@@ -60,7 +60,7 @@ At 641 px and wider, 1 and 2 are always two lines whatever model is picked, so s
 - **Where**: the **Claude**, **GPT (Codex)**, **Antigravity** and **Multiple models** tabs on the left of the composer's first line.
 - **What happens**: the model you press receives the next request. The picked tab gets dark text on that model's colour (Claude orange, Codex teal, Antigravity violet). The placeholder in the input box changes too, for example "Message for Claude Code". The company is named in the tooltip you see when hovering over a tab (for Antigravity: **Sends to the Antigravity CLI (Gemini · Google plan limits)**).
 - **Keep in mind**: when you select a conversation and the currently chosen model has never answered in it, the choice switches automatically to that conversation's first model (not when **Multiple models** is on). You can still press another model and send. It then works like [4.1 Switching models within a conversation](#41-switching-models-within-a-conversation).
-- Connect the Google account in Chrome on your main PC once in **[Gemini Web](side-pane.md#gemini-web)**. Enable **Auto-approve questions from other devices** to send directly from any HTTPS sign-in to this server. Each ACC conversation gets its own Gemini chat. Close its tab and the next question reopens it. Send a question alone or edit and include recent context. Under **Mode**, choose Use tools, Gemini leads, Debate or Compare models. Review results before sharing, or choose **Continue with another model** to put the reply in a draft.
+- Connect the Google account in Chrome on your main PC once in **[Gemini Web](side-pane.md#gemini-web)**. Enable **Auto-approve questions from other devices and models** to send directly from any HTTPS sign-in to this server and from other AI models (`ask_gemini_web`) in the same conversation. Each ACC conversation gets its own Gemini chat. Close its tab and the next question reopens it. Send a question alone or edit and include recent context. Under **Mode**, choose Use tools, Gemini leads, Debate or Compare models. Review results before sharing, or choose **Continue with another model** to put the reply in a draft.
 
 ### 2.2 Model and effort
 

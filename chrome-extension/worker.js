@@ -65,6 +65,57 @@ chrome.tabs.onUpdated.addListener((_, change, tab) => {
 });
 chrome.permissions.onRemoved.addListener(() => profile.lostPermission().catch(() => {}));
 
+// Calling chrome.permissions.request() from a toolbar popup closes the popup
+// while Chrome shows its native grant prompt. Arm the pending action here so
+// permissions.onAdded completes it in the service worker after the user clicks Allow.
+const pendingProfileKey = 'acc.pending.profile.v1';
+let pendingGrant = null, pendingGrantTimer;
+function clearPendingGrant(kind, session) {
+  if (!pendingGrant) return;
+  if (kind && pendingGrant.kind !== kind) return;
+  if (session && pendingGrant.session !== session) return;
+  const old = pendingGrant;
+  pendingGrant = null;
+  clearTimeout(pendingGrantTimer);
+  if (old.kind === 'profile') chrome.storage.session?.remove?.(pendingProfileKey)?.catch?.(() => {});
+  if (old.session) {
+    old.session.armed = false;
+    release(old.session);
+  }
+}
+function armPendingGrant(entry) {
+  clearPendingGrant();
+  pendingGrant = { ...entry, expires: Date.now() + 120000 };
+  if (entry.kind === 'profile') {
+    chrome.storage.session?.set?.({ [pendingProfileKey]: { server: entry.server, expires: pendingGrant.expires } })?.catch?.(() => {});
+  }
+  if (entry.session) entry.session.armed = true;
+  pendingGrantTimer = setTimeout(() => clearPendingGrant(), 120000);
+}
+chrome.permissions.onAdded?.addListener(async () => {
+  try {
+    let target = pendingGrant;
+    if (!target && chrome.storage.session?.get) {
+      const saved = (await chrome.storage.session.get(pendingProfileKey))[pendingProfileKey];
+      if (saved?.server && Date.now() < saved.expires) target = { kind: 'profile', server: saved.server, expires: saved.expires };
+    }
+    if (!target || Date.now() >= target.expires) return clearPendingGrant();
+    if (target.kind === 'profile') {
+      if (!await profile.allowed(target.server)) return;
+      clearPendingGrant('profile');
+      await profile.completeRemember(target.server);
+    } else if (target.kind === 'gemini') {
+      if (!await chrome.permissions.contains(geminiGrant)) return;
+      const { session, options } = target;
+      pendingGrant = null;
+      clearTimeout(pendingGrantTimer);
+      session.armed = false;
+      if (!session.closed) await session.command({ type: 'account', ...options });
+      release(session);
+    }
+  } catch { clearPendingGrant(); }
+});
+
 
 // A toolbar view is short-lived. Sessions own the two document-bound ports,
 // pending questions and expiry timers. None of those move to disk.
@@ -109,7 +160,7 @@ function createSession(kind, tabId) {
   return s;
 }
 function release(s) {
-  if (s && !s.keep && !s.closed && ![...viewers].some(v=>v.current===s)) {
+  if (s && !s.keep && !s.armed && !s.closed && ![...viewers].some(v=>v.current===s)) {
     s.stop?.();
     sessions.delete(s.id);
   }
