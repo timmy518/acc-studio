@@ -8,8 +8,11 @@ const { T } = require('./i18n');
 const { byLang, CONTEXT_END, ultraLine } = require('./prompts');
 
 // The model approval routes use the same file check as a send from the page.
-// One request carries at most one piece. The upload itself has no byte quota.
+// One request carries at most one piece. Both upload types share the active transfer limit.
 // Keep unfinished files beside uploads, outside both attachment access and backups.
+const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
+const MAX_TRANSFERS = 32;
+const MAX_LIST_ITEMS = 10000;
 const CHUNK_BYTES = 1024 * 1024;
 function createUploads(UPLOAD_DIR, { transfers = new Map(), holdWork, idleMs = 10 * 60 * 1000 } = {}) {
   const staging = path.resolve(UPLOAD_DIR) + '.pending';
@@ -49,7 +52,7 @@ function createUploads(UPLOAD_DIR, { transfers = new Map(), holdWork, idleMs = 1
   }
 
   function startUpload({ name, type, size }) {
-    if (!Number.isSafeInteger(size) || size < 0) return null;
+    if (!Number.isSafeInteger(size) || size < 0 || size > MAX_UPLOAD_BYTES || transfers.size >= MAX_TRANSFERS) return null;
     const id = randomUUID();
     const part = {
       id, temp: path.join(staging, id + '.part'), result: { ...destination(name, type), size },
@@ -71,8 +74,10 @@ function createUploads(UPLOAD_DIR, { transfers = new Map(), holdWork, idleMs = 1
   // Keep it in the same short-lived registry and consume it on exactly one send.
   function appendList({ listId, offset, files }) {
     if (!Array.isArray(files) || !files.length || !files.every(a => typeof a?.path === 'string')) return null;
-    const part = listId === undefined && offset === 0 ? { id: randomUUID(), items: [] } : transfers.get(listId);
-    if (!part?.items || part.items.length !== offset) return null;
+    const starting = listId === undefined && offset === 0;
+    if (starting && transfers.size >= MAX_TRANSFERS) return null;
+    const part = starting ? { id: randomUUID(), items: [] } : transfers.get(listId);
+    if (!part?.items || part.items.length !== offset || offset + files.length > MAX_LIST_ITEMS) return null;
     clearTimeout(part.timer);
     for (const { path, name, type } of files) part.items.push({ path, name, type });
     transfers.set(part.id, part);
@@ -150,7 +155,7 @@ function createUploads(UPLOAD_DIR, { transfers = new Map(), holdWork, idleMs = 1
 }
 
 function createJobRoutes({
-  command,
+  command, isLoopback,
   json, readBody, broadcast, uploads: { saveUpload, validAttachment, startUpload, writeUpload, cancelUpload, appendList, takeList },
   jobs, queues, nextJobId, enqueue, preemptJob, finishJob,
   conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
@@ -163,7 +168,7 @@ function createJobRoutes({
       let body;
       try { body = JSON.parse(await readBody(req) || '{}'); }
       catch { return json(res, 400, { error: 'bad json' }); }
-      return action(res, body);
+      return action(res, body, req);
     };
   }
 
@@ -240,7 +245,7 @@ function createJobRoutes({
     return '';
   }
 
-  async function send(res, b) {
+  async function send(res, b, req) {
     const agent = asAgent(b.agent);
     const files = b.fileList ? takeList(b.fileList) : (Array.isArray(b.attachments) ? b.attachments : []);
     if (!files) return listError(res);
@@ -285,6 +290,7 @@ function createJobRoutes({
     if (ultracode && !/\bultracode\b/i.test(text)) text = ultraLine() + '\n' + text;
     const job = {
       id: nextJobId(),
+      fromLocal: isLoopback ? !!isLoopback(req) : undefined,
       agent,
       text,
       cwd,

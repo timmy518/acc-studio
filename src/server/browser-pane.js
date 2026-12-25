@@ -42,6 +42,8 @@ const { spawn, spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
+const dns = require('node:dns');
+const { isIP } = require('node:net');
 const path = require('node:path');
 const { StringDecoder } = require('node:string_decoder');
 const { T } = require('./i18n');
@@ -74,26 +76,66 @@ function findBrowser(env = process.env) {
 }
 
 // ---- which addresses ----
+const hostName = h => String(h || '').toLowerCase().replace(/\.+$/, '').replace(/^\[|\]$/g, '');
+function serverHosts() {
+  const hosts = new Set([hostName(os.hostname())]);
+  try {
+    for (const nic of Object.values(os.networkInterfaces())) {
+      for (const { address } of nic || []) hosts.add(hostName(address.split('%')[0]));
+    }
+  } catch { /* interfaces may be unavailable offline */ }
+  return hosts;
+}
+function ownHost(h, hosts) {
+  const s = hostName(h);
+  if (loopHost(s) || s === hostName(os.hostname())) return true;
+  // URL serializes mapped IPv4 addresses in hexadecimal.
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(s);
+  const v4 = mapped && mapped.slice(1).flatMap(x => [parseInt(x, 16) >> 8, parseInt(x, 16) & 255]).join('.');
+  for (const local of hosts || serverHosts()) {
+    if (hostName(local) === s || (v4 && hostName(local) === v4)) return true;
+  }
+  return false;
+}
 function loopHost(h) {
-  const s = String(h || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-  return s === 'localhost' || s.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(s) || s === '::1' || s === '0.0.0.0' || s === '::' || /^::ffff:(127\.|7f[0-9a-f]{2}:)/.test(s) || /^(0:){5}ffff:/.test(s);
+  const s = hostName(h);
+  return s === 'localhost' || s.endsWith('.localhost') || /^127\.\d+\.\d+\.\d+$/.test(s) || s === '::1' || s === '0.0.0.0' || s === '::' || /^::ffff:(127\.|7f[0-9a-f]{2}:)/.test(s)
+    || /^::ffff:(?:0:0|0\.0\.0\.0)$/.test(s) || /^(?:0:){5}ffff:/.test(s) || /^(?:0:){5,6}0:[01]$/.test(s);
 }
 // this computer and the home network: private and link-local addresses, the shared range Tailscale uses, and names that only a local
 // resolver knows (no dot, .local, .lan, .home.arpa, .internal)
 function privateHost(h) {
-  const s = String(h || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  const s = hostName(h);
   if (loopHost(s)) return true;
   const v4 = s.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (v4) { const [a, b] = [Number(v4[1]), Number(v4[2])]; return a === 10 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127); }
-  if (s.includes(':')) return /^(fc|fd|fe[89ab])/.test(s) || /^::ffff:/.test(s);
-  return !s.includes('.') || /\.(local|lan|home\.arpa|internal|intranet|corp|home)$/.test(s);
+  if (s.includes(':')) return /^(?:fc|fd|fe[89ab]|fec[0-9a-f]:|64:ff9b:)/.test(s) || /^::ffff:/.test(s);
+  return !s.includes('.') || /\.(?:local|lan|home\.arpa|internal|intranet|corp|home|ts\.net|localdomain)$/.test(s)
+    || /\.(?:nip\.io|sslip\.io|xip\.io|localtest\.me|lvh\.me|vcap\.me)$/i.test(s);
 }
 const portOf = u => Number(u.port) || (u.protocol === 'https:' ? 443 : 80);
-function checkUrl(raw, ownPorts) {
+// Check every answer. An offline or timed-out lookup cannot establish that
+// an origin is public, so it needs approval too.
+async function resolvesPrivateOrSelf(hostname, ownPorts, port, ownHosts) {
+  const host = hostName(hostname);
+  let answers, timer;
+  try {
+    answers = isIP(host) || loopHost(host) ? [{ address: host }] : await Promise.race([
+      dns.promises.lookup(hostname, { all: true }),
+      new Promise(resolve => { timer = setTimeout(() => resolve([]), 1200); }),
+    ]);
+  } catch { answers = []; }
+  finally { clearTimeout(timer); }
+  return {
+    self: ownPorts.includes(port) && (!answers.length || answers.some(a => ownHost(a.address, ownHosts))),
+    private: !answers.length || privateHost(host) || answers.some(a => privateHost(a.address) || ownHost(a.address, ownHosts)),
+  };
+}
+function checkUrl(raw, ownPorts, ownHosts) {
   let u;
   try { u = new URL(String(raw || '')); } catch { return { ok: false, code: 'bad', error: T('주소가 올바르지 않습니다.') }; }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, code: 'scheme', error: T('http와 https 주소만 열 수 있습니다 ({0}은 열지 않습니다).', u.protocol) };
-  if (loopHost(u.hostname) && (ownPorts || []).includes(portOf(u))) return { ok: false, code: 'self', error: T('이 서버 자신의 주소는 옆 패널 브라우저에서 열 수 없습니다.') };
+  if ((ownPorts || []).includes(portOf(u)) && ownHost(u.hostname, ownHosts)) return { ok: false, code: 'self', error: T('이 서버 자신의 주소는 옆 패널 브라우저에서 열 수 없습니다.') };
   return { ok: true, url: u.href };
 }
 // what a person types into the address bar -> an address (or null when it is not one; there is no search)
@@ -123,6 +165,7 @@ function createBrowserPane(o) {
   const profile = path.join(o.stateDir, found?.name === 'Chrome' ? 'browser-profile-chrome' : 'browser-profile');
   const pidFile = profile + '.pid';
   const chrome = require('./chrome-tab').createChromeTabs({ conversation: o.conversation, max: MAX_TABS });
+  const ownHosts = serverHosts();
   const ownPorts = () => [o.port, o.tunnelPort].map(Number).filter(Boolean);
   const log = o.log || (() => {});
   const broadcast = (ev, data) => { try { o.broadcast(ev, data); } catch { /* no window */ } };
@@ -250,10 +293,16 @@ function createBrowserPane(o) {
   function pagePatterns() { return [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Request' }, ...selfPatterns()]; }
   function selfPatterns() {
     const out = [];
-    for (const p of ownPorts()) for (const h of ['localhost', 'localhost.', '*.localhost', '127.*', '[::1]', '0.0.0.0', '[::]']) out.push({ urlPattern: `*://${h}:${p}/*`, requestStage: 'Request' });
+    const ports = ownPorts();
+    const hosts = new Set(['localhost', 'localhost.*', '*.localhost', '127.*', '[::1]', '[::ffff:*]', '0.0.0.0', '[::]']);
+    for (const host of ownHosts) hosts.add(host.includes(':') ? '[' + host + ']' : host);
+    for (const h of hosts) {
+      for (const p of ports) out.push({ urlPattern: `*://${h}:${p}/*`, requestStage: 'Request' });
+      if (ports.includes(80) || ports.includes(443)) out.push({ urlPattern: `*://${h}/*`, requestStage: 'Request' });
+    }
     return out;
   }
-  function isSelf(url) { try { const u = new URL(url); return loopHost(u.hostname) && ownPorts().includes(portOf(u)); } catch { return false; } }
+  function isSelf(url) { try { const u = new URL(url); return ownPorts().includes(portOf(u)) && ownHost(u.hostname, ownHosts); } catch { return false; } }
   function onMessage(m) {
     if (m.id) { const w = waiting.get(m.id); if (w) { waiting.delete(m.id); w(m); } return; }
     const p = m.params || {};
@@ -278,7 +327,7 @@ function createBrowserPane(o) {
       let tab = mk ? tabs.get(mk[1]) || null : null;
       if (!tab && ti.openerId) {
         const opener = byTarget(ti.openerId);
-        if (opener && tabs.size < MAX_TABS) { tab = makeTab({ by: 'popup', conv: opener.conv, opener: opener.id }); tab.vw = opener.vw; tab.vh = opener.vh; tab.dpr = opener.dpr; }
+        if (opener && tabs.size < MAX_TABS) { tab = makeTab({ by: 'popup', conv: opener.conv, opener: opener.id }); tab.navPolicy = opener.navPolicy; tab.vw = opener.vw; tab.vh = opener.vh; tab.dpr = opener.dpr; }
         else { if (opener) notice(opener, T('탭이 {0}개라 새 창을 열지 않았습니다.', MAX_TABS)); run(); send('Target.closeTarget', { targetId: ti.targetId }); return; }
         emitTabs();
       }
@@ -314,15 +363,30 @@ function createBrowserPane(o) {
     });
   }
   const metrics = t => ({ width: t.vw, height: t.vh, deviceScaleFactor: t.dpr, mobile: false });
-  function onPaused(m) {
-    const { requestId, request, resourceType } = m.params;
+  async function onPaused(m) {
+    const { requestId, request, resourceType, frameId } = m.params;
     const url = request.url;
+    const s = bySession.get(m.sessionId), tab = s?.tab;
     let bad = null;
-    if (resourceType === 'Document') { const c = checkUrl(url, ownPorts()); if (!c.ok) bad = c; }
+    if (resourceType === 'Document') {
+      const c = checkUrl(url, ownPorts(), ownHosts);
+      const policy = tab?.navPolicy;
+      if (!c.ok) bad = c;
+      else if (policy && s.kind === 'page' && (!frameId || frameId === tab.targetId)) {
+        // Fetch pauses each redirect separately. Recheck DNS even if the
+        // origin did not change since the model requested the page.
+        const u = new URL(c.url);
+        const result = await resolvesPrivateOrSelf(u.hostname, ownPorts(), portOf(u), ownHosts);
+        if (result.self) bad = { error: T('이 서버 자신의 주소는 옆 패널 브라우저에서 열 수 없습니다.') };
+        else if (policy.mode !== 'bypass' && (
+          (result.private && u.origin !== policy.privateOrigin) ||
+          (policy.mode === 'safe' && !policy.allowAll && !policy.approvedOrigins.has(u.origin))
+        )) bad = { error: T('접근 권한이 없습니다') };
+      }
+    }
     else if (isSelf(url)) bad = { code: 'self', error: T('이 서버 자신의 주소는 옆 패널 브라우저에서 열 수 없습니다.') };
     if (!bad) return send('Fetch.continueRequest', { requestId }, m.sessionId);
     send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }, m.sessionId);
-    const s = bySession.get(m.sessionId);
     if (s && s.tab) { s.tab.blocked = (s.tab.blocked || 0) + 1; notice(s.tab, T('막은 주소: {0} · {1}', String(url).slice(0, 200), bad.error)); }
   }
   function onPageEvent(tab, m) {
@@ -332,7 +396,7 @@ function createBrowserPane(o) {
         if (p.frame.parentId) return;
         tab.url = p.frame.url;
         for (const w of tab.loadWaiters) w.nav = true;
-        if (!MAIN_OK.test(tab.url) || (/^https?:/i.test(tab.url) && !checkUrl(tab.url, ownPorts()).ok)) { // a scheme no request went out for
+        if (!MAIN_OK.test(tab.url) || (/^https?:/i.test(tab.url) && !checkUrl(tab.url, ownPorts(), ownHosts).ok)) { // a scheme no request went out for
           log('옆 패널 브라우저: 다른 주소로 간 탭을 되돌립니다: ' + tab.url.slice(0, 120));
           notice(tab, T('막은 주소: {0} · {1}', tab.url.slice(0, 200), T('http와 https 주소만 열 수 있습니다.')));
           send('Page.navigate', { url: 'about:blank' }, tab.session);
@@ -397,7 +461,7 @@ function createBrowserPane(o) {
     return tab.waking;
   }
   async function navigate(tab, url) {
-    const c = checkUrl(url, ownPorts());
+    const c = checkUrl(url, ownPorts(), ownHosts);
     if (!c.ok) return c;
     await wake(tab);
     tab.notice = null; tab.url = c.url;
@@ -414,7 +478,7 @@ function createBrowserPane(o) {
     if (!tabs.has(tab.id)) return;
     tabs.delete(tab.id);
     clearInterval(tab.titleTimer);
-    for (const v of tab.viewers) { try { v.res.end(); } catch { /* gone */ } }
+    for (const v of tab.viewers) { try { v.close(); v.res.end(); } catch { /* gone */ } }
     tab.viewers.clear();
     if (tab.waitDone) tab.waitDone('closed');
     if (tab.session) bySession.delete(tab.session);
@@ -479,7 +543,7 @@ function createBrowserPane(o) {
     for (const v of tab.viewers) push(v, buf);
   }
   function push(v, buf) {
-    if (v.res.writableEnded || v.res.destroyed) return;
+    if (!v.authorized()) return;
     if (v.res.writableLength > SLOW_BYTES) { v.pending = buf; v.skipped++; return; }
     // A browser draws a part of the stream only once the next part has begun, so the boundary and the next part's header follow
     // each picture at once (there is no Content-Length: the next part's size is not known yet).
@@ -490,12 +554,28 @@ function createBrowserPane(o) {
   function stream(req, res, tab) {
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=' + BOUNDARY, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
     res.write(PART.slice(2));
-    const v = { res, pending: null, skipped: 0, sent: 0 };
+    const v = { res, pending: null, skipped: 0, sent: 0, close: bye, authorized };
+    function authorized() {
+      if (res.writableEnded || res.destroyed || !tab.viewers.has(v)) { bye(); return false; }
+      try { if (!o.authed || o.authed(req)) return true; } catch { /* revoked */ }
+      bye();
+      res.end();
+      return false;
+    }
+    function bye() {
+      clearInterval(v.ping);
+      v.pending = null;
+      if (!tab.viewers.delete(v)) return;
+      touch();
+      if (!tab.viewers.size) setTimeout(() => { if (!tab.viewers.size) stopCast(tab); }, 1500);
+    }
     tab.viewers.add(v);
     touch();
     res.on('drain', () => { if (v.pending) { const b = v.pending; v.pending = null; push(v, b); } });
-    const bye = () => { if (!tab.viewers.delete(v)) return; touch(); if (!tab.viewers.size) setTimeout(() => { if (!tab.viewers.size) stopCast(tab); }, 1500); };
     req.on('close', bye); res.on('close', bye);
+    if (!authorized()) return;
+    // A still page may go indefinitely without another frame.
+    if (o.authed) v.ping = setInterval(authorized, 15000).unref();
     const fit = tab.frame && fits(tab.frame, tab);
     if (fit) push(v, tab.frame); // a picture of another size would fix the <img> at that size
     if (tab.session) { if (tab.casting && !fit) kick(tab, 60); startCast(tab); } else wake(tab).then(() => { if (tab.viewers.size) startCast(tab); }).catch(e => { notice(tab, e.message); });
@@ -608,7 +688,7 @@ function createBrowserPane(o) {
     if (op === 'open') {
       const target = normalizeInput(b.url);
       if (!target) return { ok: false, code: 'bad', error: T('주소가 아닙니다. https://로 시작하는 주소나 example.com 같은 이름을 넣어 주세요.') };
-      const c = checkUrl(target, ownPorts());
+      const c = checkUrl(target, ownPorts(), ownHosts);
       if (!c.ok) return c;
       let tab = b.tab ? tabs.get(String(b.tab)) : null;
       if (b.tab && !tab) return { ok: false, status: 404, error: T('그 브라우저 탭이 없습니다.') };
@@ -618,6 +698,7 @@ function createBrowserPane(o) {
         emitTabs();
       }
       tab.usedAt = Date.now();
+      tab.navPolicy = null;
       const r = await navigate(tab, c.url);
       emitState(tab);
       return { ...r, tab: view(tab) };
@@ -644,7 +725,13 @@ function createBrowserPane(o) {
       }
       return { ok: true, w, h, dpr };
     }
-    if (op === 'input') { await input(tab, b.events); return { ok: true }; }
+    if (op === 'nav') tab.navPolicy = null;
+    if (op === 'input') {
+      // A click or keystroke hands navigation back to the user. Merely
+      // hovering over a loading model tab must not remove its restrictions.
+      if (Array.isArray(b.events) && b.events.some(e => e?.t === 'k' || (e?.t === 'm' && e.e === 'down'))) tab.navPolicy = null;
+      await input(tab, b.events); return { ok: true };
+    }
     await wake(tab);
     if (op === 'nav') {
       tab.notice = null;
@@ -653,7 +740,7 @@ function createBrowserPane(o) {
       else if (b.op === 'back' || b.op === 'forward') {
         const h = await cmd('Page.getNavigationHistory', {}, tab.session);
         const e = h.entries[h.currentIndex + (b.op === 'back' ? -1 : 1)];
-        if (e && !blankMark(e.url) && checkUrl(e.url, ownPorts()).ok) await send('Page.navigateToHistoryEntry', { entryId: e.id }, tab.session);
+        if (e && !blankMark(e.url) && checkUrl(e.url, ownPorts(), ownHosts).ok) await send('Page.navigateToHistoryEntry', { entryId: e.id }, tab.session);
       } else return { ok: false, error: 'op' };
       return { ok: true };
     }
@@ -693,20 +780,23 @@ function createBrowserPane(o) {
     if (op === 'open') {
       const target = normalizeInput(b.url);
       if (!target) return { error: 'url이 주소가 아니다(https://… 형식).' };
-      const c = checkUrl(target, ownPorts());
+      const c = checkUrl(target, ownPorts(), ownHosts);
       if (!c.ok) return { error: c.code === 'self' ? '이 대화창 서버 자신의 주소는 열 수 없다.' : c.code === 'scheme' ? 'http와 https 주소만 열 수 있다.' : '주소가 올바르지 않다.' };
-      const origin = new URL(c.url).origin;
+      const u = new URL(c.url), origin = u.origin;
+      const result = await resolvesPrivateOrSelf(u.hostname, ownPorts(), portOf(u), ownHosts);
+      if (result.self) return { error: '이 대화창 서버 자신의 주소는 열 수 없다.' };
+      if (ctx.running && !ctx.running()) return { ok: false, error: '턴이 끝나 열지 않았다.' };
       const seen = me.browserOrigins || (me.browserOrigins = new Set());
       // 안전 asks once per site. 자동 asks only for this computer and the home network (the other ports of this PC, private addresses),
       // which a page or a prompt could use to reach local services. 권한 무시 asks nothing.
-      const askIt = ctx.mode === 'bypass' ? false : ctx.mode === 'auto' ? privateHost(new URL(c.url).hostname) : true;
+      const askIt = ctx.mode === 'bypass' ? false : ctx.mode === 'auto' ? result.private : true;
       if (askIt && !ctx.allowed && !seen.has(origin)) {
         const wait = ctx.maxWait > 0 ? Math.max(20, ctx.maxWait - 10) * 1000 : undefined;
         const ans = await ctx.ask({ tool: '브라우저 열기', summary: T('사이트: {0}\n주소: {1}', origin, c.url), input: { url: c.url }, timeoutMs: wait });
         if (!ans || ans.behavior !== 'allow') return { ok: false, error: '사용자가 이 사이트를 여는 것을 허용하지 않았다' + (ans && ans.message ? ` (${ans.message})` : '') + '. 열지 않았다고 그대로 보고하라.' };
         if (!ctx.running()) return { ok: false, error: '턴이 끝나 열지 않았다.' };
       }
-      seen.add(origin);
+      if (askIt) seen.add(origin);
       let tab = b.tab ? pickTab(b.tab, ctx.root) : null;
       if (b.tab && !tab) return { error: `없는 탭: ${b.tab}`, tabs: brief(ctx.root) };
       if (!tab) {
@@ -715,6 +805,12 @@ function createBrowserPane(o) {
         emitTabs();
       }
       tab.modelAt = Date.now(); tab.conv = tab.conv || ctx.root;
+      // Approval for a public site must not carry over if it rebinds to a
+      // private address. Allow the directly authorized private origin only.
+      tab.navPolicy = {
+        mode: ctx.mode, approvedOrigins: seen, allowAll: !!ctx.allowed,
+        privateOrigin: result.private ? origin : null,
+      };
       const landing = waitLoad(tab, 15000);
       let r;
       try { r = await navigate(tab, c.url); } catch (e) { return { error: e.message }; }
@@ -788,4 +884,4 @@ function createBrowserPane(o) {
   };
 }
 
-module.exports = { createBrowserPane, findBrowser, checkUrl, normalizeInput, loopHost };
+module.exports = { createBrowserPane, findBrowser, checkUrl, normalizeInput, loopHost, privateHost };

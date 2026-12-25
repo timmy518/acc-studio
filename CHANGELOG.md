@@ -4,6 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.9.18 — 2026-12-26
+
+- Tightened [permission checks](docs/en/permissions.md) without changing the layout or workflow. Claude edits outside the working folder or in protected paths require approval in Safe and Auto. Auto also requires approval for branch merges that change protected files.
+- Extended [security checks](docs/en/security.md) across model environments, work records, browser navigation, Gemini Web, clusters and backups. Revoking a session also closes its event and browser screen streams.
+- Added regression coverage in `tests/sandbox-hardening-test.js` for edit paths, turn access, secret handling and backup restoration.
+
 ## 1.9.15 — 2026-12-25
 
 - Chrome extension 1.5.0 opens a [toolbar popup](docs/en/side-pane.md#connect-a-chrome-tab) in Chrome 116 or later. Shared tabs and Gemini Web stay connected when you close it.

@@ -17,6 +17,6 @@ if [ "$(id -u)" = "0" ]; then
     chmod 0400 /home/node/.agentchat/master.key
     export AGENTCHAT_MASTER_KEY_FILE=/home/node/.agentchat/master.key
   fi
-  exec setpriv --reuid=node --regid=node --init-groups "$@"
+  exec setpriv --reuid=node --regid=node --init-groups --no-new-privs "$@"
 fi
 exec "$@"

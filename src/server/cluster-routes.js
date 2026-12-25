@@ -3,9 +3,43 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { T } = require('./i18n');
+const { secretName } = require('./file-view');
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const WORKER_API = /^\/api\/cluster\/(register|heartbeat|unregister|poll|complete|stream|approval)$/;
+
+// Check every supplied path, including the existing ancestors of a new file.
+function editInside(cwd, input) {
+  const paths = ['file_path', 'notebook_path', 'path'].filter(k => Object.hasOwn(input, k));
+  if (!paths.length) return false;
+  try {
+    // A worker's filesystem (including its drive letters) may not exist here.
+    const local = cwd && fs.lstatSync(cwd, { throwIfNoEntry: false });
+    const root = local ? fs.realpathSync.native(cwd) : null;
+    const unsafe = file => secretName(file) || /(?:^|[\\/])\.git[\\/]+hooks(?:[\\/]|$)/i.test(file);
+    const inside = (base, file) => {
+      const rel = path.relative(base, file);
+      return !path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + path.sep);
+    };
+    return paths.every(k => {
+      const file = input[k];
+      if (typeof file !== 'string' || !file.trim() || file.includes('\0')) return false;
+      if (file.split(/[\\/]/).includes('..') || unsafe(file.replace(/\\/g, '/'))) return false;
+      if (!root) return true;
+      if (process.platform !== 'win32' && (path.win32.isAbsolute(file) && !path.isAbsolute(file) || file.includes('\\'))) return false;
+      let target = path.resolve(cwd, file);
+      if (!inside(cwd, target) || target === path.resolve(cwd)) return false;
+      // lstat sees dangling links, which must fail realpath rather than count as absent.
+      while (!fs.lstatSync(target, { throwIfNoEntry: false })) {
+        const parent = path.dirname(target);
+        if (target === parent) return false;
+        target = parent;
+      }
+      const real = fs.realpathSync.native(target);
+      return inside(root, real) && !unsafe(real);
+    });
+  } catch { return false; }
+}
 
 function createClusterRoutes({
   cluster, versions, remoteTaskJobs, WEB_DIR, isLoopback, workRemoteOk, json, readBody,
@@ -38,6 +72,13 @@ function createClusterRoutes({
         const task = await cluster.pollTask(String(b.workerId || ''), b.waitMs);
         return json(res, 200, { ok: true, task });
       }
+      // Older stream and approval messages omit the worker ID. Completion always needs it.
+      const task = cluster.tasks?.get(String(b.taskId || ''));
+      const missing = op === 'complete' && !b.workerId;
+      const mismatch = b.workerId !== undefined && task?.assignedTo !== b.workerId;
+      if (missing || (cluster.tasks && (!task?.assignedTo || mismatch))) {
+        return json(res, 403, { error: '할당된 워커와 일치하지 않습니다.' });
+      }
       if (op === 'stream') {
         const job = remoteTaskJobs.get(String(b.taskId || ''));
         if (job && job.status !== 'done' && Array.isArray(b.lines)) {
@@ -61,13 +102,21 @@ function createClusterRoutes({
       return json(res, 200, b.kind === 'codex-card' ? { choice: 'decline' } : { behavior: 'deny', message: '작업이 이미 종료되었습니다' });
     }
     if (b.kind === 'codex-card') {
+      if (job.mode === 'readonly' || job.mode === 'plan') return json(res, 200, { choice: 'decline' });
       const choice = await approvalAsk(job, b.card && typeof b.card === 'object' ? b.card : {});
       return json(res, 200, { choice: choice || 'decline' });
     }
+    const tool = String(b.tool || (b.kind === 'claude' ? '도구' : 'tool'));
+    const inp = b.input && typeof b.input === 'object' ? b.input : {};
+    if ((job.mode === 'readonly' || job.mode === 'plan') &&
+        (EDIT_TOOLS.has(tool) || tool === 'Bash' || tool === 'PowerShell' || tool === 'ExitPlanMode')) {
+      broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (읽기 전용이라 거부)', approvalSummary(tool, inp, 300)) });
+      return json(res, 200, { behavior: 'deny', message: '읽기 전용 작업입니다.' });
+    }
+    const edit = (job.mode === 'safe' || job.mode === 'auto') && EDIT_TOOLS.has(tool);
+    if (edit && !editInside(job.cwd, inp)) return json(res, 200, { behavior: 'deny' });
     if (b.kind === 'claude') {
-      const tool = String(b.tool || '도구');
-      const inp = b.input && typeof b.input === 'object' ? b.input : {};
-      if (job.mode === 'safe' && EDIT_TOOLS.has(tool)) {
+      if (edit) {
         broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (편집 자동 허용)', approvalSummary(tool, inp, 300)) });
         return json(res, 200, { behavior: 'allow', updatedInput: inp });
       }
@@ -76,10 +125,8 @@ function createClusterRoutes({
         broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (자동 허용)', approvalSummary(tool, inp, 300)) });
         return json(res, 200, { behavior: 'allow', updatedInput: inp });
       }
-      const ans = await askTool(job, tool, inp);
-      return json(res, 200, ans || { behavior: 'deny' });
     }
-    const ans = await askTool(job, String(b.tool || 'tool'), b.input && typeof b.input === 'object' ? b.input : {});
+    const ans = await askTool(job, tool, inp);
     return json(res, 200, ans || { behavior: 'deny' });
   }
 

@@ -228,13 +228,17 @@ const { holdWork, later, busyReason, underWayRoot, restartBlocker, scheduleExit 
 // ---------- files touched by a turn ----------
 const TURN_FILES = path.join(path.dirname(LOG), 'turn-files.jsonl');
 const AUTO_EXCLUDES = autoExcludes({ TOKEN_DIR, TOKEN_FILE, tokenFiles });
+if (versions) versions.autoExcludes = AUTO_EXCLUDES;
 const { createFileScope } = require('./file-scope');
+const fileScope = createFileScope({
+  paths: { APP_ROOT, STATE_DIR, WORK_STATE_DIR, TOKEN_DIR, TOKEN_FILE, tokenFiles },
+  rootOf, membersOf, refresh, cache, jobs, jobRoot, turnFilesFor: (...args) => live.current.turnFilesFor(...args), versions, registry,
+});
+// Keep previews, diffs and model tools on the same list of private paths.
+const blockedDirs = [...new Set([...fileScope.never(), backupConfig.directory, profiles.dir].filter(Boolean))];
 const fileView = require('./file-view').createFileView({
   isLocal: req => isLoopback(req),
-  ...createFileScope({
-    paths: { APP_ROOT, STATE_DIR, WORK_STATE_DIR, TOKEN_DIR, TOKEN_FILE, tokenFiles },
-    rootOf, membersOf, refresh, cache, jobs, jobRoot, turnFilesFor: (...args) => live.current.turnFilesFor(...args), versions, registry,
-  }),
+  scope: fileScope.scope, never: () => blockedDirs,
   maxText: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_TEXT) || undefined, // tests make the limits small
   maxImage: Number(process.env.AGENTCHAT_FILE_VIEW_MAX_IMAGE) || undefined
 });
@@ -249,7 +253,7 @@ const terminals = require('./terminals').createTerminals({
 // The side pane's browser (src/server/browser-pane.js): this PC's Chrome without a window, shown in a 「브라우저」 tab and
 // driven from windows opened on this PC (or every signed-in device with ⚙ sidePane.remoteBrowser). Its profile is <state>/browser-profile-chrome.
 const browserPane = require('./browser-pane').createBrowserPane({
-  chromeLogin: access.chromeLogin,
+  chromeLogin: access.chromeLogin, authed,
   conversation: root => {
     const c = findConversation(root);
     if (c) return c.name || c.root;
@@ -383,7 +387,7 @@ const { askHaiku, maybeAutoName, summarize } = require('./conversation-helpers')
 });
 // Keep branch jobs on the same ID sequence and queue as other turns.
 const { workBranch } = require('./work-branch').createWorkBranch({
-  versions, T, NAME, broadcast, hasAgentAvailable, agentLimitsOf, jobRoot, lastChoiceFor,
+  versions, T, NAME, broadcast, hasAgentAvailable, availability, agentLimitsOf, jobRoot, lastChoiceFor,
   EFFORT_RE, findConversation, byLang, CONTEXT_END, attachToConversation, enqueue, approvalAsk,
   nextJobId,
 });
@@ -470,7 +474,7 @@ const live = require('./live-reload').createLiveReload({ APP_ROOT, buildGenerati
 // of this exact set of modules, without evicting modules held by active work.
 function buildGeneration(require, assets, live, initial) {
   const { createJobRoutes, createUploads } = require('./job-routes');
-  const { createAgentRoutes, settingsToolOn } = require('./agent-routes');
+  const { createAgentRoutes, settingsToolOn, hiddenConversations } = require('./agent-routes');
   const uploads = createUploads(UPLOAD_DIR, { transfers: uploadTransfers, holdWork });
   const { validAttachment } = uploads;
   // the terminal tool goes to the same turns as the settings tool, and only when this PC can start a terminal
@@ -497,6 +501,7 @@ function buildGeneration(require, assets, live, initial) {
   const { tcToolOn, contextResetLimit, maybeStartFresh, prepareCross, turnQuery } =
     require('./context-continuation').createContextContinuation({
       turnCtx, sessions, rootOf, membersOf, findConversation, preStartNote, T, transcriptOf, cache, byLang, NAME,
+      getHiddenConvs: root => hiddenConversations(conversationList, root),
       hasAgentChatMcp: () => fs.existsSync(AGENTCHAT_MCP),
     });
   const command = require('./command-workers').createCommand({
@@ -583,30 +588,30 @@ function buildGeneration(require, assets, live, initial) {
 
   const versionRoutes = require('./version-routes').createVersionRoutes({
     WEB_DIR, PORT, STUDIO_PAGE, versions, fileJournal, nasBackups, cluster,
-    workRemoteOk, isLoopback, authed, isHttps, json, readBody, holdWork,
+    workRemoteOk, isLoopback, fileView, authed, isHttps, json, readBody, holdWork,
     membersOf, rootOf, jobs, nextJobId, enqueue,
   });
 
   const historyRoutes = require('./history-routes').createHistoryRoutes({
-    json, readBody, pageBuild: live.pageBuild, NAME, norm, workRemoteOk,
+    json, readBody, pageBuild: live.pageBuild, NAME, norm, workRemoteOk, isLoopback, fileView,
     conversations: { sessions, rootOf, membersOf, findConversation, conversationList, summarize },
     log: { cache, refresh, isDeleted, getUsageLog, usageReport, turnQuery, ctxView },
     children: { claudeSubFiles, claudeModelName, codexChildren, readWorkPage },
     steps: turnSteps, jobs, jobRoot, versions, fileJournal, turnFilesFor, snapshotStore, snapshotsOn, git,
   });
   const geminiWeb = require('./gemini-web').createGeminiWeb({
-    json, readBody, isLoopback, chromeLogin: access.chromeLogin, browserPane,
+    json, readBody, isLoopback, isHttps, chromeLogin: access.chromeLogin, browserPane,
     remoteAllowed: () => !!sessions.settings.sidePane?.remoteBrowser,
     findConversation, cache, refresh, broadcast, LOG,
     extensionZip: require('./chrome-extension-zip').extensionZip,
     workspace: {
-      blocked: [APP_ROOT, path.dirname(LOG), STATE_DIR, WORK_STATE_DIR, TOKEN_DIR, path.dirname(TOKEN_FILE)],
+      blocked: [APP_ROOT, path.dirname(LOG), ...blockedDirs],
       attachToConversation, lastChoiceFor, agentLimitsOf, nextJobId, enqueue, queues,
       finishJob: live.finishJob, hasAgentAvailable, availability, turnQuery, turnsOf: messaging.turnsOf,
     },
   });
   const agentRoutes = createAgentRoutes({
-    command, geminiWeb,
+    command, geminiWeb, blockedDirs,
     json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
     jobs, queues, nextJobId, enqueue, finishJob: live.finishJob, refresh, findConversation, conversationList,
     approvals, messaging,
@@ -615,7 +620,7 @@ function buildGeneration(require, assets, live, initial) {
   });
 
   const jobRoutes = createJobRoutes({
-    command,
+    command, isLoopback,
     json, readBody, broadcast, uploads, jobs, queues, nextJobId, enqueue, preemptJob, finishJob: live.finishJob,
     conversations: { sessions, skey, cache, refresh, rootOf, membersOf, findConversation, sendBatch, sharedConversationOf },
     messaging,
@@ -631,7 +636,7 @@ function buildGeneration(require, assets, live, initial) {
 
   const projectRoutes = require('./project-routes').createProjectRoutes({
     json, readBody, APP_ROOT, registry, turnCtx, rootOf, conversationList, convProjectOf, scheduleHookMap,
-    versions, shouldVersion, takeSnapshot, restoreSnapshot, git,
+    versions, shouldVersion, takeSnapshot, restoreSnapshot, git, isLoopback, fileView,
   });
 
   const conversationRoutes = require('./conversation-routes').createConversationRoutes({

@@ -131,7 +131,7 @@ async function run() {
     const conv = (await api('/api/sessions')).sessions.find(c => c.root === root);
     assert.equal(conv.latest.claude, root);
     assert.ok(ids.every(id => conv.members.includes(id)));
-    assert.ok((await control(lead, 'status')).error);
+    assert.ok((await api('/api/agent/command_workers', { jobId: lead, op: 'status' }, 403)).error);
     const saved = (await api('/api/steps?view=summary&session=' + root)).records;
     assert.equal(saved.find(r => r.jobId === lead).command.count, 2);
     assert.equal(saved.find(r => r.jobId === b).worker.role, 'Review');

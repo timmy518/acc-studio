@@ -9,11 +9,16 @@ const idPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const isId = s => typeof s === 'string' && idPattern.test(s);
 const isText = (s, max) => typeof s === 'string' && s.length <= max;
 
+function safeStrEq(a, b) {
+  return typeof a === 'string' && typeof b === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) &&
+    crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+
 function site(value) {
   try {
     const u = new URL(value);
     if (u.protocol === 'https:' && u.origin === value && value.length <= 300 && u.hostname.includes('.') &&
-        !net.isIP(u.hostname) && !/(^|\.)(localhost|local|internal|lan)\.?$/i.test(u.hostname)) return value;
+        !net.isIP(u.hostname) && !/(^|\.)(localhost|local|internal|lan|home\.arpa|corp|intranet|home|ts\.net|nip\.io|sslip\.io|localtest\.me|lvh\.me)\.?$/i.test(u.hostname)) return value;
   } catch { /* no origin */ }
   return '';
 }
@@ -83,7 +88,7 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
     }
     const e = entries.get(root);
     if (!e?.channel || e.owner.key !== owner.key || e.remote !== remote ||
-        b.connection !== e.channel.connection || !['poll', 'reply', 'close', 'verify'].includes(b.action)) return denied;
+        !safeStrEq(b.connection, e.channel.connection) || !['poll', 'reply', 'close', 'verify'].includes(b.action)) return denied;
     // The user may leave a review window open while signing out on a
     // different device. Confirm this exact live request before executing.
     if (b.action === 'verify') {
@@ -118,7 +123,7 @@ function createChromeTabs({ ttl = 300000, lifetime = 3600000, max = 6, conversat
           if (binary || (owner && !owner.valid()) || entries.get(root) !== e || Date.now() >= e.expires) return ws.terminate();
           const msg = JSON.parse(raw.toString());
           if (ws === e.socket) return receive(e, msg);
-          if (e.socket || !token || msg?.type !== 'hello' || msg.token !== token || !site(msg.origin)) return ws.terminate();
+          if (e.socket || !token || msg?.type !== 'hello' || !safeStrEq(msg.token, token) || !site(msg.origin)) return ws.terminate();
           token = null;
           e.socket = ws;
           e.origin = msg.origin;

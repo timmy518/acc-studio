@@ -142,6 +142,8 @@ function createWindowHttp() {
         if (historyRoute) return await historyRoute(req, res, url);
         const statusRoute = windowStatus.match(req, url);
         if (statusRoute) return await statusRoute(req, res, url);
+        if (req.method === 'POST' && (url.pathname === '/api/logout' || url.pathname === '/api/restart') &&
+            req.headers['x-agent-chat'] !== '1') return json(res, 403, { error: T('요청 헤더가 필요합니다') });
         if (req.method === 'POST' && url.pathname === '/api/logout') return access.logout(req, res);
         if (req.method === 'POST' && url.pathname === '/api/restart') return await restart(req, res);
         if (req.method === 'POST' && url.pathname === '/api/token/rotate') return access.rotate(req, res);

@@ -1647,5 +1647,7 @@
  "읽을 줄 범위": "Lines to read",
  "새 파일 내용": "New file contents",
  "선택한 텍스트 삭제": "Delete the selected text",
- "파일이나 실행 조건이 바뀌었습니다. 다시 확인한 뒤 요청하세요.": "The file or execution conditions changed. Check before requesting again."
+ "파일이나 실행 조건이 바뀌었습니다. 다시 확인한 뒤 요청하세요.": "The file or execution conditions changed. Check before requesting again.",
+ "외부 기기나 다른 AI 모델에서 바로 보내려면 「다른 기기·모델의 질문 자동 승인」을 켜세요. 재시작 후에도 쓰려면 자동 연결도 켠 뒤 모든 ACC 대화를 연결하세요.": "To send from other devices or AI models without a second prompt, select “Auto-approve questions from other devices and models”. To keep this choice after a restart, also select automatic reconnection. Then connect all ACC conversations.",
+ "다른 기기·모델의 질문 자동 승인이 켜져 있습니다. 연결한 Chrome에서 ACC 확장 아이콘을 눌러 끌 수 있습니다.": "Auto-approval is on for questions from other devices and AI models. Click the ACC icon in the connected Chrome profile to turn it off."
 }

@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { findBin } = require('../studio/ops/studio-bins');
+const { cleanChildEnv } = require('../server/cli-runtime');
 
 const STALE_MS = 45000;
 
@@ -13,7 +14,7 @@ function probeTailscalePeers() {
   const ts = findBin('tailscale');
   if (!ts) return { available: false, self: null, peers: [] };
   try {
-    const raw = execFileSync(ts, ['status', '--json'], { encoding: 'utf8', windowsHide: true, timeout: 4000, stdio: ['ignore', 'pipe', 'pipe'] });
+    const raw = execFileSync(ts, ['status', '--json'], { env: cleanChildEnv(), encoding: 'utf8', windowsHide: true, timeout: 4000, stdio: ['ignore', 'pipe', 'pipe'] });
     const data = JSON.parse(raw);
     const self = data.Self ? {
       hostname: data.Self.HostName,
@@ -36,20 +37,23 @@ function probeTailscalePeers() {
   }
 }
 
+const validModel = s => typeof s === 'string' && /^[A-Za-z0-9._:-]{1,80}$/.test(s);
+const validEffort = s => typeof s === 'string' && /^[a-z0-9_-]{1,24}$/i.test(s);
+
 function sanitizeModelCatalog(models) {
   if (!models || typeof models !== 'object') return { codex: [], antigravity: [] };
   const codex = Array.isArray(models.codex)
-    ? models.codex.filter(m => m && typeof m.slug === 'string' && m.slug.trim()).slice(0, 80).map(m => ({
-      slug: m.slug.trim().slice(0, 80),
+    ? models.codex.filter(m => m && validModel(m.slug)).slice(0, 80).map(m => ({
+      slug: m.slug,
       name: String(m.name || m.slug).trim().slice(0, 120),
-      default_level: String(m.default_level || '').trim().slice(0, 24),
+      default_level: validEffort(m.default_level) ? m.default_level : '',
       ...(m.isDefault === true ? { isDefault: true } : {}),
-      levels: Array.isArray(m.levels) ? m.levels.map(x => String(x || '').trim()).filter(Boolean).slice(0, 12) : []
+      levels: Array.isArray(m.levels) ? m.levels.filter(validEffort).slice(0, 12) : []
     }))
     : [];
   const antigravity = Array.isArray(models.antigravity)
-    ? models.antigravity.filter(m => m && typeof m.slug === 'string' && m.slug.trim()).slice(0, 120).map(m => ({
-      slug: m.slug.trim().slice(0, 80),
+    ? models.antigravity.filter(m => m && validModel(m.slug)).slice(0, 120).map(m => ({
+      slug: m.slug,
       name: String(m.name || m.slug).trim().slice(0, 120)
     }))
     : [];
@@ -69,10 +73,10 @@ class ClusterCoordinator {
   }
 
   checkToken(req) {
-    if (!this.token) return true;
+    if (!this.token) return false;
     const hdr = String(req.headers['x-cluster-token'] || req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
-    if (!hdr || hdr.length !== this.token.length) return false;
-    return crypto.timingSafeEqual(Buffer.from(hdr), Buffer.from(this.token));
+    const actual = Buffer.from(hdr, 'utf8'), expected = Buffer.from(this.token, 'utf8');
+    return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
   }
 
   registerWorker(info = {}) {
@@ -412,4 +416,4 @@ class ClusterCoordinator {
   }
 }
 
-module.exports = { ClusterCoordinator, probeTailscalePeers, STALE_MS };
+module.exports = { ClusterCoordinator, probeTailscalePeers, STALE_MS, validModel, validEffort };

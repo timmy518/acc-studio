@@ -2,7 +2,6 @@
 // Safe CLI for managing AgentChat AES-256-GCM Secret Vault (master.key + secrets.enc.json)
 // and one-way scrypt web login password + one-time recovery code (login-auth.json).
 // NEVER prints plaintext secrets, partial characters, or secret lengths.
-const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const vault = require('../src/auth/secret-vault');
@@ -79,16 +78,9 @@ async function main() {
 
   if (cmd === 'init-key') {
     const mp = vault.masterKeyPath(stateDir);
-    if (fs.existsSync(mp)) {
-      const st = vault.vaultStatus(stateDir);
-      console.log(JSON.stringify({ ok: true, existed: true, masterKeyPath: mp, keyId: st.keyId }, null, 2));
-      return;
-    }
-    fs.mkdirSync(path.dirname(mp), { recursive: true });
-    const raw = crypto.randomBytes(32);
-    fs.writeFileSync(mp, raw.toString('base64') + '\n', { mode: 0o600 });
+    const created = vault.initMasterKey(stateDir);
     const st = vault.vaultStatus(stateDir);
-    console.log(JSON.stringify({ ok: true, created: true, masterKeyPath: mp, keyId: st.keyId }, null, 2));
+    console.log(JSON.stringify({ ok: st.ok, ...(created ? { created } : { existed: true }), masterKeyPath: mp, keyId: st.keyId }, null, 2));
     return;
   }
 

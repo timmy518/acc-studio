@@ -2,14 +2,20 @@
 
 // A person selects a Gemini tab and an ACC conversation. Each question needs
 // explicit input. Only an approved collaboration can start a CLI turn.
-const { randomUUID, randomBytes } = require('node:crypto');
+const crypto = require('node:crypto');
+const { randomUUID, randomBytes } = crypto;
 const fs = require('node:fs');
 const os = require('node:os');
-const { createGeminiTools, options, contextOf, prompt, action, maxResult } = require('./gemini-tools');
+const { createGeminiTools, safe, options, contextOf, prompt, action, maxResult } = require('./gemini-tools');
 const { byLang } = require('./prompts');
 
+function safeStrEq(a, b) {
+  return typeof a === 'string' && typeof b === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) &&
+    crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+
 function createGeminiWeb({
-  json, readBody, isLoopback, chromeLogin, browserPane, remoteAllowed, findConversation, cache, refresh, broadcast, LOG,
+  json, readBody, isLoopback, isHttps, chromeLogin, browserPane, remoteAllowed, findConversation, cache, refresh, broadcast, LOG,
   extensionZip, workspace, now = Date.now, idle = 45000, limit = 3600000, deadline = 300000
 }) {
   const links = new Map();
@@ -164,7 +170,7 @@ function createGeminiWeb({
     const id = randomUUID(), sender = {key:{},valid:()=>me.status === 'running' && !me.stopped};
     const entry = {conv,hub:account,owner:account.owner};
     const pending = {id,conv,entry};
-    const question = '[' + me.agent + ' → Gemini Web]\n' + body.question;
+    const question = '[' + me.agent + ' → Gemini Web]\n' + safe(body.question);
     entry.task = {...options({}),id,wire:id,agent:me.agent,question,out:question,
       sender,remote:false,grant:directGrant(entry,false,true),cwd:c.cwd,until:now()+deadline,step:'waiting',
       complete(code,answer) {
@@ -183,7 +189,7 @@ function createGeminiWeb({
     const send = data => json(res, 200, { ok: true, ...data });
     const remote = !isLoopback(req);
     if (req.method !== 'POST' || req.headers['x-agent-chat'] !== '1' ||
-        (remote && !req.headers.origin?.startsWith('https://')) ||
+        (remote && (!req.headers.origin?.startsWith('https://') || (isHttps && !isHttps(req)))) ||
         (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) return fail('blocked', 403);
     let b;
     try { b = JSON.parse(await readBody(req, 900000)); } catch { return fail('invalid'); }
@@ -232,7 +238,7 @@ function createGeminiWeb({
     }
     if (op === 'pollAccount' || op === 'closeAccount' || op === 'setAutoApprove') {
       if (!account || b.link !== account.id) return fail('offline',409);
-      if (b.key !== account.key || who.key !== account.owner.key || remote !== account.remote) return fail('blocked',403);
+      if (!safeStrEq(b.key, account.key) || who.key !== account.owner.key || remote !== account.remote) return fail('blocked',403);
       if (op === 'closeAccount') { closeAccount(); return send({state:'offline'}); }
       if (op === 'setAutoApprove') {
         if (typeof b.autoApprove !== 'boolean') return fail('invalid');
@@ -342,7 +348,7 @@ function createGeminiWeb({
       } else return fail('stale',409);
       return send(state(e,who,remote));
     }
-    if (h.key !== b.key || h.owner.key !== who.key || h.remote !== remote) return fail('blocked',403);
+    if (!safeStrEq(h.key, b.key) || h.owner.key !== who.key || h.remote !== remote) return fail('blocked',403);
     h.seen = now();
     if (!e.hub && op === 'close') { drop(e); return send({state:'offline'}); }
     if (!e.hub && op === 'poll') {

@@ -108,6 +108,7 @@ function createRemoteTurn({
       broadcast('job.session', { jobId: job.id, agent: job.agent, sessionId: job.sessionId, root: jobRoot(job) || job.sessionId });
       const workerPrompt = withHistory(job, prompt);
 
+      const readOnly = job.mode === 'readonly' || job.mode === 'plan';
       let repoUrl = null, branch = null, pushBranch = null;
       if (job.studio && versions) {
         const s = versions.studio;
@@ -116,7 +117,7 @@ function createRemoteTurn({
         const advBase = (process.env.CLUSTER_ADVERTISE_URL || ('http://127.0.0.1:' + PORT)).replace(/\/+$/, '');
         repoUrl = advBase + '/work-git/' + path.basename(gitDir(s, job.studio.p));
         branch = 'tasks/' + job.studio.task;
-        pushBranch = 'turn-' + String(job.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+        if (!readOnly) pushBranch = 'turn-' + String(job.id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
       }
       broadcast('job.note', { jobId: job.id, note: T`NAS 코디네이터 → 원격 PC 워커로 ${NAME[job.agent] || job.agent} 실행 위임 중…` });
       const ct = cluster.enqueueTask({
@@ -138,8 +139,10 @@ function createRemoteTurn({
       } finally {
         remoteTaskJobs.delete(ct.taskId);
       }
-      if (done.status === 'done' && done.result?.pushedBranch && job.studio && versions) {
-        receiveBranch(job, done.result.pushedBranch);
+      if (done.status === 'done' && done.result?.pushedBranch != null) {
+        // The worker returns the short name. Studio prefixes refs/heads/inbox/ itself.
+        if (!pushBranch || done.result.pushedBranch !== pushBranch) throw Error('Unexpected worker branch');
+        receiveBranch(job, pushBranch);
       }
       return complete(job, done);
     } catch (e) {

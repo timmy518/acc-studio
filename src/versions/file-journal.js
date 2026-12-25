@@ -13,12 +13,14 @@ const chunkBytes = 1024 * 1024;
 // The sign-in password folder (<program folder>\access, or LIVE_VIEW_TOKEN_DIR) is left out by its full path (live-view.js passes
 // it in), not by the name "access", which project folders use too; password.txt is caught by `privateFile` in any folder.
 // 접속용 비밀번호 is its name up to 1.3.0.
-const skip = /^(?:\.git|\.jj|\.dolt|node_modules|__pycache__|\.venv|\.ssh|\.aws|\.gnupg|\.codex|\.claude|\.gemini|\.config|appdata|handoff|backups?|agentchat-secrets|접속용 비밀번호|lab-data|\.env|\.kube|\.docker)$/i;
-const privateFile = /(?:password|비밀번호|credentials|secrets?|master\.key|login-auth|webchat-logins|option-a\.local|worker-models-cache|\.sqlite(?:3)?(?:-wal|-shm)?$)/i;
+const skip = /^(?:\.git|\.jj|\.dolt|node_modules|__pycache__|\.venv|\.config|appdata|backups?|lab-data|\.env)$/i;
+// Source and documentation often describe credentials or implement the vault.
+const privateFile = /^(?!.*\.(?:[cm]?[jt]sx?|mdx?)$).*(?:password|비밀번호|credentials|secrets?|master\.key|login-auth|webchat-logins|option-a\.local|worker-models-cache|\.sqlite(?:3)?(?:-wal|-shm)?$)/i;
 const unknown = Symbol('unobserved');
 const inside = (dir, p) => {const r=path.relative(dir,p);return !path.isAbsolute(r) && r!=='..' && !r.startsWith('..'+path.sep);};
 const missing = error => error.code==='ENOENT' || error.code==='ENOTDIR';
-const secretDir = /^(?:\.ssh|\.aws|\.gnupg|\.codex|\.claude|\.gemini|\.kube|\.docker|agentchat-secrets|handoff|접속용 비밀번호)$/i;
+const secretDir = /^(?:\.azure|cli-accounts|\.ssh|\.aws|\.gnupg|\.codex|\.claude|\.gemini|\.kube|\.docker|agentchat-secrets|handoff|접속용 비밀번호)$/i;
+const excludedName = name => skip.test(name) || secretDir.test(name) || privateFile.test(name) || sensitive(name);
 const digest = b => crypto.createHash('sha256').update(b).digest('hex');
 
 class FileJournal {
@@ -95,7 +97,7 @@ class FileJournal {
       .run(s.id,new Date().toISOString(),file,source,before,after,status).lastInsertRowid;
   }
   managed(turn, task, actor, file, before, after){
-    if(before===after || file.split('/').some(p=>skip.test(p)||privateFile.test(p)||sensitive(p)))return;
+    if(before===after || file.split('/').some(excludedName))return;
     const state=turn || {id:'studio:'+task.id+':'+(actor||'user')};
     if(!turn)this.db.prepare('INSERT OR IGNORE INTO file_journal_turns VALUES(?,?,?,NULL)').run(state.id,'studio-task:'+task.id,actor||'user');
     for(const key of [before,after])if(key)this.save(this.v.object(key),key);
@@ -110,7 +112,7 @@ class FileJournal {
     const full=path.resolve(s.dir,input), rel=path.relative(s.dir,full);
     if(!rel || !inside(s.dir,full)||!this.inScope(s,full)||this.excluded.some(p=>inside(p,full)))return null;
     const parts=rel.split(path.sep);
-    if(s.dir.split(path.sep).some(p=>secretDir.test(p)) || parts.some(p=>p.includes(':') || skip.test(p)||privateFile.test(p)||sensitive(p)))return null;
+    if(s.dir.split(path.sep).some(p=>secretDir.test(p)) || parts.some(p=>p.includes(':') || excludedName(p)))return null;
     if(path.relative(s.dir,fs.realpathSync(s.dir))!=='')return null;
     let p=s.dir;
     for(const part of parts){

@@ -97,6 +97,8 @@ async function queueTest() {
     const records=fs.readFileSync(log,'utf8').trim().split('\n').map(s=>JSON.parse(s));
     assert.equal(records.filter(e=>!!e.geminiWeb).length,4);
     for (const agent of agents) assert.ok(records.some(e=>e.agent===agent && e.role==='assistant'),agent+' missing');
+    // The account grant covers CLI questions too. Withdraw it before testing manual review.
+    assert.equal((await gw('setAutoApprove',{...channel,autoApprove:false})).autoApprove,false);
     // Start a normal user turn on the isolated server. Its fake CLI exposes
     // its own temporary test key for exercising the actual stdio MCP helper.
     fs.writeFileSync(path.join(profile,'fake.json'),JSON.stringify({args:true,delay:{codex:6000}}));

@@ -92,20 +92,28 @@ function armPendingGrant(entry) {
   if (entry.session) entry.session.armed = true;
   pendingGrantTimer = setTimeout(() => clearPendingGrant(), 120000);
 }
+// Both the popup and onAdded may report the same grant. Only the worker
+// writes the address, after rechecking it against the current profile.
+async function finishProfileGrant(target) {
+  await profile.ready;
+  if (!await profile.allowed(target.server) || pendingGrant !== target) return;
+  clearPendingGrant('profile');
+  const saved = profile.saved();
+  if (Date.now() < target.expires && (!saved || saved === target.server)) await profile.completeRemember(target.server);
+}
 chrome.permissions.onAdded?.addListener(async () => {
   try {
     let target = pendingGrant;
     if (!target && chrome.storage.session?.get) {
       const saved = (await chrome.storage.session.get(pendingProfileKey))[pendingProfileKey];
-      if (saved?.server && Date.now() < saved.expires) target = { kind: 'profile', server: saved.server, expires: saved.expires };
+      if (pendingGrant) return;
+      if (saved?.server && Date.now() < saved.expires) pendingGrant = target = { kind: 'profile', server: saved.server, expires: saved.expires };
     }
     if (!target || Date.now() >= target.expires) return clearPendingGrant();
     if (target.kind === 'profile') {
-      if (!await profile.allowed(target.server)) return;
-      clearPendingGrant('profile');
-      await profile.completeRemember(target.server);
+      await finishProfileGrant(target);
     } else if (target.kind === 'gemini') {
-      if (!await chrome.permissions.contains(geminiGrant)) return;
+      if (!await chrome.permissions.contains(geminiGrant) || pendingGrant !== target) return;
       const { session, options } = target;
       pendingGrant = null;
       clearTimeout(pendingGrantTimer);
@@ -219,7 +227,11 @@ async function selectTab(v, initial = false, ordinary = false) {
         target:{tabId:tab.id,frameIds:[0]},world:'ISOLATED',args:[tab.url],
         func: url => location.href===url && document.documentElement.dataset.accChrome==='v1'
       });
-      if (r?.frameId===0 && r.documentId && r.result) key = {profile:true,doc:r.documentId,server:u.origin};
+      if (r?.frameId===0 && r.documentId && r.result) {
+        // The page marker alone cannot replace a trusted origin or select a target tab.
+        const saved = profile.saved();
+        key = saved && saved !== u.origin ? 'conflict' : {profile:true,doc:r.documentId,server:u.origin};
+      }
     }
     if (!current()) return;
     // ON can also mean "manage my link". Do not grant an unrelated site
@@ -244,6 +256,7 @@ async function selectTab(v, initial = false, ordinary = false) {
   }
   const s = createSession('tab',v.tabId);
   display(v,s);
+  if (key === 'conflict') return s.publish({state:'conflict',setup:true,ended:true});
   startTab(s,key);
 }
 chrome.runtime.onConnect.addListener(port=>{
@@ -284,6 +297,15 @@ chrome.runtime.onConnect.addListener(port=>{
         return;
       }
       if (s.closed || msg.type==='view') return;
+      if (s.kind==='gemini' && msg.type==='denied') {
+        if (pendingGrant?.options?.search===msg.search) clearPendingGrant('gemini',s);
+        return;
+      }
+      if (s.setup && msg.type==='profileGranted') {
+        const target = pendingGrant;
+        if (target?.kind==='profile' && target.server===s.data.server) await finishProfileGrant(target);
+        return;
+      }
       if (msg.type==='ordinary' && s.kind==='gemini' && !s.keep) {
         if (!await s.original() || v.current!==s || s.keep) return s.stop('offline');
         return await selectTab(v,false,true);
@@ -349,8 +371,9 @@ function attach(url, name) {
 
   const privateArea = 'script,style,noscript,template,iframe,object,embed,svg,input,textarea,select,[contenteditable],[role="textbox"],[aria-hidden="true"],[hidden],[inert]';
   function visible(el) {
+    const st = getComputedStyle(el);
     return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
-      getComputedStyle(el).fontSize !== '0px' && el.getClientRects().length > 0;
+      (st.opacity === '' || Number(st.opacity) >= 0.05) && st.fontSize !== '0px' && el.getClientRects().length > 0;
   }
   function describe(el) {
     if (!el?.isConnected || !visible(el) || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[contenteditable]') ||
@@ -359,9 +382,10 @@ function attach(url, name) {
     const x = r.x + r.width / 2, y = r.y + r.height / 2;
     if (!r.width || !r.height || !el.contains(document.elementFromPoint(x, y))) return;
     const fill = el.matches('textarea,input[type="text"],input[type="search"],input:not([type])');
+    if ((fill || el.matches('button,input[type="submit"]')) && Array.from(el.form?.elements || []).some(x => x.type === 'password')) return;
     if (fill) {
       if (el.value || (el.autocomplete && !['off', 'on'].includes(el.autocomplete)) ||
-          el.form?.querySelector('input[type="password"]') || getComputedStyle(el).webkitTextSecurity !== 'none') return;
+          getComputedStyle(el).webkitTextSecurity !== 'none') return;
     } else if (!el.matches('button,a[href]') || el.matches('[download]') ||
         (el.matches('a') && (el.protocol !== 'https:' || el.username || el.password))) return;
     const label = (el.getAttribute('aria-label') || (fill ? el.labels?.[0]?.innerText || el.placeholder : el.innerText) || el.title || '').trim();

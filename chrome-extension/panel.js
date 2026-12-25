@@ -1,5 +1,9 @@
 'use strict';
 
+// Shared by the tab and Gemini review panes. Preserve tabs and line breaks.
+function previewText(value) {
+  return String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '\ufffd');
+}
 function parse(value) {
   const m = /^ACC1:([1-9]\d{0,4}):([a-zA-Z0-9_-]{43})$/.exec(value);
   if (m && Number(m[1]) <= 65535) return { port: m[1], token: m[2] };
@@ -14,7 +18,9 @@ function drawTab(d,mount) {
   el('conversation').textContent=conversation || '';
   const labels = {
     setup: [T('로그인한 ACC에 자동 연결', 'Connect through your ACC login'),
-      T('아래 주소가 내 ACC인지 확인한 뒤 Chrome에서 이 사이트를 허용하세요. 이후에는 공유할 탭에서 아이콘을 누르면 됩니다. 이 프로필에 저장한 기존 주소가 있으면 바뀝니다.', 'Check your ACC address below, then allow this site in Chrome. After setup, click the icon on the tab you want to share. This replaces any previous ACC address in this profile.')],
+      T('아래 주소가 내 ACC인지 확인한 뒤 Chrome에서 이 사이트를 허용하세요. 이후에는 공유할 탭에서 아이콘을 누르면 됩니다.', 'Check your ACC address below, then allow this site in Chrome. After setup, click the icon on the tab you want to share.')],
+    conflict: [T('다른 ACC 주소가 등록되어 있습니다', 'Another ACC address is registered'),
+      T('주소를 바꾸려면 기존 ACC 탭에서 확장 아이콘을 누르고 이 주소 자동 연결을 해제하세요.', 'To change addresses, open the extension on the registered ACC tab and choose Forget this ACC address.')],
     enabled: [T('자동 연결이 켜졌습니다', 'Auto-connect is on'),
       T('ACC에서 대화를 선택하고 팝업을 닫으세요. 같은 Chrome에서 공유할 HTTPS 탭의 확장 아이콘을 누르면 코드 없이 연결됩니다.', 'Choose a conversation in ACC and close the popup. Click the extension icon on the HTTPS tab you want to share in the same Chrome profile. No code is needed.')],
     blocked: [T('ACC 로그인을 확인하세요', 'Check your ACC login'),
@@ -75,9 +81,9 @@ function drawTab(d,mount) {
     chrome_click: T('누르기', 'Click'),
     chrome_fill: T('빈 칸에 입력', 'Fill an empty field')
   };
-  $('#operation').textContent = pending ? pending.agent + ' · ' + verbs[pending.type] : '';
-  $('#target').textContent = pending?.target || '';
-  $('#text').textContent = pending?.text || '';
+  $('#operation').textContent = pending ? previewText(pending.agent) + ' · ' + verbs[pending.type] : '';
+  $('#target').textContent = previewText(pending?.target);
+  $('#text').textContent = previewText(pending?.text);
   $('#text').hidden = !pending?.text;
   $('#allow').textContent = T('한 번 허용', 'Allow once');
   $('#reject').textContent = T('거절', 'Deny');
@@ -152,8 +158,9 @@ function drawTab(d,mount) {
     button.disabled=true;
     send('armProfile');
     try {
-      const ok=await profile.remember(server);
-      if (model.id===current) send(ok?'registered':'denied');
+      const u=new URL(server);
+      const ok=await chrome.permissions.request({origins:[u.protocol+'//'+u.hostname+'/*']});
+      if (model.id===current) send(ok?'profileGranted':'denied');
     } catch { if (model.id===current) send('denied'); }
     finally { button.disabled=false; }
   };

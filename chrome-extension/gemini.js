@@ -80,7 +80,7 @@ function drawGemini(d,mount) {
   $('forgetThreads').disabled=changing;
   if (d.forgotten) $('forgetThreads').textContent=T('대화 연결을 지웠습니다','Saved matches removed');
   $('check').hidden=state!=='review';
-  $('question').textContent=d.question || '';
+  $('question').textContent=previewText(d.question);
   $('retry').hidden=!['choose','missing'].includes(state);
   $('ordinary').hidden=!!active || ended;
   $('destination').hidden=!server;
@@ -110,6 +110,7 @@ function drawGemini(d,mount) {
       }
     } catch {}
     finally {button.disabled=false;}
+    if (model.id===id) send('denied',{search:d.search});
     if (model.id===id) $('description').textContent=T('계정을 연결하려면 Gemini 사이트 권한을 허용하세요.','Allow access to the Gemini site to connect this account.');
   };
   auto.onchange=()=>{

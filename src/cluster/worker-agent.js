@@ -11,10 +11,24 @@ const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { findBin } = require('../studio/ops/studio-bins');
 const { createCodexModelList } = require('../server/codex-models');
-const { probeTailscalePeers } = require('./cluster-coordinator');
+const { cleanChildEnv } = require('../server/cli-runtime');
+const { probeTailscalePeers, validModel, validEffort } = require('./cluster-coordinator');
 const APPROVAL_MCP = path.resolve(__dirname, '..', '..', 'hooks', 'approval-mcp.js');
 
-const execFileAsync = promisify(execFile);
+const execAsync = promisify(execFile);
+function workerEnv(extra) {
+  return cleanChildEnv({ AGENTS_HANDOFF_SKIP: '1', ...extra });
+}
+function execFileAsync(bin, args, options) {
+  return execAsync(bin, args, { ...options, env: workerEnv(options.env) });
+}
+function codexOverrides() {
+  // The app server merges these into process.env before dropping undefined keys.
+  const clean = workerEnv();
+  const overrides = { AGENTS_HANDOFF_SKIP: '1' };
+  for (const key of Object.keys(process.env)) if (!Object.hasOwn(clean, key)) overrides[key] = undefined;
+  return overrides;
+}
 const ALLOWED_COMPUTE_BINS = new Set(['node', 'python', 'py', 'pytest', 'git', 'jj', 'dolt']);
 
 async function detectAgyModelsAsync() {
@@ -22,8 +36,7 @@ async function detectAgyModelsAsync() {
   if (!agy) return [];
   try {
     const r = await execFileAsync(agy, ['models'], {
-      encoding: 'utf8', windowsHide: true, timeout: 15000,
-      env: { ...process.env, AGENTS_HANDOFF_SKIP: '1' }
+      encoding: 'utf8', windowsHide: true, timeout: 15000
     });
     return String(r.stdout || '').split(/\r?\n/)
       .map(l => l.split('\t'))
@@ -84,7 +97,7 @@ function runAgyAcp(bin, { cwd, prompt, mode, model, timeoutMs, emitLine, request
   return new Promise((resolve, reject) => {
     const child = spawn(bin, ['acp'], {
       cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...process.env, AGENTS_HANDOFF_SKIP: '1' }
+      env: workerEnv()
     });
     let buf = '', stderr = '', seq = 0, live = false, ended = false, dead = false, textOut = '', denied = '';
     const waiting = new Map();
@@ -117,10 +130,10 @@ function runAgyAcp(bin, { cwd, prompt, mode, model, timeoutMs, emitLine, request
       const kind = String(tc.kind || '');
       const file = String(args.Path || args.AbsolutePath || args.TargetFile || ((tc.locations || [])[0] || {}).path || '');
       const target = String(args.CommandLine || file || args.Url || args.Query || tc.title || '').slice(0, 300);
-      const writes = /^(edit|delete|move|execute|switch_mode)$/.test(kind);
       if (mode === 'readonly' || mode === 'plan') {
-        if (writes) { denied = `${name} ${target}`.trim(); return no(); }
-        return yes();
+        if ((tc.kind === 'read' || tc.kind === 'search') && !args.CommandLine && !args.command) return yes();
+        denied = [name, target].join(' ').trim();
+        return no();
       }
       if (mode === 'bypass') return yes(); // 권한 무시: nothing is asked
       if (/^(read|search|fetch|list)$/.test(kind) && !args.CommandLine) return yes();
@@ -217,7 +230,7 @@ function runCliWithStdin(bin, args, { cwd, stdinText, timeoutMs, onLine, extraEn
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, {
       cwd, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
-      env: { ...process.env, AGENTS_HANDOFF_SKIP: '1', ...(extraEnv || {}) }
+      env: workerEnv(extraEnv)
     });
     let stdout = '', stderr = '', lineBuf = '', killed = false;
     const timer = setTimeout(() => {
@@ -298,8 +311,8 @@ function createWorker(opts = {}) {
   let activeJobs = 0;
   let hbTimer = null;
   let approvalBridge = null;
-  let approvalBridgePort = 0;
-  const activeTaskFlushers = new Map(); // taskId -> flushStream()
+  let bridgeReady = null;
+  const approvals = new Map(); // taskId -> { key, flushStream }
   let cachedCaps = null;
   let cachedModels = opts.models ? { ...opts.models } : { codex: [], antigravity: [] };
   let agyProbed = !!opts.models;
@@ -308,19 +321,29 @@ function createWorker(opts = {}) {
   });
 
   async function ensureApprovalBridge() {
-    if (approvalBridge && approvalBridgePort) return approvalBridgePort;
+    if (bridgeReady) return bridgeReady;
     approvalBridge = http.createServer(async (req, res) => {
       if (req.method !== 'POST' || req.url !== '/api/approval/ask') {
         res.writeHead(404); return res.end('{"behavior":"deny"}');
       }
-      let body = '';
-      for await (const ch of req) body += ch;
-      let b = {};
-      try { b = JSON.parse(body || '{}'); } catch {}
-      const taskId = String(b.jobId || '');
+      const header = req.headers['x-agent-key'];
+      const deny = () => { res.writeHead(403); res.end('{"behavior":"deny"}'); };
+      if (!header) return deny();
       try {
-        const fl = activeTaskFlushers.get(taskId);
-        if (fl) await fl();
+        let size = 0;
+        const chunks = [];
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 4 * 1024 * 1024) return deny();
+          chunks.push(chunk);
+        }
+        const b = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const taskId = String(b.jobId || '');
+        const entry = approvals.get(taskId);
+        const supplied = Buffer.from(header, 'utf8');
+        if (!entry || supplied.length !== entry.key.length || !crypto.timingSafeEqual(supplied, entry.key)) return deny();
+        await entry.flushStream();
+        if (approvals.get(taskId) !== entry) return deny();
         const ans = await api('/api/cluster/approval', {
           taskId,
           workerId,
@@ -336,24 +359,24 @@ function createWorker(opts = {}) {
         return res.end(JSON.stringify({ behavior: 'deny', message: '원격 승인 요청 실패: ' + (e && e.message || '') }));
       }
     });
-    await new Promise((resolve, reject) => {
-      approvalBridge.once('error', reject);
-      approvalBridge.listen(0, '127.0.0.1', () => {
-        approvalBridgePort = approvalBridge.address().port;
-        approvalBridge.unref();
-        resolve();
+    const server = approvalBridge;
+    bridgeReady = new Promise((resolve, reject) => {
+      server.once('error', err => { bridgeReady = null; reject(err); });
+      server.listen(0, '127.0.0.1', () => {
+        server.unref();
+        resolve(server.address().port);
       });
     });
-    return approvalBridgePort;
+    return bridgeReady;
   }
 
   // The cluster token goes only to the coordinator itself: a repository anywhere else gets no token header.
   function gitAuthFor(url) {
-    if (!token) return [];
-    try { if (new URL(url).origin !== new URL(coordinator).origin) return []; } catch { return []; }
-    return ['-c', 'http.extraHeader=X-Cluster-Token: ' + token];
+    if (!token) return {};
+    try { if (new URL(url).origin !== new URL(coordinator).origin) return {}; } catch { return {}; }
+    return { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.extraHeader', GIT_CONFIG_VALUE_0: 'X-Cluster-Token: ' + token };
   }
-  // A task's branch name is only ever a branch name (no option, no "..", no control characters)
+  // A task branch must never be parsed as an option.
   function safeBranch(b) {
     const s = String(b || '').trim();
     if (!s) return '';
@@ -407,7 +430,7 @@ function createWorker(opts = {}) {
         const git = findBin('git') || 'git';
         const repoUrl = resolveRepoUrl(task.repoUrl);
         const gitAuth = gitAuthFor(repoUrl);
-        await execFileAsync(git, [...gitAuth, 'clone', '--depth', '1', '--', repoUrl, cwd], { windowsHide: true, timeout: 60000 });
+        await execFileAsync(git, ['clone', '--depth', '1', '--', repoUrl, cwd], { env: gitAuth, windowsHide: true, timeout: 60000 });
       }
       try {
         if (p.script && (p.runtime === 'node' || p.runtime === 'python')) {
@@ -424,7 +447,8 @@ function createWorker(opts = {}) {
         if (p.bin) {
           const baseBin = path.basename(String(p.bin)).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase();
           if (!ALLOWED_COMPUTE_BINS.has(baseBin)) throw Error('허용되지 않은 원격 실행기: ' + p.bin);
-          const resolved = baseBin === 'node' ? process.execPath : (findBin(baseBin) || p.bin);
+          const resolved = baseBin === 'node' ? process.execPath : findBin(baseBin);
+          if (!resolved) throw Error('원격 실행기를 찾을 수 없습니다: ' + baseBin);
           const args = Array.isArray(p.args) ? p.args.map(String) : [];
           const r = await execFileAsync(resolved, args, {
             cwd, encoding: 'utf8', windowsHide: true, timeout: Math.min(Number(p.timeoutMs) || 60000, 300000), maxBuffer: 8 * 1024 * 1024
@@ -442,13 +466,15 @@ function createWorker(opts = {}) {
       if (!['claude', 'codex', 'antigravity'].includes(agent)) throw Error('지원하지 않는 원격 모델: ' + agent);
       const prompt = String(p.prompt || '');
       const mode = String(p.mode || 'safe');
-      const model = String(p.model || '').trim();
-      const effort = String(p.effort || '').trim();
+      const model = p.model ?? '';
+      const effort = p.effort ?? '';
+      if (model !== '' && !validModel(model)) throw Error('잘못된 모델 이름입니다.');
+      if (effort !== '' && !validEffort(effort)) throw Error('잘못된 추론 강도입니다.');
       const timeoutMs = Math.min(Math.max(Number(p.timeoutMs) || 240000, 5000), 900000);
       fs.mkdirSync(workDir, { recursive: true });
       let cwd = workDir;
       let tempClone = false;
-      let pushAuth = [];
+      let pushAuth = {};
       const git = findBin('git') || 'git';
       if (task.repoUrl) {
         const repoUrl = resolveRepoUrl(task.repoUrl);
@@ -456,17 +482,25 @@ function createWorker(opts = {}) {
         cwd = fs.mkdtempSync(path.join(workDir, 'agent-job-'));
         tempClone = true;
         const gitAuth = gitAuthFor(repoUrl); pushAuth = gitAuth;
-        await execFileAsync(git, [...gitAuth, 'clone', '--depth', '1', ...(branch ? ['-b', branch] : []), '--', repoUrl, cwd], {
-          windowsHide: true, timeout: 60000
+        await execFileAsync(git, ['clone', '--depth', '1', ...(branch ? ['-b', branch] : []), '--', repoUrl, cwd], {
+          env: gitAuth, windowsHide: true, timeout: 60000
         });
       } else if (task.projectId && opts.projectPaths && opts.projectPaths[task.projectId] && fs.existsSync(opts.projectPaths[task.projectId])) {
         cwd = opts.projectPaths[task.projectId];
       } else if (p.nasCwd && opts.nasDataRoot && typeof p.nasCwd === 'string' && p.nasCwd.startsWith('/data/')) {
-        // a /data/… folder of the NAS, mapped into this worker's copy of it: never outside that copy (a ".." in the path)
-        const root = path.resolve(opts.nasDataRoot);
-        const mapped = path.resolve(root, p.nasCwd.slice('/data/'.length).replace(/\//g, path.sep));
-        const inside = mapped === root || mapped.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
-        if (inside && fs.existsSync(mapped) && fs.statSync(mapped).isDirectory()) cwd = mapped;
+        const root = fs.realpathSync.native(opts.nasDataRoot);
+        const mapped = path.resolve(root, p.nasCwd.slice('/data/'.length));
+        const allowed = dir => {
+          const rel = path.relative(root, dir).split(path.sep).join('/');
+          return rel && !path.isAbsolute(rel) && !/^\.\.(?:\/|$)/.test(rel) &&
+            !/(?:^|\/)(?:handoff\/state|access|agentchat-secrets)(?:\/|$)/i.test(rel);
+        };
+        if (!allowed(mapped)) throw Error('허용하지 않는 NAS 작업 폴더입니다.');
+        if (fs.existsSync(mapped)) {
+          const real = fs.realpathSync.native(mapped);
+          if (!allowed(real) || !fs.statSync(real).isDirectory()) throw Error('허용하지 않는 NAS 작업 폴더입니다.');
+          cwd = real;
+        }
       }
       try {
         let answer = '', stderr = '';
@@ -494,12 +528,11 @@ function createWorker(opts = {}) {
           else if (!flushTimer) flushTimer = setTimeout(flushStream, 150);
         } : null;
 
-        if (emitLine) activeTaskFlushers.set(task.taskId, flushStream);
         try {
         if (customAgentExecutor) {
           const requestApproval = async (payload) => {
             if (emitLine) await flushStream();
-            return api('/api/cluster/approval', { taskId: task.taskId, workerId, ...payload });
+            return api('/api/cluster/approval', { ...payload, taskId: task.taskId, workerId });
           };
           const r = await customAgentExecutor({ agent, prompt, mode, model, effort, cwd, task, workerId, emitLine, requestApproval });
           if (emitLine) await flushStream();
@@ -523,7 +556,9 @@ function createWorker(opts = {}) {
               const bridgePort = await ensureApprovalBridge();
               args.push('--mcp-config', JSON.stringify({ mcpServers: { approvals: { command: process.execPath, args: [APPROVAL_MCP] } } }));
               args.push('--permission-prompt-tool', 'mcp__approvals__ask');
-              extraEnv = { AGENT_CHAT_PORT: String(bridgePort), AGENT_CHAT_JOB: task.taskId };
+              const key = crypto.randomBytes(32).toString('base64url');
+              approvals.set(task.taskId, { key: Buffer.from(key), flushStream });
+              extraEnv = { AGENT_CHAT_PORT: String(bridgePort), AGENT_CHAT_JOB: task.taskId, AGENT_CHAT_KEY: key };
             }
             useStdin = true;
           } else if (agent === 'codex') {
@@ -534,7 +569,7 @@ function createWorker(opts = {}) {
                 bin,
                 clientInfo: { name: 'agent_chat', title: 'Agent Chat Worker', version: '1.0.0' },
                 timeoutMs,
-                spawnEnv: () => ({ AGENTS_HANDOFF_SKIP: '1' }),
+                spawnEnv: codexOverrides,
                 onSession: (j, id, thread, settings) => { emitLine(JSON.stringify({ _cx: 'session', model: settings?.model || '' })); },
                 onText: (j, text) => { emitLine(JSON.stringify({ _cx: 'text', text })); },
                 onThink: (j, text) => { emitLine(JSON.stringify({ _cx: 'think', text })); },
@@ -596,14 +631,14 @@ function createWorker(opts = {}) {
           if (bin) {
             const r = useStdin
               ? await runCliWithStdin(bin, args, { cwd, stdinText, timeoutMs, onLine: emitLine, extraEnv })
-              : await execFileAsync(bin, args, { cwd, encoding: 'utf8', windowsHide: true, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, AGENTS_HANDOFF_SKIP: '1' } });
+              : await execFileAsync(bin, args, { cwd, encoding: 'utf8', windowsHide: true, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 });
             if (emitLine) await flushStream();
             answer = wantStream ? extractStreamAnswer(agent, streamedLines) : (r.stdout || '').trim();
             stderr = (r.stderr || '').trim();
           }
         }
         } finally {
-          activeTaskFlushers.delete(task.taskId);
+          approvals.delete(task.taskId);
         }
 
         let changedFiles = [];
@@ -619,7 +654,7 @@ function createWorker(opts = {}) {
               await execFileAsync(git, ['add', '-A'], { cwd, windowsHide: true });
               await execFileAsync(git, ['-c', 'user.name=Worker Agent', '-c', 'user.email=worker@localhost', 'commit', '-m', `worker(${agent}): ${task.label || task.taskId}`], { cwd, windowsHide: true });
               commit = (await execFileAsync(git, ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', windowsHide: true })).stdout.trim();
-              await execFileAsync(git, [...gitAuth, 'push', 'origin', `HEAD:refs/heads/inbox/${safeBranch}`], { cwd, windowsHide: true, timeout: 60000 });
+              await execFileAsync(git, ['push', 'origin', `HEAD:refs/heads/inbox/${safeBranch}`], { cwd, env: gitAuth, windowsHide: true, timeout: 60000 });
               pushedBranch = safeBranch;
             }
           }
@@ -744,7 +779,12 @@ function createWorker(opts = {}) {
   async function stop() {
     running = false;
     if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
-    if (approvalBridge) { try { approvalBridge.close(); } catch {} approvalBridge = null; approvalBridgePort = 0; }
+    if (approvalBridge) {
+      try { approvalBridge.close(); } catch {}
+      approvalBridge = null;
+      bridgeReady = null;
+      approvals.clear();
+    }
     try { await api('/api/cluster/unregister', { workerId }); } catch { /* ignore */ }
   }
 
