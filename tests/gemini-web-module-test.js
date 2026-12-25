@@ -217,6 +217,32 @@ test('account matching rejects missing, ambiguous, changed and untrusted account
   assert.equal((await identify(salt,nonce,true,selected.fingerprint)).error,'identity');
   context.location=new URL('https://other.example.org/app');
   assert.equal((await identify(salt,nonce,false)).error,'changed');
+
+  // Japanese locale label and <head> WIZ_global_data fallback (while rejecting signed-out pages).
+  const scripts=[];
+  let signedOut=false;
+  const ctx2=vm.createContext({
+    URL, TextEncoder, crypto:require('node:crypto').webcrypto, location:new URL('https://gemini.google.com/app'),
+    document:{
+      querySelectorAll:sel=>sel.includes('ServiceLogin') ? (signedOut ? [label('Sign in')] : []) :
+        sel.includes('Google アカウント') ? labels2 : [],
+      querySelector:q=>q.startsWith('rich-textarea')?{}:null,
+      head:{querySelectorAll:()=>scripts}
+    }
+  });
+  const labels2=[];
+  vm.runInContext('window=top=globalThis;\n'+source,ctx2);
+  const id2=vm.runInContext('identifyGemini',ctx2);
+  labels2.push(label('Google アカウント: ユーザー (jp@example.org)'));
+  const jp=await id2(salt,nonce,false);
+  assert.match(jp.fingerprint,/^[a-f0-9]{64}$/);
+  labels2.length=0;
+  scripts.push({textContent:'window.WIZ_global_data = {"oPEP7c":"wiz@example.org"};'});
+  const wiz=await id2(salt,nonce,false);
+  assert.match(wiz.fingerprint,/^[a-f0-9]{64}$/);
+  assert.notEqual(wiz.fingerprint,jp.fingerprint);
+  signedOut=true;
+  assert.equal((await id2(salt,nonce,false)).error,'identity');
 });
 
 test('a cold extension waits for its registered address and restores only an opted-in matching account once',async()=>{

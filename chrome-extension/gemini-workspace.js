@@ -9,14 +9,38 @@ async function identifyGemini(salt, nonce, original, expected) {
       current.password || original && (globalThis.accGeminiSelection?.nonce !== nonce ||
       globalThis.accGeminiSelection?.href !== current.href)) return {error:'changed'};
   const identity = () => {
-    const emails = new Set();
-    for (const a of document.querySelectorAll('a[href*="accounts.google.com/SignOutOptions"],' +
-        '[aria-label*="Google Account" i],[aria-label*="Google 계정"],[data-ogsr-up] [data-email]')) {
-      if (!a.getClientRects().length || a.closest('model-response,user-query,message-content,rich-textarea,[aria-hidden=true]')) continue;
-      const label = [a.getAttribute('aria-label'),a.title,a.getAttribute('data-email')].filter(Boolean).join(' ');
-      for (const m of label.matchAll(/[\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,}/g)) emails.add(m[0].toLowerCase());
+    const emailRe = /[\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,}/g;
+    const scan = (selector, exclude) => {
+      const found = new Set();
+      for (const a of document.querySelectorAll(selector)) {
+        if (!a.getClientRects().length || a.closest(exclude)) continue;
+        const label = [a.getAttribute('aria-label'),a.title,a.getAttribute('data-email'),a.getAttribute('alt')].filter(Boolean).join(' ');
+        for (const m of label.matchAll(emailRe)) found.add(m[0].toLowerCase());
+      }
+      return found;
+    };
+    const skip = 'model-response,user-query,message-content,rich-textarea,[aria-hidden=true]';
+    const primary = scan(
+      'a[href*="accounts.google.com/SignOutOptions"],a[href*="accounts.google.com/AccountChooser"],' +
+      '[aria-label*="Google Account" i],[aria-label*="Google 계정"],[aria-label*="Google アカウント"],' +
+      '[aria-label*="Google 账号"],[aria-label*="Google 帳戶"],[aria-label*="Cuenta de Google" i],' +
+      '[aria-label*="Compte Google" i],[aria-label*="Google-Konto" i],' +
+      '[data-ogsr-up] [data-email],[data-ogsr-up] [aria-label*="@"],[data-ogsr-up] a[href*="accounts.google.com"],' +
+      'header [aria-label*="@"],[role="banner"] [aria-label*="@"]', skip);
+    if (primary.size) return primary.size === 1 ? [...primary][0] : '';
+    const secondary = scan('a[aria-label*="@"],button[aria-label*="@"],[role="button"][aria-label*="@"]', 'main,' + skip);
+    if (secondary.size) return secondary.size === 1 ? [...secondary][0] : '';
+    const login = [...document.querySelectorAll('a[href*="accounts.google.com/ServiceLogin"]')].some(el => el.getClientRects().length && !el.closest(skip));
+    if (!login && document.head?.querySelectorAll) {
+      const wiz = new Set();
+      for (const sc of document.head.querySelectorAll('script')) {
+        const txt = sc.textContent || '';
+        if (!txt.includes('WIZ_global_data')) continue;
+        for (const m of txt.matchAll(/"oPEP7c"\s*:\s*"([\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,})"/g)) wiz.add(m[1].toLowerCase());
+      }
+      if (wiz.size === 1) return [...wiz][0];
     }
-    return emails.size === 1 ? [...emails][0] : '';
+    return '';
   };
   const email = identity();
   if (!email) return {error:'identity'};

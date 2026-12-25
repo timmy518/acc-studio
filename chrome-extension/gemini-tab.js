@@ -23,10 +23,12 @@ function installGeminiTab(name, nonce, workspace = false) {
   const blocked = () => all(document,
     '[role="dialog"][aria-modal="true"],dialog[open],button[aria-label^="Stop response" i],' +
     'button[aria-label^="Stop generating" i],button[aria-label*="응답 중지"],button[aria-label*="생성 중지"],' +
+    'button[aria-label*="回答を停止"],button[aria-label*="生成を停止"],' +
     'button[data-test-id="stop-button"],button.stop-button,.stop-icon').length > 0;
   function signedOut() {
     return all(document, 'a[href*="accounts.google.com/ServiceLogin"],a[aria-label="Sign in" i],' +
-      'button[aria-label="Sign in" i],a[aria-label="로그인"],button[aria-label="로그인"],[data-test-id="sign-in-button"]')
+      'button[aria-label="Sign in" i],a[aria-label="로그인"],button[aria-label="로그인"],' +
+      'a[aria-label="ログイン"],button[aria-label="ログイン"],[data-test-id="sign-in-button"]')
       .some(el => !el.closest('model-response,user-query'));
   }
   if (signedOut()) { close(); return 'login'; }
@@ -47,15 +49,17 @@ function installGeminiTab(name, nonce, workspace = false) {
         '.uploaded-file,.upload-file-chip,.upload-preview,.file-chip,.thumbnail-container,uploaded-file,inline-image,' +
         'img[src^="blob:"],img[src^="data:image/"],[data-test-id*="attachment-chip"],[data-test-id*="file-preview"],' +
         '[data-test-id="upload-preview"],[data-test-id*="file-chip"],[aria-label^="Remove attachment" i],' +
-        '[aria-label^="Remove file" i],[aria-label*="첨부파일 삭제"],[aria-label*="파일 삭제"]').length > 0;
+        '[aria-label^="Remove file" i],[aria-label*="첨부파일 삭제"],[aria-label*="파일 삭제"],' +
+        '[aria-label*="添付ファイルを削除"],[aria-label*="ファイルを削除"]').length > 0;
   }
   function sendButton(el) {
     const candidates = all(document,
       'button.send-button,button[data-test-id="send-button"],.send-button-container button,' +
-      'button[aria-label="Send message" i],button[aria-label="메시지 보내기"],button[aria-label="보내기"]');
+      'button[aria-label="Send message" i],button[aria-label="메시지 보내기"],button[aria-label="보내기"],' +
+      'button[aria-label="プロンプトを送信"],button[aria-label="メッセージを送信"],button[aria-label="送信"]');
     return only(candidates.filter(b => !b.matches(':disabled,[aria-disabled="true"]') &&
       !b.closest('model-response,user-query,[role="dialog"]') &&
-      !/stop|cancel|microphone|중지|취소|마이크/i.test(b.getAttribute('aria-label') || '') &&
+      !/stop|cancel|microphone|중지|취소|마이크|停止|キャンセル|マイク/i.test(b.getAttribute('aria-label') || '') &&
       (!b.closest('input-area-v2') || b.closest('input-area-v2').contains(el))));
   }
   function valid() {
@@ -132,8 +136,9 @@ function installGeminiTab(name, nonce, workspace = false) {
     // A pause in generation alone is insufficient. Wait for the response's
     // own completed actions, outside code blocks, and a stable answer.
     const controls = all(response, 'copy-button button,button[aria-label*="Copy" i],button[aria-label*="복사"],' +
-      'button[data-test-id="copy-button"],button[data-test-id="thumb-up-button"],button[aria-label*="Good response" i],' +
-      'button[aria-label*="좋은 답변"],button:has(mat-icon[fonticon="content_copy"])');
+      'button[aria-label*="コピー"],button[data-test-id="copy-button"],button[data-test-id="thumb-up-button"],' +
+      'button[aria-label*="Good response" i],button[aria-label*="좋은 답변"],button[aria-label*="高く評価"],' +
+      'button[aria-label*="良い回答"],button:has(mat-icon[fonticon="content_copy"]),button:has(mat-icon[fonticon="thumb_up"])');
     if (controls.some(b => !body.contains(b) && !b.closest('code-block,pre') && !b.disabled) &&
         Date.now() - t.stable >= 1800) finish(null, answer);
   }

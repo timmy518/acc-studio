@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/side-pane.md)
 
-> As of 2026-12-25 · v1.9.16
+> As of 2026-12-25 · v1.9.17
 
 The side pane opens to the right of the conversation. **File tabs** show files that models mention or change. **Terminal tabs** let you run commands and watch commands a model runs. Open a **browser tab** in the dedicated Chrome profile or [connect a Chrome tab](#connect-a-chrome-tab) where you have already signed in. For the rest of the window, see the [screen guide](screens.md) and [feature list](features.md).
 
@@ -291,7 +291,7 @@ When a Codex turn runs a shell command, the server collects its output as it com
 
 ## Connect a Chrome tab
 
-With **ACC Studio for Chrome 1.5.1** and the **1.9.16** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Install the extension and sign in to ACC on each device that shares an ordinary tab. Devices that only send questions to [Gemini Web](#gemini-web) can use the main PC’s connection.
+With **ACC Studio for Chrome 1.5.2** and the **1.9.17** direct PC server, sign in to ACC and connect a tab without copying a code. For example, when you open ACC on your laptop, you can share a tab from that laptop. Install the extension and sign in to ACC on each device that shares an ordinary tab. Devices that only send questions to [Gemini Web](#gemini-web) can use the main PC’s connection.
 
 In **Chrome 116 or later**, pin ACC from the Extensions menu. Click the icon to open a popup just below it. Click outside to hide the popup. Choose **Disconnect** to end sharing.
 
@@ -373,7 +373,7 @@ Site and global choices stay in this Chrome profile. Select **Revoke for this si
 
 ## Gemini Web
 
-With **1.9.16** on the PC and **ACC Studio for Chrome 1.5.1**, connect a Google account once to use [Gemini](https://gemini.google.com/app) across existing and future ACC conversations. Each conversation gets its own Gemini chat. The model, web limits and activity settings come from the signed-in Google account in Chrome. No API key is needed. ACC does not switch to the web service automatically when AGY reaches a limit.
+With **1.9.17** on the PC and **ACC Studio for Chrome 1.5.2**, connect a Google account once to use [Gemini](https://gemini.google.com/app) across existing and future ACC conversations. Each conversation gets its own Gemini chat. The model, web limits and activity settings come from the signed-in Google account in Chrome. No API key is needed. ACC does not switch to the web service automatically when AGY reaches a limit.
 
 ### Connect once for all conversations
 
