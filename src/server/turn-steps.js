@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 function createTurnSteps({
-  STATE_DIR, getTurnCtx, getVersions, broadcast, claudeSubs, claudeModelName,
+  STATE_DIR, getTurnCtx, getVersions, messenger, broadcast, claudeSubs, claudeModelName,
   claudeSubFiles, jobRoot, toolSummary, versionToolResult, T,
 }) {
   // ---------- the steps of a turn, for the "작업 과정" list above each answer ----------
@@ -17,6 +17,118 @@ function createTurnSteps({
   const baseName = p => String(p || '').replace(/\\/g, '/').split('/').filter(Boolean).pop() || '';
   const stepsFile = id => path.join(STEPS_DIR, String(id).replace(/[^\w.-]+/g, '_').slice(0, 120) + '.jsonl');
   const journal = require('./turn-step-store').createTurnStepStore(stepsFile);
+  // Keep the two sides of a question together, including a synchronous reply
+  // that never produced a separate "answer received" event. Do not serialize the
+  // messenger, its routing data, formatted prompts, waiters or delivery hooks.
+  function recentMessages(filter) {
+    try { return messenger?.list?.(filter) || []; }
+    catch { return []; } // Message history must never prevent the step journal from being written.
+  }
+  function exchanges(jobId, start, end, index) {
+    if (!jobId || !start) return [];
+    const rows = [];
+    const matches = index ? index.get(jobId) || [] : recentMessages(m => m.to?.jobId === jobId || m.from?.jobId === jobId);
+    for (const m of matches) {
+      const incoming = m.to?.jobId === jobId;
+      const ask = m.kind === 'question' || m.kind === 'instruction';
+      if (!ask && (!incoming || !['notice', 'result'].includes(m.kind) || m.meta?.noted)) continue;
+      // An authenticated reply can arrive during the inbox transport's
+      // acknowledgement delay. In that case the pump never sets deliveredAt.
+      if (incoming && m.state !== 'answered' && (!m.deliveredAt || ['pickup', 'undeliverable'].includes(m.state))) continue;
+      if (!m.createdAt || m.createdAt < start || (end && m.createdAt > end)) continue;
+      rows.push({
+        kind: ask && m.meta?.guidance ? 'guidance' : m.kind, at: m.createdAt, text: m.text, incoming,
+        from: m.from?.label || '', to: m.to?.label || '',
+        ...(ask && { number: m.id }),
+        ...(ask && m.answer && { answer: m.answer, answeredAt: m.answeredAt }),
+        ...(ask && !m.answer && m.error && { error: m.error }),
+      });
+    }
+    return rows;
+  }
+  function messageReader() {
+    const index = new Map();
+    for (const m of recentMessages()) {
+      for (const id of new Set([m.from?.jobId, m.to?.jobId])) {
+        if (!id) continue;
+        if (!index.has(id)) index.set(id, []);
+        index.get(id).push(m);
+      }
+    }
+    return record => {
+      if (Array.isArray(record.messages)) {
+        // A sender sometimes finishes before the other turn replies. Only
+        // update its own recorded question, never a reused message number.
+        const pending = record.messages.some(m => m?.number && !m.incoming && !m.answer);
+        if (!pending || !index.has(record.jobId)) return record.messages;
+        const updates = exchanges(record.jobId, record.started, record.ts, index);
+        return record.messages.map(m => m?.number && !m.incoming && !m.answer
+          ? updates.find(u => u.answer && u.number === m.number && u.at === m.at && u.text === m.text) || m : m);
+      }
+      const recent = exchanges(record.jobId, record.started, record.live ? null : record.ts, index);
+      if (record.live) return recent;
+      const calls = legacyMessages(record);
+      if (!recent.length) return calls;
+      return recent.concat(calls.filter(c => !recent.some(m =>
+        c.number ? c.number === m.number : c.text === m.text || c.text === m.answer)));
+    };
+  }
+  // Older journals may only have the explicit Agent Chat tool call. Recover
+  // the message field of known tools, never a shell command, prompt or output.
+  const oldMessages = new WeakMap();
+  const messageTool = /^(?:mcp__agentchat__|mcp:agentchat\/|mcp_agentchat_)(reply|send_to_conversation|command_workers)$/;
+  function legacyMessages(record) {
+    const { steps, jobId, agent, started, ts, session_id } = record;
+    if (!jobId || !agent || !started || !ts || !session_id || !steps?.length) return [];
+    if (oldMessages.has(steps)) return oldMessages.get(steps);
+    const result = [];
+    try {
+      if (steps.some(s => s?.kind === 'tool' && (s.tool === 'call_mcp_tool' || messageTool.test(s.tool)))) {
+        const ctx = getTurnCtx();
+        if (!ctx?.db || !ctx.getText) return [];
+        const turns = ctx.db.prepare('SELECT id FROM tc_turns WHERE job_id=? AND agent=? AND started_at=? ' +
+          'AND finished_at=? AND COALESCE(session_id,conv_root)=? LIMIT 2').all(jobId, agent, started, ts, session_id);
+        if (turns.length !== 1) return [];
+        const query = "SELECT tool,at_ms,input_ref,CASE WHEN output_bytes<=4096 THEN output_ref END AS receipt " +
+          "FROM tc_entries WHERE turn_id=? AND kind='tool' AND status='done' AND input_bytes<=131072 " +
+          "AND (tool='call_mcp_tool' OR tool GLOB 'mcp*agentchat*') ORDER BY seq";
+        for (const e of ctx.db.prepare(query).iterate(turns[0].id)) {
+          try {
+            const wrapped = e.tool === 'call_mcp_tool';
+            let tool = messageTool.exec(e.tool)?.[1];
+            if (!wrapped && !tool) continue;
+            const input = JSON.parse(ctx.getText(e.input_ref));
+            if (wrapped) {
+              if (input?.ServerName !== 'agentchat') continue;
+              tool = input.ToolName;
+            }
+            if (!['reply', 'send_to_conversation', 'command_workers'].includes(tool)) continue;
+            let args = wrapped ? input.Arguments : input?.arguments ?? input;
+            if (typeof args === 'string') args = JSON.parse(args);
+            if (tool === 'command_workers' && !['ask', 'message'].includes(args?.op)) continue;
+            if (typeof args?.message !== 'string' || !args.message.trim()) continue;
+            const kind = tool === 'reply' ? 'answer' : tool === 'command_workers' && args.op === 'message' ? 'guidance' :
+              args.as_user_instruction === true ? 'instruction' : 'question';
+            let number;
+            if (kind === 'answer') number = Number(args.id);
+            else if (e.receipt) {
+              try { number = JSON.parse(ctx.getText(e.receipt))?.messageId; } catch { /* an old CLI may store no receipt */ }
+            }
+            const at = new Date(Date.parse(started) + Math.max(0, e.at_ms || 0)).toISOString();
+            // An explicit worker call fixes the other job. This field is
+            // internal to matching and is not part of a history response.
+            const peer = tool === 'command_workers' && (args.op === 'ask' ? record.worker?.lead : args.id);
+            result.push({ kind, at, text: args.message.slice(0, 20000), legacy: true,
+              ...(typeof peer === 'string' && peer && { peer }),
+              ...(Number.isSafeInteger(number) && number > 0 && { number }) });
+          } catch { /* Skip malformed arguments, not the remaining calls. */ }
+        }
+      }
+      oldMessages.set(steps, result);
+    } catch { /* Older or disabled context store. */ }
+    return result;
+  }
+
   // Pre-1.7.1 journals stopped recording the main turn at 500. Keep the
   // originals immutable. A replaced file gives us new record objects and
   // invalidates this cache along with the journal's own cache.
@@ -38,6 +150,7 @@ function createTurnSteps({
   const turnStepStore = {
     append: journal.append,
     read: session => journal.read(session).map(withLegacyTail),
+    messageReader,
     toolPage(record, offset, limit, whole) {
       const context = getTurnCtx();
       if (!context?.jobSteps || !record.jobId) return [];
@@ -164,15 +277,20 @@ function createTurnSteps({
       const ended=job.ok?{}:{end:job.end||'error',request:clip(job.text,8000),error:clip(job.error,2000),text:clip(job.text_out,20000)};
       const leadership = job.command ? { command: { mode: job.command.mode, count: job.command.workers?.length }, model: job.model, effort: job.effort } :
         job.worker ? { worker: job.worker } : {};
-      turnStepStore.append(session, { ...leadership, ts: job.finishedAt, started: job.startedAt || job.createdAt || null, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: job.startedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(getVersions()?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null}:{}),...ended,stepsComplete:true,steps:job.steps||[] });
+      // Separate from steps so tool positions, subagent nesting and paging never shift.
+      const messages = getVersions() ? exchanges(job.id, job.startedAt || job.createdAt, job.finishedAt) : null;
+      turnStepStore.append(session, { ...leadership, ts: job.finishedAt, started: job.startedAt || job.createdAt || null, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: job.startedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(getVersions()?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null,messages}:{}),...ended,stepsComplete:true,steps:job.steps||[] });
     } catch (e) { /* the list is a convenience: a turn never fails over it */ }
   }
   // what the window draws a stopped or failed turn from (its card after a reload); older records have no end: the page guesses it from the reason
   const endedFields = r => (r.ok === false ? { ok: false, end: r.end || null, error: r.error || '', request: r.request || '', text: r.text || '', started: r.started || null, agent: r.agent || '' } : {});
-  function turnStepsFor(sessionIds) {
+  function turnStepsFor(sessionIds, includeMessages = false) {
     const out = [];
     for (const id of sessionIds) {
-      if (id) for (const record of turnStepStore.read(id)) out.push({ ...record });
+      if (id) for (const { messages, ...record } of turnStepStore.read(id)) {
+        if (includeMessages && messages) record.messages = messages;
+        out.push(record);
+      }
     }
     return out;
   }

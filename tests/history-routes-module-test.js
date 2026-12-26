@@ -68,7 +68,7 @@ function fixture() {
     assert.equal(result.count, 1);
     return result;
   }
-  return { ...routes, send, state, events, row, of: k => events.filter(e => e[0] === k) };
+  return { ...routes, send, state, events, row, store, cache, versions:deps.versions, of: k => events.filter(e => e[0] === k) };
 }
 
 test('entries select linked sessions before limiting and support full history', async () => {
@@ -229,6 +229,159 @@ test('export includes only the selected conversation and the summary handler req
   assert.equal(await f.send('summarize'), null);
   assert.equal((await f.send('summarize', { method: 'POST', body: { root: 'member' } })).code, 200);
   assert.deepEqual(f.of('summary')[0], ['summary', 'root']);
+});
+
+const highlights = 'steps?session=root&history=1&view=highlights';
+
+test('collection lists public entries across pages and leaves tool results in their original positions', async () => {
+  const f=fixture();
+  f.row.started='2026-12-10T02:59:00.000Z'; f.row.agent='codex';
+  f.row.steps=[...Array.from({length:502},()=>({kind:'tool',detail:'hidden tool'})),
+    {kind:'sum',label:'Two checks',at:3998}, {kind:'think',detail:'Rounding',at:3999,parent:'child'},
+    ...Array.from({length:115},(_,i)=>({kind:'say',at:4000+i,detail:'Progress '+i}))];
+  f.row.messages=[{kind:'question',number:1007,at:f.row.started,text:'Tax?',answer:'Included.',meta:{token:'hidden tool'}}];
+  f.cache.entries.push({role:'note',summary:'One note',session_id:'root',ts:time},
+    {role:'note',summary:'outside',session_id:'other',ts:time});
+  const [record]=(await f.send('steps?session=root&history=1&view=timeline&highlights=1')).data.records;
+  assert.equal(record.stepTotal,619);
+  assert.equal(record.highlightCount,118);
+  assert.equal(record.messages,undefined);
+  assert.equal(record.steps,undefined);
+  const all=(await f.send(highlights)).data;
+  assert.equal(all.total,119);
+  assert.equal(all.items.length,40);
+  assert.deepEqual(all.counts,{all:119,qa:1,think:1,say:115,sum:1,worker:0,note:1});
+  assert.equal(all.items[0].text,'One note');
+  assert.equal(all.items[1].step,619);
+  const rest=(await f.send(highlights+'&offset=40&limit=100')).data;
+  assert.equal(rest.items.length,79);
+  assert.equal(rest.items.at(-1).answer,'Included.');
+  assert.equal(rest.items.find(x=>x.kind==='think').child,true);
+  assert.doesNotMatch(JSON.stringify([all,rest]),/hidden tool|outside/);
+  assert.equal(f.of('toolPage').length,0);
+  assert.equal((await f.send(highlights+'&kind=qa&q=%231007')).data.total,1);
+  assert.equal((await f.send(highlights+'&q=INCLUDED')).data.total,1);
+  assert.equal((await f.send(highlights+'&turn=saved&kind=say')).data.items[0].text,'Progress 0');
+  assert.equal((await f.send(highlights+'&turn=saved&kind=note')).data.total,0);
+  assert.equal((await f.send(highlights+'&agent=claude')).data.total,0);
+  assert.equal((await f.send(highlights+'&offset=119')).data.items.length,0);
+});
+
+test('one exchange for both participants, one worker start/end and no grouping across restarts', async () => {
+  const f=fixture(), q={kind:'question',number:12,at:time,text:'Can I proceed?'};
+  f.row.agent='claude'; f.row.messages=[{...q,incoming:true,answer:'Yes.'}];
+  f.store.set('root',[{session_id:'root',jobId:'worker',agent:'codex',ts:time,started:'2026-12-10T02:59:30.000Z',
+    worker:{lead:'saved',number:44,model:'demo'},ok:true,steps:[],messages:[
+      {...q,incoming:false},{...q,at:'2026-12-10T02:59:32.000Z',text:'Earlier'}]}]);
+  const all=(await f.send(highlights)).data;
+  assert.equal(all.counts.qa,2);
+  assert.equal(all.counts.worker,2);
+  assert.deepEqual(all.items.filter(x=>x.kind==='worker').map(x=>x.state),['done','start']);
+  const pair=all.items.find(x=>x.text===q.text);
+  assert.equal(pair.turn,'saved'); assert.equal(pair.answer,'Yes.');
+  assert.equal((await f.send(highlights+'&turn=worker&kind=qa')).data.total,2);
+  assert.equal((await f.send(highlights+'&agent=claude&kind=qa')).data.total,1);
+  f.row.messages.push({...q,kind:'guidance',number:120,text:'Check #12 next.'});
+  assert.equal((await f.send(highlights+'&q=%2312')).data.total,2);
+  assert.equal((await f.send(highlights+'&q=%23120&kind=qa')).data.items[0].kind,'guidance');
+  assert.equal((await f.send(highlights+'&q=%2344&kind=worker')).data.total,2);
+});
+
+test('paging an active conversation does not repeat a row when another message arrives', async () => {
+  const f=fixture(), job={id:'active',root:'root',status:'running',agent:'codex',startedAt:time,steps:[
+    {kind:'say',detail:'Earlier',at:0},{kind:'say',detail:'Later',at:100},
+  ]};
+  f.state.jobs.set(job.id,job);
+  const first=(await f.send(highlights+'&limit=1')).data;
+  assert.equal(first.items[0].text,'Later');
+  job.steps.push({kind:'say',detail:'Just arrived',at:200});
+  const next=(await f.send(highlights+'&limit=1&offset=1&through='+encodeURIComponent(first.through))).data;
+  assert.equal(next.items[0].text,'Earlier');
+  assert.equal(next.total,2);
+  assert.equal((await f.send(highlights+'&limit=1')).data.items[0].text,'Just arrived');
+});
+
+test('cancelled workers never started, and a preemption is a stop, not a failed command', async () => {
+  const f=fixture();
+  f.store.set('root',['preempted','cancelled','timeout'].map((end,i)=>({
+    jobId:'w'+i,agent:'codex',session_id:'root',ts:time,started:'2026-12-10T02:58:00.000Z',
+    worker:{lead:'saved',number:i+1},steps:[],ok:false,end,
+  })));
+  const rows=(await f.send(highlights+'&kind=worker')).data.items;
+  assert.deepEqual(rows.filter(x=>x.number===1).map(x=>x.state),['stop','start']);
+  assert.deepEqual(rows.filter(x=>x.number===2).map(x=>x.state),['stop']);
+  assert.deepEqual(rows.filter(x=>x.number===3).map(x=>x.state),['fail','start']);
+});
+
+test('historical worker replies need one exact peer, number, direction and overlapping time span', async () => {
+  const f=fixture(), started='2026-12-10T02:59:00.000Z';
+  const question={kind:'question',number:15,at:'2026-12-10T02:59:10.000Z',legacy:true,peer:'saved',text:'Check tax?'};
+  const response={kind:'answer',number:15,at:'2026-12-10T02:59:30.000Z',legacy:true,text:'Yes, please.'};
+  Object.assign(f.row,{started,agent:'claude',messages:[response]});
+  const w={jobId:'worker',agent:'codex',session_id:'root',ts:time,started,worker:{lead:'saved',number:4},
+    steps:[],ok:true,messages:[question]};
+  f.store.set('root',[w]);
+  const qa=async (params='')=>(await f.send(highlights+'&kind=qa'+params)).data.items;
+  for (const query of ['', '&turn=saved', '&turn=worker', '&agent=codex', '&q=please']) {
+    const rows=await qa(query);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].answer,response.text);
+    assert.equal(rows[0].text,question.text);
+    assert.equal(rows[0].peer,undefined);
+  }
+  assert.equal((await qa())[0].turn,'saved');
+  for (const override of [{peer:'wrong'},{peer:undefined},{at:time},{at:'2026-12-09T10:00:00.000Z'},{number:16}]) {
+    w.messages=[{...question,...override}];
+    assert.equal((await qa()).length,2);
+  }
+  w.messages=[question];
+  f.row.messages=[response,{...response}];
+  assert.equal((await qa()).length,3);
+  w.messages=[response]; f.row.messages=[{...question,kind:'guidance',peer:'worker'}];
+  assert.equal((await qa())[0].kind,'guidance');
+  assert.equal((await qa())[0].answer,response.text);
+  w.worker.lead='other';
+  assert.equal((await qa()).length,2);
+});
+
+test('legacy version notes are read only for selected visible runs, in either language', async t => {
+  const f=fixture(), db = new (require('node:sqlite').DatabaseSync)(':memory:');
+  t.after(()=>db.close());
+  f.versions.db=db;
+  db.exec('CREATE TABLE events(seq INTEGER PRIMARY KEY,run,at,type,body)');
+  const add=(run,note,jobId='saved',type='job.note')=>db.prepare('INSERT INTO events(run,at,type,body) VALUES(?,?,?,?)')
+    .run(run,time,type,JSON.stringify({jobId,note}));
+  f.state.runs=[{version:'v',session_id:'member',jobId:'saved',ts:time,ok:true},
+    {version:'d',session_id:'gone',jobId:'deleted',ts:time,ok:true}];
+  add('v','질문 #1005 받음 · Codex: 준비됐나요?');
+  add('v','↩ 질문 #1005에 답함: 네.');
+  add('v','Answer #1006 received · Claude: Done.');
+  add('v','Worker #44 · demo · Done');
+  add('v','Question #93 received · private','different');
+  add('d','Question #94 received · private','deleted');
+  add('v','Question #95 received · private','saved','tool.result');
+  add('detached','Question #96 received · private');
+  const rows=(await f.send(highlights)).data;
+  assert.equal(rows.counts.qa,3);assert.equal(rows.counts.worker,1);
+  assert.doesNotMatch(JSON.stringify(rows),/private/);
+  f.row.messages=[{kind:'question',number:1005,text:'Full message',at:time,answer:'Yes'}];
+  const filtered=(await f.send(highlights+'&kind=qa&q=%231005')).data;
+  assert.equal(filtered.total,1);assert.equal(filtered.items[0].text,'Full message');
+  assert.equal((await f.send(highlights+'&kind=qa&q=%23100')).data.total,0);
+  db.exec('DROP TABLE events');
+  assert.equal((await f.send(highlights+'&kind=qa')).data.total,1);
+});
+
+test('highlight pages require work history access and reject invalid selectors', async () => {
+  const f=fixture();
+  assert.equal((await f.send(highlights,{local:false})).code,404);
+  assert.equal((await f.send(highlights,{method:'POST'})).code,404);
+  assert.equal((await f.send('steps?view=highlights&history=1')).code,404);
+  assert.equal((await f.send('steps?view=highlights&session=root')).code,404);
+  assert.equal((await f.send('steps?view=highlights&history=1&session=gone')).data.total,0);
+  for(const arg of ['kind=tool','kind=__proto__','q='+'x'.repeat(201),'limit=0','offset=-1','limit=101','offset=0.5','through=bad']){
+    assert.equal((await f.send(highlights+'&'+arg)).code,400,arg);
+  }
 });
 
 test('corrected step pointers cannot restore a detached version in the timeline', async () => {

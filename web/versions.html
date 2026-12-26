@@ -86,6 +86,30 @@ header a.back{height:26px;padding:0 9px;font-size:13px}
 .say-text{padding:1px 0 1px 10px;border-left:2px solid var(--line);color:var(--muted);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 .say-kind{display:block;font-size:11px;font-weight:700}
 #item .step-note{margin:8px 0 0;font-size:12px}
+.highlights{min-width:0;margin:10px 0 4px}
+.highlights .find{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.highlights input{flex:1 1 220px;min-width:0;width:100%;font-size:13px;background:var(--bg);padding:6px 8px}
+.highlights .find .meta{margin:0;font-size:12px}
+.highlights .chip-row{gap:5px;margin-bottom:8px}
+.highlights .chip-row button{min-height:26px}
+.highlights .chip-row .count{font-size:11px;font-variant-numeric:tabular-nums;opacity:.86}
+.highlights ol{list-style:none;margin:0 0 10px;padding:0;border-top:1px solid var(--line)}
+.highlights li{padding:11px 4px 12px;border-bottom:1px solid var(--line);min-width:0}
+.highlights li:hover{background:var(--panel)}
+.highlights .meta{gap:3px 9px}
+.highlights .meta strong{color:var(--bright)}
+.highlights .meta button{margin-left:auto}
+.highlights li[data-kind=question] strong,.highlights li[data-kind=instruction] strong{color:var(--accent)}
+.highlights .activity-text{line-height:1.6;font-size:13px}
+.highlights .response{margin-top:7px;padding:3px 0 2px 12px;border-left:2px solid var(--accent)}
+.highlights .response .meta{margin-bottom:1px}
+.highlights .who-line{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-bottom:5px}
+.highlights .excerpt{max-height:9.6em;overflow:hidden}
+.highlights .empty{margin:22px 0;font-size:13px}
+.highlights [aria-busy=true]{opacity:.65}
+#turnFilterBar .collect:not(.on){border-color:var(--accent);color:var(--accent)}
+@media(max-width:640px){.highlights li{padding-inline:0}.highlights .meta{gap:4px 7px}.highlights .find{gap:3px}.highlights .response{padding-left:9px}}
+
 #message:not(:empty){padding:7px 16px;background:var(--panel2);border-bottom:1px solid var(--line);font-size:13px}
 #message:empty{display:none}
 @media (max-width:900px){#sideClose{display:inline-flex}}
@@ -497,8 +521,9 @@ async function show(id){
     node('div',r.reviewedCommits.map(c=>c.slice(0,8)).join(' · '),notice,'meta');
   }
   const convRef=r.detached?'':(f?.session||i.root||'');
+  let exchanges;
   if(convRef){const cl=node('a',T('이 대화 통합 기록'),banner,'sm');cl.href='/versions#c='+encodeURIComponent(convRef);syncBackLink(convRef);
-    api('/api/deleted?session='+encodeURIComponent(convRef)).then(d=>{if(!d||!d.deleted||!cl.isConnected)return;const s=node('span',T('(삭제된 대화)'),null,'bs');s.title=T('이 작업을 한 대화는 삭제되었습니다');cl.replaceWith(s);syncBackLink('')}).catch(()=>{});}
+    api('/api/deleted?session='+encodeURIComponent(convRef)).then(d=>{if(!d||!d.deleted||!cl.isConnected)return;const s=node('span',T('(삭제된 대화)'),null,'bs');s.title=T('이 작업을 한 대화는 삭제되었습니다');cl.replaceWith(s);exchanges?.remove();syncBackLink('')}).catch(()=>{});}
   if(i.registered===false){
     const rb=button(T('＋ 이 폴더 프로젝트 등록 (로컬 전용)'),banner,async()=>{
       if(!confirmRegister(r.folder))return;
@@ -520,6 +545,7 @@ async function show(id){
   if(f)status.dataset.ok=String(f.ok);
   if(f?.at)node('time',date(f.at),meta).dateTime=f.at;
   timeline(r,result);
+  if(convRef && i.job)exchanges=turnHighlights(result,convRef,i.job);
   if(f?.answer)node('div',null,result,'body').innerHTML=md(f.answer);
   if(f?.error)node('p',f.error,result,'warn');
   if(i.concurrent?.length || r.events.some(e=>e.type==='workspace.shared')){
@@ -641,6 +667,134 @@ function groupConversationTurns(records){
   }
   return [...runs.map(data=>({kind:'turn',data})),...rest].sort((a,b)=>String(b.data.ts).localeCompare(String(a.data.ts)));
 }
+// A page of the conversation's public messages, without any tool inputs or outputs.
+function mountHighlights(parent, { session, turn, agent, goToTurn, state = {} }) {
+  const host = node('div', null, parent, 'highlights');
+  const find = node('div', null, host, 'find');
+  const input = node('input', null, find);
+  input.type = 'search'; input.maxLength = 200;
+  input.placeholder = T('질문 번호 또는 내용 검색');
+  input.setAttribute('aria-label', input.placeholder);
+  input.value = state.q || '';
+  const status = node('span', null, find, 'meta');
+  status.setAttribute('role', 'status');
+  const filters = node('div', null, host, 'chip-row');
+  filters.setAttribute('role', 'group'); filters.setAttribute('aria-label', T('기록 종류'));
+  const list = node('ol', null, host);
+  const more = button(T('더 보기'), host, () => load(true));
+  const types = { all:T('전체'), qa:T('질문·답변'), think:T('생각'), say:T('중간 발언'),
+    sum:T('단계 요약'), worker:T('하위 작업'), note:T('알림') };
+  let seq = 0, debounce, through;
+  const buttons = new Map();
+  state.kind ||= 'all';
+  for (const [kind, label] of Object.entries(types)) {
+    const b = button(label, filters, () => {
+      state.kind = kind;
+      load(false);
+    });
+    b.dataset.kind = kind;
+    buttons.set(kind, { b, count: node('span', '', b, 'count') });
+  }
+  function content(text, target) {
+    const body = node('div', text, target, 'activity-text');
+    if (text.length < 360 && text.split('\n').length <= 6) return;
+    body.classList.add('excerpt');
+    const toggle = button(T('전문 보기'), target, () => {
+      const closed = body.classList.toggle('excerpt');
+      toggle.textContent = closed ? T('전문 보기') : T('접기');
+      toggle.setAttribute('aria-expanded', String(!closed));
+    });
+    toggle.classList.add('showall');
+    toggle.setAttribute('aria-expanded', 'false');
+  }
+  function draw(item) {
+    const li = node('li', null, list);
+    li.dataset.kind = item.kind;
+    const meta = node('div', null, li, 'meta');
+    if (item.agent) node('span', agentName(item.agent), meta, 'tag ' + agentClass(item.agent));
+    const label = item.kind === 'question' ? (item.number ? T('질문 #{0}', item.number) : T('질문')) :
+      item.kind === 'instruction' ? (item.number ? T('사용자 지시 #{0}', item.number) : T('사용자 지시')) :
+      item.kind === 'guidance' ? (item.number ? T('지휘 모델의 추가 지시 #{0}', item.number) : T('지휘 모델의 추가 지시')) :
+      item.kind === 'answer' ? (item.number ? T('답변 #{0}', item.number) : T('답변')) :
+      item.kind === 'worker' && item.number ? T('하위 작업 #{0}', item.number) :
+      item.kind === 'result' ? T('위임 결과') : item.kind === 'notice' ? types.note :
+      item.kind === 'exchange' ? types.qa : types[item.kind];
+    node('strong', label, meta);
+    if (item.child) node('span', T('하위 에이전트'), meta);
+    if (item.step) node('span', T('{0}단계', item.step), meta);
+    if (item.at) node('time', date(item.at), meta).dateTime = item.at;
+    if (item.turn && goToTurn) button(T('원래 턴 보기'), meta, () => goToTurn(item.turn));
+    if (item.from || item.to) node('div', [item.from, item.to].filter(Boolean).join(' → '), li, 'who-line');
+    if (item.model || item.state) {
+      const progress = { start:T('작업 시작'), done:T('완료'), fail:T('실패'), stop:T('중단') };
+      node('div', [item.model, progress[item.state]].filter(Boolean).join(' · '), li, 'activity-text');
+    }
+    if (item.text) content(item.text, li);
+    if (item.answer) {
+      const answer = node('div', null, li, 'response');
+      const info = node('div', null, answer, 'meta');
+      node('strong', T('답변 #{0}', item.number), info);
+      if (item.answeredAt) node('time', date(item.answeredAt), info).dateTime = item.answeredAt;
+      content(item.answer, answer);
+    } else if (item.error) node('div', item.error, li, 'warn activity-text');
+  }
+  async function load(append) {
+    clearTimeout(debounce);
+    const run = ++seq;
+    const offset = append ? list.children.length : 0;
+    const params = new URLSearchParams({ session, view:'highlights', history:1, offset, limit:40, kind:state.kind });
+    if (append && through) params.set('through', through);
+    if (state.q) params.set('q', state.q);
+    if (turn) params.set('turn', turn);
+    if (agent) params.set('agent', agent);
+    for (const [kind, { b }] of buttons) {
+      b.classList.toggle('on', kind === state.kind);
+      b.setAttribute('aria-pressed', String(kind === state.kind));
+    }
+    more.hidden = true;
+    status.textContent = T('기록을 불러오는 중…');
+    list.setAttribute('aria-busy', 'true');
+    if (!append) list.replaceChildren();
+    try {
+      const page = await api('/api/steps?' + params);
+      if (run !== seq || !host.isConnected) return;
+      if (page.offset !== offset || !Array.isArray(page.items) || !page.counts || !Number.isSafeInteger(page.total)) throw Error();
+      through = page.through;
+      for (const [kind, { count }] of buttons) count.textContent = page.counts[kind] || 0;
+      for (const item of page.items) draw(item);
+      status.textContent = T('{0}건 중 {1}건 표시', page.total, list.children.length);
+      if (!page.total) node('li', state.q ? T('검색 결과가 없습니다.') : T('해당하는 기록이 없습니다.'), list, 'empty');
+      more.hidden = list.children.length >= page.total;
+    } catch {
+      if (run !== seq || !host.isConnected) return;
+      status.textContent = T('작업 기록을 불러오지 못했습니다.');
+      button(T('다시 시도'), status, () => load(append));
+    } finally {
+      if (run === seq) list.setAttribute('aria-busy', 'false');
+    }
+  }
+  input.oninput = () => {
+    ++seq;
+    clearTimeout(debounce);
+    state.q = input.value;
+    more.hidden = true;
+    debounce = setTimeout(() => { if (host.isConnected) load(false); }, 220);
+  };
+  input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) load(false); };
+  load(false);
+}
+
+function turnHighlights(card, session, turn, count) {
+  const box = section(count == null ? T('질문·발언') : T('질문·발언 {0}건', count), card);
+  box.classList.add('turn-highlights');
+  box.addEventListener('toggle', () => {
+    if (!box.open || box.dataset.ready) return;
+    box.dataset.ready = '1';
+    mountHighlights(box, { session, turn });
+  });
+  return box;
+}
+
 function conversationHistory(){
   const search=get('filter'),agent=get('runAgent'),projSel=get('projectFilter'),chgOnly=get('changedOnlyToggle'),list=get('list'),article=get('item');
   get('conversationView').setAttribute('aria-current','page');
@@ -648,6 +802,7 @@ function conversationHistory(){
   document.querySelector('.side-heading h2').textContent=T('대화 목록');
   search.placeholder=T('대화 이름·프로젝트 검색');search.setAttribute('aria-label',search.placeholder);
   let all=[],visible=[],selected='',request=0,listRequest=0,activity=[],shown=0,summary={bySession:{},projects:[]},turnFilter='all';
+  let collecting=viewParam==='highlights', focusTurn='', highlightState={}, savedScroll=0;
   const recordCache=new Map();
   function convStats(c){
     const byS=summary.bySession||{};
@@ -705,6 +860,7 @@ function conversationHistory(){
   function filteredActivity(){
     return activity.filter(row=>{
       if(agent.value && row.data.agent!==agent.value)return false;
+      if(focusTurn)return row.kind==='turn' && row.data.highlightKey===focusTurn;
       if(turnFilter==='all')return true;
       if(row.kind!=='turn')return false;
       const vs=turnVersionsOf(row.data);
@@ -735,6 +891,7 @@ function conversationHistory(){
         if(r.error)node('p',r.error,card,'warn');
         const result=r.answer||r.tail;
         if(result)node('div',result,section(T('응답 보기'),card),'activity-text');
+        if(r.highlightCount)turnHighlights(card,selected,r.highlightKey,r.highlightCount);
         const visibleDiffs=turnVersionsOf(r);
         if(visibleDiffs.length){
           for(const v of visibleDiffs)mountInlineDiff(v,card);
@@ -763,6 +920,34 @@ function conversationHistory(){
     if(!items.length)node('p',T('이 조건에서 확인할 수 있는 수행 내역이 없습니다.'),feed,'empty');
     get('olderActivity').hidden=end>=items.length;
   }
+  function switchFeed(filter, target=''){
+    const scroller=get('scroll'), panel=get('highlightPanel');
+    const wasCollecting=collecting;
+    if(wasCollecting)savedScroll=scroller.scrollTop;
+    collecting=filter==='highlights';
+    focusTurn=target;
+    turnFilter=collecting?'all':filter;
+    const url=new URL(location.href);
+    if(collecting)url.searchParams.set('view','highlights');
+    else if(url.searchParams.get('view')==='highlights')url.searchParams.delete('view');
+    history.replaceState(null,'',url);
+    renderTurnChips();
+    const feed=get('activityFeed');
+    feed.hidden=collecting;
+    panel.hidden=!collecting;
+    if(collecting){
+      get('olderActivity').hidden=true;
+      if(!panel.children.length)mountHighlights(panel,{session:selected, agent:agent.value, state:highlightState,
+        goToTurn:key=>switchFeed('all',key)});
+    }else{
+      feed.replaceChildren();shown=0;drawRows();
+      if(target){
+        const card=feed.querySelector('.card');
+        if(card){card.tabIndex=-1;card.focus({preventScroll:true});}
+      }
+    }
+    scroller.scrollTop=collecting?savedScroll:0;
+  }
   function renderTurnChips(){
     const bar=get('turnFilterBar');if(!bar)return;
     bar.replaceChildren();
@@ -776,16 +961,22 @@ function conversationHistory(){
         cur.count++;projCounts.set(v.project,cur);
       }
     }
-    if(!changedTurns)return;
     const mkChip=(val,lbl)=>{
-      const b=button(lbl,bar,()=>{turnFilter=val;renderTurnChips();get('activityFeed').replaceChildren();shown=0;drawRows();});
-      if(turnFilter===val)b.classList.add('on');
+      const b=button(lbl,bar,()=>switchFeed(val));
+      const on=collecting?val==='highlights':!focusTurn && turnFilter===val;
+      b.classList.toggle('on',on);
+      b.setAttribute('aria-pressed',String(on));
+      if(val==='highlights')b.classList.add('collect');
     };
     mkChip('all',T('전체 턴 ({0}', activity.length)+')');
-    mkChip('changed',T('코드 변경 턴만 ({0}', changedTurns)+')');
+    mkChip('highlights',T('질문·발언 모아보기'));
+    if(changedTurns)mkChip('changed',T('코드 변경 턴만 ({0}', changedTurns)+')');
     for(const p of projCounts.values())mkChip(p.project,p.name+' ('+p.count+')');
+    if(focusTurn)node('span',T('선택한 턴'),bar,'meta');
   }
   async function open(root,focus=false){
+    if(root!==selected)highlightState={};
+    focusTurn='';savedScroll=0;
     const seq=++request;selected=root;shown=0;activity=[];turnFilter='all';
     article.replaceChildren();get('message').textContent='';
     for(const entry of list.children)entry.classList.toggle('sel',entry.dataset.root===root);
@@ -798,7 +989,7 @@ function conversationHistory(){
     syncBackLink(root);
     const progress=node('p',T('수행 내역을 읽는 중…'),article,'meta');
     const q='session='+encodeURIComponent(root)+'&history=1';
-    const sources=[['message',T('대화'),'/api/entries?'+q+'&limit=5000','entries'],['run',T('수행 단계'),'/api/steps?'+q+'&view=timeline','records'],['files',T('파일'),'/api/files?'+q,'records']];
+    const sources=[['message',T('대화'),'/api/entries?'+q+'&limit=5000','entries'],['run',T('수행 단계'),'/api/steps?'+q+'&view=timeline&highlights=1','records'],['files',T('파일'),'/api/files?'+q,'records']];
     const responses=await Promise.allSettled(sources.map(s=>api(s[2])));
     if(seq!==request)return;
     progress.remove();
@@ -813,9 +1004,10 @@ function conversationHistory(){
     activity=groupConversationTurns(activity);
     if(projSel.value && activity.some(r=>r.kind==='turn'&&turnVersionsOf(r.data).some(v=>v.project===projSel.value)))turnFilter=projSel.value;
     node('div',null,article,'chip-row').id='turnFilterBar';
-    renderTurnChips();
+    node('div',null,article).id='highlightPanel';
     node('div',null,article).id='activityFeed';
-    const older=button(T('이전 내역 더 보기'),article,drawRows);older.id='olderActivity';drawRows();
+    const older=button(T('이전 내역 더 보기'),article,drawRows);older.id='olderActivity';
+    switchFeed(collecting?'highlights':turnFilter);
   }
   function render(force=false){
     const q=search.value.trim().toLowerCase();
@@ -849,7 +1041,8 @@ function conversationHistory(){
     history.replaceState(null,'',location.pathname+location.search+(next?'#c='+encodeURIComponent(next):''));
     if(!force && next===selected && get('activityFeed')){
       for(const entry of list.children)entry.classList.toggle('sel',entry.dataset.root===next);
-      get('activityFeed').replaceChildren();shown=0;drawRows();return Promise.resolve();
+      get('highlightPanel').replaceChildren();
+      switchFeed(collecting?'highlights':turnFilter);return Promise.resolve();
     }
     return open(next);
   }

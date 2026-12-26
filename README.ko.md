@@ -43,6 +43,7 @@ Node 서버 하나가 이 PC에 설치된 CLI(`claude`, `codex`, `agy`)를 프�
 - **[실행 격리](docs/ko/permissions.md).** 입력줄에서 「자동 격리」를 고르면 프로젝트와 설치된 CLI에 따라 세 단계 중 하나로 실행합니다. 「Windows 샌드박스」와 「컨테이너 격리」(WSL2)는 폴더 접근을 제한하고, 「호스트 직접」은 제한하지 않습니다. 격리가 꼭 필요하면 샌드박스나 컨테이너를 직접 고르세요. 사용할 수 없으면 실행을 멈춥니다.
 - **[감독 AI와 창 인증](docs/ko/security.md).** 감독 AI(Cleanroom Frontier Security Guardian)는 빈 임시 폴더에서 작업 폴더 밖 접근 같은 요청을 검토합니다. 「안전」에서는 사용자에게 묻습니다. 턴이 도는 동안 이 PC의 브라우저는 `agentchat_local` 쿠키로 창을 인증하고 변경 요청에 `X-Window-Key`를 보냅니다.
 - **긴 작업의 마지막 단계까지 봅니다.** 「작업 과정」과 [작업 기록](docs/ko/version-control.md)의 「수행 단계」에서 500개를 넘긴 단계도 100개씩 볼 수 있습니다. 범위를 고르거나 「마지막 단계」를 눌러 바로 이동합니다.
+- **질문과 중간 발언을 모아 봅니다.** [작업 기록](docs/ko/version-control.md)에서 대화를 고르고 「질문·발언 모아보기」를 누르세요. 질문 번호나 내용으로 답을 찾고, 모델이 공개한 생각과 단계 요약, 하위 작업과 알림도 종류별로 볼 수 있습니다.
 - **파일 크기와 개수에 상한 없이 첨부합니다.** 입력줄의 「＋」로 고르거나 붙여넣거나 끌어다 놓으세요. [파일별 진행률](docs/ko/features.md#27-첨부) 옆의 「✕」로 해당 파일만 취소할 수 있습니다. 모든 파일이 올라가면 보내세요. [다른 모델에 맡길 때도](docs/ko/agent-tools.md#delegate) 파일 경로 목록을 모두 전달할 수 있습니다.
 - **구독 한도와 토큰 사용량을 확인합니다.** Claude·Codex·Antigravity의 5시간·주간 사용률이 상단에 항상 보입니다. 좁은 창에서는 검색줄 바로 아래에 표시됩니다. 같은 탭에서 새로고침하면 해당 대화의 마지막 수치를 먼저 보여 주고 자동으로 갱신합니다. 수치를 누르거나 「도구 ▾ → 사용량」을 열면 리셋 시각도 확인할 수 있습니다. 그 아래에서 오늘·최근 7일·전체 사용량과 최근 7일 API 환산액을 확인하세요. 다른 기간은 「조회 기간 ↓」을 눌러 기간을 고르거나 시작일과 종료일을 입력하고 「적용」을 누르세요. 한국 시간 기준으로 양 끝 날짜를 포함합니다. 하루만 보려면 두 날짜를 같게 지정하세요. [일별·모델별 사용량](docs/ko/features.md#102-사용량-패널)에서 `gpt-6.3-astra` 등 모델별 금액도 볼 수 있습니다. 서버는 모델별 토큰 기록을 기한 없이 보관합니다. 「전체 기간」을 선택하면 처음 기록한 날부터 볼 수 있습니다. [단가와 계산 방법](docs/ko/operations.md#사용량-탭의-환산액)
 - **컨텍스트가 얼마나 찼는지 봅니다.** 입력칸 아래의 퍼센트 단추가 고른 대화에서 그 모델 세션의 컨텍스트 사용률을 보여 주고, 누르면 Claude·Codex·Antigravity마다 「23% 사용 (46k / 200k 토큰)」과 막대가 나옵니다. 막대의 눈금은 ⚙의 「새 세션 기준」이고, 눈금을 넘으면 다음 턴은 맞춤 맥락 묶음을 들고 새 세션으로 시작합니다. Claude는 `claude -p /context`로 읽은 창 크기(모델 호출 없음), Codex는 Codex 앱과 같은 값을 쓰고, Antigravity는 추정치입니다. → [컨텍스트 사용률](docs/ko/features.md#111-컨텍스트-사용률)
@@ -124,6 +125,7 @@ npm ci
 - Claude: `%USERPROFILE%\.claude\settings.json`에 `hooks/handoff.js --agent claude`를 세 번(`--event stop`·`start`·`prompt`) 등록합니다.
 - Codex: `%USERPROFILE%\.codex\hooks.json`에 `hooks/handoff.js --agent codex`를 같은 세 이벤트로 등록합니다.
 - Antigravity: `%USERPROFILE%\.gemini\config\hooks.json`에 `hooks/handoff-agy.js`를 `session-start`·`pre-invocation`·`stop`으로 등록합니다.
+  ACC Studio에서 실행한 임시 권한 검사는 [대화 목록](docs/ko/features.md#31-대화-목록)에 따로 나타나지 않습니다.
 - 쓰는 CLI만 등록하면 됩니다. 설정 예와 확인 방법은 [훅 등록하기](docs/ko/getting-started.md#훅-등록하기-공유-기록)에 있습니다.
 
 ### 4. 실행
@@ -220,6 +222,12 @@ npm start
 
 <p align="center">
   <img src="docs/images/ko/dark/versions-overview.png" alt="작업 기록 화면의 대화별 통합 기록" width="100%">
+</p>
+
+**질문·발언 모아보기.** 예를 들어 `#12`를 검색하면 질문과 답변이 함께 나옵니다. 「원래 턴 보기」를 누르면 당시 요청과 수행 단계도 확인할 수 있습니다.
+
+<p align="center">
+  <img src="docs/images/ko/dark/versions-highlights.png" alt="작업 기록에서 질문과 답변, 생각과 중간 발언을 모은 화면" width="100%">
 </p>
 
 **수행 단계.** 도구 호출마다 넘긴 입력과 돌려받은 결과가 나옵니다.

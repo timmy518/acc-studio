@@ -100,7 +100,8 @@ Whichever method is used, the contents of the following are not saved.
 | The original request | What you typed in the composer | The **User → <model>** card in the turn details, the turn card in the combined record per conversation |
 | The prompt actually sent to the model | The final version, including the `[Notes from this window and standing instructions]` the window puts in front, the role, project work guidelines, input material excerpts, branch handover text and so on | **Context forwarded to the model** in the turn details |
 | Fixed instructions | The instructions applied to that folder and model | `instructions` in **Agent setup**, and inside the prompt above |
-| Interim messages and thinking | What the model said while using tools, and the thinking or summaries the CLI emitted | **Interim message**, **Thinking** and **Summarize** in **Steps** |
+| Questions, answers and notes | Questions between models, forwarded user instructions, replies, delegation results and notes | **Questions & updates** for the conversation or a single turn |
+| Interim messages and thinking | What the model said during the task and any thinking or step summaries the CLI shared | **Questions & updates** and **Steps** |
 | Tool calls | For each call: the raw input, the raw output, success or failure, exit code, time taken | The terminal-style boxes in **Steps** |
 | File contents before and after, and the diff | Contents before the start and after the end, line-by-line diff | The **Code changes** card |
 | The answer | The model's final answer | The model card in the turn details, **View response** |
@@ -187,7 +188,7 @@ Opening the screen with nothing added to the address shows this view. It gathers
 **When you open one conversation**
 
 1. At the top are the conversation name and **Open window** (opens that conversation in the chat window).
-2. Below that are filter buttons: **All turns (n)**, **Only turns with code changes (n)**, and one **<project name> (n)** per project. If no turn changed files, this row does not appear.
+2. **All turns (n)** and **Questions & updates** appear even if no files changed. When a turn changed files, you also see **Only turns with code changes (n)** and a button for each project.
 3. Below that, turn cards appear 40 at a time, and **Show earlier work** at the bottom loads more.
 
 **One turn card**
@@ -196,6 +197,7 @@ Opening the screen with nothing added to the address shows this view. It gathers
   - What the status words mean: **Succeeded** is a successful turn that left a file version; **Failed or stopped** is a turn that failed or was stopped; **Run completed** is a turn that ended without a file version; **No end record** is a turn during which the server went down before the end was recorded; **Conversation history** and **Request history** are turns found only in the conversation history (shared record); **Running** and **Waiting** are turns still going.
 - Body: the request text, and red text if there was an error.
 - **View response**: expands to show the answer.
+- Expand **Questions & updates (n)** to read or search the exchanges and messages for that turn in chronological order. Step numbers match **Steps**.
 - **Changes diff · <project name> (n files)**: only on turns that changed files. If **· by modified files** follows, the version captured only modified files. Expanding it shows:
   - **Open version details**: goes to that version's details in the timeline per project (section 3.6).
   - **Branch before start** and **Branch after finish**: section 4.1.
@@ -216,6 +218,19 @@ Opening the screen with nothing added to the address shows this view. It gathers
 </p>
 
 *At the top are **Open version details**, **Branch before start** and **Branch after finish**; below them is the code changes card.*
+
+#### Finding questions and interim messages
+
+1. Choose **Questions & updates** under the conversation name. The list starts with the latest 40 records across the conversation. Choose **Show more** for older records. While a turn runs, use **Refresh** to see new entries.
+2. Choose **Q&A** and search for a question number such as `#12` or a phrase from the answer. The answer appears under its question. An exchange between two models in the same conversation appears once. This list also includes forwarded user instructions, lead guidance and replies.
+3. Filter by **Thinking**, **Interim message**, **Step summaries**, **Workers** or **Notes**. **Workers** shows when a worker started and how it finished. **Notes** includes delegation results and conversation notes. Choose **Show full text** to expand a long message.
+4. Choose **View turn** to see the request, response and steps on the original card. Choose **Questions & updates** again to return to your search. In the project timeline, you can also expand **Questions & updates** on a version linked to a conversation.
+
+<p align="center">
+  <img src="../images/en/dark/versions-highlights.png" alt="Questions, answers and interim messages grouped by type" width="100%">
+</p>
+
+**Thinking** shows only what the model shared during the task. For older turns, the list uses the steps, messaging tool records and run notes that are still available. It pairs a lead’s and a worker’s messages only when the number, participants and run times match. If only a short note survives or the match is uncertain, you may see an excerpt or separate entries for the question and answer.
 
 ### 3.4 Reading the Steps box
 

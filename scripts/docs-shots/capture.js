@@ -311,6 +311,28 @@ async function seed(st) {
   let id = await send('claude', REQ.fix, { resume: false }); await waitDone([id]); C.fix = rootOfJob(id);
   id = await send('claude', REQ.coupon, { sessionId: C.fix }); await waitDone([id]);
   id = await send('claude', REQ.review, { sessionId: C.fix }); await waitDone([id], 90000); await sleep(1500);
+  // Only in the demo, show the existing review delegation as a numbered
+  // worker with one exchange. Use both journals to exercise deduplication.
+  if (['versions-overview','versions-feed','versions-highlights','versions-highlights-mobile','versions-turn-highlights'].some(name => want({ name }))) {
+    const workerDone = events.find(e => e.ev === 'job.done' && e.d.agent === 'codex')?.d;
+    if (!workerDone?.sessionId) throw Error('Missing demo reviewer');
+    const journals = new Map();
+    function turn(sid, jobId) {
+      const file = path.join(st, 'state', 'steps', sid + '.jsonl');
+      if (!journals.has(file)) journals.set(file, fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line)));
+      const record = journals.get(file).find(r => r.jobId === jobId);
+      if (!record) throw Error('Missing demo review step record');
+      return record;
+    }
+    const review = turn(C.fix, id), worker = turn(workerDone.sessionId, workerDone.jobId);
+    worker.worker = { lead:id, number:1, agent:'codex', model:'gpt-6.3-astra' };
+    const start = Date.parse(worker.started), span = Date.parse(worker.ts) - start;
+    const pair = { ...D.reviewPair, kind:'question', number:12, from:'Codex', to:'Claude',
+      at:new Date(start + span / 3).toISOString(), answeredAt:new Date(start + 2 * span / 3).toISOString() };
+    review.messages = [{ ...pair, incoming:true }];
+    worker.messages = [{ ...pair, incoming:false }];
+    for (const [file, records] of journals) fs.writeFileSync(file, records.map(r => JSON.stringify(r)).join('\n') + '\n');
+  }
   await post('/api/name', { root: C.fix, name: N.fix });
   await post('/api/role', { root: C.fix, name: D.role.name, prompt: D.role.prompt });
 

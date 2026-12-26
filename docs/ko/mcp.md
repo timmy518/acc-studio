@@ -187,6 +187,8 @@ env = { AGENT_CHAT_PORT = "<서버 포트>" }
 
 - `handoff.js`: Claude Code와 Codex의 훅입니다. 턴이 끝나면 요청과 답을 공유 기록(`handoff.jsonl`)에 적고, 새 요청과 세션 시작 때 다른 모델이 한 일을 맥락으로 넣어 줍니다.
 - `handoff-agy.js`: Antigravity의 훅입니다. 같은 기록 일을 합니다. 창의 턴에서는 모델을 부르기 직전마다 창에 쌓인 다른 모델의 메시지를 받아 넣습니다.
+  - 검사 프로세스가 `AGENT_CHAT_JOB` 또는 `AGENT_CHAT_CONV`를 물려받고 시스템 임시 폴더 바로 아래에 만든 검사 폴더나 그 하위 폴더에서 실행되면, 훅은 공유 기록을 읽거나 쓰지 않습니다. 원래 대화에 도착한 메시지도 가져오지 않습니다.
+  - 검사 폴더명은 `agy-perm-probe-Abc123`이나 `agy-ext-probe-XyZ456`처럼 `agy-`로 시작하고 `probe-` 뒤에 영문자나 숫자 여섯 자가 붙습니다. 직접 검사 도구를 만들 때는 해당 자식 프로세스에만 `AGENTS_HANDOFF_SKIP=1`을 지정하면 폴더 이름과 관계없이 같은 효과를 얻습니다.
 - `handoff-project.js`: 위 두 훅이 쓰는 부품입니다. 서버가 쓰는 `project-map.json`을 읽어, 넣어 줄 기록을 같은 프로젝트로 좁힙니다.
 
 원리는 [동작 원리](how-it-works.md)에, 등록 방법은 [설치와 초기 설정](getting-started.md)에 있습니다.

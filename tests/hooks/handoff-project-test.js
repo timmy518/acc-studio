@@ -160,6 +160,55 @@ test('prompt: new records since the last look are scoped too', () => {
 // ---- Antigravity hook
 const agy = (event, input, extraEnv) => { const o = JSON.parse(run('handoff-agy.js', [event], input, extraEnv) || '{}'); return o.injectSteps ? o.injectSteps[0].ephemeralMessage : ''; };
 
+const standalone = { TMPDIR: TMP, TEMP: TMP, TMP };
+const probeEnv = { ...standalone, AGENT_CHAT_CONV: 'conv-a', AGENT_CHAT_JOB: 'test-job' };
+function agyInput(id, cwd) {
+  const transcriptPath = path.join(TMP, id + '.jsonl');
+  fs.writeFileSync(transcriptPath, [
+    { type: 'USER_INPUT', content: '<USER_REQUEST>Check this file</USER_REQUEST>' },
+    { type: 'PLANNER_RESPONSE', content: 'Permission check complete' },
+  ].map(step => JSON.stringify(step)).join('\n'));
+  return { conversationId: id, cwd, transcriptPath };
+}
+
+test('agy diagnostic processes in the window never import history or add sidebar rows', () => {
+  resetState(null); resetLog();
+  const before = fs.readFileSync(LOG, 'utf8');
+  const parent = dir('agy-perm-probe-Abc234');
+  const work = dir(path.join(path.basename(parent), 'work'));
+  const ext = dir('agy-ext-probe-XyZ890');
+  const inputs = [
+    { ...agyInput('probe-work', A), workspacePaths: [work + path.sep] },
+    agyInput('probe-root', ext),
+  ];
+  for (const input of inputs) {
+    for (const event of ['session-start', 'pre-invocation', 'stop']) {
+      assert.deepStrictEqual(JSON.parse(run('handoff-agy.js', [event], input, probeEnv)), {}, event);
+    }
+    assert.strictEqual(fs.readFileSync(LOG, 'utf8'), before);
+    assert.strictEqual(fs.existsSync(path.join(STATE, 'antigravity-' + input.conversationId + '.json')), false);
+  }
+});
+
+test('agy keeps ordinary work, including similar paths, the same text and standalone CLI sessions', () => {
+  resetState(); resetLog();
+  const inputs = [
+    [dir('work'), probeEnv],
+    [dir('agy-perm-probe-not-a-temp-id'), probeEnv],
+    [dir(path.join('some-project', 'agy-perm-probe-Abc234')), probeEnv],
+    [dir('agy-ext-probe-XyZ890'), standalone],
+  ];
+  const ids = [];
+  for (const [cwd, env] of inputs) {
+    const id = 'kept-' + ids.length;
+    agy('stop', agyInput(id, cwd), env);
+    ids.push(id, id);
+  }
+  agy('stop', agyInput('helper', A), { ...probeEnv, AGENTS_HANDOFF_SKIP: '1' });
+  const added = fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(RECORDS.length);
+  assert.deepStrictEqual(added.map(line => JSON.parse(line).session_id), ids);
+});
+
 test('agy stop records conv and project_id', () => {
   resetState(); resetLog();
   const tr = path.join(TMP, 'transcript.jsonl');

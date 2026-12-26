@@ -141,9 +141,14 @@ const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-msg-')));
 const SESS = path.join(ST, 'sessions');
 const W = name => { const d = path.join(ST, name); fs.mkdirSync(d, { recursive: true }); return d; };
 const fake = cfg => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify(cfg));
+const windowHeaders = {};
 const call = (method, pth, body, timeout = 20000) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(pth, body), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); }); });
+  const auth = pth.startsWith('/api/agent/') ? AK.agentHeadersSync(pth, body) : windowHeaders;
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...auth, ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout }, x => {
+    const cookie = x.headers['set-cookie']?.find(c => c.startsWith('agentchat_local='));
+    if (cookie && auth === windowHeaders) windowHeaders.Cookie = cookie.split(';')[0];
+    let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j, text: s }); }); });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });
@@ -175,11 +180,18 @@ async function partC() {
     codex: { at: new Date().toISOString(), windows: { seven_day: { pct: 100, resetsAt: future } } },
   }));
   fake({ args: true });
-  const server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: os.homedir(), env: { ...process.env, SHARED_TEST_DIR: ST, CLAUDE_SESSIONS_DIR: SESS }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  const env = { SHARED_TEST_DIR: ST, USERPROFILE: ST, HOME: ST, LOCALAPPDATA: ST, CLAUDE_SESSIONS_DIR: SESS,
+    AGENTCHAT_LANG: 'ko', AGENT_CHAT_SANDBOX_DISABLE: '1' };
+  for (const key of ['PATH','PATHEXT','SystemRoot','ComSpec','TEMP','TMP','TMPDIR','NODE_PATH']) if (process.env[key]) env[key] = process.env[key];
+  const server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: ST, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
   const up = await until(() => new RegExp(':' + PORT).test(log), 20000);
   if (!up) { check('C0 the test instance starts', false, log.slice(-600)); try { server.kill(); } catch (e) { /* gone */ } return; }
   try {
+    const meta = (await call('GET', '/api/meta')).json;
+    if (path.resolve(meta?.bins?.claude || '') !== path.join(ST, 'bin', 'claude.cjs')) throw Error('unexpected test server');
+    const auth = (await call('POST', '/api/window-key', {})).json;
+    if (auth?.key) windowHeaders['X-Window-Key'] = auth.key;
     const dA = W('a'), dB = W('b'), dG = W('g');
     const sidA = await firstTurn('claude', dA), sidB = await firstTurn('claude', dB);
     fake({ args: true, delay: { antigravity: 300 } });
@@ -196,6 +208,13 @@ async function partC() {
     const s1 = await agent('send', { jobId: B, conversation: sidA, message: '지금 어디까지 했어?' });
     check('C3 send to a working model goes into its running turn', s1.ok && s1.into_running_turn === true && s1.messageId > 0 && s1.agent === 'claude', JSON.stringify(s1));
     const w1 = await agent('msg_wait', { jobId: B, id: s1.messageId, timeout_sec: 10 }, 15000);
+    const readPair = async (sid, id) => (await call('GET', '/api/steps?' + new URLSearchParams({
+      history: 1, session: sid, view: 'highlights', kind: 'qa', q: '#' + id,
+    }))).json?.items?.find(row => row.number === id);
+    const livePair = await readPair(sidA, s1.messageId);
+    check('C4a history pairs a live question with the synchronous answer', livePair?.text === '지금 어디까지 했어?' &&
+      livePair.turn === A && livePair.answer === w1.answer && livePair.incoming, JSON.stringify(livePair));
+    check('C4b another conversation has no copy of the question', !(await readPair(sidG, s1.messageId)));
     check('C4 the answer comes back through reply to the waiting call', w1.state === 'answered' && w1.answer === `가짜 Claude의 답 #${s1.messageId}`, JSON.stringify(w1));
     const got = inboxLines().find(x => x.job === A && /^\[질문 #/.test(x.text));
     check('C5 the receiving turn got the question in its session inbox (authed, as a user line)', !!got && got.authed && got.role === 'user' && /reply 도구/.test(got.text), JSON.stringify(inboxLines()).slice(0, 400));
@@ -207,6 +226,12 @@ async function partC() {
     fake({ args: true, inbox: { claude: 9000 }, inboxReply: true, inboxReplyDelay: 1200, delay: { antigravity: 9000 } });
     // Both initial inbox turns expire together. Ask with a live key in the next exchange.
     const A2 = await longTurn('claude', dA, sidA), B2 = await longTurn('claude', dB, sidB);
+    const archived = await readPair(sidB, s2.messageId);
+    check('C6a a completed sender keeps its asynchronous reply without a file change',
+      archived?.turn === B && !archived.incoming && archived.answer?.includes('#' + s2.messageId), JSON.stringify(archived));
+    const timeline = (await call('GET', '/api/steps?history=1&view=timeline&highlights=1&session=' + sidB)).json;
+    check('C6b the timeline contains counts only', timeline?.records?.some(r => r.jobId === B && r.highlightCount >= 2) &&
+      timeline.records.every(r => !r.messages && !r.steps), JSON.stringify(timeline?.records?.map(r => [r.jobId, r.highlightCount])));
     await sleep(300);
     const q3 = await agent('send', { jobId: B2, conversation: sidA, agent: 'claude', message: '셋째' });
     const q4 = await agent('send', { jobId: B2, conversation: sidA, agent: 'claude', message: '넷째' });

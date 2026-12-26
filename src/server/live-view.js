@@ -590,7 +590,7 @@ function buildGeneration(require, assets, live, initial) {
   // the models' browser tool goes where the settings tool goes (turns the user sent), when this PC has a browser
   const browserToolOn = job => browserPane.available && settingsToolOn(job);
   const turnSteps = require('./turn-steps').createTurnSteps({
-    STATE_DIR, getTurnCtx: () => turnCtx, getVersions: () => versions,
+    STATE_DIR, getTurnCtx: () => turnCtx, getVersions: () => versions, messenger,
     broadcast, claudeSubs, claudeModelName, claudeSubFiles, jobRoot, toolSummary, versionToolResult, T,
   });
   const { stepsFile, recordTurnSteps } = turnSteps;

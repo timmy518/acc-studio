@@ -43,6 +43,7 @@ A single Node server starts the CLIs installed on this PC (`claude`, `codex`, `a
 - **[Execution isolation](docs/en/permissions.md).** Auto isolate (**Auto isolation** in the composer) picks one of three tiers based on the project and installed CLIs. **Windows sandbox** and **Container isolation** (WSL2) restrict folder access. Host direct (**Direct host**) runs without those limits. If you need isolation, select the sandbox or container explicitly. The turn stops if that tier is unavailable.
 - **[Guardian AI and window authentication](docs/en/security.md).** The Cleanroom Frontier Security Guardian runs in an empty temporary folder to review requests such as access outside the working folder. **Safe** asks you for approval. While a turn runs, the browser on this PC identifies the window with the `agentchat_local` cookie and sends `X-Window-Key` with requests that make changes.
 - **Follow long turns to the end.** Both **Steps** in chat and [Work history](docs/en/version-control.md) keep going past 500 steps. Pick a range of 100 steps or press **Last** to jump to the end.
+- **Find questions and interim messages.** Choose a conversation in [Work history](docs/en/version-control.md) and open **Questions & updates**. Search by question number or text. You can also filter for thinking the model shared, step summaries, worker activity or notes.
 - **Attach files without a size or count limit.** Choose **＋**, paste, or drop files into the composer. Click **✕** beside a [file’s progress](docs/en/features.md#27-attachments) to cancel just that file. Send once all uploads finish. [Delegated tasks](docs/en/agent-tools.md#delegate) can also include the full list of file paths.
 - **Check subscription limits and token usage.** The header always shows five-hour and weekly usage for Claude, Codex and Antigravity. In narrow windows, the readings sit below the search bar. Reloading the same tab restores the last readings for that conversation while the page checks for updates. Click a percentage or open **Tools ▾ → Usage** to see reset times. Below them, compare today, the last seven days and all time, and check the estimated API cost for the past week. Click **Date range ↓** to jump to the presets or enter both dates and click **Apply**. Both dates count in Korea time. Use the same date twice to check one day. The server keeps token usage by model indefinitely. Choose **All time** to see it from the first recorded day. See [daily and model usage](docs/en/features.md#102-usage-panel) for models including `gpt-6.3-astra`, and [how costs are estimated](docs/en/operations.md#cost-estimates-in-the-usage-tab).
 - **See how full the context is.** A percent button under the input box shows the context usage of the model's session in the selected conversation; click it for a row each for Claude, Codex and Antigravity with **23% used (46k of 200k tokens)** and a bar. The tick on the bar is **New session threshold** in ⚙; past it, the next turn starts in a new session with a tailored context pack. Claude's window is read with `claude -p /context` (no model call), Codex uses the same values as the Codex app, and Antigravity's is an estimate. → [Context usage](docs/en/features.md#111-context-usage)
@@ -124,6 +125,7 @@ The chat screen reads records only from the shared record (`handoff.jsonl`), and
 - Claude: in `%USERPROFILE%\.claude\settings.json`, register `hooks/handoff.js --agent claude` three times (`--event stop`, `start`, `prompt`).
 - Codex: in `%USERPROFILE%\.codex\hooks.json`, register `hooks/handoff.js --agent codex` for the same three events.
 - Antigravity: in `%USERPROFILE%\.gemini\config\hooks.json`, register `hooks/handoff-agy.js` with `session-start`, `pre-invocation` and `stop`.
+  Temporary Antigravity permission checks started from ACC Studio stay out of the [conversation list](docs/en/features.md#31-conversation-list).
 - Register only the CLIs you use. Example settings and how to check them are in [Registering hooks](docs/en/getting-started.md#registering-hooks-shared-record).
 
 ### 4. Run
@@ -220,6 +222,12 @@ The old human workspace screen (`/versions/studio`) is closed and returns 404 (i
 
 <p align="center">
   <img src="docs/images/en/dark/versions-overview.png" alt="Per-conversation record on the work record screen" width="100%">
+</p>
+
+**Questions & updates.** Search for `#12`, for example, to read the question and its answer together. Choose **View turn** to see the request and steps that led to the exchange.
+
+<p align="center">
+  <img src="docs/images/en/dark/versions-highlights.png" alt="Questions, answers, thinking and interim messages in Work history" width="100%">
 </p>
 
 **Steps.** For each tool call, the input passed in and the result returned are shown.

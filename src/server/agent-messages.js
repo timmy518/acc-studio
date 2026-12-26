@@ -52,7 +52,10 @@ function createMessenger(deps) {
 
   function prune() {
     const cut = now() - 6 * 3600 * 1000;
-    for (const [id, m] of msgs) if (SETTLED.has(m.state) && Date.parse(m.createdAt) < cut) msgs.delete(id);
+    // Both participants write their own history when they finish. A long-running
+    // lead may still need a reply after its worker and the six-hour cache expire.
+    for (const [id, m] of msgs) if (SETTLED.has(m.state) && Date.parse(m.createdAt) < cut &&
+      !deps.isRunning(deps.jobById(m.from.jobId)) && !deps.isRunning(deps.jobById(m.to.jobId))) msgs.delete(id);
     for (const [jid, l] of byReceiver) { const kept = l.filter(id => msgs.has(id)); if (kept.length) byReceiver.set(jid, kept); else byReceiver.delete(jid); }
   }
 

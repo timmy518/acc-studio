@@ -220,7 +220,7 @@ function createHistoryRoutes({
   }
 
   function timelineRecord(record, live = false) {
-    const { steps, ...summary } = record;
+    const { steps, messages, ...summary } = record;
     if (steps?.length) {
       summary.stepTotal = steps.length;
       summary.stepRef = { session: record.session_id, ts: record.ts, job: record.jobId || '', ...(live ? { live: 1 } : {}) };
@@ -276,7 +276,21 @@ function createHistoryRoutes({
       }
       return record ? stepPage(req, res, url, record) : json(res, 404, { error: T('작업 과정 기록을 찾을 수 없습니다.') });
     }
-    if (sid && url.searchParams.get('history') === '1' && versions && workRemoteOk(req)) return history(res, ids, view === 'timeline');
+    const allowed = sid && url.searchParams.get('history') === '1' && versions && workRemoteOk(req);
+    if (view === 'highlights') {
+      if (!allowed || req.method !== 'GET') return json(res, 404, { error: T('작업 과정 기록을 찾을 수 없습니다.') });
+      const p = url.searchParams;
+      const offset = Number(p.get('offset') ?? 0), limit = Number(p.get('limit') ?? 40);
+      const kind = p.get('kind') || 'all', q = (p.get('q') || '').trim().toLowerCase();
+      const through = p.has('through') ? Number(p.get('through')) : null;
+      if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
+          (through != null && (!Number.isSafeInteger(through) || through < 0 || through > 8.64e15)) ||
+          q.length > 200 || !['all', 'qa', 'think', 'say', 'sum', 'worker', 'note'].includes(kind)) {
+        return json(res, 400, { error: T('수행 단계 범위가 올바르지 않습니다.') });
+      }
+      return history(res, ids, true, { offset, limit, kind, q, through, turn: p.get('turn'), agent: p.get('agent') });
+    }
+    if (allowed) return history(res, ids, view === 'timeline', view === 'timeline' && url.searchParams.get('highlights') === '1' ? {} : null);
     const stepRecs = currentVersionLinks(turnStepsFor(ids));
     if (sid && versions) attachVersions(stepRecs, sid, ids);
     if (view === 'summary') {
@@ -350,9 +364,9 @@ function createHistoryRoutes({
   }
 
   // The conversation timeline merges stored usage, steps, project versions and active jobs, in that order.
-  function history(res, ids, compact) {
+  function history(res, ids, compact, highlights = null) {
     const belongs = r => ids.has(r.session_id || r.root);
-    const records = new Map();
+    const records = new Map(), sources = new Map();
     for (const r of getUsageLog()) if (r.jobId && belongs(r)) records.set(r.jobId, {
       jobId: r.jobId,
       agent: r.agent,
@@ -363,8 +377,13 @@ function createHistoryRoutes({
       ok: r.ok,
       steps: []
     });
-    for (const r of currentVersionLinks(turnStepsFor(ids).filter(belongs))) records.set(r.jobId || r, { ...(compact ? timelineRecord(r) : r), finishedAt: r.ts });
-    for (const r of versions.conversationRuns([...ids])) {
+    for (const r of currentVersionLinks(turnStepsFor(ids, !!highlights).filter(belongs))) {
+      if (isDeleted(r.session_id, r.ts)) continue;
+      if (highlights) sources.set(r.jobId || r, r);
+      records.set(r.jobId || r, { ...(compact ? timelineRecord(r) : r), finishedAt: r.ts });
+    }
+    const runs = versions.conversationRuns([...ids]);
+    for (const r of runs) {
       const key = r.jobId || r.version;
       const prev = records.get(key);
       const status = r.ok == null ? (versions.active.has(r.version) ? '실행 중' : '종료 기록 없음') : (r.ok ? '성공' : '실패·중단');
@@ -388,9 +407,191 @@ function createHistoryRoutes({
     for (const j of jobs.values()) if (j.status !== 'done' && (ids.has(j.sessionId || jobRoot(j)))) {
       const current = { ...records.get(j.id), jobId: j.id, agent: j.agent, ts: j.startedAt || j.createdAt, request: j.text,
         status: j.status === 'queued' ? '대기 중' : '실행 중', session_id: j.sessionId || jobRoot(j), started: j.startedAt, steps: j.steps || [], version: j.version, journal: j.fileJournal?.id };
+      if (highlights) sources.set(j.id, { ...current, worker: j.worker, live: true });
       records.set(j.id, compact ? timelineRecord(current, true) : current);
     }
-    return json(res, 200, { records: [...records.values()].filter(r => !isDeleted(r.session_id, r.ts)), fileEdits: fileJournal ? fileJournal.conversationEdits([...ids]) : [] });
+    for (const [key, r] of records) if (isDeleted(r.session_id, r.ts)) records.delete(key);
+    if (highlights) {
+      const page = collectHighlights(records, sources, runs, ids, highlights);
+      if (highlights.limit) return json(res, 200, page);
+    }
+    return json(res, 200, { records: [...records.values()], fileEdits: fileJournal ? fileJournal.conversationEdits([...ids]) : [] });
+  }
+
+  // File versions used to be the only durable copy of live notices. Read
+  // just job.note for runs already authorized by the conversation query.
+  function versionNotes(runs, records) {
+    const result = new Map(), owners = new Map();
+    if (!versions.db) return result;
+    for (const r of runs) {
+      const key = r.jobId || r.version;
+      if (r.version && records.has(key) && !isDeleted(r.session_id, r.ts)) owners.set(r.version, key);
+    }
+    if (!owners.size) return result;
+    const query = "SELECT run,at,body FROM events WHERE type='job.note' AND run IN (SELECT value FROM json_each(?)) ORDER BY run,seq";
+    try {
+      for (const e of versions.db.prepare(query).iterate(JSON.stringify([...owners.keys()]))) {
+        const key = owners.get(e.run);
+        let b;
+        try { b = JSON.parse(e.body); } catch { continue; }
+        if (!b || typeof b.note !== 'string' || (b.jobId && b.jobId !== key)) continue;
+        if (!result.has(key)) result.set(key, []);
+        result.get(key).push({ at: e.at, text: b.note });
+      }
+    } catch { /* A missing legacy event log must not hide the rest of the timeline. */ }
+    return result;
+  }
+
+  // Old worker turns stored the ask and reply in separate tool records.
+  // Join only a unique pair in the same lead's lifetime. Server restarts
+  // reuse numbers, and an ordinary message can belong to another window.
+  function workerReplies(records, sources, messages) {
+    const candidates = new Map(), matches = new Map();
+    for (const [key, source] of sources) {
+      if (!records.has(key) || !source.jobId || !source.started || source.live) continue;
+      for (const message of messages.get(key) || []) {
+        if (!message?.legacy || !message.number || (!message.peer && message.kind !== 'answer')) continue;
+        const id = (source.worker?.lead || source.jobId) + '/' + message.number;
+        if (!candidates.has(id)) candidates.set(id, []);
+        candidates.get(id).push({ source, message });
+      }
+    }
+    for (const group of candidates.values()) {
+      if (group.length !== 2) continue;
+      const ask = group.find(c => c.message.peer);
+      const reply = group.find(c => c.message.kind === 'answer');
+      if (!ask || !reply || ask.message.peer !== reply.source.jobId) continue;
+      const a = ask.source, b = reply.source, q = ask.message, answer = reply.message;
+      if (a.worker?.lead !== b.jobId && b.worker?.lead !== a.jobId) continue;
+      if (!(q.at <= answer.at && a.started <= q.at && b.started <= q.at && answer.at <= a.ts && answer.at <= b.ts)) continue;
+      const pair = { ...q, answer: answer.text, answeredAt: answer.at };
+      matches.set(q, pair);
+      matches.set(answer, pair);
+    }
+    return matches;
+  }
+
+  // Both the per-turn disclosure and the conversation filter use this one
+  // projection. The ordinary timeline carries counts only, never tool bodies.
+  function collectHighlights(records, sources, runs, ids, filter) {
+    const counts = { all: 0, qa: 0, think: 0, say: 0, sum: 0, worker: 0, note: 0 };
+    const items = [], pairs = new Map(), workers = new Map();
+    const messagesOf = turnStepStore.messageReader?.() || (r => r.messages || []);
+    const exchanges = new Map();
+    for (const [key, source] of sources) if (records.has(key)) exchanges.set(key, messagesOf(source));
+    const recovered = workerReplies(records, sources, exchanges);
+    const notes = versionNotes(runs, records);
+    function push(r, row, pair) {
+      if (r) r.highlightCount++;
+      if (!filter.limit) return;
+      const agent = r?.agent || row.agent || '', turn = r?.highlightKey || '';
+      if ((filter.turn && turn !== filter.turn) || (filter.agent && agent !== filter.agent)) return;
+      const item = { ...row, agent, turn };
+      // A sender and a receiver in this conversation each keep their copy.
+      // Ids restart with the server, so an id alone is never a pairing key.
+      if (pair || (row.number && ['question', 'instruction', 'guidance'].includes(row.kind) && !row.legacy)) {
+        const id = pair || row.number + '@' + row.at;
+        const prev = pairs.get(id);
+        if (prev) {
+          // Prefer the turn that received and answered it, without losing an
+          // answer from a newer copy when the other participant finished early.
+          if (item.incoming && !prev.incoming) Object.assign(prev, item);
+          if (item.answer && !prev.answer) Object.assign(prev, { answer: item.answer, answeredAt: item.answeredAt });
+        } else { pairs.set(id, item); items.push(item); }
+      } else items.push(item);
+    }
+    for (const [key, r] of records) {
+      const source = sources.get(key) || r;
+      r.highlightKey = r.jobId || r.version || JSON.stringify([source.session_id, source.ts]);
+      r.highlightCount = 0;
+      const worker = source.worker;
+      if (!worker?.number || !worker.lead) continue;
+      const owner = records.has(worker.lead) ? worker.lead : key;
+      if (!workers.has(owner)) workers.set(owner, []);
+      const fields = { kind: 'worker', number: worker.number, model: worker.model || '' };
+      if (source.started && source.end !== 'cancelled') workers.get(owner).push({ ...fields, at: source.started, state: 'start' });
+      if (!source.live) workers.get(owner).push({ ...fields, at: source.ts,
+        state: source.ok ? 'done' : ['stopped','cancelled','preempted'].includes(source.end) ? 'stop' : 'fail' });
+    }
+    for (const [key, r] of records) {
+      const source = sources.get(key);
+      if (filter.limit && ((filter.turn && r.highlightKey !== filter.turn) || (filter.agent && r.agent !== filter.agent))) continue;
+      const started = Date.parse(source?.started);
+      for (const [index, s] of (source?.steps || []).entries()) {
+        if (!s || !['think', 'say', 'sum'].includes(s.kind)) continue;
+        const text = s.detail || s.label;
+        if (!text || typeof text !== 'string') continue;
+        if (!filter.limit) { r.highlightCount++; continue; }
+        const at = started + (Number.isFinite(s.at) ? Math.max(0, s.at) : 0);
+        push(r, { kind: s.kind, at: Number.isFinite(at) && at < 8.64e15 ? new Date(at).toISOString() : source.ts,
+          step: index + 1, text, ...(s.parent && { child: true }) });
+      }
+      const messages = exchanges.get(key) || [];
+      const known = new Set();
+      for (const original of messages) {
+        const pair = recovered.get(original);
+        const m = pair || original;
+        if (!m || !['question', 'instruction', 'guidance', 'answer', 'result', 'notice'].includes(m.kind) || typeof m.text !== 'string' || !m.text) continue;
+        if (m.number && (pair || !m.legacy)) known.add(m.number);
+        const row = { kind: m.kind, text: m.text, at: m.at, incoming: pair ? original.kind === 'answer' : !!m.incoming };
+        for (const field of ['from','to','answer','answeredAt','error']) if (typeof m[field] === 'string') row[field] = m[field];
+        if (Number.isSafeInteger(m.number)) row.number = m.number;
+        if (m.legacy) row.legacy = true;
+        push(r, row, pair);
+      }
+      const tasks = workers.get(key) || [];
+      for (const row of tasks) push(r, row);
+      for (const e of notes.get(key) || []) {
+        const qa = /^(?:↩\s*(?:Answered )?|Delivered |Could not (?:put |deliver ))?(질문|답|사용자 지시|Question|Answer|User instruction) #(\d+)/i.exec(e.text);
+        const worker = /^(?:하위 작업|Worker) #(\d+)/i.exec(e.text);
+        if (qa) {
+          if (known.has(Number(qa[2])) || messages.some(m => m?.legacy && m.number === Number(qa[2]) &&
+            (m.kind === 'answer') === /^↩/.test(e.text))) continue;
+          push(r, { ...e, kind: 'exchange', legacy: true });
+        } else if (worker) {
+          if (!tasks.some(t => t.number === Number(worker[1]))) push(r, { ...e, kind: 'worker', legacy: true });
+        } else if (/^(위임 결과|Delegate result) (받음|received)/i.test(e.text) && !messages.some(m => m?.kind === 'result')) {
+          push(r, { ...e, kind: 'result' });
+        }
+      }
+    }
+    if (!filter.limit) return;
+    if (!filter.turn) {
+      refresh();
+      for (const e of cache.entries) {
+        if (e.role === 'note' && ids.has(e.session_id) && !isDeleted(e.session_id, e.ts) && e.summary) {
+          push(null, { kind: 'notice', text: e.summary, at: e.ts, agent: e.agent });
+        }
+      }
+    }
+    const selected = [];
+    const exactNumber = /^#\d+$/.test(filter.q) ? new RegExp(filter.q + '(?![0-9])') : null;
+    // A fresh search or refresh omits the boundary. Pin the list while
+    // paging so new steps or answers cannot move existing rows to page two.
+    let through = filter.through ?? 0;
+    for (const item of items) {
+      const started = Date.parse(item.at) || 0;
+      if (filter.through != null && started > filter.through) continue;
+      let at = item.answeredAt ? Date.parse(item.answeredAt) || started : started;
+      if (filter.through != null && at > filter.through) {
+        delete item.answer;
+        delete item.answeredAt;
+        at = started;
+      }
+      if (at > through) through = at;
+      if (exactNumber) {
+        if (item.number ? '#' + item.number !== filter.q : !exactNumber.test(item.text || '')) continue;
+      } else if (filter.q && ![item.text, item.answer, item.error, item.from, item.to, item.model, item.number]
+        .some(v => v && String(v).toLowerCase().includes(filter.q))) continue;
+      const group = ['question', 'instruction', 'guidance', 'exchange', 'answer'].includes(item.kind) ? 'qa' :
+        ['notice', 'result'].includes(item.kind) ? 'note' : item.kind;
+      counts.all++; counts[group]++;
+      if (filter.kind === 'all' || filter.kind === group) selected.push({ item, at });
+    }
+    const order = filter.turn ? 1 : -1;
+    selected.sort((a, b) => order * (a.at - b.at || (a.item.step || 0) - (b.item.step || 0)));
+    return { counts, through, offset: filter.offset, total: selected.length,
+      items: selected.slice(filter.offset, filter.offset + filter.limit).map(row => row.item) };
   }
 
   async function diff(req, res, url) {

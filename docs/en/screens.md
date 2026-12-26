@@ -635,7 +635,7 @@ By default, work history compares registered folders in the conversation’s pro
 - **Project filter** and **Only conversations with code changes**.
 - **Conversation list**: name, model tags, **N turns with changes** (number of turns that changed files), project, last time.
 - **Selected conversation**: name and **Open window**.
-- **Turn filter**: **All turns (N)**, **Only turns with code changes (N)**, per project.
+- **Turn filter** offers **All turns (N)** and **Questions & updates**. When files change, it also shows **Only turns with code changes (N)** and a button for each project.
 - **Turn cards**: newest turns on top. 40 are shown at a time, and **Show earlier work** shows more.
 - **Refresh** · **← Window**.
 
@@ -660,8 +660,21 @@ A project tag with a solid border is a registered project; a dotted border means
 The turn card's header row shows the model, the result, the changed project and number of files (for example **shop-cart · 1**), and the time. The result text is a run result such as **Succeeded**, **Failed or stopped** or **Run completed**, or, for a turn that did not run in this window, **Conversation history** or **Request history**. Below it is the request text, and for a failed turn the error message appears in red. There are three sections you can expand.
 
 - **View response**: that turn's answer.
+- Expand **Questions & updates (N)** for that turn’s exchanges, shared thinking, interim messages and worker activity in chronological order.
 - **Changes diff · project (N files)**: code before and after. If no file changed, **No final file changes** appears; if there is no version and only files reported by tools, **N files reported by tools** appears.
 - **N steps**: tool input and output for each step.
+
+**Questions & updates**
+
+<p align="center">
+  <img src="../images/en/dark/versions-turn-highlights.png" alt="A question and its answer expanded in one turn card" width="100%">
+</p>
+
+For one turn, expand **Questions & updates** on the card. To search across the conversation, choose **Questions & updates** under the conversation name. Choose **Q&A**, search by number or phrase, then click **View turn** to see where the exchange took place.
+
+<p align="center">
+  <img src="../images/en/dark/versions-highlights-mobile.png" alt="Finding the answer to question #12 on a phone" width="390">
+</p>
 
 **Steps**
 
@@ -746,6 +759,8 @@ Pick a turn in the timeline and its details appear on the right. They are the se
 </p>
 
 **Run history**: shows what happened in that turn in time order: **Work started**, **Run environment**, **Session linked**, **Run note** (snapshot saved, model name and so on), tool steps (name · status and input), **Tool result** (output, exit code), **(model) edit tools finished · file**, **Approval request** and **Approval response**, **Same folder used at once**, **Extra context forwarded**. Expand **Details** to see the raw values.
+
+For a turn linked to a conversation, expand **Questions & updates** below **Run history** to read the exchanges and interim messages together.
 
 <p align="center">
   <img src="../images/en/dark/versions-version-card.png" alt="Work version" width="100%">

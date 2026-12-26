@@ -21,6 +21,7 @@ function fixture(t) {
     toolState: (job, id, status) => { state.toolStates.push([id, status]); state.trace.push('toolState'); }
   };
   const api = createTurnSteps({
+    messenger: { list: (filter = () => true) => (state.messages || []).filter(filter) },
     STATE_DIR: dir, getTurnCtx: () => state.turnCtx, getVersions: () => state.versions,
     broadcast: (type, data) => { state.events.push([type, structuredClone(data)]); state.trace.push('broadcast'); },
     claudeSubs: {
@@ -40,6 +41,117 @@ function fixture(t) {
   const job = extra => ({ id: 'job-one', agent: 'codex', tc: {}, status: 'running', startedAt: '2024-01-01T00:00:00.000Z', finishedAt: NOW, sessionId: 'session-one', ok: true, ...extra });
   return { api, state, dir, job };
 }
+
+test('questions survive completion without moving a tool or adding the private routing envelope', t => {
+  const f = fixture(t), job = f.job();
+  f.state.versions = {};
+  const m = { id:1007, kind:'question', createdAt:job.startedAt, deliveredAt:job.startedAt,
+    from:{jobId:'other',label:'Reviewer',root:'private'}, to:{jobId:job.id,label:'Lead'},
+    text:'Quantity?\n' + 'x'.repeat(200), answer:'Include all lines.', answeredAt:NOW, state:'answered', meta:{auth:'private'} };
+  f.state.messages = [m, {...m, id:1008, kind:'instruction', answer:undefined, state:'delivered'},
+    {...m, id:1009, kind:'notice', meta:{noted:true}}, {...m, id:1010, kind:'answer'},
+    {...m, id:1011, state:'pickup'}, {...m, id:1012, state:'undeliverable'},
+    {...m, id:1013, createdAt:'2020-01-01T00:00:00Z'}, {...m,id:1014,to:{jobId:'foreign'}},
+    {...m, id:1015, deliveredAt:undefined, meta:{guidance:true}}, {...m, id:1016, deliveredAt:undefined, state:'delivering'}];
+  const live = f.api.turnStepStore.messageReader()({ jobId:job.id, started:job.startedAt, live:true });
+  assert.deepEqual(live.map(x => x.number),[1007,1008,1015]);
+  assert.equal(live[2].kind,'guidance');
+  assert.equal(live[0].text,m.text);
+  assert.equal(live[0].answer,m.answer);
+  assert.equal(live[0].incoming,true);
+  assert.doesNotMatch(JSON.stringify(live),/private/);
+  f.api.stepTool(job,{tool:'Read',id:'file'});
+  f.api.recordTurnSteps(job);
+  f.state.messages = [];
+  const [saved] = f.api.turnStepsFor([job.sessionId],true);
+  assert.equal(saved.steps.length,1); assert.equal(saved.steps[0].id,'file');
+  assert.deepEqual(f.api.turnStepStore.messageReader()(saved),live);
+  assert.equal(f.api.turnStepsFor([job.sessionId])[0].messages,undefined);
+});
+
+test('an answer that arrives after the sender finishes must match the original question and timestamp', t => {
+  const f = fixture(t), job = f.job();
+  f.state.versions = {};
+  const q = { id: 8, kind: 'question', from: { jobId:job.id }, to: { jobId:'reviewer' },
+    text: 'Ready?', createdAt: job.startedAt, state:'delivered' };
+  f.state.messages = [q];
+  f.api.recordTurnSteps(job);
+  const [saved] = f.api.turnStepsFor([job.sessionId],true);
+  const read = () => f.api.turnStepStore.messageReader()(saved)[0]?.answer;
+  assert.equal(read(),undefined);
+  f.state.messages = [{...q, state:'answered', answer:'Yes', answeredAt: NOW}];
+  assert.equal(read(),'Yes');
+  assert.equal(saved.messages[0].answer,undefined);
+  f.state.messages[0].createdAt = NOW;
+  assert.equal(read(),undefined);
+  f.state.messages[0].createdAt = q.createdAt;
+  f.state.messages[0].text = 'Another question';
+  assert.equal(read(),undefined);
+});
+
+test('an exchange survives a seven-hour turn, message pruning and a cold journal read', async t => {
+  const f = fixture(t), job = f.job(), requester = { id:'reviewer' }, other = { id:'another' };
+  const jobs = new Map([job, requester, other].map(j => [j.id,j]));
+  let now = Date.parse(NOW);
+  const messenger = require('../src/server/agent-messages').createMessenger({
+    now: () => now, jobById: key => jobs.get(key), isRunning: j => !!j, deliver: () => ({ok:true}),
+  });
+  const party = j => ({jobId:j.id,label:j.id});
+  const q = messenger.post({kind:'question',from:party(requester),to:party(job),text:'Which total?'});
+  await messenger.pump(job.id);
+  const wait = messenger.wait(q.id,1000,requester.id);
+  assert.equal(messenger.reply(job,q.id,'Subtotal.').ok,true);
+  assert.equal((await wait).answer,'Subtotal.');
+  jobs.delete(requester.id);
+  now += 7 * 3600 * 1000;
+  async function prune() {
+    for (let i=0;i<50;i++) messenger.post({kind:'notice',from:party(other),to:party(other),text:'Unrelated'});
+    await messenger.pump(other.id);
+  }
+  await prune();
+  assert.equal(messenger.get(q.id)?.answer,'Subtotal.');
+  const options = {STATE_DIR:f.dir,getVersions:()=>({})};
+  createTurnSteps({...options,messenger}).recordTurnSteps({...job,finishedAt:new Date(now).toISOString()});
+  jobs.delete(job.id);
+  await prune();
+  assert.ok(!messenger.get(q.id));
+  const reopened = createTurnSteps(options);
+  const [record] = reopened.turnStepsFor([job.sessionId],true);
+  const exchanges = reopened.turnStepStore.messageReader()(record);
+  assert.deepEqual(exchanges.map(r=>[r.number,r.text,r.answer]),[[q.id,'Which total?','Subtotal.']]);
+  assert.equal(reopened.turnStepsFor([job.sessionId])[0].messages,undefined);
+});
+
+test('legacy tool recovery requires the exact turn, server, tool and message field', t => {
+  const f = fixture(t), db = new (require('node:sqlite').DatabaseSync)(':memory:');
+  t.after(() => db.close());
+  db.exec('CREATE TABLE tc_turns(id,job_id,agent,started_at,finished_at,session_id,conv_root);' +
+    'CREATE TABLE tc_entries(turn_id,seq,kind,status,tool,at_ms,input_ref,input_bytes,output_ref,output_bytes)');
+  const r = {jobId:'old',agent:'codex',started:f.job().startedAt,ts:NOW,session_id:'demo',
+    worker:{lead:'lead'},steps:[{kind:'tool',tool:'call_mcp_tool'}]};
+  f.state.turnCtx = {db,getText:ref=>ref};
+  const add = db.prepare("INSERT INTO tc_turns VALUES(?,?,?,?,?,?,NULL)");
+  add.run('turn','old','codex',r.started,r.ts,'demo');
+  let seq=0;
+  const entry=(tool,input,status='done')=>db.prepare("INSERT INTO tc_entries VALUES('turn',?,'tool',?,?,30,?,512,?,32)")
+    .run(++seq,status,tool,JSON.stringify(input),JSON.stringify({ messageId:7,private:'redacted' }));
+  entry('call_mcp_tool',{ServerName:'agentchat',ToolName:'reply',Arguments:{id:7,message:'Yes',token:'redacted'}});
+  entry('mcp:agentchat/send_to_conversation',{arguments:{message:'Ready?'}});
+  entry('mcp__agentchat__command_workers',{op:'ask',message:'Include tax?'});
+  entry('call_mcp_tool',{ServerName:'other',ToolName:'reply',Arguments:{id:8,message:'redacted'}});
+  entry('command',{message:'redacted'});
+  entry('mcp__agentchat__settings',{message:'redacted'});
+  entry('mcp_agentchat_reply',{id:9,message:'redacted'},'fail');
+  const read=f.api.turnStepStore.messageReader();
+  assert.deepEqual(read({...r,ts:'2026-01-01',steps:[...r.steps]}),[]);
+  const messages=read(r);
+  assert.deepEqual(messages.map(x=>x.text),['Yes','Ready?','Include tax?']);
+  assert.deepEqual(messages.map(x=>x.number),[7,7,7]);
+  assert.deepEqual(messages.map(x=>x.peer),[undefined,undefined,'lead']);
+  assert.doesNotMatch(JSON.stringify(messages),/redacted/);
+  add.run('ambiguous','old','codex',r.started,r.ts,'demo');
+  assert.deepEqual(read({...r,steps:[...r.steps]}),[]);
+});
 
 test('step events normalize display fields while the context keeps the original input', t => {
   const f = fixture(t), job = f.job();

@@ -187,6 +187,8 @@ The other three files in the `hooks/` folder are not MCP servers but scripts reg
 
 - `handoff.js`: the hook for Claude Code and Codex. When a turn ends it writes the request and answer to the shared record (`handoff.jsonl`), and on a new request and at session start it adds what other models did as context.
 - `handoff-agy.js`: the hook for Antigravity. It does the same recording. In window turns, right before each model call it picks up the messages from other models that have piled up in the window and adds them.
+  - The hook skips both shared history and the parent turn’s inbox when a diagnostic process inherits `AGENT_CHAT_JOB` or `AGENT_CHAT_CONV` and runs in a probe folder directly under the system temp directory or in one of its subfolders.
+  - Probe folder names such as `agy-perm-probe-Abc123` and `agy-ext-probe-XyZ456` start with `agy-` and end in `probe-` followed by six ASCII letters or digits. For your own diagnostics, set `AGENTS_HANDOFF_SKIP=1` only on the child process to get the same behavior in any folder.
 - `handoff-project.js`: a part used by the two hooks above. It reads the `project-map.json` the server writes and narrows the records to add to the same project.
 
 The principle is in [How it works](how-it-works.md), and how to register them is in [Installation and first setup](getting-started.md).

@@ -86,6 +86,7 @@ const SUITES = [
   ['page/live-cards', 'browser', s('tests/page/live-cards-test.cjs'), { needs: ['chrome'] }],
   ['page/composer-bar', 'browser', s('tests/page/composer-bar-test.cjs'), { needs: ['chrome'] }],
   ['page/context-usage', 'browser', s('tests/page/context-usage-page-test.cjs'), { needs: ['chrome'] }],
+  ['page/history-highlights', 'browser', s('tests/page/history-highlights-test.cjs'), { needs: ['chrome'] }],
   ['page/side-pane', 'browser', s('tests/page/side-pane-test.cjs'), { needs: ['chrome'] }],
   ['page/side-terminal', 'browser', s('tests/page/side-terminal-test.cjs'), { needs: ['chrome'] }],
   ['page/side-browser', 'browser', s('tests/page/side-browser-test.cjs'), { needs: ['chrome'] }],

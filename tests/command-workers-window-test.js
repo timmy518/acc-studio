@@ -27,10 +27,14 @@ async function until(fn, ms = 15000) {
   do { const value = await fn(); if (value) return value; await sleep(70); } while (Date.now() - start < ms);
   throw Error('Timed out: ' + fn.toString().slice(0, 140));
 }
+const windowHeaders = {};
 async function api(route, body, expected = 200) {
-  const headers = { 'X-Agent-Chat': '1', 'Content-Type': 'application/json', ...await AK.agentHeaders(folder, route, body) };
-  const res = await fetch(url + route, { method: body ? 'POST' : 'GET', headers,
+  const auth = route.startsWith('/api/agent/') ? await AK.agentHeaders(folder, route, body) : windowHeaders;
+  const headers = { 'X-Agent-Chat': '1', 'Content-Type': 'application/json', ...auth };
+  const res = await fetch(url + route, { method: body ? 'POST' : 'GET', headers, redirect: 'error',
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(25000) });
+  const cookie = res.headers.getSetCookie().find(c => c.startsWith('agentchat_local='));
+  if (auth === windowHeaders && cookie) windowHeaders.Cookie = cookie.split(';')[0];
   const data = await res.json();
   assert.equal(res.status, expected, route + ' ' + data.error);
   return data;
@@ -58,10 +62,14 @@ async function run() {
   assert.ok(!old, 'test port is already occupied');
   fs.mkdirSync(work);
   fake({});
+  const env = { ...process.env };
+  for (const k of ['AGENT_CHAT_JOB','AGENT_CHAT_KEY','AGENT_CHAT_PORT','AGENT_CHAT_CONV','AGENTS_PROJECT_MAP']) delete env[k];
   const server = startTestServer(path.resolve(__dirname, '../src/server/live-view.js'), port, {
     windowsHide: true, cwd: folder, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, SHARED_TEST_DIR: folder, CLAUDE_SESSIONS_DIR: path.join(folder, 'sessions'),
-      FAKE_ACP: '1', HOME: folder, USERPROFILE: folder, CLAUDE_AUTO_UPDATE: '0', WORK_VERSIONS_DISABLE: '1' },
+    env: { ...env, SHARED_TEST_DIR: folder, CLAUDE_SESSIONS_DIR: path.join(folder, 'sessions'),
+      FAKE_ACP: '1', HOME: folder, USERPROFILE: folder, LOCALAPPDATA: folder, CLAUDE_AUTO_UPDATE: '0',
+      AGENTS_HANDOFF_DIR: folder, WORK_VERSIONS_DISABLE: '0', WORK_TRACK_ONLY: '1',
+      AGENT_CHAT_SANDBOX_DISABLE: '1' }, // Only the fake CLI processes in this temporary profile.
   });
   let log = '';
   server.stdout.on('data', b => { log += b; });
@@ -69,6 +77,9 @@ async function run() {
   try {
     await until(() => log.includes(':' + port));
     const meta = await api('/api/meta');
+    assert.equal(path.resolve(meta.bins.claude), path.join(folder, 'bin', 'claude.cjs'));
+    const auth = await api('/api/window-key', {});
+    if (auth.key) windowHeaders['X-Window-Key'] = auth.key;
     assert.ok(meta.models.codex.some(m => m.slug === 'gpt-test'));
     assert.deepEqual(meta.leadAgents.sort(), ['antigravity', 'claude', 'codex']);
     await api('/api/setting', { parallel: 'unlimited' });
@@ -137,6 +148,33 @@ async function run() {
     assert.equal(saved.find(r => r.jobId === b).worker.role, 'Review');
     assert.equal(saved.find(r => r.jobId === a).worker.effort, 'high');
     console.log('PASS manual MCP, concurrency, roles, permissions, exact messaging, follow-up and session isolation');
+
+    // One conversation, two copies per exchange. Use the completed turns,
+    // including the worker follow-up, to check the actual history endpoint.
+    assert.ok(saved.every(r => !('messages' in r)));
+    const highlights = options => api('/api/steps?' + new URLSearchParams({ session: root, history: 1, view: 'highlights', ...options }));
+    const qa = await highlights({ kind: 'qa' });
+    assert.equal(qa.total, 2);
+    for (const [number, kind, text, answer] of [
+      [message.messageId, 'guidance', 'check-this-worker', 'received'],
+      [ask.messageId, 'question', 'need-clarification', 'proceed-two'],
+    ]) {
+      const item = qa.items.find(r => r.number === number);
+      assert.equal(item.kind, kind);
+      assert.equal(item.text, text);
+      assert.equal(item.answer, answer);
+      for (const turn of [lead, b]) {
+        const own = await highlights({ kind: 'qa', turn, q: '#' + number });
+        assert.equal(own.total, 1);
+        assert.equal(own.items[0].text, text);
+        assert.equal(own.items[0].answer, answer);
+      }
+    }
+    const activity = await highlights({ kind: 'worker' });
+    assert.equal(activity.total, 6);
+    assert.equal(activity.items.filter(w => w.state === 'done').length, 3);
+    assert.equal((await highlights({ kind: 'worker', q: '#2' })).total, 2);
+    console.log('PASS both directions of worker messaging appear once in history and on both turns, including worker activity');
 
     fake({ delay: { codex: 4500 } });
     const automatic = (await api('/api/send', { ...base, agent: 'codex', model: 'gpt-test', command: { mode: 'auto' } })).jobId;

@@ -503,7 +503,9 @@ API groups (not a complete list).
 The shape of a few lookup APIs:
 
 - `GET /api/steps?session=<session>`: all step lists of the finished turns of that conversation (every session of it). Only turns sent from this window are there.
-  - Work history uses `history=1&view=timeline` to fetch the step count and `stepRef` for each turn. The step list stays on the server until you open it.
+  - Work history uses `history=1&view=timeline&highlights=1` for the step count, `stepRef`, the number of questions and updates (`highlightCount`) and a per-turn key (`highlightKey`). The page loads steps and exchanges when you expand them.
+  - For the same conversation, `history=1&view=highlights` returns `counts` and `items` to callers with Work history access. Pass the key as `turn` for one turn in chronological order, or omit it to see the whole conversation, newest first. Filter by `agent` and `kind` (`all`, `qa`, `think`, `say`, `sum`, `worker`, `note`). The search string `q` takes up to 200 characters. URL-encode the number sign, for example `q=%2312` to find number 12.
+  - `offset` starts at zero. `limit` accepts 1 to 100 records and defaults to 40. Pass the first response’s `through` value on subsequent pages to keep new messages from shifting the list. Omit it to refresh. The journal stores exchanges separately from steps so the original step numbers stay the same.
   - With `view=turn`, pass the fields of `stepRef`, a zero-based `offset` and a `limit` from 1 to 100. Callers with access to Work history can add `tools=1` for that page’s tool inputs and results. Use `whole=1&limit=1` to expand one long result. Leaving out the range still returns the full display list for that turn.
   - `view=summary`: per turn only the session, end time, job number, duration and number of steps. A stopped or failed turn also gets `ok: false`, `end`, `error`, `request`, `text`, `started` and `agent`, so the page can draw its card again after a reload.
   - `view=turn&ts=<end time>&job=<job number>`: the step list of one turn.

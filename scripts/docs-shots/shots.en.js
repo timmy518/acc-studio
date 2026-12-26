@@ -457,7 +457,22 @@ module.exports = {
   },
   'versions-turn-card': {
     title: 'Work history · turn card',
-    desc: 'One turn card: model, result (Succeeded), the project changed and its file count (shop-cart · 1), time, the request, "View response" unfolded, "Changes diff", and "n steps".'
+    desc: 'The cart fix turn with "View response" open. Below are "Questions & updates", "Changes diff" and the steps.'
+  },
+  'versions-highlights': {
+    title: 'Work history · Questions & updates',
+    desc: 'Questions and replies, thinking summaries, interim messages and worker activity across a conversation. Search by number or text and choose "View turn" to see the original work.',
+    how: 'The demo review is a numbered worker task with a sample exchange in both models’ step journals.'
+  },
+  'versions-highlights-mobile': {
+    title: 'Work history · Find a question on mobile',
+    desc: 'The Q&A filter with a search for #12. The answer appears directly below the question.',
+    how: 'The demo review is a numbered worker task with a sample exchange in both models’ step journals.'
+  },
+  'versions-turn-highlights': {
+    title: 'Work history · Questions and updates in a single turn',
+    desc: 'The review turn with "Questions & updates" open, showing the thinking summary, exchange and worker activity in chronological order.',
+    how: 'The demo review is a numbered worker task with a sample exchange in both models’ step journals.'
   },
   'versions-steps': {
     title: 'Work history · the steps',
@@ -473,7 +488,7 @@ module.exports = {
   },
   'versions-feed': {
     title: 'Work history · the turn filter row and turn cards',
-    desc: 'The top of the right-hand body with the conversation "Fix the cart total bug" open: the conversation name and "Open window", the turn filter row ("All turns", "Only turns with code changes", project buttons), and three turn cards below (newest on top). The bottom card has "Changes diff" and "n steps" folded.'
+    desc: 'The conversation name above "All turns", "Questions & updates", "Only turns with code changes" and the project buttons. The most recent turn appears first.'
   },
   'versions-conv-rows': {
     title: 'Work history · conversation rows up close',

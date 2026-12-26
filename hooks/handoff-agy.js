@@ -81,6 +81,18 @@ const input = readInput();
 if (process.env.AGENTS_HANDOFF_SKIP === '1') { out({}); process.exit(0); }
 const convId = input.conversationId || null;
 const cwd = (Array.isArray(input.workspacePaths) && input.workspacePaths[0]) || input.cwd || process.cwd();
+
+// A CLI diagnostic can inherit the parent turn's environment and installed hooks.
+// Only reserve mkdtemp probe directories directly under the system temp directory.
+// The check also covers their work subfolders, even after the probe cleaned up.
+function isWindowProbe(dir) {
+  if (!process.env.AGENT_CHAT_JOB && !process.env.AGENT_CHAT_CONV) return false;
+  if (typeof dir !== 'string' || !path.isAbsolute(dir)) return false;
+  const top = path.relative(os.tmpdir(), dir).split(path.sep, 1)[0];
+  return /^agy-(?:[a-z0-9]+-)*probe-[a-z0-9]{6}$/i.test(top);
+}
+if (isWindowProbe(cwd)) { out({}); process.exit(0); }
+
 // Messages the other models put into this running window turn (agent-messages.js in the unified chat): before each later model call the
 // hook asks the window what waits for this turn and hands it to the model. Only window turns carry AGENT_CHAT_PORT; the conversation id
 // finds the turn should the job id not be passed on to hooks.

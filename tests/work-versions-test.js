@@ -29,10 +29,13 @@ const save=(file,value)=>fs.writeFileSync(file,JSON.stringify(value));
 const fixture = values => save(path.join(temp,'fake.json'),values);
 const digest = value => createHash('sha256').update(value).digest('hex');
 let base,port,child,output='',passed=0;
+let windowHeaders = {};
 async function test(label,fn){await fn();console.log('PASS '+label); passed++;}
 async function start(opts={}){
   output='';
+  windowHeaders = {};
   const env={...process.env,SHARED_TEST_DIR:temp,WORK_VERSION_LIBRARY:library,
+    USERPROFILE:temp,HOME:temp,LOCALAPPDATA:temp,AGENT_CHAT_SANDBOX_DISABLE:'1', // Only the isolated fake CLIs.
     AGENTS_HANDOFF_DIR:temp,AGENTS_HANDOFF_PENDING:path.join(temp,'pending'),LIVE_VIEW_HOST:'127.0.0.1'};
   if (opts.zeroConfig) {
     for (const k of ['WORK_VERSION_AREA','WORK_TRACK_ONLY','WORK_ALLOW_ANY_FOLDER','WORK_ALLOW_REMOTE','WORK_VERSIONS_DISABLE']) delete env[k];
@@ -41,7 +44,7 @@ async function start(opts={}){
   } else {
     env.WORK_VERSION_AREA = area;
   }
-  for(const key of ['AGENT_CHAT_LOOP_PID','AGENT_CHAT_JOB','LIVE_VIEW_PROXY','LIVE_VIEW_TOKEN'])delete env[key];
+  for(const key of ['AGENT_CHAT_LOOP_PID','AGENT_CHAT_JOB','AGENT_CHAT_KEY','AGENT_CHAT_PORT','AGENT_CHAT_CONV','AGENTS_PROJECT_MAP','LIVE_VIEW_PROXY','LIVE_VIEW_TOKEN'])delete env[key];
   for(const [variable,binary] of [['CLAUDE_BIN','claude'],['CODEX_BIN','codex'],['AGY_BIN','agy']]){
     env[variable]=path.join(temp,binary+'.exe');
     fs.closeSync(fs.openSync(env[variable],'a'));
@@ -51,7 +54,15 @@ async function start(opts={}){
   child.stderr.on('data',d=>output+=d);
   for(let i=0;i<100;i++){
     if(child.exitCode!==null)throw Error('Test instance exited: '+output.slice(-1600));
-    try { if((await fetch(base+'/versions')).ok)return; } catch {}
+    let ready;
+    try { ready=(await fetch(base+'/versions')).ok; } catch {}
+    if(ready){
+      const meta=await api('/api/meta');
+      assert.equal(path.resolve(meta.bins.claude),path.join(temp,'bin','claude.cjs'));
+      const auth=await api('/api/window-key',{});
+      if(auth.key)windowHeaders['X-Window-Key']=auth.key;
+      return;
+    }
     await wait(80);
   }
   throw Error('Test instance startup timeout: '+output.slice(-1600));
@@ -61,7 +72,10 @@ async function stop() {
   const exited=once(child,'exit'); child.kill(); await exited;
 }
 async function api(route,body) {
-  const r=await fetch(base+route,body===undefined ? {} : {method:'POST',headers:{'X-Agent-Chat':'1','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const r=await fetch(base+route,{method:body===undefined?'GET':'POST',redirect:'error',
+    headers:{'X-Agent-Chat':'1','Content-Type':'application/json',...windowHeaders},body:JSON.stringify(body)});
+  const cookie=r.headers.getSetCookie().find(c=>c.startsWith('agentchat_local='));
+  if(cookie)windowHeaders.Cookie=cookie.split(';')[0];
   const value=await r.json();
   if(!r.ok)throw Error(value.error || String(r.status));
   return value;
@@ -197,10 +211,10 @@ async function main(){
     assert.match(r.initial.prompt,/시작 전 파일/); assert.equal(r.initial.agent,'antigravity');
   });
   await test('missing interaction header, foreign origin and selection outside trial are rejected',async()=>{
-    const post={method:'POST',body:JSON.stringify({point:'after'})};
+    const post={method:'POST',headers:{...windowHeaders},body:JSON.stringify({point:'after'})};
     const url=base+'/api/work-versions/'+first.id+'/fork';
     assert.equal((await fetch(url,post)).status,403);
-    assert.equal((await fetch(url,{...post,headers:{origin:'http://elsewhere.invalid','X-Agent-Chat':'1'}})).status,403);
+    assert.equal((await fetch(url,{...post,headers:{...windowHeaders,origin:'http://elsewhere.invalid','X-Agent-Chat':'1'}})).status,403);
     await assert.rejects(api('/api/send',{cwd:temp,agent:'codex',text:'wrong folder'}));
     await assert.rejects(fork(first,'unknown'));
   });
@@ -351,7 +365,14 @@ async function main(){
   await test('unregistered conversations, historical turns and tracked diff links are visible by conversation',async()=>{
     await stop();process.env.WORK_TRACK_ONLY='1';await start();
     const folder=path.join(temp,'ordinary-folder');fs.mkdirSync(folder);
-    fixture({});
+    fixture({claudeLines:[
+      {type:'assistant',message:{content:[
+        {type:'thinking',thinking:'Check the units.'},
+        {type:'text',text:'I will check the total.'},
+        {type:'tool_use',id:'read-demo',name:'Read',input:{file_path:'tool-input-only.txt'}},
+      ]}},
+      {type:'user',message:{content:[{type:'tool_result',tool_use_id:'read-demo',content:'tool-output-only'}]}},
+    ]});
     const {jobId}=await api('/api/send',{agent:'claude',text:'untracked history fixture',cwd:folder,resume:false});
     let sid,run;
     for(let i=0;i<80&&!run;i++){
@@ -360,6 +381,13 @@ async function main(){
       if(!run)await wait(100);
     }
     assert.equal(run?.request,'untracked history fixture');
+    const page=await api('/api/steps?history=1&view=highlights&session='+sid+'&turn='+jobId);
+    assert.deepEqual(page.items.map(item=>[item.kind,item.step,item.text]),[
+      ['think',1,'Check the units.'],['say',2,'I will check the total.'],
+    ]);
+    assert.doesNotMatch(JSON.stringify(page),/tool-input-only|tool-output-only/);
+    const summary=await api('/api/steps?history=1&view=timeline&highlights=1&session='+sid);
+    assert.equal(summary.records.find(r=>r.jobId===jobId).highlightCount,2);
     assert.ok(!(await api('/api/work-versions?q=untracked%20history%20fixture')).length);
     assert.ok((await api('/api/entries?history=1&session='+sid)).entries.every(e=>e.session_id===sid));
     const siblings=Array.from({length:202},(_,i)=>({role:'user',ts:'2020-01-01T00:00:00Z',agent:'claude',session_id:'archived-'+i,summary:'old request',cwd:folder}));
