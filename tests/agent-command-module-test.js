@@ -126,24 +126,31 @@ test('Antigravity ACP constructs its tool list at session start and keeps the sh
   }]);
 });
 
-test('Antigravity print preserves per-run credit and write restrictions, resume and effort', () => {
+test('Antigravity print preserves per-run credit, read allowance and write restrictions, resume and effort', () => {
   const { buildCommand } = commands({ AGENTCHAT_MCP: __filename });
   const before = process.env.AGY_ALLOW_CREDITS;
+  const expectedDeny = [
+    'write_file(*)', 'command(*)', 'unsandboxed(*)', 'execute_url(*)', 'download_url(*)',
+    'edit_file(*)', 'write_to_file(*)', 'replace_file_content(*)',
+    'multi_replace_file_content(*)', 'run_command(*)', 'delete_file(*)', 'move_file(*)',
+  ];
   try {
     delete process.env.AGY_ALLOW_CREDITS;
     for (const mode of ['plan', 'readonly']) {
-      const job = { agent: 'antigravity', print: true, mode, model: 'm-high', effort: 'high', resumeId: 'old' };
+      const job = { agent: 'antigravity', print: true, mode, model: 'm-xhigh', effort: 'xhigh', resumeId: 'old' };
       const { args, stdinJson } = buildCommand(job);
       assert.equal(stdinJson, true);
       assert.equal(job.agyPrint, true);
       assert.equal(job.agentTools, undefined);
       assert.deepEqual(JSON.parse(option(args, '--settings')),
-        { useG1Credits: false, permissions: { deny: [
-          'write_file(*)', 'command(*)', 'edit_file(*)', 'write_to_file(*)', 'replace_file_content(*)',
-          'multi_replace_file_content(*)', 'run_command(*)', 'delete_file(*)', 'move_file(*)',
-        ] } });
-      assert.deepEqual(args.slice(-4), ['--model', 'm-high', '--conversation', 'old']);
+        { useG1Credits: false, toolPermission: 'request-review', permissions: { allow: ['read_file(*)'], deny: expectedDeny } });
+      assert.deepEqual(args.slice(-4), ['--model', 'm-xhigh', '--conversation', 'old']);
       assert.ok(!args.includes('--effort'));
+    }
+    for (const extra of [{ debateTools: 'read' }, { kind: 'delegate', approveDelegateTools: true }]) {
+      const { args } = buildCommand({ agent: 'antigravity', print: true, mode: 'readonly', ...extra });
+      assert.deepEqual(JSON.parse(option(args, '--settings')),
+        { useG1Credits: false, toolPermission: 'request-review', permissions: { allow: ['read_file(*)', 'read_url(*)'], deny: expectedDeny } });
     }
     process.env.AGY_ALLOW_CREDITS = '1';
     const { args } = buildCommand({ agent: 'antigravity', print: true, mode: 'safe', model: 'm', effort: 'low' });

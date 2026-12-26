@@ -1,5 +1,10 @@
 'use strict';
 
+const fs = require('fs');
+const { hostGitFlags } = require('./snapshots');
+
+const FALLBACK_GIT_FLAGS = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath='];
+
 // Project setup, history queries and snapshots share this Git runner. The snapshot
 // store owns the saved records. Read settings and running jobs at the time of use.
 function createSnapshotGit({ spawn, versions, sessions, jobs }) {
@@ -15,12 +20,13 @@ function createSnapshotGit({ spawn, versions, sessions, jobs }) {
     return new Promise(resolve => {
       let child;
       try {
-        const env = { ...process.env, ...opts.env };
+        const env = { ...process.env, ...(opts && opts.env) };
         for (const key of Object.keys(env)) {
           if (/^(?:LIVE_VIEW_TOKEN|CLUSTER_TOKEN|BACKUP_PASSPHRASE|AGENTCHAT_MASTER_KEY_FILE|AGENTCHAT_VAULT_FILE|WORK_VERSION_CONNECTIONS)$/i.test(key)) delete env[key];
         }
-        child = spawn('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=', ...args], {
-          cwd: opts.cwd, env, windowsHide: true,
+        const flags = opts && opts.cwd && fs.existsSync(opts.cwd) ? hostGitFlags(opts.cwd) : FALLBACK_GIT_FLAGS;
+        child = spawn('git', [...flags, ...args], {
+          cwd: opts && opts.cwd, env, windowsHide: true,
         });
       } catch (e) {
         return resolve({ code: -1, out: Buffer.alloc(0), err: e.message });

@@ -63,7 +63,8 @@ test('session, conversation and deletion records survive a save and reload', t =
   const data = { settings: { lang: 'ko', autoName: false, custom: true } };
   for (const key of [
     'byFolder', 'created', 'links', 'names', 'pins', 'hidden', 'autoNamed', 'summaries', 'review',
-    'forks', 'roles', 'teams', 'toolsSeen', 'turnStart', 'cliOwners', 'tcSessions', 'branchSessions', 'deleted', 'quiet',
+    'forks', 'roles', 'teams', 'toolsSeen', 'turnStart', 'cliOwners', 'tcSessions', 'branchSessions',
+    'resumeMeta', 'sandboxKeys', 'sandboxProfileKeys', 'deleted', 'quiet',
   ]) data[key] = { id: key };
   data.schedules = [{ id: 'task' }];
   data.deletePending = [{ ids: ['old'] }];
@@ -83,7 +84,9 @@ test('missing or malformed optional collections use the original defaults', t =>
   const empty = f.open().sessions;
   f.write({
     byFolder: {}, schedules: {}, deletePending: 'old', quiet: [], deleted: 'bad', turnStart: 7,
-    tcSessions: false, branchSessions: 'invalid', settings: { lang: 'en' },
+    tcSessions: false, branchSessions: 'invalid',
+    resumeMeta: ['array'], sandboxKeys: 'bad', sandboxProfileKeys: 42,
+    settings: { lang: 'en' },
   });
   assert.deepEqual(f.open().sessions, { ...empty, settings: { autoName: true, lang: 'en' } });
 });

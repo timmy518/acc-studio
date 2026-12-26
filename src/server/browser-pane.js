@@ -378,10 +378,11 @@ function createBrowserPane(o) {
         const u = new URL(c.url);
         const result = await resolvesPrivateOrSelf(u.hostname, ownPorts(), portOf(u), ownHosts);
         if (result.self) bad = { error: T('이 서버 자신의 주소는 옆 패널 브라우저에서 열 수 없습니다.') };
-        else if (policy.mode !== 'bypass' && (
-          (result.private && u.origin !== policy.privateOrigin) ||
-          (policy.mode === 'safe' && !policy.allowAll && !policy.approvedOrigins.has(u.origin))
-        )) bad = { error: T('접근 권한이 없습니다') };
+        else if ((policy.sandboxed && result.private && u.origin !== policy.privateOrigin && !policy.approvedOrigins.has(u.origin)) ||
+          (policy.mode !== 'bypass' && (
+            (result.private && u.origin !== policy.privateOrigin) ||
+            (policy.mode === 'safe' && !policy.allowAll && !policy.approvedOrigins.has(u.origin))
+          ))) bad = { error: T('접근 권한이 없습니다') };
       }
     }
     else if (isSelf(url)) bad = { code: 'self', error: T('이 서버 자신의 주소는 옆 패널 브라우저에서 열 수 없습니다.') };
@@ -787,10 +788,11 @@ function createBrowserPane(o) {
       if (result.self) return { error: '이 대화창 서버 자신의 주소는 열 수 없다.' };
       if (ctx.running && !ctx.running()) return { ok: false, error: '턴이 끝나 열지 않았다.' };
       const seen = me.browserOrigins || (me.browserOrigins = new Set());
-      // 안전 asks once per site. 자동 asks only for this computer and the home network (the other ports of this PC, private addresses),
-      // which a page or a prompt could use to reach local services. 권한 무시 asks nothing.
-      const askIt = ctx.mode === 'bypass' ? false : ctx.mode === 'auto' ? result.private : true;
-      if (askIt && !ctx.allowed && !seen.has(origin)) {
+      const sandboxed = Boolean(ctx.sandboxed || (me?.effectiveTier && me.effectiveTier !== 'host'));
+      // Opus M1: Sandboxed turns (effectiveTier !== 'host') ALWAYS ask approval before opening loopback/private/local URLs even under bypass!
+      const forcePrivateAsk = Boolean(sandboxed && result.private);
+      const askIt = forcePrivateAsk || (ctx.mode === 'bypass' ? false : ctx.mode === 'auto' ? result.private : true);
+      if (askIt && (!ctx.allowed || forcePrivateAsk) && !seen.has(origin)) {
         const wait = ctx.maxWait > 0 ? Math.max(20, ctx.maxWait - 10) * 1000 : undefined;
         const ans = await ctx.ask({ tool: '브라우저 열기', summary: T('사이트: {0}\n주소: {1}', origin, c.url), input: { url: c.url }, timeoutMs: wait });
         if (!ans || ans.behavior !== 'allow') return { ok: false, error: '사용자가 이 사이트를 여는 것을 허용하지 않았다' + (ans && ans.message ? ` (${ans.message})` : '') + '. 열지 않았다고 그대로 보고하라.' };
@@ -808,7 +810,7 @@ function createBrowserPane(o) {
       // Approval for a public site must not carry over if it rebinds to a
       // private address. Allow the directly authorized private origin only.
       tab.navPolicy = {
-        mode: ctx.mode, approvedOrigins: seen, allowAll: !!ctx.allowed,
+        mode: ctx.mode, sandboxed, approvedOrigins: seen, allowAll: !!ctx.allowed,
         privateOrigin: result.private ? origin : null,
       };
       const landing = waitLoad(tab, 15000);

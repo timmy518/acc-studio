@@ -14,13 +14,50 @@ const root = path.resolve(__dirname, '../..');
 const port = 47896;
 const base = 'http://127.0.0.1:' + port;
 const header = { 'X-Agent-Chat': '1' };
+let localCookie = '';
+let windowKey = '';
+
+function rememberCookies(list) {
+  for (const item of [].concat(list || [])) {
+    if (typeof item === 'string' && item.startsWith('agentchat_local=')) {
+      localCookie = item.split(';')[0];
+    }
+  }
+}
+
+async function primeWindowKey() {
+  const response = await fetch(base + '/api/window-key', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Agent-Chat': '1',
+      ...(localCookie ? { Cookie: localCookie } : {}),
+    },
+    body: '{}',
+    signal: AbortSignal.timeout(20000),
+  });
+  rememberCookies(response.headers.getSetCookie?.());
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.ok, true);
+  assert.equal(typeof data.key, 'string');
+  windowKey = data.key;
+}
 
 async function call(url, body, status = 200, headers = header) {
+  const method = body === undefined ? 'GET' : 'POST';
+  const reqHeaders = {
+    'Content-Type': 'application/json',
+    ...(localCookie ? { Cookie: localCookie } : {}),
+    ...(method !== 'GET' && windowKey && headers['X-Agent-Chat'] === '1' ? { 'X-Window-Key': windowKey } : {}),
+    ...headers,
+  };
   const response = await fetch(base + url, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
+    method,
+    headers: reqHeaders,
     body: JSON.stringify(body), signal: AbortSignal.timeout(20000),
   });
+  rememberCookies(response.headers.getSetCookie?.());
   const data = await response.text();
   assert.equal(response.status, status, url + ' returned ' + response.status + ' ' + data.slice(0, 200));
   return response.headers.get('content-type')?.includes('application/json') ? JSON.parse(data) : data;
@@ -39,7 +76,13 @@ async function until(find, what) {
 function listen() {
   const events = [];
   let error;
-  const req = http.get(base + '/api/events', res => {
+  const req = http.get({
+    host: '127.0.0.1',
+    port,
+    path: '/api/events',
+    headers: localCookie ? { Cookie: localCookie } : {},
+  }, res => {
+    rememberCookies(res.headers['set-cookie']);
     res.setEncoding('utf8');
     let buffer = '';
     res.on('data', chunk => {
@@ -94,7 +137,7 @@ async function main() {
     }));
 
     // The fixture sets all three CLI paths, the log, the state directory and an empty home.
-    const env = { SHARED_TEST_DIR: dir, FAKE_ACP: '1', NODE_PATH: path.join(root, 'node_modules'),
+    const env = { SHARED_TEST_DIR: dir, FAKE_ACP: '1', AGENT_CHAT_SANDBOX_DISABLE: '1', NODE_PATH: path.join(root, 'node_modules'),
       WORK_VERSIONS_DISABLE: '1', AGENTCHAT_LANG: process.env.AGENTCHAT_LANG || 'ko' };
     for (const key of ['PATH', 'PATHEXT', 'SystemRoot', 'ComSpec', 'TEMP', 'TMP', 'TMPDIR']) {
       if (process.env[key]) env[key] = process.env[key];
@@ -106,6 +149,7 @@ async function main() {
       assert.equal(server.exitCode, null, 'Test server failed to start');
       return output.includes(base);
     }, 'the isolated listener');
+    await primeWindowKey();
     async function generation(number) {
       const status = await call('/api/reload');
       assert.equal(status.ok, true);

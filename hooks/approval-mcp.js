@@ -8,13 +8,16 @@ const http = require('http');
 const readline = require('readline');
 
 const PORT = Number(process.env.AGENT_CHAT_PORT || 47862); // inherited from the claude process the window starts; the default is for a hand run
+const pipe = process.env.AGENT_CHAT_PIPE;
+const endpoint = pipe ? { socketPath: pipe } : { host: '127.0.0.1', port: PORT };
+const pipeHeaders = pipe ? { Host: '127.0.0.1' } : {};
 const JOB = process.env.AGENT_CHAT_JOB || '';
 
 function send(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }
 function askServer(args) {
   return new Promise(resolve => {
     const data = JSON.stringify({ jobId: JOB, tool_name: args.tool_name || args.toolName || '', input: args.input || {}, tool_use_id: args.tool_use_id || null });
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/approval/ask', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
+    const req = http.request({ ...endpoint, path: '/api/approval/ask', method: 'POST', headers: { ...pipeHeaders, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
       let s = ''; res.on('data', d => s += d); res.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { resolve({ behavior: 'deny', message: '승인 서버 응답을 읽지 못했습니다' }); } });
     });
     req.on('error', e => resolve({ behavior: 'deny', message: '승인 서버에 연결할 수 없습니다: ' + e.message }));

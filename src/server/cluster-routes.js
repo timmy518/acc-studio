@@ -44,20 +44,30 @@ function editInside(cwd, input) {
 function createClusterRoutes({
   cluster, versions, remoteTaskJobs, WEB_DIR, isLoopback, workRemoteOk, json, readBody,
   handleLine, broadcast, approvalAsk, approvalSummary, askTool,
+  hasActiveLocalWork, hasRunningLocalTurn,
   serveGit = (...args) => require('../studio/vcs/studio-git-http').serve(...args),
   serveMount = (...args) => require('../studio/vcs/studio-dav').serve(...args),
   capabilities = () => require('../studio/ops/studio-bins').capabilities(),
 }) {
+  const mustCheckToken = opts => Boolean(
+    opts?.requireClusterToken ||
+    hasActiveLocalWork?.() ||
+    hasRunningLocalTurn?.()
+  );
   // Worker requests arrive before window sign-in. Match only these POSTs and a remote
   // Git request accepted by the coordinator. No other URL skips the window's checks.
-  function matchWorker(req, url) {
-    if (req.method === 'POST' && WORKER_API.test(url.pathname)) return worker;
-    if (url.pathname.startsWith('/work-git/') && !isLoopback(req) && versions && cluster.checkToken(req)) return git;
+  // Whenever local work or liveChildren is active, ALL loopback worker requests must also prove the cluster token.
+  function matchWorker(req, url, opts = {}) {
+    const forceToken = mustCheckToken(opts);
+    if (req.method === 'POST' && WORKER_API.test(url.pathname)) {
+      return forceToken ? (r, s, u) => worker(r, s, u, true) : worker;
+    }
+    if (url.pathname.startsWith('/work-git/') && (!isLoopback(req) || forceToken) && versions && cluster.checkToken(req)) return git;
     return null;
   }
 
-  async function worker(req, res, url) {
-    if (!isLoopback(req) && !cluster.checkToken(req)) return json(res, 403, { error: '유효한 클러스터 토큰이 필요합니다.' });
+  async function worker(req, res, url, forceToken = false) {
+    if ((forceToken || mustCheckToken() || !isLoopback(req)) && !cluster.checkToken(req)) return json(res, 403, { error: '유효한 클러스터 토큰이 필요합니다.' });
     try {
       const b = JSON.parse(await readBody(req) || '{}');
       const op = url.pathname.slice('/api/cluster/'.length);

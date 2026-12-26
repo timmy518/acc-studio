@@ -18,7 +18,7 @@ const SERVER_ONLY_ENV = new Set([
   'CLUSTER_TOKEN', 'CLUSTER_ROLE', 'BACKUP_PASSPHRASE',
   'AGENTCHAT_MASTER_KEY_FILE', 'AGENTCHAT_VAULT_FILE', 'AGENTCHAT_TUNNEL_PORT',
   'AGENTCHAT_TRUSTED_PROXIES', 'AGENTCHAT_CLIENT_IP_HEADER', 'AGENTCHAT_LOGIN_GLOBAL_LIMIT',
-  'AGENTCHAT_PRIVACY_DENY_FILE',
+  'AGENTCHAT_PRIVACY_DENY_FILE', 'AGENTCHAT_LOCAL_TICKET',
 ]);
 
 // Windows treats environment names case-insensitively, but object spreads do not.
@@ -36,7 +36,11 @@ function cleanChildEnv(extra = {}) {
 
 function cleanChildOverrides(extra = {}) {
   const out = { ...extra };
-  for (const k of SERVER_ONLY_ENV) out[k] = undefined;
+  for (const k of SERVER_ONLY_ENV) {
+    // A generated local ticket lives only in WindowAccess. Clear explicit launcher tickets.
+    if (k === 'AGENTCHAT_LOCAL_TICKET' && process.env[k] === undefined && !Object.hasOwn(extra, k)) continue;
+    out[k] = undefined;
+  }
   if (process.platform === 'win32') {
     for (const k of [...Object.keys(process.env), ...Object.keys(extra)]) if (serverOnly(k)) out[k] = undefined;
   }

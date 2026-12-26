@@ -14,6 +14,7 @@ function readSessions(file) {
 
   const data = raw?.byFolder ? raw : {};
   const objectOrEmpty = value => value && typeof value === 'object' ? value : {};
+  const plainObject = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const sessions = {
     byFolder: data.byFolder || {},
     created: data.created || {},
@@ -34,6 +35,9 @@ function readSessions(file) {
     turnStart: objectOrEmpty(data.turnStart),
     tcSessions: objectOrEmpty(data.tcSessions),
     branchSessions: objectOrEmpty(data.branchSessions),
+    resumeMeta: plainObject(data.resumeMeta),
+    sandboxKeys: plainObject(data.sandboxKeys),
+    sandboxProfileKeys: plainObject(data.sandboxProfileKeys),
     deleted: objectOrEmpty(data.deleted),
     deletePending: Array.isArray(data.deletePending) ? data.deletePending : [],
     // A turn with no reply has no entry in the shared log.

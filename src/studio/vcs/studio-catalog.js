@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { findBin } = require('../ops/studio-bins');
 const { decodeUtf16 } = require('../ops/studio-gate');
-const GIT_CONFIG = ['-c', 'core.hooksPath=', '-c', 'core.fsmonitor=false'];
+const { hostGitFlags } = require('../../server/snapshots');
 
 function validateGitArg(value) {
   if (value != null && (typeof value !== 'string' || /^\s*-|[\0\r\n]/.test(value))) {
@@ -260,7 +260,7 @@ class CatalogManager {
     const list = (paths || []).filter(p => p && !/[\r\n]/.test(p));
     if (!list.length) return [];
     const git = findBin('git') || 'git';
-    const data = execFileSync(git, [...GIT_CONFIG, '--no-replace-objects', 'cat-file', '--batch'], { cwd: folder, windowsHide: true, timeout: 60000, maxBuffer: 256 * 1024 * 1024,
+    const data = execFileSync(git, [...hostGitFlags(folder), '--no-replace-objects', 'cat-file', '--batch'], { cwd: folder, windowsHide: true, timeout: 60000, maxBuffer: 256 * 1024 * 1024,
       input: list.map(p => ':' + p).join('\n') + '\n', stdio: ['pipe', 'pipe', 'pipe'] });
     const findings = [], patterns = secretPatterns();
     let at = 0;
@@ -286,7 +286,7 @@ class CatalogManager {
     const dir = fs.realpathSync(folder);
     const EXTRA_PATTERNS = secretPatterns();
     const options = { cwd: dir, windowsHide: true, timeout: 60000, maxBuffer: 32 * 1024 * 1024 };
-    const gitRead = (args, input) => execFileSync(git, [...GIT_CONFIG, '--no-replace-objects', ...args],
+    const gitRead = (args, input) => execFileSync(git, [...hostGitFlags(dir), '--no-replace-objects', ...args],
       { ...options, input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
     const commit = gitRead(['rev-parse', '--verify', '--end-of-options', ref + '^{commit}']);
     if (gitRead(['rev-parse', '--is-shallow-repository']) === 'true') throw Error('전체 커밋 이력이 필요합니다.');
@@ -308,7 +308,7 @@ class CatalogManager {
     let batch = [], batchBytes = 0;
     function flush() {
       if (!batch.length) return;
-      const data = execFileSync(git, [...GIT_CONFIG, '--no-replace-objects', 'cat-file', '--batch'], {
+      const data = execFileSync(git, [...hostGitFlags(dir), '--no-replace-objects', 'cat-file', '--batch'], {
         ...options, input: batch.map(o => o.oid).join('\n') + '\n', stdio: ['pipe','pipe','pipe']
       });
       let at = 0;
@@ -341,7 +341,7 @@ class CatalogManager {
         } else {
           const fd = fs.openSync(spool, 'w+', 0o600);
           try {
-            execFileSync(git, [...GIT_CONFIG, '--no-replace-objects', 'cat-file', type, oid], { ...options, stdio: ['ignore', fd, 'pipe'] });
+            execFileSync(git, [...hostGitFlags(dir), '--no-replace-objects', 'cat-file', type, oid], { ...options, stdio: ['ignore', fd, 'pipe'] });
             const buf = Buffer.alloc(256 * 1024);
             let offset = 0, overlap = Buffer.alloc(0);
             while (!hit && offset < Number(size)) {
@@ -380,7 +380,7 @@ class CatalogManager {
     validateGitArg(remote);
     const git = findBin('git') || 'git';
     const dir = fs.realpathSync(folder);
-    const run = (args, env) => spawnSync(git, [...GIT_CONFIG, '--no-replace-objects', '-c', 'core.quotePath=false', ...args], { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 512 * 1024 * 1024, ...(env ? { env: { ...process.env, ...env } } : {}) });
+    const run = (args, env) => spawnSync(git, [...hostGitFlags(dir), '--no-replace-objects', '-c', 'core.quotePath=false', ...args], { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 512 * 1024 * 1024, ...(env ? { env: { ...process.env, ...env } } : {}) });
     const tracked = () => { const r = run(['rev-parse', '--verify', '-q', `refs/remotes/origin/${branch}^{commit}`]); return r.status === 0 ? r.stdout.trim() : null; };
     let base = null;
     if (remote) {
@@ -434,13 +434,14 @@ class CatalogManager {
     const git = findBin('git') || 'git';
     const gh = findBin('gh');
     const dir = fs.realpathSync(folder);
-    const runGit = (args, input) => execFileSync(git, [...GIT_CONFIG, ...args], {
+    hostGitFlags(dir); // Reject unsafe repositories before writing a link or staging changes.
+    const runGit = (args, input) => execFileSync(git, [...hostGitFlags(dir), ...args], {
       cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 45000, maxBuffer: 16 * 1024 * 1024,
       ...(input === undefined ? { stdio: ['ignore', 'pipe', 'pipe'] } : { input, stdio: ['pipe', 'pipe', 'pipe'] })
     }).trim();
     // NUL-separated listing without trimming (file names may start or end with spaces)
     const listGit = (args, input) => {
-      const res = spawnSync(git, [...GIT_CONFIG, ...args], { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 45000, maxBuffer: 64 * 1024 * 1024, input: input ?? '' });
+      const res = spawnSync(git, [...hostGitFlags(dir), ...args], { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 45000, maxBuffer: 64 * 1024 * 1024, input: input ?? '' });
       return { status: res.status, list: String(res.stdout || '').split('\0').filter(Boolean) };
     };
 
@@ -486,7 +487,7 @@ class CatalogManager {
           // Windows: a tool may report `Src/a.js` for git's `src/a.js`. Literal pathspecs are case-sensitive, so map each
           // path to the index's (or HEAD's, or a staged deletion's / rename's) casing, and a new file to its on-disk casing.
           const known = new Map();
-          const status = spawnSync(git, [...GIT_CONFIG, '-c', 'core.quotePath=false', 'status', '--porcelain', '-z', '--untracked-files=no'], { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 45000, maxBuffer: 64 * 1024 * 1024 });
+          const status = spawnSync(git, [...hostGitFlags(dir), '-c', 'core.quotePath=false', 'status', '--porcelain', '-z', '--untracked-files=no'], { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 45000, maxBuffer: 64 * 1024 * 1024 });
           const parts = String(status.stdout || '').split('\0'), fromStatus = [];
           for (let i = 0; i < parts.length; i++) {
             const e = parts[i];
@@ -691,7 +692,7 @@ class CatalogManager {
       const git = findBin('git') || 'git';
       // When triggered from a Studio main merge, materialize merged files ONLY if targetFolder has no uncommitted edits
       if (treeFiles && fs.existsSync(path.join(targetFolder, '.git'))) {
-        const dirty = execFileSync(git, [...GIT_CONFIG, 'status', '--porcelain'], { cwd: targetFolder, encoding: 'utf8', windowsHide: true, timeout: 15000 }).trim();
+        const dirty = execFileSync(git, [...hostGitFlags(targetFolder), 'status', '--porcelain'], { cwd: targetFolder, encoding: 'utf8', windowsHide: true, timeout: 15000 }).trim();
         if (dirty) {
           const msg = '로컬 프로젝트 폴더에 미커밋 변경이 있어 병합 자동 푸시를 보류했습니다.';
           record({ ok: true, pushed: false, skipped: true, error: msg });
@@ -700,7 +701,7 @@ class CatalogManager {
         const T = require('../core/studio-tree');
         // Remove tracked files deleted in merge, write updated/added files
         const expected = new Set(Object.keys(treeFiles).map(k => k.toLowerCase()));
-        const tracked = execFileSync(git, [...GIT_CONFIG, 'ls-files'], { cwd: targetFolder, encoding: 'utf8', windowsHide: true, timeout: 15000 }).trim().split(/\r?\n/).filter(Boolean);
+        const tracked = execFileSync(git, [...hostGitFlags(targetFolder), 'ls-files'], { cwd: targetFolder, encoding: 'utf8', windowsHide: true, timeout: 15000 }).trim().split(/\r?\n/).filter(Boolean);
         for (const relPath of tracked) {
           if (relPath === '.agentchat-project.json') continue;
           if (!expected.has(relPath.toLowerCase())) {

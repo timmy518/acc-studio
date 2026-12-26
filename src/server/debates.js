@@ -2,6 +2,15 @@
 // Debate prompts and alternating turns. The server supplies current state and
 // queue/lifecycle callbacks; creating this module starts no jobs or timers.
 const { CONTEXT_END } = require('./prompts');
+const { TIER_RANK, asIsolation } = require('./sandbox-runtime');
+
+function stricterTier(a, b) {
+  const va = a && Object.hasOwn(TIER_RANK, a) ? a : null;
+  const vb = b && Object.hasOwn(TIER_RANK, b) ? b : null;
+  if (!va) return vb;
+  if (!vb) return va;
+  return TIER_RANK[va] >= TIER_RANK[vb] ? va : vb;
+}
 
 function createDebates({
   getSessions, getJobs, getQueues, nextJobId, T, byLang, NAME, other,
@@ -55,7 +64,12 @@ function createDebates({
     d.k++;
     if (d.k > d.rounds * 2) return finishDebate(d, T('모든 발언이 끝났습니다'));
     const agent = (d.k % 2 === 1) ? d.first : (d.second || other(d.first));
-    const job = { id: nextJobId(), agent, text: debatePrompt(d, agent, d.k, prevText), cwd: d.cwd, mode: d.mode || 'readonly', model: (d.models && d.models[agent]) || '', effort: (d.efforts && d.efforts[agent]) || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), debateId: d.id, debateTools: d.tools === 'read' || d.tools === 'work' ? d.tools : '' };
+    const isolation = asIsolation(d.isolation || getSessions?.()?.settings?.defaults?.isolation || 'auto');
+    const minTier = stricterTier(d.minTier, ['win', 'container'].includes(isolation) ? isolation : null);
+    const prevJobId = d.jobs.length ? d.jobs[d.jobs.length - 1] : undefined;
+    const job = { id: nextJobId(), agent, text: debatePrompt(d, agent, d.k, prevText), cwd: d.cwd, mode: d.mode || 'readonly',
+      isolation, ...(minTier ? { minTier } : {}), ...(prevJobId ? { parentJobId: prevJobId } : {}),
+      model: (d.models && d.models[agent]) || '', effort: (d.efforts && d.efforts[agent]) || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), debateId: d.id, debateTools: d.tools === 'read' || d.tools === 'work' ? d.tools : '' };
     if (d.root) {
       job.root = d.root; job.members = membersOf(d.root); const conv = findConversation(d.root); if (conv) for (const m of conv.members) job.members.add(m);
       const mine = d.sessionOf[agent];
@@ -64,6 +78,7 @@ function createDebates({
       else job.crossFrom = d.root;
     }
     job.onDone = (j) => {
+      d.minTier = stricterTier(d.minTier, stricterTier(j.effectiveTier, j.minTier));
       if (j.sessionId) { d.sessionOf[agent] = j.sessionId; d.lastTs[agent] = j.finishedAt; if (!d.root) { d.root = j.sessionId; if (!getSessions().names[d.root]) { getSessions().names[d.root] = byLang('토론: ', 'Debate: ') + d.topic.slice(0, 28); saveSessions(); } } }
       broadcast('debate.progress', { id: d.id, k: d.k, total: d.rounds * 2, agent, root: d.root, topic: d.topic });
       if (!j.ok) return finishDebate(d, T('오류로 멈췄습니다: {0}', j.error || ''));

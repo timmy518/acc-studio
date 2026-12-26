@@ -41,6 +41,7 @@ const SECRET_PATTERNS = [
 ];
 
 const PROTECTED_PATH_PATTERNS = [
+  /(?:^|\/)(?:py_compile|sitecustomize|usercustomize)\.py$/i,
   /(?:^|\/)(?:tests?|__tests__|spec)\//i,
   /(?:^|\/)(?:test|[^/]+\.(?:test|spec))\.[cm]?[jt]sx?$/i,
   /(?:^|\/)(?:test_[^/]+\.py|[^/]+_test\.(?:py|go))$/i,
@@ -124,14 +125,18 @@ async function check(v, base, tree, spec) {
       const py = findBin('python') || findBin('py');
       if (py) {
         const dir = ensureFolder();
+        // Keep project modules out of interpreter startup and standard library lookup.
+        const isolated = fs.mkdtempSync(path.join(os.tmpdir(), 'work-gate-python-'));
         try {
-          await run(py, ['-m', 'py_compile', ...pyChanged.map(n => path.join(dir, ...n.split('/')))], {
-            cwd: dir, env: quietEnv(), timeout: 15000, windowsHide: true, maxBuffer: 1024 * 1024
+          await run(py, ['-I', '-m', 'py_compile', ...pyChanged.map(n => path.join(dir, ...n.split('/')))], {
+            cwd: isolated, env: quietEnv(), timeout: 15000, windowsHide: true, maxBuffer: 1024 * 1024
           });
           steps.push({ name: 'Python 구문 검사', ok: true, files: pyChanged.length });
         } catch (e) {
           steps.push({ name: 'Python 구문 검사', ok: false, output: (e.stderr || e.stdout || e.message).slice(-4000) });
           throw Error('Python 구문 오류');
+        } finally {
+          fs.rmSync(isolated, { recursive: true, force: true });
         }
       }
     }

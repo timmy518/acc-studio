@@ -1,4 +1,5 @@
 'use strict';
+const { asIsolation } = require('./sandbox-runtime');
 
 const fs = require('node:fs');
 const { needsCatalog, effortNames, MODEL_TOKEN } = require('./model-choices');
@@ -73,6 +74,7 @@ function createWindowSettings({
 
   function updateDefaults(settings, x) {
     const cur = { ...defaultsOf() };
+    if (x.isolation !== undefined) cur.isolation = asIsolation(x.isolation);
     for (const a of AGENTS) if (x[a] && typeof x[a] === 'object') {
       const t = { ...(cur[a] || {}) };
       if (typeof x[a].model === 'string' && (!x[a].model || MODEL_TOKEN.test(x[a].model))) t.model = x[a].model;
@@ -155,6 +157,13 @@ function createWindowSettings({
       const cur = { ...(sessions.settings.sidePane || {}) };
       if (typeof b.sidePane.remoteTerminal === 'boolean') { if (b.sidePane.remoteTerminal) cur.remoteTerminal = true; else delete cur.remoteTerminal; broadcast('meta.changed', {}); }
       if (Object.keys(cur).length) sessions.settings.sidePane = cur; else delete sessions.settings.sidePane;
+    }
+    if (b.sandbox && typeof b.sandbox === 'object') {
+      const cur = { guardian: 'auto', ...sessions.settings.sandbox };
+      if (['auto', ...AGENTS].includes(b.sandbox.guardian)) cur.guardian = b.sandbox.guardian;
+      if (typeof b.sandbox.preferContainer === 'boolean') cur.preferContainer = b.sandbox.preferContainer;
+      sessions.settings.sandbox = cur;
+      broadcast('meta.changed', {});
     }
     if (b.commit && typeof b.commit === 'object') {
       const failure = updateCommit(sessions.settings, b.commit);

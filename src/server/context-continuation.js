@@ -3,6 +3,36 @@
 const CONTEXT_RESET_DEFAULT = 200000; // tokens: a session past this is not resumed; the next turn starts fresh with a pack (0 = off)
 const CROSS_INDEX_MAX = 60;
 
+function hiddenConversations(conversationList, myRoot) {
+  const hidden = new Set();
+  if (typeof conversationList !== 'function') return hidden;
+  for (const c of conversationList(true, Infinity)) {
+    if (!c.hidden || c.root === myRoot) continue;
+    hidden.add(c.root);
+    for (const id of c.members || []) hidden.add(id);
+  }
+  return hidden;
+}
+
+function visibilityOf(getHiddenConvs, root) {
+  if (typeof getHiddenConvs !== 'function') return {};
+  const hiddenConvs = getHiddenConvs(root);
+  return hiddenConvs ? { hiddenConvs } : {};
+}
+
+function resumeStoreOf(job, tier = job?.effectiveTier) {
+  const t = tier || job?.effectiveTier || '';
+  if (!t) return '';
+  if (t === 'container') return 'container';
+  if (t === 'win') {
+    const acct = job?.account?.id
+      ? job.account.id + (job.account.generation ? '/' + job.account.generation : '')
+      : 'auto';
+    return 'win:' + acct;
+  }
+  return 'host';
+}
+
 function createContextContinuation({
   turnCtx, sessions, rootOf, membersOf, findConversation, preStartNote, T,
   transcriptOf, cache, byLang, NAME, hasAgentChatMcp, getHiddenConvs,
@@ -30,7 +60,7 @@ function createContextContinuation({
     const root = job.root || rootOf(job.resumeId);
     let pack;
     try {
-      const visibility = getHiddenConvs ? { hiddenConvs: getHiddenConvs(root) } : {};
+      const visibility = visibilityOf(getHiddenConvs, root);
       pack = turnCtx.pack({ conv: root, ...visibility, cwd: job.cwd, project: job.project || null, request: job.text || '',
         mentions: require('../studio/ops/studio-context-index').extractFileMentions(job.text || '') });
     } catch (e) { return; }
@@ -53,7 +83,7 @@ function createContextContinuation({
   function prepareCross(job) {
     if (!job.crossFrom || !job.members || job.contextPack || job.debateId || job.studio || job.forkFrom) return;
     const root = job.crossFrom;
-    const visibility = getHiddenConvs ? { hiddenConvs: getHiddenConvs(job.root || root) } : {};
+    const visibility = visibilityOf(getHiddenConvs, job.root || root);
     // composeBody also reads job.members for the recent part of the handoff.
     if (visibility.hiddenConvs?.size) job.members = new Set([...job.members].filter(id => !visibility.hiddenConvs.has(id)));
     const tr = transcriptOf(job.members, null, null);
@@ -97,4 +127,4 @@ function createContextContinuation({
   return { tcToolOn, contextResetLimit, maybeStartFresh, prepareCross, turnQuery };
 }
 
-module.exports = { createContextContinuation };
+module.exports = { createContextContinuation, hiddenConversations, visibilityOf, resumeStoreOf };

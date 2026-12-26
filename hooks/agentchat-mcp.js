@@ -8,6 +8,9 @@ const http = require('http');
 const readline = require('readline');
 
 const PORT = Number(process.env.AGENT_CHAT_PORT || 47862); // the window always passes its port; this default is for a hand-run helper
+const pipe = process.env.AGENT_CHAT_PIPE;
+const endpoint = pipe ? { socketPath: pipe } : { host: '127.0.0.1', port: PORT };
+const pipeHeaders = pipe ? { Host: '127.0.0.1' } : {};
 const JOB = process.env.AGENT_CHAT_JOB || '';
 // A host CLI that gives up on a tool call early (Antigravity: 3 minutes) sets this, in seconds: a wait then comes back
 // in time with "still running" (delegate_status / conversation_status tell the rest) instead of being cut off.
@@ -16,8 +19,8 @@ const MAX_WAIT = Number(process.env.AGENT_CHAT_MAX_WAIT) || 0;
 function send(obj) { process.stdout.write(JSON.stringify(obj) + '\n'); }
 function call(op, body, timeoutMs) {
   return new Promise(resolve => {
-    const data = JSON.stringify({ jobId: JOB, ...body });
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/agent/' + op, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
+    const data = JSON.stringify({ ...body, jobId: JOB });
+    const req = http.request({ ...endpoint, path: '/api/agent/' + op, method: 'POST', headers: { ...pipeHeaders, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
       let s = ''; res.on('data', d => s += d); res.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { resolve({ error: '대화창 서버 응답을 읽지 못했습니다' }); } });
     });
     req.on('error', e => resolve({ error: '대화창 서버에 연결할 수 없습니다: ' + e.message }));
@@ -47,6 +50,20 @@ const TOOLS = [
   { name: 'reply', description: '받은 [질문 #id]·[사용자 지시 #id]에 답한다. 하던 일을 멈추지 말고 다음 단계 전에 짧게.',
     inputSchema: { type: 'object', properties: { id: { type: 'number' }, message: { type: 'string' } }, required: ['id', 'message'] } },
 ];
+if (process.env.AGENT_CHAT_SANDBOX === '1') TOOLS.push({
+  name: 'sandbox_access',
+  description: 'Request a folder grant, one brokered command or a tier switch for this turn. Explain why the current sandbox is insufficient. Host access requires local confirmation.',
+  inputSchema: {
+    type: 'object', required: ['op'], additionalProperties: false,
+    properties: {
+      op: { type: 'string', enum: ['grant_folder', 'broker_command', 'switch_tier'] },
+      path: { type: 'string' }, access: { type: 'string', enum: ['read', 'write'] },
+      command: { type: 'string' }, cwd: { type: 'string' },
+      target_tier: { type: 'string', enum: ['win', 'host'] },
+      scope: { type: 'string', enum: ['once', 'session'] }, reason: { type: 'string' },
+    },
+  },
+});
 // Only a user-started, writable turn in an existing conversation can ask.
 // When auto-approval is off, the user reviews the exact question in Chrome.
 if (process.env.AGENT_CHAT_GEMINI === '1') TOOLS.push({
@@ -115,7 +132,7 @@ function branchCall(a) {
   const data = JSON.stringify({ ...a, ...(op === 'run' ? { timeout_sec: waitSec || undefined } : {}), jobId: JOB });
   const ms = op === 'run' ? (waitSec + 60) * 1000 : op === 'merge' ? 16 * 60000 : op === 'fork' ? 300000 : 120000; // a merge may wait for the user's approval card
   return new Promise(resolve => {
-    const req = http.request({ host: '127.0.0.1', port: PORT, path: '/api/work-branch', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Work-Key': process.env.WORK_BRANCH_KEY, 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
+    const req = http.request({ ...endpoint, path: '/api/work-branch', method: 'POST', headers: { ...pipeHeaders, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'X-Agent-Chat': '1', 'X-Work-Key': process.env.WORK_BRANCH_KEY, 'X-Agent-Key': process.env.AGENT_CHAT_KEY || '' } }, res => {
       let s = ''; res.on('data', d => s += d); res.on('end', () => { try { resolve(JSON.parse(s)); } catch (e) { resolve({ error: '대화창 서버 응답을 읽지 못했습니다' }); } });
     });
     req.on('error', e => resolve({ error: '대화창 서버에 연결할 수 없습니다: ' + e.message }));
@@ -156,7 +173,7 @@ async function run(name, a) {
   if(name==='work_version' && process.env.WORK_CAP){
     const data=JSON.stringify({...a,jobId:JOB});
     return new Promise(resolve=>{
-      const req=http.request({host:'127.0.0.1',port:PORT,path:'/api/studio-agent',method:'POST',headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(data),'X-Agent-Chat':'1','X-Work-Cap':process.env.WORK_CAP}},res=>{
+      const req=http.request({...endpoint,path:'/api/studio-agent',method:'POST',headers:{...pipeHeaders,'Content-Type':'application/json','Content-Length':Buffer.byteLength(data),'X-Agent-Chat':'1','X-Work-Cap':process.env.WORK_CAP}},res=>{
         let raw='';res.on('data',d=>raw+=d);res.on('end',()=>{try{resolve(JSON.parse(raw));}catch{resolve({error:'작업공간 응답 오류'});}});
       });req.on('error',e=>resolve({error:e.message}));req.setTimeout(610000,()=>req.destroy());req.end(data);
     });
@@ -172,6 +189,7 @@ async function run(name, a) {
     }
     return r;
   }
+  if (name === 'sandbox_access' && process.env.AGENT_CHAT_SANDBOX === '1') return call('sandbox', a, 12 * 60 * 1000);
   if (name === 'turn_context') return call('turns', a);
   if (name === 'settings') { // a change may wait for the user's approval card; a host that cuts tool calls short says how long it waits
     const set = String(a.op || '') === 'set';

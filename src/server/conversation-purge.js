@@ -12,6 +12,7 @@ const convDelete = require('./conversation-delete');
 // Kept on purpose: the CLIs' own session files, the work versions (the projects' file history), snapshots, the usage ledger, digests,
 // backups and the merge notes (merge-log.jsonl).
 function createConversationPurge({
+  sandboxRuntime,
   accounts,
   sessions, jobs, debates, teamRuns, underWayRoot, cache, convNameCache, terminals, turnCtx, registry,
   rootOf, jobRoot, membersOf, pendingApprovals, conversationList, forgetCodexSessions, forgetBatches,
@@ -66,6 +67,17 @@ function createConversationPurge({
     return { ok: true, root, members: ids, complete: r.complete, removed: r.removed };
   }
 
+  function collectProfileKeys(root, extra = []) {
+    const out = new Set();
+    const single = sessions.sandboxKeys?.[root];
+    if (single) out.add(String(single));
+    const list = sessions.sandboxProfileKeys?.[root];
+    if (Array.isArray(list)) for (const k of list) if (k) out.add(String(k));
+    if (Array.isArray(extra)) for (const k of extra) if (k) out.add(String(k));
+    out.delete(String(root || ''));
+    return [...out];
+  }
+
   function markDeleted(root, members, conv) {
     const ids = [...members];
     const own = cache.entries.filter(e => members.has(e.session_id));
@@ -85,13 +97,19 @@ function createConversationPurge({
       sessions.deleted[id] = at;
       for (const k of ['names', 'pins', 'hidden', 'autoNamed', 'summaries', 'review', 'roles', 'forks', 'created', 'toolsSeen', 'links', 'tcSessions', 'branchSessions', 'cliOwners']) if (sessions[k]) delete sessions[k][id];
     }
+    const sandboxKeys = collectProfileKeys(root);
+    if (sessions.sandboxKeys?.[root]) delete sessions.sandboxKeys[root];
+    if (sessions.sandboxProfileKeys?.[root]) delete sessions.sandboxProfileKeys[root];
     for (const [k, v] of Object.entries(sessions.links)) if (members.has(v)) delete sessions.links[k];
     for (const [k, v] of Object.entries(sessions.byFolder)) if (v && members.has(v.session_id)) delete sessions.byFolder[k]; // a new message in that folder must not resume a deleted session
     forgetCodexSessions(members);
     for (const [k, j] of jobs) if (j.status === 'done' && [jobRoot(j), j.root, j.sessionId].some(id => id && members.has(id))) jobs.delete(k);
     forgetBatches(members);
     convNameCache.delete(root);
-    sessions.deletePending.push({ root, ids, at, uploads: [...uploads] });
+    sessions.deletePending.push({
+      root, ids, at, uploads: [...uploads],
+      ...(sandboxKeys.length ? { sandboxKeys } : {}),
+    });
     saveSessions(); // the tombstones are on disk before any store is touched
     return ids;
   }
@@ -170,6 +188,29 @@ function createConversationPurge({
     if (registry) {
       try { for (const id of ids) registry.setConvProject(id, null); } catch (e) { complete = false; }
       writeHookMapNow();
+    }
+    if (sandboxRuntime?.cleanupConversation) {
+      const profileKeys = new Set([
+        ...(item.root ? [String(item.root)] : []),
+        ...collectProfileKeys(item.root, item.sandboxKeys),
+      ]);
+      for (const id of ids) if (!profileKeys.size) profileKeys.add(id);
+      const remainingKeys = [];
+      for (const key of profileKeys) {
+        try {
+          if (item.root && key !== item.root) sandboxRuntime.registerProfileKey?.(item.root, key);
+          const sbRes = sandboxRuntime.cleanupConversation(key);
+          if (sbRes && (sbRes.ok === false || (Array.isArray(sbRes.errors) && sbRes.errors.length > 0))) {
+            complete = false;
+            if (key !== item.root) remainingKeys.push(key);
+          }
+        } catch (e) {
+          complete = false;
+          if (key !== item.root) remainingKeys.push(key);
+          console.warn('대화 삭제: 샌드박스 프로필을 정리하지 못했습니다:', e.message);
+        }
+      }
+      if (!complete && remainingKeys.length) item.sandboxKeys = remainingKeys;
     }
     for (const p of item.uploads || []) {
       if (!convDelete.insideDir(UPLOAD_DIR, p)) continue; // outside the uploads folder, or gone already

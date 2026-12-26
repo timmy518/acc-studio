@@ -14,9 +14,10 @@ const active = j => j.status === 'running' || j.status === 'queued';
 const brief = r => ({ id: r.id, agent: r.agent, generation: r.generation || '' });
 
 function createAccounts({ broadcast, STATE_DIR, LOG, jobs, sessions, jobRoot, membersOf, rootOf, saveSessions, refresh,
-  limits, noteLimits, limitView, holdWork, profiles = createProfiles(), auth, resetAgy, ...runtime }) {
+  limits, noteLimits, limitView, holdWork, stripContext = s => String(s || ''), profiles = createProfiles(), auth, resetAgy, ...runtime }) {
   const localAuth = auth || createCliAuth({ profiles, ...runtime });
   const settingsFile = path.join(STATE_DIR, 'ai-accounts.json');
+  const loggedJobIds = new Set();
   let settings = {};
   try { settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8')); }
   catch (e) { if (e.code !== 'ENOENT') settings = null; }
@@ -96,16 +97,54 @@ function createAccounts({ broadcast, STATE_DIR, LOG, jobs, sessions, jobRoot, me
       saveSessions();
     }
   }
+  function alreadyLoggedInTail(sessionId, sinceIso) {
+    try {
+      if (!LOG || !fs.existsSync(LOG)) return false;
+      const st = fs.statSync(LOG);
+      const readLen = Math.min(st.size, 32 * 1024);
+      if (readLen <= 0) return false;
+      const buf = Buffer.alloc(readLen);
+      const fd = fs.openSync(LOG, 'r');
+      try { fs.readSync(fd, buf, 0, readLen, st.size - readLen); }
+      finally { fs.closeSync(fd); }
+      const lines = buf.toString('utf8').split(/\r?\n/).filter(Boolean);
+      for (let i = lines.length - 1; i >= 0; i--) {
+        try {
+          const row = JSON.parse(lines[i]);
+          if (row && row.session_id === sessionId && row.role === 'assistant' && (!sinceIso || String(row.ts || '') >= sinceIso)) {
+            return true;
+          }
+        } catch { /* partial head line */ }
+      }
+    } catch { /* proceed to write */ }
+    return false;
+  }
   function finish(job, answer) {
     job.releaseAccount?.();
     remember(job);
-    if (!job.accountEnv || job.account.id === 'auto' || !job.sessionId || !answer) return;
-    // Isolated homes do not inherit the default CLI's handoff hooks. Write
-    // the user text (never the internal prompt) and the final response once.
+    const namedAccount = Boolean(job.accountEnv && job.account && job.account.id !== 'auto');
+    const isolatedTurn = Boolean(job.wasIsolated || job.finalWasIsolated || (job.effectiveTier && job.effectiveTier !== 'host'));
+    if ((!namedAccount && !isolatedTurn) || !job.sessionId || !answer) return;
+    // Deduplicate by logical job ID (and recent LOG tail if a host leg hook already wrote it).
+    if (job.handoffLogged || (job.id && loggedJobIds.has(job.id))) return;
+    const startTs = job.logicalStartedAt || job.startedAt;
+    if (!namedAccount && !job.finalWasIsolated && alreadyLoggedInTail(job.sessionId, startTs)) {
+      job.handoffLogged = true;
+      if (job.id) loggedJobIds.add(job.id);
+      return;
+    }
+    job.handoffLogged = true;
+    if (job.id) {
+      loggedJobIds.add(job.id);
+      if (loggedJobIds.size > 4096) loggedJobIds.delete(loggedJobIds.values().next().value);
+    }
+    // Isolated homes (including default-account sandboxed turns!) do not inherit the host CLI's handoff hooks.
+    // Write the user text (stripped of internal handoff context) and the final response once per logical turn.
+    const userSummary = String(job.userText || stripContext(String(job.text || '')) || job.text || '');
     const base = { agent: job.agent, session_id: job.sessionId, cwd: job.cwd, host: os.hostname(),
       project: path.basename(job.cwd || '') || 'default' };
     const records = [
-      { ...base, ts: job.startedAt, role: 'user', summary: String(job.text || '') },
+      { ...base, ts: startTs, role: 'user', summary: userSummary },
       { ...base, ts: job.finishedAt, role: 'assistant', model: job.modelSeen || job.model || '', summary: String(answer) },
     ];
     fs.mkdirSync(path.dirname(LOG), { recursive: true });

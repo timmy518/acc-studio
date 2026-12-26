@@ -63,6 +63,7 @@ function createCliRecords({ versions, turnCtx }) {
 
 function createCliEvents({
   broadcast, finishJob, linkSession, timeoutLabel, ctxLive, claudeSubs, claudeNoteModel, agyUpdate,
+  rewritePathForHost = (_job, file) => file,
   records: { versionEvent, versionToolResult, markCompaction },
   steps: { stepFirst, stepAdd, stepText, stepThink, stepThinkChunk, stepTool, stepEnd,
     subStep, subStepSync, claudeStepOf, genericStepOf, codexStepDone },
@@ -71,6 +72,7 @@ function createCliEvents({
   limits: { agyLimitsRefresh, noteCodexLive, noteLimits, normalizeClaudeLimits, limitLine },
   approvals: { approvalsOf, approvalDecide },
 }) {
+  const hostPath = (job, p) => (typeof p === 'string' && p ? rewritePathForHost(job, p) : p);
   // A turn whose first result waited for a background agent ends when the CLI does (every result read), or CLAUDE_HOLD_MS after it.
   const CLAUDE_HOLD_MS = 10 * 60 * 1000;
   function claudeHold(job) {
@@ -125,7 +127,7 @@ function createCliEvents({
         if (c.type === 'text' && String(c.text || '').trim()) subStep(job, par, { kind: 'say', label: c.text.trim().split('\n')[0], detail: c.text.trim() });
         else if (c.type === 'thinking' && c.thinking) subStep(job, par, { kind: 'think', label: stepFirst(c.thinking.trim()), detail: c.thinking.trim() });
         else if (c.type === 'tool_use') {
-          if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(c.name) && c.input && c.id) { const file = c.input.file_path || c.input.notebook_path; addFile(job, file, c.name === 'Write' ? 'write' : 'edit'); rememberToolFile(job, c.id, file); }
+          if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(c.name) && c.input && c.id) { const file = hostPath(job, c.input.file_path || c.input.notebook_path); addFile(job, file, c.name === 'Write' ? 'write' : 'edit'); rememberToolFile(job, c.id, file); }
           subStep(job, par, { kind: 'tool', tool: c.name, ...claudeStepOf(c), id: c.id, input: c.input });
         }
       }
@@ -143,7 +145,7 @@ function createCliEvents({
         else if (c.type === 'thinking' && c.thinking) stepThink(job, c.thinking); // the thought (or its summary) when the model sends one
         else if (c.type === 'tool_use') {
           if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(c.name) && c.input && c.id) {
-            const file=c.input.file_path || c.input.notebook_path;
+            const file = hostPath(job, c.input.file_path || c.input.notebook_path);
             addFile(job,file,c.name === 'Write' ? 'write' : 'edit');
             rememberToolFile(job,c.id,file);
           }
@@ -198,7 +200,7 @@ function createCliEvents({
       }
       else if (s.step_type === 'tool' && (s.state === 'DONE' || s.state === 'ERROR')) { // ERROR: failed, or refused because print mode cannot ask
         const ti = s.tool_info || {}; const name = s.tool_name || ti.name || 'tool'; const p = ti.parameters || {};
-        const target = p.Path || p.TargetFile || p.AbsolutePath || '';
+        const target = hostPath(job, p.Path || p.TargetFile || p.AbsolutePath || '');
         versionToolResult(job,s.tool_call_id||name,s.state,ti.output || ti.error);
         if (s.state === 'DONE' && !ti.error && !ti.is_error && /^(write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content)$/.test(name) && target) addFile(job, path.isAbsolute(String(target)) ? String(target) : path.join(job.cwd, String(target)), /^write/.test(name) ? 'write' : 'edit', true);
         broadcast('job.tool', { jobId: job.id, name, detail: String(p.CommandLine || target || p.Query || p.Url || p.SearchDirectory || '').slice(0, 200) + (s.state === 'ERROR' || ti.error ? T(' (거부 또는 오류)') : '') });
@@ -220,8 +222,9 @@ function createCliEvents({
     else if (o.type === 'item.started' && o.item) {
       if (o.item.type === 'file_change') {
         for (const change of o.item.changes || []) {
-          captureTouchedBefore(job, change.path);
-          fileJournal?.capture(job.fileJournal, change.path, 'before');
+          const p = hostPath(job, change.path);
+          captureTouchedBefore(job, p);
+          fileJournal?.capture(job.fileJournal, p, 'before');
         }
       }
       if (o.item.type !== 'agent_message' && o.item.type !== 'reasoning') {
@@ -239,7 +242,7 @@ function createCliEvents({
         if (it.type === 'file_change' && it.status === 'completed' && !it.is_error) {
           for (const ch of it.changes || []) {
             if (!ch.path || ch.is_error) continue;
-            const file = String(ch.path);
+            const file = hostPath(job, String(ch.path));
             addFile(job, path.isAbsolute(file) ? file : path.join(job.cwd, file), ch.kind || 'edit', true);
           }
         }
@@ -264,7 +267,7 @@ function createCliEvents({
     } else if (o._cx === 'note' && o.note) {
       broadcast('job.note', { jobId: job.id, note: o.note });
     } else if (o._cx === 'file' && o.file && !o.is_error && !o.failed) {
-      addFile(job, o.file, o.kind || 'update', true);
+      addFile(job, hostPath(job, o.file), o.kind || 'update', true);
     } else if (o._cx === 'limits' && o.lim) {
       try { job.account ? noteCodexLive(o.lim, job.account.id) : noteCodexLive(o.lim); } catch {}
     } else if (o._cx === 'cancelAsk' && o.requestId !== undefined) {

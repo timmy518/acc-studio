@@ -155,7 +155,7 @@ Codex creates internal sessions to review permission requests. ACC Studio filter
 ### 3.2 New conversation
 
 - **Where**: **＋ New conversation** at the top of the conversation list, or **New conversation** in the folder row of the composer.
-- **What happens**: an empty screen opens with a "new conversation" note. The server forgets the last session of the current model in this folder (all chosen models with **Multiple models**). When you send the first request a new session is created, and the conversation opens automatically as soon as the session is confirmed.
+- **What happens**: an empty screen opens with a "new conversation" note. The server forgets the last session of the current model in this folder (all chosen models with **Multiple models**). When you send the first request, the conversation appears in the list on the left and opens as soon as the first session connects, even before a reply arrives. With **Multiple models**, each model joins the same row as it connects.
 - **Keep in mind**: it does not continue an earlier session in this folder. Choose the new conversation's project in [2.6](#26-project-of-a-new-conversation).
 
 ### 3.3 Selecting a conversation and its address
@@ -583,9 +583,11 @@ The sender shown on a request card is one of **User**, **Handed over by another 
 
 ### 10.1 Limit badges in the header
 
-- **Where**: at the right of the header, left of **Tools ▾**. Hidden when the window is 1,180 px wide or less.
-- **What you see**: **5-hour n%** and **Weekly n%** for each model. 75% or more is yellow, 90% or more red. A window not in the plan shows **None**, an old value past its reset shows **—**, and a value older than 26 hours is shown faded. Hover over a number to see when it was recorded.
-- **When clicked**: the usage panel opens.
+The header shows **5-hour and weekly usage** for Claude, Codex and Antigravity to the left of **Tools ▾**. At 1,180 px or less, the readings move below the search bar. At 500 px or less, **5h** means five hours and **7d** means one week. Click any reading to open the usage panel.
+
+- Reloading the same tab restores the last readings only if the conversation matches. The tab keeps the percentages, recording times and reset times for up to 26 hours.
+- Returning to the tab or reconnecting triggers an immediate check. A visible tab checks every minute even when there are no update notifications. If a response is empty or the connection drops, the header keeps the last readings for the same conversation and retries automatically.
+- **—** means no reading has arrived yet or the reset time has passed. **None** means the plan has no such limit. Percentages turn yellow at 75% and red at 90%. Readings older than 26 hours appear dimmed. Hover over a percentage to see when it was recorded.
 
 ### 10.2 Usage panel
 
@@ -670,7 +672,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 ### 13.1 Look and colours
 
 <p align="center">
-  <img src="../images/en/dark/chat-mobile.png" alt="Chat window at phone width: the accent-coloured top bar, dark backgrounds, cards with their model's colour line" width="375">
+  <img src="../images/en/dark/chat-mobile.png" alt="Phone view with five-hour and weekly usage below the search bar and conversation cards underneath" width="375">
 </p>
 
 - **There is one theme.** There is nothing to choose; the chat window, work record, backup, cluster and login screens all have the same look.
@@ -708,10 +710,10 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 ### 13.4 Phones and narrow screens
 
-- 1,180 px wide or less: the right-side panel opens over the screen, and clicking the dark area outside closes it. The limit badges are hidden.
+- At 1,180 px or less, [usage by model](#101-limit-badges-in-the-header) moves below the search bar. The right-side panel opens over the screen. Click the dark area outside it to close it.
 - 900 px wide or less: the conversation list is hidden; open it with **☰**.
 - 641 px wide or more: the upper part of the composer is two lines at every width (the model tabs with permission and **Options ▾** on the first, the model row on the second). When the model row is short of room, its pickers and buttons shrink and **↯ Ultracode** keeps only ↯.
-- 640 px wide or less: the top bar grows to 44 px and the title text is hidden. The composer always shows only the model tabs and the model row; permission, **Options ▾** and the folder row unfold with **Permission · folder ▾**. The buttons of **Multiple models** share the width equally and hide the effort (it is in each button's menu and tooltip); a button left on the default model shows just the model name. The **Permission · folder ▾** button shrinks when the row is narrow. The context usage button shows only the percent. Pickers and input boxes use 16 px text (so an iPhone does not zoom in). The extra details on the banner are hidden, and **Auto review** moves into **Conversation ▾**. Drawer panels and the [side pane](side-pane.md) cover the whole screen. The steps header wraps, and long paths and addresses in unfolded steps wrap inside the card instead of pushing it sideways.
+- At 640 px or less, the search row grows to 44 px and the title text is hidden. The composer always shows only the model tabs and the model row; permission, **Options ▾** and the folder row unfold with **Permission · folder ▾**. The buttons of **Multiple models** share the width equally and hide the effort (it is in each button's menu and tooltip); a button left on the default model shows just the model name. The **Permission · folder ▾** button shrinks when the row is narrow. The context usage button shows only the percent. Pickers and input boxes use 16 px text (so an iPhone does not zoom in). The extra details on the banner are hidden, and **Auto review** moves into **Conversation ▾**. Drawer panels and the [side pane](side-pane.md) cover the whole screen. The steps header wraps, and long paths and addresses in unfolded steps wrap inside the card instead of pushing it sideways.
 - On touch screens, buttons and input boxes get bigger.
 - To connect from other devices, start the server with whichever of `--lan`, `--proxy` or `--tunnel-port` fits and sign in with the password ([Access from outside](remote-access.md), [Sign-in, outside access and secret vault](security.md)).
 

@@ -1,9 +1,23 @@
 'use strict';
 
-const { T } = require('./i18n');
+const i18n = require('./i18n');
+const { T } = i18n;
 
 // These POSTs only save state and cannot start a turn while the server is shutting down.
 const STATE_ONLY = /^\/api\/(logout|setting|flag|name|reset)$/;
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function busyWindowHtml() {
+  const lang = typeof i18n.current === 'function' ? i18n.current() : 'ko';
+  const raw = T('작업이 끝나면 열립니다');
+  const msg = (lang === 'en' && raw === '작업이 끝나면 열립니다')
+    ? 'Available after the running task finishes'
+    : raw;
+  return `<!doctype html><html lang="${escHtml(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ACC Studio</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111318;color:#e6e8ee;font:14px/1.6 system-ui,sans-serif}.notice{padding:16px 22px;border:1px solid #2b303c;background:#181b22}</style></head><body><div class="notice">${escHtml(msg)}</div></body></html>`;
+}
 
 function json(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -54,6 +68,7 @@ function createWindowHttp() {
     pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
     clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
     jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
+    hasRunningLocalTurn,
   }) {
     const { authed, HASH_AUTH } = access;
 
@@ -92,10 +107,49 @@ function createWindowHttp() {
         res.setHeader('Content-Security-Policy', "object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
         if (!sameOrigin(req)) { res.writeHead(403); return res.end('forbidden'); }
 
-        // Worker requests use their own credentials. The remaining routes use the window session.
-        const workerRoute = clusterRoutes.matchWorker(req, url);
+        const local = isLoopback(req);
+        if (local) access.ensureLocalCookie?.(req, res);
+        const localTurnGuard = Boolean(local && access.isLocalWindowVerified && !access.isLocalWindowVerified(req));
+        const activeLocalWork = Boolean(
+          access.hasActiveLocalWork?.() ||
+          hasRunningLocalTurn?.() ||
+          localTurnGuard
+        );
+        const isKeyedHelper = req.method === 'POST' && (url.pathname.startsWith('/api/agent/') ||
+          ['/api/approval/ask', '/api/work-branch', '/api/studio-agent'].includes(url.pathname));
+
+        // Worker requests use their own credentials; whenever local work or liveChildren is active, ALL loopback worker calls must also prove the cluster token.
+        const workerRoute = clusterRoutes.matchWorker(req, url, { requireClusterToken: activeLocalWork });
         if (workerRoute) return await workerRoute(req, res, url);
-        if (!authed(req)) return await access.guest(req, res, url);
+
+        if (localTurnGuard) {
+          const login = (req.method === 'POST' && (url.pathname === '/api/login' || (HASH_AUTH && url.pathname === '/api/auth/recover'))) ||
+            (['GET', 'HEAD'].includes(req.method) && url.pathname === '/login');
+          if (login) return await access.guest(req, res, url);
+          if (['GET', 'HEAD'].includes(req.method) && (url.pathname === '/' || url.pathname === '/index.html')) {
+            const html = busyWindowHtml();
+            res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+            return res.end(req.method === 'HEAD' ? undefined : html);
+          }
+          if (!isKeyedHelper) return json(res, 401, { ok: false, error: T('실행 중인 작업이 있을 때는 인증된 창에서만 요청할 수 있습니다') });
+        }
+
+        if (!localTurnGuard && !authed(req)) return await access.guest(req, res, url);
+        if (req.method === 'POST' && url.pathname === '/api/window-key' && access.issueWindowKey) {
+          return access.issueWindowKey(req, res);
+        }
+        const isAuthBootstrap = req.method === 'POST' && ['/api/window-key', '/api/login', '/api/auth/recover'].includes(url.pathname);
+        if (!['GET', 'HEAD'].includes(req.method) && !isKeyedHelper && !isAuthBootstrap) {
+          if (url.pathname.startsWith('/api/') && req.headers['x-agent-chat'] !== '1') {
+            return json(res, 403, { error: T('요청 헤더가 필요합니다') });
+          }
+          if (access.requireWindowKey && !access.requireWindowKey(req)) {
+            return json(res, 401, { ok: false, windowKeyRequired: true, error: T('창 인증 열쇠가 필요합니다') });
+          }
+          if (url.pathname !== '/api/logout' && access.isHostTurnRestricted?.(req)) {
+            return json(res, 403, { ok: false, error: T('호스트 작업 실행 중에 이 PC 경로로 새로 로그인한 세션은 해당 작업이 끝날 때까지 승인·설정 변경·새 작업 시작이 제한됩니다.') });
+          }
+        }
         // A tab can arrive at /login after its session has been restored.
         // Send it back to this server only, without forwarding query parameters.
         if (req.method === 'GET' && url.pathname === '/login') {

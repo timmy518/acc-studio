@@ -3,9 +3,19 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { T } = require('./i18n');
+const { TIER_RANK } = require('./sandbox-runtime');
 const { secretName } = require('./file-view');
 const { delegatedMode } = require('./command-workers');
 const { byLang, CONTEXT_END } = require('./prompts');
+const { hiddenConversations } = require('./context-continuation');
+
+function stricterTier(a, b) {
+  const va = a && Object.hasOwn(TIER_RANK, a) ? a : null;
+  const vb = b && Object.hasOwn(TIER_RANK, b) ? b : null;
+  if (!va) return vb;
+  if (!vb) return va;
+  return TIER_RANK[va] >= TIER_RANK[vb] ? va : vb;
+}
 
 // Only a direct user turn carries instructions from the user or gets the settings tool.
 function settingsToolOn(job) {
@@ -36,20 +46,13 @@ function canonicalPath(file, root) {
   return path.resolve(fs.realpathSync.native(parent), path.relative(parent, file));
 }
 
-function hiddenConversations(conversationList, myRoot) {
-  const hidden = new Set();
-  for (const c of conversationList(true, Infinity)) {
-    if (!c.hidden || c.root === myRoot) continue;
-    hidden.add(c.root);
-    for (const id of c.members || []) hidden.add(id);
-  }
-  return hidden;
-}
-
-function editPathAllowed(job, input, blockedDirs, versions) {
-  const target = input?.file_path ?? input?.notebook_path;
+function editPathAllowed(job, input, blockedDirs, versions, rewritePathForHost) {
+  const mapPath = p => (typeof p === 'string' && rewritePathForHost ? rewritePathForHost(job, p) : p);
+  const filePath = input?.file_path != null ? mapPath(input.file_path) : undefined;
+  const notebookPath = input?.notebook_path != null ? mapPath(input.notebook_path) : undefined;
+  const target = filePath ?? notebookPath;
   if (!job.cwd || typeof target !== 'string' || !target.trim() || target.includes('\0')) return false;
-  if (input.file_path != null && input.notebook_path != null && input.file_path !== input.notebook_path) return false;
+  if (filePath != null && notebookPath != null && filePath !== notebookPath) return false;
   try {
     const cwd = path.resolve(job.cwd), realCwd = fs.realpathSync.native(cwd);
     if (!fs.statSync(realCwd).isDirectory()) return false;
@@ -115,7 +118,7 @@ function delegateResult(j) {
 }
 
 function createAgentRoutes({
-  command, geminiWeb, blockedDirs = [],
+  command, geminiWeb, blockedDirs = [], sandboxRuntime, securityGuardian,
   json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
   jobs, queues, nextJobId, enqueue, finishJob, refresh, findConversation, conversationList,
   approvals: { askTool, approvalAsk, approvalSummary, approvalDecide, pendingApprovals },
@@ -144,6 +147,118 @@ function createAgentRoutes({
   // A job a model may look at through its job and delegate_status tools: one of its own conversation, or one it handed out
   function ownJob(me, myRoot, j) { return !!(j && me && (j.delegateFrom === me.id || j.id === me.id || (myRoot && jobRoot(j) === myRoot))); }
 
+  const active = job => job.status === 'running' && !job.stopped && !job.timedOut && !job.pendingTierSwitch && !job.switchingTier;
+  const isolated = job => job.sandbox && !job.sandbox.disabled && ['win', 'container'].includes(job.effectiveTier);
+  const isSandboxedTurn = job => Boolean((job.effectiveTier && job.effectiveTier !== 'host') || isolated(job));
+  const note = (job, text) => broadcast('job.note', { jobId: job.id, note: text });
+
+  function userRequests(job) {
+    // Only HTTP submissions have userText. Shared log summaries can include relayed prompts.
+    const root = jobRoot(job);
+    const recent = root ? [...jobs.values()].filter(j => j !== job && j.userText && jobRoot(j) === root)
+      .slice(-3).map(j => j.userText) : [];
+    if (job.userText) recent.push(job.userText);
+    // Suppress the guardian's fallback to job.text for generated tasks.
+    return recent.length ? recent : [''];
+  }
+
+  async function review(job, action, summary) {
+    const req = { job, action, recentUserTexts: userRequests(job) };
+    const localOnly = action.targetTier === 'host';
+    const isSafeMode = job.mode === 'safe';
+    let decision = securityGuardian.evaluateRedLines(req);
+    const canAutoApprove = !localOnly && !isSafeMode && (job.mode === 'auto' || job.mode === 'bypass');
+    if (!decision && canAutoApprove) {
+      decision = await securityGuardian.evaluate(req);
+    }
+    if (!active(job)) return { ok: false, error: 'Inactive turn' };
+    const model = decision?.model || decision?.source || 'Guardian';
+    const reason = decision?.reason ? String(decision.reason).replace(/\s+/g, ' ').trim() : '';
+    if (decision?.verdict === 'BLOCK') {
+      note(job, T('⚠ 감독 AI 차단({0}): {1}', model, reason));
+      return { ok: false, blocked: true, reason };
+    }
+    if (canAutoApprove && decision?.verdict === 'ALLOW_SCOPED') return { ok: true, by: model, reason };
+    const advisory = reason
+      ? T('감독 AI 검토: {0}', reason)
+      : isSafeMode
+        ? T('감독 AI 검토: 안전 모드에서는 외부 접근과 브로커 실행을 항상 사용자에게 확인합니다.')
+        : '';
+    const answer = await approvalAsk(job, {
+      tool: 'sandbox_access', localOnly, input: action,
+      summary: [summary, action.reason, advisory].filter(Boolean).join('\n'),
+    });
+    if (answer?.behavior !== 'allow' || !active(job)) return { ok: false, error: answer?.message || 'Denied' };
+    return { ok: true, by: 'user' };
+  }
+
+  async function grant(job, target, access, scope, reason, edit) {
+    const action = { type: 'grant_folder', path: target, access, scope, reason, ...edit };
+    const summary = [edit?.file_path, 'grant_folder (' + access + ', ' + scope + ') ' + target].filter(Boolean).join('\n');
+    const verdict = await review(job, action, summary);
+    if (!verdict.ok || !active(job)) return verdict.ok ? { ok: false, error: 'Inactive turn' } : verdict;
+    // The runtime owns the conversation grant map and revocation of one-turn grants.
+    const result = await sandboxRuntime.grantFolder(job, target, access, scope);
+    if (result.ok && verdict.by !== 'user') {
+      note(job, T('ℹ 감독 AI 허용({0}): 폴더 개방 — {1} ({2})', verdict.by, target, verdict.reason));
+    }
+    return result;
+  }
+
+  async function reviewExternalEdit(job, file, tool) {
+    if (!isolated(job) || !sandboxRuntime || !securityGuardian || !file) return null;
+    const mapped = sandboxRuntime.rewritePathForHost(job, file);
+    const target = path.resolve(job.cwd, mapped);
+    if (within(job.cwd, target)) return null;
+    // Review the exact file as well as the folder that will be opened.
+    return grant(job, path.dirname(target), 'write', 'once', tool, { file_path: target, tool });
+  }
+
+  async function sandboxAccess(job, b) {
+    if (!active(job) || !isolated(job) || !securityGuardian || !sandboxRuntime) {
+      return { ok: false, error: 'No active sandbox' };
+    }
+    const reason = typeof b.reason === 'string' ? b.reason.slice(0, 1000) : '';
+    if (b.op === 'grant_folder') {
+      const { access = 'read', scope = 'once' } = b;
+      if (!['read', 'write'].includes(access) || !['once', 'session'].includes(scope) ||
+          typeof b.path !== 'string' || !b.path.trim() || b.path.length > 2048) return { ok: false, error: 'Invalid grant' };
+      const target = sandboxRuntime.rewritePathForHost(job, b.path);
+      return grant(job, target, access, scope, reason);
+    }
+    const tier = b.target_tier ?? (b.op === 'broker_command' ? 'win' : '');
+    if (!['win', 'host'].includes(tier) || !['broker_command', 'switch_tier'].includes(b.op)) {
+      return { ok: false, error: 'Invalid sandbox operation or tier' };
+    }
+    if (job.minTier && TIER_RANK[tier] < TIER_RANK[job.minTier]) {
+      return { ok: false, blocked: true, reason: T('상위 턴의 격리 수준({0}) 이하로 낮출 수 없습니다: {1}', job.minTier, tier) };
+    }
+    const action = { type: b.op, targetTier: tier, reason };
+    if (b.op === 'broker_command') {
+      const command = b.command;
+      if (typeof command !== 'string' || !command.trim() || command.includes('\0') || command.length > 4000 ||
+          (b.cwd != null && typeof b.cwd !== 'string')) return { ok: false, error: 'Invalid command or cwd' };
+      const cwd = sandboxRuntime.rewritePathForHost(job, b.cwd || job.cwd);
+      if (!path.isAbsolute(cwd) || cwd.length > 1024) return { ok: false, error: 'Invalid cwd' };
+      const verdict = await review(job, { ...action, command, cwd }, ['broker_command (' + tier + ')', cwd, command].join('\n'));
+      if (!verdict.ok) return verdict;
+      if (!active(job)) return { ok: false, error: 'Inactive turn' };
+      const result = await sandboxRuntime.brokerExec(job, { command, cwd, tier, timeoutMs: 60000 });
+      note(job, T('브로커 실행({0}): {1} · {2}', tier, verdict.by, result.exitCode));
+      return result;
+    }
+    if (tier === job.effectiveTier || (job.switchDepth || 0) >= 2 || !job.child?.kill) {
+      return { ok: false, error: 'Tier switch unavailable' };
+    }
+    const verdict = await review(job, action, 'switch_tier (' + job.effectiveTier + ' → ' + tier + ')');
+    if (!verdict.ok) return verdict;
+    if (!active(job) || !job.child?.kill) return { ok: false, error: 'Inactive turn' };
+    job.pendingTierSwitch = { to: tier, reason, by: verdict.by };
+    try { job.child.kill(); }
+    catch (e) { job.pendingTierSwitch = null; throw e; }
+    return { ok: true, switching: true, to: tier };
+  }
+
   async function requestApproval(req, res) {
     let b;
     try { b = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { behavior: 'deny', message: 'bad json' }); }
@@ -157,8 +272,17 @@ function createAgentRoutes({
       broadcast('job.tool', { jobId: job.id, name: tool, detail: T('{0} (읽기 전용이라 거부)', approvalSummary(tool, b.input, 300)) });
       return json(res, 200, { behavior: 'deny', message: tool === 'ExitPlanMode' ? '이 턴은 계획만 세우는 턴이다. 실행하지 말고 계획을 답으로 보고하라.' : '이 턴은 읽기 전용(읽기만/계획만)이라 파일을 바꾸거나 명령을 실행할 수 없다. 할 수 없는 부분은 그대로 보고하라.' });
     }
+    if (EDIT_TOOLS.has(tool) && isolated(job)) {
+      const file = b.input?.file_path ?? b.input?.notebook_path;
+      if (typeof file !== 'string' || !file.trim() || (b.input.notebook_path != null && b.input.notebook_path !== file)) {
+        return json(res, 200, { behavior: 'deny', message: 'Invalid edit path' });
+      }
+      const result = await reviewExternalEdit(job, file, tool);
+      if (result) return json(res, 200, result.ok && active(job) ? { behavior: 'allow', updatedInput: b.input }
+        : { behavior: 'deny', message: result.reason || result.error || 'Denied' });
+    }
     if ((job.mode === 'safe' || job.mode === 'auto') && EDIT_TOOLS.has(tool)) {
-      if (!editPathAllowed(job, b.input, blockedDirs, versions)) return json(res, 200, await askTool(job, tool, b.input));
+      if (!editPathAllowed(job, b.input, blockedDirs, versions, sandboxRuntime?.rewritePathForHost)) return json(res, 200, await askTool(job, tool, b.input));
       broadcast('job.tool', {
         jobId: job.id,
         name: tool,
@@ -169,9 +293,16 @@ function createAgentRoutes({
     // looking at other conversations changes nothing, so it needs no question; sending, notes and stops are asked like any other tool.
     // The settings, terminal and browser tools ask their own question for each change, command or new site (agent-settings.js,
     // terminals.js, browser-pane.js) and refuse those in read-only and plan turns, so the CLI's card would only ask twice.
-    if (/^mcp__agentchat__(list_conversations|conversation_status|read_conversation|settings|terminal|browser)$/.test(tool)) return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} });
+    if (/^mcp__agentchat__(list_conversations|conversation_status|read_conversation|settings|terminal|browser|sandbox_access)$/.test(tool)) return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} });
     // reading a file the user attached through this page needs no question
-    if (tool === 'Read' && b.input && b.input.file_path && validAttachment({ path: b.input.file_path })) return json(res, 200, { behavior: 'allow', updatedInput: b.input });
+    if (tool === 'Read' && b.input && b.input.file_path) {
+      const rawRead = String(b.input.file_path);
+      const mappedRead = sandboxRuntime?.rewritePathForHost ? sandboxRuntime.rewritePathForHost(job, rawRead) : rawRead;
+      const revMapped = job.sandbox?.attachmentMap
+        ? Object.entries(job.sandbox.attachmentMap).find(([, v]) => v === rawRead)?.[0] || mappedRead
+        : mappedRead;
+      if (validAttachment({ path: revMapped })) return json(res, 200, { behavior: 'allow', updatedInput: b.input });
+    }
     if (job && job.allowTools && job.allowTools.has(tool)) return json(res, 200, { behavior: 'allow', updatedInput: b.input || {} });
     // 권한 무시: whatever the CLI still asks about is allowed here without a card; the line in the turn's card says it was let through.
     // 자동 asks what Claude Code's auto mode leaves to the user.
@@ -241,6 +372,10 @@ function createAgentRoutes({
     const ctx = { me, myRoot, myConv, myLabel, op, b, readOnlyTurn };
     if (me?.noRelay && ['delegate', 'send', 'stop'].includes(op)) {
       return json(res, 200, { error: byLang('이 턴은 다른 모델에 위임하거나 대화에 보내거나 중단시킬 수 없다.', 'This turn cannot delegate, send messages or stop conversations.') });
+    }
+    if (op === 'sandbox') {
+      try { return json(res, 200, await sandboxAccess(me, b)); }
+      catch (e) { return json(res, 200, { ok: false, error: e.message }); }
     }
     if (op === 'command_workers') {
       try { return json(res, 200, await command.execute(me, b)); }
@@ -421,11 +556,14 @@ function createAgentRoutes({
       if (p.error) return json(res, 200, { error: p.error });
       if (p.same) return json(res, 200, { ok: true, unchanged: true, key: p.key, label: p.label, value: p.shown.after });
       let by = 'auto';
+      const sandboxed = isSandboxedTurn(me);
       const localOnly = me.fromLocal === false && p.after === true &&
         (p.key === 'sidePane.remoteTerminal' || p.key === 'sidePane.remoteBrowser');
       const rememberKey = p.ask ? '설정 변경:' + p.key : '설정 변경';
-      const auto = me.mode === 'bypass' || (me.mode === 'auto' && !p.ask) || me.allowTools?.has(rememberKey);
-      if (localOnly || !auto) {
+      // Opus H2: When effectiveTier !== 'host' (sandboxed turn), ANY setting marked ask requires an approval card even under bypass!
+      const mustAskSandboxed = Boolean(sandboxed && p.ask);
+      const auto = !mustAskSandboxed && (me.mode === 'bypass' || (me.mode === 'auto' && !p.ask) || me.allowTools?.has(rememberKey));
+      if (localOnly || !auto || ['defaults.isolation', 'sandbox.guardian'].includes(p.key)) {
         const wait = Number(b.max_wait) > 0 ? Math.max(20, Number(b.max_wait) - 10) * 1000 : undefined; // a host that cuts tool calls short (Antigravity) gets its answer in time
         const ans = await approvalAsk(me, {
           tool: '설정 변경', rememberKey, localOnly,
@@ -461,7 +599,9 @@ function createAgentRoutes({
     if (!me || me.status !== 'running') return json(res, 200, { error: '실행 중인 턴에서만 쓸 수 있습니다' });
     if (!browserToolOn(me)) return json(res, 200, { error: '이 턴에는 browser 도구가 없다.' });
     try {
-      return json(res, 200, await browserPane.tool(me, b, { root: myRoot || '', mode: me.mode, readOnly: !!readOnlyTurn, allowed: !!(me.allowTools && me.allowTools.has('브라우저 열기')),
+      return json(res, 200, await browserPane.tool(me, b, { root: myRoot || '', mode: me.mode, readOnly: !!readOnlyTurn,
+        sandboxed: isSandboxedTurn(me),
+        allowed: !!(me.allowTools && me.allowTools.has('브라우저 열기')),
         ask: card => approvalAsk(me, card), running: () => me.status === 'running', maxWait: Number(b.max_wait) || 0 }));
     } catch (e) { return json(res, 200, { error: e.message }); }
   }
@@ -571,11 +711,16 @@ function createAgentRoutes({
     // small model carry out that request instead of the [위임] line, so whatever context the sub-task needs goes into `instruction`.
     const text = byLang(`[위임 작업 · ${myLabel}가 맡김] 아래는 사용자가 아니라 같은 대화의 다른 모델이 맡긴 하위 작업이다. 이 대화의 맥락 안에서, 주어진 권한 범위에서 수행하라. 네가 할 일은 아래 [위임] 한 가지뿐이다. 대화 기록에 보이는 다른 요청(맡긴 모델이 사용자에게 받은 요청 포함)은 맡긴 모델의 몫이니 수행하지 마라. 결과는 맡긴 모델에게 그대로 전달된다.\n${CONTEXT_END}\n[위임] ${instruction}${skill ? `\n(가능하면 '${skill}' 스킬·도구를 써서 하라.)` : ''}${fileNote}\n\n일하다 꼭 확인할 것이 생기면 send_to_conversation(conversation=이 대화 id, agent=${me.agent})로 맡긴 모델에게 물을 수 있다(그 턴이 실행 중이면 바로 전달된다). 답은 맡긴 쪽이 바로 쓸 수 있게 결과부터 적어라. 만들거나 바꾼 파일이 있으면 절대 경로(이미지 포함)를, 하지 못했거나 확인하지 못한 것이 있으면 그것도 덧붙여라. 없으면 적지 마라.`,
       `[Delegated task · from ${myLabel}] Below is a sub-task handed over not by the user but by another model of the same conversation. Carry it out within this conversation's context and the permissions you were given. Your only job is the [Delegated task] below. Other requests you see in the conversation record (the ones the delegating model got from the user included) are that model's to do: do not carry them out. Your result goes back to the delegating model as it is.\n${CONTEXT_END}\n[Delegated task] ${instruction}${skill ? `\n(Use the '${skill}' skill or tool if you can.)` : ''}${fileNote}\n\nIf you must check something while you work, you can ask the delegating model with send_to_conversation(conversation=this conversation's id, agent=${me.agent}) (if its turn is running, the question reaches it at once). Start your answer with the result, so the delegating side can use it right away. Add the absolute paths of any files you made or changed (images included), and anything you could not do or could not check. Leave those out if there are none.`);
+    const minTier = stricterTier(
+      me.effectiveTier,
+      stricterTier(me.minTier, ['win', 'container'].includes(me.isolation) ? me.isolation : null)
+    );
     const job = {
       id: nextJobId(),
       agent: target,
       text,
       cwd: me.cwd,
+      isolation: me.isolation, minTier: minTier || undefined, parentJobId: me.id,
       mode,
       model: model || lc.model,
       effort: effort || lc.effort,
@@ -673,7 +818,7 @@ function createAgentRoutes({
     return json(res, 200, { ok: true, stopped: n, to: r.conv.name });
   }
 
-  return { match };
+  return { match, reviewExternalEdit };
 }
 
 module.exports = { createAgentRoutes, settingsToolOn, hiddenConversations };

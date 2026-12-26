@@ -3,6 +3,8 @@
 const path = require('node:path');
 const { T } = require('./i18n');
 const { turnEnd } = require('./turn-end');
+const { TIER_RANK } = require('./sandbox-runtime');
+const { visibilityOf, resumeStoreOf } = require('./context-continuation');
 
 // At twice the target size, keep the most recent half. These maps have different timestamp fields.
 function prune(map, stamp, keep = 500) {
@@ -12,12 +14,27 @@ function prune(map, stamp, keep = 500) {
   for (const key of keys.slice(0, keys.length - keep)) delete map[key];
 }
 
+function mergeUsage(acc, u) {
+  if (!u) return acc;
+  if (!acc) return { ...u };
+  const out = { ...acc };
+  for (const k of ['input', 'cached', 'cache_write', 'output', 'cost', 'api_ms', 'turns']) {
+    if (typeof u[k] === 'number' || typeof out[k] === 'number') {
+      out[k] = (Number(out[k]) || 0) + (Number(u[k]) || 0);
+    }
+  }
+  if (u.ctx) out.ctx = u.ctx;
+  if (u.model) out.model = u.model;
+  return out;
+}
+
 function createTurnCompletion({
+  sandboxRuntime, enqueue,
   accounts,
   command,
   sessions, skey, stripContext, markBranchSession, toolsHeadVer, linkSession, saveSessions,
   approvalsOf, approvalDecide, versions, AUTO_EXCLUDES, fileJournal, jobRoot,
-  recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn,
+  recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn, getHiddenConvs = null,
   snapshotStore, saveSnapshots, flushPreNotes, broadcast, running, messenger, pump,
   maybeAutoReview, refresh, maybeAutoName, jobs, setTimer = setTimeout,
 }) {
@@ -56,8 +73,17 @@ function createTurnCompletion({
     // The next turn picks up messages received since this one started.
     if (job.startedAt) {
       const starts = sessions.turnStart || (sessions.turnStart = {});
-      starts[id] = job.startedAt;
+      starts[id] = job.logicalStartedAt || job.startedAt;
       prune(starts, time => time);
+    }
+    if (job.effectiveTier) {
+      const resumeMeta = sessions.resumeMeta || (sessions.resumeMeta = {});
+      resumeMeta[id] = {
+        resumeTier: job.effectiveTier,
+        resumeStore: resumeStoreOf(job, job.effectiveTier),
+        at: job.finishedAt,
+      };
+      prune(resumeMeta, row => (row && row.at) || '');
     }
     linkSession(job);
     saveSessions();
@@ -168,12 +194,59 @@ function createTurnCompletion({
     return done;
   }
 
-  function finishJob(job, { ok, error, finalText, usage }) {
-    // Both a result event and a process exit may arrive for this job.
-    if (job.status === 'done') return;
-    if (job.claudeHoldTimer) clearTimeout(job.claudeHoldTimer);
-    const wasQueued = job.status === 'queued' || job.status === 'new';
+  function continueTurn(job, target, prevTier) {
+    const root = jobRoot(job) || job.root || job.sessionId;
+    const prevStore = resumeStoreOf(job, prevTier);
+    const nextStore = resumeStoreOf(job, target);
+    const crossing = prevTier === 'container' || target === 'container' || prevStore !== nextStore;
+    const session = crossing ? null : (job.sessionId || job.resumeId || null);
+    let contextPack = job.contextPack;
+    if (crossing) {
+      let packed = '';
+      try {
+        const visibility = visibilityOf(getHiddenConvs, root);
+        packed = turnCtx?.pack({
+          conv: root, ...visibility, cwd: job.cwd, project: job.project || null,
+          request: job.userText || job.text || '',
+        })?.text || '';
+      } catch { /* The partial answer still carries the current turn forward. */ }
+      contextPack = [packed || contextPack, String(job.text_out || '').slice(-6000)].filter(Boolean).join('\n');
+    }
+    // Keep the exact same logical job object so stop/callbacks/leases stay bound,
+    // while incremented job.execGen makes any late events from the old child harmless.
+    Object.assign(job, {
+      root,
+      child: null,
+      key: null,
+      pendingTierSwitch: null,
+      switchingTier: false,
+      switchDepth: (job.switchDepth || 0) + 1,
+      turnOnlyTier: target,
+      effectiveTier: target,
+      sessionId: session,
+      resumeId: session,
+      fork: false,
+      crossFrom: null,
+      contextPack,
+      resAcc: null,
+      claudeInit: false,
+      claudeHeld: false,
+      claudeHoldTimer: null,
+      agyDenied: null,
+      allowTools: new Set(),
+      startSent: false,
+      earlyStartSent: false,
+    });
+    running[job.agent].delete(job);
+    job.status = 'new';
+    enqueue(job);
+  }
+
+  function finalizeTurn(job, { ok, error, finalText, usage, wasQueued }) {
+    job.switchingTier = false;
+    job.turnOnlyTier = null;
     job.status = 'done';
+    const mergedUsage = mergeUsage(job.usageAcc, usage);
     if (job.worker) job.workerAnswer = finalText || job.text_out || '';
     if (job.command) {
       const incomplete = ok && command.checkCompletion(job);
@@ -188,14 +261,14 @@ function createTurnCompletion({
     rememberSession(job, ok);
     for (const a of approvalsOf(job.id)) approvalDecide(a.id, false, false, T('작업이 끝났습니다'));
 
-    ok = finishVersions(job, ok, error, finalText, usage);
+    ok = finishVersions(job, ok, error, finalText, mergedUsage);
     // Close the version and file journal before deciding the outcome used by records and the page.
     job.end = turnEnd(job, ok, wasQueued);
     recordTurnFiles(job);
     recordTurnSteps(job);
-    recordUsage(job, usage);
-    ctxFinish(job, usage);
-    finishContext(job, finalText, usage);
+    recordUsage(job, mergedUsage);
+    ctxFinish(job, mergedUsage);
+    finishContext(job, finalText, mergedUsage);
     updateSnapshot(job);
 
     const doneVersions = completedVersions(job);
@@ -203,7 +276,7 @@ function createTurnCompletion({
     broadcast('job.done', {
       jobId: job.id, agent: job.agent, ok, end: job.end, error: job.error,
       sessionId: job.sessionId || null, root: job.root || null, forkedFrom: job.fork ? job.resumeId : null,
-      finalText: finalText || job.text_out || '', usage: usage || null, finishedAt: job.finishedAt,
+      finalText: finalText || job.text_out || '', usage: mergedUsage || null, finishedAt: job.finishedAt,
       files: job.files || [], cwd: job.cwd, version: job.version || null, versions: doneVersions,
       snapshot: job.snapshot ? {
         id: job.snapshot.id || null, commit: job.snapshot.commit || null, skipped: job.snapshot.skipped || null,
@@ -217,6 +290,74 @@ function createTurnCompletion({
     // Give the hooks time to write the turn before choosing a name.
     if (!job.worker) setTimer(() => { refresh(); maybeAutoName(job).catch(() => {}); }, 4000);
     setTimer(() => jobs.delete(job.id), 10 * 60 * 1000);
+  }
+
+  function finishJob(job, { ok, error, finalText, usage } = {}) {
+    // Both a result event and a process exit may arrive for this job.
+    if (job.status === 'done' || job.switchingTier) return;
+    if (job.claudeHoldTimer) {
+      clearTimeout(job.claudeHoldTimer);
+      job.claudeHoldTimer = null;
+    }
+    job.execGen = (job.execGen || 0) + 1;
+    const wasQueued = job.status === 'queued' || job.status === 'new';
+
+    // Astra H4: Capture isolation state BEFORE finishTurn(job) clears job.sandbox!
+    const legIsolated = Boolean(!job.sandbox?.disabled && job.effectiveTier && job.effectiveTier !== 'host');
+    if (legIsolated) job.wasIsolated = true;
+    job.finalWasIsolated = legIsolated;
+
+    const root = job.sandboxKey && jobRoot(job);
+    if (root && root !== job.sandboxKey) {
+      (sessions.sandboxKeys ||= {})[root] = job.sandboxKey;
+      const list = (sessions.sandboxProfileKeys ||= {})[root] || [];
+      if (!list.includes(job.sandboxKey)) list.push(job.sandboxKey);
+      sandboxRuntime?.registerProfileKey?.(root, job.sandboxKey);
+    }
+
+    const prevTier = job.effectiveTier;
+    const target = job.pendingTierSwitch?.to;
+    const canSwitch = Boolean(
+      enqueue && !job.stopped && !job.timedOut && !job.preempted &&
+      (job.switchDepth || 0) < 2 && ['win', 'host'].includes(target) &&
+      (!job.minTier || TIER_RANK[target] >= TIER_RANK[job.minTier])
+    );
+
+    if (canSwitch) {
+      // Astra H1: Keep logical turn running during pendingTierSwitch transition!
+      job.switchingTier = true;
+      job.pendingTierSwitch = null;
+      job.usageAcc = mergeUsage(job.usageAcc, usage);
+      for (const a of approvalsOf(job.id)) approvalDecide(a.id, false, false, T('격리 수준을 전환합니다'));
+      // Astra Medium: Close interrupted running step rows as 'stop' (not 'done').
+      for (const s of job.steps || []) {
+        if (s.kind === 'tool' && s.state === 'run') {
+          s.state = 'stop';
+          try { if (s.id) turnCtx?.toolState?.(job, String(s.id), 'stop'); } catch {}
+          broadcast('job.step', { jobId: job.id, step: s });
+        }
+      }
+      const afterSwitchCleanup = () => {
+        if (job.stopped || job.timedOut || job.preempted) {
+          const abortErr = job.timedOut ? T('시간 초과로 중단')
+            : job.preempted ? T('새 요청으로 전환되어 중단')
+            : T('사용자가 중단');
+          return finalizeTurn(job, { ok: false, error: abortErr, finalText, usage: null, wasQueued });
+        }
+        return continueTurn(job, target, prevTier);
+      };
+      const cleanup = sandboxRuntime?.finishTurn?.(job);
+      if (cleanup?.then) {
+        return cleanup.then(afterSwitchCleanup, err => {
+          finalizeTurn(job, { ok: false, error: err?.message || String(err), finalText, usage: null, wasQueued });
+        });
+      }
+      return afterSwitchCleanup();
+    }
+
+    job.pendingTierSwitch = null;
+    sandboxRuntime?.finishTurn?.(job);
+    return finalizeTurn(job, { ok, error, finalText, usage, wasQueued });
   }
 
   return { finishJob };

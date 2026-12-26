@@ -5,11 +5,12 @@ const childProcess = require('node:child_process');
 
 // After the entry point, check the extracted modules in this order. The first failure is shown in the window.
 const CHECKED_MODULES = Object.freeze([
+  'sandbox-runtime.js', 'security-guardian.js',
   'prompts.js', 'usage.js', 'usage-rates.js', 'claude-limits.js', 'claude-cli.js',
   'codex-limits.js', 'agy-cli.js', 'subscription-limits.js', 'context-monitor.js',
-  'approvals.js', 'job-queue.js', 'agent-command.js', 'window-settings.js',
+  'approvals.js', 'job-queue.js', 'agent-command.js', 'agent-settings.js', 'window-settings.js',
   'conversation-purge.js', 'server-listeners.js', 'snapshot-git.js', 'file-scope.js',
-  'work-stores.js', 'codex-adapter.js', 'cli-runtime.js', 'session-state.js',
+  'work-stores.js', 'codex-appserver.js', 'codex-adapter.js', 'cli-runtime.js', 'session-state.js',
   'turn-runner.js', 'cli-process.js', 'turn-recording.js', 'remote-turn.js',
   'turn-completion.js', 'usage-log.js', 'page-assets.js', 'window-http.js',
   'conversation-routes.js', 'project-routes.js', 'collaboration-routes.js', 'job-routes.js',
@@ -23,6 +24,18 @@ const CHECKED_MODULES = Object.freeze([
   'server-timers.js', 'live-reload.js',
   'browser-pane.js', 'chrome-tab.js', 'chrome-channel.js', 'chrome-extension-zip.js', 'gemini-web.js', 'gemini-tools.js',
   'cli-profiles.js', 'cli-auth.js', 'ai-accounts.js',
+]);
+
+const CHECKED_EXTERNAL = Object.freeze([
+  'src/sandbox/win-sandbox-source.js',
+  'src/sandbox/win-sandbox.js',
+  'src/sandbox/wsl-sandbox.js',
+  'hooks/agentchat-mcp.js',
+  'hooks/approval-mcp.js',
+  'hooks/claude-mcp.js',
+  'hooks/handoff-agy.js',
+  'hooks/handoff-project.js',
+  'hooks/handoff.js',
 ]);
 
 function loopIsAlive() {
@@ -41,7 +54,7 @@ function scheduleExit() {
   setTimeout(() => process.exit(0), 500);
 }
 
-function createRestartGuard({ jobs, T, entry }) {
+function createRestartGuard({ jobs, T, entry, appRoot }) {
   // A sequence may have no running turn between steps. Hold it through that gap.
   const underWay = new Map();
   const underWayRoot = new Map(); // Conversation deletion waits for work associated with its root.
@@ -75,7 +88,10 @@ function createRestartGuard({ jobs, T, entry }) {
   }
 
   function restartBlocker() {
-    for (const file of [entry, ...CHECKED_MODULES.map(name => path.join(__dirname, name))]) {
+    const externalFiles = appRoot
+      ? CHECKED_EXTERNAL.map(rel => path.join(appRoot, rel))
+      : [];
+    for (const file of [entry, ...CHECKED_MODULES.map(name => path.join(__dirname, name)), ...externalFiles]) {
       let result;
       try {
         result = childProcess.spawnSync(process.execPath, ['--check', file], {
@@ -98,4 +114,4 @@ function createRestartGuard({ jobs, T, entry }) {
   return { holdWork, later, busyReason, underWayRoot, restartBlocker, scheduleExit };
 }
 
-module.exports = { CHECKED_MODULES, createRestartGuard };
+module.exports = { CHECKED_MODULES, CHECKED_EXTERNAL, createRestartGuard };

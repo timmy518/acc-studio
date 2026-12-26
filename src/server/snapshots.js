@@ -5,6 +5,70 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
+// Every host Git invocation checks the files again, including the common
+// config of linked worktrees. Never ask Git itself to parse an untrusted file.
+const HOST_GIT_FLAGS = Object.freeze([
+  '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=', '-c', 'core.sshCommand=', '-c', 'credential.helper=',
+  '-c', 'submodule.recurse=false', '-c', 'protocol.ext.allow=never',
+]);
+function unsafeGitConfig() { throw Error('Unsafe Git repository configuration'); }
+
+function readGitFile(file) {
+  const st = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!st) return null;
+  if (!st.isFile() || st.size > 256 * 1024) unsafeGitConfig();
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+  try {
+    const current = fs.fstatSync(fd);
+    if (!current.isFile() || current.ino !== st.ino || current.dev !== st.dev) unsafeGitConfig();
+    const buf = Buffer.alloc(st.size + 1);
+    let n = 0, got;
+    while (n < buf.length && (got = fs.readSync(fd, buf, n, buf.length - n))) n += got;
+    if (n !== st.size) unsafeGitConfig();
+    const value = buf.toString('utf8', 0, n);
+    if (value.includes('\0')) unsafeGitConfig();
+    return value;
+  } finally { fs.closeSync(fd); }
+}
+
+function checkGitDir(dot) {
+  if (!fs.lstatSync(dot).isDirectory()) unsafeGitConfig();
+  for (const file of ['config', 'config.worktree']) {
+    const config = readGitFile(path.join(dot, file));
+    if (!config) continue;
+    // Also cover old dotted subsection syntax, BOMs and keys immediately
+    // following a section header on the same line.
+    if (/(?:^|\])[\t \uFEFF]*\[(?:filter|include|includeIf|pager|gpg|difftool|mergetool)\b/im.test(config) ||
+        /(?:^|\])[\t \uFEFF]*(?:[\w.-]+\.)?(?:clean|smudge|process|fsmonitor|hooksPath|sshCommand|askpass|pager|editor|helper|insteadOf|pushInsteadOf|pushurl|receivepack|uploadpack|vcs|external|attributesFile|textconv|command|proxy|worktree)[\t ]*(?:=|[;#]|\r?$)/im.test(config)) unsafeGitConfig();
+  }
+}
+
+function hostGitFlags(cwd) {
+  let dir = fs.realpathSync.native(cwd);
+  for (;;) {
+    let dot = path.join(dir, '.git');
+    const st = fs.lstatSync(dot, { throwIfNoEntry: false });
+    if (st || (fs.existsSync(path.join(dir, 'HEAD')) && fs.existsSync(path.join(dir, 'objects')))) {
+      if (!st) dot = dir; // bare repository
+      else if (st.isFile()) {
+        const m = /^gitdir: ([^\r\n]+)[\r\n]*$/.exec(readGitFile(dot));
+        if (!m || /^[\\/]{2}/.test(m[1])) unsafeGitConfig();
+        dot = path.resolve(dir, m[1]);
+      }
+      checkGitDir(dot);
+      const common = readGitFile(path.join(dot, 'commondir'));
+      if (common !== null) {
+        if (!/^[^\r\n]+[\r\n]*$/.test(common) || /^[\\/]{2}/.test(common)) unsafeGitConfig();
+        checkGitDir(path.resolve(dot, common.replace(/[\r\n]+$/, '')));
+      }
+      break;
+    }
+    if (dir === path.dirname(dir)) break;
+    dir = path.dirname(dir);
+  }
+  return HOST_GIT_FLAGS;
+}
+
 // Validate Git's relative path and every existing component, including the
 // destination. A symlink may have replaced a directory since the snapshot.
 function restorePath(repo, relative) {
@@ -21,7 +85,13 @@ function restorePath(repo, relative) {
   return current;
 }
 
-function createSnapshots({ stateDir, git, T, activeJobs, norm, holdWork, rootOf, broadcast }) {
+function createSnapshots({ stateDir, git: runGit, T, activeJobs, norm, holdWork, rootOf, broadcast }) {
+  function git(args, opts) {
+    let flags;
+    try { flags = hostGitFlags(opts.cwd); }
+    catch (error) { return { code: -1, err: error.message, out: Buffer.alloc(0) }; }
+    return runGit([...flags, ...args], opts);
+  }
   const SNAP_FILE = path.join(stateDir, 'snapshots.json');
   // ---------- snapshots: before a turn that may edit files, the working folder (a git work tree) is saved as a commit under refs/agent-chat/*;
   // any turn can later be undone file-wise (commits and branches are left alone; the state right before an undo is saved too) ----------
@@ -106,4 +176,4 @@ function createSnapshots({ stateDir, git, T, activeJobs, norm, holdWork, rootOf,
   return { list: () => snapshots, saveSnapshots, takeSnapshot, restoreSnapshot, pruneSnapshots };
 }
 
-module.exports = { createSnapshots };
+module.exports = { createSnapshots, hostGitFlags };

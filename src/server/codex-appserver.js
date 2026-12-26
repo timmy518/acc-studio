@@ -114,14 +114,21 @@ function createCodexAppServer(deps) {
   //   remember(job, key, scope, label)                   keep one ('session' = this conversation, 'always')
   //   finish(job, { ok, error, finalText, usage })   called exactly once
   function run(job, prompt) {
+    const execGen = job.execGen || 0;
+    const isCurrentGen = () => (job.execGen || 0) === execGen;
     const st = { nextId: 1, pending: new Map(), threadId: null, turnId: null, turnRequested: false, done: false, parts: [], stderr: '', model: '', calls: 0, lastError: '',
       usage: { input: 0, cached: 0, cache_write: 0, output: 0 }, items: new Map(), killTimer: null };
     const pol = policyFor(job.mode);
     let child;
     try {
-      const env = { ...process.env, ...(deps.spawnEnv ? deps.spawnEnv(job) : {}) };
+      const sbEnv = (!job.sandbox?.disabled && job.effectiveTier && job.effectiveTier !== 'host')
+        ? job.sandboxEnv
+        : Object.fromEntries(Object.entries(job.sandboxEnv || {}).filter(([k]) => !job.accountEnv || !/^(CODEX_HOME|CLAUDE_CONFIG_DIR|HOME|USERPROFILE|APPDATA|LOCALAPPDATA)$/i.test(k)));
+      const env = { ...process.env, ...(deps.spawnEnv ? deps.spawnEnv(job) : {}), ...sbEnv };
       for (const [k, v] of Object.entries(env)) if (v === undefined) delete env[k];
-      child = treeKillOn(spawn(...cliCommand(deps.bin, ['app-server', ...(deps.spawnArgs ? deps.spawnArgs(job) : [])]), { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env })); // a stop ends the commands Codex started too
+      const launch = deps.spawnForJob || ((_job, bin, args, opts) => spawn(...cliCommand(bin, args), opts));
+      child = treeKillOn(launch(job, job.sandbox?.cliBin || deps.bin, ['app-server', ...(deps.spawnArgs ? deps.spawnArgs(job) : [])],
+        { cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env })); // a stop ends the commands Codex started too
     } catch (e) { return deps.finish(job, { ok: false, error: T`실행 실패: ${e.message}` }); }
 
     const send = obj => { try { if (child.stdin.writable) child.stdin.write(JSON.stringify(obj) + '\n'); } catch (e) { /* the process is gone */ } };
@@ -138,7 +145,14 @@ function createCodexAppServer(deps) {
       // The job is reported finished once the process is gone, so the next turn of the same conversation never resumes the thread
       // while this process is still writing it (and Codex's stop hook has logged the turn). Closing stdin makes Codex shut down by
       // itself, usually within half a second; a slow shutdown does not hold the answer for more than 3 s, and after 5 s it is killed.
-      st.report = () => { if (st.reported) return; st.reported = true; clearTimeout(st.graceTimer); deps.finish(job, result); };
+      st.report = () => {
+        if (st.reported) return;
+        st.reported = true;
+        clearTimeout(st.graceTimer);
+        if (!isCurrentGen()) return;
+        deps.finish(job, result);
+      };
+      if (!isCurrentGen()) { hardKill(); return; }
       if (st.closed) return st.report();
       try { child.stdin.end(); } catch (e) { /* ignore */ }
       st.killTimer = setTimeout(hardKill, 5000);
@@ -164,7 +178,16 @@ function createCodexAppServer(deps) {
     };
     job.child = killer;
     const limitMs = typeof deps.timeoutMs === 'function' ? Number(deps.timeoutMs(job)) || 0 : deps.timeoutMs === undefined ? 30 * 60 * 1000 : Number(deps.timeoutMs);
-    const timer = limitMs > 0 ? setTimeout(() => { job.timedOut = true; killer.kill(); }, limitMs) : null;
+    let waitMs = limitMs;
+    if (limitMs > 0) {
+      if (!job.deadlineAt) job.deadlineAt = (job.logicalStartedAtMs || Date.now()) + limitMs;
+      waitMs = Math.max(1, job.deadlineAt - Date.now());
+    }
+    const timer = waitMs > 0 ? setTimeout(() => {
+      if (!isCurrentGen()) return;
+      job.timedOut = true;
+      killer.kill();
+    }, waitMs) : null;
 
     child.stdin.on('error', () => {});
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8'); // decode as a stream: a multi-byte character may be split across two chunks
@@ -189,6 +212,7 @@ function createCodexAppServer(deps) {
     });
 
     function onLine(line) {
+      if (!isCurrentGen()) return;
       let m; try { m = JSON.parse(line); } catch (e) { return; }
       if (m.id !== undefined && !m.method) { // a response to one of our requests
         const p = st.pending.get(m.id); if (!p) return; st.pending.delete(m.id);
@@ -329,6 +353,12 @@ function createCodexAppServer(deps) {
         if (p.reason) lines.push(T`사유: ${short(p.reason, 500)}`);
         const listed = changes.map(c => `${c.kind} ${c.path}${c.move ? ' → ' + c.move : ''}`);
         lines.push(clip(listed.join('\n'), 8000));
+        if (deps.reviewExternalEdit && job.sandbox && !job.sandbox.disabled) {
+          for (const file of new Set(changes.flatMap(c => [c.path, c.move]).filter(Boolean))) {
+            const result = await deps.reviewExternalEdit(job, file, 'Codex');
+            if (result && !result.ok) return respond(m.id, refusal(m.method));
+          }
+        }
         if (pol.autoApprove) { // 자동: this patch only ("accept", never "for the session")
           deps.onNote(job, T`샌드박스 밖 파일 변경 ${listed.length}건: ${brief(listed.join(', '), 300)} — ${T(AUTO_OK)}`);
           return respond(m.id, { decision: 'accept' });
@@ -433,7 +463,7 @@ function createCodexAppServer(deps) {
     (async () => {
       await request('initialize', { clientInfo: deps.clientInfo || { name: 'agent_chat', title: 'Agent Chat', version: '1.0.0' }, capabilities: { experimentalApi: false, requestAttestation: false, optOutNotificationMethods: QUIET } });
       send({ method: 'initialized' });
-      const base = { cwd: job.cwd, approvalPolicy: pol.approvalPolicy, approvalsReviewer: pol.reviewer, sandbox: pol.sandbox };
+      const base = { cwd: job.sandbox?.cliBin ? '/workspace' : job.cwd, approvalPolicy: pol.approvalPolicy, approvalsReviewer: pol.reviewer, sandbox: pol.sandbox };
       if (job.model) base.model = job.model;
       // An external --ephemeral run may be present in the shared log without a
       // resumable Codex thread. Only the failed resume can be replaced. Never

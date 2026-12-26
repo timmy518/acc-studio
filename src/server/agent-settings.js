@@ -64,6 +64,10 @@ function createAgentSettings(d) {
   }
   add({ key: 'defaults.agent', label: '창을 처음 열었을 때 받는 모델', type: 'enum', choices: () => ['claude', 'codex', 'antigravity', 'both'], labels: () => ({ claude: 'Claude', codex: 'GPT (Codex)', antigravity: 'Antigravity', both: '여러 모델' }),
     applies: '창을 새로 열 때부터', get: () => d.defaultsOf().agent || 'claude', set: v => d.applySetting({ defaults: { agent: v } }) });
+  add({ key: 'defaults.isolation', label: '기본 격리', type: 'enum', choices: () => ['auto', 'win', 'container', 'host'], ask: true,
+    applies: '다음 요청부터', get: () => d.defaultsOf().isolation || 'auto', set: v => d.applySetting({ defaults: { isolation: v } }) });
+  add({ key: 'sandbox.guardian', label: '감독 AI', type: 'enum', choices: () => ['auto', 'codex', 'claude', 'antigravity'], ask: true,
+    get: () => S().sandbox?.guardian || 'auto', set: v => d.applySetting({ sandbox: { guardian: v } }) });
   add({ key: 'defaults.mode', label: '창을 처음 열었을 때 권한', type: 'enum', choices: () => ['safe', 'auto', 'bypass', 'readonly', 'plan'], labels: () => MODE_NAME, ask: true,
     applies: '창을 새로 열 때부터', get: () => d.defaultsOf().mode || 'safe', set: v => d.applySetting({ defaults: { mode: v } }) });
   add({ key: 'defaults.cwd', label: '창을 처음 열었을 때 작업 폴더', type: 'folder', applies: '창을 새로 열 때부터', note: '비우면 서버에 정해진 폴더',

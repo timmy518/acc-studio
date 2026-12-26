@@ -280,3 +280,61 @@ test('empty directories and malformed transcript lines are tolerated', t => {
   f.claude(id, 'bad record\n' + JSON.stringify({ cwd: f.cwd }) + '\n' + JSON.stringify(user('Valid request')) + '\n');
   assert.equal(f.api.findConversation(id).title, 'Valid request');
 });
+
+test('a new multi-model send is one selectable conversation before any answer or transcript', t => {
+  const f = fixture(t), root = uuid(1), peer = uuid(2), unrelated = uuid(3);
+  const first = { sessionId: root, root, startedAt: at(1), cwd: f.cwd, text: 'hidden' + CONTEXT_END + '\nA shared request' };
+  const second = { ...first, sessionId: peer, startedAt: at(2) };
+  f.state.sessions.links[peer] = root;
+  f.state.running.codex.push(first);
+  f.state.running.antigravity.push(second);
+  f.codex(root, [f.meta(root, 'vscode', { originator: '' }), event('Private wrapper')]);
+  f.codex(unrelated, [f.meta(unrelated, 'vscode'), event('Unrelated import')]);
+  const list = f.api.conversationList(false);
+  assert.equal(list.length, 1);
+  const c = list[0];
+  assert.equal(c.root, root);
+  assert.deepEqual(c.members, [root, peer]);
+  assert.deepEqual(c.agents, ['codex', 'antigravity']);
+  assert.deepEqual(c.latest, { codex: root, antigravity: peer });
+  assert.equal(c.count, 0);
+  assert.equal(c.webchat, true);
+  assert.equal(c.title, 'A shared request');
+  assert.equal(c.cwd, f.cwd);
+  assert.equal(c.last_ts, at(2));
+  assert.equal(f.api.findConversation(root).members.length, 2);
+  assert.equal(f.api.conversationList(true).length, 2);
+  assert.deepEqual(f.state.sessions.created, {});
+  assert.equal(f.state.entries.length, 0);
+  f.state.sessions.names[root] = 'New name';
+  f.state.sessions.hidden[root] = true;
+  f.state.running.antigravity = [];
+  f.state.entries.push(record(peer, 'antigravity', 3), record(peer, 'antigravity', 4, { role: 'assistant' }));
+  const partial = f.api.conversationList(false)[0];
+  assert.equal(partial.count, 2);
+  assert.equal(partial.name, 'New name');
+  assert.equal(partial.hidden, true);
+  assert.deepEqual(new Set(partial.members), new Set([root, peer]));
+  f.state.entries.push(record(root, 'codex', 1, { summary: 'Recorded request' }), record(root, 'codex', 5, { role: 'assistant' }));
+  const final = f.api.conversationList(false);
+  assert.equal(final.length, 1);
+  assert.equal(final[0].title, 'Recorded request');
+  assert.equal(final[0].members.length, 2);
+  assert.equal(final[0].count, 4);
+});
+
+test('only direct new sessions appear early, even when the first provider has no file', t => {
+  const f = fixture(t);
+  const job = { cwd: f.cwd, startedAt: at(5), text: 'Same request' };
+  f.state.running.antigravity.push({ ...job, sessionId: uuid(1) }, { ...job, sessionId: uuid(2) });
+  const excluded = [{ kind: 'delegate' }, { kind: 'review' }, { kind: 'schedule' }, { worker: {} }, { studio: {} },
+    { resumeId: uuid(34) }, { branchOf: 'job' }, { fork: true }, { sessionId: '' }, { kind: 'fork' }, { freshFrom: uuid(35) }];
+  excluded.forEach((data, i) => f.state.running.codex.push({ ...job, sessionId: uuid(i + 3), ...data }));
+  f.state.sessions.deleted[uuid(22)] = at(10);
+  f.state.running.claude.push({ ...job, sessionId: uuid(22) });
+  const list = f.api.conversationList(false);
+  assert.deepEqual(list.map(c => c.root).sort(), [uuid(1), uuid(2)]);
+  assert.equal(list[0].name, 'Same request');
+  f.state.running.antigravity = [];
+  assert.deepEqual(f.api.conversationList(false), []);
+});

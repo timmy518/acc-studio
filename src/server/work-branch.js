@@ -4,7 +4,16 @@
 // live-view.js checks the per-turn key before it calls workBranch. A branch job works
 // in its own copy, outside the conversation's queue for turns in the original folder.
 // Load the Studio helpers only when the corresponding operation needs them.
+const { TIER_RANK } = require('./sandbox-runtime');
 const BRANCH_RANK = { readonly: 0, plan: 0, safe: 1, auto: 2, bypass: 3 };
+
+function stricterTier(a, b) {
+  const va = a && Object.hasOwn(TIER_RANK, a) ? a : null;
+  const vb = b && Object.hasOwn(TIER_RANK, b) ? b : null;
+  if (!va) return vb;
+  if (!vb) return va;
+  return TIER_RANK[va] >= TIER_RANK[vb] ? va : vb;
+}
 
 function createWorkBranch({
   versions, T, NAME, broadcast, hasAgentAvailable, availability, agentLimitsOf, jobRoot, lastChoiceFor,
@@ -64,7 +73,12 @@ function createWorkBranch({
     const by = byLang(`'${(conv && conv.name) || NAME[me.agent] + ' 대화'}'의 ${NAME[me.agent]}`, `${NAME[me.agent]} in '${(conv && conv.name) || NAME[me.agent] + ' conversation'}'`);
     const text = byLang(`[분기 작업 · ${by}가 맡김] 아래는 사용자가 아니라 같은 대화의 다른 모델이 맡긴 작업이다. 지금 작업 폴더는 이 프로젝트의 분기 사본('${t.title}')이고 담당은 너다. 이 폴더 안에서만 고치고 원래 프로젝트 폴더는 건드리지 마라. 합치기는 맡긴 모델이 한다. 네가 할 일은 아래 [분기 작업] 한 가지뿐이다.\n${CONTEXT_END}\n[분기 작업] ${instruction}\n\n답은 맡긴 쪽이 바로 쓸 수 있게 결과부터 적어라. 바꾼 파일과, 하지 못했거나 확인하지 못한 것이 있으면 덧붙여라.`,
       `[Branch task · from ${by}] Below is a task handed over not by the user but by another model of the same conversation. The working folder is now a branch copy of this project ('${t.title}'), and it is yours. Change things inside this folder only and leave the original project folder alone. The delegating model does the merge. Your only job is the [Branch task] below.\n${CONTEXT_END}\n[Branch task] ${instruction}\n\nStart your answer with the result, so the delegating side can use it right away. Add the files you changed, and anything you could not do or could not check.`);
+    const minTier = stricterTier(
+      me.effectiveTier,
+      stricterTier(me.minTier, ['win', 'container'].includes(me.isolation) ? me.isolation : null)
+    );
     const job = {
+      isolation: me.isolation, minTier: minTier || undefined, parentJobId: me.id,
       id: nextJobId(), agent: target, text, cwd: folder, mode, model: model || lc.model, effort: effort || lc.effort,
       attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(),
       relayFrom: myRoot || 'agent', relayBy: 'agent', relayKind: 'delegate', relayDepth: depth + 1,

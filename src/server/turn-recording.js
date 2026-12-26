@@ -48,6 +48,9 @@ function createTurnRecording({
       agent: job.agent, projectInstructions: guidance, binary: bin, cliVersion: cliVersion(bin),
       model: job.model || byLang('CLI 기본', 'CLI default'), effort: job.effort || byLang('기본', 'default'),
       mode: job.mode, runner: runnerFor(job),
+      isolation: job.isolation || null,
+      effectiveTier: job.effectiveTier || null,
+      minTier: job.minTier || null,
       role: roleFor(job) || null, instructions: instructionsFor(job.cwd, job.agent), windowTools: !!job.agentTools,
       toolInstructions: toolsHeadVer(), ultracode: !!job.ultracode,
     };

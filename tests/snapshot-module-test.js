@@ -12,6 +12,7 @@ const T = (text, ...args) => text.replace(/\{(\d+)\}/g, (_, n) => String(args[n]
 const norm = value => String(value || '').replace(/\\/g, '/').toLowerCase();
 const ok = out => ({ code: 0, out: Buffer.from(out || ''), err: '' });
 const fail = err => ({ code: 1, out: Buffer.alloc(0), err });
+function gitCmd(args) { let i = 0; while (args[i] === '-c' && i + 1 < args.length) i += 2; return args[i]; }
 function fixture(t, stored) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-snapshot-test-'));
   const repo = path.join(base, 'repo');
@@ -148,8 +149,8 @@ test('failed add, tree and commit creation remove the temporary index and leave 
     let indexFile;
     const api = createSnapshots({ ...f.deps, git: async (args, opts) => {
       if (opts.env && opts.env.GIT_INDEX_FILE) { indexFile = opts.env.GIT_INDEX_FILE; fs.writeFileSync(indexFile, 'temporary index'); }
-      if (args[0] === command) return fail('injected ' + command);
-      if (args[0] === 'rev-parse') return args.includes('--show-toplevel') ? ok(f.repo) : fail('no HEAD');
+      if (gitCmd(args) === command) return fail('injected ' + command);
+      if (gitCmd(args) === 'rev-parse') return args.includes('--show-toplevel') ? ok(f.repo) : fail('no HEAD');
       return ok('tree');
     } });
     const result = await api.takeSnapshot(f.repo, {});
@@ -189,7 +190,7 @@ test('failed diff is reported before any file writes and releases the restore ho
   const f = fixture(t); f.init();
   const saved = await f.api.takeSnapshot(f.repo, {});
   fs.writeFileSync(path.join(f.repo, 'tracked.txt'), 'changed');
-  const api = createSnapshots({ ...f.deps, git: async (args, opts) => args[0] === 'diff' ? fail('injected diff') : f.deps.git(args, opts) });
+  const api = createSnapshots({ ...f.deps, git: async (args, opts) => gitCmd(args) === 'diff' ? fail('injected diff') : f.deps.git(args, opts) });
   assert.match((await api.restoreSnapshot(saved.id, false)).error, /injected diff/);
   assert.equal(fs.readFileSync(path.join(f.repo, 'tracked.txt'), 'utf8'), 'changed');
   assert.equal(f.state.releases, 1); assert.equal(f.state.events.length, 0);

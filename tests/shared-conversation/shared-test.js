@@ -11,15 +11,34 @@ const PORT = 47843;
 const ST = AK.useDir(fs.mkdtempSync(path.join(os.tmpdir(), 'agentchat-shared-')));
 const CWD = path.join(ST, 'work'); fs.mkdirSync(CWD);
 const base = { host: '127.0.0.1', port: PORT };
-const server = startTestServer(FILE, PORT, { env: { ...process.env, SHARED_TEST_DIR: ST }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+// The fake providers write only to this run's temporary profile.
+const env = { SHARED_TEST_DIR: ST, USERPROFILE: ST, HOME: ST, LOCALAPPDATA: ST,
+  AGENTCHAT_LANG: 'ko', AGENT_CHAT_SANDBOX_DISABLE: '1', WORK_VERSIONS_DISABLE: '1' };
+for (const key of ['PATH', 'PATHEXT', 'SystemRoot', 'ComSpec', 'TEMP', 'TMP', 'TMPDIR', 'NODE_PATH']) {
+  if (process.env[key]) env[key] = process.env[key];
+}
+const server = startTestServer(FILE, PORT, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 let serverOut = ''; server.stdout.on('data', d => { serverOut += d; }); server.stderr.on('data', d => { serverOut += d; });
 function finish(code) { try { server.kill(); } catch (e) { /* gone */ } setTimeout(() => { try { fs.rmSync(ST, { recursive: true, force: true }); } catch (e) { /* still in use: left in the temp folder */ } process.exit(code); }, 800); }
 const normp = p => String(p || '').split('\\').join('/').replace(/[/]+$/, '').toLowerCase();
-const req = (m, p, b) => new Promise((res, rej) => { const d = b ? JSON.stringify(b) : null; const r = http.request({ ...base, path: p, method: m, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...AK.agentHeadersSync(p, b), ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) } }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { try { res(JSON.parse(s)); } catch (e) { res({ raw: s, status: x.statusCode }); } }); }); r.on('error', rej); if (d) r.write(d); r.end(); });
+// Keep the isolated window's own session while the first model is busy.
+const windowHeaders = {};
+async function req(method, route, body) {
+  const auth = route.startsWith('/api/agent/') ? AK.agentHeadersSync(route, body) : windowHeaders;
+  const response = await fetch('http://' + base.host + ':' + PORT + route, {
+    method, redirect: 'error', signal: AbortSignal.timeout(20000),
+    headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...auth },
+    body: body && JSON.stringify(body)
+  });
+  const cookie = response.headers.getSetCookie().find(c => c.startsWith('agentchat_local='));
+  if (cookie) windowHeaders.Cookie = cookie.split(';')[0];
+  const raw = await response.text();
+  try { return JSON.parse(raw); } catch { return { raw, status: response.status }; }
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) failed++; };
 const events = []; // every job event the server sends
-const listen = () => http.get({ ...base, path: '/api/events' }, res => { let buf = ''; res.on('error', () => { /* the instance is stopped at the end */ }); res.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const part = buf.slice(0, i); buf = buf.slice(i + 2); const ev = (part.match(/^event: (.*)$/m) || [])[1], data = (part.match(/^data: (.*)$/m) || [])[1]; if (ev && data) { try { events.push({ ev, d: JSON.parse(data) }); } catch (e) { /* skip */ } } } }); }).on('error', () => { /* the instance is stopped at the end */ });
+const listen = () => http.get({ ...base, path: '/api/events', headers: windowHeaders }, res => { let buf = ''; res.on('error', () => { /* the instance is stopped at the end */ }); res.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const part = buf.slice(0, i); buf = buf.slice(i + 2); const ev = (part.match(/^event: (.*)$/m) || [])[1], data = (part.match(/^data: (.*)$/m) || [])[1]; if (ev && data) { try { events.push({ ev, d: JSON.parse(data) }); } catch (e) { /* skip */ } } } }); }).on('error', () => { /* the instance is stopped at the end */ });
 const doneOf = id => events.find(x => x.ev === 'job.done' && x.d.jobId === id);
 async function waitDone(ids, ms = 20000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (ids.every(doneOf)) return true; await sleep(150); } return false; }
 const AG = ['claude', 'codex', 'antigravity'];
@@ -27,6 +46,18 @@ async function batch(text, opt = {}) {
   const group = opt.noGroup ? undefined : 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const ids = [];
   for (const a of opt.agents || AG) { const r = await req('POST', '/api/send', { agent: a, text, cwd: CWD, mode: opt.mode || 'readonly', resume: opt.resume !== false, ultracode: a === 'claude' && !!opt.ultra, group, groupAgents: group ? (opt.agents || AG) : undefined, sessionId: opt.sessionId }); if (!r.jobId) { ok(false, 'send ' + a + ': ' + JSON.stringify(r).slice(0, 200)); continue; } ids.push(r.jobId); }
+  if (opt.beforeReplies) {
+    try {
+      const deadline = Date.now() + 15000;
+      const joined = id => events.some(x => x.ev === 'job.session' && x.d.jobId === id);
+      while (!ids.every(joined) && !ids.some(doneOf) && Date.now() < deadline) await sleep(50);
+      const live = await convs();
+      ok(ids.length === AG.length && ids.every(joined) && !ids.some(doneOf), 'all sessions joined before the first answer');
+      ok(live.length === 1 && live[0].count === 0 && live[0].title === text &&
+        live[0].members.length === AG.length && sorted(live[0].agents) === sorted(AG),
+        'all three appear together in a single selectable row with no recorded answers');
+    } finally { fs.writeFileSync(path.join(ST, 'release-replies'), ''); }
+  }
   await waitDone(ids); await sleep(700); // the log is read again a moment later
   return { group, ids };
 }
@@ -41,11 +72,14 @@ const fake = o => fs.writeFileSync(path.join(ST, 'fake.json'), JSON.stringify(o)
   if (!testMeta.bins || path.resolve(testMeta.bins.claude) !== path.join(ST, 'bin', 'claude.cjs')) {
     console.log('FAIL port is not serving this test instance'); return finish(2);
   }
+  const auth = await req('POST', '/api/window-key', {});
+  if (auth.key) windowHeaders['X-Window-Key'] = auth.key;
   listen(); await sleep(400);
-  fake({ delay: { claude: 900, codex: 400, antigravity: 650 } });
+  fake({ waitForList: true, delay: { claude: 900, codex: 400, antigravity: 650 } });
 
   console.log('\n# 1. a batch with nothing to go on with starts one conversation');
-  const b1 = await batch('세 모델에 함께 보내는 첫 요청입니다', { ultra: true });
+  const b1 = await batch('세 모델에 함께 보내는 첫 요청입니다', { ultra: true, beforeReplies: true });
+  fake({ delay: { claude: 900, codex: 400, antigravity: 650 } });
   let list = await convs();
   ok(list.length === 1, 'one conversation in the list (got ' + list.length + ')');
   const c1 = list[0] || { agents: [], members: [], latest: {} };

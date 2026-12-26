@@ -4,7 +4,7 @@ const { treeKillOn } = require('./kill-tree');
 const { T } = require('./i18n');
 
 function createCliProcess({
-  spawnModel, cleanChildEnv, PORT, jobKey, projEnv, turnTimeoutMs, timeoutLabel,
+  spawnModel, spawnForJob = (_job, ...args) => spawnModel(...args), cleanChildEnv, PORT, jobKey, projEnv, turnTimeoutMs, timeoutLabel,
   handleLine, broadcast, finishJob, claudeFinal, claudeUsage,
 }) {
   function finishOnClose(job, code, stderr) {
@@ -28,13 +28,18 @@ function createCliProcess({
 
   // Claude print, Codex exec and Antigravity print each run one child process per turn.
   function startCliProcess(job, bin, args, prompt) {
+    const execGen = job.execGen || 0;
+    const isCurrentGen = () => (job.execGen || 0) === execGen;
+    const sbEnv = (!job.sandbox?.disabled && job.effectiveTier && job.effectiveTier !== 'host')
+      ? job.sandboxEnv
+      : Object.fromEntries(Object.entries(job.sandboxEnv || {}).filter(([k]) => !job.accountEnv || !/^(CODEX_HOME|CLAUDE_CONFIG_DIR|HOME|USERPROFILE|APPDATA|LOCALAPPDATA)$/i.test(k)));
     let child;
     try {
-      child = spawnModel(bin, args, {
+      child = spawnForJob(job, bin, args, {
         cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
         env: cleanChildEnv({
           AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job),
-          ...projEnv(job), ...job.accountEnv, MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000',
+          ...projEnv(job), ...job.accountEnv, ...sbEnv, MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000',
         }),
       });
     } catch (e) {
@@ -51,32 +56,41 @@ function createCliProcess({
 
     let buf = '', stderr = '';
     job.limitMs = turnTimeoutMs();
-    const timer = job.limitMs > 0 ? setTimeout(() => {
+    let waitMs = job.limitMs;
+    if (job.limitMs > 0) {
+      if (!job.deadlineAt) job.deadlineAt = (job.logicalStartedAtMs || Date.now()) + job.limitMs;
+      waitMs = Math.max(1, job.deadlineAt - Date.now());
+    }
+    const timer = waitMs > 0 ? setTimeout(() => {
+      if (!isCurrentGen()) return;
       job.timedOut = true;
       try { child.kill(); } catch {}
-    }, job.limitMs) : null;
+    }, waitMs) : null;
 
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', text => {
+      if (!isCurrentGen()) return;
       buf += text;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim();
         buf = buf.slice(i + 1);
-        if (line) handleLine(job, line);
+        if (line && isCurrentGen()) handleLine(job, line);
       }
     });
     // In print mode agy only reports ignored or unavailable modes on stderr.
     // Wait for the line boundary even when the pipe splits the warning prefix.
     let warning = '';
     const reportWarning = line => {
+      if (!isCurrentGen()) return;
       const text = line.trim();
       if (job.status !== 'done' && /^warning:/i.test(text)) {
         broadcast('job.note', { jobId: job.id, note: '⚠ agy ' + text.slice(0, 300) });
       }
     };
     child.stderr.on('data', text => {
+      if (!isCurrentGen()) return;
       stderr = (stderr + text).slice(-20000);
       if (job.agent !== 'antigravity' || job.status === 'done') return;
       const lines = (warning + text).split(/\r?\n/);
@@ -85,13 +99,16 @@ function createCliProcess({
     });
     child.on('error', e => {
       clearTimeout(timer);
+      if (!isCurrentGen()) return;
       finishJob(job, { ok: false, error: T`실행 실패: ${e.message}` });
     });
     child.on('close', code => {
       clearTimeout(timer);
+      if (!isCurrentGen()) return;
       if (warning) reportWarning(warning);
       // A final line without a newline can itself finish the job.
-      if (buf.trim()) handleLine(job, buf.trim());
+      if (buf.trim() && isCurrentGen()) handleLine(job, buf.trim());
+      if (!isCurrentGen()) return;
       return finishOnClose(job, code, stderr);
     });
   }

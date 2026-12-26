@@ -11,6 +11,7 @@ os.networkInterfaces = () => ({
   'Wi-Fi': [{ address: '192.0.2.20', netmask: '255.255.255.0', family: 'IPv4', mac: '00:00:00:00:00:00', internal: false, cidr: '192.0.2.20/24' }],
   'Loopback Pseudo-Interface 1': [{ address: '127.0.0.1', netmask: '255.0.0.0', family: 'IPv4', mac: '00:00:00:00:00:00', internal: true, cidr: '127.0.0.1/8' }]
 });
+process.env.AGENT_CHAT_SANDBOX_DISABLE = '1';
 process.env.COMPUTERNAME = 'DEMO-PC';
 process.env.USERNAME = 'demo';
 process.env.USERDOMAIN = 'DEMO-PC';

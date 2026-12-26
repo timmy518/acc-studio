@@ -3,6 +3,15 @@
 const { T } = require('./i18n');
 const { byLang, CONTEXT_END } = require('./prompts');
 const { parallelSetting } = require('./window-settings');
+const { TIER_RANK } = require('./sandbox-runtime');
+
+function stricterTier(a, b) {
+  const va = a && Object.hasOwn(TIER_RANK, a) ? a : null;
+  const vb = b && Object.hasOwn(TIER_RANK, b) ? b : null;
+  if (!va) return vb;
+  if (!vb) return va;
+  return TIER_RANK[va] >= TIER_RANK[vb] ? va : vb;
+}
 
 const { AGENTS, MODEL_TOKEN, modelAt, modelEfforts, agyVariants } = require('./model-choices');
 const label = value => typeof value === 'string' ? value.trim() : '';
@@ -243,7 +252,12 @@ function createCommand({
   function start(lead, { choice, instruction, mode, requested, previous }) {
     const id = nextJobId();
     const worker = { ...choice, number: lead.assignments.size + 1, lead: lead.id };
+    const minTier = stricterTier(
+      lead.effectiveTier,
+      stricterTier(lead.minTier, ['win', 'container'].includes(lead.isolation) ? lead.isolation : null)
+    );
     const job = {
+      isolation: lead.isolation, minTier: minTier || undefined, parentJobId: lead.id,
       id, agent: worker.agent, cwd: lead.cwd, mode, model: worker.model,
       effort: worker.agent === 'antigravity' ? '' : worker.effort,
       root: jobRoot(lead), resumeId: previous?.result.sessionId || null, fork: false,

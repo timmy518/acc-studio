@@ -1,10 +1,12 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const loginAuth = require('../auth/login-auth');
 const tokenFiles = require('./token-files');
+const { cleanIp, isLoopbackAddr } = require('./request-trust');
 const i18n = require('./i18n');
 const { T } = i18n;
 
@@ -22,10 +24,32 @@ function writePrivate(file, text) {
   }
 }
 
+function ownMachineIps(extra = []) {
+  const ips = new Set();
+  for (const item of extra || []) {
+    const ip = cleanIp(item);
+    if (ip) ips.add(ip);
+  }
+  try {
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const iface of list || []) {
+        const ip = cleanIp(iface?.address);
+        if (ip) ips.add(ip);
+      }
+    }
+  } catch { /* ignore interface probe errors */ }
+  return ips;
+}
+
 // Keep credentials, sessions and rate limits private to this instance. The server applies the
 // origin check before dispatching guests and the request header check before account changes.
-function createWindowAccess({ APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT, reqTrust, themeVars, json, readBody }) {
+function createWindowAccess({ APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT, reqTrust, themeVars, json, readBody,
+  hasRunningLocalTurn = () => false, liveChildren = new Set(), activeHostTurns = () => [], hasRunningHostTurn = () => false,
+  selfIps = [], enforceWindowKey = false,
+  localTicket = process.env.AGENTCHAT_LOCAL_TICKET || crypto.randomBytes(24).toString('base64url') }) {
   const { isLocal: isLoopback, clientIp, isHttps } = reqTrust;
+  const hasActiveLocalWork = () => Boolean(hasRunningLocalTurn() || (liveChildren && liveChildren.size > 0));
+  const isLocalBusy = hasActiveLocalWork;
   // The password other devices type lives in its own folder next to this script: <program folder>\access\password.txt (first line),
   // with README.txt beside it; LIVE_VIEW_TOKEN_DIR names another folder. Until 1.3.0 the folder and files had Korean names
   // (접속용 비밀번호\비밀번호.txt, 읽어주세요.txt): src/server/token-files.js moves them on the first start and keeps the password.
@@ -100,11 +124,34 @@ function createWindowAccess({ APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT
     return m;
   }
   // Logins issue a random session id (the password itself never travels in the cookie); ids live 30 days and can be revoked by rotating the password.
+  // Session IDs are stored SHA-256 hashed on disk ('sha256:<hex>'); legacy plaintext keys are migrated in place on startup.
+  const digest = sid => crypto.createHash('sha256').update(String(sid)).digest('hex');
+  const rawSid = sid => (typeof sid === 'string' && sid && !sid.startsWith('sha256:')) ? sid : '';
+  const loginKey = sid => {
+    const raw = rawSid(sid);
+    return raw ? 'sha256:' + digest(raw) : '';
+  };
   const AUTH_FILE = path.join(STATE_DIR, 'webchat-logins.json');
-  let logins = {}; try { logins = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8')) || {}; } catch (e) { /* none */ }
+  let logins = {};
   function saveLogins() {
     try { writePrivate(AUTH_FILE, JSON.stringify(logins, null, 1)); } catch { /* memory only */ }
   }
+  try {
+    const rawLogins = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf8')) || {};
+    let migrated = false;
+    for (const [k, v] of Object.entries(rawLogins)) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
+      if (/^sha256:[0-9a-f]{64}$/.test(k)) {
+        logins[k] = v;
+      } else if (!k.startsWith('sha256:')) {
+        logins['sha256:' + digest(k)] = v;
+        migrated = true;
+      } else {
+        migrated = true;
+      }
+    }
+    if (migrated) saveLogins();
+  } catch (e) { /* none */ }
   const revokeListeners = new Set();
   function onAuthRevoke(fn) {
     revokeListeners.add(fn);
@@ -116,15 +163,185 @@ function createWindowAccess({ APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT
     }
   }
   function revokeAll(keep) {
-    logins = keep && Object.hasOwn(logins, keep) ? { [keep]: logins[keep] } : {};
+    const keepKey = loginKey(keep);
+    logins = keepKey && Object.hasOwn(logins, keepKey) ? { [keepKey]: logins[keepKey] } : {};
     saveLogins();
     notifyRevoked();
   }
   const LOGIN_TTL = 30 * 86400000;
-  function loginOk(sid) { const s = sid && Object.hasOwn(logins, sid) && logins[sid]; if (!s) return false; const created = Date.parse(s.created); if (!Number.isFinite(created) || Date.now() - created > LOGIN_TTL) { delete logins[sid]; saveLogins(); return false; } const now = Date.now(); if (!s.lastMs || now - s.lastMs > 600000) { s.lastMs = now; s.last = new Date(now).toISOString(); saveLogins(); } return true; }
+  function loginOk(sid) {
+    if (typeof sid !== 'string' || !sid || sid.startsWith('sha256:')) return false;
+    const k = loginKey(sid);
+    const s = k && Object.hasOwn(logins, k) && logins[k];
+    if (!s) return false;
+    const created = Date.parse(s.created);
+    if (!Number.isFinite(created) || Date.now() - created > LOGIN_TTL) {
+      delete logins[k];
+      saveLogins();
+      return false;
+    }
+    const now = Date.now();
+    if (!s.lastMs || now - s.lastMs > 600000) {
+      s.lastMs = now;
+      s.last = new Date(now).toISOString();
+      saveLogins();
+    }
+    return true;
+  }
+  // Store only digests. Possession of the session file alone must not authenticate a caller.
+  const localFile = path.join(STATE_DIR, 'local-window-sessions.json');
+  const localSessions = new Map();
+  try {
+    for (const [key, expiry] of Object.entries(JSON.parse(fs.readFileSync(localFile, 'utf8')))) {
+      if (Number.isFinite(expiry) && expiry > Date.now()) localSessions.set(key, expiry);
+    }
+  } catch { /* No saved local windows. */ }
+
+  const localKeyFile = path.join(STATE_DIR, 'local-window-keys.json');
+  const localWindowKeys = new Map();
+  try {
+    for (const [key, expiry] of Object.entries(JSON.parse(fs.readFileSync(localKeyFile, 'utf8')))) {
+      if (Number.isFinite(expiry) && expiry > Date.now()) localWindowKeys.set(key, expiry);
+    }
+  } catch { /* No saved local window keys. */ }
+  function saveLocalWindowKeys() {
+    try { writePrivate(localKeyFile, JSON.stringify(Object.fromEntries(localWindowKeys))); } catch { /* memory only */ }
+  }
+
+  function hasLocalTicket(req) {
+    return !!(isLoopback(req) && localTicket && safeEq(String(req.headers?.['x-acc-local-ticket'] || ''), localTicket));
+  }
+
+  // Only agentchat_local + localTicket count as localWindowVerified (/api/login cookies never elevate to localWindowVerified).
+  function localCredential(req) {
+    if (HASH_AUTH) syncAuthHash();
+    const c = cookies(req);
+    return !!((c.agentchat_local && localSessions.get(digest(c.agentchat_local)) > Date.now()) ||
+      hasLocalTicket(req));
+  }
+
+  function ensureLocalCookie(req, res) {
+    if (!isLoopback(req)) return;
+    req.localWindowVerified = localCredential(req);
+    if (req.localWindowVerified || isLocalBusy()) return;
+    req.localWindowVerified = true;
+    if (!res?.setHeader || res.headersSent) return;
+    const sid = crypto.randomBytes(24).toString('base64url');
+    const now = Date.now();
+    for (const [key, expiry] of localSessions) if (expiry <= now) localSessions.delete(key);
+    localSessions.set(digest(sid), now + LOGIN_TTL);
+    try { writePrivate(localFile, JSON.stringify(Object.fromEntries(localSessions))); } catch { /* memory only */ }
+    const cookie = 'agentchat_local=' + sid + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000';
+    const prev = res.getHeader?.('Set-Cookie');
+    res.setHeader('Set-Cookie', prev ? [].concat(prev, cookie) : cookie);
+  }
+
+  function isLocalWindowVerified(req) {
+    return isLoopback(req) && (req.localWindowVerified ?? (!isLocalBusy() || localCredential(req)));
+  }
+
+  function currentHostTokens() {
+    const out = new Set();
+    const list = typeof activeHostTurns === 'function' ? activeHostTurns() : [];
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        if (item !== undefined && item !== null && String(item)) out.add(String(item));
+      }
+    }
+    if (liveChildren && liveChildren.size > 0) {
+      for (const item of liveChildren) {
+        if (item && typeof item === 'object') {
+          if ((item.effectiveTier || 'host') === 'host') out.add(String(item.jobId || 'live-child'));
+        }
+      }
+    }
+    if (!out.size && typeof hasRunningHostTurn === 'function' && hasRunningHostTurn()) out.add('*');
+    return [...out];
+  }
+
+  function resolveSelfOriginIp(req) {
+    const ownIps = ownMachineIps(selfIps);
+    const rawPeer = cleanIp(req.socket?.remoteAddress);
+    if (isLoopback(req)) return rawPeer || '127.0.0.1';
+    if (reqTrust.onTunnelPort?.(req)) return rawPeer || 'tunnel';
+    if (rawPeer && (isLoopbackAddr(rawPeer) || ownIps.has(rawPeer))) return rawPeer;
+    const reported = typeof clientIp === 'function' ? cleanIp(clientIp(req)) : '';
+    if (reported && (isLoopbackAddr(reported) || ownIps.has(reported))) return reported;
+    return '';
+  }
+
+  function isHostTurnRestricted(req) {
+    if (isLocalWindowVerified(req)) return false;
+    const sid = cookies(req).agentchat;
+    const k = loginKey(sid);
+    const entry = k && Object.hasOwn(logins, k) ? logins[k] : null;
+    if (!entry || !entry.bornDuringHostTurn) return false;
+    const activeNow = new Set(currentHostTokens());
+    if (!activeNow.size) {
+      entry.bornDuringHostTurn = false;
+      delete entry.hostTurnTokens;
+      saveLogins();
+      return false;
+    }
+    const tracked = Array.isArray(entry.hostTurnTokens) ? entry.hostTurnTokens : ['*'];
+    if (tracked.includes('*') || activeNow.has('*') || tracked.some(t => activeNow.has(String(t)))) {
+      return true;
+    }
+    entry.bornDuringHostTurn = false;
+    delete entry.hostTurnTokens;
+    saveLogins();
+    return false;
+  }
+
+  function hasValidWindowKey(req) {
+    if (hasLocalTicket(req)) return true;
+    const rawKey = String(req.headers?.['x-window-key'] || '').trim();
+    if (!rawKey) return false;
+    const keyHash = digest(rawKey);
+    if (isLoopback(req)) {
+      const now = Date.now();
+      const exp = localWindowKeys.get(keyHash);
+      if (exp && exp > now) return true;
+      if (exp) {
+        localWindowKeys.delete(keyHash);
+        saveLocalWindowKeys();
+      }
+      return false;
+    }
+    const sid = cookies(req).agentchat;
+    if (!loginOk(sid)) return false;
+    const entry = logins[loginKey(sid)];
+    return Boolean(entry?.windowKeyHash && safeEq(entry.windowKeyHash, 'sha256:' + keyHash));
+  }
+
+  function requireWindowKey(req) {
+    if (!isLocalBusy() && !enforceWindowKey && process.env.AGENTCHAT_ENFORCE_WINDOW_KEY !== '1') return true;
+    return hasValidWindowKey(req);
+  }
+
+  function issueWindowKey(req, res) {
+    if (!isLoopback(req) || req.headers?.['x-agent-chat'] !== '1') {
+      return json(res, 403, { ok: false, error: T('이 PC의 창에서만 할 수 있습니다') });
+    }
+    if (isLocalBusy() && !hasLocalTicket(req)) {
+      return json(res, 401, { ok: false, error: T('실행 중인 작업이 있을 때는 새 창 열쇠를 발급할 수 없습니다') });
+    }
+    ensureLocalCookie(req, res);
+    const key = crypto.randomBytes(24).toString('base64url');
+    const now = Date.now();
+    for (const [h, expiry] of localWindowKeys) if (expiry <= now) localWindowKeys.delete(h);
+    localWindowKeys.set(digest(key), now + LOGIN_TTL);
+    saveLocalWindowKeys();
+    return json(res, 200, { ok: true, key });
+  }
+
   // Only a session id from /api/login opens the door. (A cookie holding the password itself was accepted too until 1.3.0; it was
   // checked on every request without counting failures, so it let anyone guess the password with no limit.)
-  const authed = req => { if (HASH_AUTH) syncAuthHash(); if (isLoopback(req)) return true; const c = cookies(req).agentchat || ''; return !!c && loginOk(c); };
+  function authed(req) {
+    if (HASH_AUTH) syncAuthHash();
+    if (isLoopback(req)) return !isLocalBusy() || isLocalWindowVerified(req);
+    return loginOk(cookies(req).agentchat);
+  }
   // Wrong-password limits (src/server/login-limit.js): 10 per address (IPv6 per /64) in 15 minutes lock that address for 15 minutes;
   // AGENTCHAT_LOGIN_GLOBAL_LIMIT (default 30, 0 = off) failures from all addresses together lock every password try for 15 minutes.
   const LOGIN_GLOBAL_LIMIT = (() => { const v = process.env.AGENTCHAT_LOGIN_GLOBAL_LIMIT; const n = v === undefined || v === '' ? 30 : Number(v); return Number.isInteger(n) && n >= 0 ? n : 30; })();
@@ -161,10 +378,27 @@ function createWindowAccess({ APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT
 ${HASH_AUTH ? `<form id="rf" style="display:none"><p style="margin-top:0">${lpH('발급받아 둔 1회용 복구 코드로 새 비밀번호를 바로 설정할 수 있습니다.')}</p><input id="rc" type="text" placeholder="${lpH('복구 코드 (XXXX-XXXX-XXXX-XXXX)')}" autocomplete="off"><input id="np1" type="password" placeholder="${lpH('새 비밀번호 (6자 이상)')}" autocomplete="new-password"><input id="np2" type="password" placeholder="${lpH('새 비밀번호 확인')}" autocomplete="new-password"><button>${lpH('비밀번호 재설정')}</button><button type="button" class="sec" id="backLogin">${lpH('로그인으로 돌아가기')}</button><p id="rm" class="err"></p><p>${lpH('복구 코드도 분실했다면 Synology DSM Container Manager 터미널에서 {0}로 즉시 재설정할 수 있습니다.', '<code>node /app/deploy/vault-cli.js set-password</code>')}</p></form><div id="recDone" style="display:none"><p class="ok">${lpH('✓ 비밀번호가 재설정되었고 로그인되었습니다.')}</p><div class="codebox"><div class="cap">${lpH('새 1회용 비상 복구 코드 (지금 한 번만 표시됩니다)')}</div><code id="newCode"></code><button type="button" class="sec" id="copyCode">${lpH('복구 코드 복사')}</button></div><button type="button" id="goHome">${lpH('대화창으로 들어가기')}</button></div>` : ''}
 </div>
 <script>const f=document.getElementById('f'),rf=document.getElementById('rf'),rd=document.getElementById('recDone');
-f.onsubmit=async e=>{e.preventDefault();const m=document.getElementById('m');m.textContent='';const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({token:document.getElementById('t').value})});if(r.ok)location.href='/';else if(r.status===429)m.textContent=${lpJs('시도가 너무 많습니다. 15분 뒤 다시 시도하거나 복구/재설정하세요.')};else m.textContent=${lpJs('비밀번호가 맞지 않습니다.')}};
+f.onsubmit=async e=>{e.preventDefault();const m=document.getElementById('m');m.textContent='';const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({token:document.getElementById('t').value})});const j=await r.json().catch(()=>({}));if(r.ok&&j.ok){if(j.windowKey)try{localStorage.setItem('acc.windowKey',j.windowKey)}catch(e){}location.href='/'}else if(r.status===429)m.textContent=${lpJs('시도가 너무 많습니다. 15분 뒤 다시 시도하거나 복구/재설정하세요.')};else m.textContent=${lpJs('비밀번호가 맞지 않습니다.')}};
 if(rf){document.getElementById('showRec').onclick=()=>{f.style.display='none';rf.style.display='block';document.getElementById('rc').focus()};document.getElementById('backLogin').onclick=()=>{rf.style.display='none';f.style.display='block';document.getElementById('t').focus()};
-rf.onsubmit=async e=>{e.preventDefault();const rm=document.getElementById('rm');rm.textContent='';const p1=document.getElementById('np1').value.trim(),p2=document.getElementById('np2').value.trim();if(p1.length<6){rm.textContent=${lpJs('새 비밀번호는 6자 이상으로 입력하세요.')};return}if(p1!==p2){rm.textContent=${lpJs('새 비밀번호가 서로 일치하지 않습니다.')};return}const r=await fetch('/api/auth/recover',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({recoveryCode:document.getElementById('rc').value,newPassword:p1})});const j=await r.json().catch(()=>({}));if(r.ok&&j.ok){rf.style.display='none';rd.style.display='block';document.getElementById('newCode').textContent=j.newRecoveryCode||'';}else if(r.status===429){rm.textContent=${lpJs('시도가 너무 많습니다. 15분 뒤 다시 시도하세요.')};}else{rm.textContent=j.error||${lpJs('복구 코드가 일치하지 않습니다.')};}};
+rf.onsubmit=async e=>{e.preventDefault();const rm=document.getElementById('rm');rm.textContent='';const p1=document.getElementById('np1').value.trim(),p2=document.getElementById('np2').value.trim();if(p1.length<6){rm.textContent=${lpJs('새 비밀번호는 6자 이상으로 입력하세요.')};return}if(p1!==p2){rm.textContent=${lpJs('새 비밀번호가 서로 일치하지 않습니다.')};return}const r=await fetch('/api/auth/recover',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({recoveryCode:document.getElementById('rc').value,newPassword:p1})});const j=await r.json().catch(()=>({}));if(r.ok&&j.ok){if(j.windowKey)try{localStorage.setItem('acc.windowKey',j.windowKey)}catch(e){}rf.style.display='none';rd.style.display='block';document.getElementById('newCode').textContent=j.newRecoveryCode||'';}else if(r.status===429){rm.textContent=${lpJs('시도가 너무 많습니다. 15분 뒤 다시 시도하세요.')};}else{rm.textContent=j.error||${lpJs('복구 코드가 일치하지 않습니다.')};}};
 document.getElementById('copyCode').onclick=()=>{const c=document.getElementById('newCode').textContent;if(navigator.clipboard)navigator.clipboard.writeText(c);document.getElementById('copyCode').textContent=${lpJs('복사됨')}};document.getElementById('goHome').onclick=()=>{location.href='/'};}</script></body></html>`;
+
+  function buildLoginRecord(req, ip, windowKey) {
+    const hostTokens = currentHostTokens();
+    const selfIp = hostTokens.length > 0 ? resolveSelfOriginIp(req) : '';
+    const rec = {
+      created: new Date().toISOString(),
+      ip,
+      ua: String(req.headers['user-agent'] || '').slice(0, 120),
+      windowKeyHash: 'sha256:' + digest(windowKey),
+    };
+    if (selfIp) {
+      rec.bornDuringHostTurn = true;
+      rec.hostTurnSelfIp = selfIp;
+      rec.hostTurnTokens = hostTokens;
+    }
+    return rec;
+  }
 
   async function guest(req, res, url) {
     if (req.method === 'POST' && url.pathname === '/api/login') {
@@ -177,9 +411,12 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
       if (verifyLoginPassword(b.token)) {
         loginLimit.succeeded(ip);
         const sid = crypto.randomBytes(24).toString('hex');
-        logins[sid] = { created: new Date().toISOString(), ip, ua: String(req.headers['user-agent'] || '').slice(0, 120) }; saveLogins();
+        const windowKey = crypto.randomBytes(24).toString('base64url');
+        logins[loginKey(sid)] = buildLoginRecord(req, ip, windowKey);
+        saveLogins();
         console.log(`로그인: ${ip}${isHttps(req) ? ' (https)' : ''}`);
-        res.writeHead(200, { 'Set-Cookie': `agentchat=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${isHttps(req) ? '; Secure' : ''}`, 'Content-Type': 'application/json' }); return res.end('{"ok":true}');
+        res.writeHead(200, { 'Set-Cookie': `agentchat=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${isHttps(req) ? '; Secure' : ''}`, 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ ok: true, windowKey }));
       }
       const f = loginLimit.failed(ip); console.log(`로그인 실패 ${f.n}회: ${ip}${failNote(f)}`);
       res.writeHead(401, { 'Content-Type': 'application/json' }); return res.end('{"ok":false}');
@@ -201,13 +438,15 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
         loginLimit.succeeded(ip);
         revokeAll();
         const sid = crypto.randomBytes(24).toString('hex');
-        logins[sid] = { created: new Date().toISOString(), ip, ua: String(req.headers['user-agent'] || '').slice(0, 120) }; saveLogins();
+        const windowKey = crypto.randomBytes(24).toString('base64url');
+        logins[loginKey(sid)] = buildLoginRecord(req, ip, windowKey);
+        saveLogins();
         console.log(`복구 코드로 비밀번호 재설정 완료: ${ip}${isHttps(req) ? ' (https)' : ''}`);
         res.writeHead(200, {
           'Set-Cookie': `agentchat=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${isHttps(req) ? '; Secure' : ''}`,
           'Content-Type': 'application/json'
         });
-        return res.end(JSON.stringify({ ok: true, newRecoveryCode: rec.newRecoveryCode }));
+        return res.end(JSON.stringify({ ok: true, newRecoveryCode: rec.newRecoveryCode, windowKey }));
       } catch (e) {
         return json(res, 400, { ok: false, error: e.message });
       }
@@ -223,15 +462,16 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
   function chromeLogin(req) {
     if (isLoopback(req)) return { key: localChrome, valid: () => true };
     const sid = cookies(req).agentchat;
-    if (!sid || !Object.hasOwn(logins, sid) || !loginOk(sid)) return null;
-    const key = logins[sid];
-    return { key, valid: () => logins[sid] === key && Date.now() - Date.parse(key.created) <= LOGIN_TTL };
+    const k = loginKey(sid);
+    if (!k || !Object.hasOwn(logins, k) || !loginOk(sid)) return null;
+    const key = logins[k];
+    return { key, valid: () => logins[k] === key && Date.now() - Date.parse(key.created) <= LOGIN_TTL };
   }
 
   function logout(req, res) {
-    const sid = cookies(req).agentchat;
-    if (sid && Object.hasOwn(logins, sid)) {
-      delete logins[sid];
+    const k = loginKey(cookies(req).agentchat);
+    if (k && Object.hasOwn(logins, k)) {
+      delete logins[k];
       saveLogins();
       notifyRevoked();
     }
@@ -291,14 +531,18 @@ document.getElementById('copyCode').onclick=()=>{const c=document.getElementById
   }
 
   function info(req) {
+    const showToken = !HASH_AUTH && isLoopback(req) && (LAN || TRUST_PROXY || TUNNEL_PORT) && (!isLocalBusy() || hasValidWindowKey(req));
     return {
-      lan: LAN, proxy: TRUST_PROXY, tunnel: TUNNEL_PORT, local: isLoopback(req), token: !HASH_AUTH && isLoopback(req) && (LAN || TRUST_PROXY || TUNNEL_PORT) ? TOKEN : undefined, logins: Object.keys(logins).length,
+      lan: LAN, proxy: TRUST_PROXY, tunnel: TUNNEL_PORT, local: isLoopback(req), token: showToken ? TOKEN : undefined, logins: Object.keys(logins).length,
       authMode: HASH_AUTH ? 'hash' : 'token', hasRecovery: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).hasRecovery : false, authUpdatedAt: HASH_AUTH ? loginAuth.authStatus(STATE_DIR).updatedAt : null,
       tokenFile: HASH_AUTH ? '' : TOKEN_FILE,
     };
   }
 
-  return { TOKEN_DIR, TOKEN_FILE, HASH_AUTH, LOGIN_GLOBAL_LIMIT, authed, guest, chromeLogin, logout, rotate, changePassword, recoveryCode, logoutAll, onAuthRevoke, info };
+  return {
+    localTicket, hasActiveLocalWork, ensureLocalCookie, isLocalWindowVerified, issueWindowKey, hasValidWindowKey, requireWindowKey, isHostTurnRestricted,
+    TOKEN_DIR, TOKEN_FILE, HASH_AUTH, LOGIN_GLOBAL_LIMIT, authed, guest, chromeLogin, logout, rotate, changePassword, recoveryCode, logoutAll, onAuthRevoke, info,
+  };
 }
 
 module.exports = { createWindowAccess, safeEq };

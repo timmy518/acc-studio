@@ -134,7 +134,7 @@ function demoEnv(st, project) {
     TEMP: tmp, TMP: tmp,
     GIT_AUTHOR_NAME: 'demo', GIT_AUTHOR_EMAIL: 'demo@example.com', GIT_COMMITTER_NAME: 'demo', GIT_COMMITTER_EMAIL: 'demo@example.com', GIT_CONFIG_NOSYSTEM: '1',
     CLAUDE_BIN: path.join(st, 'bin', 'claude.cjs'), CODEX_BIN: path.join(st, 'bin', 'codex.cjs'), AGY_BIN: path.join(st, 'bin', 'antigravity.cjs'),
-    AGENT_CHAT_CLI_RUNNER: process.execPath, AGENTS_HANDOFF_LOG: path.join(st, 'handoff.jsonl'), AGENTS_STATE_DIR: path.join(st, 'state'),
+    AGENT_CHAT_CLI_RUNNER: process.execPath, AGENT_CHAT_SANDBOX_DISABLE: '1', AGENTS_HANDOFF_LOG: path.join(st, 'handoff.jsonl'), AGENTS_STATE_DIR: path.join(st, 'state'),
     LIVE_VIEW_TOKEN_DIR: tokenDir(), LIVE_VIEW_TOKEN: 'demo-password-1234', AGENTS_DEFAULT_CWD: project, AGY_PRINT: '1',
     LIVE_VIEW_PROXY: '1', // a request carrying X-Forwarded-For counts as another device: the login shot uses it
     CLAUDE_PROBE_START_MS: '600000', CLAUDE_UPDATE_START_MS: '600000',
@@ -206,10 +206,22 @@ function writeDemoFiles(st, project) {
   fs.writeFileSync(path.join(DRIVE + '\\', 'shop-docs', 'README.md'), W.D.docsReadme);
 }
 async function startServer(st, project) {
+  SERVER_COOKIE = ''; WINDOW_KEY = '';
   serverLog = fs.openSync(path.join(st, 'server.log'), 'a');
   server = spawn(process.execPath, [path.join(__dirname, 'demo-server.js'), String(PORT)], { cwd: st, env: demoEnv(st, project), stdio: ['ignore', serverLog, serverLog], windowsHide: true });
   for (let i = 0; i < 120; i++) {
-    try { const r = await fetch(BASE + '/api/meta'); if (r.ok) { const m = await r.json(); if (m.bins && path.resolve(m.bins.claude) === path.join(st, 'bin', 'claude.cjs')) return m; throw Error('port 47881 answers, but not as this demo server'); } } catch (e) { if (/not as this demo/.test(e.message)) throw e; }
+    try {
+      const r = await fetch(BASE + '/api/meta', { headers: SERVER_COOKIE ? { Cookie: SERVER_COOKIE } : {} });
+      rememberSetCookie(r.headers.getSetCookie?.());
+      if (r.ok) {
+        const m = await r.json();
+        if (m.bins && path.resolve(m.bins.claude) === path.join(st, 'bin', 'claude.cjs')) {
+          await primeWindowAuth();
+          return m;
+        }
+        throw Error('port 47881 answers, but not as this demo server');
+      }
+    } catch (e) { if (/not as this demo/.test(e.message)) throw e; }
     await sleep(250);
   }
   throw Error('the demo server did not start; see ' + path.join(st, 'server.log'));
@@ -217,17 +229,46 @@ async function startServer(st, project) {
 function stopServer() {
   if (server && server.pid) spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
   server = null;
+  SERVER_COOKIE = ''; WINDOW_KEY = '';
   if (serverLog) { try { fs.closeSync(serverLog); } catch (e) { /* closed */ } serverLog = null; }
 }
 function portBusy() { return new Promise(res => { const s = http.get({ host: '127.0.0.1', port: PORT, path: '/', timeout: 800 }, r => { r.resume(); res(true); }); s.on('error', () => res(false)); s.on('timeout', () => { s.destroy(); res(true); }); }); }
 
 // ---------- talking to the demo server ----------
-const post = (p, b) => fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' }, body: JSON.stringify(b || {}) }).then(r => r.json()).catch(e => ({ error: e.message }));
-const getJ = p => fetch(BASE + p).then(r => r.json());
+let SERVER_COOKIE = '', WINDOW_KEY = '';
+function rememberSetCookie(list) {
+  for (const item of [].concat(list || [])) {
+    if (typeof item === 'string' && item.startsWith('agentchat_local=')) SERVER_COOKIE = item.split(';')[0];
+  }
+}
+async function primeWindowAuth() {
+  try {
+    const r = await fetch(BASE + '/api/window-key', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(SERVER_COOKIE ? { Cookie: SERVER_COOKIE } : {}) },
+      body: '{}',
+    });
+    rememberSetCookie(r.headers.getSetCookie?.());
+    const j = await r.json().catch(() => ({}));
+    if (j && typeof j.key === 'string' && j.key) WINDOW_KEY = j.key;
+  } catch (e) { /* best effort */ }
+}
+const post = (p, b) => fetch(BASE + p, {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Agent-Chat': '1',
+    ...(SERVER_COOKIE ? { Cookie: SERVER_COOKIE } : {}),
+    ...(WINDOW_KEY ? { 'X-Window-Key': WINDOW_KEY } : {}),
+  },
+  body: JSON.stringify(b || {}),
+}).then(r => { rememberSetCookie(r.headers.getSetCookie?.()); return r.json(); }).catch(e => ({ error: e.message }));
+const getJ = p => fetch(BASE + p, { headers: SERVER_COOKIE ? { Cookie: SERVER_COOKIE } : {} }).then(r => { rememberSetCookie(r.headers.getSetCookie?.()); return r.json(); });
 const events = [];
 let sse = null;
 function listen() {
-  sse = http.get({ host: '127.0.0.1', port: PORT, path: '/api/events' }, res => {
+  sse = http.get({ host: '127.0.0.1', port: PORT, path: '/api/events', headers: SERVER_COOKIE ? { Cookie: SERVER_COOKIE } : {} }, res => {
+    rememberSetCookie(res.headers['set-cookie']);
     let buf = ''; res.on('error', () => {});
     res.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const part = buf.slice(0, i); buf = buf.slice(i + 2); const ev = (part.match(/^event: (.*)$/m) || [])[1], data = (part.match(/^data: (.*)$/m) || [])[1]; if (ev && data) { try { events.push({ ev, d: JSON.parse(data) }); } catch (e) { /* skip */ } } } });
   }).on('error', () => {});
@@ -605,6 +646,16 @@ async function shoot(page, st, shot) {
   else if (shot.live) await startLive(st);
   else if (shot.late) await stopLive(st); // a late shot starts a turn of its own: the waiting turns would take its place in the queue
   await page.headers(shot.headers || {});
+  // Reuse the idle local window even when live turns are already running.
+  // The CDP page is shared, so clear its local cookie for remote shots.
+  const local = !shot.headers && shot.url !== '/login' && !shot.geminiPanel && !shot.chromePanel;
+  const cookie = { name: 'agentchat_local', url: BASE };
+  if (local && SERVER_COOKIE) {
+    const set = await page.send('Network.setCookie', {
+      ...cookie, value: SERVER_COOKIE.slice(cookie.name.length + 1), path: '/', httpOnly: true, sameSite: 'Strict',
+    });
+    if (!set.result?.success) throw Error('Could not set the demo local window cookie');
+  } else await page.send('Network.deleteCookies', cookie);
   if (shot.intercept) {
     // an answer given as a function is made now, from the demo server's current state
     shot.answers = {};
@@ -640,7 +691,18 @@ async function shoot(page, st, shot) {
     const list=active?[{id:'demo',label:gemini?'Gemini Web':'https://example.com',review:!!data.reviewId}]:[];
     const snapshot={id:'demo',kind:gemini?'gemini':'tab',here:!data.workspace,list,data};
     await page.evaluate(`(() => { lang.value=${JSON.stringify(LANG)}; draw(${JSON.stringify(snapshot)}); })()`);
-  } else await page.go(resolveUrl(shot.url || '/'));
+  } else {
+    const url = resolveUrl(shot.url || '/');
+    if (local && WINDOW_KEY) {
+      const init = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `if (location.origin === ${JSON.stringify(BASE)} && location.pathname !== '/login' && !localStorage.getItem('acc.windowKey'))
+          localStorage.setItem('acc.windowKey', ${JSON.stringify(WINDOW_KEY)});`,
+      });
+      if (!init.result?.identifier) throw Error('Could not prepare the demo window key');
+      try { await page.go(url); }
+      finally { await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: init.result.identifier }); }
+    } else await page.go(url);
+  }
   await sleep(shot.settle ?? 2200);
   // the text cursor blinks, and the "↓ 맨 아래로" button follows the scrolling: neither belongs in a picture
   await page.evaluate(`(() => { const st = document.createElement('style'); st.textContent = '*{caret-color:transparent !important} #jump{display:none !important}'; document.head.appendChild(st); })()`);
@@ -810,6 +872,7 @@ async function main() {
     const lang = saved.lang || 'ko';
     if (LANG_ARG && LANG_ARG !== 'all' && LANG_ARG !== lang) throw Error(`--reuse: the running demo server is in ${lang}, not ${LANG_ARG}`);
     resetRun(); useLang(lang);
+    await primeWindowAuth();
     PROJECT = saved.project; Object.assign(C, saved.C); STATE = st;
     listen(); await sleep(300);
     results.push({ lang, ...(await shootAll(st)) });

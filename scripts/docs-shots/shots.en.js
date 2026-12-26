@@ -30,7 +30,7 @@ module.exports = {
   },
   'chat-limits': {
     title: 'Top bar · plan limits',
-    desc: 'The limits badge showing each model\'s usage of its 5-hour and weekly windows. The demo values (Claude 42% and 18%, and so on) were put in beforehand.',
+    desc: 'The header shows five-hour and weekly usage with the panel closed. The percentages, including 42% and 18% for Claude, are demo values.',
     how: 'Staged: the limit values were put into the demo\'s file (usage-limits.json) beforehand'
   },
   'chat-menu-tools': {
@@ -107,7 +107,7 @@ module.exports = {
   },
   'chat-composer': {
     title: 'Composer',
-    desc: 'The composer. Two rows on top: the first holds the receiving model tabs (Claude, GPT (Codex), Antigravity, Gemini Web, Multiple models) with the permission choice and "Options ▾", the second the model and effort choices with the "↯ Ultracode" button (for Claude). Below them the conversation it sends to, the text box with ＋ attach, ⇢ to another conversation, ◉ voice input, the context usage (%) and Send, and at the bottom the folder row (⌂ working folder, Continue, session, New conversation, Instructions). ("Permission · folder ▾" appears only at phone width.)'
+    desc: 'The first row contains the receiving model tabs (Claude, GPT (Codex), Antigravity, Gemini Web and Multiple models), Permission, Isolation and Options. Next to "Permission", the "Isolation" selector offers Auto isolation, Windows sandbox, Container isolation and Direct host. The second row contains the model and effort selectors and the Ultracode button for Claude. Below are the destination conversation, text box, attachment and forwarding controls, voice input, context usage (%) and Send. The bottom row shows the working folder, Continue, session, New conversation and Instructions. Only phones show the “Permission · folder” toggle.'
   },
   'chat-composer-options': {
     title: 'Composer · "Options ▾"',
@@ -147,8 +147,8 @@ module.exports = {
   },
   'chat-mode-list': {
     title: 'Composer · the "Permission" choices',
-    desc: 'The four choices of the composer\'s "Permission" box: Safe · asks first, Auto · no asking, Read-only, Plan only.',
-    how: 'Staged: an unfolded select list does not appear in a screenshot, so the same select box was turned into a list (size=4)'
+    desc: 'The expanded "Permission" list shows five choices alongside the separate "Isolation" selector. The choices are Safe · asks first, Auto · reviews risky steps, Bypass · never asks, Read-only and Plan only.',
+    how: 'Staged: an unfolded select list does not appear in a screenshot, so the same select box was turned into a list (size=5)'
   },
 
   // ---------------- cards ----------------
@@ -197,7 +197,7 @@ module.exports = {
   },
   'chat-note-received': {
     title: 'A note from another conversation',
-    desc: 'A note card in the conversation "README install guide", left by the Claude of another conversation ("Write the changelog"): the "Note" head and the memo `[알림 · \'Write the changelog\'의 Claude] …`. The head of the memo is written for the models and stays Korean in the English window. The next turn of this conversation reads the note.'
+    desc: 'Claude left a note from "Write the changelog" in "README install guide". The card shows a "Note" heading and a memo whose Korean header identifies the source conversation and model. The next turn reads the note.'
   },
   'chat-card-running': {
     title: 'Running card',
@@ -232,7 +232,7 @@ module.exports = {
   },
   'chat-notes': {
     title: 'The "n notes" group',
-    desc: 'Notes that another model of the same conversation (here Codex) left while working fold into one line, "2 notes". Shown unfolded, with the request card above it. The memo heads (`[알림 · \'…\'의 Codex(GPT)]`) are written for the models and stay Korean.'
+    desc: 'Two notes from Codex in this conversation are grouped under "2 notes". The expanded group appears below the request card. The memo headers are written in Korean for the models.'
   },
   'chat-multi-answers': {
     title: 'Answers of several models side by side',
@@ -240,7 +240,7 @@ module.exports = {
   },
   'chat-delegation': {
     title: 'Delegation request and result',
-    desc: 'A turn in which Claude handed a review to Codex: the "Handed over by another model → Codex" request card (the full instruction handed over), Codex\'s result card, and Claude\'s answer summing up that result. In the request card only Claude\'s own instruction is English; the "[위임]" label and the paragraph after it are the window\'s text for the models and stay Korean.'
+    desc: 'Claude handed a review to Codex. The "Handed over by another model → Codex" card shows the full request, followed by the Codex result and a summary from Claude. The instruction from Claude is in English. The delegation label and the paragraph for the models remain in Korean.'
   },
   'chat-review': {
     title: 'Automatic review turn',
@@ -250,7 +250,7 @@ module.exports = {
   // ---------------- drawer panels ----------------
   'chat-panel-settings': {
     title: '⚙ Settings panel',
-    desc: '⚙ Settings includes Language, AI accounts, per-model defaults, when the window first opens (receiving model, permission, working folder), behaviour (titles, concurrent runs set to “Unlimited”, new-session threshold), forwarding and delegation between models (limits), commit credit (author, "Credit the model as co-author", commit owner), side pane (allow terminal input and driving the browser from other devices), this device ("Notify with a sound and a notification when a turn finishes"). Only "This device" is kept in this browser; the rest is kept on the server. (The window has one theme, so there is nothing to pick for it.)'
+    desc: 'Under "When the window first opens", set the default receiving model, Permission, Isolation and working folder. Under "Execution isolation · Guardian AI", choose the Guardian model and check which sandbox features are currently available. Settings also covers language, AI accounts, per-model defaults, titles, concurrent runs (set to “Unlimited”), the new-session threshold, forwarding and delegation limits, commit credit and remote access to the side pane. The browser saves sound and notification preferences under "This device". The server saves the other settings.'
   },
   'chat-panel-accounts': {
     title: '⚙ Settings · AI accounts',
@@ -258,7 +258,7 @@ module.exports = {
   },
   'chat-panel-settings-lang': {
     title: '⚙ Settings · Language',
-    desc: 'The "Language" row at the top of ⚙ Settings: Auto (the language of the computer the server runs on), 한국어, English. It is kept on the server and applies to every device; only the screens and the server\'s messages change, not what is sent to the models or the conversations.'
+    desc: 'The "Language" row at the top of Settings offers Auto (the server language), Korean and English. The server saves this choice for all devices. It changes the interface and server messages while leaving conversations and text sent to models unchanged.'
   },
   'chat-panel-settings-side-pane': {
     title: '⚙ Settings · Side pane',
@@ -420,11 +420,11 @@ module.exports = {
   // ---------------- phone · login ----------------
   'chat-mobile': {
     title: 'Chat window at phone width',
-    desc: '375 px wide. The conversation list opens and closes with ☰. The composer shows the model tab row and the model row (model, effort and ↯ Ultracode, narrowed to "↯"); permission, options and the folder row are folded behind "Permission · folder ▾".'
+    desc: 'At 375 px, five-hour (5h) and weekly (7d) usage appear under the search bar. Tap ☰ to open or close the conversation list. The composer shows the model tab row and the model row (model, effort and ↯ Ultracode, narrowed to "↯"); permission, options and the folder row are folded behind "Permission · folder ▾".'
   },
   'chat-mobile-config': {
     title: 'Phone width · "Permission · folder ▾"',
-    desc: '"Permission · folder ▾" pressed at phone width: the permission and "Options ▾" row and the folder row unfolded.'
+    desc: 'On a phone, tap "Permission · folder" to reveal Permission, Isolation, Options and the folder row. Next to "Permission", the "Isolation" selector offers Auto isolation, Windows sandbox, Container isolation and Direct host.'
   },
   'chat-mobile-list': {
     title: 'Phone width · conversation list',
@@ -541,7 +541,7 @@ module.exports = {
   },
   'versions-config': {
     title: 'Work history · "Agent setup"',
-    desc: '"Agent setup" unfolded: the settings when the turn started, such as model, effort and permission, and the model the runner reported. Recorded values such as "CLI 기본" and "기본" (default) stay Korean.'
+    desc: 'The expanded "Agent setup" shows the model, effort and permission at the start of the turn and the model reported by the runner. Recorded labels for the CLI default and the default setting remain in Korean.'
   },
 
   // ---------------- backup · cluster ----------------

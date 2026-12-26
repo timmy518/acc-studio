@@ -3,8 +3,9 @@
 const fs = require('fs');
 
 // Track tool edits on the job and store each finished turn's file list.
-function createTurnFiles({ TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent }) {
+function createTurnFiles({ TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent, rewritePathForHost = (_job, file) => file }) {
   function captureTouchedBefore(job, file) {
+    if (typeof file === 'string' && file) file = rewritePathForHost(job, file);
     if (versions && process.env.WORK_DISABLE_TOUCHED !== '1' && job && file) {
       try { versions.captureBeforeEdit(job, file, AUTO_EXCLUDES); } catch {}
     }
@@ -21,6 +22,7 @@ function createTurnFiles({ TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, ver
   }
 
   function rememberToolFile(job, toolId, file) {
+    if (typeof file === 'string' && file) file = rewritePathForHost(job, file);
     captureTouchedBefore(job, file);
     // A displayed tool start also needs a result when all version stores are off.
     const listed = job.files?.some(f => fileKey(f.path) === fileKey(file));
@@ -48,6 +50,7 @@ function createTurnFiles({ TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, ver
 
   function addFile(job, file, kind, confirmed = false) {
     if (!file) return;
+    if (typeof file === 'string') file = rewritePathForHost(job, file);
     if (confirmed) {
       fileJournal?.capture(job.fileJournal, file, 'tool');
       (job.editedPaths ||= []).push(file);

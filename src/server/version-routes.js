@@ -4,7 +4,33 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { blockedFolder, canonicalPath, insideFolder, isUnc } = require('./request-trust');
 const { secretName } = require('./file-view');
+const { TIER_RANK, asIsolation } = require('./sandbox-runtime');
 const { T } = require('./i18n');
+
+function stricterTier(a, b) {
+  const va = a && Object.hasOwn(TIER_RANK, a) ? a : null;
+  const vb = b && Object.hasOwn(TIER_RANK, b) ? b : null;
+  if (!va) return vb;
+  if (!vb) return va;
+  return TIER_RANK[va] >= TIER_RANK[vb] ? va : vb;
+}
+
+function recordIsolation(run, requestedIsolation, requestedMinTier) {
+  const cfg = run?.initial?.config || run?.config || {};
+  const savedIso = cfg.isolation || run?.initial?.isolation || null;
+  const savedEffective = cfg.effectiveTier || run?.initial?.effectiveTier || null;
+  const savedMin = cfg.minTier || run?.initial?.minTier || null;
+  const savedFloor = stricterTier(
+    stricterTier(savedEffective, savedMin),
+    ['win', 'container'].includes(savedIso) ? savedIso : null
+  );
+  const isolation = asIsolation(requestedIsolation || savedIso || 'auto');
+  const minTier = stricterTier(
+    stricterTier(requestedMinTier, savedFloor),
+    ['win', 'container'].includes(isolation) ? isolation : null
+  );
+  return { isolation, minTier };
+}
 
 const versionAssets = new Map([
   ['/versions/studio.js', 'text/javascript; charset=utf-8'],
@@ -362,6 +388,7 @@ function createVersionRoutes({
         parent: ['open', 'split'].includes(parent.state) ? parent.id : null
       });
       const checkout = s.v.tx(() => s.checkout(created));
+      const { isolation, minTier } = recordIsolation(run, input.isolation, input.minTier);
       const job = {
         kind: 'studio',
         id,
@@ -369,6 +396,8 @@ function createVersionRoutes({
         text: input.request,
         cwd: checkout.folder,
         mode: route.mode,
+        isolation,
+        ...(minTier ? { minTier } : {}),
         model: '',
         effort: '',
         attachments: [],
@@ -423,7 +452,13 @@ function createVersionRoutes({
           revision: sourceTip,
           parent: sourceTaskId
         });
-        const shouldUseCluster = (useCluster || process.env.CLUSTER_ROLE === 'nas-coordinator') && cluster.onlineWorkers().length > 0;
+        const { isolation: nodeIso, minTier: nodeMinTier } = recordIsolation(
+          run,
+          node.isolation || input.isolation,
+          stricterTier(node.minTier, input.minTier)
+        );
+        const allowCluster = !['win', 'container'].includes(nodeMinTier) && !['win', 'container'].includes(nodeIso);
+        const shouldUseCluster = allowCluster && (useCluster || process.env.CLUSTER_ROLE === 'nas-coordinator') && cluster.onlineWorkers().length > 0;
         if (shouldUseCluster) {
           const gitBridge = require('../studio/vcs/studio-git');
           // Serialize parallel git.publish calls on the same project
@@ -466,6 +501,8 @@ function createVersionRoutes({
           text: prompt,
           cwd: checkout.folder,
           mode: node.mode || 'safe',
+          isolation: nodeIso,
+          ...(nodeMinTier ? { minTier: nodeMinTier } : {}),
           model: '',
           effort: '',
           attachments: [],
@@ -492,6 +529,7 @@ function createVersionRoutes({
       execCase: async ({ request, agent, task: forkTask }) => {
         const checkout = s.v.tx(() => s.checkout(forkTask));
         const id = nextJobId();
+        const { isolation: evalIso, minTier: evalMinTier } = recordIsolation(run, input.isolation, input.minTier);
         const job = {
           kind: 'studio',
           id,
@@ -499,6 +537,8 @@ function createVersionRoutes({
           text: request,
           cwd: checkout.folder,
           mode: 'safe',
+          isolation: evalIso,
+          ...(evalMinTier ? { minTier: evalMinTier } : {}),
           model: '',
           effort: '',
           attachments: [],

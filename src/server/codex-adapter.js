@@ -1,11 +1,44 @@
 'use strict';
 
+const path = require('node:path');
 const { T } = require('./i18n');
+
+const ACCOUNT_HOME_KEYS = new Set(['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA']);
+
+function safeSandboxEnv(job) {
+  const sbEnv = job?.sandboxEnv;
+  if (!sbEnv || typeof sbEnv !== 'object') return {};
+  if (!job.sandbox?.disabled && job.effectiveTier && job.effectiveTier !== 'host') return sbEnv;
+  const out = {};
+  for (const [k, v] of Object.entries(sbEnv)) {
+    if (job.accountEnv && ACCOUNT_HOME_KEYS.has(k.toUpperCase())) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function mappedImagePath(job, rawPath) {
+  if (typeof rawPath !== 'string' || !rawPath) return rawPath;
+  const sb = job?.sandbox;
+  if (!sb || sb.disabled) return rawPath;
+  const map = sb.attachmentMap;
+  if (map && typeof map === 'object') {
+    const hit = map[rawPath]
+      || map[rawPath.replace(/\\/g, '/')]
+      || map[rawPath.replace(/\//g, '\\')];
+    if (hit) return hit;
+  }
+  if (job.effectiveTier === 'container' && /^[A-Za-z]:[\\/]/.test(rawPath)) {
+    return '/run/acc-attachments/' + path.win32.basename(rawPath);
+  }
+  return rawPath;
+}
 
 // codex-appserver.js owns the JSON-RPC protocol. Only this adapter needs to
 // know how the window records an event and which services it notifies.
 function createCodexAdapter({
   launch: { CODEX_BIN, PORT, IMAGE_TYPES, turnTimeoutMs, codexToolArgs, cleanChildOverrides, jobKey, projEnv },
+  spawnForJob, reviewExternalEdit, rewritePathForHost = (_job, file) => file,
   broadcast, linkSession, shouldVersion, onMissingRollout, codexTool, ctxCodex, noteCodexLive, finishJob,
   records: { versionEvent, markCompaction },
   steps: { stepText, stepThink },
@@ -16,7 +49,7 @@ function createCodexAdapter({
   function spawnEnv(job) {
     return cleanChildOverrides({
       AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job),
-      ...projEnv(job), ...job.accountEnv, MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000',
+      ...projEnv(job), ...job.accountEnv, ...safeSandboxEnv(job), MCP_TOOL_TIMEOUT: process.env.MCP_TOOL_TIMEOUT || '1800000',
     });
   }
 
@@ -45,12 +78,12 @@ function createCodexAdapter({
   }
 
   return {
-    bin: CODEX_BIN,
+    bin: CODEX_BIN, spawnForJob, reviewExternalEdit,
     clientInfo: { name: 'agent_chat', title: 'Agent Chat', version: '1.0.0' },
     timeoutMs: job => (job.limitMs = turnTimeoutMs()),
     spawnArgs: job => codexToolArgs(job),
     spawnEnv,
-    imagesOf: job => (job.attachments || []).filter(a => a && a.path && IMAGE_TYPES.test(a.type)).map(a => a.path),
+    imagesOf: job => (job.attachments || []).filter(a => a && a.path && IMAGE_TYPES.test(a.type)).map(a => mappedImagePath(job, a.path)),
     onSession, onMissingRollout,
     onText(job, text) {
       broadcast('job.text', { jobId: job.id, text });
@@ -65,10 +98,11 @@ function createCodexAdapter({
       markCompaction(job, 'codex', reason);
     },
     onFileStart(job, file) {
+      file = rewritePathForHost(job, file);
       captureTouchedBefore(job, file);
       fileJournal?.capture(job.fileJournal, file, 'before');
     },
-    onFile: (job, file, kind) => addFile(job, file, kind, true),
+    onFile: (job, file, kind) => addFile(job, rewritePathForHost(job, file), kind, true),
     onContext: (job, c) => ctxCodex(job, c),
     onLimits: (rl, job) => job?.account ? noteCodexLive(rl, job.account.id) : noteCodexLive(rl),
     ask: (job, card) => approvalAsk(job, card),

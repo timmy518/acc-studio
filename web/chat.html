@@ -33,7 +33,20 @@
       <label class="mi col">컴퓨터 <select id="fHost"><option value="">전체</option></select></label>
     </div></span>
   <span class="grow"></span>
-  <button id="limitBadge" title="구독 한도 · 숫자에 마우스를 올리면 기록 시각 · 누르면 사용량 패널을 엽니다"></button>
+  <button id="limitBadge" title="구독 한도 · 숫자에 마우스를 올리면 기록 시각 · 누르면 사용량 패널을 엽니다" aria-controls="usagePanel">
+    <span class="lim"><b class="who claude">Claude</b>
+      <span data-short="5h"><span>5시간</span> <strong data-limit="claude.five_hour">—</strong></span><span>·</span>
+      <span data-short="7d"><span>주간</span> <strong data-limit="claude.seven_day">—</strong></span>
+    </span>
+    <span class="lim"><b class="who codex">Codex</b>
+      <span data-short="5h"><span>5시간</span> <strong data-limit="codex.five_hour">—</strong></span><span>·</span>
+      <span data-short="7d"><span>주간</span> <strong data-limit="codex.seven_day">—</strong></span>
+    </span>
+    <span class="lim"><b class="who antigravity">Antigravity</b>
+      <span data-short="5h"><span>5시간</span> <strong data-limit="antigravity.five_hour">—</strong></span><span>·</span>
+      <span data-short="7d"><span>주간</span> <strong data-limit="antigravity.seven_day">—</strong></span>
+    </span>
+  </button>
   <span class="menuwrap"><button class="tb" id="toolsBtn" data-menu>도구 ▾</button>
     <div class="menu">
       <a class="mi" href="/versions" id="workHistoryLink">작업 기록 · 턴별 변경 이력</a>
@@ -107,6 +120,12 @@
           <option value="readonly">읽기만</option>
           <option value="plan">계획만</option>
         </select></label>
+        <label class="f"><select id="isolation" aria-label="격리">
+          <option value="auto">자동 격리 · 상황에 맞춰 전환</option>
+          <option value="win">Windows 샌드박스 · 폴더 밖 차단</option>
+          <option value="container">컨테이너 격리 · WSL2 완전 격리</option>
+          <option value="host">호스트 직접 · 폴더 제한 없음</option>
+        </select></label>
         <span class="menuwrap up left fx" id="optMenu"><button class="tb" data-menu title="스냅샷, 지휘 모드, 토론 모드" style="height:30px">옵션 ▾</button>
           <div class="menu" style="min-width:290px">
             <button class="mi" id="snapBtn"><span class="tx">스냅샷<small>이 폴더의 턴 전 상태 목록과 되돌리기</small></span></button>
@@ -139,6 +158,7 @@
       <button class="sm" id="instrBtn" title="이 폴더의 모든 요청 앞에 자동으로 붙는 고정 지시문 (전역 + 폴더별)">지시문</button>
     </div>
     <div class="hint copt" id="projHint" style="display:none;margin:4px 4px 0"></div>
+    <div class="hint copt" id="isoFolderHint" style="display:none;margin:4px 4px 0;color:var(--warn)"></div>
   </div></div>
 </div>
 <aside id="drawer">
@@ -172,7 +192,7 @@
   <div class="row"><b class="who codex dl">Codex</b><label class="f">모델 <select id="dfCodexModel"></select></label><label class="f">강도 <select id="dfCodexEffort"></select></label></div>
   <div class="row" id="dfAgyRow"><b class="who antigravity dl">Antigravity</b><label class="f">모델 <select id="dfAgyModel"></select></label><label class="f">강도 <select id="dfAgyEffort"></select></label></div>
   <h3>창을 처음 열었을 때</h3>
-  <div class="row"><label class="f">받는 모델 <select id="dfAgent"><option value="claude">Claude</option><option value="codex">GPT (Codex)</option><option value="antigravity">Antigravity</option><option value="both">여러 모델</option></select></label><label class="f">권한 <select id="dfMode"><option value="safe">안전 · 명령은 물어봄</option><option value="auto">자동 · 위험한 것만 검토</option><option value="bypass">권한 무시 · 아무것도 묻지 않음</option><option value="readonly">읽기만</option><option value="plan">계획만</option></select></label></div>
+  <div class="row"><label class="f">받는 모델 <select id="dfAgent"><option value="claude">Claude</option><option value="codex">GPT (Codex)</option><option value="antigravity">Antigravity</option><option value="both">여러 모델</option></select></label><label class="f">권한 <select id="dfMode"><option value="safe">안전 · 명령은 물어봄</option><option value="auto">자동 · 위험한 것만 검토</option><option value="bypass">권한 무시 · 아무것도 묻지 않음</option><option value="readonly">읽기만</option><option value="plan">계획만</option></select></label><label class="f">격리 <select id="dfIsolation"><option value="auto">자동 격리 · 상황에 맞춰 전환</option><option value="win">Windows 샌드박스 · 폴더 밖 차단</option><option value="container">컨테이너 격리 · WSL2 완전 격리</option><option value="host">호스트 직접 · 폴더 제한 없음</option></select></label></div>
   <div class="row"><label class="f" style="flex-basis:100%">작업 폴더 <input type="text" id="dfCwd" list="folders" placeholder="비워 두면 서버에 정해진 폴더"></label></div>
   <div class="hint">「여러 모델」에 누구를 넣을지는 입력줄에서 「여러 모델」을 켠 뒤 모델 이름을 눌러 고릅니다(이 기기에 기억됩니다).</div>
   <h3>동작</h3>
@@ -181,6 +201,9 @@
   <div class="row"><label class="f">새 세션 기준 <select id="ctxReset"><option value="0">끔</option><option value="100000">10만 토큰</option><option value="200000" selected>20만 토큰</option><option value="400000">40만 토큰</option><option value="600000">60만 토큰</option></select></label><span class="is">이어가던 세션의 컨텍스트가 이 크기를 넘으면 다음 턴은 같은 대화 안에서 새 세션으로 시작하고, 지난 기록의 목차와 관련 부분만 넣습니다. 나머지는 모델이 기록 열람 도구(turn_context)로 필요한 것만 꺼내 봅니다.</span></div>
   <div class="row"><label class="f">턴 시간 제한 <select id="turnLimit"><option value="0">끔</option><option value="30">30분</option><option value="60">1시간</option><option value="120">2시간</option><option value="180">3시간</option><option value="360">6시간</option><option value="720">12시간</option><option value="1440">24시간</option></select></label><span class="is">한 턴이 이 시간을 넘으면 중단합니다. 끄면(기본) 제한 없이 중단 단추로만 멈춥니다. 몇 시간씩 걸리는 작업을 맡긴다면 끈 채로 두세요.</span></div>
   <div class="row"><label class="f">놓친 예약 실행 <select id="missedRuns"><option value="skip">건너뜀</option><option value="1h">1시간 안이면 실행</option><option value="3h">3시간 안이면 실행</option><option value="6h">6시간 안이면 실행</option><option value="12h">12시간 안이면 실행</option><option value="24h">24시간 안이면 실행</option><option value="always">늦어도 실행 (제한 없음)</option></select></label><span class="is">서버가 꺼져 있어 예정 시각을 놓친 예약을, 서버가 다시 켜졌을 때 이 시간 안이면 한 번 실행합니다. 기본은 건너뜀이고, 예약마다 따로 정할 수도 있습니다.</span></div>
+  <h3>실행 격리 · 감독 AI</h3>
+  <div class="row"><label class="f">감독 모델 <select id="gdModel"><option value="auto">자동 · 타사 프론티어 우선</option><option value="codex">Codex 프론티어 (GPT-6.3-Astra)</option><option value="claude">Claude 프론티어 (Opus)</option><option value="antigravity">Antigravity 프론티어 (Gemini)</option></select></label><span class="is">경량·하위 모델은 감독 AI로 쓰지 않습니다. 폴더 밖 접근·대리 실행·환경 전환 등 경계 요청 때만 빈 클린룸 폴더에서 도구 없이 심사합니다.</span></div>
+  <div class="row"><span class="is" id="sbMetaStatus"></span></div>
   <h3>모델 간 전달·위임</h3>
   <div class="hint">모델은 작업 중에 다른 모델에게 묻고(그 모델이 작업 중이면 하던 턴에 바로 전달), 스스로 판단해 일을 나눠 맡깁니다. 맡길 때는 5시간·주간 한도가 남은 모델만 고릅니다. 칸을 비워 두면 제한하지 않습니다.</div>
   <div class="row"><label class="f">단계 제한 <input type="number" id="alDepth" min="0" max="20" placeholder="제한 없음"></label><label class="f">턴당 횟수 <input type="number" id="alPerTurn" min="0" max="100" placeholder="제한 없음"></label><span class="is">단계는 모델이 띄운 턴이 다시 턴을 띄우는 깊이(A→B→C가 2단계), 횟수는 한 턴이 묻거나 보내거나 맡기는 수입니다.</span></div>
@@ -294,6 +317,51 @@
 <div id="scrim"></div>
 <script src="/context-usage.js"></script>
 <script>
+// Port-scoped X-Window-Key client wrapper: keeps the key in localStorage ('acc.windowKey'),
+// fetches it on boot when missing, attaches it to same-origin mutating requests without
+// clobbering caller headers, and refreshes + retries once on 401 windowKeyRequired.
+(function initWindowKey(){
+  const origFetch=window.fetch.bind(window);
+  let memKey='',inflight=null,tried=false;
+  function getKey(){try{const k=localStorage.getItem('acc.windowKey');if(k)return k}catch(e){}return memKey}
+  function setKey(k){memKey=k||'';try{if(k)localStorage.setItem('acc.windowKey',k);else localStorage.removeItem('acc.windowKey')}catch(e){}}
+  async function ensureKey(force){
+    if(!force){const existing=getKey();if(existing)return existing;if(tried)return ''}
+    if(inflight)return inflight;
+    if(force)setKey('');
+    inflight=origFetch('/api/window-key',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:'{}'})
+      .then(r=>r.ok?r.json().catch(()=>null):null)
+      .then(j=>{tried=true;const k=j&&typeof j.key==='string'&&j.key?j.key:'';if(k)setKey(k);return k})
+      .catch(()=>{tried=true;return ''})
+      .finally(()=>{inflight=null});
+    return inflight;
+  }
+  function withKey(input,init,key,override){
+    const h=new Headers((init&&init.headers)||(typeof Request!=='undefined'&&input instanceof Request?input.headers:undefined));
+    if(key&&(override||!h.has('X-Window-Key')))h.set('X-Window-Key',key);
+    return {...(init||{}),headers:h};
+  }
+  window.fetch=async function(input,init){
+    let url;
+    try{const raw=typeof input==='string'?input:(input&&typeof input==='object'?(input.url||input.href||''):String(input));url=new URL(raw,location.href)}
+    catch(e){return origFetch(input,init)}
+    const method=String((init&&init.method)||(typeof Request!=='undefined'&&input instanceof Request?input.method:'')||'GET').toUpperCase();
+    const mutating=url.origin===location.origin&&method!=='GET'&&method!=='HEAD'&&url.pathname!=='/api/window-key';
+    if(!mutating)return origFetch(input,init);
+    let key=getKey();
+    if(!key&&!tried)key=await ensureKey(false);
+    const res=await origFetch(input,key?withKey(input,init,key,false):init);
+    if(res.status===401&&!(typeof Request!=='undefined'&&input instanceof Request&&input.bodyUsed)){
+      const body=await res.clone().json().catch(()=>null);
+      if(body&&body.windowKeyRequired){
+        const fresh=await ensureKey(true);
+        if(fresh)return origFetch(input,withKey(input,init,fresh,true));
+      }
+    }
+    return res;
+  };
+  if(!getKey())void ensureKey(false);
+})();
 const $=s=>document.querySelector(s);
 const NAME={claude:'Claude',codex:'Codex',antigravity:'Antigravity'};
 // Only known model IDs are CSS classes. Unknown labels are still readable as text.
@@ -635,14 +703,14 @@ async function restartServer() {
   showUpdate();
 }
 
-function reloadKeep(){draftSave();if(state.sel)try{history.replaceState(null,'','#c='+encodeURIComponent(state.sel.root))}catch(e){}try{sessionStorage.setItem('agentchat.keep',JSON.stringify({text:$('#text').value,att:state.attachments,sel:state.sel?state.sel.root:'',agent:state.agent,mode:$('#mode').value}))}catch(e){}location.reload()}
+function reloadKeep(){draftSave();if(state.sel)try{history.replaceState(null,'','#c='+encodeURIComponent(state.sel.root))}catch(e){}try{sessionStorage.setItem('agentchat.keep',JSON.stringify({text:$('#text').value,att:state.attachments,sel:state.sel?state.sel.root:'',agent:state.agent,mode:$('#mode').value,isolation:$('#isolation').value}))}catch(e){}location.reload()}
 function restoreKept(){let k=null;try{const v=sessionStorage.getItem('agentchat.keep');k=v?JSON.parse(v):null}catch(e){}if(!k||typeof k!=='object')return;state.kept=k;
   /* what was being typed comes back through its conversation's own draft (draftSave): it is put there only when that draft is missing, and never into the box of another conversation */
   if(k.text){const dk='agentchat.draft.'+(k.sel||'_new');if(!lsGet(dk)){lsSet(dk,String(k.text));if(!k.sel){$('#text').value=String(k.text);fitText()}}}
   if(Array.isArray(k.att)&&k.att.length){const key='agentchat.draft.'+(k.sel||'_new');draftAttachmentsSave(key,k.att);if(key===draftKey()){state.attachments=k.att;renderChips()}}
   updateGoBtn()}
 function keptAgent(){const k=state.kept;if(!k||(state.sel?k.sel!==state.sel.root:!!k.sel||!!routeConversationId()))return;if(k&&k.agent&&k.agent!==state.agent&&(k.agent==='both'||AG_BTN[k.agent])&&!(k.agent==='antigravity'&&state.meta&&state.meta.agy===false))setAgent(k.agent)}
-function keptApply(){const k=state.kept;if(!k||k.done)return;k.done=true;if(k.mode&&[...$('#mode').options].some(o=>o.value===k.mode))$('#mode').value=k.mode;keptAgent()}
+function keptApply(){const k=state.kept;if(!k||k.done)return;k.done=true;if(k.mode&&[...$('#mode').options].some(o=>o.value===k.mode)){$('#mode').value=k.mode;prevMode=$('#mode').value}if(k.isolation&&[...$('#isolation').options].some(o=>o.value===k.isolation)){$('#isolation').value=k.isolation;prevIsolation=$('#isolation').value}keptAgent();syncSandboxUi()}
 async function poll(){
   /* one request at a time: two that overlap (a busy server answers late) ask with the same since= and get the same records, and every
      answer used to put its own copy of the new answers on the page until a reload. A request that hangs is given up after 20 s. */
@@ -687,8 +755,21 @@ function updateTitle(){const n=unreadTotal()||(document.hidden?notify.badge:0);d
 $('#readAll').onclick=()=>{const now=new Date().toISOString();for(const c of state.convs)seen[c.root]=now;saveSeen();renderConvs()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.sel&&state.atBottom)markSeen(state.sel.root)});
 // ---- conversation list ----
+// A batch can gain another model after its first session opens the row.
+// A list request already in flight may still show only the first model.
+function showBatchAgent(j){
+  if(!j.group||!j.root||!j.sessionId||j.status!=='running'||j.worker||!Object.hasOwn(NAME,j.agent))return;
+  const c=state.convs.find(x=>x.root===j.root);
+  if(!c?.agents||c.agents.includes(j.agent))return;
+  const order=Object.keys(NAME);
+  c.agents=[...c.agents,j.agent].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  if(!c.members.includes(j.sessionId))c.members.push(j.sessionId);
+  return c;
+}
 async function loadConvs(){try{
-  const r=await fetch('/api/sessions'),j=await r.json();state.convs=j.sessions||[];for(const c of state.convs)if(c.title==='(제목 없음)')c.title=T('(제목 없음)');/* the server's placeholder title, shown in the page's language */openPendingFork();
+  const r=await fetch('/api/sessions'),j=await r.json();state.convs=j.sessions||[];
+  for(const job of Object.values(state.jobs))showBatchAgent(job);
+  for(const c of state.convs)if(c.title==='(제목 없음)')c.title=T('(제목 없음)');/* the server's placeholder title, shown in the page's language */openPendingFork();
   if(!state.seenInit){state.seenInit=true;if(!Object.keys(seen).length){for(const c of state.convs)seen[c.root]=String(c.last_ts||new Date().toISOString());saveSeen()}}
   if(state.sel){const c=state.convs.find(x=>x.root===state.sel.root);if(c){const membershipChanged = c.members.join('|') !== state.sel.members.join('|');state.sel=c;if(membershipChanged)refreshRecordedSteps(c.root);updateBanner();updateSess()}}else if(state.agent==='both')updateSess();
   renderConvs();
@@ -801,8 +882,8 @@ function openRelay(o){
     +T('{0}<h3>받는 대화 고르기</h3><input type="search" id="relaySearch" placeholder="대화 찾기 (이름·폴더·역할)" style="width:100%;margin-bottom:6px"><div id="relayList" style="max-height:220px;overflow:auto;border:1px solid var(--line);padding:4px"></div><h3>지시</h3><textarea id="relayText" style="width:100%;min-height:60px" placeholder="예: 이 내용을 검토하고 네 쪽 계획에 반영해">{1}', (state.relay.quote?T('<h3>전달할 내용</h3><pre style="font-size:12px;max-height:120px;overflow:auto;white-space:pre-wrap">{0}', esc(state.relay.quote.slice(0,1500)))+(state.relay.quote.length>1500?' …':'')+'</pre>':''), esc(state.relay.text||((state.relay.quote||state.relay.quoteTurns)?T('위 내용을 참고해서 이 대화의 맥락에 맞게 이어서 진행해줘.'):'')))+'</textarea>'
     +T('<div class="row act"><label class="f">받는 모델 <select id="relayAgent"><option value="">그 대화의 최근 모델</option><option value="claude">Claude</option><option value="codex">Codex</option><option value="antigravity">Antigravity</option></select></label><label class="f">권한 <select id="relayMode">{0}</select></label><button class="go" id="relaySend" disabled>보내기</button></div><div id="relayNote" class="hint"></div>', MODES.map(m=>'<option value="'+m+'"'+($('#mode').value===m?' selected':'')+'>'+MODE_NAME[m]+'</option>').join(''));
   $('#relayClose').onclick=()=>{box.style.display='none'};$('#relaySearch').oninput=render;render();
-  $('#relaySend').onclick=async()=>{$('#relaySend').disabled=true;const body={toRoot:state.relay.to,fromRoot:state.relay.fromRoot,text:$('#relayText').value.trim(),quote:state.relay.quote,quoteTurns:state.relay.quoteTurns,agent:$('#relayAgent').value,mode:$('#relayMode').value};
-    try{const r=await fetch('/api/relay',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(body)});const j=await r.json();if(j.error){alert(j.error);$('#relaySend').disabled=false;return}
+  $('#relaySend').onclick=async()=>{$('#relaySend').disabled=true;const body={toRoot:state.relay.to,fromRoot:state.relay.fromRoot,text:$('#relayText').value.trim(),quote:state.relay.quote,quoteTurns:state.relay.quoteTurns,agent:$('#relayAgent').value,mode:$('#relayMode').value,isolation:$('#isolation').value};
+    try{const r=await fetch('/api/relay',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(body)});const j=await r.json();if(j.error){alert(formatSandboxErr(j.error));$('#relaySend').disabled=false;return}
       $('#relayNote').innerHTML=T('보냈습니다 → <b>{0}', esc(j.toName||''))+'</b> ('+T('{0}) <button class="sm" id="relayGo">그 대화 보기</button>', esc(agentName(j.agent)));$('#relayGo').onclick=()=>{const c=state.convs.find(x=>x.root===j.toRoot);if(c)selectConv(c);box.style.display='none'}}catch(e){alert(T('보내기 실패'));$('#relaySend').disabled=false}};
 }
 $('#relayBtn').onclick=()=>openRelay({text:$('#text').value.trim(),fromRoot:state.sel?state.sel.root:null});
@@ -826,12 +907,12 @@ async function forkConv(c,uptoTs){
   const text=await askText(T('{0}새 대화를 갈라냅니다. 포크한 대화에 보낼 첫 메시지:', (uptoTs?T('이 턴까지의 내용으로 '):'')),dflt);if(text===null)return;
   const name=await askText(T('포크한 대화의 이름'),T('{0} (포크)', (c.name||T('대화'))));if(name===null)return;
   const agent=(state.agent==='both')?((c.agents||[])[0]||'claude'):state.agent;
-  const body={root:c.root,uptoTs:uptoTs||undefined,text:text.trim()||dflt,name:name.trim(),agent,cwd:c.cwd||$('#folder').value.trim(),mode:$('#mode').value,model:lsGet('agentchat.model.'+agent),effort:lsGet('agentchat.effort.'+agent)};
+  const body={root:c.root,uptoTs:uptoTs||undefined,text:text.trim()||dflt,name:name.trim(),agent,cwd:c.cwd||$('#folder').value.trim(),mode:$('#mode').value,isolation:$('#isolation').value,model:lsGet('agentchat.model.'+agent),effort:lsGet('agentchat.effort.'+agent)};
   const pending={view:composerView(),source:c.root,early:new Map()};
   state.pendingFork=pending;
   try{
     const r=await fetch('/api/fork',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(body)});
-    const j=await r.json();if(j.error)throw Error(j.error);
+    const j=await r.json();if(j.error)throw Error(formatSandboxErr(j.error));
     if(state.pendingFork!==pending)return;
     pending.jobId=j.jobId;
     const live=state.jobs[j.jobId];
@@ -953,7 +1034,8 @@ async function selectConv(c,options){
   if(!options?.adoptDraft && (state.sel?.root!==c?.root || state.fresh))leadMode.clear();
   const dk=draftKey();draftSave();
   if ((state.sel && state.sel.root) !== (c && c.root)) { state.historyShown = 60; state.previousScrollTop = 0; }
-  state.pendingFork=null;state.fresh=false;state.sel=c?{...c,members:[...(c.members||[])]}:null;syncAccountPanel();if(usageOpen())loadUsage();else loadLimitsBadge();
+  state.pendingFork=null;state.fresh=false;state.sel=c?{...c,members:[...(c.members||[])]}:null;syncAccountPanel();
+  if (!options?.restoreKept || usageRoot !== usageTarget()) refreshUsage();
   if(!(options&&options.preserveHash))try{history.replaceState(null,'',c?'#c='+encodeURIComponent(c.root):location.pathname+location.search)}catch(e){}
   draftSwap(dk,options&&options.adoptDraft);
   const workHistoryLink=document.getElementById('workHistoryLink');
@@ -975,7 +1057,7 @@ async function selectConv(c,options){
   render();settleDone();
 }
 // ---- composer / jobs ----
-async function loadMeta(){try{const r=await fetch('/api/meta');state.meta=await r.json();checkInstalledUpdate();$('#leadBtn').style.display=state.meta.leadMode?'':'none';if(!state.meta.leadMode)leadMode.clear();((state.meta.models&&state.meta.models.claude)||[]).forEach(y=>{if(!y.slug)y.name=T(y.name)});const dl=$('#folders');dl.innerHTML=state.meta.folders.map(f=>'<option value="'+esc(f)+'">').join('');if(!$('#folder').value)$('#folder').value=state.meta.defaultCwd;$('#autoName').checked=!!(state.meta.settings&&state.meta.settings.autoName);$('#parallel').value=String((state.meta.settings&&state.meta.settings.parallel)||3);$('#ctxReset').value=String((state.meta.settings&&state.meta.settings.contextResetTokens!=null)?state.meta.settings.contextResetTokens:200000);turnLimitFill();$('#missedRuns').value=(state.meta.settings&&state.meta.settings.missedRuns)||'skip';alFill();fillModels();updateSess();refreshInstrBadge();accessUi();if($('#settingsPanel')&&$('#settingsPanel').style.display!=='none')fillSettings();if(!state.dfApplied){state.dfApplied=true;const d=dfAll();if(d.mode)$('#mode').value=d.mode;if(d.agent&&d.agent!==state.agent&&!state.sel&&!(d.agent==='antigravity'&&state.meta.agy===false))setAgent(d.agent)}keptApply()}catch(e){}}
+async function loadMeta(){try{const r=await fetch('/api/meta');state.meta=await r.json();checkInstalledUpdate();$('#leadBtn').style.display=state.meta.leadMode?'':'none';if(!state.meta.leadMode)leadMode.clear();((state.meta.models&&state.meta.models.claude)||[]).forEach(y=>{if(!y.slug)y.name=T(y.name)});const dl=$('#folders');dl.innerHTML=state.meta.folders.map(f=>'<option value="'+esc(f)+'">').join('');if(!$('#folder').value)$('#folder').value=state.meta.defaultCwd;$('#autoName').checked=!!(state.meta.settings&&state.meta.settings.autoName);$('#parallel').value=String((state.meta.settings&&state.meta.settings.parallel)||3);$('#ctxReset').value=String((state.meta.settings&&state.meta.settings.contextResetTokens!=null)?state.meta.settings.contextResetTokens:200000);turnLimitFill();$('#missedRuns').value=(state.meta.settings&&state.meta.settings.missedRuns)||'skip';alFill();if(state.meta.local===false)document.querySelectorAll('#live .card.approval[data-local-only="1"]').forEach(lockLocalApproval);syncSandboxUi();fillModels();updateSess();refreshInstrBadge();accessUi();if($('#settingsPanel')&&$('#settingsPanel').style.display!=='none')fillSettings();if(!state.dfApplied){state.dfApplied=true;const d=dfAll();if(d.mode){$('#mode').value=d.mode;prevMode=$('#mode').value}if(d.agent&&d.agent!==state.agent&&!state.sel&&!(d.agent==='antigravity'&&state.meta.agy===false))setAgent(d.agent);syncSandboxUi();const isoEl=$('#isolation'),savedIso=lsGet('agentchat.isolation');if(savedIso&&[...isoEl.options].some(o=>o.value===savedIso)){isoEl.value=savedIso;const opt=isoEl.selectedOptions&&isoEl.selectedOptions[0];if(opt&&opt.disabled)toast(T('저장된 격리({0})를 사용할 수 없습니다: {1}', opt.textContent, opt.title||T('환경 미지원')),'err')}else{const defIso=d.isolation||'auto';isoEl.value=[...isoEl.options].some(o=>o.value===defIso&&!o.disabled)?defIso:'auto'}prevIsolation=isoEl.value;syncSandboxUi()}keptApply()}catch(e){}}
 // ---- access from other devices: password, login count and rotation (this PC only); remote users get a logout button ----
 function accessUi(){const m=state.meta;if(!m)return;$('#accessBtn').style.display=((m.local&&(m.lan||m.proxy||m.tunnel))||m.authMode==='hash')?'':'none';$('#logoutBtn').style.display=m.local?'none':''}
 // The access panel can be rebuilt while a live update is in flight.
@@ -1063,7 +1145,7 @@ async function openCodexPanel(){await loadMeta(); // an "always" pressed on a ca
   $('#codexRunner').onchange=async()=>{await post({codexRunner:$('#codexRunner').value});await loadMeta()};
   box.querySelectorAll('button[data-i]').forEach(b=>{b.onclick=async()=>{await post({codexAllowRemove:keys[Number(b.dataset.i)]});await loadMeta();openCodexPanel()}})}
 $('#codexBtn').onclick=()=>{if($('#codexPanel').style.display!=='none')$('#codexPanel').style.display='none';else openCodexPanel()};
-$('#logoutBtn').onclick=async()=>{await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:'{}'});location.href='/login'};
+$('#logoutBtn').onclick=async()=>{forgetHeaderLimits();await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:'{}'});location.href='/login'};
 $('#autoName').addEventListener('change',()=>fetch('/api/setting',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({autoName:$('#autoName').checked})}));
 $('#parallel').addEventListener('change',async e=>{
   const select=e.target, parallel=select.value==='unlimited'?'unlimited':Number(select.value);
@@ -1128,7 +1210,56 @@ function fillMulti(){const box=$('#multiPick');if(!box)return;const list=multiLi
 function ultraPlace(){const u=$('#ultraBtn'),w=state.agent==='both'&&$('#multiPick .mpw[data-a="claude"]');if(w)w.after(u);else if(u.previousElementSibling!==$('#effortWrap'))$('#effortWrap').after(u)}
 /* the single pickers have a fixed width; the whole choice is in their title */
 function pickTitles(){const tx=el=>{const o=el.selectedOptions&&el.selectedOptions[0];return o?o.textContent:''};
-  $('#model').title=T('모델')+' · '+tx($('#model'));$('#effort').title=T('강도')+' · '+tx($('#effort'));$('#mode').title=T('권한')+' · '+tx($('#mode'));$('#mode').classList.toggle('bypass',$('#mode').value==='bypass')}
+  $('#model').title=T('모델')+' · '+tx($('#model'));$('#effort').title=T('강도')+' · '+tx($('#effort'));$('#mode').title=T('권한')+' · '+tx($('#mode'));$('#mode').classList.toggle('bypass',$('#mode').value==='bypass');
+  const iso=$('#isolation'),isoOpt=iso.selectedOptions&&iso.selectedOptions[0];
+  iso.title=(isoOpt&&isoOpt.disabled&&isoOpt.title)?(T('격리')+' · '+tx(iso)+' — '+isoOpt.title):(T('격리')+' · '+tx(iso));
+  iso.classList.toggle('host',iso.value==='host');iso.classList.toggle('warn',!!(isoOpt&&isoOpt.disabled))}
+function isLikelyHomeOrRoot(p){
+  const trimmed=String(p||'').trim();if(!trimmed)return false;
+  const norm=trimmed.replace(/\\/g,'/');
+  if(/^\/+$/.test(norm)||/^[A-Za-z]:\/*$/.test(norm))return true;
+  const clean=norm.replace(/\/+$/,'');
+  if(/^[A-Za-z]:\/users(?:\/[^/]+)?$/i.test(clean))return true;
+  if(/^\/(?:home\/[^/]+|Users\/[^/]+|root)$/i.test(clean))return true;
+  return false;
+}
+function isSandboxFolderErr(msg){return /expose private host data|이 폴더는 격리할 수 없습니다|홈\s*폴더|home\s*(?:dir|folder)|filesystem root|루트\s*폴더/i.test(String(msg||''))}
+function formatSandboxErr(msg){
+  const s=String(msg||'');
+  if(!isSandboxFolderErr(s)||/호스트|host/i.test(s))return s;
+  return s+'\n'+T('프로젝트 하위 폴더를 선택하거나 격리를 「호스트 직접」으로 바꾸세요.');
+}
+function updateFolderIsoHint(){
+  const el=$('#isoFolderHint');if(!el)return;
+  const iso=$('#isolation')?$('#isolation').value:'';
+  const folder=$('#folder')?$('#folder').value.trim():'';
+  const warn=(iso==='win'||iso==='container')&&isLikelyHomeOrRoot(folder);
+  el.style.display=warn?'':'none';
+  el.textContent=warn?T('홈 폴더나 드라이브 루트는 격리 실행할 수 없습니다. 프로젝트 하위 폴더를 선택하거나 격리를 「호스트 직접」으로 바꾸세요.'):'';
+}
+function syncSandboxUi(){const sb=state.meta&&state.meta.sandbox,iso=$('#isolation');if(!iso)return;
+  if(sb){
+    const winOpt=iso.querySelector('option[value="win"]'),ctrOpt=iso.querySelector('option[value="container"]'),autoOpt=iso.querySelector('option[value="auto"]'),hostOpt=iso.querySelector('option[value="host"]');
+    if(winOpt){const winOff=sb.win===false;winOpt.disabled=winOff;winOpt.title=winOff?(sb.winError?T('Windows 샌드박스를 사용할 수 없습니다 ({0})', sb.winError):T('Windows 샌드박스를 사용할 수 없습니다')):''}
+    if(ctrOpt){
+      const ctr=sb.container||{},ctrAvail=ctr.available!==false;
+      const modelMissing=!!(ctr.available===true&&state.agent!=='both'&&ctr.agents&&!ctr.agents[state.agent]);
+      ctrOpt.disabled=!ctrAvail||modelMissing;
+      ctrOpt.title=!ctrAvail?T('WSL2 또는 bubblewrap(bwrap)이 준비되지 않아 컨테이너 격리를 사용할 수 없습니다'):modelMissing?T('이 모델의 Linux CLI가 WSL2에 설치되어 있지 않습니다'):'';
+    }
+    if(autoOpt)autoOpt.disabled=false;if(hostOpt)hostOpt.disabled=false;
+  }
+  pickTitles();renderSandboxStatus();updateFolderIsoHint()}
+function renderSandboxStatus(){const el=$('#sbMetaStatus');if(!el)return;const sb=state.meta&&state.meta.sandbox;
+  if(!sb){el.textContent=T('격리 환경 정보를 불러오는 중입니다.');return}
+  const winPart=sb.win?T('Windows 샌드박스 사용 가능'):(sb.winError?T('Windows 샌드박스 사용 불가 ({0})', sb.winError):T('Windows 샌드박스 사용 불가'));
+  const ctr=sb.container||{};
+  let ctrPart=ctr.available?(ctr.distro?T('WSL2 컨테이너 사용 가능 ({0})', ctr.distro):T('WSL2 컨테이너 사용 가능')):(ctr.reason?T('WSL2 컨테이너 사용 불가 ({0})', ctr.reason):T('WSL2 컨테이너 사용 불가'));
+  if(ctr.available&&ctr.agents){
+    const models=['claude','codex','antigravity'].map(a=>NAME[a]+': '+(ctr.agents[a]?T('가능'):T('미설치'))).join(' · ');
+    ctrPart+=' — '+models;
+  }
+  el.textContent=winPart+' · '+ctrPart}
 /* The model row never wraps (a wrap would push the tabs above it up). Its pickers and buttons shrink to share the room; when that is not enough
    (a model name is cut, or a picker is below its full width) 울트라코드 keeps only ↯ (.tight; its name stays in the title and aria-label).
    Only what still does not fit scrolls sideways, the last resort on a very narrow window; the thin scroll bar is coloured only while something is hidden. */
@@ -1159,10 +1290,26 @@ $('#model').addEventListener('change',()=>{if(state.agent==='antigravity'){$('#e
   if(!levels.includes($('#effort').value))lsSet('agentchat.effort.'+state.agent,'');
   fillModels()});
 $('#effort').addEventListener('change',()=>{pickTitles();if(state.agent==='antigravity'){lsSet('agentchat.model.antigravity',agySlug($('#model').value,$('#effort').value));return}lsSet('agentchat.effort.'+state.agent,$('#effort').value)});
-$('#mode').addEventListener('change',pickTitles);
+{const savedIso=lsGet('agentchat.isolation');if(savedIso&&[...$('#isolation').options].some(o=>o.value===savedIso))$('#isolation').value=savedIso}
+let prevMode=$('#mode').value,prevIsolation=$('#isolation').value;
+async function confirmHostBypass(){return askYes(T('호스트 직접 실행과 권한 무시를 함께 쓰면 격리나 승인 확인 없이 이 PC에서 바로 실행됩니다. 계속할까요?'),{ok:T('계속'),danger:true})}
+$('#mode').addEventListener('change',async()=>{
+  const next=$('#mode').value;
+  if(next==='bypass'&&$('#isolation').value==='host'){
+    if(!await confirmHostBypass()){$('#mode').value=prevMode;pickTitles();if(typeof dbCost==='function')dbCost();return}
+  }
+  prevMode=next;pickTitles();
+});
+$('#isolation').addEventListener('change',async()=>{
+  const next=$('#isolation').value;
+  if(next==='host'&&$('#mode').value==='bypass'){
+    if(!await confirmHostBypass()){$('#isolation').value=prevIsolation;syncSandboxUi();return}
+  }
+  prevIsolation=next;lsSet('agentchat.isolation',next);syncSandboxUi();
+});
 function sessKey(){return state.agent+'|'+$('#folder').value.replace(/\\/g,'/').replace(/\/+$/,'').toLowerCase()}
 function updateSess(){
-  updateProjNew();
+  updateProjNew();updateFolderIsoHint();
   if(window.ctxUsage)ctxUsage.show(); // the context usage button follows the conversation and the model picked (web/context-usage.js)
   if(!routeViewReady()){$('#sess').textContent=T('대화 확인 후 전송할 수 있습니다');return}
   if(!state.sel&&!state.fresh){$('#sess').textContent=T('대화 목록에서 보낼 대화를 선택하거나 「＋ 새 대화」를 눌러 주세요');return}
@@ -1190,7 +1337,7 @@ function setAgent(a){state.agent=a;leadMode.sync();const multi=a==='both',m=mult
   $('#text').placeholder=T('{0}에게 보낼 내용. Enter = 보내기, Shift+Enter = 줄바꿈', (multi?multiNames():a==='claude'?'Claude Code':a==='antigravity'?'Antigravity':'Codex'));
   $('#modelWrap').style.display=$('#effortWrap').style.display=multi?'none':'';$('#multiPick').style.display=multi?'':'none';
   $('.cbar .seg').title=multi?T('모델 이름을 눌러 넣고 뺍니다'):''; // which models are in is already shown on the buttons
-  closeMenus();fillModels();
+  closeMenus();syncSandboxUi();fillModels();
   $('#ultraBtn').style.display=(a==='claude'||(multi&&m.includes('claude')))?'':'none';crowSync();updateBanner();updateSess();updateGoBtn()}
 /* 울트라코드: an on/off button beside the effort picker, shown while Claude is picked (alone or among 여러 모델). Stored in agentchat.ultracode as before; agentBody puts ultracode on Claude's request. */
 function ultraOn(){return $('#ultraBtn').getAttribute('aria-pressed')==='true'}
@@ -1224,14 +1371,14 @@ async function postSend(body){
     if(listId)post('/api/upload/cancel',{uploadId:listId}).catch(()=>{});
   }
 }
-function agentBody(a,text){const useResume=state.fresh?false:$('#resume').checked;const b={agent:a,text,cwd:$('#folder').value.trim(),mode:$('#mode').value,resume:useResume,attachments:state.attachments.map(x=>({path:x.path,name:x.name,type:x.type}))};if(a==='claude')b.ultracode=ultraOn();if(state.agent==='both'){b.model=lsGet('agentchat.model.'+a);b.effort=lsGet('agentchat.effort.'+a);if(a==='codex'&&b.effort&&!codexEfforts(b.model||dfOf(a).model).includes(b.effort))b.effort=''}else if(a==='antigravity'){b.model=agySlug($('#model').value,$('#effort').value,lsGet('agentchat.model.antigravity'));b.effort=''}else{b.model=$('#model').value;b.effort=$('#effort').value}if(state.sel&&useResume)b.sessionId=state.sel.root;if(!state.sel&&projState.newProj)b.project=projState.newProj;if(state.agent!=='both')leadMode.applyTo(b);return b}
+function agentBody(a,text){const useResume=state.fresh?false:$('#resume').checked;const b={agent:a,text,cwd:$('#folder').value.trim(),mode:$('#mode').value,isolation:$('#isolation').value,resume:useResume,attachments:state.attachments.map(x=>({path:x.path,name:x.name,type:x.type}))};if(a==='claude')b.ultracode=ultraOn();if(state.agent==='both'){b.model=lsGet('agentchat.model.'+a);b.effort=lsGet('agentchat.effort.'+a);if(a==='codex'&&b.effort&&!codexEfforts(b.model||dfOf(a).model).includes(b.effort))b.effort=''}else if(a==='antigravity'){b.model=agySlug($('#model').value,$('#effort').value,lsGet('agentchat.model.antigravity'));b.effort=''}else{b.model=$('#model').value;b.effort=$('#effort').value}if(state.sel&&useResume)b.sessionId=state.sel.root;if(!state.sel&&projState.newProj)b.project=projState.newProj;if(state.agent!=='both')leadMode.applyTo(b);return b}
 async function reviewByOther(e,to){
   const target=to||reviewTargetOf(e.agent);
   const conv=state.convs.find(x=>x.members.includes(e.session_id));
   if(conv&&(!state.sel||state.sel.root!==conv.root))await selectConv(conv);
   const quote=String(e.summary||'').slice(0,6000).split('\n').map(l=>'> '+l).join('\n');
   const text=T('방금 {0}가 한 아래 답변을 검토해줘. 틀린 점, 빠진 점, 더 나은 방법을 구체적으로 짚고, 맞는 부분은 짧게 확인만 해줘.\n\n{1}', NAME[e.agent], quote);
-  const body={agent:target,text,cwd:(e.cwd&&e.cwd.length>3?e.cwd:$('#folder').value.trim()),mode:$('#mode').value,model:lsGet('agentchat.model.'+target),effort:lsGet('agentchat.effort.'+target),resume:true};
+  const body={agent:target,text,cwd:(e.cwd&&e.cwd.length>3?e.cwd:$('#folder').value.trim()),mode:$('#mode').value,isolation:$('#isolation').value,model:lsGet('agentchat.model.'+target),effort:lsGet('agentchat.effort.'+target),resume:true};
   body.sessionId=conv?conv.root:e.session_id;
   const j=await postSend(body);if(j.error)alert(j.error);
 }
@@ -1313,7 +1460,7 @@ async function send(forceInterrupt){
       if(group){body.group=group;body.groupAgents=targets}
       if(forceInterrupt&&body.sessionId)body.interrupt=true;
       const j=await postSend(body);
-      if(j.error){alert(j.error);return}
+      if(j.error){alert(formatSandboxErr(j.error));return}
       if(freshJobs&&j.jobId){
         freshJobs.add(j.jobId);liveFilter();
         const live=state.jobs[j.jobId];if(live&&live.sessionId&&composerView()===view)openFresh(live.sessionId);
@@ -1614,6 +1761,7 @@ function attachSteps(div,e){if(!e.session_id)return;div._stepEntry=e;const norm=
       div.querySelector('.turn-files-bar')?.remove();
     }
     div._stepKey = key;
+    if(best.effectiveTier)syncTierBadge(div,best.effectiveTier);
     if(!div.querySelector('.commandJob'))renderCommandJob(div,best,true);
     if((best.stepCount || (best.steps && best.steps.length)) && !div.querySelector('.steps')){
       div.insertBefore(historicalStepsBox(best),div.querySelector('.body'));
@@ -1622,10 +1770,20 @@ function attachSteps(div,e){if(!e.session_id)return;div._stepEntry=e;const norm=
       const bar=buildChangedFilesBar(best.versions,null,e.cwd||'',e.session_id||'');
       if(bar){const db=div.querySelector('.diffbox');if(db)div.insertBefore(bar,db);else div.appendChild(bar)}
     }})}
+function tierLabel(tier){return tier==='win'?T('Windows 샌드박스'):tier==='container'?T('컨테이너'):tier==='host'?T('호스트 직접'):''}
+function syncTierBadge(card,tier){
+  const label=tierLabel(tier),meta=card&&card.querySelector('.meta');if(!meta)return;
+  let el=meta.querySelector('.tier-badge');
+  if(!label){if(el)el.remove();return}
+  if(!el){el=document.createElement('span');const before=meta.querySelector('.js,button,.menuwrap');meta.insertBefore(el,before||null)}
+  el.className='tier-badge'+(tier==='host'?' host':'');
+  el.textContent=label;el.title=T('실행 격리: {0}', label);
+}
 function liveCard(j){
   let div=document.getElementById('live-'+j.jobId);
   if(!div){div=document.createElement('div');div.id='live-'+j.jobId;div.className='card live '+agentClass(j.agent);
     div.innerHTML='<div class="meta"><span class="who '+esc(agentClass(j.agent))+'">'+T('{0} · 진행 중</span><span>{1}', esc(agentName(j.agent)), kst(j.startedAt||new Date().toISOString()))+'</span><span>⌂ '+esc((j.cwd||'').split(/[\\/]/).pop())+'</span>'+(j.model||j.effort?'<span>'+esc((j.model||T('기본 모델'))+(j.effort?' · '+j.effort:''))+'</span>':'')+(j.instr?T('<span title="고정 지시문이 요청 앞에 붙었습니다">지시문</span>'):'')+(j.review?T('<span title="상대 모델의 답을 자동으로 검토하는 턴">자동 검토</span>'):'')+(j.ultracode?T('<span title="다중 에이전트 워크플로 허용(ultracode)">울트라코드</span>'):'')+(j.forkFrom?T('<span title="원본 대화에서 갈라낸 새 대화의 첫 턴">포크</span>'):'')+(j.relayFrom?T('<span title="다른 대화에서 전달된 요청">{0}', (j.relayBy==='agent'?T('다른 대화의 모델이 보냄'):T('전달됨')))+'</span>':'')+(j.team?T('<span title="팀 작업의 한 단계">팀</span>'):'')+(j.delegateFrom?T('<span title="같은 대화의 다른 모델이 맡긴 하위 작업">{0}가 위임</span>', esc(agentName(j.delegateFrom))):'')+(j.role?T('<span title="이 대화의 역할">역할: {0}', esc(j.role))+'</span>':'')+'<span class="js">'+(j.cross?T('상대의 대화를 읽고 이어 답하는 중'):'')+'</span><button class="sm" data-stopjob="'+T('{0}" title="이 작업만 중단">중단</button></div><div class="body"></div><div class="tools"></div>', esc(j.jobId));
+    syncTierBadge(div,j.effectiveTier);
     div.querySelector('button[data-stopjob]').onclick=ev=>{ev.target.disabled=true;fetch('/api/stop',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({jobId:j.jobId})})};
     renderCommandJob(div,j);
     // a batch sent to several models shows the request once, above the models' cards
@@ -1647,8 +1805,16 @@ function onEvent(type,d){
   if(j.early){const q=j.early;j.early=null;for(const x of q)onEvent(x[0],x[1])}
   if(type==='job.start'||type==='job.queued'||type==='job.session'||type==='job.done')setTimeout(()=>{if(type!=='job.done')renderConvs();else settleDone();liveFilter();updateGoBtn()},0); // the list marks what is running; the cards of other conversations stay out of this one
   if(type==='job.session'||type==='job.done')forkSessionSeen(j,d.sessionId);
+  if(type==='job.session'||(type==='job.start'&&j.replay)){
+    const row=showBatchAgent(j);
+    if(row&&state.sel?.root===row.root){
+      state.sel.agents=row.agents;
+      if(!state.sel.members.includes(j.sessionId))state.sel.members.push(j.sessionId);
+      updateBanner();
+    }
+  }
   if((type==='job.session'||type==='job.done')&&state.fresh&&!state.sel&&state.freshJobs&&state.freshJobs.has(d.jobId)&&d.sessionId)openFresh(d.sessionId);
-  if(type==='job.start'){j.preempting=false;const c=liveCard(j);c.querySelector('.who').textContent=T('{0} · 진행 중', agentName(j.agent));const pb=c.querySelector('button[data-preempt],button[data-parallel]');if(pb)pb.remove();c.querySelector('.js').textContent=d.fork?T('갈라서 이어가는 중'):d.cross?T('상대의 대화를 읽고 이어 답하는 중'):'';if(d.replay || d.steps || d.textSoFar)restoreLiveSnapshot(j,c,d);$('#stop').style.display='inline-block'}
+  if(type==='job.start'){j.preempting=false;const c=liveCard(j);syncTierBadge(c,j.effectiveTier);c.querySelector('.who').textContent=T('{0} · 진행 중', agentName(j.agent));const pb=c.querySelector('button[data-preempt],button[data-parallel]');if(pb)pb.remove();c.querySelector('.js').textContent=d.fork?T('갈라서 이어가는 중'):d.cross?T('상대의 대화를 읽고 이어 답하는 중'):'';if(d.replay || d.steps || d.textSoFar)restoreLiveSnapshot(j,c,d);$('#stop').style.display='inline-block'}
   if(type==='job.queued'){
     if(d.reason!=='lane')j.preempting=false;
     const c=liveCard(j);
@@ -1700,7 +1866,7 @@ function onEvent(type,d){
   }
   if(type==='job.done'){const c=liveCard(j);const endCls=endClass(d);c.querySelector('.who').textContent=agentName(j.agent)+(d.ok?T(' · 완료'):'');if(!d.ok)endMark(c,endCls);
     const sb0=c.querySelector('.steps');if(sb0 && !liveJobVisible(j)){j.stepsDirty=true}else if(sb0){sb0.classList.remove('open');stepsPaint(sb0,j.steps||[],false,j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0)}
-    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);if(!d.ok&&state.sel&&state.stepCache&&liveJobVisible(j))delete state.stepCache[state.sel.root];if(!d.ok)state.endedAll=null; /* its record is new: drawEnded reads it */const pb=c.querySelector('button[data-preempt],button[data-parallel]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;row.textContent=(endCls==='failed'?'⚠ ':'')+endWhy(d);t.appendChild(row)}
+    refreshRecordedSteps(j.root || pageRoot(d.sessionId), d.sessionId);if(!d.ok&&state.sel&&state.stepCache&&liveJobVisible(j))delete state.stepCache[state.sel.root];if(!d.ok)state.endedAll=null; /* its record is new: drawEnded reads it */const pb=c.querySelector('button[data-preempt],button[data-parallel]');if(pb)pb.remove();const sb=c.querySelector('button[data-stopjob]');if(sb)sb.remove();if(!d.ok&&d.error){const t=c.querySelector('.tools');const row=document.createElement('div');row.className='endwhy '+endCls;const why=endWhy(d);row.textContent=(endCls==='failed'?'⚠ ':'')+why;t.appendChild(row);if(endCls==='failed'&&isSandboxFolderErr(d.error))toast(why,'err')}
     if(d.finalText&&!j.textAcc){j.textAcc=d.finalText;j.bodyDirty=true;if(liveJobVisible(j))paintPendingLive(j,c)}
     else if(d.ok&&!d.finalText&&!j.textAcc){const t=c.querySelector('.tools');const row=document.createElement('div');row.textContent=T('⚠ 답변이 비어 있습니다');t.appendChild(row)}
     if(d.usage){const t=c.querySelector('.tools');const row=document.createElement('div');const u=d.usage;const ms=j.startedAt&&d.finishedAt?new Date(d.finishedAt)-new Date(j.startedAt):0;row.textContent=T('{0}입력 {1}{2} · 출력 {3}', (ms>0?fmtMs(ms)+' · ':''), fmtTok(usageInputTokens(u,j.agent)), (u.cached?T(' (캐시 {0}', fmtTok(u.cached))+')':''), fmtTok(u.output||0))+(u.model?' · '+u.model:'')+(u.sub&&!u.sub.unknown&&(u.sub.input||u.sub.cached||u.sub.cache_write||u.sub.output)?T(' · 하위 에이전트 등 입력 {0} · 출력 {1}', fmtTok((u.sub.input||0)+(u.sub.cached||0)+(u.sub.cache_write||0)), fmtTok(u.sub.output||0)):'');t.appendChild(row)}
@@ -1723,7 +1889,7 @@ function endTag(cls){const s=document.createElement('span');s.className='endtag 
 // turn ended. A stop, a switch to a new request, a cancel in the queue and the time limit get their fixed words; an error keeps its own text.
 function endWhy(x){const e=x.end||guessEnd(x.error),s=String(x.error||'');
   if(e==='stopped'){if(/토론 중단|Debate stopped/i.test(s))return T('토론 중단');if(/팀 작업 중단|Team task stopped/i.test(s))return T('팀 작업 중단');if(/다른 대화의 요청으로 중단|another conversation/i.test(s))return T('다른 대화의 요청으로 중단');if(/보내기 전에 중단됨|Stopped before sending/i.test(s))return T('보내기 전에 중단됨');return T('사용자가 중단')}
-  if(e==='preempted')return T('새 요청으로 전환되어 중단');if(e==='cancelled')return T('대기 중 취소');if(e==='timeout')return T('시간 초과로 중단');return s}
+  if(e==='preempted')return T('새 요청으로 전환되어 중단');if(e==='cancelled')return T('대기 중 취소');if(e==='timeout')return T('시간 초과로 중단');return formatSandboxErr(s)}
 function endMark(card,cls){card.classList.add('ended',cls);card.classList.remove('live');const w=card.querySelector('.meta .who');if(w&&!card.querySelector('.meta .endtag'))w.after(endTag(cls))}
 // ---- turns that were stopped or failed: the card stays under its request, in time order, and is drawn again after a reload ----
 // The server keeps such a turn in its step record (ok:false, end, error, request, text; /api/steps?view=summary). Once no other model of the
@@ -1737,6 +1903,7 @@ function endedCard(r,ref){const cls=endClass(r);const div=document.createElement
   const proj=!state.sel&&ref&&ref.project?'<span class="ctx">⌂ '+esc(ref.project)+'</span>':''; /* the whole view names the project, as on the other cards */
   div.innerHTML='<div class="meta"><span class="who '+esc(agentClass(r.agent))+'">'+esc(agentName(r.agent))+'</span><span>'+kst(r.ts)+'</span>'+proj+'</div><div class="body"></div><div class="tools"></div>';
   div.querySelector('.who').after(endTag(cls));
+  syncTierBadge(div,r.effectiveTier);
   renderCommandJob(div,r,true);
   if(r.text)div.querySelector('.body').innerHTML=md(r.text);
   if(r.error){const row=document.createElement('div');row.className='endwhy '+cls;row.textContent=(cls==='failed'?'⚠ ':'')+endWhy(r);div.querySelector('.tools').appendChild(row)}
@@ -1841,7 +2008,100 @@ function fmtApiCost(bucket){
 function usageOpen(){return $('#usagePanel').style.display!=='none'}
 // Keep the calendar controls mounted while usage.turn and usage.limits arrive.
 // The report is keyed by the last applied period, never by half-edited fields.
-let usagePeriod = '14', usageRequest = 0, usageEditing = false;
+let usagePeriod = '14', usageEditing = false;
+let usageRequest = null, usageTimer = null, usageDue = 0, usageRetry = 0;
+
+// One tab remembers only the last conversation's two percentages and their times.
+// Never cache the usage report, account details, or rendered HTML.
+const limitStorageKey = 'agentchat.headerLimits';
+let usageRoot, headerLimits = {};
+function usageTarget() {
+  // A reload already names the target in the URL, before /api/sessions returns.
+  if (!state.convsReady && !state.selectionEpoch && !state.sel) {
+    const id = routeConversationId() || state.kept?.sel;
+    if (/^[a-zA-Z0-9.:_~-]{1,256}$/.test(id || '')) return id;
+  }
+  return state.sel?.root || '';
+}
+function headerReadings(limits) {
+  const values = {};
+  for (const agent of ['claude', 'codex', 'antigravity']) {
+    const l = limits?.[agent];
+    for (const key of ['five_hour', 'seven_day']) {
+      const w = l?.windows?.[key];
+      if (!Number.isFinite(w?.pct) || w.pct < 0) continue;
+      const row = values[agent] ||= { windows: {} };
+      row.windows[key] = { pct: w.pct, at: w.at || l.at, resetsAt: w.resetsAt, stale: !!w.stale };
+    }
+  }
+  return values;
+}
+function readHeaderLimits(root) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(limitStorageKey));
+    const age = Date.now() - saved?.time;
+    if (saved?.root === root && age >= 0 && age < 26 * 3600000) return headerReadings(saved.limits);
+  } catch {} // Storage may be unavailable.
+  return {};
+}
+function saveHeaderLimits() {
+  try {
+    sessionStorage.setItem(limitStorageKey, JSON.stringify({ root: usageRoot, time: Date.now(), limits: headerLimits }));
+  } catch {}
+}
+function forgetHeaderLimits() {
+  headerLimits = {};
+  try { sessionStorage.removeItem(limitStorageKey); } catch {}
+  limitsBadge();
+}
+function limitsBadge() {
+  for (const value of document.querySelectorAll('#limitBadge [data-limit]')) {
+    const [agent, key] = value.dataset.limit.split('.');
+    const l = headerLimits[agent], w = l?.windows[key];
+    const cell = value.parentElement;
+    const s = w && limState(w, l);
+    cell.title = s ? s.tip : l ? T('이 요금제에는 없음') : T('기록 없음');
+    cell.style.opacity = s?.old ? '.55' : '';
+    value.style.color = w && !s.gone ? pctColor(Math.round(w.pct)) : '';
+    value.textContent = w ? (s.gone ? '—' : Math.round(w.pct) + '%') : l ? T('없음') : '—';
+  }
+}
+function updateHeaderLimits(limits) {
+  const next = headerReadings(limits);
+  // A report with no readings yet must not replace the last good one.
+  if (!Object.keys(next).length) return false;
+  // An omitted provider can arrive in a later update. An explicit null in an
+  // otherwise populated snapshot means the selected account has no reading.
+  for (const agent of Object.keys(headerLimits)) {
+    if (limits[agent] === null) delete headerLimits[agent];
+  }
+  Object.assign(headerLimits, next);
+  saveHeaderLimits();
+  limitsBadge();
+  return true;
+}
+
+// An event is a hint to refresh. Finish the current read even if more hints
+// arrive, then do one trailing read. A date choice or conversation change
+// takes priority and supersedes the old request.
+function queueUsageRefresh(delay = 1000) {
+  if (usageRequest) { usageRequest.again = true; return; }
+  const due = Date.now() + delay;
+  if (usageTimer !== null && usageDue <= due) return;
+  clearTimeout(usageTimer);
+  usageDue = due;
+  usageTimer = setTimeout(() => {
+    usageTimer = null;
+    if (!document.hidden) refreshUsage();
+  }, delay);
+}
+function refreshUsage() {
+  if (usageRequest?.root === usageTarget()) return queueUsageRefresh();
+  return loadUsage(!usageOpen());
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUsage(); });
+window.addEventListener('online', refreshUsage);
+window.addEventListener('pageshow', ev => { if (ev.persisted) refreshUsage(); });
 function setupUsagePanel(box) {
   const presets = [
     ['1', T('오늘')], ['yesterday', T('어제')],
@@ -1891,20 +2151,48 @@ function setupUsagePanel(box) {
     loadUsage();
   };
 }
-async function loadUsage(){
-  const box = $('#usagePanel');
-  if (!$('#usageRange')) setupUsagePanel(box);
-  box.style.display = 'block';
-  const request = ++usageRequest, report = $('#usageReport');
-  const query = typeof usagePeriod === 'object' ? usagePeriod
+async function loadUsage(badgeOnly = false) {
+  const root = usageTarget();
+  if (usageRoot !== root) {
+    usageRoot = root;
+    usageRetry = 0;
+    headerLimits = readHeaderLimits(root);
+  }
+  limitsBadge(); // Recheck reset times even when offline or returning from sleep.
+  let report;
+  if (!badgeOnly) {
+    if (!$('#usageRange')) setupUsagePanel($('#usagePanel'));
+    $('#usagePanel').style.display = 'block';
+    report = $('#usageReport');
+    report.setAttribute('aria-busy', 'true');
+    if (!usageEditing) $('#usageError').textContent = '';
+  }
+  clearTimeout(usageTimer);
+  usageTimer = null;
+  usageRequest?.controller.abort();
+  const controller = new AbortController();
+  const request = usageRequest = { root, controller, again: false };
+  const timeout = setTimeout(() => controller.abort(), badgeOnly ? 8000 : 30000);
+  // If the first read came back empty, try the panel's default report without opening it.
+  const days = usageRetry && !Object.keys(headerLimits).length ? 14 : 1;
+  const query = badgeOnly ? { days } : typeof usagePeriod === 'object' ? usagePeriod
     : /^\d+$/.test(usagePeriod) ? { days: usagePeriod } : { period: usagePeriod };
-  report.setAttribute('aria-busy', 'true');
-  if (!usageEditing) $('#usageError').textContent = '';
+  let retry = true;
   try {
-    const r = await fetch('/api/usage?' + new URLSearchParams(query), { cache: 'no-store', headers: usageHeaders() });
+    const r = await fetch('/api/usage?' + new URLSearchParams(query), {
+      cache: 'no-store', headers: root ? { 'X-ACC-Conversation': root } : {}, signal: controller.signal,
+    });
+    if (!r.ok) {
+      if (request === usageRequest && (r.status === 401 || r.status === 403)) forgetHeaderLimits();
+      retry = r.status >= 500 || r.status === 429 || r.status === 408;
+      throw Error('usage');
+    }
     const u = await r.json();
-    if (request !== usageRequest) return;
-    if (!r.ok || !u.range || !u.totals?.selected) throw Error('usage');
+    if (request !== usageRequest || root !== usageTarget()) return;
+    if (!u?.limits || typeof u.limits !== 'object') throw Error('limits');
+    retry = !updateHeaderLimits(u.limits);
+    if (badgeOnly) return;
+    if (!u.range || !u.totals?.selected) throw Error('usage');
     const { from, to, today, span } = u.range;
     $('#usageFrom').max = $('#usageTo').max = today;
     if (!usageEditing) {
@@ -1993,17 +2281,20 @@ async function loadUsage(){
     $('#usageDaily .tw').scrollTop = dailyTop;
     const chart = report.querySelector('.bars').parentElement;
     chart.scrollLeft = barsLeft ?? chart.scrollWidth;
-    limitsBadge(u.limits);
   } catch {
-    if (request === usageRequest) $('#usageError').textContent = T('사용량을 불러오지 못했습니다. 기간을 확인하고 다시 적용하세요.');
+    if (request !== usageRequest) return;
+    if (report) $('#usageError').textContent = T('사용량을 불러오지 못했습니다. 기간을 확인하고 다시 적용하세요.');
   } finally {
-    if (request === usageRequest) report.removeAttribute('aria-busy');
+    clearTimeout(timeout);
+    if (request === usageRequest) {
+      usageRequest = null;
+      report?.removeAttribute('aria-busy');
+      usageRetry = retry ? Math.min(60000, usageRetry * 2 || 2000) : 0;
+      // Keep a visible tab up to date even if the event stream goes quiet.
+      queueUsageRefresh(usageRetry || (request.again ? 1000 : 60000));
+    }
   }
 }
-function limitsBadge(L){const parts=[];for(const a of ['claude','codex','antigravity']){const l=L&&L[a];if(!l||!l.windows)continue;const w=l.windows;const cell=k=>{const x=w[k];if(!x)return T('<span title="이 요금제에는 {0} 한도가 없습니다">{1} <span style="font-weight:600">없음</span></span>', winName(k), winName(k));const p=Math.round(x.pct||0);const s=limState(x,l);return '<span title="'+esc(s.tip)+'"'+(s.old?' style="opacity:.55"':'')+'>'+winName(k)+' <span style="font-weight:600;color:'+(s.gone?'var(--muted)':pctColor(p))+'">'+(s.gone?'—':p+'%')+'</span></span>'};parts.push('<span class="lim"><b class="who '+esc(a)+'">'+esc(NAME[a])+'</b>'+cell('five_hour')+'<span>·</span>'+cell('seven_day')+'</span>')}$('#limitBadge').innerHTML=parts.join('')}
-function usageHeaders(){return state.sel?.root ? {'X-ACC-Conversation': state.sel.root} : {}}
- let badgeRequest=0;
- async function loadLimitsBadge(){const i=++badgeRequest;try{const r=await fetch('/api/usage?days=1',{headers:usageHeaders()});const u=await r.json();if(i===badgeRequest)limitsBadge(u.limits)}catch(e){}}
 $('#usageBtn').onclick=()=>{if(usageOpen())$('#usagePanel').style.display='none';else loadUsage()};
 // ---- standing instructions: global + per-folder text that the server prepends to every prompt ----
 async function loadInstr(){const cwd=$('#folder').value.trim();const r=await fetch('/api/instructions?cwd='+encodeURIComponent(cwd));return r.json()}
@@ -2327,19 +2618,32 @@ setNotify(lsGet('agentchat.notify')==='1',false);
 // The cards the server raises itself carry Korean tool names ('설정 변경', '분기 합치기', '맥락 기록 변경', '작업 버전 · <op>') that it
 // compares and stores as they are; only the label on the card is translated (scripts/i18n/extra-keys.txt lists them).
 function apTool(t){const s=String(t||'');return s.startsWith('작업 버전 · ')?T('작업 버전 · {0}', s.slice(8)):T(s)}
+function lockLocalApproval(div){
+  if(!div||div.dataset.localLocked==='1')return;
+  div.dataset.localLocked='1';
+  div.querySelectorAll('button.ap').forEach(x=>{x.disabled=true});
+  if(!div.querySelector('.ap-local-note')){
+    const note=document.createElement('div');note.className='is ap-local-note';note.style.marginTop='6px';
+    note.textContent=T('이 PC의 창에서만 결정할 수 있습니다');
+    div.appendChild(note);
+  }
+}
 function approvalCard(a){
   if(document.getElementById('ap-'+a.id))return;
   const div=document.createElement('div');div.id='ap-'+a.id;div.className='card approval';
+  if(a.localOnly)div.dataset.localOnly='1';
   const full=JSON.stringify(a.input||{},null,1);const who=agentName(a.agent);
   // a.choices: a question that comes with its own answers (Codex through app-server); without it, the Claude allow / remember / deny set
   const lead=a.kind==='question'?T('{0}가 묻습니다.', who):a.kind==='elicitation'?T('{0}가 다음 허락을 요청합니다.', who):a.kind==='fileChange'?T('{0}가 다음 파일 변경의 승인을 요청합니다.', who):a.kind==='permissions'?T('{0}가 추가 권한을 요청합니다.', who):a.kind==='command'?T('{0}가 샌드박스 밖 실행의 승인을 요청합니다.', who):T('{0}가 다음을 실행하려고 합니다.', who);
   const remote=!!(state.meta&&state.meta.local===false); // "always" is given from this PC's own window only (the server refuses it from elsewhere)
+  const localLocked=!!(a.localOnly&&remote);
   const btns=a.choices&&a.choices.length?a.choices.filter(c=>!(remote&&c.key==='always')).map(c=>'<button class="ap'+(c.style==='allow'?' allow':c.style==='deny'?' deny':'')+'" data-k="'+esc(c.key)+'">'+esc(c.label)+'</button>').join(''):T('<button class="ap allow" data-d="allow">허용</button><button class="ap" data-d="remember">이 작업에서 같은 도구 계속 허용</button><button class="ap deny" data-d="deny">거부</button>');
   div.innerHTML=T('<div class="meta"><span class="who" style="color:var(--warn)">⚠ 승인 요청 · {0}', esc(who))+'</span><span>'+kst(a.created)+'</span><span>'+(a.choices?T('요청'):T('도구'))+' <b>'+esc(apTool(a.tool))+'</b></span></div>'
     +'<div>'+esc(lead)+'</div><div class="ap-cmd">'+esc(a.summary||T('(내용 없음)'))+'</div>'
     +(full.length>2&&full!==JSON.stringify({})?T('<details><summary style="cursor:pointer;color:var(--muted);font-size:12px">전체 입력 보기</summary><pre style="font-size:12px;max-height:50vh;overflow:auto">{0}', esc(full.length>30000?T('{0}\n… (이하 {1}자 생략)', full.slice(0,30000), (full.length-30000)):full))+'</pre></details>':'')
     +'<div class="ap-btns">'+btns+'</div>';
-  div.querySelectorAll('button.ap').forEach(b=>b.onclick=async()=>{const d=b.dataset.d,k=b.dataset.k;div.querySelectorAll('button.ap').forEach(x=>{x.disabled=true});const r=await fetch('/api/approval/decide',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(k!==undefined?{id:a.id,choice:k,allow:k!=='decline'}:{id:a.id,allow:d!=='deny',remember:d==='remember'})}).catch(()=>null);if(r&&r.status===403){const j=await r.json().catch(()=>({}));div.querySelectorAll('button.ap').forEach(x=>{x.disabled=false});alert(j.error||T('이 선택은 이 기기에서 할 수 없습니다'))}});
+  if(localLocked){lockLocalApproval(div)}
+  else div.querySelectorAll('button.ap').forEach(b=>b.onclick=async()=>{if(b.disabled||div.dataset.localLocked==='1')return;const d=b.dataset.d,k=b.dataset.k;div.querySelectorAll('button.ap').forEach(x=>{x.disabled=true});const r=await fetch('/api/approval/decide',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify(k!==undefined?{id:a.id,choice:k,allow:k!=='decline'}:{id:a.id,allow:d!=='deny',remember:d==='remember'})}).catch(()=>null);if(r&&r.status===403){const j=await r.json().catch(()=>({}));div.querySelectorAll('button.ap').forEach(x=>{x.disabled=false});alert(j.error||T('이 선택은 이 기기에서 할 수 없습니다'))}});
   $('#live').appendChild(div);if(state.atBottom)scrollBottom();
   if(notify.on){beep();if(document.hidden){notify.badge++;document.title=T('({0}) 승인 요청 · ACC Studio', notify.badge)}}
   $('#stop').style.display='inline-block';
@@ -2356,13 +2660,17 @@ function connectEvents(reconnecting){
       if (job && job.status !== 'done' && !active.has(id)) retireLiveCard(id, job);
     }
     if (reconnecting) {
+      refreshUsage();
       void loadMeta(); // Another device may have changed concurrency while disconnected.
       if (state.sel) refreshRecordedSteps(state.sel.root);
       $('#stop').style.display = active.size ? 'inline-block' : 'none';
       renderConvs(); liveFilter(); updateGoBtn();
     }
   });
-  for(const t of ['job.start','job.queued','job.session','job.text','job.tool','job.step','job.note','job.done'])es.addEventListener(t,ev=>onEvent(t,JSON.parse(ev.data)));es.addEventListener('approval.ask',ev=>approvalCard(JSON.parse(ev.data)));es.addEventListener('approval.done',ev=>approvalDone(JSON.parse(ev.data)));es.addEventListener('meta.changed',()=>{loadMeta()});es.addEventListener('debate.progress',ev=>onDebate('debate.progress',JSON.parse(ev.data)));es.addEventListener('debate.done',ev=>onDebate('debate.done',JSON.parse(ev.data)));es.addEventListener('conv.renamed',()=>loadConvs());es.addEventListener('conv.review',()=>loadConvs());es.addEventListener('conv.forked',()=>loadConvs());es.addEventListener('conv.role',()=>loadConvs());es.addEventListener('conv.deleted',ev=>{const d=JSON.parse(ev.data);dropConv(d.root,d.members)});es.addEventListener('autopush.failed',ev=>{const d=JSON.parse(ev.data);toast(T('자동 푸시 실패 · {0}: {1}', String(d.folder||d.project||'').split(/[\\/]/).pop(), d.error||''),'err')});es.addEventListener('team.progress',ev=>onTeam('team.progress',JSON.parse(ev.data)));es.addEventListener('team.done',ev=>onTeam('team.done',JSON.parse(ev.data)));es.addEventListener('schedule.ran',()=>{if($('#schedPanel').style.display!=='none')openSched();loadConvs()});es.addEventListener('digest.ready',ev=>{const d=JSON.parse(ev.data);if(!d.empty)viewDigest(d.date);if($('#schedPanel').style.display!=='none')openSched()});es.addEventListener('usage.turn',()=>{if(usageOpen())loadUsage()});es.addEventListener('usage.limits',()=>{loadLimitsBadge();if(usageOpen())loadUsage()});if(window.ctxUsage)ctxUsage.listen(es);window.pageEvents=es;if(window.SideTerminal)SideTerminal.listen(es,reconnecting); /* terminal tabs (web/side-terminal.js) */state.es=es;window.dispatchEvent(new CustomEvent('agentchat:events',{detail:es})); /* the side pane's tab kinds (side-browser.js) listen on the same stream */es.onerror=()=>{es.close();setTimeout(()=>connectEvents(true),3000)}}
+  for(const t of ['job.start','job.queued','job.session','job.text','job.tool','job.step','job.note','job.done'])es.addEventListener(t,ev=>onEvent(t,JSON.parse(ev.data)));es.addEventListener('approval.ask',ev=>approvalCard(JSON.parse(ev.data)));es.addEventListener('approval.done',ev=>approvalDone(JSON.parse(ev.data)));es.addEventListener('meta.changed',()=>{loadMeta()});es.addEventListener('debate.progress',ev=>onDebate('debate.progress',JSON.parse(ev.data)));es.addEventListener('debate.done',ev=>onDebate('debate.done',JSON.parse(ev.data)));es.addEventListener('conv.renamed',()=>loadConvs());es.addEventListener('conv.review',()=>loadConvs());es.addEventListener('conv.forked',()=>loadConvs());es.addEventListener('conv.role',()=>loadConvs());es.addEventListener('conv.deleted',ev=>{const d=JSON.parse(ev.data);dropConv(d.root,d.members)});es.addEventListener('autopush.failed',ev=>{const d=JSON.parse(ev.data);toast(T('자동 푸시 실패 · {0}: {1}', String(d.folder||d.project||'').split(/[\\/]/).pop(), d.error||''),'err')});es.addEventListener('team.progress',ev=>onTeam('team.progress',JSON.parse(ev.data)));es.addEventListener('team.done',ev=>onTeam('team.done',JSON.parse(ev.data)));es.addEventListener('schedule.ran',()=>{if($('#schedPanel').style.display!=='none')openSched();loadConvs()});es.addEventListener('digest.ready',ev=>{const d=JSON.parse(ev.data);if(!d.empty)viewDigest(d.date);if($('#schedPanel').style.display!=='none')openSched()});
+  es.addEventListener('usage.turn', () => { if (usageOpen()) queueUsageRefresh(); });
+  es.addEventListener('usage.limits', () => queueUsageRefresh());
+  if(window.ctxUsage)ctxUsage.listen(es);window.pageEvents=es;if(window.SideTerminal)SideTerminal.listen(es,reconnecting); /* terminal tabs (web/side-terminal.js) */state.es=es;window.dispatchEvent(new CustomEvent('agentchat:events',{detail:es})); /* the side pane's tab kinds (side-browser.js) listen on the same stream */es.onerror=()=>{es.close();setTimeout(()=>connectEvents(true),3000)}}
 $('#scroll').addEventListener('scroll',()=>{const m=$('#scroll'),gap=m.scrollHeight-m.scrollTop-m.clientHeight,jb=$('#jump'),user=scrollIntent();
   if(user)state.atBottom=gap<=60; /* see scrollIntent: nothing but the reader's own scrolling changes whether the view follows */
   const previous = state.previousScrollTop;
@@ -2439,7 +2747,9 @@ function fillSettings(){const m=state.meta&&state.meta.models;if(!m)return;const
   $('#dfCodexEffort').innerHTML=opt('',T('도구 기본값'),x.effort)+lv.map(l=>opt(l,l,x.effort)).join('');
   $('#dfAgyRow').style.display=state.meta.agy===false?'none':'';
   $('#dfAgyModel').innerHTML=agyModelOpts(g.model||'',true,T('도구 기본값'));$('#dfAgyEffort').innerHTML=agyLevelOpts($('#dfAgyModel').value,agySplit(g.model||'').level,g.model||'');
-  $('#dfAgent').value=d.agent||'claude';$('#dfMode').value=d.mode||'safe';$('#dfCwd').value=d.cwd||'';
+  $('#dfAgent').value=d.agent||'claude';$('#dfMode').value=d.mode||'safe';$('#dfIsolation').value=d.isolation||'auto';$('#dfCwd').value=d.cwd||'';
+  $('#gdModel').value=(state.meta.settings&&state.meta.settings.sandbox&&state.meta.settings.sandbox.guardian)||'auto';
+  renderSandboxStatus();
   const cm=(state.meta.settings||{}).commit||{};$('#cmAuthor').value=cm.author==='model'?'model':'owner';$('#cmCredit').checked=cm.credit!==false;$('#cmOwner').value=cm.owner||''}
 async function saveDefaults(patch){const s=$('#setSaved');s.textContent=T('저장 중…');
   const r=await fetch('/api/setting',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({defaults:patch})}).then(y=>y.json()).catch(()=>({error:T('저장하지 못했습니다')}));
@@ -2460,7 +2770,13 @@ $('#dfAgyModel').onchange=()=>{const keep=dfOf('antigravity').model||'';$('#dfAg
 $('#dfAgyEffort').onchange=()=>saveDefaults({antigravity:{model:agySlug($('#dfAgyModel').value,$('#dfAgyEffort').value,dfOf('antigravity').model||'')}});
 $('#dfAgent').onchange=()=>saveDefaults({agent:$('#dfAgent').value});
 $('#dfMode').onchange=()=>saveDefaults({mode:$('#dfMode').value});
+$('#dfIsolation').onchange=()=>saveDefaults({isolation:$('#dfIsolation').value});
 $('#dfCwd').onchange=()=>saveDefaults({cwd:$('#dfCwd').value.trim()});
+async function saveSandbox(patch){const s=$('#setSaved');s.textContent=T('저장 중…');
+  const r=await fetch('/api/setting',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({sandbox:patch})}).then(y=>y.json()).catch(()=>({error:T('저장하지 못했습니다')}));
+  if(r.error){s.textContent='';alert(r.error)}else{s.textContent=T('저장됨');setTimeout(()=>{if(s.textContent===T('저장됨'))s.textContent=''},1800)}
+  await loadMeta();fillSettings()}
+$('#gdModel').onchange=()=>saveSandbox({guardian:$('#gdModel').value});
 // commit credit (studio/vcs/coauthors.js): this user's choice, the same for every model; a new owner goes public with the next commit, so it asks once more
 async function saveCommit(patch){const s=$('#setSaved');s.textContent=T('저장 중…');
   const r=await fetch('/api/setting',{method:'POST',headers:{'Content-Type':'application/json','X-Agent-Chat':'1'},body:JSON.stringify({commit:patch})}).then(y=>y.json()).catch(()=>({error:T('저장하지 못했습니다')}));
@@ -2569,7 +2885,7 @@ function groupAnswers(){const list=$('#list');
     for(const c of add)g.appendChild(c);cmpLabel(g)}
   document.body.classList.toggle('has-cmp',!!list.querySelector('.cmp'));document.body.classList.toggle('cmp-off',lsGet('agentchat.cmp')==='0')}
 document.addEventListener('click',ev=>{if(!ev.target.closest('button[data-cmp]'))return;lsSet('agentchat.cmp',lsGet('agentchat.cmp')==='0'?'1':'0');document.body.classList.toggle('cmp-off',lsGet('agentchat.cmp')==='0');document.querySelectorAll('.cmp').forEach(cmpLabel)});
-readFilters();poll();setInterval(poll,2000);loadMeta();loadConvs();setInterval(loadConvs,15000);connectEvents();setAgent('claude');loadLimitsBadge();const versionFolder=new URLSearchParams(location.search).get('workFolder');if(versionFolder){selectConv(null);state.fresh=true;state.freshJobs=new Set();$('#folder').value=versionFolder;const initialAgent=new URLSearchParams(location.search).get('workAgent');if(['claude','codex','antigravity'].includes(initialAgent))setAgent(initialAgent);$('#resume').checked=false;history.replaceState(null,'','/')}else restoreKept();$('#staleBtn').onclick=reloadKeep;
+refreshUsage();readFilters();poll();setInterval(poll,2000);loadMeta();loadConvs();setInterval(loadConvs,15000);connectEvents();setAgent('claude');const versionFolder=new URLSearchParams(location.search).get('workFolder');if(versionFolder){selectConv(null);state.fresh=true;state.freshJobs=new Set();$('#folder').value=versionFolder;const initialAgent=new URLSearchParams(location.search).get('workAgent');if(['claude','codex','antigravity'].includes(initialAgent))setAgent(initialAgent);$('#resume').checked=false;history.replaceState(null,'','/')}else restoreKept();$('#staleBtn').onclick=reloadKeep;
 </script>
 </body>
 </html>

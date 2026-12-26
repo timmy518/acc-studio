@@ -340,7 +340,14 @@ process.stdin.on('data', d => { input += d; }).on('end', () => {
   }
   const inboxMs = who === 'claude' && cfg.inbox && process.env.CLAUDE_SESSIONS_DIR ? Number(cfg.inbox.claude) || 0 : 0;
   if (inboxMs) startInbox(sid);
-  setTimeout(() => {
+  // The shared conversation test inspects the list while every session exists
+  // but no reply is recorded. Bound the wait if the test process exits.
+  const deadline = cfg.waitForList && Date.now() + 30000;
+  setTimeout(function reply() {
+    if (deadline && !fs.existsSync(path.join(path.dirname(LOG), 'release-replies'))) {
+      if (Date.now() > deadline) throw Error('Timed out waiting for the conversation list check');
+      return setTimeout(reply, 50);
+    }
     const answer = `${who}의 답 · ${resume ? '이어서' : '새 세션'} · ${said.replace(/\s+/g, ' ').slice(0, 60)}`;
     const base = { agent: who, host: 'TEST', cwd: process.cwd(), project: path.basename(process.cwd()), session_id: sid };
     if (!cfg.accounts || !accountHome) fs.appendFileSync(LOG, JSON.stringify({ ts: started, ...base, role: 'user', summary: said }) + '\n' + JSON.stringify({ ts: new Date().toISOString(), ...base, role: 'assistant', summary: answer }) + '\n');

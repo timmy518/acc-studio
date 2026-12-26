@@ -127,7 +127,46 @@ const reqTrust = require('./request-trust').createRequestTrust({ proxy: TRUST_PR
 const isLoopback = reqTrust.isLocal;
 const isHttps = reqTrust.isHttps;
 const { json, readBody, isRestarting, createHandler } = require('./window-http').createWindowHttp();
+const liveChildren = new Set();
+function trackLiveChild(child, job) {
+  if (!child || typeof child.on !== 'function') return child;
+  const entry = {
+    child,
+    jobId: job?.id || '',
+    effectiveTier: job?.effectiveTier || job?.isolation || 'host',
+  };
+  liveChildren.add(entry);
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    liveChildren.delete(entry);
+  };
+  child.once('close', remove);
+  child.once('error', () => {
+    if (!child.pid) remove();
+  });
+  return child;
+}
+function activeHostTurns() {
+  const ids = new Set();
+  for (const a of AGENTS) {
+    for (const j of running[a]) {
+      const tier = j.effectiveTier || j.isolation || 'host';
+      if (tier === 'host') ids.add(String(j.id));
+    }
+  }
+  for (const entry of liveChildren) {
+    if ((entry?.effectiveTier || 'host') === 'host') {
+      ids.add(String(entry.jobId || 'live-child'));
+    }
+  }
+  return [...ids];
+}
 const access = createWindowAccess({
+  hasRunningLocalTurn: () => AGENTS.some(a => running[a].size > 0),
+  liveChildren,
+  activeHostTurns,
   APP_ROOT, STATE_DIR, LAN, TRUST_PROXY, TUNNEL_PORT, reqTrust,
   themeVars: () => live.current.assets.themeVars(), json, readBody,
 });
@@ -223,7 +262,7 @@ const {
   messenger, resolveConversation,
 } = messaging;
 const { holdWork, later, busyReason, underWayRoot, restartBlocker, scheduleExit } =
-  require('./restart-guard').createRestartGuard({ jobs, T, entry: __filename });
+  require('./restart-guard').createRestartGuard({ jobs, T, entry: __filename, appRoot: APP_ROOT });
 
 // ---------- files touched by a turn ----------
 const TURN_FILES = path.join(path.dirname(LOG), 'turn-files.jsonl');
@@ -334,8 +373,64 @@ const { limits, noteLimits, epochIso, limitView, limitLine, availability, models
   accountOf: (agent, root) => accounts.limitFor(agent, root),
   STATE_DIR, LIMITS_FILE, broadcast, T, AGENTS, running, getSettings: () => sessions.settings, agentLimitsOf, hasAgentAvailable,
 });
+const sandboxDeps = {
+  STATE_DIR, WORK_STATE_DIR, APP_ROOT, TOKEN_DIR, PORT, CLAUDE_BIN, CODEX_BIN, AGY_BIN,
+  spawnModel, cleanChildEnv, blockedDirs, modelChoices, availability, hasAgentAvailable,
+  getSettings: () => sessions.settings, T,
+};
+const securityGuardian = require('./security-guardian').createSecurityGuardian(sandboxDeps);
+const { cliCommand } = require('./cli-command');
+const winSandbox = require('../sandbox/win-sandbox');
+const wslSandbox = require('../sandbox/wsl-sandbox');
+let probes = {}, sandboxReady;
+// Both probes use synchronous child processes. Run them off the HTTP event loop.
+function probeSandbox() {
+  const { Worker } = require('node:worker_threads');
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(`
+      const { parentPort, workerData } = require('node:worker_threads');
+      const runtime = require(workerData.module).createSandboxRuntime({ STATE_DIR: workerData.state });
+      parentPort.postMessage(runtime.refreshCapabilities());
+    `, { eval: true, workerData: { module: require.resolve('./sandbox-runtime'), state: STATE_DIR } });
+    worker.once('message', resolve);
+    worker.once('error', reject);
+    worker.once('exit', code => reject(Error('Sandbox probe exited: ' + code)));
+  }).then(result => {
+    probes = result;
+    sandboxRuntime.refreshCapabilities();
+    broadcast('meta.changed', {});
+  });
+}
+
+function turnGrants(job, grants = []) {
+  return ['plan', 'readonly'].includes(job.mode)
+    ? grants.map(g => ({ ...g, access: 'read', mode: 'rx' })) : grants;
+}
+const sandboxRuntime = require('./sandbox-runtime').createSandboxRuntime({
+  ...sandboxDeps,
+  isVerifiedCopy: dir => versions?.isVerifiedCopy?.(dir) === true,
+  // cliCommand applies only to the inner Windows CLI, never the native wrapper or WSL.
+  spawnModel: spawn,
+  winSandbox: {
+    ...winSandbox, ensureWinSandboxBinary: () => probes.win || { available: false },
+    prepareWinSandboxTurn: (job, opts) => winSandbox.prepareWinSandboxTurn(job, {
+      ...opts, extraGrants: turnGrants(job, opts.extraGrants),
+    }),
+  },
+  wslSandbox: {
+    ...wslSandbox, probeWslCapabilities: () => probes.wsl || { available: false },
+    prepareWslContainerTurn: (job, opts) => wslSandbox.prepareWslContainerTurn(job, {
+      ...opts, grants: turnGrants(job, opts.grants),
+    }),
+  },
+});
+function spawnForJob(job, bin, args, options) {
+  if (job.effectiveTier !== 'container' || job.sandbox?.disabled) [bin, args] = cliCommand(bin, args);
+  return trackLiveChild(sandboxRuntime.spawnForJob(job, bin, args, options), job);
+}
+
 const accounts = require('./ai-accounts').createAccounts({
-  broadcast, profiles, STATE_DIR, LOG, jobs, sessions, jobRoot, membersOf, rootOf, saveSessions, refresh,
+  broadcast, profiles, STATE_DIR, LOG, jobs, sessions, jobRoot, membersOf, rootOf, saveSessions, refresh, stripContext,
   limits, noteLimits, limitView, holdWork, spawnModel, cleanChildEnv, resetAgy,
   bins: { claude: CLAUDE_BIN, codex: CODEX_BIN, antigravity: AGY_BIN },
 });
@@ -427,6 +522,7 @@ timers.startScheduleChecks(tickSchedules);
 
 // ---------- conversation deletion (POST /api/delete) ----------
 const { deleteConversation, purgePending } = require('./conversation-purge').createConversationPurge({
+  sandboxRuntime,
   accounts, sessions, jobs, debates, teamRuns, underWayRoot, cache, convNameCache, terminals, turnCtx, registry,
   rootOf, jobRoot, membersOf, pendingApprovals, conversationList, forgetCodexSessions, forgetBatches,
   saveSessions, rebuild, refresh, broadcast, holdWork, isDeleted, stepsFile: id => live.current.stepsFile(id), writeHookMapNow, T,
@@ -455,6 +551,7 @@ async function refreshLeadModels(force = false, only) {
   ]);
 }
 const windowStatus = createWindowStatus({
+  sandboxRuntime,
   json, windowEvents, AGENTS, LOG, LAN, PORT, sessions, norm, defaultCwd, instructionsFor,
   cache, refresh, running, queues, jobRoot, queuedView, pendingApprovals, busyReason,
   bins: leadBins, leadAvailable,
@@ -478,12 +575,16 @@ function buildGeneration(require, assets, live, initial) {
   const uploads = createUploads(UPLOAD_DIR, { transfers: uploadTransfers, holdWork });
   const { validAttachment } = uploads;
   // the terminal tool goes to the same turns as the settings tool, and only when this PC can start a terminal
-  function termToolOn(job) { return terminals.on && settingsToolOn(job); }
+  function termToolOn(job) {
+    // The side terminal executes on the host. Isolated turns use the broker.
+    return terminals.on && settingsToolOn(job) && (!job.sandbox || job.sandbox.disabled || job.effectiveTier === 'host');
+  }
   const { createCliRecords, createCliEvents, toolSummary } = require('./cli-events');
   const cliRecords = createCliRecords({ versions, turnCtx });
   const { versionEvent, versionToolResult } = cliRecords;
   const turnFiles = require('./turn-files').createTurnFiles({
     TURN_FILES, AUTO_EXCLUDES, versions, fileJournal, versionEvent,
+    rewritePathForHost: sandboxRuntime.rewritePathForHost,
   });
   const { recordTurnFiles, turnFilesFor } = turnFiles;
   // the models' browser tool goes where the settings tool goes (turns the user sent), when this PC has a browser
@@ -510,10 +611,12 @@ function buildGeneration(require, assets, live, initial) {
     refreshModels: refreshLeadModels, applyDefaults,
   });
   const { finishJob } = require('./turn-completion').createTurnCompletion({
+    sandboxRuntime, enqueue,
     accounts, command,
     sessions, skey, stripContext, markBranchSession, toolsHeadVer, linkSession, saveSessions,
     approvalsOf, approvalDecide, versions, AUTO_EXCLUDES, fileJournal, jobRoot,
     recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn,
+    getHiddenConvs: root => hiddenConversations(conversationList, root),
     snapshotStore, saveSnapshots, flushPreNotes, broadcast, running, messenger, pump,
     maybeAutoReview, refresh, maybeAutoName, jobs,
   });
@@ -529,7 +632,12 @@ function buildGeneration(require, assets, live, initial) {
     CLAUDE_BIN, AGY_BIN, CODEX_BIN, APPROVAL_MCP, AGENTCHAT_MCP, PORT, IMAGE_TYPES,
     jobKey, projEnv, shouldVersion, tcToolOn, settingsToolOn, termToolOn, browserToolOn, agyPrintFor,
   });
+  const editReview = {
+    spawnForJob, rewritePathForHost: sandboxRuntime.rewritePathForHost,
+    reviewExternalEdit: (...args) => agentRoutes.reviewExternalEdit(...args),
+  };
   const { startAgyAcp, agyUpdate } = createAgyAcp({
+    ...editReview,
     launch: { AGY_BIN, PORT, IMAGE_TYPES, spawnModel, cleanChildEnv, jobKey, projEnv },
     session: { agyMcpServers, agyCreditsOn, agyLimitsRefresh, noteAgySessionModels, agyUsage, linkSession },
     turn: { broadcast, finishJob, turnTimeoutMs, timeoutLabel, versionEvent, versionToolResult },
@@ -538,18 +646,21 @@ function buildGeneration(require, assets, live, initial) {
   });
   const { handleLine, codexTool, claudeFinal } = createCliEvents({
     broadcast, finishJob, linkSession, timeoutLabel, ctxLive, claudeSubs, claudeNoteModel, agyUpdate,
+    rewritePathForHost: sandboxRuntime.rewritePathForHost,
     records: cliRecords, steps: turnSteps, files: turnFiles, fileJournal,
     usage: { claudeUsage, agyUsage, codexUsage },
     limits: { agyLimitsRefresh, noteCodexLive, noteLimits, normalizeClaudeLimits, limitLine },
     approvals: { approvalsOf, approvalDecide },
   });
   const { startCliProcess } = require('./cli-process').createCliProcess({
+    spawnForJob,
     spawnModel, cleanChildEnv, PORT, jobKey, projEnv, turnTimeoutMs, timeoutLabel,
     handleLine, broadcast, finishJob, claudeFinal, claudeUsage,
   });
 
   // App-server is optional. Both turn recording and launch use the actual runner.
   const codexAdapter = require('./codex-adapter').createCodexAdapter({
+    ...editReview,
     launch: { CODEX_BIN, PORT, IMAGE_TYPES, turnTimeoutMs, codexToolArgs, cleanChildOverrides, jobKey, projEnv },
     broadcast, linkSession, shouldVersion, codexTool, ctxCodex, noteCodexLive, finishJob,
     onMissingRollout: (job, prompt) => recoverCodexResume(job, prompt),
@@ -569,7 +680,11 @@ function buildGeneration(require, assets, live, initial) {
     membersOf, transcriptOf, composePrompt,
   });
   const { startJob } = createTurnRunner({
-    accounts, command,
+    sandboxRuntime, sandboxReady: () => sandboxReady, binFor: job => leadBins[job.agent],
+    sessionGrantsOf: job => sandboxRuntime.getSessionGrants(job.sandboxKey || jobRoot(job) || job.id),
+    accounts, command, jobs, turnCtx,
+    getHiddenConvs: root => hiddenConversations(conversationList, root),
+    approvalAsk,
     running, broadcast, finishJob, flushPreNotes, sessions,
     setup: { refreshCodexModels, applyDefaults, resolveProject, effortModel, maybeStartFresh, prepareCross },
     records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
@@ -608,10 +723,11 @@ function buildGeneration(require, assets, live, initial) {
       blocked: [APP_ROOT, path.dirname(LOG), ...blockedDirs],
       attachToConversation, lastChoiceFor, agentLimitsOf, nextJobId, enqueue, queues,
       finishJob: live.finishJob, hasAgentAvailable, availability, turnQuery, turnsOf: messaging.turnsOf,
+      defaultIsolation: () => defaultsOf().isolation,
     },
   });
   const agentRoutes = createAgentRoutes({
-    command, geminiWeb, blockedDirs,
+    command, geminiWeb, blockedDirs, sandboxRuntime, securityGuardian,
     json, readBody, safeEq, isLoopback, validAttachment, broadcast, versions, workBranch, turnQuery,
     jobs, queues, nextJobId, enqueue, finishJob: live.finishJob, refresh, findConversation, conversationList,
     approvals, messaging,
@@ -661,6 +777,9 @@ startListeners({
   address, proxy, handleRequest: live.handleRequest, reqTrust, lanAddresses,
   startup: { LOG, CLAUDE_BIN, CODEX_BIN, AGY_BIN, AGY_PRINT, defaultCwd, TOKEN_FILE, LOGIN_GLOBAL_LIMIT },
   onReady() {
+    const mockCli = process.env.NODE_TEST_CONTEXT && process.env.AGENT_CHAT_SANDBOX_DISABLE === '1';
+    sandboxReady = mockCli ? Promise.resolve() : probeSandbox();
+    sandboxReady.catch(e => console.warn('Sandbox probe:', e.message));
     if (versions) setImmediate(() => checkStudioProjects(versions, cluster));
     void startProjectRecords();
   },

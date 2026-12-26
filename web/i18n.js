@@ -42,6 +42,96 @@
   I.fill = fill; I.bare = bare;
 
   try { document.documentElement.lang = I.lang; } catch (e) { /* no document yet */ }
+
+  if (typeof window !== 'undefined' && typeof window.fetch === 'function' && !window.__accWindowKeyWrapped) {
+    window.__accWindowKeyWrapped = true;
+    (function () {
+      var origFetch = window.fetch.bind(window);
+      var memKey = '', inflight = null, tried = false;
+      function getKey() {
+        try { var k = window.localStorage && window.localStorage.getItem('acc.windowKey'); if (k) return k; } catch (e) {}
+        return memKey;
+      }
+      function setKey(k) {
+        memKey = k || '';
+        try {
+          if (!window.localStorage) return;
+          if (k) window.localStorage.setItem('acc.windowKey', k);
+          else window.localStorage.removeItem('acc.windowKey');
+        } catch (e) {}
+      }
+      function fetchKey(force) {
+        if (!force) {
+          var existing = getKey();
+          if (existing) return Promise.resolve(existing);
+          if (tried) return Promise.resolve('');
+        }
+        if (inflight) return inflight;
+        if (force) setKey('');
+        inflight = origFetch('/api/window-key', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' },
+          body: '{}'
+        })
+          .then(function (r) { return r && r.ok ? r.json().catch(function () { return null; }) : null; })
+          .then(function (j) {
+            tried = true;
+            var k = j && typeof j.key === 'string' && j.key ? j.key : '';
+            if (k) setKey(k);
+            return k;
+          })
+          .catch(function () { tried = true; return ''; })
+          .then(function (k) { inflight = null; return k; });
+        return inflight;
+      }
+      function withKey(input, init, key, override) {
+        var baseHeaders = (init && init.headers) || (typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined);
+        var h = new Headers(baseHeaders);
+        if (key && (override || !h.has('X-Window-Key'))) h.set('X-Window-Key', key);
+        var next = Object.assign({}, init || {});
+        next.headers = h;
+        return next;
+      }
+      window.__accWindowKey = {
+        get: getKey,
+        refresh: function () { return fetchKey(true); }
+      };
+      window.fetch = function (input, init) {
+        var url;
+        try {
+          var raw = typeof input === 'string' ? input : (input && typeof input === 'object' ? (input.url || input.href || '') : String(input));
+          url = new URL(raw, window.location.href);
+        } catch (e) {
+          return origFetch(input, init);
+        }
+        var method = String((init && init.method) || (typeof Request !== 'undefined' && input instanceof Request ? input.method : '') || 'GET').toUpperCase();
+        var mutating = url.origin === window.location.origin && method !== 'GET' && method !== 'HEAD' && url.pathname !== '/api/window-key';
+        if (!mutating) return origFetch(input, init);
+        var key = getKey();
+        return origFetch(input, key ? withKey(input, init, key, false) : init).then(function (res) {
+          if (!res || res.status !== 401 || (typeof Request !== 'undefined' && input instanceof Request && input.bodyUsed)) return res;
+          return res.clone().json().catch(function () { return null; }).then(function (body) {
+            if (!body || body.windowKeyRequired !== true) return res;
+            return fetchKey(true).then(function (fresh) {
+              return fresh ? origFetch(input, withKey(input, init, fresh, true)) : res;
+            });
+          });
+        });
+      };
+      if (typeof document !== 'undefined' && document.addEventListener) {
+        var onBoot = function () {
+          try {
+            if (!getKey() && window.location && window.location.pathname !== '/login') {
+              fetchKey(false).catch(function () {});
+            }
+          } catch (e) {}
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onBoot);
+        else onBoot();
+      }
+    })();
+  }
+
   if (!I.dict) return;
 
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, CODE: 1, PRE: 1, NOSCRIPT: 1 };

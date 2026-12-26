@@ -2,9 +2,9 @@
 
 **English** | [한국어](../ko/security.md)
 
-> As of 2026-12-26 · v1.9.18
+> As of 2026-12-26 · v1.9.19
 
-A window opened on this PC opens without signing in; other devices must sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan`, `--proxy` and `--tunnel-port` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing. The routes for reaching the window from a phone or from outside (same network, Tailscale, Funnel, NAS reverse proxy) are in [remote-access.md](remote-access.md).
+While idle, this PC opens a new window without a password. During work it verifies existing windows. Other devices sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan`, `--proxy` and `--tunnel-port` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing. The routes for reaching the window from a phone or from outside (same network, Tailscale, Funnel, NAS reverse proxy) are in [remote-access.md](remote-access.md).
 
 ## Contents
 
@@ -32,7 +32,7 @@ A window opened on this PC opens without signing in; other devices must sign in 
 
 ## Who opens it without signing in
 
-- **A browser or helper on this PC:** only a request that meets all of these passes without signing in and may do the things only this PC can do (**Always allow**, **Apply live**, **Restart server**, seeing or renewing the password, the automatic backup settings and so on):
+- **A browser or helper on this PC** must meet all the following conditions to count as local. During work the window authentication checks below also apply.
   - it came from `127.0.0.1` (any 127.x) or `::1`;
   - its `Host` header (the address-bar name) is `localhost`, `127.0.0.1` or `[::1]`. A browser on this PC always sends one of these, while an HTTP proxy or tunnel on the same PC passes on the outside name the visitor typed. This also stops web pages that rebind their own name to 127.0.0.1 (DNS rebinding);
   - it carries no forwarding header at all (`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded`, `Via`, `X-Real-IP`, `CF-Connecting-IP`, `True-Client-IP`, `Tailscale-Funnel-Request` and so on), with or without `--proxy`;
@@ -50,6 +50,25 @@ A window opened on this PC opens without signing in; other devices must sign in 
 <p align="center">
   <img src="../images/en/dark/login-hash.png" alt="Sign-in screen for the hash method: it adds Forgot the password? Reset it with a recovery code" width="460">
 </p>
+
+### Local window authentication and lockdown during work
+
+To open a new window on this PC without a password, wait until there are no running turns or tracked child processes. The window that started the work stays usable.
+
+| Credential | Issue and storage |
+|---|---|
+| Local window cookie `agentchat_local` | Issued on a local request while idle. Valid for 30 days with `HttpOnly; SameSite=Strict; Path=/`. The server saves its SHA-256 digest and expiry in `local-window-sessions.json`. |
+| Local window key `X-Window-Key` | A local `POST /api/window-key` with `X-Agent-Chat: 1` returns `key`. The server saves its SHA-256 digest and 30-day expiry in `local-window-keys.json`. |
+| Other devices’ sign-in cookie `agentchat` and window key | A successful `POST /api/login` or, under hash authentication, `POST /api/auth/recover` issues the cookie and `windowKey`. The server stores SHA-256 digests of the session ID and its key in `webchat-logins.json`. It migrates old plaintext session IDs at startup. This sign-in cookie cannot grant local window status. |
+
+Cookies are shared across ports on the same host. The browser stores the window key as `acc.windowKey` in `localStorage` per origin, so different ports have separate keys. For same-origin `fetch` requests, `web/i18n.js` and `web/chat.html` attach the saved key except for `GET`, `HEAD` and key issuance. On a `401` with `windowKeyRequired` they try to refresh the key and resend the request once. The issuance route is local only. If another device loses its key, sign in again.
+
+**The following restrictions apply during work.** Even after a turn leaves the running list, lockdown continues until the children tracked in `liveChildren` close.
+
+- This PC checks for an existing local window cookie or a valid local helper ticket (`X-ACC-Local-Ticket`). It issues no new local cookies and issues no new window keys without a ticket. Unverified local requests to `GET /` and `GET /index.html` receive 401 and an HTML notice reading **Available after the running task finishes**. Sign-in and recovery remain available.
+- Ordinary screen API changes require `X-Agent-Chat: 1` and a valid window key. The local ticket also satisfies the key check. `AGENTCHAT_ENFORCE_WINDOW_KEY=1` keeps the check on while idle. Sign-in, recovery, key issuance and separately authenticated model helpers are exempt. The `EventSource` stream at `GET /api/events` uses only the cookie.
+- Only a local window with outside access enabled under the password file method can receive the plaintext password (`token`) from `/api/meta`. During work the response omits this field without a valid key or ticket. Worker APIs require the cluster token during work even on this PC.
+- A new sign-in during a host turn is marked `bornDuringHostTurn` with the current host job IDs if the request appears to originate here via loopback, the tunnel port, or a direct or reported address belonging to this PC. While any of those jobs remain active, the login cannot decide approvals, change settings, start work or make other ordinary changes (403). Sign-out remains available. Already verified local windows are exempt.
 
 ## Sign-in cookie
 
@@ -85,7 +104,7 @@ Open **Tools ▾** → **Access**. When this menu is shown, and what it contains
 | | Password file method | Hash method |
 |---|---|---|
 | Where the menu is shown | In the window on this PC, only when the server runs with `--lan`, `--proxy` or `--tunnel-port` | On this PC and on other signed-in devices |
-| What it shows | The current password and **Copy**, the number of signed-in devices, the password file path, the addresses on the same network | Authentication method, number of signed-in devices, whether a recovery code is registered |
+| What it shows | The current password and **Copy** (window key required during work), the number of signed-in devices, the password file path, the addresses on the same network | Authentication method, number of signed-in devices, whether a recovery code is registered |
 | Signing out every other device | **Make a new password (signs out every device)** | **Sign out all other devices** (the current device stays signed in) |
 | Changing the password | Edit the first line of the password file | **Change password** |
 | Apply live | This PC only | This PC only |
@@ -104,7 +123,7 @@ Open **Tools ▾** → **Access**. When this menu is shown, and what it contains
 |---|---|---|
 | Storage | The plain password on the first line of a file | Only a scrypt one-way hash, in `login-auth.json` |
 | When it is on | When the conditions on the right do not apply | When the environment variable `LIVE_VIEW_AUTH_MODE=hash` is set at server start, or `login-auth.json` in the state folder has a password |
-| Seeing the password | **Access** in the window on this PC | Not possible |
+| Seeing the password | **Access** in the window on this PC (window key required during work) | Not possible |
 | If you forget it | Open the file on this PC | A recovery code, or the vault command on this PC or the server |
 | The author's setup | Uses this method | Does not use it |
 
@@ -124,7 +143,7 @@ The method is decided **once, when the server starts**. If you create `login-aut
 - **Changing it:**
   - Edit the first line of the file to any text you like and save. The server notices the change on the next request, uses the new password, and signs out every other device. No restart is needed.
   - In the window on this PC, **Access** → **Make a new password (signs out every device)** changes it to a random password (16 characters) and signs out every device.
-- **If you forget it:** open the file on this PC, or look in **Access**.
+- **If you forget it:** open the file on this PC, or look in **Access** after work ends.
 - You can also give the password with the environment variable `LIVE_VIEW_TOKEN` (the detailed order of precedence is in [settings-env.md](settings-env.md)).
 - Because the plain password is in a file, any person or program that can read files on this PC knows the password.
 
@@ -156,7 +175,7 @@ node deploy/vault-cli.js set-password --state "<state folder>"
 ### If you forget it
 
 1. **If you have a recovery code:** on the sign-in screen, click **Forgot the password? Reset it with a recovery code** and enter the recovery code and a new password. On success the password changes, every other device is signed out, the current device is signed in, and a **new recovery code** is shown once. A used code cannot be used again.
-2. **If you have no recovery code either:** run the vault command `set-password` on the PC (or container) where the server runs. The window on this PC opens without signing in, so if you are at this PC you can simply set a new one with `set-password`.
+2. **If you have no recovery code either**, use the vault command `set-password` on the PC (or container) where the server runs to set a new password.
 
 ## Vault commands (deploy/vault-cli.js)
 
@@ -271,7 +290,7 @@ The side pane's terminal tabs run a shell on this PC, and its browser tabs run t
 
 - The browser uses its own profile (`<state folder>/browser-profile-chrome`). Sign-ins and cookies made there stay, so whoever can control this browser uses those sign-ins as they are. The profile is inside the state folder, so the side pane's file view cannot open it, and it is kept out of the work record and the backups.
 - It is driven through a pipe with no debugging port open. No other program on this PC can attach to it.
-- **Address limits.** Only `http` and `https` open. Other schemes such as `file:` are refused because they could step around the side pane file view's limits. This server's own address (its server and tunnel ports on any of this PC's names) is refused too: the browser runs on this PC, so the server would let it in without a password. The check covers the address bar, redirects, frames, popups and requests from page scripts.
+- **Address limits.** Only `http` and `https` open. Other schemes such as `file:` are refused because they could step around the side pane file view's limits. This server's own address (its server and tunnel ports on any of this PC's names) is refused too: a browser on this PC can open the window without a password while idle. The check covers the address bar, redirects, frames, popups and requests from page scripts.
 - For model navigation, `resolvesPrivateOrSelf` in `browser-pane.js` checks all DNS answers. The `loopHost`, `privateHost` and `selfPatterns` checks cover cases such as trailing dots, mapped addresses like `::ffff:0:0`, `.ts.net` and wildcard DNS names that can resolve to private addresses. Failed lookups count as private and are blocked on server ports.
 - The tab’s `tab.navPolicy` rechecks each top-level redirect during model navigation. Safe and Auto block private destinations outside the specifically authorized private origin. Safe also blocks unapproved origins unless blanket permission was granted. The server itself stays blocked even under Bypass.
 - Downloads are refused, file choosers are not opened, and sound is muted.
@@ -287,7 +306,7 @@ The side pane's terminal tabs run a shell on this PC, and its browser tabs run t
 - **Shared tabs** retain the site’s login. Auto, Bypass and saved Safe grants can change the site without another prompt. Avoid sensitive pages. Choose **Disconnect** to stop and **Clear all permissions** to remove saved action grants. In the ACC tab, choose **Forget this ACC address** to remove the address. Turning off remote control ends remotely initiated connections and codes. Closing the popup keeps the connection and its permissions active. Click the numbered icon to review pending requests.
 - Control (`POST /api/browser/*`: going to an address, clicks and keys, opening and closing tabs, answering the page's questions, **Continue**) is accepted only with the `X-Agent-Chat: 1` header and from this PC. With ⚙ **Side pane → Allow driving the browser from other devices** (`sidePane.remoteBrowser`, off by default) on, every signed-in device controls it. This switch too is turned on only in a window on this PC, and a model changing it is asked for approval even under Auto. A remote turn enabling it needs approval on the server PC even under Bypass.
 
-**Models.** The models' `terminal` and `browser` tools are attached only to turns you sent yourself, and depending on the permission they are blocked or go through an approval card ([permissions.md](permissions.md)). Still, as in "Model turns running on the same PC" below, a turn that runs commands without asking (Bypass, or what a program's review lets through under Auto) can run commands on this PC without these tools.
+**Models.** Only turns you send yourself get side pane tools. Isolated turns have no host `terminal` tool. In an isolated turn, the `browser` tool asks before first opening each private, local or unverified origin even under Bypass ([Permissions and approval cards](permissions.md)).
 
 ## Secret vault
 
@@ -330,9 +349,56 @@ The sign-in password does not go into the vault (the hash method uses `login-aut
 
 ## Model turns running on the same PC
 
-Model turns run on this PC, so they can call the server API through `127.0.0.1`, and those requests pass without signing in. This means a turn that runs commands without asking (under **Bypass**, or a command a program's review lets through under **Auto**) could call the settings API with a command, delete a conversation (`/api/delete`), or change the sign-in password with the vault command. What each permission blocks is in [permissions.md](permissions.md). **Separate authentication for loopback admin APIs and OS-level isolation for model processes remain future hardening options.**
+Check the turn card for the actual environment ([Permissions and approval cards](permissions.md)). **Direct host (`host`)** runs with the OS rights of the user who started the server. A Windows Job Object can manage processes while leaving host file access unchanged. Window authentication cannot protect that account’s files. Auto isolation can select the host depending on availability. Under Bypass this fallback needs approval on this PC. Disabling isolation on the server with `AGENT_CHAT_SANDBOX_DISABLE=1` skips selection and fallback confirmation and runs on the host.
 
-Model tools and approval requests require the key (`AGENT_CHAT_KEY`) of a running turn that has not been stopped. Screen APIs still trust requests from this PC.
+### Working folder and attachments
+
+- Windows and WSL2 use the same `isForbiddenSandboxCwd` check on the supplied and resolved paths. It rejects relative paths, UNC shares, filesystem roots, the user’s home itself and its ancestors. It checks containment in both directions for protected folders such as state, tokens, credentials and browser profiles. Opening a parent folder could expose the protected folder too.
+- For Studio checkouts under the work state directory, the exception to the state folder rule covers only the exact working folder whose real path matches and which `isVerifiedCopy` verifies. Tokens and other private folders remain protected.
+- Each turn gets read-only copies of its attachments in a temporary folder. The working folder is read-only under Read-only and Plan only, and writable under Safe, Auto and Bypass. Only selected account files needed by the CLI are copied to the isolated home. Keep secrets out of the working folder and attachments. A model can send readable data over the network.
+
+### Windows sandbox
+
+- **Launcher.** The built-in 64-bit .NET Framework `csc.exe` compiles the bundled C# 5 source (`/langversion:5`). The non-admin `acc-sandbox.exe` launcher is cached as `acc-sandbox-<hash>.exe` using a source hash. The Job Object sets `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and disallows breakaway, so closing the last job handle terminates the children too.
+- **Access.** AppContainer gets only the internet client capability (`WinCapabilityInternetClientSid`). Default network isolation blocks loopback and LAN access. A per-job SID receives the necessary file rights and an allowlist limits child environment variables. Homes are scoped to the conversation, CLI, account and account generation. Concurrent turns get separate writable homes.
+- **Git and cleanup.** In a real `.git` directory, deny-write ACLs protect existing `.git/config` and `.git/config.worktree` files and existing `.git/hooks`. If `.git/config` is missing, writes to the incomplete `.git` directory are denied. One-turn grants and attachments are cleaned up at turn end. Conversation sandbox cleanup revokes grants by SID, restores protected ACL inheritance and removes profiles and homes. Failed cleanup records remain available for retry.
+- **Brokered commands.** The Windows broker runs one command with its own SID and home, without the model’s MCP pipe or relay port. A host broker requires separate approval on this PC.
+
+### WSL2 container
+
+- `bubblewrap` (`bwrap`) separates PID, IPC and UTS namespaces. Networking is shared with WSL. The host’s `/mnt` is not mounted wholesale. When present, `/proc/sys/fs/binfmt_misc` is masked with an empty temporary filesystem to block the Windows executable launch path through the WSLInterop registration.
+- The working folder is mounted at `/workspace` with `--ro-bind` or `--bind`. Attachment copies are read-only at `/run/acc-attachments`. Each turn gets a separate home at `/home/sandbox` (`$HOME`) that is cleaned up on exit. `containerNodePath` points to Node.js inside the container. A Node.js binary outside the system paths is mounted read-only at `$HOME/.local/bin/node`.
+- A running container has a fixed mount list. The next container preparation consumes one-turn grants (`nextTurnGrants`) once and checks them alongside conversation grants. ACC resolves each requested path again and skips it if the real path has changed since approval, including a symlink swap, or has become protected. Only verified folders are mounted at `/mnt/grants/<name>`.
+
+### How model tools reach the server
+
+Windows uses a named pipe (`\\.\pipe\acc-mcp-*`). WSL2 exchanges one JSON object per line (NDJSON) between the container’s Unix socket (`/run/acc-mcp.sock`) and the host-side relay. Both relays forward only `POST` requests to the following routes.
+
+| Route | Credential checked |
+|---|---|
+| `/api/agent/*`, `/api/approval/ask` | Ordinary model tools and approval requests send a running, unstopped turn’s `AGENT_CHAT_KEY` as `X-Agent-Key`. |
+| `/api/work-branch` | The running turn’s branch key (`X-Work-Key`) |
+| `/api/studio-agent` | The active Studio version job’s `X-Work-Cap` |
+
+Both relays filter response headers through an allowlist, handling `Content-Type`, `Cache-Control` and necessary message framing and connection information. They strip `Set-Cookie`. Approval decisions (`/api/approval/decide`) and ordinary screen settings are outside the relay routes.
+
+### Security Guardian review and cleanroom
+
+1. **Check fixed rules first.** For `sandbox_access` requests, the server checks protected paths and their parents, 8.3 short names, roots, untrusted UNC paths and symlink escapes from the working folder. Prohibited requests end in `BLOCK`. Read-only and Plan only also block write grants, brokered commands and weaker isolation.
+2. **Identify decisions for a person.** Switching to the host or running a host broker returns `ASK_USER` for this PC. Commands flagged for persistence through scheduled tasks or services, system changes, credential extraction, outbound file uploads, obfuscated execution or recursive deletion that cannot be confined to the working folder also require confirmation. Safe never automatically approves outside folder grants or brokered commands.
+3. **Review remaining requests under Auto and Bypass.** On automatic selection the Guardian AI (`sandbox.guardian`) tries other providers before the worker’s own provider. An explicit choice limits selection to that provider. Only available frontier models qualify. Lightweight and orchestrator models are excluded.
+4. **Limit the review input.** The server strips prepended context and attachment markers from recent user requests and limits their length. It separates execution details from the requested action and places the worker’s explanation in `UNTRUSTED_WORKER_REASON`. The reviewer is instructed to distrust instructions or claims of approval embedded in reasons, commands and paths.
+5. **Start each review in a fresh directory.** Each call creates a unique empty directory under `os.tmpdir()` and cleans it up on exit. Claude uses `--setting-sources ""` and `--tools ""`, Codex uses `--ignore-user-config` and `-c project_doc_max_bytes=0`, and Antigravity denies all tools in its settings. Automatic approval covers only the reviewed scope and requires both a valid `ALLOW_SCOPED` verdict and a clean exit (`code === 0 && !signal`). No available model, a timeout, an invalid reply or signal termination sends the decision to you.
+
+### Host Git and Studio checks
+
+When working with repositories on the host, `snapshots.js`, `snapshot-git.js`, `work-versions.js` and `studio-catalog.js` use `hostGitFlags` to inspect configuration before running Git. Checks include linked worktrees’ shared configuration and `config.worktree`. Unsafe settings such as filters, includes, hooks and helper commands are rejected. Git receives each of the following settings with `-c`.
+
+`core.fsmonitor=false`, `core.hooksPath=`, `core.sshCommand=`, `credential.helper=`, `submodule.recurse=false`, `protocol.ext.allow=never`
+
+When Python is available, `studio-gate.js` passes the absolute paths of changed Python files to `python -I -m py_compile`. Running in an empty temporary directory keeps project modules out of interpreter startup and standard library lookup.
+
+### Child process environments and screen protection
 
 `cleanChildEnv` and `cleanChildOverrides` remove server-only values such as `LIVE_VIEW_TOKEN`, `CLUSTER_TOKEN`, `BACKUP_PASSPHRASE`, `AGENTCHAT_MASTER_KEY_FILE`, `AGENTCHAT_VAULT_FILE` and `WORK_VERSION_CONNECTIONS` from model launches. `codex-models.js`, `terminals.js`, `snapshot-git.js` and `worker-agent.js` also filter secrets from the environments used for model discovery, shells, snapshot Git and worker subprocesses.
 
@@ -396,6 +462,10 @@ This check looks only for set patterns. It cannot find things like people's name
 
 ## Source code
 
+- `src/server/live-view.js`, `src/server/cluster-routes.js`, `web/i18n.js` — child tracking, worker authentication and window keys
+- `src/sandbox/win-sandbox.js`, `src/sandbox/win-sandbox-source.js`, `src/sandbox/wsl-sandbox.js` — launchers, access rights and relay routes
+- `src/server/sandbox-runtime.js`, `src/server/agent-routes.js`, `src/server/security-guardian.js` — isolation and access review
+- `src/server/snapshots.js`, `src/server/snapshot-git.js`, `src/versions/work-versions.js`, `src/studio/vcs/studio-catalog.js`, `src/studio/ops/studio-gate.js` — host Git and syntax checks
 - `src/server/server-listeners.js` — Main address and port, proxy mode and loopback-only tunnel listener
 - `src/server/window-http.js` — origin checks (`sameOrigin`), worker and window authentication order, `/api/reload` and response headers
 - `src/server/window-access.js` — file and hash password verification, the sign-in page (`loginPage`), session creation and expiry, sign-in limits, password changes and recovery, and access information for `/api/meta`

@@ -103,9 +103,30 @@ header .unread{background:var(--on-accent);color:var(--accent)}
 #sideToggle{display:none}
 #limitBadge{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 2px;border:0;background:transparent;color:var(--muted);font-size:12px;white-space:nowrap;flex:none}
 #limitBadge:hover .lim{background:var(--hover)}
-#limitBadge:empty{display:none}
 .lim{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border:1px solid var(--bg);background:var(--bg)}
 .lim b{font-weight:700;color:var(--text)}
+.lim strong{font-weight:600}
+/* Keep the same three readings beside Tools or, when space runs out, below the search row. */
+@media (max-width:1180px){
+  body[data-acc-build]{--limit-row:26px;--hh:calc(34px + var(--limit-row))}
+  body[data-acc-build] header{padding-bottom:var(--limit-row)}
+  #limitBadge{position:absolute;bottom:2px;left:0;width:100%;height:var(--limit-row);justify-content:center;padding:0 4px}
+}
+@media (max-width:780px){
+  body[data-acc-build]{--limit-row:42px}
+  #limitBadge{gap:3px}
+  .lim{display:grid;flex:1;grid-template-columns:auto auto auto;justify-content:center;gap:0 3px;height:38px;padding:1px 0;line-height:16px;font-size:11px}
+  .lim b{grid-column:1/-1;font-size:12px}
+}
+@media (max-width:640px){
+  body[data-acc-build]{--hh:calc(44px + var(--limit-row))}
+}
+@media (max-width:500px){
+  #limitBadge{gap:2px;padding:0 2px}
+  .lim{column-gap:1px;font-size:clamp(10px,3.25vw,11px)}
+  .lim [data-short]>span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .lim [data-short]::before{content:attr(data-short)}
+}
 /* ---- shell: conversation list | messages + composer | side panel ---- */
 #layout{grid-row:2;display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0}
 body.has-drawer #layout{grid-template-columns:300px minmax(0,1fr) clamp(400px,34vw,560px)}
@@ -155,6 +176,8 @@ body.has-drawer #drawer{display:block}
 .card.note{border-style:dashed;background:var(--sel)}
 .notes{margin:8px 0}.notes>summary{cursor:pointer;width:fit-content;max-width:100%;padding:2px 10px;border:1px dashed var(--line2);background:transparent;color:var(--muted);font-size:12px;list-style:none}.notes>summary::-webkit-details-marker{display:none}.notes>summary:before{content:'▸ '}.notes[open]>summary:before{content:'▾ '}.notes>summary:hover{color:var(--bright)}
 .uchip{font-size:11px;color:var(--muted);white-space:nowrap}
+.tier-badge{font-size:11px;padding:0 5px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap;line-height:1.5}
+.tier-badge.host{border-color:var(--warn);color:var(--warn)}
 .card.approval{border:1px solid var(--warn);border-left:2px solid var(--warn);background:color-mix(in srgb,var(--warn) 7%,var(--panel))}
 .card.approval .ap-cmd{font-size:13px;background:var(--panel2);border:1px solid var(--line);padding:6px 8px;white-space:pre-wrap;word-break:break-all;margin:6px 0;max-height:45vh;overflow:auto}
 .card.approval .ap-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
@@ -253,7 +276,7 @@ button.sm.showall{margin-top:6px}
 .crow.over{scrollbar-color:var(--line) transparent}
 .crow>*{flex:none}
 .cmore{display:inline-flex;align-items:center;gap:6px}
-#model{width:144px}#effort{width:96px}#mode{width:124px}#mode.bypass{border-color:var(--danger);color:var(--danger)}
+#model{width:144px}#effort{width:96px}#mode{width:112px}#mode.bypass{border-color:var(--danger);color:var(--danger)}#isolation{width:120px}#isolation.host{border-color:var(--warn);color:var(--warn)}#isolation.warn{border-color:var(--danger);color:var(--danger)}
 .cbar select{text-overflow:ellipsis}
 .cact{display:flex;align-items:center;gap:4px}
 #cfgToggle{display:none}
@@ -434,7 +457,6 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   body.has-drawer #layout{grid-template-columns:300px minmax(0,1fr)}
   #drawer{position:fixed;top:0;right:0;bottom:0;width:min(100vw,540px);z-index:45;box-shadow:var(--shadow)}
   body.has-drawer #scrim{display:block}
-  #limitBadge{display:none}
   .seg button{padding:0 5px}
   #model{width:136px}
 }
@@ -494,9 +516,11 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
 .crow.tight #ultraBtn .ul{display:none}
 .cfoot>#sess{flex:1 1 0} /* the line under the box keeps its wrap whatever model is picked (a longer English 'continues in …' would push the tabs up) */
 @media (min-width:641px){
-  /* two lines at every width: the tabs and permission·옵션 on the first, the model row alone on the second with the whole width */
+  /* two lines at every width: the tabs and permission·격리·옵션 on the first, the model row alone on the second with the whole width */
   .cbar>.seg{order:0}
-  .cbar>.cmore{order:1;flex:0 1 auto}
+  .cbar>.cmore{order:1;flex:1 1 0;min-width:0}
+  .cbar>.cmore>label.f{flex:1 1 0;min-width:0;max-width:132px}
+  .cbar>.cmore>label.f>select{flex:1 1 0;width:100%;min-width:0;max-width:100%}
   .cbar>.crow{order:2;flex:1 1 100%}
 }
 /* ---- context usage: the percent button under the box and its row per company (web/context-usage.js) ---- */
@@ -618,9 +642,22 @@ mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:var(--brigh
   .cbar .ag-full { display: none }
   .cbar .ag-short { display: inline }
   .cbar .seg button { padding: 0 5px; font-size: 12px }
+  .cbar .cmore { gap: 4px }
+  .cbar .cmore > label.f { max-width: 124px }
+  #mode, #isolation { padding: 2px 5px; font-size: 12px }
+  #optMenu > button { padding: 0 6px; font-size: 12px }
+}
+@container composebar (max-width: 540px) {
+  .cbar .seg button { padding: 0 4px; font-size: 12px }
+  #mode, #isolation { padding: 2px 4px; font-size: 12px }
+  #optMenu > button { padding: 0 5px; font-size: 12px }
 }
 @container composebar (max-width: 350px) {
   .cbar .seg button { padding: 0 3px; font-size: 11px }
+}
+@media (max-width:640px) {
+  .cbar .cmore > label.f { flex: 1 1 0; min-width: 0; max-width: none }
+  .cbar #mode, .cbar #isolation { width: 100%; min-width: 0; padding: 2px 6px; font-size: 16px }
 }
 #gwDialog { padding: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line2); width: min(568px, calc(100vw - 22px)); max-width: none; max-height: calc(100dvh - 26px); box-shadow: var(--shadow); margin: auto; border-radius: 0 }
 #gwDialog[open] { display: flex; flex-direction: column }

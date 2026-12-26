@@ -21,7 +21,7 @@ const AGY_NUDGES = 2;
 const AGENTCHAT_READ = /^mcp_agentchat_(list_conversations|conversation_status|read_conversation|delegate_status)$/;
 const AGENTCHAT_TOOL = /^mcp_agentchat_(list_conversations|conversation_status|read_conversation|delegate_status|send_to_conversation|leave_note|stop_conversation|delegate)$/; // exact names: a server merely named agentchat… does not count
 // the window's tools that ask for themselves (each change, command or new site) and refuse those in read-only and plan turns, as for Claude
-const AGENTCHAT_SELF = /^mcp_agentchat_(settings|terminal|browser)$/;
+const AGENTCHAT_SELF = /^mcp_agentchat_(settings|terminal|browser|sandbox_access)$/;
 const AGY_CREDITS_MSG = 'Antigravity 설정에 「AI 크레딧 사용(Use AI Credits)」이 켜져 있어 실행하지 않았습니다. 이 창은 구독 한도만 쓰도록 되어 있습니다. agy의 /config 또는 Antigravity 앱 설정에서 끈 뒤 다시 보내 주세요.';
 
 // Command selection needs the print policy before the ACP client can receive the MCP server list.
@@ -65,6 +65,7 @@ function createAgyPolicy({ HOME, AGY_PRINT }) {
 
 function createAgyAcp({
   launch: { AGY_BIN, PORT, IMAGE_TYPES, spawnModel, cleanChildEnv, jobKey, projEnv },
+  spawnForJob = (_job, ...args) => spawnModel(...args), reviewExternalEdit, rewritePathForHost = (_job, file) => file,
   session: { agyMcpServers, agyCreditsOn, agyLimitsRefresh, noteAgySessionModels, agyUsage, linkSession },
   turn: { broadcast, finishJob, turnTimeoutMs, timeoutLabel, versionEvent, versionToolResult },
   approvals: { approvalsOf, approvalDecide, askTool, validAttachment },
@@ -72,11 +73,16 @@ function createAgyAcp({
   steps: { stepThinkChunk, stepText, genericStepOf, stepTool, stepEnd },
 }) {
   function startAgyAcp(job, prompt) {
+    const execGen = job.execGen || 0;
+    const isCurrentGen = () => (job.execGen || 0) === execGen;
+    const sbEnv = (!job.sandbox?.disabled && job.effectiveTier && job.effectiveTier !== 'host')
+      ? job.sandboxEnv
+      : Object.fromEntries(Object.entries(job.sandboxEnv || {}).filter(([k]) => !job.accountEnv || !/^(CODEX_HOME|CLAUDE_CONFIG_DIR|HOME|USERPROFILE|APPDATA|LOCALAPPDATA)$/i.test(k)));
     let child;
     try {
-      child = treeKillOn(spawnModel(AGY_BIN, ['acp'], {
+      child = treeKillOn(spawnForJob(job, job.sandbox?.cliBin || AGY_BIN, ['acp'], {
         cwd: job.cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
-        env: cleanChildEnv({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job), ...projEnv(job) }),
+        env: cleanChildEnv({ AGENT_CHAT_PORT: String(PORT), AGENT_CHAT_JOB: job.id, AGENT_CHAT_KEY: jobKey(job), ...projEnv(job), ...job.accountEnv, ...sbEnv }),
       }));
     }
     catch (e) { return finishJob(job, { ok: false, error: T`실행 실패: ${e.message}` }); }
@@ -100,17 +106,33 @@ function createAgyAcp({
       },
     };
     job.limitMs = turnTimeoutMs();
-    const timer = job.limitMs > 0 ? setTimeout(() => { job.timedOut = true; job.child.kill(); }, job.limitMs) : null;
-    const done = (ok, error, usage, finalText) => { clearTimeout(timer); close(); finishJob(job, { ok, error, finalText, usage }); agyLimitsRefresh(); };
+    let waitMs = job.limitMs;
+    if (job.limitMs > 0) {
+      if (!job.deadlineAt) job.deadlineAt = (job.logicalStartedAtMs || Date.now()) + job.limitMs;
+      waitMs = Math.max(1, job.deadlineAt - Date.now());
+    }
+    const timer = waitMs > 0 ? setTimeout(() => {
+      if (!isCurrentGen()) return;
+      job.timedOut = true;
+      job.child?.kill();
+    }, waitMs) : null;
+    const done = (ok, error, usage, finalText) => {
+      clearTimeout(timer);
+      close();
+      if (!isCurrentGen()) return;
+      finishJob(job, { ok, error, finalText, usage });
+      agyLimitsRefresh();
+    };
     const why = e => (job.timedOut ? T`시간 초과(${timeoutLabel(job.limitMs)})로 중단` : job.preempted ? T('새 요청으로 전환되어 중단') : job.stopped ? T('사용자가 중단') : String((e && e.message) || e || T('오류')).slice(0, 400));
     child.stdin.on('error', () => {});
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', text => { stderr = (stderr + text).slice(-20000); });
     child.stdout.on('data', text => {
+      if (!isCurrentGen()) return;
       buf += text; let i;
       while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line || !isCurrentGen()) continue;
         let m; try { m = JSON.parse(line); } catch (e) { continue; }
         if (m.method && m.id !== undefined) { // the CLI asks this client
           if (m.method === 'session/request_permission') {
@@ -120,7 +142,7 @@ function createAgyAcp({
             });
           }
           else send({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'not supported by this client' } });
-        } else if (m.method) { if (m.method === 'session/update' && live) agyUpdate(job, (m.params && m.params.update) || {}); }
+        } else if (m.method) { if (m.method === 'session/update' && live && isCurrentGen()) agyUpdate(job, (m.params && m.params.update) || {}); }
         else {
           const w = waiting.get(m.id);
           if (!w) continue;
@@ -138,12 +160,12 @@ function createAgyAcp({
       let s;
       if (job.resumeId) {
         // resume keeps the earlier turns out of the stream; load (older builds) replays them, which `live` keeps off the page
-        s = await call('session/resume', { sessionId: job.resumeId, cwd: job.cwd, mcpServers }).catch(e => {
+        s = await call('session/resume', { sessionId: job.resumeId, cwd: job.sandbox?.cliBin ? '/workspace' : job.cwd, mcpServers }).catch(e => {
           if (gone()) throw e;
-          return call('session/load', { sessionId: job.resumeId, cwd: job.cwd, mcpServers });
+          return call('session/load', { sessionId: job.resumeId, cwd: job.sandbox?.cliBin ? '/workspace' : job.cwd, mcpServers });
         });
         job.sessionId = job.resumeId;
-      } else { s = await call('session/new', { cwd: job.cwd, mcpServers }); job.sessionId = s.sessionId; }
+      } else { s = await call('session/new', { cwd: job.sandbox?.cliBin ? '/workspace' : job.cwd, mcpServers }); job.sessionId = s.sessionId; }
       if (!job.sessionId) throw new Error(T('Antigravity 세션을 만들지 못했습니다'));
       noteAgySessionModels(s);
       linkSession(job); broadcast('job.session', { jobId: job.id, sessionId: job.sessionId });
@@ -211,17 +233,27 @@ function createAgyAcp({
     const opt = re => { const o = (p.options || []).find(x => re.test(String(x.kind || ''))); return o ? o.optionId : null; };
     const yes = () => opt(/^allow_once$/) || opt(/^allow/), no = () => opt(/^reject_once$/) || opt(/^reject/);
     const name = String(tc.name || tc.kind || 'tool'), kind = String(tc.kind || '');
-    const file = String(args.Path || args.AbsolutePath || args.TargetFile || ((tc.locations || [])[0] || {}).path || '');
+    const rawFile = String(args.Path || args.AbsolutePath || args.TargetFile || ((tc.locations || [])[0] || {}).path || '');
+    const file = rawFile ? rewritePathForHost(job, rawFile) : '';
     const target = String(args.CommandLine || file || args.Url || args.Query || tc.title || '').slice(0, 300);
     const refuse = (reason, tag) => { job.agyDenied = `${name} ${target}`.trim(); job.agyWhy = reason; job.agyRefused = tc.toolCallId || ''; broadcast('job.tool', { jobId: job.id, name, detail: `${target.slice(0, 180)} (${tag})` }); stepEnd(job, tc.toolCallId, 'fail', `(${tag})`); return no(); };
     // the chat server applies its own rules to the conversation tools (a read-only turn cannot send or stop); only a safe turn asks, as Claude's does
     if (job.agentTools && AGENTCHAT_TOOL.test(name) && (AGENTCHAT_READ.test(name) || job.mode !== 'safe')) return yes();
     if (job.agentTools && AGENTCHAT_SELF.test(name)) return yes(); // the tool asks or refuses for itself: a card here would only ask twice
-    if (kind === 'read' && file && validAttachment({ path: file })) return yes(); // a file the user attached through this page
+    if (kind === 'read' && rawFile) {
+      const revMapped = job.sandbox?.attachmentMap
+        ? Object.entries(job.sandbox.attachmentMap).find(([, v]) => v === rawFile)?.[0] || file
+        : file;
+      if (validAttachment({ path: revMapped })) return yes(); // a file the user attached through this page
+    }
     const writes = /^(edit|delete|move|execute|switch_mode)$/.test(kind); // switch_mode: leaving plan or read-only on the model's own initiative
-    if (/^(edit|delete|move)$/.test(kind) && file && !/[\\/]\.gemini[\\/]antigravity-cli[\\/]/i.test(file)) captureTouchedBefore(job, file);
+    if (/^(edit|delete|move)$/.test(kind) && file && !/[\\/]\.gemini[\\/]antigravity-cli[\\/]/i.test(file)) captureTouchedBefore(job, rewritePathForHost(job, file));
     if (job.mode === 'readonly' && writes) return refuse(byLang('이 턴은 읽기 전용이라 방금 요청은 실행할 수 없다', 'this turn is read-only, so the request just made cannot run'), T('읽기 전용이라 거부'));
     if (job.mode === 'plan' && writes) return refuse(byLang('이 턴은 계획만 세우는 턴이라 방금 요청은 실행할 수 없다', 'this turn only makes a plan, so the request just made cannot run'), T('계획 모드라 거부'));
+    if (kind === 'edit' && file && reviewExternalEdit) {
+      const result = await reviewExternalEdit(job, file, name);
+      if (result) return over() ? null : result.ok ? yes() : no();
+    }
     if (job.mode === 'bypass') { broadcast('job.tool', { jobId: job.id, name, detail: T`${target.slice(0, 180)} (자동 허용)` }); return yes(); } /* 권한 무시: every request is allowed, deleting and moving included; nothing is asked (the user's choice of 2026-11-12 for 자동, moved to 권한 무시 on 2026-12-10). 자동 asks what Antigravity's own auto mode still asks about */
     if (job.allowTools && job.allowTools.has(name)) return yes();
     if (job.debateTools === 'read' && /^(read|search|fetch)$/.test(kind)) { broadcast('job.tool', { jobId: job.id, name, detail: T`${target.slice(0, 180)} (토론: 조회 자동 허용)` }); return yes(); } /* a read-level debate turn: looking things up needs no question, as for Claude */
@@ -249,7 +281,8 @@ function createAgyAcp({
     }
     if (k !== 'tool_call' && k !== 'tool_call_update') return;
     const args = u.rawInput || u.args || {}; const name = String(u.name || u.kind || 'tool');
-    const file = String(args.Path || args.AbsolutePath || args.TargetFile || ((u.locations || [])[0] || {}).path || '').replace(/^\/(?=[A-Za-z]:)/, ''); // finished calls report /C:/…
+    const rawFile = String(args.Path || args.AbsolutePath || args.TargetFile || ((u.locations || [])[0] || {}).path || '').replace(/^\/(?=[A-Za-z]:)/, ''); // finished calls report /C:/…
+    const file = rawFile ? rewritePathForHost(job, rawFile) : '';
     const detail = String(args.CommandLine || file || args.Query || args.Url || args.SearchDirectory || u.title || '').slice(0, 200);
     const what = String(args.CommandLine || file || args.Query || args.Url || args.SearchDirectory || '');
     const lab = genericStepOf(name, what); if (u.title && !/^mcp_/.test(name)) lab.label = String(u.title); // the CLI's own one-line title of the call

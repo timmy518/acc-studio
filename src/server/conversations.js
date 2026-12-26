@@ -170,6 +170,17 @@ function createConversations({
     const owner = new Map();
     for (const e of getEntries()) if (e.session_id && e.role !== 'note' && !owner.has(e.session_id)) owner.set(e.session_id, e.agent);
     for (const a of apps) if (!owner.has(a.session_id)) owner.set(a.session_id, a.agent);
+    // A new send already owns its session before the answer hook runs. Some
+    // providers have no transcript yet, or mark a native session as an import.
+    // Use only assigned user sessions, never workers or a fork's parent.
+    const live = [];
+    for (const agent of AGENTS) for (const j of getRunning()[agent]) {
+      if (!j.sessionId || !j.startedAt) continue;
+      const fork = j.kind === 'fork' && j.root;
+      if (!fork && (j.kind || j.worker || j.branchOf || j.studio || j.resumeId || j.fork || j.freshFrom || j.crossFrom)) continue;
+      if (!owner.has(j.sessionId)) owner.set(j.sessionId, agent);
+      live.push({ agent, j, fork });
+    }
     const byId = new Map();
     for (const e of getEntries()) {
       if (!e.session_id) continue;
@@ -182,11 +193,20 @@ function createConversations({
       if (e.role === 'user' && !s.title && !isAutomated(String(e.summary || ''))) s.title = stripContext(String(e.summary)).trim().slice(0, 120);
       if (e.role !== 'user' && e.role !== 'note' && !s.firstAnswer) s.firstAnswer = String(e.summary || '').trim().slice(0, 120);
     }
-    // A fork can be opened and resumed before its first turn reaches the history log.
-    for (const agent of AGENTS) for (const j of getRunning()[agent]) {
-      if (j.kind !== 'fork' || !j.root || !j.sessionId) continue;
+    // Merge by provider and session ID. The normal link map groups a batch,
+    // and real entries own its timestamps and count as soon as they arrive.
+    for (const { agent, j, fork } of live) {
       const k = agent + '|' + j.sessionId;
-      if (!byId.has(k)) byId.set(k, { agent, session_id: j.sessionId, cwd: j.cwd, project: path.basename(j.cwd), title: j.forkName, first_ts: j.startedAt, last_ts: j.startedAt, count: 0, source: 'log' });
+      const title = fork ? j.forkName : stripContext(j.text).trim().slice(0, 120);
+      const recorded = byId.get(k);
+      if (recorded) {
+        recorded.live = true;
+        if (!recorded.title) recorded.title = title;
+        continue;
+      }
+      const cwd = j.cwd || '';
+      byId.set(k, { agent, session_id: j.sessionId, cwd, project: path.basename(cwd), title,
+        first_ts: j.startedAt, last_ts: j.startedAt, count: 0, source: 'log', live: true });
     }
     // A session this window ran whose turn ended without an answer (stopped or failed) has nothing in the log: the CLI's hook writes a turn
     // when it ends with an answer. It still belongs to its conversation (a turn moved to a fresh session by the context threshold), or is
@@ -224,7 +244,7 @@ function createConversations({
       if (!g.first_ts || String(s.first_ts) < String(g.first_ts)) { g.first_ts = s.first_ts; g.title = s.title; g.appTitle = s.appTitle || g.appTitle; g.cwd = s.cwd; g.project = s.project; g.source = s.source; }
       if (s.session_id === root) { g.rootTitle = s.title; g.rootAppTitle = s.appTitle || null; g.cwd = s.cwd || g.cwd; g.project = s.project || g.project; }
       if (!(getSessions().branchSessions && getSessions().branchSessions[s.session_id]) && (!g.latestTs[s.agent] || String(s.last_ts) > String(g.latestTs[s.agent]))) { g.latestTs[s.agent] = s.last_ts; g.latest[s.agent] = s.session_id; }
-      if (getSessions().created[s.session_id]) g.webchat = true;
+      if (s.live || getSessions().created[s.session_id]) g.webchat = true;
     }
     const list = [];
     const links = claudeAppLinks();

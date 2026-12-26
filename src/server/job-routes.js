@@ -1,4 +1,5 @@
 'use strict';
+const { asIsolation } = require('./sandbox-runtime');
 
 const fs = require('node:fs');
 const { randomUUID } = require('node:crypto');
@@ -290,11 +291,13 @@ function createJobRoutes({
     if (ultracode && !/\bultracode\b/i.test(text)) text = ultraLine() + '\n' + text;
     const job = {
       id: nextJobId(),
+      userText: String(b.text || '').trim(),
       fromLocal: isLoopback ? !!isLoopback(req) : undefined,
       agent,
       text,
       cwd,
       mode,
+      isolation: asIsolation(b.isolation || defaultsOf().isolation),
       model,
       effort,
       attachments,
@@ -426,6 +429,7 @@ function createJobRoutes({
       text: prompt,
       cwd: conv.cwd && fs.existsSync(conv.cwd) ? conv.cwd : defaultCwd(),
       mode,
+      isolation: asIsolation(b.isolation || defaultsOf().isolation),
       model: model || lc.model,
       effort: effort || lc.effort,
       attachments: [],
@@ -461,6 +465,7 @@ function createJobRoutes({
       text,
       cwd,
       mode,
+      isolation: asIsolation(b.isolation || defaultsOf().isolation),
       model,
       effort,
       attachments: [],

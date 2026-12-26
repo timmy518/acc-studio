@@ -3,6 +3,15 @@
 // server; this factory does not start timers or call a model on its own.
 const fs = require('fs');
 const path = require('path');
+const { TIER_RANK, asIsolation } = require('./sandbox-runtime');
+
+function stricterTier(a, b) {
+  const va = a && Object.hasOwn(TIER_RANK, a) ? a : null;
+  const vb = b && Object.hasOwn(TIER_RANK, b) ? b : null;
+  if (!va) return vb;
+  if (!vb) return va;
+  return TIER_RANK[va] >= TIER_RANK[vb] ? va : vb;
+}
 
 function createSchedules({
   getSessions, getCache, isRestarting, nextJobId,
@@ -39,7 +48,12 @@ function createSchedules({
   function runSchedule(sch, why) {
     if (sch.kind === 'digest') return runDigest(sch, why);
     if (!sch.text || !sch.cwd || !fs.existsSync(sch.cwd)) { sch.lastRun = new Date().toISOString(); sch.lastResult = { ok: false, error: T('폴더나 지시가 비어 있습니다'), at: sch.lastRun }; saveSessions(); return null; }
-    const job = { id: nextJobId(), agent: asAgent(sch.agent), text: sch.text, cwd: sch.cwd, mode: asMode(sch.mode), model: sch.model || '', effort: sch.effort || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), kind: 'schedule', scheduleId: sch.id, scheduleName: sch.name };
+    const rawIso = sch.isolation || getSessions?.()?.settings?.defaults?.isolation;
+    const isolation = rawIso ? asIsolation(rawIso) : undefined;
+    const minTier = stricterTier(sch.minTier, ['win', 'container'].includes(isolation) ? isolation : null);
+    const job = { id: nextJobId(), agent: asAgent(sch.agent), text: sch.text, cwd: sch.cwd, mode: asMode(sch.mode),
+      ...(isolation ? { isolation } : {}), ...(minTier ? { minTier } : {}),
+      model: sch.model || '', effort: sch.effort || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), kind: 'schedule', scheduleId: sch.id, scheduleName: sch.name };
     if (sch.conv === 'same' && sch.root) { try { attachToConversation(job, sch.root, false); } catch (e) { /* start fresh */ } }
     job.onDone = j => {
       sch.lastRun = j.finishedAt; sch.lastResult = { ok: j.ok, error: j.error || null, sessionId: j.sessionId || null, at: j.finishedAt, why };

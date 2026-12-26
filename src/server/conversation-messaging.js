@@ -3,6 +3,15 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const { createMessenger } = require('./agent-messages');
+const { TIER_RANK } = require('./sandbox-runtime');
+
+function stricterTier(a, b) {
+  const va = a && Object.hasOwn(TIER_RANK, a) ? a : null;
+  const vb = b && Object.hasOwn(TIER_RANK, b) ? b : null;
+  if (!va) return vb;
+  if (!vb) return va;
+  return TIER_RANK[va] >= TIER_RANK[vb] ? va : vb;
+}
 
 // One messenger per server. Look up usage and the queue at delivery time, including when a
 // running recipient exits and a message has to become a separate turn or a note.
@@ -175,7 +184,22 @@ function createConversationMessaging({
     const same = me && me.agent === agent; const lc = lastChoiceFor(c.root, agent);
     const label = asUser ? byLang(`[사용자 지시 전달 · ${myLabel}가 옮김] ${msg}`, `[User instruction passed on · carried by ${myLabel}] ${msg}`) : byLang(`[다른 대화의 모델이 보냄: ${myLabel}] ${msg}`, `[Sent by a model of another conversation: ${myLabel}] ${msg}`);
     const mode = agent === 'claude' && me?.mode === 'bypass' ? 'auto' : (me?.mode || 'safe');
-    const job = { id: nextJobId(), agent, text: `${head}${label}`, cwd: c.cwd && fs.existsSync(c.cwd) ? c.cwd : defaultCwd(), mode, model: (same && me.model) || lc.model || '', effort: (same && me.effort) || lc.effort || '', attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(), relayFrom: myRoot || 'agent', relayBy: 'agent', relayKind: asUser ? 'instruction' : 'peer', relayDepth: ((me && me.relayDepth) || 0) + 1, kind: 'relay' };
+    const minTier = stricterTier(
+      me?.effectiveTier,
+      stricterTier(me?.minTier, ['win', 'container'].includes(me?.isolation) ? me.isolation : null)
+    );
+    const job = {
+      id: nextJobId(), agent, text: `${head}${label}`,
+      cwd: c.cwd && fs.existsSync(c.cwd) ? c.cwd : defaultCwd(),
+      mode,
+      ...(me?.isolation ? { isolation: me.isolation } : {}),
+      ...(minTier ? { minTier } : {}),
+      ...(me?.id ? { parentJobId: me.id } : {}),
+      model: (same && me.model) || lc.model || '', effort: (same && me.effort) || lc.effort || '',
+      attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(),
+      relayFrom: myRoot || 'agent', relayBy: 'agent', relayKind: asUser ? 'instruction' : 'peer',
+      relayDepth: ((me && me.relayDepth) || 0) + 1, kind: 'relay',
+    };
     attachToConversation(job, c.root, false); enqueue(job);
     return job;
   }

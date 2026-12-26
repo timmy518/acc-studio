@@ -39,6 +39,15 @@ const emptyDay = usageApi.usageReport({from:'2024-02-29',to:'2024-02-29'});
 const pre = `<script>
 window.testErrors=[];window.addEventListener('error',e=>testErrors.push(e.message));
 localStorage.clear();
+window.headerReads=[];
+window.afterReload = sessionStorage.getItem('test.reload') === 'yes';
+sessionStorage.removeItem('test.reload');
+if (!afterReload) sessionStorage.removeItem('agentchat.headerLimits');
+const sampleLimits = {
+ claude:{plan:'private test plan',windows:{five_hour:{pct:31},seven_day:{pct:19}}},
+ codex:{windows:{seven_day:{pct:43}}},
+ antigravity:{windows:{five_hour:{pct:0},seven_day:{pct:100}}}
+};
 window.testConvs=[{root:'ctx-chat',members:['ctx-chat','cx-1'],agents:['claude','codex'],latest:{claude:'ctx-chat',codex:'cx-1'},agent:'claude',name:'Ctx Chat',cwd:'C:/work',project:'ctx',last_ts:'2026-12-10T01:05:00Z',webchat:true},
  {root:'ctx-two',members:['ctx-two','g-1'],agents:['antigravity'],latest:{antigravity:'g-1'},agent:'antigravity',name:'Ctx Two',cwd:'C:/work',project:'ctx',last_ts:'2026-12-10T02:00:00Z',webchat:true}];
 window.ctxAsked=[];const CTX=${JSON.stringify(CTX)};
@@ -46,6 +55,10 @@ window.EventSource=class {constructor(){this.handlers={}}addEventListener(name,f
 window.fetch=async(url,opts)=>{
  let data={};
  if(url==='/api/sessions')data={sessions:testConvs};
+ else if(url==='/api/usage?days=1'){
+   headerReads.push({root:opts.headers['X-ACC-Conversation'],before:document.querySelector('#limitBadge').textContent});
+   data={limits:sampleLimits};
+ }
  else if(url==='/api/usage?from=2024-02-29&to=2024-02-29')data=${JSON.stringify(emptyDay)};
  else if(url==='/api/usage?days=7')data=${JSON.stringify(usageApi.usageReport(7))};
  else if(url.startsWith('/api/usage?'))data=${JSON.stringify(usage)};
@@ -64,6 +77,33 @@ const R=e=>e.getBoundingClientRect();const apart=(a,b)=>{const x=R(a),y=R(b);ret
 const en=I18N.lang==='en';
 try{
  await until(()=>typeof state!=='undefined'&&state.meta&&state.meta.models&&state.convsReady);
+ const header=$('#limitBadge'),chips=[...header.querySelectorAll('.lim')];
+ const displayed=()=>[...header.querySelectorAll('strong')].map(el=>el.textContent).join(',');
+ const measured=()=>chips.every(el=>R(el).width>0&&R(el).left>=0&&R(el).right<=W+1&&
+   el.scrollWidth<=el.clientWidth+1&&R(el).bottom<=R($('header')).bottom+1&&
+   [...el.children].every(ch=>R(ch).left>=R(el).left-1&&R(ch).right<=R(el).right+1))&&
+   ['#fText','#filterBtn','#toolsBtn','#settingsBtn'].every(sel=>apart(header,$(sel))&&R($(sel)).right<=W+1);
+ if(W===1366&&!afterReload){
+   // Age the same tab's real snapshot by six hours, then reload the page at #c=ctx-chat.
+   const key='agentchat.headerLimits', cached=JSON.parse(sessionStorage.getItem(key));
+   if(cached){
+     cached.time-=6*3600000;
+     cached.limits.claude.windows.five_hour.resetsAt=new Date(Date.now()-1000).toISOString();
+     sessionStorage.setItem(key,JSON.stringify(cached));
+   }
+   sessionStorage.setItem('test.reload','yes');
+   location.reload();return;
+ }
+ if(afterReload){
+   const before=headerReads[0]?.before||'';
+   check('a real reload restores the unexpired figures before the first response',
+     before.includes('19%')&&before.includes('43%')&&before.includes('100%')&&!before.includes('31%'),before);
+ }
+ check('startup reads the selected conversation once, with all three model labels in place',
+   headerReads.length===1&&headerReads[0].root==='ctx-chat'&&['Claude','Codex','Antigravity'].every(a=>headerReads[0].before.includes(a)),headerReads);
+ check('three visible chips, including zero, weekly-only and 100%, fit beside or below the controls',
+   chips.length===3&&measured()&&displayed()==='31%,19%,'+(en?'None':'없음')+',43%,0%,100%',[displayed(),R(header),chips.map(R)]);
+ check('the tab stores only the header data',!sessionStorage.getItem('agentchat.headerLimits')?.includes('private test plan'));
  const bar=$('#updateNotice'),refresh=$('#staleBtn'),action=$('#updateAction');
  check('server stamp is available before the first build poll',updates.page==='abcd0123aa'&&bar.hidden);
  const fits=button=>R(button).width>0&&R(button).right<=innerWidth+1&&R(button).left>=0&&
@@ -105,6 +145,87 @@ try{
  checkPageBuild('abcd0123aa');
  state.meta.local=true;updates.pending=null;showUpdate();
  window.fetch=originalFetch;askYes=originalAsk;
+ if(W===1366){
+   // A busy window can get many usage.limits events before its first report arrives.
+   // Let the browser receive the first response while the trailing read is still blocked.
+   const badge=$('#limitBadge'), pending=[];
+   check('initial load shows both usage windows with the panel closed',
+     !usageOpen()&&R(badge).width>0&&badge.textContent.includes('31%')&&badge.textContent.includes('19%'),badge.innerText);
+   const limitEvent=()=>state.es.handlers['usage.limits']({});
+   const reply=pct=>({ok:true,json:async()=>({limits:{codex:{windows:{seven_day:{pct}}}}})});
+   window.fetch=(url,opts)=>url==='/api/usage?days=1'
+     ?new Promise(resolve=>pending.push({resolve,root:opts.headers['X-ACC-Conversation']}))
+     :originalFetch(url,opts);
+   await selectConv(testConvs[0]);
+   for(let n=0;n<25;n++)limitEvent();
+   check('a burst shares the in-flight header request',pending.length===1&&pending[0].root==='ctx-chat',pending.length);
+   pending[0].resolve(reply(41));await tick();
+   check('the first report appears without opening Usage',!usageOpen()&&R(badge).width>0&&badge.textContent.includes('41%'),badge.innerText);
+   await until(()=>pending.length>=2);
+   check('one trailing request follows the burst',pending.length===2,pending.length);
+   pending[1].resolve({ok:false,status:503});await tick();
+   check('a temporary outage keeps the reading',badge.textContent.includes('41%'));
+   await until(()=>pending.length>=3);
+   pending[2].resolve(reply(52));await tick();
+   check('automatic retry refreshes the header without another event',badge.textContent.includes('52%'));
+   window.dispatchEvent(new Event('online'));await tick();
+   await selectConv(testConvs[1]);
+   check('reconnection and a conversation change use their own account',pending.length===5&&pending[3].root==='ctx-chat'&&pending[4].root==='ctx-two');
+   pending[4].resolve(reply(63));await tick();pending[3].resolve(reply(74));await tick();
+   check('a late reply cannot replace a different conversation',badge.textContent.includes('63%')&&!badge.textContent.includes('74%'));
+   window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));await tick();
+   check('restoring the page checks the selected account again',pending.length===6&&pending[5].root==='ctx-two');
+   pending[5].resolve(reply(68));await tick();
+   check('the restored page shows the updated reading',badge.textContent.includes('68%'));
+   window.fetch=originalFetch;
+   badge.click();await tick();
+   check('clicking the header opens the usage panel',usageOpen()&&!!$('#usageOverview .item'));
+   check('an empty panel response keeps the selected conversation’s last reading',
+     badge.textContent.includes('68%')&&!badge.textContent.includes('52%'),badge.innerText);
+   const reads=[];
+   window.fetch=(url,opts)=>{
+     if(url.startsWith('/api/usage?'))reads.push(url);
+     return originalFetch(url,opts);
+   };
+   for(let n=0;n<10;n++){limitEvent();state.es.handlers['usage.turn']({})}
+   await until(()=>reads.length>0);
+   check('the open panel shares one refresh with the header',reads.length===1&&reads[0]==='/api/usage?days=14',reads);
+   window.fetch=originalFetch;
+   $('#usageClose').click();await tick();
+   // The first read after an idle period can return HTTP 200 with no measurements.
+   // Without events or a click, a second read must recover the same data as Tools → Usage.
+   const afterEmpty=[];
+   window.fetch=async(url,opts)=>{
+     if(!url.startsWith('/api/usage?'))return originalFetch(url,opts);
+     afterEmpty.push([url,opts.headers['X-ACC-Conversation']]);
+     return afterEmpty.length===1 ? {ok:true,json:async()=>({limits:{claude:null,codex:null,antigravity:null}})} : reply(84);
+   };
+   await selectConv(testConvs[0]);await tick();
+   check('no figures from another conversation while a new one has no readings',
+     !usageOpen()&&!badge.textContent.includes('%')&&chips.length===3&&measured(),badge.innerText);
+   await until(()=>afterEmpty.length===2);await tick();
+   check('empty first response recovers through the normal panel query while the panel stays closed',
+     afterEmpty[1][0]==='/api/usage?days=14'&&afterEmpty.every(x=>x[1]==='ctx-chat')&&badge.textContent.includes('84%')&&!usageOpen(),afterEmpty);
+   window.fetch=async(url,opts)=>url.startsWith('/api/usage?')
+     ?{ok:true,json:async()=>({limits:{claude:{windows:{five_hour:{pct:0},seven_day:{pct:92}}}}})}:originalFetch(url,opts);
+   await refreshUsage();
+   check('a partial update keeps another model and displays a real zero',badge.textContent.includes('84%')&&displayed().startsWith('0%,92%'),displayed());
+   window.fetch=async(url,opts)=>url.startsWith('/api/usage?')
+     ?{ok:true,json:async()=>({limits:{codex:null,claude:{windows:{five_hour:{pct:51}}}}})}:originalFetch(url,opts);
+   await refreshUsage();
+   check('an explicitly unavailable account clears its previous percentage',!badge.textContent.includes('84%')&&badge.textContent.includes('51%'),displayed());
+   let quietReads=0;
+   window.fetch=async(url,opts)=>url.startsWith('/api/usage?')?reply(++quietReads+75):originalFetch(url,opts);
+   // Chrome advances virtual time. A quiet visible tab must recover without an SSE event.
+   await new Promise(r=>setTimeout(r,61000));
+   check('a quiet minute refreshes the header once with the panel closed',
+     quietReads===1&&!usageOpen()&&badge.textContent.includes('76%'),[quietReads,badge.innerText]);
+   window.fetch=async(url,opts)=>url.startsWith('/api/usage?')?{ok:false,status:401}:originalFetch(url,opts);
+   await refreshUsage();
+   check('loss of access clears both the figures and the reload snapshot',
+     !badge.textContent.includes('%')&&!sessionStorage.getItem('agentchat.headerLimits'));
+   window.fetch=originalFetch;
+ }
  const btn=$('#ctxBtn'),act=document.querySelector('.cact');
  const kids=[...act.children];
  check('the button sits in the row under the box, after 「권한·폴더 ▾」 and before the gap',btn&&btn.closest('.cact')===act&&kids.indexOf(btn.closest('.menuwrap'))===kids.indexOf($('#cfgToggle'))+1&&kids[kids.indexOf(btn.closest('.menuwrap'))+1].classList.contains('grow'));
@@ -210,7 +331,7 @@ const harness = '<!doctype html><meta charset="utf-8"><pre id="ctx-result">waiti
   `<script>const frames=${JSON.stringify(FRAMES)},got=[];
   const next=()=>{const fr=frames[got.length];if(fr===undefined){document.getElementById('ctx-result').textContent=JSON.stringify(got.flatMap(g=>g.results));return}
     const f=document.createElement('iframe');f.title='Fixture '+fr.w+' '+fr.lang;f.width=fr.w;f.height=820;f.src='/chat?w='+fr.w+'&lang='+fr.lang+'#c=ctx-chat';document.body.appendChild(f)};
-  addEventListener('message',e=>{got.push(e.data);next()});next()</script>`;
+  addEventListener('message',e=>{got.push(e.data);document.querySelector('iframe').remove();next()});next()</script>`;
 
 async function main() {
   const server = http.createServer((req, res) => {
@@ -228,7 +349,7 @@ async function main() {
   try {
     const chrome = process.env.CHROME_BIN || path.join(process.env.ProgramFiles || '', 'Google', 'Chrome', 'Application', 'chrome.exe');
     const { stdout } = await promisify(execFile)(chrome, ['--headless=new', '--disable-background-networking', '--disable-extensions', '--no-first-run', '--hide-scrollbars',
-      '--user-data-dir=' + profile, '--window-size=1400,900', '--virtual-time-budget=30000', '--dump-dom', 'http://127.0.0.1:' + server.address().port + '/'],
+      '--user-data-dir=' + profile, '--window-size=1400,900', '--virtual-time-budget=180000', '--dump-dom', 'http://127.0.0.1:' + server.address().port + '/'],
       { windowsHide: true, timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
     const m = stdout.match(/<pre id="ctx-result">([\s\S]*?)<\/pre>/);
     if (!m || m[1] === 'waiting') throw Error('the browser checks did not finish');

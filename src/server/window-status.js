@@ -78,6 +78,7 @@ function createWindowEvents({ versions, jobs }) {
 }
 
 function createWindowStatus({
+  sandboxRuntime,
   json, windowEvents, AGENTS, LOG, LAN, PORT, sessions, norm, defaultCwd, instructionsFor,
   cache, refresh, running, queues, jobRoot, queuedView, pendingApprovals, busyReason,
   bins, leadAvailable,
@@ -115,6 +116,7 @@ function createWindowStatus({
     await refreshCodexModels();
     refresh();
     return json(res, 200, {
+      sandbox: sandboxRuntime?.metaInfo(),
       log: LOG, logSize: cache.cur.size, archives: cache.archives.size, total: cache.entries.length,
       host: os.hostname(), lang: { current: i18n.current(), chosen: i18n.chosen(), system: i18n.systemLang() },
       defaultCwd: defaultCwd(), folders: folderList(), sessions: sessions.byFolder,
@@ -136,6 +138,7 @@ function createWindowStatus({
         send('job.start', {
           ...(j.command && { command: j.command }), ...(j.worker && { worker: j.worker, delegateFrom: j.delegateFromAgent }),
           jobId: j.id, agent: j.agent, group: j.sendGroup || null, cwd: j.cwd, mode: j.mode,
+          isolation: j.isolation, effectiveTier: j.effectiveTier,
           model: j.model || '', effort: j.effort || '', resumeId: j.resumeId, root: jobRoot(j) || null,
           sessionId: j.sessionId || null, fork: !!j.fork, forkFrom: j.forkFrom || null,
           cross: !!j.crossFrom, instr: !!j.instr, text: j.text, startedAt: j.startedAt, replay: true,

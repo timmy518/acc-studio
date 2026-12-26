@@ -1,5 +1,15 @@
 'use strict';
 
+const { TIER_RANK } = require('./sandbox-runtime');
+
+function stricterTier(a, b) {
+  const va = a && Object.hasOwn(TIER_RANK, a) ? a : null;
+  const vb = b && Object.hasOwn(TIER_RANK, b) ? b : null;
+  if (!va) return vb;
+  if (!vb) return va;
+  return TIER_RANK[va] >= TIER_RANK[vb] ? va : vb;
+}
+
 const REVIEW_DEFAULT = '방금 {who}가 한 아래 답변을 검토하라. 틀린 점, 빠진 점, 더 나은 방법을 구체적으로 짚고, 맞는 부분은 짧게 확인만 하라. 필요하면 파일을 직접 읽어 확인하되 파일을 고치지는 마라. 한국어로 답하라.';
 const REVIEW_DEFAULT_EN = 'Review the answer below that {who} just gave. Point out concretely what is wrong, what is missing and what would be better, and only briefly confirm what is right. Read files yourself to check where needed, but do not change any file. Answer in English.';
 
@@ -28,8 +38,15 @@ function createAutoReview({
     const tpl = String(sessions.settings.reviewPrompt || reviewDefault()).replace(/\{who\}/g, NAME[job.agent]);
     const text = byLang(`--- ${NAME[job.agent]}의 답변 ---`, `--- ${NAME[job.agent]}'s answer ---`) + `\n${answer.slice(0, 8000)}\n${byLang('--- 끝 ---', '--- End ---')}\n${CONTEXT_END}\n${byLang('[자동 검토]', '[Auto review]')} ${tpl}`;
     const choice = lastChoiceFor(root, reviewer);
+    const minTier = stricterTier(
+      job.effectiveTier,
+      stricterTier(job.minTier, ['win', 'container'].includes(job.isolation) ? job.isolation : null)
+    );
     const review = {
       id: nextJobId(), agent: reviewer, text, cwd: job.cwd, mode: cfg.perm === 'safe' ? 'safe' : 'readonly',
+      ...(job.isolation ? { isolation: job.isolation } : {}),
+      ...(minTier ? { minTier } : {}),
+      parentJobId: job.id,
       model: (cfg.models && cfg.models[reviewer]) || choice.model,
       effort: (cfg.efforts && cfg.efforts[reviewer]) || choice.effort,
       attachments: [], resumeId: null, fork: false, status: 'new', createdAt: new Date().toISOString(),

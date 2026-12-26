@@ -3,13 +3,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { T } = require('../server/i18n');
+const { hostGitFlags } = require('../server/snapshots');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { DatabaseSync } = require('node:sqlite');
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 const id = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
-const { captureMaterials, gitHead, configFiles, sensitive, utf8 } = require('./version-inputs');
+const { captureMaterials, configFiles, sensitive, utf8 } = require('./version-inputs');
 const { privateFile, secretDir } = require('./file-journal');
 const privateName = name => sensitive(name) || secretDir.test(name) || privateFile.test(name);
 const ignore = new Set(['.git', '.jj', '.dolt', 'node_modules', '.venv', 'venv', '__pycache__', '.ssh', '.aws', '.gnupg', '.gradle', '.next', 'dist', 'build', 'target']);
@@ -115,11 +116,26 @@ function editTarget(store, job, file, excludes) {
   if (root && !inside(realish(root), realish(file))) return null;
   return { git: root && fs.existsSync(path.join(root, '.git')) ? root : null };
 }
+
+function versionGit(root, args, options) {
+  let flags;
+  try { flags = hostGitFlags(root); }
+  catch (error) { return { status: -1, error }; }
+  return spawnSync('git', [...flags, '-c', 'safe.directory=' + root.replace(/\\/g, '/'), '-C', root, ...args], {
+    windowsHide: true, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' }, ...options,
+  });
+}
+
+function gitHead(root) {
+  if (!fs.existsSync(path.join(root, '.git'))) return null;
+  const result = versionGit(root, ['rev-parse', '--verify', 'HEAD'], { encoding: 'utf8', timeout: 3000 });
+  const head = result.stdout?.trim();
+  return result.status === 0 && /^[a-f0-9]{40,64}$/.test(head) ? head : null;
+}
+
 function gitAllows(root, file) {
   if (!root) return true;
-  const check = spawnSync('git', ['-c', 'safe.directory=' + root.replace(/\\/g, '/'), '-C', root,
-    'check-ignore', '-q', '--', path.relative(root, file)], { windowsHide: true, timeout: 10000,
-    env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } });
+  const check = versionGit(root, ['check-ignore', '-q', '--', path.relative(root, file)], { timeout: 10000 });
   return check.status === 1; // tracked or not ignored; on a Git error do not retain the file
 }
 function coveredBySnapshot(store, job, file) {
@@ -328,8 +344,8 @@ class WorkVersions {
     const differs = new Set();
     const files = [...new Set(entries.map(e => e.file))];
     for (let i = 0; i < files.length; i += 200) {
-      const res = spawnSync('git', ['-c', 'safe.directory=*', '-c', 'core.quotePath=false', '--literal-pathspecs', '-C', folder, 'status', '--porcelain', '-z', '--untracked-files=all', '--', ...files.slice(i, i + 200)], {
-        windowsHide: true, timeout: 15000, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8', env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } });
+      const res = versionGit(folder, ['-c', 'core.quotePath=false', '--literal-pathspecs', 'status', '--porcelain', '-z', '--untracked-files=all', '--', ...files.slice(i, i + 200)], {
+        timeout: 15000, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' });
       if (res.status !== 0) return null;
       for (const p of porcelainPaths(res.stdout)) differs.add(normDir(p));
     }
@@ -356,9 +372,8 @@ class WorkVersions {
   snapshotGit(folder, incremental = true) {
     const real = fs.realpathSync(folder);
     if (!fs.existsSync(path.join(real, '.git'))) return null;
-    const res = spawnSync('git', ['-c', 'safe.directory=*', '-C', real, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-      windowsHide: true, timeout: 10000, maxBuffer: 32 * 1024 * 1024,
-      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' }
+    const res = versionGit(real, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      timeout: 10000, maxBuffer: 32 * 1024 * 1024,
     });
     if (res.status !== 0 || !res.stdout) return null;
     const list = res.stdout.toString('utf8').split('\0').filter(Boolean);
@@ -447,8 +462,8 @@ class WorkVersions {
   assessFolderScale(folder) {
     const real = fs.realpathSync(folder);
     if (fs.existsSync(path.join(real, '.git'))) {
-      const res = spawnSync('git', ['-c', 'safe.directory=*', '-C', real, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-        windowsHide: true, timeout: 6000, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' }
+      const res = versionGit(real, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+        timeout: 6000, maxBuffer: 32 * 1024 * 1024,
       });
       if (res.status === 0 && res.stdout) {
         const count = res.stdout.toString('utf8').split('\0').filter(Boolean).length;

@@ -209,6 +209,24 @@ try{
  check('Search includes history outside the current window',$('#list').querySelectorAll('.card').length===1&&$('#list .body').textContent.includes('entry 0'));
  state.f.text='';state.entries=oldEntries;
  window.fetch=normalFetch;
+ // The second provider may connect after the first one has opened the row.
+ // No list refresh is requested between the session event and these checks.
+ const originalList=structuredClone(testConvs);
+ const selectedTags=()=>[...document.querySelectorAll('#convs .conv.sel .t .tag')].map(x=>x.textContent).join(',');
+ const lateJob={jobId:'late-model',agent:'antigravity',group:'multi',root,startedAt:entry.ts,text:'paired send'};
+ const connected={jobId:lateJob.jobId,root,sessionId:'late-session'};
+ onEvent('job.start',lateJob);await tick();
+ check('No model label before its session is assigned',selectedTags()==='Codex');
+ onEvent('job.session',connected);await tick();
+ check('The same row immediately shows both models',selectedTags()==='Codex,Antigravity'&&state.sel.root===root&&state.convs.length===2);
+ check('The selected banner includes the late provider',!!document.querySelector('#banner .tag.antigravity'));
+ onEvent('job.session',connected);await tick();
+ check('Repeated session events do not duplicate models or sessions',selectedTags()==='Codex,Antigravity'&&state.sel.members.filter(x=>x==='late-session').length===1);
+ window.testConvs=structuredClone(originalList);await loadConvs();await tick();
+ check('A slow list snapshot cannot remove the new label',selectedTags()==='Codex,Antigravity'&&state.sel.members.includes('late-session'));
+ check('The other conversation keeps its own models',state.convs.find(c=>c.root==='nas-terminal').agents.join(',')==='codex');
+ onEvent('job.start',{...lateJob,agent:'claude',jobId:'joined-on-reconnect',sessionId:'third-session',replay:true});await tick();
+ check('Replayed batch members use the same stable order',selectedTags()==='Claude,Codex,Antigravity');
  check('No browser runtime errors',testErrors.length===0);
 }catch(e){results.push({name:'test exception',ok:false,error:e.stack})}
 const out=document.createElement('pre');out.id='routing-result';out.textContent=JSON.stringify(results);document.body.appendChild(out);
