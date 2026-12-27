@@ -64,7 +64,7 @@ function createWindowHttp() {
   }
 
   function createHandler({
-    accounts, access, isLoopback, busyReason, restartBlocker, scheduleExit, live,
+    accounts, access, isLoopback, busyReason, restartBlocker, scheduleExit, live, releaseUpdate,
     pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
     clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
     jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,
@@ -163,6 +163,28 @@ function createWindowHttp() {
         }
 
         if (accounts && url.pathname === '/api/ai-accounts') return await accounts(req, res);
+        if (releaseUpdate && url.pathname === '/api/releases') {
+          if (!local || req.headers['x-agent-chat'] !== '1') {
+            return json(res, 403, { error: T('이 PC의 창에서만 할 수 있습니다') });
+          }
+          if (req.method === 'GET') return json(res, 200, await releaseUpdate().check());
+          if (req.method !== 'POST') return json(res, 405, { error: 'GET or POST' });
+          let body;
+          try { body = JSON.parse(await readBody(req, 1024)); }
+          catch { return json(res, 400, { error: 'Invalid JSON' }); }
+          const keys = body && typeof body === 'object' ? Object.keys(body).sort().join(',') : '';
+          if (keys === 'check' && body.check === true) return json(res, 200, await releaseUpdate().check(true));
+          if (keys !== 'id,sha,version' || !Number.isSafeInteger(body.id) || typeof body.sha !== 'string' ||
+              typeof body.version !== 'string') return json(res, 400, { error: 'Expected release confirmation' });
+          // Installing executable code always needs the window key, even
+          // while idle when ordinary settings POSTs may omit it.
+          if (access.hasValidWindowKey && !access.hasValidWindowKey(req)) {
+            return json(res, 401, { ok: false, windowKeyRequired: true, error: T('창 인증 열쇠가 필요합니다') });
+          }
+          const result = await releaseUpdate().install(body);
+          if (result.body.ok) result.body.pageBuild = live.pageBuild();
+          return json(res, result.status, result.body);
+        }
         if (live && url.pathname === '/api/reload') {
           if (!isLoopback(req) || req.headers['x-agent-chat'] !== '1') {
             return json(res, 403, { error: T('이 PC의 창에서만 할 수 있습니다') });

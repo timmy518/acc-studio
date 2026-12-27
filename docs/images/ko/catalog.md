@@ -8,12 +8,15 @@
 | 파일 | 화면 · 상태 | 만든 방법 |
 |---|---|---|
 | **chat-overview**<br>[그림](dark/chat-overview.png) | **대화창 전체** · 1366px<br>대화 「장바구니 합계 버그 수정」을 고르고 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널. | 실제 |
+| **chat-update-github**<br>[그림](dark/chat-update-github.png) | **GitHub 새 버전 알림** · 1366px<br>서버 PC 상단에 현재 버전과 GitHub의 새 정식 버전이 표시됩니다. | 시연용 배포 정보 |
+| **chat-update-review**<br>[그림](dark/chat-update-review.png) | **배포 내용 확인과 설치** · 1366px<br>변경 내용을 읽고 나중에 또는 업데이트를 선택합니다. | 시연용 배포 정보 |
+| **chat-update-review-mobile**<br>[그림](dark/chat-update-review-mobile.png) | **좁은 창에서 배포 내용 확인** · 390px<br>서버 PC에서 창을 좁혀도 변경 내용과 설치 버튼을 볼 수 있습니다. | 시연용 배포 정보 |
 | **chat-update-pending**<br>[그림](dark/chat-update-pending.png) | **상단 업데이트 안내 · 무중단 적용** · 1366px<br>서버 PC에 복사한 버전이 실행 중인 버전과 다를 때 두 버전을 보여 줍니다. 무중단 적용을 누르면 확인한 뒤 새 파일을 검사합니다. | 실제 |
 | **chat-update-restart**<br>[그림](dark/chat-update-restart.png) | **상단 업데이트 안내 · 서버 다시 시작** · 1366px<br>실행 중에 교체할 수 없는 파일이 바뀌면 작업을 마친 뒤 서버를 다시 시작하도록 안내합니다. | 실제 |
 | **chat-update-retry**<br>[그림](dark/chat-update-retry.png) | **상단 업데이트 안내 · 적용 실패** · 1366px<br>파일 검사에 실패하면 기존 코드로 작업을 계속합니다. 오류는 버튼 아래에 보이고, 새 파일을 확인한 뒤 다시 적용할 수 있습니다. | 실제 |
 | **chat-update-ready**<br>[그림](dark/chat-update-ready.png) | **상단 업데이트 안내 · 새로고침** · 1366px<br>서버가 새 버전을 적용하면 열린 창에서 새로고침할 수 있습니다. 쓰던 글과 선택한 대화는 유지됩니다. | 실제 |
 | **chat-limits**<br>[그림](dark/chat-limits.png) | **위쪽 줄 · 구독 한도 표시** · 1366px<br>패널을 열지 않아도 각 모델의 5시간·주간 사용률이 상단에 보입니다. Claude의 42%와 18% 등은 시연 값입니다. | 재현: 한도 값은 시연용 파일(usage-limits.json)에 미리 넣음 |
-| **chat-menu-tools**<br>[그림](dark/chat-menu-tools.png) | **「도구 ▾」 메뉴** · 1366px<br>위쪽 줄의 「도구 ▾」를 연 모습. 작업 기록·다기기 클러스터·자동 백업 화면으로 가는 링크와 옆 패널·사용량·AI 계정 관리·예약·팀·프로젝트·Codex 승인·접속 패널, 맨 아래 연결 상태. | 실제 |
+| **chat-menu-tools**<br>[그림](dark/chat-menu-tools.png) | **「도구 ▾」 메뉴** · 1366px<br>「도구 ▾」에는 작업 기록·다기기 클러스터·자동 백업 링크, 옆 패널·사용량·AI 계정 관리·예약·팀·프로젝트·Codex 승인·접속 패널, 업데이트 확인과 연결 상태가 있습니다. | 실제 |
 | **chat-menu-filter**<br>[그림](dark/chat-menu-filter.png) | **「필터」 메뉴** · 1366px<br>위쪽 줄의 「필터」를 연 모습. 보이는 항목(모델별 답변, 사용자 입력)과 전체 보기에서 폴더·컴퓨터로 좁히는 선택. | 실제 |
 | **chat-conv-list**<br>[그림](dark/chat-conv-list.png) | **대화 목록** · 1366px<br>왼쪽 대화 목록. 「고정」 묶음(⤒), 「오늘」 묶음, 모델 꼬리표, 폴더·시각·기록 수, 「교차 대화」·「이 창에서 만듦」 표시, 역할. 답을 만드는 중인 대화에는 움직이는 점이 붙습니다. | 실제 |
 | **chat-conv-list-search**<br>[그림](dark/chat-conv-list-search.png) | **대화 목록 · 찾기와 숨긴 대화** · 1366px<br>「대화 찾기」에 「메모」를 넣고 「숨긴 대화」를 켠 모습. 숨긴 대화가 「(숨김)」 표시와 함께 보입니다. | 실제 |
@@ -82,7 +85,7 @@
 | **chat-panel-projects-all**<br>[그림](dark/chat-panel-projects-all.png) | **프로젝트 패널 · 대화를 고르지 않음** · 1366px<br>대화를 고르지 않고 연 프로젝트. 안내 글, 「프로젝트 N개」 목록(시연: 「쇼핑몰 서비스」의 이름·id·대화 수와 「이름」·「상위」·「폴더 추가」·「삭제」, 폴더 줄 「⌂ 경로 · 역할」(버전을 추적하는 폴더면 「· 버전 추적」이 붙음)과 「빼기」), 맨 아래 「새 프로젝트」. | 실제 |
 | **chat-panel-projects-clash**<br>[그림](dark/chat-panel-projects-clash.png) | **프로젝트 패널 · 메모리 폴더 경고** · 1366px<br>서로 다른 프로젝트(주문 관리, 결제 관리)의 폴더 W:\주문서와 W:\결제창이 같은 Claude 메모리 폴더 이름이 될 때 패널 위쪽에 뜨는 「⚠ Claude 메모리 폴더가 겹칩니다: …」 경고. | 재현: 한글 이름 폴더를 가진 프로젝트 둘을 찍기 직전에 만들고 찍은 뒤 지움 |
 | **chat-panel-codex**<br>[그림](dark/chat-panel-codex.png) | **Codex 승인 패널** · 1366px<br>Codex 승인: Codex가 승인을 물을 때 카드로 받을지(이 창의 카드로 받기)와 설명, 「항상 허용한 항목」 목록(시연: 「Computer Use · Google Chrome」 하나)과 「허용 취소」. | 재현: 「항상 허용」 항목 하나는 시연 설정 파일(webchat-sessions.json)에 미리 넣음 |
-| **chat-panel-access**<br>[그림](dark/chat-panel-access.png) | **접속 패널** · 1366px<br>다른 기기 접속(평문 비밀번호 방식, 프록시 모드로 띄운 서버): 다른 기기가 넣을 비밀번호(시연 값)와 「복사」, 로그인된 기기 수, 비밀번호 파일 위치(프로그램 폴더의 access\password.txt. 시연에서는 W:\acc-studio\access\password.txt), 외부 프록시 모드 안내, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「무중단 적용」, 「서버 다시 시작」. (--lan으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.) | 실제(비밀번호는 시연 값, 비밀번호 폴더는 시연 드라이브의 W:\acc-studio\access) |
+| **chat-panel-access**<br>[그림](dark/chat-panel-access.png) | **접속 패널** · 1366px<br>다른 기기 접속(평문 비밀번호 방식, 프록시 모드로 띄운 서버): 다른 기기가 넣을 비밀번호(시연 값)와 「복사」, 로그인된 기기 수, 비밀번호 파일 위치(프로그램 폴더의 access\password.txt. 시연에서는 W:\acc-studio\access\password.txt), 외부 프록시 모드 안내, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「무중단 적용」, 「업데이트 확인」, 「서버 다시 시작」. (--lan으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.) | 실제(비밀번호는 시연 값, 비밀번호 폴더는 시연 드라이브의 W:\acc-studio\access) |
 | **chat-panel-instructions**<br>[그림](dark/chat-panel-instructions.png) | **고정 지시문 패널** · 1366px<br>지시문: 모든 요청 앞에 붙는 전역 지시문과 이 폴더의 지시문, 적용할 모델. | 실제 |
 | **chat-panel-snapshots**<br>[그림](dark/chat-panel-snapshots.png) | **스냅샷 패널** · 1366px<br>스냅샷: 이 폴더에서 턴을 시작하기 전에 저장한 상태 목록과 되돌리기. | 실제 |
 | **chat-panel-review**<br>[그림](dark/chat-panel-review.png) | **자동 검토 설정 패널** · 1366px<br>「검토 설정」: 이 대화의 자동 검토 모델·권한·모델 선택과 검토 지시문. | 실제 |
@@ -116,7 +119,7 @@
 | **chat-mobile-panel**<br>[그림](dark/chat-mobile-panel.png) | **휴대폰 폭 · 패널** · 375px<br>휴대폰 폭에서 ⚙ 설정 패널을 연 모습. 패널이 화면 전체를 덮습니다. | 실제 |
 | **login**<br>[그림](dark/login.png) | **로그인 화면** · 1366px<br>이 PC가 아닌 기기에서 처음 열 때 나오는 비밀번호 화면(평문 비밀번호 방식, 대화창과 같은 테마). 「비밀번호」 칸, 그 아래 비밀번호 파일을 알려 주는 안내 줄, 「들어가기」. 기본 배치에서 안내 줄은 「비밀번호: 프로그램 폴더의 access\password.txt 첫 줄」이고, 시연처럼 비밀번호 폴더(LIVE_VIEW_TOKEN_DIR)가 프로그램 폴더 밖이면 끝의 폴더 이름만 보입니다(「비밀번호: 서버 PC의 …\acc-studio\access\password.txt 첫 줄」). 로그인 전 화면이라 전체 경로는 보이지 않습니다. | 실제(다른 기기에서 온 요청처럼 보이도록 X-Forwarded-For 헤더를 붙여 엶. 비밀번호 폴더는 시연 드라이브의 W:\acc-studio\access) |
 | **login-hash**<br>[그림](dark/login-hash.png) | **로그인 화면 · 해시 방식** · 1366px<br>해시 비밀번호 방식(login-auth.json)으로 뜬 서버의 로그인 화면. 「접속 비밀번호」 칸, 「들어가기」, 그 아래 「비밀번호를 잊으셨나요? 복구 코드로 재설정」. | 실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄운 뒤, X-Forwarded-For 헤더를 붙여 엶) |
-| **chat-panel-access-hash**<br>[그림](dark/chat-panel-access-hash.png) | **접속 패널 · 해시 방식** · 1366px<br>해시 비밀번호 방식의 「접속 보안 · 비밀번호 / 복구 코드」 패널. 인증 방식, 로그인된 기기 수, 비상 복구 코드 등록 여부, 「다른 기기 모두 로그아웃」, 이 PC에서만 보이는 「무중단 적용」, 비밀번호 변경 칸, 복구 코드 새로 발급 칸. | 실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄움) |
+| **chat-panel-access-hash**<br>[그림](dark/chat-panel-access-hash.png) | **접속 패널 · 해시 방식** · 1366px<br>해시 비밀번호 방식의 「접속 보안 · 비밀번호 / 복구 코드」 패널. 인증 방식, 로그인된 기기 수, 비상 복구 코드 등록 여부, 「다른 기기 모두 로그아웃」, 이 PC에서만 보이는 「무중단 적용」과 「업데이트 확인」, 비밀번호 변경 칸, 복구 코드 새로 발급 칸. | 실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄움) |
 | **versions-overview**<br>[그림](dark/versions-overview.png) | **작업 기록 · 대화별 통합 기록** · 1366px<br>작업 기록 화면의 기본 보기(대화별 통합 기록)에서 「장바구니 합계 버그 수정」을 고른 모습. | 실제 |
 | **versions-turn-card**<br>[그림](dark/versions-turn-card.png) | **작업 기록 · 턴 카드** · 1366px<br>장바구니 합계를 고친 턴에서 「응답 보기」를 펼친 모습. 아래에 「질문·발언」, 「변경 Diff」, 「수행 단계」가 있습니다. | 실제 |
 | **versions-highlights**<br>[그림](dark/versions-highlights.png) | **작업 기록 · 질문·발언 모아보기** · 1366px<br>질문자와 답변자, 생각, 중간 발언과 하위 작업을 모은 화면. 질문 번호, 모델이나 역할로 검색하고 「원래 턴 보기」로 돌아갈 수 있습니다. | 시연용 검토를 하위 작업으로 표시하고 두 모델의 기록에 예시 문답을 추가했습니다. |

@@ -99,7 +99,23 @@ If a new conversation is waiting for capacity, open **Concurrency settings** on 
 
 **When upgrading to 1.9.2 for the first time**, the server startup code also changes. Let running and queued work finish, then [restart the server once](#restart-server). After that, the banner tracks the update. [See the three buttons](screens.md).
 
-A visible window on the server PC checks the installed `package.json` about once a minute. A different version or a previous rejection prompts the server to check the files. Windows share the result. A release published only on GitHub does not appear. If you edited files without changing the version, check manually with **Access → Apply live** or the API below.
+### Stable GitHub releases
+
+Opening a chat window on the server PC checks the latest stable release on the [official GitHub Releases page](https://github.com/timmy518/acc-studio/releases). While the window is visible, checks run about once an hour. Windows on one server share the result. Each installation checks on its own schedule, so notifications arrive at different times. A release must have a `vMAJOR.MINOR.PATCH` tag newer than the running version. Ordinary pushes, tags without a release, drafts and prereleases are excluded.
+
+1. Choose **See what’s new** in the banner. **Later** hides this release until you reopen the window or check manually. **Tools ▾ → Check for updates** works even with remote access off. The Access panel also has this button.
+2. Choose **Update**. The server rechecks the release ID, version, commit and displayed notes before downloading and verifying program files. Compatible changes take effect immediately. If prompted, finish work and choose **Restart server**. The running server keeps its existing code until you restart.
+3. Choose **⟳ Refresh** in each open window after the update. Other devices such as phones can only refresh.
+
+A clean `main` checkout from the official HTTPS URL advances only if the current commit is an ancestor of the new one. An extracted release ZIP uses the current tag and the new commit to find and download changed files. When the original files cannot be verified or a file conflicts, the update stops. Follow the [manual update steps](getting-started.md#updating) for runtime or dependency changes. The updater never runs `npm ci` or installation scripts. If validation fails it attempts to restore files. If recovery reports a problem, inspect the installation folder before restarting.
+
+Chat stays available during network failures. Checks retry after about ten minutes. Manual checks reuse results less than a minute old and respect GitHub rate limits. Set `AGENTCHAT_RELEASE_CHECK=0` when starting the server to disable external checks. Local file checks continue.
+
+**For publishers**, match the versions in `package.json` and `package-lock.json`, tag that commit with a name such as `v1.9.19`, write release notes and publish a GitHub Release marked as the latest stable version. Keep previous tags intact. Users on versions that predate this feature need one manual installation and server restart to receive future notifications.
+
+### Local installation changes
+
+A visible window on the server PC checks the installed `package.json` about once a minute. A different version or a previous rejection prompts the server to check the files. Windows share the result. A pending local change or refresh takes priority. If you edited files without changing the version, check manually with **Access → Apply live** or the API below.
 
 - Choose **Apply live** and confirm to validate the current files again. If files are incomplete or a rate is invalid, the running code stays in use. Correct the files and try again.
 - **Restart server** appears for changes the running process cannot load. The banner stays if work is in progress or the autostart loop is missing. Refreshing the window alone leaves the server version unchanged.
@@ -137,6 +153,8 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'applica
 Both requests require a local, authenticated window request, the origin check and the dedicated header. They accept no file path or URL. In the `GET` response, `version` is the active package version, `generation` starts at 1 per process and `build` identifies the checked files. If `enabled` is false the server could not verify its baseline at startup.
 
 `GET /api/reload?check=1` also returns `pending` without applying anything. A value of `null` means there is no action to show. Otherwise `action` is `apply`, `restart` or `retry`, with the installed version when available.
+
+`GET /api/releases` returns the GitHub release check. Use `POST /api/releases` with `{"check":true}` for a manual check or with only the returned `release` fields `id`, `version` and `sha` to install that release. The caller cannot select a URL or installation path. A required restart appears as `pending.action` set to `restart`.
 
 - **409** — Retry if another update or restart is in progress or the files changed during verification. For `restart_required`, restart normally when work has finished. The server never forces an exit or starts an automatic restart on rejection.
 - **422** — Reading files, parsing code, validating translations or building handlers failed. Check the server log, correct the files and apply again.

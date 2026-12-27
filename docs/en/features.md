@@ -707,7 +707,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 
 ### 13.3 New version notice and automatic reload
 
-- **The update banner** compares the open window with the running server. Even a server-only change can show **⟳ Refresh**. On the server PC, a staged version can also show **Apply live** or **Restart server**. [See the three banners](screens.md)
+- **The update banner** lets you review and install stable GitHub releases. You can also select **Tools ▾ → Check for updates** on the server PC. Pending local changes take priority with **Apply live** or **Restart server**. Each window offers **⟳ Refresh** once the update takes effect. [See the banners](screens.md)
 - **When clicked**: it reloads while keeping your draft, attachments, selected conversation, receiving model and permission.
 - **Automatic**: when the tab is hidden, no work is running and no right-side panel is open, it reloads by itself (checked every 20 seconds).
 
@@ -764,7 +764,7 @@ These features work only on Windows. The server uses `cmd.exe`, `start`, Windows
 - **Where**: **Tools ▾** → **Access**. This item is shown only in a window opened on this PC when the server was started with `--lan`, `--proxy` or `--tunnel-port`, or when the one-way hash sign-in method is used.
 - **Password file method (default)**: the current password and **Copy**, the number of signed-in devices, the password file location, the list of addresses on the same network, **Make a new password (signs out every device)** and **Restart server**. Another device opens the address and enters the password once, and stays signed in for 30 days.
 - **One-way hash method**: the number of signed-in devices, whether a recovery code is registered, **Sign out all other devices**, **Change password** (current and new password, 6 characters or more), **Issue recovery code** / **Issue a new recovery code (the old one stops working)**. This method's panel has no **Restart server** button.
-- Both methods show **Apply live** when you open **Access** on this PC. Other devices cannot see this button, even after signing in.
+- Both methods show **Apply live** and **Check for updates** when you open **Access** on this PC. Other devices cannot see these buttons, even after signing in.
 - Sign-in methods, lockout rules (10 wrong tries within 15 minutes locks that address for 15 minutes) and recovery are covered by [Sign-in, outside access and secret vault](security.md).
 
 ### 15.2 ⎋ Sign out

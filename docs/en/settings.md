@@ -383,7 +383,7 @@ Press **Conversation ▾** → **Snapshots**, or **Options ▾** → **Snapshots
 The **Tools ▾** menu at the right of the top bar has links to three screens (**Work history · changes per turn**, **Multi-device cluster · NAS · projects**, **Automatic backup · secret vault**) and six panels (Usage, Schedules, Teams, Projects, Codex approvals, Access). **Access** appears only when its conditions are met (section 5-6). The agent settings tool cannot change the values in these panels (with one exception: **When Codex asks for approval** in the Codex approvals panel).
 
 <p align="center">
-  <img src="../images/en/dark/chat-menu-tools.png" alt="Tools ▾ menu: three screen links and the panel items" width="248">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="Tools ▾ menu: three screen links and the panel items" width="328">
 </p>
 
 ### 5-1. Usage

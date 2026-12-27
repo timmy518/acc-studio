@@ -141,7 +141,7 @@ Open it from any of these. They all go to the same screen.
 6. Type `http://127.0.0.1:<port>/versions` into the address bar.
 
 <p align="center">
-  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="248">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="328">
 </p>
 
 *The top item, **Work history · changes per turn**, links to the work record screen.*

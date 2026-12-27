@@ -61,6 +61,7 @@
       <button class="mi" id="codexBtn"><span class="tx">Codex 승인<small>승인 카드 설정과 항상 허용해 둔 항목</small></span></button>
       <button class="mi" id="accessBtn" style="display:none"><span class="tx">접속<small>다른 기기 접속용 비밀번호와 로그인 관리</small></span></button>
       <div class="sep"></div>
+      <button class="mi" id="releaseCheck" type="button" style="display:none">업데이트 확인</button>
       <button class="mi" id="logoutBtn" style="display:none" title="이 기기의 로그인을 해제합니다"><span class="tx">로그아웃</span></button>
       <div class="mstatus status" id="status">연결 중…</div>
     </div></span>
@@ -221,6 +222,22 @@
 </div>
 </aside>
 </div>
+<dialog id="releaseDialog" aria-labelledby="releaseTitle" aria-describedby="releaseHint">
+  <div class="releaseHead">
+    <h2 id="releaseTitle">ACC Studio 업데이트</h2>
+    <span id="releaseVersions"></span>
+  </div>
+  <div class="releaseBody">
+    <b>변경 내용</b>
+    <div id="releaseNotes" tabindex="0" dir="auto"></div>
+    <a id="releaseLink" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">GitHub에서 전체 내용 보기 ↗</a>
+    <p id="releaseHint">공식 배포 파일을 내려받아 확인합니다. 진행 중인 작업은 계속됩니다. 호환되는 변경은 바로 적용하고, 재시작이 필요하면 따로 안내합니다.</p>
+  </div>
+  <div class="releaseActions">
+    <button type="button" id="releaseLater" autofocus>나중에</button>
+    <button type="button" id="releaseInstall" class="go">업데이트</button>
+  </div>
+</dialog>
 <dialog id="leadDialog" aria-labelledby="leadHeading">
   <div class="leadHead"><h2 id="leadHeading">지휘 모드</h2><button class="sm" id="leadRefresh">목록 새로고침</button><button class="icon" id="leadClose" aria-label="닫기">×</button></div>
   <div class="leadScroll">
@@ -629,32 +646,45 @@ const installedPage = document.body.dataset.accBuild || '';
 const updates = {
   page: /^[a-f0-9]{10}$/.test(installedPage) ? installedPage : '',
   stale: false, pending: null, version: '', request: 0, checkedAt: 0,
+  release: null, checking: false, installing: false, deferred: '',
 };
 function showUpdate() {
   const notice = $('#updateNotice');
   const pending = state.meta?.local ? updates.pending : null;
-  const action = updates.stale ? 'refresh' : pending?.action;
+  const offer = state.meta?.local && updates.release;
+  const available = offer && offer.sha !== updates.deferred;
+  const action = updates.stale ? 'refresh' : pending?.action || (available ? 'release' : '');
   const visible = !!action;
   document.body.classList.toggle('has-update', visible);
   notice.hidden = !visible;
   if (!visible) return;
   const refresh = action === 'refresh', restart = action === 'restart';
-  const next = pending?.version;
+  const next = pending ? pending.version : offer?.version;
   const versions = !refresh && next && updates.version && next !== updates.version
     ? ' · ' + updates.version + ' → ' + next : '';
   const text = refresh ? T('새 버전이 적용됐습니다. 이 창을 새로고침하세요.')
+    : updates.installing ? T('업데이트를 내려받아 확인하고 있습니다.')
+    : action === 'release' ? T('ACC Studio 새 버전이 있습니다.')
     : restart ? T('작업이 끝나면 서버를 다시 시작해야 업데이트가 적용됩니다.')
     : action === 'retry' ? T('업데이트를 확인하지 못했습니다. 파일을 확인한 뒤 다시 시도하세요.')
     : T('서버에 적용할 업데이트가 있습니다.');
-  const label = text + versions;
-  if ($('#updateMessage').textContent !== label) $('#updateMessage').textContent = label;
+  const message = $('#updateMessage');
+  if (message.textContent !== text + versions) {
+    message.textContent = text;
+    if (versions) {
+      const range = document.createElement('span');
+      range.textContent = versions;
+      message.append(range);
+    }
+  }
   $('#staleBtn').hidden = !refresh;
   const button = $('#updateAction');
   button.hidden = refresh;
   if (!refresh) {
-    button.textContent = restart ? T('서버 다시 시작') : state.applyingLive ? T('적용 중…') : T('무중단 적용');
+    button.textContent = restart ? T('서버 다시 시작') : state.applyingLive ? T('적용 중…')
+      : action === 'release' ? T('변경 내용 보기') : T('무중단 적용');
     button.disabled = !!state.applyingLive || !!state.restartRequested;
-    button.onclick = restart ? restartServer : applyLive;
+    button.onclick = restart ? restartServer : action === 'release' ? reviewRelease : applyLive;
   }
 }
 function checkPageBuild(build) {
@@ -677,7 +707,96 @@ async function checkInstalledUpdate() {
     updates.version = info.version;
     updates.pending = info.pending || null;
     showUpdate();
+    if (!updates.pending && !updates.stale) checkRelease();
   } catch { /* Offline: leave the last known action in place until we reconnect. */ }
+}
+async function checkRelease(manual = false) {
+  if (!state.meta?.local || state.applyingLive || state.restartRequested || updates.checking) return;
+  if (updates.pending || updates.stale) {
+    if (manual) toast(T('상단에서 현재 업데이트를 먼저 완료하세요.'));
+    return;
+  }
+  const serial = updates.request;
+  updates.checking = true;
+  updateLiveApplyButton();
+  try {
+    const response = await fetch('/api/releases', {
+      headers: { 'X-Agent-Chat': '1', 'Content-Type': 'application/json' }, cache: 'no-store',
+      ...(manual ? { method: 'POST', body: JSON.stringify({ check: true }) } : {}),
+    });
+    const data = await response.json();
+    if (serial !== updates.request || !state.meta?.local || updates.pending || updates.stale) return;
+    if (!response.ok || !data.ok) throw Error();
+    if (data.applying) {
+      if (manual) toast(T('적용 중…'));
+      return;
+    }
+    updates.version = data.version;
+    updates.release = data.release || null;
+    if (manual) updates.deferred = '';
+    showUpdate();
+    if (manual) {
+      if (updates.release) reviewRelease();
+      else toast(!data.enabled ? T('GitHub 업데이트 확인이 꺼져 있습니다.') : T('새로 설치할 정식 버전이 없습니다.'));
+    }
+  } catch {
+    if (manual) toast(T('GitHub 업데이트를 확인하지 못했습니다. 잠시 뒤 다시 시도하세요.'), 'err');
+  } finally {
+    updates.checking = false;
+    updateLiveApplyButton();
+  }
+}
+function reviewRelease() {
+  const offer = updates.release, dialog = $('#releaseDialog');
+  if (!offer || !state.meta?.local || updates.stale || updates.pending || state.applyingLive || dialog.open) return;
+  $('#releaseVersions').textContent = updates.version + ' → ' + offer.version;
+  $('#releaseNotes').textContent = offer.notes || T('이 버전에는 변경 내용이 등록되지 않았습니다.');
+  $('#releaseLink').href = offer.url;
+  $('#releaseLater').onclick = () => {
+    dialog.close();
+    updates.deferred = offer.sha;
+    showUpdate();
+  };
+  $('#releaseInstall').onclick = () => {
+    dialog.close();
+    installRelease(offer);
+  };
+  dialog.showModal();
+}
+async function installRelease(offer) {
+  if (state.applyingLive || state.restartRequested || !state.meta?.local || updates.stale || updates.pending) return;
+  if (offer.sha !== updates.release?.sha || offer.id !== updates.release?.id || offer.notes !== updates.release?.notes) {
+    return toast(T('배포 정보가 변경되었습니다. 업데이트를 다시 확인하세요.'), 'err');
+  }
+  state.applyingLive = updates.installing = true;
+  ++updates.request;
+  updateLiveApplyButton();
+  showUpdate();
+  try {
+    const { id, version, sha } = offer;
+    const response = await fetch('/api/releases', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1' },
+      body: JSON.stringify({ id, version, sha }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) {
+      if (result.code === 'stale') updates.release = null;
+      return toast(result.error || T('요청 실패'), 'err');
+    }
+    updates.release = null;
+    updates.version = result.version;
+    updates.pending = result.pending || null;
+    if (result.pageBuild) checkPageBuild(result.pageBuild);
+    if (!updates.pending) toast(T('서버를 멈추지 않고 변경 사항을 적용했습니다.'));
+  } catch {
+    toast(T('업데이트 결과를 확인하지 못했습니다. 서버 연결을 확인하세요.'), 'err');
+  } finally {
+    state.applyingLive = updates.installing = false;
+    updateLiveApplyButton();
+    showUpdate();
+    updates.checkedAt = 0;
+    checkInstalledUpdate();
+  }
 }
 setInterval(checkInstalledUpdate, 15000);
 document.addEventListener('visibilitychange', checkInstalledUpdate);
@@ -1059,7 +1178,14 @@ async function selectConv(c,options){
 // ---- composer / jobs ----
 async function loadMeta(){try{const r=await fetch('/api/meta');state.meta=await r.json();checkInstalledUpdate();$('#leadBtn').style.display=state.meta.leadMode?'':'none';if(!state.meta.leadMode)leadMode.clear();((state.meta.models&&state.meta.models.claude)||[]).forEach(y=>{if(!y.slug)y.name=T(y.name)});const dl=$('#folders');dl.innerHTML=state.meta.folders.map(f=>'<option value="'+esc(f)+'">').join('');if(!$('#folder').value)$('#folder').value=state.meta.defaultCwd;$('#autoName').checked=!!(state.meta.settings&&state.meta.settings.autoName);$('#parallel').value=String((state.meta.settings&&state.meta.settings.parallel)||3);$('#ctxReset').value=String((state.meta.settings&&state.meta.settings.contextResetTokens!=null)?state.meta.settings.contextResetTokens:200000);turnLimitFill();$('#missedRuns').value=(state.meta.settings&&state.meta.settings.missedRuns)||'skip';alFill();if(state.meta.local===false)document.querySelectorAll('#live .card.approval[data-local-only="1"]').forEach(lockLocalApproval);syncSandboxUi();fillModels();updateSess();refreshInstrBadge();accessUi();if($('#settingsPanel')&&$('#settingsPanel').style.display!=='none')fillSettings();if(!state.dfApplied){state.dfApplied=true;const d=dfAll();if(d.mode){$('#mode').value=d.mode;prevMode=$('#mode').value}if(d.agent&&d.agent!==state.agent&&!state.sel&&!(d.agent==='antigravity'&&state.meta.agy===false))setAgent(d.agent);syncSandboxUi();const isoEl=$('#isolation'),savedIso=lsGet('agentchat.isolation');if(savedIso&&[...isoEl.options].some(o=>o.value===savedIso)){isoEl.value=savedIso;const opt=isoEl.selectedOptions&&isoEl.selectedOptions[0];if(opt&&opt.disabled)toast(T('저장된 격리({0})를 사용할 수 없습니다: {1}', opt.textContent, opt.title||T('환경 미지원')),'err')}else{const defIso=d.isolation||'auto';isoEl.value=[...isoEl.options].some(o=>o.value===defIso&&!o.disabled)?defIso:'auto'}prevIsolation=isoEl.value;syncSandboxUi()}keptApply()}catch(e){}}
 // ---- access from other devices: password, login count and rotation (this PC only); remote users get a logout button ----
-function accessUi(){const m=state.meta;if(!m)return;$('#accessBtn').style.display=((m.local&&(m.lan||m.proxy||m.tunnel))||m.authMode==='hash')?'':'none';$('#logoutBtn').style.display=m.local?'none':''}
+function accessUi(){
+  const m=state.meta;
+  if(!m)return;
+  $('#accessBtn').style.display=((m.local&&(m.lan||m.proxy||m.tunnel))||m.authMode==='hash')?'':'none';
+  $('#releaseCheck').style.display=m.local?'':'none';
+  $('#logoutBtn').style.display=m.local?'none':'';
+}
+$('#releaseCheck').onclick=()=>checkRelease(true);
 // The access panel can be rebuilt while a live update is in flight.
 function addLiveApplyButton(after) {
   if (!state.meta?.local) return;
@@ -1068,10 +1194,19 @@ function addLiveApplyButton(after) {
   button.className = 'sm';
   button.title = T('진행 중인 작업을 멈추지 않고 서버 변경 사항을 적용합니다.');
   button.onclick = applyLive;
-  after.after(button);
+  const remote = document.createElement('button');
+  remote.id='srvRelease';
+  remote.className = 'sm';
+  remote.onclick = () => checkRelease(true);
+  after.after(button, remote);
   updateLiveApplyButton();
 }
 function updateLiveApplyButton() {
+  for (const remote of [$('#releaseCheck'), $('#srvRelease')]) {
+    if (!remote) continue;
+    remote.disabled = updates.checking || !!state.applyingLive;
+    remote.textContent = updates.checking ? T('확인 중…') : T('업데이트 확인');
+  }
   const button = $('#srvReload');
   if (!button) return;
   button.disabled = !!state.applyingLive;

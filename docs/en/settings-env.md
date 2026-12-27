@@ -215,6 +215,7 @@ For what the work record feature means, see [version-control.md](version-control
 | `AGENT_CHAT_CLI_RUNNER` | None | When set, every model CLI is started as `<this value> <executable> <arguments…>` (for running as a service) | Server | None |
 | `AGENT_CHAT_JOB_TIMEOUT_MS` | 0 (no limit) | The starting value of one turn's time limit, in milliseconds. With 0 it runs until you press **Stop all** | Server | Once ⚙ **Turn time limit** is chosen, that value wins |
 | `MCP_TOOL_TIMEOUT` | 1800000 (30 minutes) | MCP tool time limit passed to Claude turns. Long because of slow tools such as delegation | Passed by the server to Claude | None |
+| `AGENTCHAT_RELEASE_CHECK` | None (on) | `0` disables ACC Studio GitHub release checks and downloads. Apply live still works for installed files | Server | None |
 | `CLAUDE_AUTO_UPDATE` | None (on) | `0` turns off the once-a-day `claude update` | Server | None |
 | `CLAUDE_UPDATE_CHECK_MS` | 600000 (10 minutes) | How often to check whether it is time to update | Server | None |
 | `CLAUDE_UPDATE_START_MS` | Same as `CLAUDE_UPDATE_CHECK_MS` | Time from server start to the first check | Server | None |

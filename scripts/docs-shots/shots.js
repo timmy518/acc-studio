@@ -113,6 +113,19 @@ const cardWith = (sel, t) => `[...document.querySelectorAll(${JSON.stringify(sel
 const sectionOf = (card, re) => `[...${card}.querySelectorAll('details.record-section')].find(x => new RegExp(${JSON.stringify(re)}).test(x.querySelector('summary').textContent))`;
 
 module.exports = ({ lang, D, ui, uiRe }) => {
+const releaseNotes = lang === 'en'
+  ? '• Find questions and replies together in Work history.\n• See who asked each question, including the worker’s role.'
+  : '• 작업 기록에서 질문과 답변을 모아 볼 수 있습니다.\n• 질문을 보낸 모델과 하위 작업의 역할을 함께 표시합니다.';
+const githubOffer = [{ eval: `(() => {
+  ++updates.request;
+  updates.checkedAt = Date.now();
+  updates.version = '1.9.19';
+  updates.pending = null;
+  updates.release = { version: '1.9.20', sha: 'a'.repeat(40), id: 1,
+    notes: ${JSON.stringify(releaseNotes)}, url: 'https://github.com/timmy518/acc-studio/releases' };
+  showUpdate();
+})()` }, { waitFor: '#updateAction:not([hidden])' }];
+const githubReview = [...githubOffer, { click: '#updateAction' }, { waitFor: '#releaseDialog[open]' }];
 // /cluster with no workers and no gh login (the project shots are about the registration list below)
 const QUIET_CLUSTER = { coordinator: { hostname: 'DEMO-PC', role: 'coordinator', platform: 'win32', cpus: 8, memFreeMb: 9120, memTotalMb: 16384 }, onlineWorkers: 0, totalCpus: 8, totalMemFreeMb: 9120, capabilities: {}, tailscale: { available: false }, workers: [], tasks: [] };
 const gwQ = lang === 'en' ? 'Which cases should I check when rounding a price?' : '가격을 반올림할 때 어떤 경우를 확인하면 좋을까요?';
@@ -205,6 +218,12 @@ return [
   { name: 'chat-overview', title: '대화창 전체', url: '/#c=@fix',
     desc: '대화 「장바구니 합계 버그 수정」을 고르고 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널.',
     prep: [{ scroll: '#scroll', to: 'bottom' }, ...usagePanel()] },
+  { name: 'chat-update-github', title: 'GitHub 새 버전 알림', url: '/', clip: 'header|#updateNotice', pad: 0,
+    prep: githubOffer, desc: '서버 PC 상단에 현재 버전과 GitHub의 새 정식 버전이 표시됩니다.', how: '시연용 배포 정보' },
+  { name: 'chat-update-review', title: '배포 내용 확인과 설치', url: '/', clip: '#releaseDialog', pad: 0,
+    prep: githubReview, desc: '변경 내용을 읽고 나중에 또는 업데이트를 선택합니다.', how: '시연용 배포 정보' },
+  { name: 'chat-update-review-mobile', title: '좁은 창에서 배포 내용 확인', url: '/', width: 390, height: 780,
+    prep: githubReview, desc: '서버 PC에서 창을 좁혀도 변경 내용과 설치 버튼을 볼 수 있습니다.', how: '시연용 배포 정보' },
   { name: 'chat-update-pending', title: '상단 업데이트 안내 · 무중단 적용', url: '/', clip: 'header|#updateNotice', pad: 0,
     prep: updateBanner('apply'), desc: '서버 PC에 복사한 버전이 실행 중인 버전과 다를 때 두 버전을 보여 줍니다. 무중단 적용을 누르면 확인한 뒤 새 파일을 검사합니다.' },
   { name: 'chat-update-restart', title: '상단 업데이트 안내 · 서버 다시 시작', url: '/', clip: 'header|#updateNotice', pad: 0,
@@ -215,8 +234,10 @@ return [
     prep: updateBanner('refresh'), desc: '서버가 새 버전을 적용하면 열린 창에서 새로고침할 수 있습니다. 쓰던 글과 선택한 대화는 유지됩니다.' },
   { name: 'chat-limits', title: '위쪽 줄 · 구독 한도 표시', url: '/', clip: '#limitBadge', pad: 6,
     desc: '패널을 열지 않아도 각 모델의 5시간·주간 사용률이 상단에 보입니다. Claude의 42%와 18% 등은 시연 값입니다.', how: '재현: 한도 값은 시연용 파일(usage-limits.json)에 미리 넣음' },
-  { name: 'chat-menu-tools', title: '「도구 ▾」 메뉴', url: '/', prep: openTools, clip: '#toolsBtn|#toolsBtn + .menu', pad: 6,
-    desc: '위쪽 줄의 「도구 ▾」를 연 모습. 작업 기록·다기기 클러스터·자동 백업 화면으로 가는 링크와 옆 패널·사용량·AI 계정 관리·예약·팀·프로젝트·Codex 승인·접속 패널, 맨 아래 연결 상태.' },
+  { name: 'chat-menu-tools', title: '「도구 ▾」 메뉴', url: '/', prep: [...openTools, { waitFor: '#releaseCheck' },
+    { eval: "(() => { const m = document.querySelector('#toolsBtn + .menu'); if (m.scrollHeight > m.clientHeight+1) throw Error('Tools menu cut off'); })()" }],
+    clip: '#toolsBtn|#toolsBtn + .menu', pad: 6,
+    desc: '「도구 ▾」에는 작업 기록·다기기 클러스터·자동 백업 링크, 옆 패널·사용량·AI 계정 관리·예약·팀·프로젝트·Codex 승인·접속 패널, 업데이트 확인과 연결 상태가 있습니다.' },
   { name: 'chat-menu-filter', title: '「필터」 메뉴', url: '/', prep: [{ click: '#filterBtn' }], clip: 'header .search|#filterBtn + .menu', pad: 6,
     desc: '위쪽 줄의 「필터」를 연 모습. 보이는 항목(모델별 답변, 사용자 입력)과 전체 보기에서 폴더·컴퓨터로 좁히는 선택.' },
   { name: 'chat-conv-list', title: '대화 목록', url: '/#c=@fix', clip: '#side', pad: 0, live: true,
@@ -535,7 +556,7 @@ return [
     desc: 'Codex 승인: Codex가 승인을 물을 때 카드로 받을지(이 창의 카드로 받기)와 설명, 「항상 허용한 항목」 목록(시연: 「Computer Use · Google Chrome」 하나)과 「허용 취소」.',
     how: '재현: 「항상 허용」 항목 하나는 시연 설정 파일(webchat-sessions.json)에 미리 넣음' },
   { name: 'chat-panel-access', title: '접속 패널', url: '/', prep: panel('#accessBtn'), clip: '#drawer > .panel', pad: 0, height: 1000,
-    desc: '다른 기기 접속(평문 비밀번호 방식, 프록시 모드로 띄운 서버): 다른 기기가 넣을 비밀번호(시연 값)와 「복사」, 로그인된 기기 수, 비밀번호 파일 위치(프로그램 폴더의 access\\password.txt. 시연에서는 W:\\acc-studio\\access\\password.txt), 외부 프록시 모드 안내, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「무중단 적용」, 「서버 다시 시작」. (--lan으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.)', how: '실제(비밀번호는 시연 값, 비밀번호 폴더는 시연 드라이브의 W:\\acc-studio\\access)' },
+    desc: '다른 기기 접속(평문 비밀번호 방식, 프록시 모드로 띄운 서버): 다른 기기가 넣을 비밀번호(시연 값)와 「복사」, 로그인된 기기 수, 비밀번호 파일 위치(프로그램 폴더의 access\\password.txt. 시연에서는 W:\\acc-studio\\access\\password.txt), 외부 프록시 모드 안내, 「비밀번호 새로 만들기 (모든 기기 로그아웃)」, 「무중단 적용」, 「업데이트 확인」, 「서버 다시 시작」. (--lan으로 띄우면 같은 네트워크 주소 줄이 더 나옵니다.)', how: '실제(비밀번호는 시연 값, 비밀번호 폴더는 시연 드라이브의 W:\\acc-studio\\access)' },
   { name: 'chat-panel-instructions', title: '고정 지시문 패널', url: '/#c=@fix', prep: [{ click: '#instrBtn', wait: 900 }], clip: '#drawer > .panel', pad: 0, height: 1200,
     desc: '지시문: 모든 요청 앞에 붙는 전역 지시문과 이 폴더의 지시문, 적용할 모델.' },
   { name: 'chat-panel-snapshots', title: '스냅샷 패널', url: '/#c=@fix', prep: [{ click: '#optMenu > button' }, { click: '#snapBtn', wait: 1200 }], clip: '#drawer > .panel', pad: 0, height: 1200,
@@ -664,7 +685,7 @@ return [
     desc: '해시 비밀번호 방식(login-auth.json)으로 뜬 서버의 로그인 화면. 「접속 비밀번호」 칸, 「들어가기」, 그 아래 「비밀번호를 잊으셨나요? 복구 코드로 재설정」.',
     how: '실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄운 뒤, X-Forwarded-For 헤더를 붙여 엶)' },
   { name: 'chat-panel-access-hash', title: '접속 패널 · 해시 방식', url: '/', server: 'hash', prep: panel('#accessBtn'), clip: '#drawer > .panel', pad: 0, height: 1100,
-    desc: '해시 비밀번호 방식의 「접속 보안 · 비밀번호 / 복구 코드」 패널. 인증 방식, 로그인된 기기 수, 비상 복구 코드 등록 여부, 「다른 기기 모두 로그아웃」, 이 PC에서만 보이는 「무중단 적용」, 비밀번호 변경 칸, 복구 코드 새로 발급 칸.',
+    desc: '해시 비밀번호 방식의 「접속 보안 · 비밀번호 / 복구 코드」 패널. 인증 방식, 로그인된 기기 수, 비상 복구 코드 등록 여부, 「다른 기기 모두 로그아웃」, 이 PC에서만 보이는 「무중단 적용」과 「업데이트 확인」, 비밀번호 변경 칸, 복구 코드 새로 발급 칸.',
     how: '실제(시연 비밀번호를 해시로 저장하고 서버를 다시 띄움)' },
 
   // ---------------- 작업 기록 (/versions) ----------------

@@ -22,6 +22,10 @@ function fixture({ hash = true, busy = '', blocker = null } = {}) {
     },
   });
   const deps = {
+    releaseUpdate: () => ({
+      check: manual => { calls.push(manual ? 'manual' : 'check'); return { ok: true, release: null }; },
+      install: data => { calls.push(data); return { status: 200, body: { ok: true } }; },
+    }),
     access: {
       HASH_AUTH: hash, authed: req => !req.guest, guest: answer('guest'), logout: answer('logout'),
       rotate: answer('rotate'), changePassword: answer('change'), recoveryCode: answer('code'), logoutAll: answer('all'),
@@ -29,6 +33,7 @@ function fixture({ hash = true, busy = '', blocker = null } = {}) {
     isLoopback: req => !req.remote, busyReason: () => busy, restartBlocker: () => blocker,
     scheduleExit: () => calls.push('exit'),
     live: {
+      pageBuild: () => '0123456789',
       status() { calls.push('status'); return { generation: 1 }; },
       async apply() { calls.push('apply'); return { status: 200, body: { generation: 2 } }; },
     },
@@ -73,6 +78,36 @@ function fixture({ hash = true, busy = '', blocker = null } = {}) {
   }
   return { http, deps, calls, start, call };
 }
+
+test('only a local window checks an official offer and confirms its exact identity', async () => {
+  const { call, calls, deps } = fixture();
+  const url = '/api/releases';
+  const get = { method: 'GET' };
+  assert.equal((await call(url, { ...get, remote: true })).code, 403);
+  assert.equal((await call(url, { remote: true })).code, 403);
+  assert.equal((await call(url, { ...get, headers: { 'x-agent-chat': '' } })).code, 403);
+  assert.equal((await call(url, { headers: { origin: 'https://example.invalid' } })).code, 403);
+  deps.access.requireWindowKey = () => false;
+  assert.equal((await call(url, { body: '{"check":true}' })).code, 401);
+  deps.access.requireWindowKey = () => true;
+  for (const body of ['{}', '[]', 'null', '{', '{"url":"main"}', '{"check":true,"force":true}',
+    '{"version":"1.2.3","sha":"abc","id":1,"path":"app"}']) {
+    assert.equal((await call(url, { body })).code, 400);
+  }
+  assert.equal((await call(url, { method: 'PUT' })).code, 405);
+  assert.deepEqual(calls, []);
+  assert.equal((await call(url, get)).code, 200);
+  assert.equal((await call(url, { body: '{"check":true}' })).code, 200);
+  const data = { version: '1.2.3', id: 12, sha: 'f'.repeat(40) };
+  deps.access.hasValidWindowKey = () => false;
+  const missing = await call(url, { body: JSON.stringify(data) });
+  assert.equal(missing.code, 401);
+  assert.equal(JSON.parse(missing.body).windowKeyRequired, true);
+  deps.access.hasValidWindowKey = () => true;
+  const res = await call(url, { body: JSON.stringify(data) });
+  assert.equal(JSON.parse(res.body).pageBuild, '0123456789');
+  assert.deepEqual(calls, ['check', 'manual', data]);
+});
 
 test('active local turn allows only sign-in and keyed helper routes before window dispatch', async () => {
   const { deps, call } = fixture();

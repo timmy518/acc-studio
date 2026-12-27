@@ -77,7 +77,7 @@ The window has one look, in the style of a terminal: dark neutral backgrounds, a
 ### Top bar
 
 <p align="center">
-  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="248">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="Tools ▾ menu with Check for updates" width="328">
 </p>
 
 What is in **Tools ▾**:
@@ -87,6 +87,7 @@ What is in **Tools ▾**:
 - **Automatic backup · secret vault** → the [automatic backup](#automatic-backup) screen
 - Side pane → the [side pane](side-pane.md) (view files · files this conversation worked on)
 - Usage, Schedules, Teams, Projects, Codex approvals, Access → [drawer panels](#drawer-panels)
+- **Check for updates** appears only on the server PC. You can check stable GitHub releases even when **Access** is hidden.
 - **⎋ Sign out**: shown only in windows opened on another device (not in a window opened on this PC). It signs out only that device and goes to the login screen.
 - Bottom line: the connection status with the server (number of records, time of the last update).
 
@@ -104,7 +105,23 @@ With the password file method, **Access** appears only on this PC when the serve
 
 The limits show the last value each tool reported. Hover over a number to see when it was recorded. Where the values come from is described in [features.md](features.md).
 
-When the installed and running versions differ, a banner on the server PC shows the next step. The running version is on the left and the version in the installation folder is on the right.
+**When a new stable GitHub release is available**, a banner on the server PC shows the current and new versions. The numbers and release notes below are examples.
+
+<p align="center">
+  <img src="../images/en/dark/chat-update-github.png" alt="New stable version with See what’s new" width="100%">
+</p>
+
+Choose **See what’s new** to read the release notes. The download starts when you choose **Update**. **Later** hides the banner in this window. Reopen it from **Tools ▾ → Check for updates**.
+
+<p align="center">
+  <img src="../images/en/dark/chat-update-review.png" alt="Release notes with Later and Update buttons" width="520">
+</p>
+
+<p align="center">
+  <img src="../images/en/dark/chat-update-review-mobile.png" alt="Update prompt in a narrow window on the server PC" width="390">
+</p>
+
+When the installed and running versions differ, the banner also shows the next step. The running version is on the left and the version in the installation folder is on the right.
 
 Choose **Apply live** and confirm to check the files. Compatible changes take effect while work continues.
 
@@ -507,13 +524,13 @@ Codex approvals: **When Codex asks for approval** (Show a card in this window / 
   <img src="../images/en/dark/chat-panel-access.png" alt="Access panel with the password file method, Apply live and Restart server" width="464">
 </p>
 
-The password file method shows the password and **Copy**, the number of signed-in devices, the password file location and the local network address (with `--lan`). **Apply live** and **Restart server** appear next to **Make a new password (signs out every device)**.
+The password file method shows the password and **Copy**, the number of signed-in devices, the password file location and the local network address (with `--lan`). **Apply live**, **Check for updates** and **Restart server** appear next to **Make a new password (signs out every device)**.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-access-hash.png" alt="Apply live in the Access panel on this PC with the hash method" width="464">
 </p>
 
-The hash method lets you change your password, issue an emergency recovery code and **Sign out all other devices**. On this PC, **Apply live** appears next to the sign-out button. With either method, click **Apply live** and confirm to apply compatible changes to new requests and newly started turns while existing jobs continue. See [Operations and troubleshooting](operations.md) for details.
+The hash method lets you change your password, issue an emergency recovery code and **Sign out all other devices**. On this PC, **Apply live** and **Check for updates** appear next to the sign-out button. With either method, click **Apply live** and confirm to apply compatible changes to new requests and newly started turns while existing jobs continue. See [Operations and troubleshooting](operations.md) for details.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-instructions.png" alt="Fixed instructions" width="464">

@@ -564,6 +564,7 @@ const sequences = { team: 0, debate: 0 };
 // A live update may arrive between two requests for the same file.
 const uploadTransfers = new Map();
 const live = require('./live-reload').createLiveReload({ APP_ROOT, buildGeneration, holdWork, isRestarting });
+const releaseUpdate = require('./release-update').createReleaseUpdate({ root: APP_ROOT, live });
 
 // Only per-request and per-turn factories belong here. The host above owns all
 // listeners, timers, mutable collections, credentials and database handles.
@@ -763,7 +764,7 @@ function buildGeneration(require, assets, live, initial) {
 
   const handleRequest = createHandler({
     accounts: (req, res) => accounts.handle(req, res, { readBody, json, isLoopback, findConversation, usage: accountUsage }),
-    access, isLoopback, busyReason, restartBlocker, scheduleExit, live,
+    access, isLoopback, busyReason, restartBlocker, scheduleExit, live, releaseUpdate: () => releaseUpdate,
     pageAssets, i18nScript, PAGE, fileView, terminals, browserPane,
     clusterRoutes, versionRoutes, historyRoutes, windowStatus, agentRoutes,
     jobRoutes, collaborationRoutes, projectRoutes, conversationRoutes,

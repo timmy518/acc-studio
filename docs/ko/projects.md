@@ -41,7 +41,7 @@
 - 대화를 고른 상태에서 열면 패널 맨 위에 「선택한 대화」가 나옵니다(3장).
 
 <p align="center">
-  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴" width="248">
+  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴" width="328">
 </p>
 
 *「프로젝트」는 패널 항목 가운데 네 번째입니다.*

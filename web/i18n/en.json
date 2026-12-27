@@ -1634,5 +1634,22 @@
  "질문": "Question",
  "사용자 지시": "User instruction",
  "지휘 모델의 추가 지시 #{0}": "Lead guidance #{0}",
- "지휘 모델의 추가 지시": "Lead guidance"
+ "지휘 모델의 추가 지시": "Lead guidance",
+ "ACC Studio 업데이트": "Update ACC Studio",
+ "변경 내용": "What’s new",
+ "GitHub에서 전체 내용 보기 ↗": "View full release on GitHub ↗",
+ "공식 배포 파일을 내려받아 확인합니다. 진행 중인 작업은 계속됩니다. 호환되는 변경은 바로 적용하고, 재시작이 필요하면 따로 안내합니다.": "Studio will download and verify the official release. Your work continues. Compatible changes take effect immediately. You’ll see a prompt if a restart is needed.",
+ "나중에": "Later",
+ "업데이트": "Update",
+ "업데이트를 내려받아 확인하고 있습니다.": "Downloading and verifying the update…",
+ "ACC Studio 새 버전이 있습니다.": "A new version of ACC Studio is available.",
+ "변경 내용 보기": "See what’s new",
+ "상단에서 현재 업데이트를 먼저 완료하세요.": "Finish the update at the top of the window first.",
+ "GitHub 업데이트 확인이 꺼져 있습니다.": "GitHub update checks are off.",
+ "새로 설치할 정식 버전이 없습니다.": "No newer stable release is available.",
+ "GitHub 업데이트를 확인하지 못했습니다. 잠시 뒤 다시 시도하세요.": "Couldn’t check GitHub for updates. Try again later.",
+ "이 버전에는 변경 내용이 등록되지 않았습니다.": "No release notes were provided for this version.",
+ "업데이트 결과를 확인하지 못했습니다. 서버 연결을 확인하세요.": "Couldn’t confirm the update. Check your connection to the server.",
+ "업데이트 확인": "Check for updates",
+ "배포 정보가 변경되었습니다. 업데이트를 다시 확인하세요.": "The release has changed. Check for updates again."
 }

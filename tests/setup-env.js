@@ -5,6 +5,7 @@
 // set (src/server/i18n.js), so on an English system the same tests would fail for the wrong reason.
 // A value that is already set is kept, so a test can still be run in English on purpose.
 if (!process.env.AGENTCHAT_LANG) process.env.AGENTCHAT_LANG = 'ko';
+process.env.AGENTCHAT_RELEASE_CHECK = '0';
 
 // These integration clients act as browser windows. Node fetch/http have no cookie jar.
 // Replay only the local cookie issued by their own loopback server, never a login.

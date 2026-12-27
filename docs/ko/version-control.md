@@ -141,7 +141,7 @@ ACC Studio는 대화창에서 보낸 턴마다 요청, 모델에 실제로 보�
 6. 주소창에 `http://127.0.0.1:<포트>/versions`를 직접 입력.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴" width="248">
+  <img src="../images/ko/dark/chat-menu-tools.png" alt="「도구 ▾」 메뉴" width="328">
 </p>
 
 *맨 위 「작업 기록 · 턴별 변경 이력」이 작업 기록 화면으로 가는 링크입니다.*

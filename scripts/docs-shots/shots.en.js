@@ -12,6 +12,18 @@ module.exports = {
     title: 'The whole chat window',
     desc: 'The conversation "Fix the cart total bug" chosen and the Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right.'
   },
+  'chat-update-github': {
+    title: 'New GitHub release',
+    desc: 'The banner on the server PC shows the current version and the latest stable release on GitHub.', how: 'Sample release data'
+  },
+  'chat-update-review': {
+    title: 'Review and install a release',
+    desc: 'Read the changes and choose Later or Update.', how: 'Sample release data'
+  },
+  'chat-update-review-mobile': {
+    title: 'Review a release in a narrow window',
+    desc: 'The notes and installation button stay visible in a narrow window on the server PC.', how: 'Sample release data'
+  },
   'chat-update-pending': {
     title: 'Update banner · Apply live',
     desc: 'The window shows the running and installed versions on the server PC. Choose Apply live and confirm to validate the new files.'
@@ -35,7 +47,7 @@ module.exports = {
   },
   'chat-menu-tools': {
     title: 'The "Tools ▾" menu',
-    desc: 'The top bar\'s "Tools ▾" opened: the links "Work history · changes per turn", "Multi-device cluster · NAS · projects" and "Automatic backup · secret vault", the Side pane, Usage, AI accounts, Schedules, Teams, Project, Codex approvals and Access panels, and the connection state at the bottom.'
+    desc: 'The Tools menu includes links to Work history, Multi-device cluster and Automatic backup, the Side pane, Usage, AI accounts, Schedules, Teams, Project, Codex approvals and Access panels, Check for updates and the connection status.'
   },
   'chat-menu-filter': {
     title: 'The "Filter" menu',
@@ -300,7 +312,7 @@ module.exports = {
   },
   'chat-panel-access': {
     title: 'Access panel',
-    desc: 'Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)", "Apply live" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
+    desc: 'Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)", "Apply live", "Check for updates" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
     how: 'Real (the password is a demo value; the password folder is W:\\acc-studio\\access on the demo drive)'
   },
   'chat-panel-instructions': {
@@ -446,7 +458,7 @@ module.exports = {
   },
   'chat-panel-access-hash': {
     title: 'Access panel · hashed method',
-    desc: 'The "Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", "Apply live" (on this PC only), the "Change password" boxes and the boxes to issue a new recovery code.',
+    desc: 'The "Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", "Apply live" and "Check for updates" (on this PC only), the "Change password" boxes and the boxes to issue a new recovery code.',
     how: 'Real (the demo password was stored as a hash and the server restarted)'
   },
 

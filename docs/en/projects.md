@@ -41,7 +41,7 @@ The two are connected.
 - If a conversation is selected when you open it, **Selected conversation** appears at the top of the panel (section 3).
 
 <p align="center">
-  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="248">
+  <img src="../images/en/dark/chat-menu-tools.png" alt="The Tools ▾ menu" width="328">
 </p>
 
 *Projects is the fourth of the panel items.*

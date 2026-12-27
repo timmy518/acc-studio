@@ -189,7 +189,7 @@ function main() {
     const r = spawnSync(cmd[0], cmd.slice(1), {
       cwd: ROOT, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, windowsHide: true,
       // the suites compare the server's Korean messages; without this an English system would run them in English
-      env: { ...process.env, AGENTCHAT_LANG: process.env.AGENTCHAT_LANG || 'ko' },
+      env: { ...process.env, AGENTCHAT_LANG: process.env.AGENTCHAT_LANG || 'ko', AGENTCHAT_RELEASE_CHECK: '0' },
       shell: /\.cmd$/i.test(cmd[0]),
     });
     const out = (r.stdout || '') + '\n' + (r.stderr || '') + (r.error ? '\n' + r.error.message : '');

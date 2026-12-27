@@ -108,6 +108,7 @@ Open **Tools ▾** → **Access**. When this menu is shown, and what it contains
 | Signing out every other device | **Make a new password (signs out every device)** | **Sign out all other devices** (the current device stays signed in) |
 | Changing the password | Edit the first line of the password file | **Change password** |
 | Apply live | This PC only | This PC only |
+| Check for and install GitHub updates | This PC only | This PC only |
 | Other | **Restart server** ([operations.md](operations.md#restart-server)) | **Issue recovery code** |
 
 - There is no per-device list to view and cut off one by one. Only the **number** of signed-in devices is shown, and they are cut off all at once.
@@ -231,6 +232,7 @@ Cautions:
 - Responses carry `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
 - **Apply live**, **Restart server** and password rotation require a window on the server PC. See [Cluster and backups](#cluster-and-backups) for the NAS exception for backup administration and vault status.
 - Checking live update status (`GET /api/reload`) and applying changes (`POST /api/reload` with JSON body `{}`) both require window authentication, an origin check and the `X-Agent-Chat: 1` header on this PC. Other devices cannot use either operation, even after signing in.
+- `/api/releases` requires the same window checks and header. GitHub sees the server’s IP address and request paths when it checks the official repository for release and commit information. Studio sends no conversations, prompts or account details. Notes appear as plain text. After confirmation, Studio verifies the files against the selected commit. This trusts GitHub and the official repository’s publisher. Set `AGENTCHAT_RELEASE_CHECK=0` to turn off external checks.
 - Deploy only trusted changes. The server reads code from its installation folder. Requests cannot specify a file path or URL. Changes to server startup, authentication or storage require a [normal restart](operations.md#restart-server).
 - `hooks/handoff.js` validates local log fields including agent, role, timestamp and session ID. `shared-log.js` filters malformed rows and replaces invalid agent names. `web/chat.html` and `web/versions.html` escape values such as names and attributes from records before inserting them into HTML.
 - Chunked uploads allow 512 MiB per file, 32 active transfers including lists, and 10,000 items per list. `open-session.js` checks Claude app link `sessionId` values against `^[0-9a-zA-Z_-]{1,128}$`. It creates a fresh UUID-named `.cmd` for terminal launches and schedules deletion after 15 seconds.

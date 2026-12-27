@@ -348,6 +348,10 @@ Keeping the work record DB (SQLite) on a local disk of the PC is recommended. Th
 
 ## Updating
 
+On the server PC, choose **See what’s new → Update** in the banner. You can also use **Tools ▾ → Check for updates**. Studio checks official stable GitHub releases and applies compatible changes live. If a restart is needed, wait for work to finish. [Frequency and supported installations](operations.md#apply-live)
+
+**When installing this feature for the first time or updating manually**, back up your work and installation files first. For ZIP installations, replace the program files in the same folder with the trusted new release in step 2, then run `npm ci`. Keep your existing data folders.
+
 1. Stop the server while no turn is running (Ctrl+C in the terminal, or **Restart server** if you have an autostart loop).
 2. In the program folder, run `git pull` and then `npm ci`. When the new version raised the pinned jj or Dolt version, `npm ci` replaces the copy in `tools\bin` with that version (tools you installed yourself stay as they are).
 3. Start the server again. Open windows show **⟳ Refresh**. Pressing it reloads while keeping your draft and the selected conversation.

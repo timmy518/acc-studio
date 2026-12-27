@@ -498,7 +498,7 @@ API groups (not a complete list).
 | Access | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
 | Snapshots | `/api/snapshot`, `/api/snapshots`, `/api/restore`, `/api/gitinit` | The old pre-turn git snapshots and reverting |
 | Attachments | `/api/upload/start`, `/api/upload/chunk`, `/api/upload/list`, `/api/upload/cancel` | Start, write a piece, stage a file list, or cancel. Older windows use `/api/upload`. |
-| Operations | `/api/reload`, `/api/restart` | Apply live updates and check status, restart the server. [operations.md](operations.md) |
+| Operations | `/api/releases`, `/api/reload`, `/api/restart` | Check and install stable GitHub releases, apply live updates, check status and restart the server. [operations.md](operations.md) |
 
 The shape of a few lookup APIs:
 

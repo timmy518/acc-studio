@@ -144,6 +144,46 @@ try{
  check('remote pages can still refresh',!bar.hidden&&!refresh.hidden&&action.hidden);
  checkPageBuild('abcd0123aa');
  state.meta.local=true;updates.pending=null;showUpdate();
+ const release={id:12,sha:'a'.repeat(40),version:'1.10.0',notes:'<img src=x onerror=alert(1)> '+ 'text '.repeat(300),
+   url:'https://github.com/timmy518/acc-studio/releases/tag/v1.10.0'};
+ let sent=null, reads=0;
+ status={ok:true,version:'1.9.19',pending:null};
+ window.fetch=async(url,opts)=>{
+   if(url==='/api/reload?check=1')return {ok:true,json:async()=>status};
+   if(url!=='/api/releases')return originalFetch(url,opts);
+   const data=opts.body&&JSON.parse(opts.body);
+   if(!data||data.check){
+     reads++;
+     return {ok:true,json:async()=>({...status,enabled:true,release})};
+   }
+   sent=data; status.pending={action:'restart',version:release.version};
+   return {ok:true,json:async()=>status};
+ };
+ updates.checkedAt=0;await checkInstalledUpdate();await until(()=>!updates.checking);
+ check('stable release banner fits before any download',reads===1&&!sent&&fits(action)&&bar.innerText.includes('1.9.19 → 1.10.0')&&
+   action.textContent===(en?'See what’s new':'변경 내용 보기'),[bar.innerText,R(bar),R(action)]);
+ const dialog=$('#releaseDialog');
+ action.click();
+ check('notes are plain text with a visible confirmation',dialog.open&&!dialog.querySelector('img')&&
+   $('#releaseNotes').textContent===release.notes&&R(dialog).left>=0&&R(dialog).right<=W+1&&
+   R($('#releaseInstall')).bottom<=innerHeight+1&&dialog.scrollWidth<=dialog.clientWidth+1&&
+   $('#releaseInstall').textContent===(en?'Update':'업데이트'),[R(dialog),dialog.innerText.slice(0,80)]);
+ $('#releaseLater').click();
+ await checkRelease();
+ check('later hides this release without installing it',!sent&&bar.hidden&&!dialog.open);
+ accessUi();
+ check('a local-only server still offers manual checks without Access',!R($('#accessBtn')).width&&
+   $('#releaseCheck').style.display!=='none'&&$('#releaseCheck').textContent===(en?'Check for updates':'업데이트 확인'));
+ $('#releaseCheck').click();await until(()=>dialog.open);dialog.close();
+ openAccess();$('#srvRelease').click();await until(()=>dialog.open);
+ $('#releaseInstall').click();await until(()=>!updates.installing);
+ check('manual access confirms only the displayed version, then shows guarded restart',sent?.id===release.id&&
+   sent?.sha===release.sha&&sent?.version===release.version&&Object.keys(sent).length===3&&
+   action.textContent===(en?'Restart server':'서버 다시 시작')&&fits(action),[sent,bar.innerText]);
+ $('#accessClose').click();
+ const at=reads;state.meta.local=false;updates.pending=null;updates.release=release;accessUi();showUpdate();await checkRelease(true);
+ check('remote windows never see or check a GitHub offer',bar.hidden&&reads===at&&$('#releaseCheck').style.display==='none');
+ state.meta.local=true;updates.release=null;updates.deferred='';accessUi();showUpdate();
  window.fetch=originalFetch;askYes=originalAsk;
  if(W===1366){
    // A busy window can get many usage.limits events before its first report arrives.

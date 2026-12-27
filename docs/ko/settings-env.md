@@ -215,6 +215,7 @@
 | `AGENT_CHAT_CLI_RUNNER` | 없음 | 정하면 모든 모델 CLI를 `<이 값> <실행 파일> <인수…>`로 띄웁니다(서비스로 돌릴 때) | 서버 | 없음 |
 | `AGENT_CHAT_JOB_TIMEOUT_MS` | 0 (제한 없음) | 턴 하나의 시간 제한(밀리초)의 처음 값. 0이면 「모두 중단」을 누를 때까지 돕니다 | 서버 | ⚙ 「턴 시간 제한」을 한 번이라도 고르면 그 값이 이깁니다 |
 | `MCP_TOOL_TIMEOUT` | 1800000 (30분) | Claude 턴에 넘기는 MCP 도구 시간 제한. 위임처럼 오래 걸리는 도구 때문에 길게 잡혀 있습니다 | 서버가 Claude에 넘김 | 없음 |
+| `AGENTCHAT_RELEASE_CHECK` | 없음(켬) | `0`이면 ACC Studio의 GitHub 배포 확인과 다운로드를 끕니다. 설치 폴더의 무중단 적용은 유지합니다 | 서버 | 없음 |
 | `CLAUDE_AUTO_UPDATE` | 없음(켬) | `0`이면 하루 한 번 하는 `claude update`를 끕니다 | 서버 | 없음 |
 | `CLAUDE_UPDATE_CHECK_MS` | 600000 (10분) | 업데이트할 때가 됐는지 확인하는 간격 | 서버 | 없음 |
 | `CLAUDE_UPDATE_START_MS` | `CLAUDE_UPDATE_CHECK_MS`와 같음 | 서버 시작 후 첫 확인까지 | 서버 | 없음 |

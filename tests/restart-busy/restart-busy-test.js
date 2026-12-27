@@ -27,6 +27,9 @@ fake({ delay: { claude: 400, codex: 400 } });
 let failed = 0; const out = [], notes = [];
 const check = (name, ok, detail) => { out.push(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : '  <- ' + detail}`); if (!ok) failed++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Use credentials issued by this disposable server, as a real window does.
+// Without them a running turn returns 401 before reaching the restart guard.
+const windowHeaders = {};
 // A POST whose headers have reached the server while its body has not: finish() sends the body and gives back the raw answer
 // ('' when the connection was closed without one).
 function halfSent(pth, body) {
@@ -34,18 +37,32 @@ function halfSent(pth, body) {
   const sock = net.connect(PORT, '127.0.0.1'); sock.setEncoding('utf8');
   let resp = ''; sock.on('data', c => { resp += c; }); sock.on('error', () => {});
   const over = new Promise(r => sock.on('close', r));
-  sock.write(`POST ${pth} HTTP/1.1\r\nHost: 127.0.0.1:${PORT}\r\nContent-Type: application/json\r\nX-Agent-Chat: 1\r\nContent-Length: ${Buffer.byteLength(d)}\r\nConnection: close\r\n\r\n`);
+  sock.write(`POST ${pth} HTTP/1.1\r\nHost: 127.0.0.1:${PORT}\r\nContent-Type: application/json\r\nX-Agent-Chat: 1\r\nCookie: ${windowHeaders.Cookie}\r\nX-Window-Key: ${windowHeaders['X-Window-Key']}\r\nContent-Length: ${Buffer.byteLength(d)}\r\nConnection: close\r\n\r\n`);
   return { finish: async () => { try { sock.write(d); } catch (e) { /* already closed */ } await Promise.race([over, sleep(5000)]); try { sock.destroy(); } catch (e) { /* gone */ } return resp; } };
 }
 const call = (method, pth, body, timeout) => new Promise(resolve => {
   const d = body === undefined ? null : JSON.stringify(body);
-  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method, headers: { 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) }, timeout: timeout || 8000 }, x => { let s = ''; x.on('data', c => s += c); x.on('end', () => { let j = null; try { j = JSON.parse(s); } catch (e) { /* not json */ } resolve({ status: x.statusCode, json: j }); }); });
+  const r = http.request({ host: '127.0.0.1', port: PORT, path: pth, method,
+    headers: { ...windowHeaders, 'Content-Type': 'application/json', 'X-Agent-Chat': '1', ...(d ? { 'Content-Length': Buffer.byteLength(d) } : {}) },
+    // An idle restart checks every server module with node --check on Windows.
+    timeout: timeout || (pth === '/api/restart' ? 60000 : 8000),
+  }, x => {
+    const cookie = x.headers['set-cookie']?.findLast(v => v.startsWith('agentchat_local='));
+    if (cookie) windowHeaders.Cookie = cookie.split(';')[0];
+    let s = '';
+    x.on('data', c => s += c);
+    x.on('end', () => {
+      let j = null;
+      try { j = JSON.parse(s); } catch (e) { /* not json */ }
+      resolve({ status: x.statusCode, json: j });
+    });
+  });
   r.on('error', e => resolve({ status: 0, error: e.code })); r.on('timeout', () => { r.destroy(); resolve({ status: 0, error: 'timeout' }); });
   if (d) r.write(d); r.end();
 });
 const events = [];
 function listen() {
-  http.get({ host: '127.0.0.1', port: PORT, path: '/api/events' }, res => {
+  http.get({ host: '127.0.0.1', port: PORT, path: '/api/events', headers: windowHeaders }, res => {
     let buf = '';
     res.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const chunk = buf.slice(0, i); buf = buf.slice(i + 2); const ev = (chunk.match(/^event: (.*)$/m) || [])[1]; const data = (chunk.match(/^data: (.*)$/m) || [])[1]; if (!ev) continue; try { events.push({ ev, d: JSON.parse(data), at: Date.now() }); } catch (e) { /* skip */ } } });
     res.on('error', () => {});
@@ -81,12 +98,13 @@ const brief = list => JSON.stringify(list.slice(0, 60).map(x => `${x.status}:${L
 
 (async () => {
   if ((await call('GET', '/api/meta')).status !== 0) { console.error(`port ${PORT} is already in use on this PC; stop whatever uses it and run again`); process.exit(2); }
-  const server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: os.homedir(), env: { ...process.env, SHARED_TEST_DIR: ST }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  const server = spawn(process.execPath, [WRAP, FILE, String(PORT)], { cwd: os.homedir(),
+    env: { ...process.env, SHARED_TEST_DIR: ST, AGENT_CHAT_SANDBOX_DISABLE: '1', AGENTCHAT_RELEASE_CHECK: '0' },
+    stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
   const closed = new Promise(r => server.on('close', c => { exited = c; r(c); }));
   const up = await until(() => /:47851/.test(log), 15000);
   if (!up) { console.error('the test instance did not start:\n' + log.slice(-600)); try { server.kill(); } catch (e) { /* gone */ } process.exit(2); }
-  listen(); await sleep(300);
   const finish = async () => {
     if (exited === null) { try { server.kill(); } catch (e) { /* gone */ } await Promise.race([closed, sleep(3000)]); }
     await sleep(300);
@@ -100,6 +118,12 @@ const brief = list => JSON.stringify(list.slice(0, 60).map(x => `${x.status}:${L
 
   // ---- idle ----
   let m = await meta();
+  const key = await call('POST', '/api/window-key', {});
+  const signedIn = key.status === 200 && !!key.json?.key && !!windowHeaders.Cookie;
+  check('a local window is verified before starting work', signedIn);
+  if (!signedIn) return finish();
+  windowHeaders['X-Window-Key'] = key.json.key;
+  listen(); await sleep(300);
   check('idle: /api/meta says "busy" is empty', m.busy === '', JSON.stringify(m.busy));
   let r = await call('POST', '/api/restart', {});
   check('idle: the busy check lets a restart through to the next guard', r.status === 409 && LOOP.test(errOf(r)), JSON.stringify(r));
@@ -109,6 +133,9 @@ const brief = list => JSON.stringify(list.slice(0, 60).map(x => `${x.status}:${L
   let from = events.length;
   const s1 = await call('POST', '/api/send', { agent: 'claude', text: 'first conversation', cwd: WORK, mode: 'readonly', resume: false });
   await until(() => events.slice(from).find(e => e.ev === 'job.start' && e.d.jobId === (s1.json || {}).jobId), 15000);
+  const release = await call('POST', '/api/releases', { check: true });
+  check('the verified window can check update status while a turn is running, without network access',
+    release.status === 200 && release.json?.enabled === false && !release.json?.release, JSON.stringify(release));
   r = await call('POST', '/api/restart', { force: true });
   check('a running turn: refused, and force does not override it', r.status === 409 && /진행 중인 작업이 끝난 뒤/.test(errOf(r)), JSON.stringify(r));
   if (!await stillUp('a running turn')) return;

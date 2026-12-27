@@ -9,6 +9,7 @@ const crypto = require('node:crypto');
 const i18n = require('./i18n');
 const { T } = i18n;
 const { createPageAssets, PAGE_FILES } = require('./page-assets');
+const { UpdateError } = require('./release-files');
 
 const english = 'src/i18n/en.json';
 const pages = PAGE_FILES.map(name => 'web/' + name);
@@ -182,7 +183,7 @@ function createLiveReload({ APP_ROOT, buildGeneration, holdWork, isRestarting, r
     build: active.id, enabled: !!active.id, applying,
   });
   const live = {
-    status, apply, inspect, pageBuild,
+    status, apply: () => apply(), installRelease: prepare => apply(prepare), inspect, pageBuild,
     get current() { return active.handlers; },
     handleRequest(req, res) { return active.handlers.handleRequest(req, res); },
     startJob(job) {
@@ -268,19 +269,45 @@ function createLiveReload({ APP_ROOT, buildGeneration, holdWork, isRestarting, r
     return { ...status(), pending: entry === probe && !applying ? pending : null };
   }
 
-  async function apply() {
+  async function apply(prepare) {
     if (!baseline.id) return failure(409, 'restart_required', T('서버 시작 시 파일을 확인할 수 없었습니다. 서버 로그를 확인한 뒤 다시 시작하세요.'));
     const busy = T('무중단 적용 또는 서버 재시작이 진행 중입니다. 잠시 뒤 다시 시도하세요.');
     if (applying || isRestarting()) return failure(409, 'busy', busy);
     applying = true;
     const release = holdWork(busy);
-    let checkedId;
+    let checkedId, transaction;
     try {
+      // The same lock spans remote verification, disk changes and publication.
+      // A competing local apply or server restart must never see half a copy.
+      if (prepare) {
+        const unchanged = async () => {
+          if (describe(await read(APP_ROOT)).id !== active.id) {
+            throw new UpdateError('modified', T('설치 파일과 실행 중인 코드가 다릅니다. 로컬 변경 사항을 먼저 확인하세요.'));
+          }
+        };
+        await unchanged();
+        const plan = await prepare();
+        await unchanged();
+        transaction = plan;
+        await transaction.write();
+      }
       const bytes = await read(APP_ROOT);
+      if (transaction) transaction.verify(bytes);
       const candidate = describe(bytes);
       checkedId = candidate.id;
+      if (transaction && transaction.version !== candidate.version) throw Error('Installed release version mismatch');
       const name = needsRestart(candidate);
       if (name) {
+        if (transaction) {
+          validatePage(bytes);
+          translations(bytes);
+          if (describe(await read(APP_ROOT)).id !== candidate.id) {
+            throw new UpdateError('files_changed', T('검사 중 파일이 바뀌었습니다. 복사가 끝난 뒤 다시 적용하세요.'));
+          }
+          rejected = null;
+          return { status: 200, body: { ...status(), applying: false, changed: false,
+            pending: { action: 'restart', version: candidate.version } } };
+        }
         rejected = { id: checkedId };
         return failure(409, 'restart_required', T('실행 중에 교체할 수 없는 파일이 바뀌었습니다({0}). 작업이 끝나면 서버를 다시 시작하세요.', name));
       }
@@ -292,6 +319,7 @@ function createLiveReload({ APP_ROOT, buildGeneration, holdWork, isRestarting, r
       // Reject overlapping copies. The commit below never awaits and never
       // rereads mutable files. Both HTTP and queue dispatch see one new owner.
       if (describe(await read(APP_ROOT)).id !== candidate.id) {
+        if (transaction) throw new UpdateError('files_changed', T('검사 중 파일이 바뀌었습니다. 복사가 끝난 뒤 다시 적용하세요.'));
         rejected = { id: checkedId };
         return failure(409, 'files_changed', T('검사 중 파일이 바뀌었습니다. 복사가 끝난 뒤 다시 적용하세요.'));
       }
@@ -301,6 +329,13 @@ function createLiveReload({ APP_ROOT, buildGeneration, holdWork, isRestarting, r
       active = { ...candidate, generation, handlers: next };
       return { status: 200, body: { ...status(), applying: false, changed: true } };
     } catch (error) {
+      if (transaction) {
+        try { await transaction.rollback(); }
+        catch {
+          return failure(500, 'recovery', T('설치 파일을 모두 복원하지 못했습니다. 서버를 다시 시작하기 전에 설치 폴더를 확인하세요.'));
+        }
+      }
+      if (error instanceof UpdateError) return failure(409, error.code, error.message);
       rejected = { id: checkedId };
       console.error('Live update rejected:', error.message);
       return failure(422, 'invalid_candidate', T('새 파일을 읽거나 검사하지 못해 기존 코드를 유지했습니다. 서버 로그를 확인하세요.'));

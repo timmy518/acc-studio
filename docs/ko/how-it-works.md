@@ -498,7 +498,7 @@ API 묶음입니다(전부 나열하지 않았습니다).
 | 접속 | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
 | 스냅샷 | `/api/snapshot`, `/api/snapshots`, `/api/restore`, `/api/gitinit` | 예전 방식의 턴 전 git 스냅샷과 되돌리기 |
 | 첨부 | `/api/upload/start`, `/api/upload/chunk`, `/api/upload/list`, `/api/upload/cancel` | 전송 시작, 조각 저장, 목록 전송, 취소. 기존 창은 `/api/upload`를 씁니다. |
-| 운영 | `/api/reload`, `/api/restart` | 무중단 적용과 상태 확인, 서버 다시 시작. [operations.md](operations.md) |
+| 운영 | `/api/releases`, `/api/reload`, `/api/restart` | GitHub 정식 버전 확인과 설치, 무중단 적용과 상태 확인, 서버 다시 시작. [operations.md](operations.md) |
 
 몇 가지 조회 API의 모양:
 
