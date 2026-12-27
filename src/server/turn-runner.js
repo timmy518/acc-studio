@@ -334,4 +334,4 @@ function createTurnRunner({
   return { startJob };
 }
 
-module.exports = { createTurnNotes, createTurnRunner };
+module.exports = { createTurnNotes, createTurnRunner, rewritePromptAttachments };

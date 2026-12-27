@@ -598,7 +598,7 @@ function buildGeneration(require, assets, live, initial) {
   const { createAgyPolicy, createAgyAcp, AGY_CREDITS_MSG } = require('./agy-acp');
   const { agyPrintFor, agyCreditsOn } = createAgyPolicy({ HOME, AGY_PRINT });
 
-  const { createTurnNotes, createTurnRunner } = require('./turn-runner');
+  const { createTurnNotes, createTurnRunner, rewritePromptAttachments } = require('./turn-runner');
   const { preStartNote, flushPreNotes } = createTurnNotes(broadcast);
   const { tcToolOn, contextResetLimit, maybeStartFresh, prepareCross, turnQuery } =
     require('./context-continuation').createContextContinuation({
@@ -678,7 +678,8 @@ function buildGeneration(require, assets, live, initial) {
   const { beginTurnRecords, recoverCodexResume } = require('./turn-recording').createTurnRecording({
     versions, shouldVersion, sessions, teamRuns, debates, codexRunner, fileJournal, turnCtx,
     APP_ROOT, AUTO_EXCLUDES, roleFor, instructionsFor, toolsHeadVer, byLang, jobRoot, preStartNote,
-    membersOf, transcriptOf, composePrompt,
+    membersOf, transcriptOf, composePrompt, jobs, rewritePromptAttachments,
+    getHiddenConvs: root => hiddenConversations(conversationList, root),
   });
   const { startJob } = createTurnRunner({
     sandboxRuntime, sandboxReady: () => sandboxReady, binFor: job => leadBins[job.agent],
