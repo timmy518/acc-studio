@@ -222,15 +222,17 @@ Opening the screen with nothing added to the address shows this view. It gathers
 #### Finding questions and interim messages
 
 1. Choose **Questions & updates** under the conversation name. The list starts with the latest 40 records across the conversation. Choose **Show more** for older records. While a turn runs, use **Refresh** to see new entries.
-2. Choose **Q&A** and search for a question number such as `#12` or a phrase from the answer. The answer appears under its question. An exchange between two models in the same conversation appears once. This list also includes forwarded user instructions, lead guidance and replies.
+2. Choose **Q&A** and search by question number such as `#12`, model name, worker role or phrase. **Asked by** shows the model and any recorded worker number and role. **Answered by** identifies the model that replied. Forwarded user instructions and lead guidance show **Sent by**. An exchange within the same conversation appears once in the combined list.
 3. Filter by **Thinking**, **Interim message**, **Step summaries**, **Workers** or **Notes**. **Workers** shows when a worker started and how it finished. **Notes** includes delegation results and conversation notes. Choose **Show full text** to expand a long message.
 4. Choose **View turn** to see the request, response and steps on the original card. Choose **Questions & updates** again to return to your search. In the project timeline, you can also expand **Questions & updates** on a version linked to a conversation.
 
 <p align="center">
-  <img src="../images/en/dark/versions-highlights.png" alt="Questions, answers and interim messages grouped by type" width="100%">
+  <img src="../images/en/dark/versions-highlights.png" alt="Questions and updates showing which worker asked and which lead model answered" width="100%">
 </p>
 
-**Thinking** shows only what the model shared during the task. For older turns, the list uses the steps, messaging tool records and run notes that are still available. It pairs a lead’s and a worker’s messages only when the number, participants and run times match. If only a short note survives or the match is uncertain, you may see an excerpt or separate entries for the question and answer.
+Questions from another conversation use the conversation name and model label saved at the time. Older exchanges can also be paired when the question number, participants and run times match, even if the worker finished before the lead replied. If only the reply survives and the sender cannot be identified, **Asked by** shows **unknown**.
+
+**Thinking** shows only what the model shared during the task. For older turns, the list uses the steps, messaging tool records and run notes that are still available. If only a short note survives or the match is uncertain, you may see an excerpt or separate entries for the question and answer.
 
 ### 3.4 Reading the Steps box
 

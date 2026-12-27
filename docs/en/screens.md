@@ -670,10 +670,12 @@ The turn card's header row shows the model, the result, the changed project and 
   <img src="../images/en/dark/versions-turn-highlights.png" alt="A question and its answer expanded in one turn card" width="100%">
 </p>
 
-For one turn, expand **Questions & updates** on the card. To search across the conversation, choose **Questions & updates** under the conversation name. Choose **Q&A**, search by number or phrase, then click **View turn** to see where the exchange took place.
+For one turn, expand **Questions & updates** on the card. To search across the conversation, choose **Questions & updates** under the conversation name. Choose **Q&A**, search by number, model name, role or phrase, then click **View turn** to see where the exchange took place.
+
+**Asked by** identifies the model above the question. **Answered by** identifies the model above its reply. In the example below, `#12` is the question number. **Worker #1** sent it while assigned to **Coupon review**.
 
 <p align="center">
-  <img src="../images/en/dark/versions-highlights-mobile.png" alt="Finding the answer to question #12 on a phone" width="390">
+  <img src="../images/en/dark/versions-highlights-mobile.png" alt="Question #12 on a phone showing Codex worker #1 as the asker and Claude as the responder" width="390">
 </p>
 
 **Steps**

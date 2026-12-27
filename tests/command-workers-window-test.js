@@ -163,11 +163,19 @@ async function run() {
       assert.equal(item.kind, kind);
       assert.equal(item.text, text);
       assert.equal(item.answer, answer);
+      const fromWorker = kind === 'question';
+      const workerParty = fromWorker ? item.sender : item.recipient;
+      const leadParty = fromWorker ? item.recipient : item.sender;
+      assert.deepEqual(workerParty, { agent:'claude', worker:2, role:'Review', model:'opus' });
+      assert.equal(leadParty.lead, true);
+      assert.equal(leadParty.agent, 'claude');
       for (const turn of [lead, b]) {
         const own = await highlights({ kind: 'qa', turn, q: '#' + number });
         assert.equal(own.total, 1);
         assert.equal(own.items[0].text, text);
         assert.equal(own.items[0].answer, answer);
+        assert.deepEqual(own.items[0].sender, item.sender);
+        assert.deepEqual(own.items[0].recipient, item.recipient);
       }
     }
     const activity = await highlights({ kind: 'worker' });

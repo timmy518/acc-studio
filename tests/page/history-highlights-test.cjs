@@ -15,7 +15,7 @@ const pair = { kind:'question', number:1007, at:at(3000), answeredAt:at(3100),
   from:'Codex', to:'Claude', text:'Can a coupon make the price negative?', answer:'No. Clamp it to zero.' };
 const base = { session_id:session.root, started:start, ts:at(60000), ok:true, request:'Review the price calculation.' };
 const records = [
-  { ...base, agent:'claude', jobId:'review', messages:[{ ...pair, incoming:true }], steps:[
+  { ...base, agent:'claude', jobId:'review', command:{mode:'auto'}, messages:[{ ...pair, incoming:true }], steps:[
     { kind:'think', detail:'Check the rounding rule.', at:10 },
     { kind:'tool', label:'UNRELATED TOOL', detail:'DO NOT INCLUDE' },
     { kind:'sum', label:'Reviewed totals.', at:30 },
@@ -23,7 +23,8 @@ const records = [
     ...Array.from({length:501}, (_, i) => ({kind:'tool', label:'Tool ' + i})),
     ...Array.from({length:45}, (_, i) => ({kind:'say', detail:'Progress item ' + i, at:100+i})),
   ] },
-  { ...base, agent:'codex', jobId:'worker', worker:{model:'demo', lead:'review', number:44},
+  { ...base, agent:'codex', jobId:'worker', worker:{model:'demo-model', lead:'review', number:44,
+    role:'Coupon review <img src=x onerror=alert(1)>', reason:'DO NOT INCLUDE'},
     messages:[{ ...pair, incoming:false }], steps:[] },
 ];
 const deps = {
@@ -88,6 +89,19 @@ async function check(browser, lang, width) {
   await inline.locator('button[data-kind=qa]').click();
   await inline.locator('.response').waitFor();
   assert.equal(await inline.locator('li').count(),1);
+  async function checkPeople(container) {
+    const question = container.locator('li[data-kind=question]');
+    assert.equal(await question.locator('.sender .tag.codex').innerText(),'Codex');
+    assert.equal(await question.locator('.response .recipient .tag.claude').innerText(),'Claude');
+    assert.match(await question.locator('.sender').innerText(),lang==='ko' ? /질문자/ : /Asked by/);
+    assert.match(await question.locator('.sender').innerText(),lang==='ko' ? /하위 작업 #44/ : /Worker #44/);
+    assert.match(await question.locator('.sender').innerText(),/Coupon review/);
+    assert.match(await question.locator('.sender').innerText(),/demo-model/);
+    assert.match(await question.locator('.recipient').innerText(),lang==='ko' ? /답변자/ : /Answered by/);
+    assert.match(await question.locator('.recipient').innerText(),lang==='ko' ? /지휘 모델/ : /Lead model/);
+    assert.equal(await question.locator('img, .sender .tag.claude').count(),0);
+  }
+  await checkPeople(inline);
   await collect.click();
   await panel.locator('.response').waitFor();
   assert.equal(await panel.locator('li').count(),40);
@@ -111,6 +125,7 @@ async function check(browser, lang, width) {
   await page.waitForTimeout(900);
   assert.equal(await panel.locator('li').count(),1);
   assert.match(await panel.innerText(),/Clamp it to zero/);
+  await checkPeople(panel);
   assert.ok(await page.evaluate(() => document.getElementById('scroll').scrollWidth <= document.getElementById('scroll').clientWidth + 1));
   if (lang === 'en') assert.doesNotMatch(await panel.innerText(),/[가-힣]/);
   await panel.locator('li button').first().click();
@@ -118,6 +133,10 @@ async function check(browser, lang, width) {
   assert.equal(await page.locator('#activityFeed .card').getAttribute('data-turn'),'review');
   await collect.click();
   assert.equal(await input.inputValue(),'#1007');
+  await input.fill('coupon review');
+  await page.waitForRequest(r=>r.url().includes('q=coupon+review'));
+  await panel.locator('.response').waitFor();
+  await checkPeople(panel);
   await input.fill('unmatched');
   await panel.locator('.empty').waitFor();
   await input.fill('');
@@ -135,8 +154,11 @@ async function check(browser, lang, width) {
   if (width < 900) await page.locator('#sideToggle').click();
   await page.locator('#runAgent').selectOption('codex');
   if (width < 900) await page.locator('#sideClose').click();
-  await panel.locator('li .tag.codex').waitFor();
-  assert.equal(await panel.locator('li .tag.claude').count(),0);
+  await panel.locator('li .sender .tag.codex').waitFor();
+  // Selecting the worker excludes the lead's other activity, but the
+  // worker's own question still identifies who answered it.
+  await checkPeople(panel);
+  assert.equal(await panel.locator('li:not([data-kind=question]) .tag.claude').count(),0);
   await page.evaluate(() => { location.hash='c=other'; });
   await panel.locator('.empty').waitFor();
   assert.doesNotMatch(await page.locator('#item').innerText(),/coupon|Clamp|Progress item/);
@@ -146,6 +168,7 @@ async function check(browser, lang, width) {
   await page.locator('.turn-highlights button[data-kind=qa]').click();
   await page.locator('.turn-highlights .response').waitFor();
   assert.match(await page.locator('.turn-highlights').innerText(),/Clamp it to zero/);
+  await checkPeople(page.locator('.turn-highlights'));
   deleted = true;
   await page.reload();
   // The mobile banner hides the caption. Wait for the deletion check to

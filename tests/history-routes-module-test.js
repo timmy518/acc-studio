@@ -269,9 +269,9 @@ test('collection lists public entries across pages and leaves tool results in th
 
 test('one exchange for both participants, one worker start/end and no grouping across restarts', async () => {
   const f=fixture(), q={kind:'question',number:12,at:time,text:'Can I proceed?'};
-  f.row.agent='claude'; f.row.messages=[{...q,incoming:true,answer:'Yes.'}];
+  f.row.agent='claude'; f.row.command={mode:'auto'}; f.row.messages=[{...q,incoming:true,answer:'Yes.'}];
   f.store.set('root',[{session_id:'root',jobId:'worker',agent:'codex',ts:time,started:'2026-12-10T02:59:30.000Z',
-    worker:{lead:'saved',number:44,model:'demo'},ok:true,steps:[],messages:[
+    worker:{lead:'saved',number:44,model:'demo',role:'Tax check',reason:'private assignment'},ok:true,steps:[],messages:[
       {...q,incoming:false},{...q,at:'2026-12-10T02:59:32.000Z',text:'Earlier'}]}]);
   const all=(await f.send(highlights)).data;
   assert.equal(all.counts.qa,2);
@@ -279,6 +279,13 @@ test('one exchange for both participants, one worker start/end and no grouping a
   assert.deepEqual(all.items.filter(x=>x.kind==='worker').map(x=>x.state),['done','start']);
   const pair=all.items.find(x=>x.text===q.text);
   assert.equal(pair.turn,'saved'); assert.equal(pair.answer,'Yes.');
+  assert.deepEqual(pair.sender,{agent:'codex',worker:44,model:'demo',role:'Tax check'});
+  assert.deepEqual(pair.recipient,{agent:'claude',lead:true});
+  assert.doesNotMatch(JSON.stringify(pair),/private assignment/);
+  const byRole=(await f.send(highlights+'&turn=saved&kind=qa&q=TAX%20check')).data;
+  assert.equal(byRole.total,1);
+  assert.deepEqual(byRole.items[0].sender,pair.sender);
+  assert.deepEqual((await f.send(highlights+'&turn=worker&kind=qa&q=Yes')).data.items[0].recipient,pair.recipient);
   assert.equal((await f.send(highlights+'&turn=worker&kind=qa')).data.total,2);
   assert.equal((await f.send(highlights+'&agent=claude&kind=qa')).data.total,1);
   f.row.messages.push({...q,kind:'guidance',number:120,text:'Check #12 next.'});
@@ -328,6 +335,8 @@ test('historical worker replies need one exact peer, number, direction and overl
     assert.equal(rows[0].answer,response.text);
     assert.equal(rows[0].text,question.text);
     assert.equal(rows[0].peer,undefined);
+    assert.deepEqual(rows[0].sender,{agent:'codex',worker:4});
+    assert.equal(rows[0].recipient.agent,'claude');
   }
   assert.equal((await qa())[0].turn,'saved');
   for (const override of [{peer:'wrong'},{peer:undefined},{at:time},{at:'2026-12-09T10:00:00.000Z'},{number:16}]) {
@@ -340,7 +349,63 @@ test('historical worker replies need one exact peer, number, direction and overl
   w.messages=[response]; f.row.messages=[{...question,kind:'guidance',peer:'worker'}];
   assert.equal((await qa())[0].kind,'guidance');
   assert.equal((await qa())[0].answer,response.text);
+  assert.equal((await qa())[0].sender.agent,'claude');
+  assert.equal((await qa())[0].recipient.worker,4);
   w.worker.lead='other';
+  assert.equal((await qa()).length,2);
+});
+
+test('a worker can finish before its lead answers, and a solitary reply never names the lead as asker', async () => {
+  const f=fixture(), started='2026-12-10T02:59:00.000Z';
+  const ask={kind:'question',number:17,at:'2026-12-10T02:59:01.000Z',legacy:true,peer:'saved',text:'Review?'};
+  const reply={kind:'answer',number:17,at:'2026-12-10T02:59:12.000Z',legacy:true,text:'Approved.'};
+  Object.assign(f.row,{agent:'antigravity',started,command:{mode:'auto'},model:'lead-model',messages:[reply]});
+  const child={jobId:'child',agent:'codex',session_id:'root',started,ts:'2026-12-10T02:59:06.000Z',
+    worker:{lead:'saved',number:9,role:'Pipeline review',model:'worker-model'},ok:true,steps:[],messages:[ask]};
+  f.store.set('root',[child]);
+  const qa=async (params='')=>(await f.send(highlights+'&kind=qa'+params)).data.items;
+  for (const params of ['', '&agent=antigravity', '&turn=child', '&q=PIPELINE', '&q=worker-model', '&q=codex']) {
+    const rows=await qa(params);
+    assert.equal(rows.length,1);
+    assert.deepEqual(rows[0].sender,{agent:'codex',worker:9,role:'Pipeline review',model:'worker-model'});
+    assert.deepEqual(rows[0].recipient,{agent:'antigravity',lead:true,model:'lead-model'});
+    assert.equal(rows[0].answer,reply.text);
+    assert.equal(rows[0].answeredAt,reply.at);
+  }
+  for (const bad of [{at:'2026-12-10T02:59:07.000Z'},{peer:'someone-else'},{kind:'guidance'}]) {
+    child.messages=[{...ask,...bad}];
+    assert.equal((await qa()).length,2);
+  }
+  child.messages=[ask]; f.row.messages=[{...reply,at:'2026-12-10T03:00:01.000Z'}];
+  assert.equal((await qa()).length,2);
+  f.row.messages=[reply]; child.session_id='gone';
+  const [alone]=await qa();
+  assert.equal(alone.kind,'answer');
+  assert.equal(alone.sender,undefined);
+  assert.equal(alone.recipient.agent,'antigravity');
+  assert.equal((await qa('&q=pipeline')).length,0);
+});
+
+test('a journaled worker and legacy lead must agree about the exact answer', async () => {
+  const f=fixture(), started='2026-12-10T02:59:00.000Z';
+  const message={kind:'question',number:18,at:started,text:'Rate?',incoming:false,
+    answer:'Five',answeredAt:'2026-12-10T02:59:12.066Z'};
+  const reply={kind:'answer',number:18,legacy:true,text:'Five',at:'2026-12-10T02:59:12.000Z'};
+  Object.assign(f.row,{agent:'claude',started,messages:[reply]});
+  const child={jobId:'child',agent:'codex',session_id:'root',started,ts:time,worker:{lead:'saved',number:9},
+    ok:true,steps:[],messages:[message]};
+  f.store.set('root',[child]);
+  const qa=async ()=>(await f.send(highlights+'&kind=qa')).data.items;
+  const rows=await qa();
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].sender.worker,9);
+  assert.equal(rows[0].recipient.agent,'claude');
+  assert.equal(rows[0].answeredAt,message.answeredAt);
+  for (const bad of [{text:'Four'},{at:'2026-12-10T02:59:13.000Z'},{number:19}]) {
+    f.row.messages=[{...reply,...bad}];
+    assert.equal((await qa()).length,2);
+  }
+  f.row.messages=[reply]; child.worker.lead='other';
   assert.equal((await qa()).length,2);
 });
 

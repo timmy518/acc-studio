@@ -407,7 +407,7 @@ function createHistoryRoutes({
     for (const j of jobs.values()) if (j.status !== 'done' && (ids.has(j.sessionId || jobRoot(j)))) {
       const current = { ...records.get(j.id), jobId: j.id, agent: j.agent, ts: j.startedAt || j.createdAt, request: j.text,
         status: j.status === 'queued' ? '대기 중' : '실행 중', session_id: j.sessionId || jobRoot(j), started: j.startedAt, steps: j.steps || [], version: j.version, journal: j.fileJournal?.id };
-      if (highlights) sources.set(j.id, { ...current, worker: j.worker, live: true });
+      if (highlights) sources.set(j.id, { ...current, worker: j.worker, command: !!j.command, model: j.model, live: true });
       records.set(j.id, compact ? timelineRecord(current, true) : current);
     }
     for (const [key, r] of records) if (isDeleted(r.session_id, r.ts)) records.delete(key);
@@ -442,33 +442,67 @@ function createHistoryRoutes({
     return result;
   }
 
-  // Old worker turns stored the ask and reply in separate tool records.
-  // Join only a unique pair in the same lead's lifetime. Server restarts
-  // reuse numbers, and an ordinary message can belong to another window.
-  function workerReplies(records, sources, messages) {
-    const candidates = new Map(), matches = new Map();
-    for (const [key, source] of sources) {
-      if (!records.has(key) || !source.jobId || !source.started || source.live) continue;
-      for (const message of messages.get(key) || []) {
-        if (!message?.legacy || !message.number || (!message.peer && message.kind !== 'answer')) continue;
+  // A result row belongs to a turn, which is often the responder's. Resolve
+  // the two authors before filtering by turn or agent. Only use visible
+  // journals and display fields, never the worker's instructions or job id.
+  function participant(source) {
+    const worker = source.worker, model = worker?.model || source.model;
+    const person = { agent: source.agent || worker?.agent || '' };
+    if (typeof model === 'string' && model) person.model = model;
+    if (Number.isSafeInteger(worker?.number) && worker.number > 0) {
+      person.worker = worker.number;
+      if (typeof worker.role === 'string' && worker.role) person.role = worker.role;
+    } else if (source.command) person.lead = true;
+    return person;
+  }
+
+  function messageDetails(sources, messages) {
+    const candidates = new Map(), copies = new Map(), details = new Map();
+    for (const [key, list] of messages) {
+      const source = sources.get(key);
+      for (const message of list) {
+        if (!['question','instruction','guidance','answer'].includes(message?.kind)) continue;
+        const side = message.kind === 'answer' || message.incoming ? 'recipient' : 'sender';
+        const shared = !message.legacy && message.number && message.at && message.kind !== 'answer';
+        const stamp = shared && JSON.stringify([message.number, message.at, message.kind, message.text]);
+        const people = (shared && copies.get(stamp)) || {};
+        people[side] = participant(source);
+        if (shared) {
+          copies.set(stamp, people);
+          if (message.answer) people.answered = message;
+        }
+        details.set(message, people);
+        if (!source.jobId || !source.started || source.live || !message.number) continue;
+        // A worker can have a full journal while its long-running lead still
+        // has only a legacy reply. Require the saved answer to corroborate it.
+        const mixed = shared && !message.incoming && source.worker?.lead &&
+          message.kind === 'question' && message.answer && message.answeredAt;
+        if (!mixed && !(message.legacy && (message.peer || message.kind === 'answer'))) continue;
         const id = (source.worker?.lead || source.jobId) + '/' + message.number;
         if (!candidates.has(id)) candidates.set(id, []);
-        candidates.get(id).push({ source, message });
+        candidates.get(id).push({ source, message, peer: mixed ? source.worker.lead : message.peer });
       }
     }
+    // Message numbers restart with the server. Require an exact peer, one
+    // question and one reply during the same lead's lifetime. The sender
+    // may finish after asking and before the recipient posts its answer.
     for (const group of candidates.values()) {
       if (group.length !== 2) continue;
-      const ask = group.find(c => c.message.peer);
+      const ask = group.find(c => c.peer);
       const reply = group.find(c => c.message.kind === 'answer');
-      if (!ask || !reply || ask.message.peer !== reply.source.jobId) continue;
+      if (!ask || !reply || ask.peer !== reply.source.jobId) continue;
       const a = ask.source, b = reply.source, q = ask.message, answer = reply.message;
-      if (a.worker?.lead !== b.jobId && b.worker?.lead !== a.jobId) continue;
-      if (!(q.at <= answer.at && a.started <= q.at && b.started <= q.at && answer.at <= a.ts && answer.at <= b.ts)) continue;
-      const pair = { ...q, answer: answer.text, answeredAt: answer.at };
-      matches.set(q, pair);
-      matches.set(answer, pair);
+      const workerAsked = q.kind === 'question' && a.worker?.lead === b.jobId;
+      const leadSent = q.kind === 'guidance' && b.worker?.lead === a.jobId;
+      if (!workerAsked && !leadSent) continue;
+      if (!(a.started <= q.at && q.at <= a.ts && b.started <= q.at && q.at <= answer.at && answer.at <= b.ts)) continue;
+      if (!q.legacy && (q.answer !== answer.text || !(answer.at <= q.answeredAt && q.answeredAt <= b.ts))) continue;
+      const pair = { ...q, answer: answer.text, answeredAt: q.answeredAt || answer.at };
+      const match = { sender: participant(a), recipient: participant(b), pair };
+      details.set(q, match);
+      details.set(answer, match);
     }
-    return matches;
+    return details;
   }
 
   // Both the per-turn disclosure and the conversation filter use this one
@@ -479,9 +513,9 @@ function createHistoryRoutes({
     const messagesOf = turnStepStore.messageReader?.() || (r => r.messages || []);
     const exchanges = new Map();
     for (const [key, source] of sources) if (records.has(key)) exchanges.set(key, messagesOf(source));
-    const recovered = workerReplies(records, sources, exchanges);
+    const details = messageDetails(sources, exchanges);
     const notes = versionNotes(runs, records);
-    function push(r, row, pair) {
+    function push(r, row, exchange) {
       if (r) r.highlightCount++;
       if (!filter.limit) return;
       const agent = r?.agent || row.agent || '', turn = r?.highlightKey || '';
@@ -489,15 +523,14 @@ function createHistoryRoutes({
       const item = { ...row, agent, turn };
       // A sender and a receiver in this conversation each keep their copy.
       // Ids restart with the server, so an id alone is never a pairing key.
-      if (pair || (row.number && ['question', 'instruction', 'guidance'].includes(row.kind) && !row.legacy)) {
-        const id = pair || row.number + '@' + row.at;
-        const prev = pairs.get(id);
+      if (exchange) {
+        const prev = pairs.get(exchange);
         if (prev) {
           // Prefer the turn that received and answered it, without losing an
           // answer from a newer copy when the other participant finished early.
           if (item.incoming && !prev.incoming) Object.assign(prev, item);
           if (item.answer && !prev.answer) Object.assign(prev, { answer: item.answer, answeredAt: item.answeredAt });
-        } else { pairs.set(id, item); items.push(item); }
+        } else { pairs.set(exchange, item); items.push(item); }
       } else items.push(item);
     }
     for (const [key, r] of records) {
@@ -529,15 +562,25 @@ function createHistoryRoutes({
       const messages = exchanges.get(key) || [];
       const known = new Set();
       for (const original of messages) {
-        const pair = recovered.get(original);
+        const exchange = details.get(original);
+        const { pair, sender, recipient, answered } = exchange || {};
         const m = pair || original;
         if (!m || !['question', 'instruction', 'guidance', 'answer', 'result', 'notice'].includes(m.kind) || typeof m.text !== 'string' || !m.text) continue;
         if (m.number && (pair || !m.legacy)) known.add(m.number);
         const row = { kind: m.kind, text: m.text, at: m.at, incoming: pair ? original.kind === 'answer' : !!m.incoming };
+        if (sender) row.sender = sender;
+        if (recipient) row.recipient = recipient;
         for (const field of ['from','to','answer','answeredAt','error']) if (typeof m[field] === 'string') row[field] = m[field];
+        // The asker may already have finished when the other copy received
+        // the reply. Keep it visible even when only the asker's turn is open.
+        if (!row.answer && typeof answered?.answer === 'string') {
+          row.answer = answered.answer;
+          if (typeof answered.answeredAt === 'string') row.answeredAt = answered.answeredAt;
+          delete row.error;
+        }
         if (Number.isSafeInteger(m.number)) row.number = m.number;
         if (m.legacy) row.legacy = true;
-        push(r, row, pair);
+        push(r, row, exchange);
       }
       const tasks = workers.get(key) || [];
       for (const row of tasks) push(r, row);
@@ -581,7 +624,8 @@ function createHistoryRoutes({
       if (at > through) through = at;
       if (exactNumber) {
         if (item.number ? '#' + item.number !== filter.q : !exactNumber.test(item.text || '')) continue;
-      } else if (filter.q && ![item.text, item.answer, item.error, item.from, item.to, item.model, item.number]
+      } else if (filter.q && ![item.text, item.answer, item.error, item.from, item.to, item.model, item.number,
+        item.sender?.agent, item.sender?.role, item.sender?.model, item.recipient?.agent, item.recipient?.role, item.recipient?.model]
         .some(v => v && String(v).toLowerCase().includes(filter.q))) continue;
       const group = ['question', 'instruction', 'guidance', 'exchange', 'answer'].includes(item.kind) ? 'qa' :
         ['notice', 'result'].includes(item.kind) ? 'note' : item.kind;

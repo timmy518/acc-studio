@@ -215,6 +215,8 @@ async function partC() {
     check('C4a history pairs a live question with the synchronous answer', livePair?.text === '지금 어디까지 했어?' &&
       livePair.turn === A && livePair.answer === w1.answer && livePair.incoming, JSON.stringify(livePair));
     check('C4b another conversation has no copy of the question', !(await readPair(sidG, s1.messageId)));
+    check('C4c a different conversation identifies the asker by its saved label, without importing its turn',
+      livePair?.from?.includes('Claude') && livePair.recipient?.agent === 'claude' && !livePair.sender, JSON.stringify(livePair));
     check('C4 the answer comes back through reply to the waiting call', w1.state === 'answered' && w1.answer === `가짜 Claude의 답 #${s1.messageId}`, JSON.stringify(w1));
     const got = inboxLines().find(x => x.job === A && /^\[질문 #/.test(x.text));
     check('C5 the receiving turn got the question in its session inbox (authed, as a user line)', !!got && got.authed && got.role === 'user' && /reply 도구/.test(got.text), JSON.stringify(inboxLines()).slice(0, 400));
@@ -229,6 +231,8 @@ async function partC() {
     const archived = await readPair(sidB, s2.messageId);
     check('C6a a completed sender keeps its asynchronous reply without a file change',
       archived?.turn === B && !archived.incoming && archived.answer?.includes('#' + s2.messageId), JSON.stringify(archived));
+    check('C6c the sender keeps the other conversation’s label and only its own turn metadata',
+      archived?.sender?.agent === 'claude' && !archived.recipient && archived.to?.includes('Claude'), JSON.stringify(archived));
     const timeline = (await call('GET', '/api/steps?history=1&view=timeline&highlights=1&session=' + sidB)).json;
     check('C6b the timeline contains counts only', timeline?.records?.some(r => r.jobId === B && r.highlightCount >= 2) &&
       timeline.records.every(r => !r.messages && !r.steps), JSON.stringify(timeline?.records?.map(r => [r.jobId, r.highlightCount])));

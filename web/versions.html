@@ -104,6 +104,10 @@ header a.back{height:26px;padding:0 9px;font-size:13px}
 .highlights .response{margin-top:7px;padding:3px 0 2px 12px;border-left:2px solid var(--accent)}
 .highlights .response .meta{margin-bottom:1px}
 .highlights .who-line{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-bottom:5px}
+.highlights .party{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 7px;line-height:1.55}
+.highlights .party>span{min-width:0;max-width:100%}
+.highlights .party .identity{color:var(--bright)}
+.highlights .party .tag{white-space:normal}
 .highlights .excerpt{max-height:9.6em;overflow:hidden}
 .highlights .empty{margin:22px 0;font-size:13px}
 .highlights [aria-busy=true]{opacity:.65}
@@ -673,7 +677,7 @@ function mountHighlights(parent, { session, turn, agent, goToTurn, state = {} })
   const find = node('div', null, host, 'find');
   const input = node('input', null, find);
   input.type = 'search'; input.maxLength = 200;
-  input.placeholder = T('질문 번호 또는 내용 검색');
+  input.placeholder = T('번호, 보낸 사람, 내용 검색');
   input.setAttribute('aria-label', input.placeholder);
   input.value = state.q || '';
   const status = node('span', null, find, 'meta');
@@ -707,11 +711,25 @@ function mountHighlights(parent, { session, turn, agent, goToTurn, state = {} })
     toggle.classList.add('showall');
     toggle.setAttribute('aria-expanded', 'false');
   }
+  function showParty(target, side, label, person, savedLabel) {
+    const line = node('div', null, target, 'who-line party ' + side);
+    node('span', label, line);
+    const name = agentName(person?.agent);
+    if (name) node('span', name, line, 'tag ' + agentClass(person.agent));
+    const role = person?.worker ? [T('하위 작업 #{0}', person.worker), person.role].filter(Boolean).join(' · ')
+      : person?.lead ? T('지휘 모델') : savedLabel !== name ? savedLabel : '';
+    if (role) node('span', role, line, 'identity');
+    if (person?.model && person.model !== name) node('span', person.model, line);
+    if (!name && !role && !person?.model) node('span', T('알 수 없음'), line);
+  }
   function draw(item) {
     const li = node('li', null, list);
     li.dataset.kind = item.kind;
     const meta = node('div', null, li, 'meta');
-    if (item.agent) node('span', agentName(item.agent), meta, 'tag ' + agentClass(item.agent));
+    const question = item.kind === 'question', instruction = ['instruction', 'guidance'].includes(item.kind);
+    if (!question && !instruction && item.kind !== 'answer' && item.agent) {
+      node('span', agentName(item.agent), meta, 'tag ' + agentClass(item.agent));
+    }
     const label = item.kind === 'question' ? (item.number ? T('질문 #{0}', item.number) : T('질문')) :
       item.kind === 'instruction' ? (item.number ? T('사용자 지시 #{0}', item.number) : T('사용자 지시')) :
       item.kind === 'guidance' ? (item.number ? T('지휘 모델의 추가 지시 #{0}', item.number) : T('지휘 모델의 추가 지시')) :
@@ -724,7 +742,13 @@ function mountHighlights(parent, { session, turn, agent, goToTurn, state = {} })
     if (item.step) node('span', T('{0}단계', item.step), meta);
     if (item.at) node('time', date(item.at), meta).dateTime = item.at;
     if (item.turn && goToTurn) button(T('원래 턴 보기'), meta, () => goToTurn(item.turn));
-    if (item.from || item.to) node('div', [item.from, item.to].filter(Boolean).join(' → '), li, 'who-line');
+    if (question || instruction) {
+      showParty(li, 'sender', question ? T('질문자') : T('보낸 사람'), item.sender, item.from);
+      if (!item.answer && (item.recipient || item.to)) showParty(li, 'recipient', T('받는 사람'), item.recipient, item.to);
+    } else if (item.kind === 'answer') {
+      showParty(li, 'sender', T('질문자'), item.sender, item.from);
+      showParty(li, 'recipient', T('답변자'), item.recipient, item.to);
+    } else if (item.from || item.to) node('div', [item.from, item.to].filter(Boolean).join(' → '), li, 'who-line');
     if (item.model || item.state) {
       const progress = { start:T('작업 시작'), done:T('완료'), fail:T('실패'), stop:T('중단') };
       node('div', [item.model, progress[item.state]].filter(Boolean).join(' · '), li, 'activity-text');
@@ -735,6 +759,7 @@ function mountHighlights(parent, { session, turn, agent, goToTurn, state = {} })
       const info = node('div', null, answer, 'meta');
       node('strong', T('답변 #{0}', item.number), info);
       if (item.answeredAt) node('time', date(item.answeredAt), info).dateTime = item.answeredAt;
+      showParty(answer, 'recipient', T('답변자'), item.recipient, item.to);
       content(item.answer, answer);
     } else if (item.error) node('div', item.error, li, 'warn activity-text');
   }

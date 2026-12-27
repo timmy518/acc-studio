@@ -325,7 +325,8 @@ async function seed(st) {
       return record;
     }
     const review = turn(C.fix, id), worker = turn(workerDone.sessionId, workerDone.jobId);
-    worker.worker = { lead:id, number:1, agent:'codex', model:'gpt-6.3-astra' };
+    worker.worker = { lead:id, number:1, agent:'codex', model:'gpt-6.3-astra', role:D.reviewRole };
+    review.command = { mode:'manual', count:1 };
     const start = Date.parse(worker.started), span = Date.parse(worker.ts) - start;
     const pair = { ...D.reviewPair, kind:'question', number:12, from:'Codex', to:'Claude',
       at:new Date(start + span / 3).toISOString(), answeredAt:new Date(start + 2 * span / 3).toISOString() };

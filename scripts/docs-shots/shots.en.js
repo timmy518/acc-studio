@@ -461,17 +461,17 @@ module.exports = {
   },
   'versions-highlights': {
     title: 'Work history · Questions & updates',
-    desc: 'Questions and replies, thinking summaries, interim messages and worker activity across a conversation. Search by number or text and choose "View turn" to see the original work.',
+    desc: 'See who asked and who replied alongside thinking summaries, interim messages and worker activity. Search by question number, model or role and choose "View turn" to see the original work.',
     how: 'The demo review is a numbered worker task with a sample exchange in both models’ step journals.'
   },
   'versions-highlights-mobile': {
     title: 'Work history · Find a question on mobile',
-    desc: 'The Q&A filter with a search for #12. The answer appears directly below the question.',
+    desc: 'The Q&A search for #12 shows the question from Codex during the coupon review and the answer from Claude.',
     how: 'The demo review is a numbered worker task with a sample exchange in both models’ step journals.'
   },
   'versions-turn-highlights': {
     title: 'Work history · Questions and updates in a single turn',
-    desc: 'The review turn with "Questions & updates" open, showing the thinking summary, exchange and worker activity in chronological order.',
+    desc: 'The review turn with "Questions & updates" open, showing which worker asked the question, its role and which lead model answered.',
     how: 'The demo review is a numbered worker task with a sample exchange in both models’ step journals.'
   },
   'versions-steps': {
