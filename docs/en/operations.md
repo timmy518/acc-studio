@@ -113,6 +113,22 @@ Chat stays available during network failures. Checks retry after about ten minut
 
 **For publishers**, match the versions in `package.json` and `package-lock.json`, tag that commit with a name such as `v1.9.19`, write release notes and publish a GitHub Release marked as the latest stable version. Keep previous tags intact. Users on versions that predate this feature need one manual installation and server restart to receive future notifications.
 
+### Standalone Desktop
+
+[ACC Studio Desktop](https://github.com/timmy518/acc-studio-desktop) 0.6.0 or later checks this repository’s latest stable release when its dedicated server starts and about once an hour while it runs. **Publishing a stable web release alone** delivers compatible server and interface features to Desktop. Ordinary pushes and prereleases are excluded.
+
+In **Desktop settings → Updates**, **Apply stable web releases automatically** is on by default. Turn it off and choose **Check now** to review and apply updates manually. **Tools → Check for updates** in the standalone chat points to these settings.
+
+Background chats on the web and Desktop reload automatically once jobs, sends and uploads finish and there are no drafts, attachments or open panels. Use the refresh notice to update the chat you are viewing.
+
+<p align="center">
+  <img src="../images/en/dark/chat-update-desktop.png" alt="Where to check for standalone updates" width="441">
+</p>
+
+The server stages verified files in a separate directory. Compatible changes preserve running work. Changes requiring a restart apply on the next start or when you finish work and choose **Restart now**. Windows app and runtime changes use a desktop release. When connected to an existing local or remote server, update that server on the host PC.
+
+**Bundled server** in the footer shows the original version. After an automatic update, check **Desktop settings → Server version** for the running version.
+
 ### Local installation changes
 
 A visible window on the server PC checks the installed `package.json` about once a minute. A different version or a previous rejection prompts the server to check the files. Windows share the result. A pending local change or refresh takes priority. If you edited files without changing the version, check manually with **Access → Apply live** or the API below.

@@ -8,6 +8,7 @@
 | File | Screen · state | How it was made |
 |---|---|---|
 | **chat-overview**<br>[picture](dark/chat-overview.png) | **The whole chat window** · 1366px<br>The conversation "Fix the cart total bug" chosen and the Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right. | Real |
+| **chat-update-desktop**<br>[picture](dark/chat-update-desktop.png) | **Standalone server update guidance** · 1366px<br>Manage automatic web releases for a standalone server in Desktop settings. | Check for updates with the standalone response |
 | **chat-update-github**<br>[picture](dark/chat-update-github.png) | **New GitHub release** · 1366px<br>The banner on the server PC shows the current version and the latest stable release on GitHub. | Sample release data |
 | **chat-update-review**<br>[picture](dark/chat-update-review.png) | **Review and install a release** · 1366px<br>Read the changes and choose Later or Update. | Sample release data |
 | **chat-update-review-mobile**<br>[picture](dark/chat-update-review-mobile.png) | **Review a release in a narrow window** · 390px<br>The notes and installation button stay visible in a narrow window on the server PC. | Sample release data |

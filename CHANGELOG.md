@@ -6,6 +6,8 @@ Changes in ACC Studio that users should know about, by version, newest first. Th
 
 ## 1.9.19 — 2026-12-26
 
+- [Standalone in Desktop 0.6.0 or later](docs/en/operations.md#standalone-desktop) can apply compatible web releases live and stage changes that require a restart for the next launch.
+
 - **[GitHub release notifications](docs/en/operations.md#apply-live)**. Review and install stable releases on the server PC. Check manually from **Tools ▾ → Check for updates** or defer a release. Compatible changes apply live. You can restart after work finishes when needed.
 
 - **[Execution isolation](docs/en/permissions.md)** now has three tiers. **Auto isolation** selects one based on the project and available runtimes. **Windows sandbox** uses AppContainer and a Job Object without administrator rights and relays MCP requests over a named pipe. **Container isolation** runs inside WSL2 with `bubblewrap`, keeps the host’s full `/mnt` tree and `WSLInterop` out of the sandbox and relays RPC over a Unix socket. **Direct host** runs without folder restrictions and manages processes with a Job Object when the Windows launcher is available.

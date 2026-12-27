@@ -31,8 +31,10 @@ async function bounded(response, max) {
 
 function createReleaseUpdate({
   root, live, request = fetch, clock = Date.now, prepare = prepareRelease,
+  desktop = process.env.ACC_DESKTOP_UPDATES === '1' && !!process.env.ACC_DESKTOP_LANG,
   enabled = process.env.AGENTCHAT_RELEASE_CHECK !== '0',
 }) {
+  if (desktop) enabled = false; // The native host owns its versioned server files.
   let checkedAt = 0, nextCheck = 0, offer = null, etag, pending, failed = false, blockedUntil = 0;
   const headers = { 'User-Agent': 'ACC-Studio', Accept: 'application/vnd.github+json' };
 
@@ -105,7 +107,7 @@ function createReleaseUpdate({
   function result() {
     const { version, applying } = live.status();
     const release = !failed && offer && newer(offer.version, version) ? offer : null;
-    return { ok: !failed, enabled, version, applying, checkedAt, release };
+    return { ok: !failed, enabled, version, applying, checkedAt, release, ...(desktop && { desktop: true }) };
   }
 
   async function check(manual = false) {

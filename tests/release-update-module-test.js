@@ -60,6 +60,11 @@ test('disabled, offline, rate-limited, empty and pre-release feeds never prompt 
   let calls = 0;
   const disabled = checker(() => { calls++; }, { enabled: false });
   assert.equal((await disabled.check(true)).enabled, false);
+  const desktop = checker(() => { calls++; }, { desktop: true, enabled: true });
+  const info = await desktop.check(true);
+  assert.equal(info.enabled, false);
+  assert.equal(info.desktop, true);
+  assert.equal((await desktop.install({})).status, 409);
   assert.equal((await disabled.install(confirm)).status, 409);
   assert.equal(calls, 0);
   for (const res of [() => response({}, 404), () => response({ ...release, draft: true }),

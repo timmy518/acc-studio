@@ -12,6 +12,8 @@ module.exports = {
     title: 'The whole chat window',
     desc: 'The conversation "Fix the cart total bug" chosen and the Usage panel open. Conversation list on the left, the conversation in the middle, the composer below it, the drawer panel on the right.'
   },
+  'chat-update-desktop': { title: 'Standalone server update guidance',
+    desc: 'Manage automatic web releases for a standalone server in Desktop settings.', how: 'Check for updates with the standalone response' },
   'chat-update-github': {
     title: 'New GitHub release',
     desc: 'The banner on the server PC shows the current version and the latest stable release on GitHub.', how: 'Sample release data'

@@ -8,6 +8,7 @@
 | 파일 | 화면 · 상태 | 만든 방법 |
 |---|---|---|
 | **chat-overview**<br>[그림](dark/chat-overview.png) | **대화창 전체** · 1366px<br>대화 「장바구니 합계 버그 수정」을 고르고 사용량 패널을 연 모습. 왼쪽 대화 목록, 가운데 대화, 아래 입력줄, 오른쪽 서랍 패널. | 실제 |
+| **chat-update-desktop**<br>[그림](dark/chat-update-desktop.png) | **독립 실행 서버 업데이트 안내** · 1366px<br>독립 실행 서버에서는 데스크톱 설정에서 웹판 자동 적용을 관리합니다. | 독립 실행 응답으로 업데이트 확인 |
 | **chat-update-github**<br>[그림](dark/chat-update-github.png) | **GitHub 새 버전 알림** · 1366px<br>서버 PC 상단에 현재 버전과 GitHub의 새 정식 버전이 표시됩니다. | 시연용 배포 정보 |
 | **chat-update-review**<br>[그림](dark/chat-update-review.png) | **배포 내용 확인과 설치** · 1366px<br>변경 내용을 읽고 나중에 또는 업데이트를 선택합니다. | 시연용 배포 정보 |
 | **chat-update-review-mobile**<br>[그림](dark/chat-update-review-mobile.png) | **좁은 창에서 배포 내용 확인** · 390px<br>서버 PC에서 창을 좁혀도 변경 내용과 설치 버튼을 볼 수 있습니다. | 시연용 배포 정보 |

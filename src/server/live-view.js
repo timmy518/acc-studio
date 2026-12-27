@@ -778,6 +778,9 @@ startListeners({
   address, proxy, handleRequest: live.handleRequest, reqTrust, lanAddresses,
   startup: { LOG, CLAUDE_BIN, CODEX_BIN, AGY_BIN, AGY_PRINT, defaultCwd, TOKEN_FILE, LOGIN_GLOBAL_LIMIT },
   onReady() {
+    // A local desktop supervisor can subscribe before starting the server.
+    // No update path, code or release source is accepted over HTTP.
+    require('node:diagnostics_channel').channel('acc-studio.server.ready').publish({ live });
     const mockCli = process.env.NODE_TEST_CONTEXT && process.env.AGENT_CHAT_SANDBOX_DISABLE === '1';
     sandboxReady = mockCli ? Promise.resolve() : probeSandbox();
     sandboxReady.catch(e => console.warn('Sandbox probe:', e.message));
