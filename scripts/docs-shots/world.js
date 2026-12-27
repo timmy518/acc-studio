@@ -219,6 +219,11 @@ test('쿠폰이 없으면 그대로', () => {
       names: { fix: '장바구니 합계 버그 수정', rounding: '반올림 정책 의견 모으기', readme: 'README 설치 안내', outdated: '의존성 점검', deploy: '스테이징 배포', csv: 'CSV 내보내기 초안', old: '예전 실험 메모', docs: '변경 기록 정리' },
       role: { name: '구현 담당', prompt: '작은 단위로 고치고 매번 테스트를 돌린다.' },
       reviewRole: '쿠폰 할인 검토',
+      relay: {
+        original: '쿠폰이 주문액보다 커도 결제 금액은 0원으로 유지하라고 지휘 모델에 전해 주세요.',
+        guidance: '주문액보다 큰 쿠폰도 확인해 주세요. 결제 금액이 음수가 되면 안 됩니다.',
+        answer: '확인했습니다. 5,000원 주문에 6,000원 쿠폰을 적용하면 결제 금액은 0원입니다.',
+      },
       reviewPair: { text: '쿠폰 금액이 주문 합계보다 클 때도 확인할까요?', answer: '네. 합계가 음수가 되지 않고 0원으로 표시되는지 확인해 주세요.' },
       schedule: { name: '아침 테스트 점검', text: 'npm test를 돌리고 실패한 테스트가 있으면 원인을 요약해 줘.' }, digest: '일일 다이제스트',
       team: { name: '구현과 검토', a: { name: '구현', prompt: '요청을 구현한다' }, b: { name: '검토', prompt: '바뀐 부분을 검토한다' } },
@@ -452,6 +457,11 @@ test('no coupon leaves the total as it is', () => {
       names: { fix: 'Fix the cart total bug', rounding: 'Views on rounding', readme: 'README install guide', outdated: 'Dependency check', deploy: 'Staging deploy', csv: 'CSV export draft', old: 'Old experiment notes', docs: 'Write the changelog' },
       role: { name: 'Implementer', prompt: 'Fix things in small steps and run the tests every time.' },
       reviewRole: 'Coupon review',
+      relay: {
+        original: 'Tell the lead to keep the total at zero if the coupon is worth more than the order.',
+        guidance: 'Check a coupon worth more than the order. The total must stay at zero.',
+        answer: 'Confirmed. A $60 coupon on a $50 order brings the total to $0.',
+      },
       reviewPair: { text: 'Should I also check a coupon worth more than the order total?', answer: 'Yes. Check that the total displays zero when the discount exceeds the order amount.' },
       schedule: { name: 'Morning test check', text: 'Run npm test and, if any test fails, sum up why.' }, digest: 'Daily digest',
       team: { name: 'Build and review', a: { name: 'Build', prompt: 'Implement the request' }, b: { name: 'Review', prompt: 'Review what changed' } },

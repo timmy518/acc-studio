@@ -4,6 +4,10 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## Unreleased
+
+- Ask a model to [relay your request](docs/en/agent-tools.md#send_to_conversation) to the lead. [Chat cards](docs/en/screens.md) now identify who relayed it and pair lead guidance with replies.
+
 ## 1.9.19 — 2026-12-26
 
 - [Standalone in Desktop 0.6.0 or later](docs/en/operations.md#standalone-desktop) can apply compatible web releases live and stage changes that require a restart for the next launch.

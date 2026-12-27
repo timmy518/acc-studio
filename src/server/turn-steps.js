@@ -40,6 +40,7 @@ function createTurnSteps({
         kind: ask && m.meta?.guidance ? 'guidance' : m.kind, at: m.createdAt, text: m.text, incoming,
         from: m.from?.label || '', to: m.to?.label || '',
         ...(ask && { number: m.id }),
+        ...(m.kind === 'instruction' && m.meta?.userRelay && { userRelay: true }),
         ...(ask && m.answer && { answer: m.answer, answeredAt: m.answeredAt }),
         ...(ask && !m.answer && m.error && { error: m.error }),
       });

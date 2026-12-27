@@ -568,6 +568,7 @@ function createHistoryRoutes({
         if (!m || !['question', 'instruction', 'guidance', 'answer', 'result', 'notice'].includes(m.kind) || typeof m.text !== 'string' || !m.text) continue;
         if (m.number && (pair || !m.legacy)) known.add(m.number);
         const row = { kind: m.kind, text: m.text, at: m.at, incoming: pair ? original.kind === 'answer' : !!m.incoming };
+        if (m.kind === 'instruction' && m.userRelay === true) row.userRelay = true;
         if (sender) row.sender = sender;
         if (recipient) row.recipient = recipient;
         for (const field of ['from','to','answer','answeredAt','error']) if (typeof m[field] === 'string') row[field] = m[field];
@@ -585,7 +586,7 @@ function createHistoryRoutes({
       const tasks = workers.get(key) || [];
       for (const row of tasks) push(r, row);
       for (const e of notes.get(key) || []) {
-        const qa = /^(?:↩\s*(?:Answered )?|Delivered |Could not (?:put |deliver ))?(질문|답|사용자 지시|Question|Answer|User instruction) #(\d+)/i.exec(e.text);
+        const qa = /^(?:↩\s*(?:Answered )?|Delivered |Could not (?:put |deliver ))?(질문|답|사용자 지시|지휘 모델의 추가 지시|Question|Answer|User instruction|Lead guidance) #(\d+)/i.exec(e.text);
         const worker = /^(?:하위 작업|Worker) #(\d+)/i.exec(e.text);
         if (qa) {
           if (known.has(Number(qa[2])) || messages.some(m => m?.legacy && m.number === Number(qa[2]) &&
