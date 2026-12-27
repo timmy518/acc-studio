@@ -110,7 +110,7 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
       setTimeout(() => { try { c.kill(); } catch (e) { /* gone */ } resolve([]); }, 8000);
     });
     const base = await mcpTools({}), withB = await mcpTools({ AGENT_CHAT_SETTINGS: '1', AGENT_CHAT_BROWSER: '1' });
-    check('without AGENT_CHAT_BROWSER the browser tool is not offered', base.length === 9 && !base.some(t => t.name === 'browser'), base.map(t => t.name).join(','));
+    check('without AGENT_CHAT_BROWSER the browser tool is not offered', base.length === 7 && !base.some(t => t.name === 'browser'), base.map(t => t.name).join(','));
     const bt = withB.find(t => t.name === 'browser');
     check('with it the browser tool is offered, small, op required', !!bt && JSON.stringify(bt).length < 700 && JSON.stringify(bt.inputSchema.required) === '["op"]' && JSON.stringify(bt.inputSchema.properties.op.enum) === '["open","read","screenshot","wait_user","chrome_read","chrome_click","chrome_fill"]', bt ? JSON.stringify(bt).length : 'none');
 
@@ -205,7 +205,10 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
     check('another device without signing in gets nothing', r.status === 401, r.status);
     r = await call('POST', '/api/login', { body: { token: PASS }, headers: ip });
     const cookie = String((r.headers['set-cookie'] || [])[0] || '').split(';')[0];
-    const remote = { ...ip, Cookie: cookie };
+    const remote = { ...ip, Cookie: cookie, 'X-Window-Key': r.json.windowKey };
+    // Each authenticated window must already have its own sign-in when a
+    // host turn starts. New sessions during a host turn have reduced rights.
+    const login2 = await call('POST', '/api/login', { body: { token: PASS }, headers: ip });
     L = await tabs(remote);
     check('another device sees the tabs, marked as not driving them', L.available && L.control === false && (L.tabs || []).some(t => t.id === id), JSON.stringify(L).slice(0, 200));
     check('view-only devices cannot manage a paired Chrome tab', !L.chrome &&
@@ -261,8 +264,10 @@ SITE['/frame-self'] = `<!doctype html><title>Frame</title><iframe src="http://lo
       (await account('open', begin, remote)).status === 403 &&
       (await account('open', begin, { ...remote, Origin: 'https://other.example.com' })).status === 403 &&
       (await account('open', begin, { ...ip, Origin: secure.Origin })).status === 401);
-    const login2 = await call('POST', '/api/login', { body: { token: PASS }, headers: ip });
-    const second = { ...secure, Cookie: String(login2.headers['set-cookie'][0]).split(';')[0] };
+    const second = { ...secure, Cookie: String(login2.headers['set-cookie'][0]).split(';')[0],
+      'X-Window-Key': login2.json.windowKey };
+    check('a valid login cannot claim another window key during a running turn',
+      (await account('open', begin, { ...second, 'X-Window-Key': remote['X-Window-Key'] })).status === 401);
     const opened = (await account('open', begin, second)).json;
     const handle = { connection: opened?.connection };
     check('an authenticated Chrome tab can connect over the ACC login', opened?.message?.type === 'paired' &&

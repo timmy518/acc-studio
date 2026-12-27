@@ -116,7 +116,8 @@ async function stop(run, ST) {
   // ---- B: an accepted restart starts nothing ----
   ST = folder({ usage: USAGE, delay: { usage: 300 } });
   run = await start(ST);
-  const r = await call('POST', '/api/restart', { force: true });
+  // The restart guard parses every server module before acknowledging.
+  const r = await call('POST', '/api/restart', { force: true }, 90000);
   const lateAsk = await call('GET', '/api/usage?days=1');
   const code = await Promise.race([run.closed, sleep(6000).then(() => 'still running')]);
   await sleep(1500);

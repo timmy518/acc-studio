@@ -107,8 +107,10 @@ function createTurnSteps({
             if (typeof args === 'string') args = JSON.parse(args);
             if (tool === 'command_workers' && !['ask', 'message'].includes(args?.op)) continue;
             if (typeof args?.message !== 'string' || !args.message.trim()) continue;
-            const kind = tool === 'reply' ? 'answer' : tool === 'command_workers' && args.op === 'message' ? 'guidance' :
-              args.as_user_instruction === true ? 'instruction' : 'question';
+            // A blocked call is not a delivery. Never turn a model's claim
+            // of user authority into an instruction in reconstructed history.
+            if (args.as_user_instruction) continue;
+            const kind = tool === 'reply' ? 'answer' : tool === 'command_workers' && args.op === 'message' ? 'guidance' : 'question';
             let number;
             if (kind === 'answer') number = Number(args.id);
             else if (e.receipt) {
@@ -279,11 +281,11 @@ function createTurnSteps({
         job.worker ? { worker: job.worker } : {};
       // Separate from steps so tool positions, subagent nesting and paging never shift.
       const messages = getVersions() ? exchanges(job.id, job.startedAt || job.createdAt, job.finishedAt) : null;
-      turnStepStore.append(session, { ...leadership, ts: job.finishedAt, started: job.startedAt || job.createdAt || null, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: job.startedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(getVersions()?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null,messages}:{}),...ended,stepsComplete:true,steps:job.steps||[] });
+      turnStepStore.append(session, { ...leadership, promptSource: job.promptSource, ts: job.finishedAt, started: job.startedAt || job.createdAt || null, jobId: job.id, agent: job.agent, session_id: session, root: job.root || null, ok: !!job.ok, ms: job.startedAt ? Math.max(0, new Date(job.finishedAt) - new Date(job.startedAt)) : 0, tail: String(job.text_out || '').replace(/\s+/g, ' ').trim().slice(-80), ...(getVersions()?{request:safePreview(job.text),error:safePreview(job.error),version:job.version||null,journal:job.fileJournal?.id||null,messages}:{}),...ended,stepsComplete:true,steps:job.steps||[] });
     } catch (e) { /* the list is a convenience: a turn never fails over it */ }
   }
   // what the window draws a stopped or failed turn from (its card after a reload); older records have no end: the page guesses it from the reason
-  const endedFields = r => (r.ok === false ? { ok: false, end: r.end || null, error: r.error || '', request: r.request || '', text: r.text || '', started: r.started || null, agent: r.agent || '' } : {});
+  const endedFields = r => (r.ok === false ? { ok: false, ...(r.promptSource && { promptSource: r.promptSource }), end: r.end || null, error: r.error || '', request: r.request || '', text: r.text || '', started: r.started || null, agent: r.agent || '' } : {});
   function turnStepsFor(sessionIds, includeMessages = false) {
     const out = [];
     for (const id of sessionIds) {

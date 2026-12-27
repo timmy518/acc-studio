@@ -26,8 +26,11 @@ const TIMEOUT_MS = 15 * 60 * 1000;
 //   browser needs Google Chrome (CHROME_BIN or the default install path); fake APIs or isolated fake CLIs. SKIP without Chrome
 //   tools   optional programs (jj, dolt, doltgres, python): most of these skip their own parts when a program is
 //           missing; full-upgrade does not, so the runner skips it unless jj, dolt and python are all found
-const t = f => [node, '--test', f];
-const s = f => [node, f];
+// Use the same opt-in local-window clients as npm test. Access-control tests
+// and model credentials never inherit a window session from these clients.
+const prelude = ['--require', './tests/setup-env.js'];
+const t = f => [node, ...prelude, '--test', f];
+const s = f => [node, ...prelude, f];
 const SUITES = [
   ['npm test', 'unit', [npm, 'test']],
   ['attribution', 'unit', t('tests/attribution-test.js')],

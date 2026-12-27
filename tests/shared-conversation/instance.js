@@ -22,7 +22,10 @@ function fakeBins(st) {
 function testEnv(input) {
   if (!input.SHARED_TEST_DIR) throw Error('SHARED_TEST_DIR is required');
   const st = path.resolve(input.SHARED_TEST_DIR);
+  // These .cjs fixtures exchange mock CLI reports via the temporary profile.
+  // Keep sandbox-specific tests on their own runners and honor explicit overrides.
   const env = { ...input, ...fakeBins(st), AGENT_CHAT_CLI_RUNNER: process.execPath, AGENTS_HANDOFF_LOG: path.join(st, 'handoff.jsonl'),
+    AGENT_CHAT_SANDBOX_DISABLE: input.AGENT_CHAT_SANDBOX_DISABLE ?? '1',
     AGENTS_STATE_DIR: path.join(st, 'state'), LIVE_VIEW_TOKEN_DIR: path.join(st, 'token'),
     AGENTS_DEFAULT_CWD: path.join(st, 'work'), AGY_PRINT: input.FAKE_ACP === '1' ? '0' : '1' };
   delete env.AGENT_CHAT_LOOP_PID;

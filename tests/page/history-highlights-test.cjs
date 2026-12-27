@@ -15,7 +15,7 @@ const pair = { kind:'question', number:1007, at:at(3000), answeredAt:at(3100),
   from:'Codex', to:'Claude', text:'Can a coupon make the price negative?', answer:'No. Clamp it to zero.' };
 const base = { session_id:session.root, started:start, ts:at(60000), ok:true, request:'Review the price calculation.' };
 const records = [
-  { ...base, agent:'claude', jobId:'review', command:{mode:'auto'}, messages:[{ ...pair, incoming:true }], steps:[
+  { ...base, agent:'claude', jobId:'review', promptSource:{kind:'user'}, command:{mode:'auto'}, messages:[{ ...pair, incoming:true }], steps:[
     { kind:'think', detail:'Check the rounding rule.', at:10 },
     { kind:'tool', label:'UNRELATED TOOL', detail:'DO NOT INCLUDE' },
     { kind:'sum', label:'Reviewed totals.', at:30 },
@@ -23,7 +23,7 @@ const records = [
     ...Array.from({length:501}, (_, i) => ({kind:'tool', label:'Tool ' + i})),
     ...Array.from({length:45}, (_, i) => ({kind:'say', detail:'Progress item ' + i, at:100+i})),
   ] },
-  { ...base, agent:'codex', jobId:'worker', worker:{model:'demo-model', lead:'review', number:44,
+  { ...base, agent:'codex', jobId:'worker', promptSource:{kind:'delegate', agent:'claude', number:44}, worker:{model:'demo-model', lead:'review', number:44,
     role:'Coupon review <img src=x onerror=alert(1)>', reason:'DO NOT INCLUDE'},
     messages:[{ ...pair, incoming:false }], steps:[] },
 ];
@@ -54,7 +54,7 @@ async function check(browser, lang, width) {
     if (p === '/api/work-versions') return json([]);
     if (p === '/api/work-versions/' + version) return json({
       id:version, folder:'cart', events:[], started:start, status:'성공', detached,
-      initial:{job:'review',root:'demo',agent:'claude',request:base.request,materials:[]},
+      initial:{job:'review',root:'demo',agent:'claude',request:'[위임] '+base.request,materials:[],workflow:{promptSource:{kind:'user'}}},
       final:{session:'demo',ok:true,agent:'claude',answer:'Checked.',at:base.ts},
     });
     if (p === '/api/deleted') return json({deleted});
@@ -82,6 +82,11 @@ async function check(browser, lang, width) {
   await collect.waitFor();
   assert.equal(await collect.innerText(), lang === 'ko' ? '질문·발언 모아보기' : 'Questions & updates');
   assert.equal(requests,0);
+  // Identical task text must keep the two distinct authors across the real route and page.
+  const direct = page.locator('#activityFeed [data-turn="review"][data-origin="user"] .activity-text > .who');
+  const assigned = page.locator('#activityFeed [data-turn="worker"][data-origin="delegate"] .activity-text > .who');
+  assert.equal(await direct.innerText(), (lang === 'ko' ? '사용자' : 'User') + ' → Claude');
+  assert.equal(await assigned.innerText(), (lang === 'ko' ? 'AI 위임' : 'AI assignment') + ' · Claude #44 → Codex');
   const inline = page.locator('[data-turn="review"] .turn-highlights');
   await inline.locator('summary').click();
   await inline.locator('li[data-kind=think]').waitFor();
@@ -163,6 +168,8 @@ async function check(browser, lang, width) {
   await panel.locator('.empty').waitFor();
   assert.doesNotMatch(await page.locator('#item').innerText(),/coupon|Clamp|Progress item/);
   await page.goto('http://history.test/versions?view=versions#'+version);
+  assert.equal(await page.locator('#item .card.user[data-origin="user"] .who').innerText(),
+    (lang === 'ko' ? '사용자' : 'User') + ' → Claude');
   await page.locator('.turn-highlights summary').click();
   await page.locator('.turn-highlights li[data-kind=think]').waitFor();
   await page.locator('.turn-highlights button[data-kind=qa]').click();

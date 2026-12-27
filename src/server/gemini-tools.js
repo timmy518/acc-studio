@@ -38,7 +38,7 @@ function contextOf(c, entries) {
     const e = entries[i];
     if (!members.has(e.session_id) || !e.summary) continue;
     if (e.role === 'note' && !e.geminiWeb || !['note','user','assistant'].includes(e.role)) continue;
-    const role = e.geminiWeb ? 'Gemini Web' : (e.role === 'user' ? byLang('사용자','User') : e.agent || 'AI');
+    const role = e.geminiWeb ? 'Gemini Web' : (e.role === 'user' ? require('./prompts').sourceLabel(e) : e.agent || 'AI');
     const content = String(e.summary).split('<<<HANDOFF_CONTEXT_END>>>').pop().trim();
     if (content) parts.unshift(role + ' · ' + safe(content).slice(0, 1400));
   }
@@ -346,7 +346,7 @@ function createGeminiTools(deps = {}) {
         const baseIso = t.isolation || (typeof defaultIsolation === 'function' ? defaultIsolation() : 'auto');
         const isolation = baseIso === 'host' ? 'auto' : asIsolation(baseIso);
         const minTier = stricterTier(t.minTier, ['win', 'container'].includes(isolation) ? isolation : null);
-        const job = { ...row, text:label+'\n\n'+row.text, id:nextJobId(), kind:'delegate', noRelay:true, relayDepth:1, relayBy:'agent',
+        const job = { ...row, text:label+'\n\n'+row.text, id:nextJobId(), kind:'delegate', noRelay:true, relayDepth:1, relayBy:'agent', delegateFromAgent:'gemini',
           relayKind:'delegate', relayFrom:c.root, cwd:c.cwd,
           isolation, ...(minTier ? { minTier } : {}), ...(t.parentJobId ? { parentJobId: t.parentJobId } : {}),
           attachments:[], resumeId:null, fork:false,

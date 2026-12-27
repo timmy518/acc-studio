@@ -487,7 +487,7 @@ internal static class Sandbox {
         internal bool Parse(int port, MemoryStream body, out byte[] headers) {
             headers = null;
             string first = Line();
-            if (!Regex.IsMatch(first, @"\APOST /api/(approval/ask|agent/[a-z0-9_/-]*|work-branch|studio-agent) HTTP/1\.[01]\z"))
+            if (!Regex.IsMatch(first, @"\APOST /api/(approval/ask|agent/(?!delegate(?:/| ))[a-z0-9_/-]*|work-branch|studio-agent) HTTP/1\.[01]\z"))
                 return false;
             var request = new StringBuilder(first).Append("\r\nHost: 127.0.0.1:").Append(port).Append("\r\nConnection: close\r\n");
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

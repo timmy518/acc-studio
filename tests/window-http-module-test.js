@@ -744,7 +744,7 @@ test('pendingTierSwitch state machine: switchingTier active during async finishT
   assert.equal(sessions.deletePending.length, 0);
 });
 
-test('relayTurn privilege ceiling, safe-mode non-auto-approval, and sandboxed bypass settings & private-URL browser guards', async t => {
+test('no model relay constructor, safe-mode non-auto-approval, and sandboxed bypass settings & private-URL browser guards', async t => {
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
@@ -755,7 +755,7 @@ test('relayTurn privilege ceiling, safe-mode non-auto-approval, and sandboxed by
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'acc-priv-ceil-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-  // 1. Opus H1 + M2: relayTurn propagates isolation, minTier (stricter of effectiveTier & minTier), and parentJobId
+  // The old relay path must not exist.
   const relayedJobs = [];
   const messaging = createConversationMessaging({
     sessions: { settings: {}, created: {} },
@@ -782,14 +782,9 @@ test('relayTurn privilege ceiling, safe-mode non-auto-approval, and sandboxed by
     claudeInbox: { post: async () => ({ ok: true }) },
   });
 
-  const senderJob = {
-    id: 'j-parent', agent: 'claude', mode: 'bypass',
-    isolation: 'auto', effectiveTier: 'container', minTier: 'win',
-  };
-  const relayed = messaging.relayTurn(senderJob, { root: 'conv-b', name: 'Target', cwd: tmp, members: ['conv-b'] }, 'codex', 'Check this', false, 0);
-  assert.equal(relayed.isolation, 'auto');
-  assert.equal(relayed.minTier, 'container', 'relayTurn must propagate strictest isolation ceiling');
-  assert.equal(relayed.parentJobId, 'j-parent');
+  // Models cannot start a turn with weaker isolation through an idle relay.
+  assert.equal(messaging.relayTurn, undefined);
+  assert.deepEqual(relayedJobs, []);
 
   // 2. Opus M8 + Opus H2: In safe mode Guardian never auto-approves sandbox_access; in sandboxed bypass mode p.ask settings STILL require approval card
   const cards = [];
@@ -1256,4 +1251,23 @@ test('delta persistence & version isolation inheritance: session-state restart s
   assert.equal(prepOptsSeen[0].isVerifiedCopy(verifiedDir), true);
   assert.equal(prepOptsSeen[0].isVerifiedCopy(tmp), false);
   assert.equal(prepOptsSeen[1].accountGeneration, undefined);
+});
+
+test('model credentials never reach window or cluster handlers, even with window credentials', async () => {
+  const { call, calls } = fixture();
+  for (const key of ['x-agent-key', 'x-work-key', 'x-work-cap']) {
+    const headers = { [key]: 'turn-credential', cookie: 'agentchat_local=fixture', 'x-window-key': 'window' };
+    for (const url of ['/worker', '/cluster', '/version', '/team', '/job', '/api/window-key',
+      '/api/cluster/dispatch-agent', '/api/work-versions/sample/studio', '/api/relay', '/api/approval/decide']) {
+      assert.equal((await call(url, { headers })).code, 403, key+' '+url);
+    }
+    assert.equal((await call('/version', { headers, method: 'GET' })).code, 403);
+  }
+  assert.deepEqual(calls, []);
+  for (const url of ['/api/agent/send','/api/approval/ask','/api/work-branch','/api/studio-agent']) {
+    // No model routes installed in this fixture. The request can reach normal dispatch.
+    assert.equal((await call(url, { headers: { 'x-agent-key': 'fixture' } })).code, 404, url);
+  }
+  assert.equal((await call('/version')).code, 200);
+  assert.deepEqual(calls, ['version']);
 });

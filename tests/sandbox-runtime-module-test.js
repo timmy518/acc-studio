@@ -140,6 +140,33 @@ test('toWinPath maps /workspace, /mnt/<d>, and grants back to Windows paths clea
   assert.equal(toWinPath('/workspace/file.js', ''), null);
 });
 
+test('the WSL relay refuses delegation and window requests before contacting the host', async t => {
+  // Feed the real relay parser from in-memory streams. No WSL distro or network listener is required.
+  const { PassThrough } = require('node:stream');
+  const { startWslMcpRelay } = require('../src/sandbox/wsl-sandbox');
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), exitCode:null, signalCode:null,
+  });
+  const frames = [];
+  child.stdin.on('data', chunk => frames.push(JSON.parse(chunk.toString())));
+  const host = t.mock.method(http, 'request', () => assert.fail('blocked request reached the host'));
+  const ready = startWslMcpRelay({distro:'test', mcpPort:1, spawnFn:()=>child});
+  const write = frame => child.stdout.write(JSON.stringify(frame) + '\n');
+  write({type:'ready'});
+  const relay = await ready;
+  try {
+    const blocked = ['/api/agent/delegate','/api/agent/delegate/run','/api/send','/api/relay','/api/fork','/api/approval/decide'];
+    blocked.forEach((path,id)=>write({type:'req', method:'POST', path, id, headers:{'X-Agent-Key':'fixture'}}));
+    assert.deepEqual(frames.map(r=>[r.type,r.id,r.status]), blocked.map((_,id)=>['res',id,403]));
+    assert.equal(host.mock.callCount(), 0);
+  } finally {
+    child.exitCode = 0;
+    child.emit('close',0);
+    await relay.close();
+    for (const stream of [child.stdin, child.stdout, child.stderr]) stream.destroy();
+  }
+});
+
 test('isAllowedAgentRoute allows only exact agent POST routes and rejects traversal/other endpoints', () => {
   for (const okPath of [
     '/api/approval/ask',
@@ -162,6 +189,11 @@ test('isAllowedAgentRoute allows only exact agent POST routes and rejects traver
     ['POST', '/api/setting'],
     ['POST', '/api/settings'],
     ['POST', '/api/restart'],
+    ['POST', '/api/agent/delegate'],
+    ['POST', '/api/agent/delegate/run'],
+    ['POST', '/api/send'],
+    ['POST', '/api/fork'],
+    ['POST', '/api/relay'],
     ['POST', '/api/agent/'],
     ['POST', '/api/agent'],
     ['POST', '/api/agent/../approval/decide'],
@@ -633,7 +665,7 @@ test('finishTurn revokes once grants, keeps session grants, and preserves base i
 });
 
 test('LIVE WSL2 probe reports only native Linux paths', { skip: process.platform !== 'win32' }, t => {
-  const caps = probeWslCapabilities();
+  const caps = probeWslCapabilities({ timeoutMs: 45000 }); // include a cold WSL2 start in this live test
   if (!caps.available) return t.skip(caps.reason || 'WSL2/bwrap unavailable');
   assert.ok(caps.distro);
   for (const bin of [caps.bwrapPath, caps.nodePath, ...Object.values(caps.agents).filter(Boolean)]) {
@@ -645,7 +677,7 @@ test('LIVE WSL2 probe reports only native Linux paths', { skip: process.platform
 test('LIVE WSL2 bwrap enforces filesystem/interop isolation, readonly vs safe workspace, and Unix-socket MCP bridge ACL', {
   skip: process.platform !== 'win32',
 }, async t => {
-  const caps = probeWslCapabilities();
+  const caps = probeWslCapabilities({ timeoutMs: 45000 }); // include a cold WSL2 start in this live test
   if (!caps.available) return t.skip(caps.reason || 'WSL2/bwrap unavailable');
 
   const workDir = makeTempDir(t, 'acc-wsl-live-');
@@ -740,6 +772,12 @@ test('LIVE WSL2 bwrap enforces filesystem/interop isolation, readonly vs safe wo
       // Test MCP Unix-socket relay: allowed route succeeds, disallowed routes return 403.
       const askRes = await postSock('/api/approval/ask', { jobId: 'live-ro', tool_name: 'Read' });
       const decideRes = await postSock('/api/approval/decide', { id: 'card-1', allow: true });
+      const delegateRes = await postSock('/api/agent/delegate', { jobId: 'live-ro' });
+      const windowAttempts = [];
+      for (const route of ['/api/send', '/api/relay', '/api/fork', '/api/review', '/api/agent/delegate/run']) {
+        const res = await postSock(route, { jobId: 'live-ro', as_user_instruction: true });
+        windowAttempts.push(res.status);
+      }
       const traversalRes = await postSock('/api/agent/../approval/decide', { id: 'card-1', allow: true });
 
       console.log(JSON.stringify({
@@ -760,7 +798,8 @@ test('LIVE WSL2 bwrap enforces filesystem/interop isolation, readonly vs safe wo
         writeErrCode,
         askRes,
         decideRes,
-        traversalRes,
+        delegateRes, traversalRes, windowAttempts,
+        sender: JSON.parse(process.env.AGENT_CHAT_PROMPT_SOURCE || 'null'),
       }));
     })().catch(e => { console.error(e); process.exit(1); });
   `;
@@ -776,7 +815,8 @@ test('LIVE WSL2 bwrap enforces filesystem/interop isolation, readonly vs safe wo
   const roArgs = roPrep.buildSpawnArgs(
     caps.nodePath,
     ['-e', probeInsideScript, roPrep.attachmentMap[attachment]],
-    { AGENT_CHAT_JOB: 'live-ro', LIVE_VIEW_TOKEN: 'must-not-leak' },
+    { AGENT_CHAT_JOB: 'live-ro', LIVE_VIEW_TOKEN: 'must-not-leak',
+      AGENT_CHAT_PROMPT_SOURCE: JSON.stringify({ kind: 'delegate', agent: 'codex', number: 2 }) },
   );
   const roRun = await runWsl(roArgs, 15000);
   assert.equal(roRun.status, 0, `readonly bwrap failed: timedOut=${roRun.timedOut} stderr=${roRun.stderr}`);
@@ -812,6 +852,9 @@ test('LIVE WSL2 bwrap enforces filesystem/interop isolation, readonly vs safe wo
   assert.equal(askJson.behavior, 'allow');
   assert.equal(askJson.echoedPath, '/api/approval/ask');
   assert.equal(out.decideRes.status, 403);
+  assert.equal(out.delegateRes.status, 403);
+  assert.deepEqual(out.windowAttempts, [403,403,403,403,403]);
+  assert.deepEqual(out.sender, { kind: 'delegate', agent: 'codex', number: 2 });
   assert.equal(out.traversalRes.status, 403);
   assert.equal(received.length, 1, 'disallowed routes MUST NEVER reach host HTTP server');
   assert.equal(received[0].url, '/api/approval/ask');

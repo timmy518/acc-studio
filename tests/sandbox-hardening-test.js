@@ -78,6 +78,19 @@ test('Claude auto-allows workspace edits only and asks for outside, hook and pri
   }
 });
 
+test('only the server sender, not window credentials, reaches the sandbox hook', () => {
+  const { pickSafeWinEnv } = require('../src/sandbox/win-sandbox');
+  const { pickSafeContainerEnv } = require('../src/sandbox/wsl-sandbox');
+  for (const kind of ['user', 'delegate', 'peer', 'forward']) {
+    const source = JSON.stringify(kind === 'delegate' ? { kind, agent:'claude', number:1 } : { kind });
+    for (const pick of [pickSafeWinEnv, pickSafeContainerEnv]) {
+      const result = pick({ AGENT_CHAT_PROMPT_SOURCE: source, LIVE_VIEW_TOKEN:'fixture', AGENTCHAT_MASTER_KEY_FILE:'fixture' });
+      assert.deepEqual(result, { AGENT_CHAT_PROMPT_SOURCE: source });
+    }
+  }
+  assert.deepEqual(pickSafeWinEnv({ AGENT_CHAT_PROMPT_SOURCE_UNKNOWN:'fixture' }), {});
+});
+
 test('child environment and app-server overrides cannot reintroduce credentials', t => {
   const dir = temp(t);
   const runtime = require('../src/server/cli-runtime').createCliRuntime({ HOME: dir, APP_ROOT: dir, LOG: path.join(dir, 'log') });
@@ -288,8 +301,8 @@ test('an automatic protected merge waits for approval and bypass does not transf
     assert.deepEqual(await workBranch(me, { op: 'merge', branch: 'b' }), { ok: false, branch: 'b', error: '턴이 끝나 합치지 않았다.' });
     check.mock.restore();
   }
-  await workBranch(parent, { op: 'run', branch: 'b', instruction: 'review', wait: false });
-  assert.deepEqual(jobs.map(job => job.mode), ['safe']);
+  await assert.rejects(workBranch(parent, run), /지휘/);
+  assert.deepEqual(jobs, []);
 });
 
 // Capture module-scoped dependencies without leaving the stub in the require cache.

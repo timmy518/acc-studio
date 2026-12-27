@@ -106,6 +106,13 @@ function createWindowHttp() {
         // no framing by any site, no <base> that would move relative addresses. A route with a stricter policy of its own (file view) replaces it.
         res.setHeader('Content-Security-Policy', "object-src 'none'; frame-ancestors 'none'; base-uri 'none'");
         if (!sameOrigin(req)) { res.writeHead(403); return res.end('forbidden'); }
+        // Check the caller before handing out a window session or dispatching
+        // earlier routes (cluster jobs, version workflows and approvals).
+        const isKeyedHelper = req.method === 'POST' && (url.pathname.startsWith('/api/agent/') ||
+          ['/api/approval/ask', '/api/work-branch', '/api/studio-agent'].includes(url.pathname));
+        if (!isKeyedHelper && ['x-agent-key', 'x-work-key', 'x-work-cap'].some(key => req.headers[key] != null)) {
+          return json(res, 403, { error: T('접근 권한이 없습니다') });
+        }
 
         const local = isLoopback(req);
         if (local) access.ensureLocalCookie?.(req, res);
@@ -115,8 +122,6 @@ function createWindowHttp() {
           hasRunningLocalTurn?.() ||
           localTurnGuard
         );
-        const isKeyedHelper = req.method === 'POST' && (url.pathname.startsWith('/api/agent/') ||
-          ['/api/approval/ask', '/api/work-branch', '/api/studio-agent'].includes(url.pathname));
 
         // Worker requests use their own credentials; whenever local work or liveChildren is active, ALL loopback worker calls must also prove the cluster token.
         const workerRoute = clusterRoutes.matchWorker(req, url, { requireClusterToken: activeLocalWork });

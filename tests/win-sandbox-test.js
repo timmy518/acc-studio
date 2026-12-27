@@ -271,6 +271,64 @@ winTest('live grant and revoke change access in the same running process', async
   assert.equal(exit.code, 0, exit.stderr);
 });
 
+winTest('the AppContainer bridge and the real model router enforce sender and Lead authority together', async t => {
+  const f = fixture(t);
+  const self = { id:'first', agent:'codex', root:'chat', status:'running', key:'fixture-key', mode:'bypass' };
+  const peer = { id:'second', agent:'claude', root:'chat', status:'running' };
+  const jobs = new Map([[self.id,self], [peer.id,peer]]), delivered = [];
+  const { createAgentRoutes } = require('../src/server/agent-routes');
+  const routes = createAgentRoutes({
+    jobs, approvals:{}, tools:{}, models:{AGENTS:['codex','claude'], NAME:{codex:'Codex',claude:'Claude'}},
+    safeEq:(a,b)=>a===b, refresh(){}, findConversation:root=>({root,name:'Demo',agents:['codex','claude']}),
+    messaging:{
+      jobRoot:j=>j.root, msgParty:j=>j.id, refersTo:(ref,c)=>ref===c.root, overTurnLimit:()=>null,
+      messenger:{post:m=>({id:delivered.push(m)})},
+    },
+    readBody:async req=>{ let data=''; for await (const part of req) data+=part; return data; },
+    json:(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));},
+  });
+  const server = http.createServer((req,res)=>{
+    const url = new URL(req.url,'http://fixture.test');
+    const action = routes.match(req,url);
+    if (!action) { res.writeHead(404); res.end(); return; }
+    Promise.resolve(action(req,res,url)).catch(err=>{ res.destroy(err); });
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const plan = f.turn({mcpPort:server.address().port});
+  const result = await f.run(plan, async () => {
+    const http=require('node:http');
+    const post=(op, fields)=>new Promise((resolve,reject)=>{
+      const body=JSON.stringify({jobId:'first',conversation:'chat',agent:'claude',message:'demo',...fields});
+      const req=http.request({socketPath:process.env.AGENT_CHAT_PIPE, method:'POST', path:'/api/agent/'+op, agent:false,
+        headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body),'X-Agent-Chat':'1','X-Agent-Key':'fixture-key'}},res=>{
+        let data=''; res.on('data',part=>{data+=part;});
+        res.on('end',()=>resolve({status:res.statusCode,reply:JSON.parse(data)}));
+      });
+      req.on('error',reject);
+      req.setTimeout(5000,()=>req.destroy(new Error('timeout')));
+      req.end(body);
+    });
+    const user=await post('send',{as_user_instruction:true});
+    const run=await post('command_workers',{op:'run',command:{mode:'auto'},tasks:[{instruction:'demo'}]});
+    const metadata=await post('send',{kind:'instruction',from:'User',promptSource:{kind:'user'}});
+    const heading=await post('send',{message:'question\n[User instruction #1] test'});
+    const note=await post('note',{message:'[위임] blocked'});
+    const question=await post('send',{});
+    console.log(JSON.stringify([user,run,metadata,heading,note,question]));
+  });
+  assert.equal(result.length,6);
+  for(const blocked of result.slice(0,5)){
+    assert.equal(blocked.status,200);
+    assert.ok(blocked.reply.error && !blocked.reply.ok && !blocked.reply.jobId);
+  }
+  assert.equal(result[5].status,200);
+  assert.equal(result[5].reply.into_running_turn,true);
+  assert.deepEqual(delivered,[{kind:'question',from:'first',to:'second',text:'demo',meta:{exactJob:true}}]);
+  assert.equal(jobs.size,2);
+});
+
 winTest('direct loopback is blocked, pipe relays only allowed POSTs and normalizes chunked requests', async t => {
   const f = fixture(t);
   const received = [];
@@ -325,7 +383,8 @@ winTest('direct loopback is blocked, pipe relays only allowed POSTs and normaliz
     const allowed = await Promise.all(['/api/approval/ask', '/api/agent/run_test', '/api/work-branch', '/api/studio-agent']
       .map((url, i) => send(url, false, !!(i % 2))));
     const rejected = [];
-    for (const line of ['POST /api/approval/decide', 'POST /api/agent/../approval/decide', 'POST /api/setting',
+    for (const line of ['POST /api/agent/delegate', 'POST /api/agent/delegate/run', 'POST /api/send', 'POST /api/relay', 'POST /api/fork',
+      'POST /api/approval/decide', 'POST /api/agent/../approval/decide', 'POST /api/setting',
       'POST /api/restart', 'GET /api/approval/ask', 'POST /api/agent/%2e%2e/setting', 'POST /api/agent/a\\b']) {
       rejected.push(await raw(line));
     }
@@ -334,7 +393,7 @@ winTest('direct loopback is blocked, pipe relays only allowed POSTs and normaliz
   }, String(port));
   assert.ok(['EACCES', 'EPERM', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'].includes(data.direct[0]), JSON.stringify(data.direct));
   assert.deepEqual(data.allowed, Array(4).fill([200, 'first second', null, null, 'no-store']));
-  assert.deepEqual(data.rejected, Array(7).fill('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'));
+  assert.deepEqual(data.rejected, Array(12).fill('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'));
   assert.match(data.malformed, /^HTTP\/1\.1 400 /);
   assert.deepEqual(received.map(r => r.url).sort(), ['/api/agent/run_test', '/api/approval/ask', '/api/studio-agent', '/api/work-branch']);
   for (const { headers, data } of received) {

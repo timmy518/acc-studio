@@ -14,6 +14,7 @@ function section(from, to) {
 }
 
 const controls = {
+  isolation: { value: 'auto' },
   go: { disabled: false, classList: { toggle() {}, remove() {} } },
   text: { value: '', focus() {}, addEventListener(event, fn) { this[event] = fn; } },
   toasts: { children: [], appendChild(el) { this.children.push(el); } },

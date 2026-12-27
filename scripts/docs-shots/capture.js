@@ -281,7 +281,7 @@ async function waitIdle(ms = 60000) { // every job the server started has ended 
   log('  ! jobs still running'); return false;
 }
 async function send(agent, text, o = {}) {
-  const r = await post('/api/send', { agent, text, cwd: o.cwd || PROJECT, mode: o.mode || 'safe', resume: o.resume !== false, sessionId: o.sessionId, group: o.group, groupAgents: o.groupAgents, model: o.model || '', effort: o.effort || '' });
+  const r = await post('/api/send', { agent, text, command: o.command, cwd: o.cwd || PROJECT, mode: o.mode || 'safe', resume: o.resume !== false, sessionId: o.sessionId, group: o.group, groupAgents: o.groupAgents, model: o.model || '', effort: o.effort || '' });
   if (!r.jobId) throw Error('send failed: ' + JSON.stringify(r).slice(0, 300));
   return r.jobId;
 }
@@ -307,12 +307,12 @@ async function seed(st) {
   await post('/api/instructions', { scope: 'global', text: D.global, on: true, apply: 'both' });
   await post('/api/instructions', { scope: 'folder', cwd: PROJECT, text: D.folderInstr, on: true, apply: 'both' });
 
-  log('seed: conversation 1 (Claude, fix → coupon → review by delegation)');
+  log('seed: conversation 1 (Claude, fix → coupon → review in Lead mode)');
   let id = await send('claude', REQ.fix, { resume: false }); await waitDone([id]); C.fix = rootOfJob(id);
   id = await send('claude', REQ.coupon, { sessionId: C.fix }); await waitDone([id]);
-  id = await send('claude', REQ.review, { sessionId: C.fix }); await waitDone([id], 90000); await sleep(1500);
-  // Only in the demo, show the existing review delegation as a numbered
-  // worker with one exchange. Use both journals to exercise deduplication.
+  id = await send('claude', REQ.review, { sessionId: C.fix,
+    command: { mode: 'manual', workers: [{ agent: 'codex', model: 'gpt-6.3-astra', effort: 'high', role: D.reviewRole || 'Review' }] } }); await waitDone([id], 90000); await sleep(1500);
+  // Add the same sample question to the two real Lead journals to exercise deduplication.
   if (['versions-overview','versions-feed','versions-highlights','versions-highlights-mobile','versions-turn-highlights'].some(name => want({ name }))) {
     const workerDone = events.find(e => e.ev === 'job.done' && e.d.agent === 'codex')?.d;
     if (!workerDone?.sessionId) throw Error('Missing demo reviewer');
@@ -333,6 +333,12 @@ async function seed(st) {
     review.messages = [{ ...pair, incoming:true }];
     worker.messages = [{ ...pair, incoming:false }];
     for (const [file, records] of journals) fs.writeFileSync(file, records.map(r => JSON.stringify(r)).join('\n') + '\n');
+  }
+  // Same recipient, different authors. Use an actual direct send after the
+  // worker finishes, so the recorded cards exercise both server identities.
+  if (want({ name: 'chat-delegation' })) {
+    const direct = await send('codex', REQ.directReview, { sessionId: C.fix });
+    await waitDone([direct]);
   }
   await post('/api/name', { root: C.fix, name: N.fix });
   await post('/api/role', { root: C.fix, name: D.role.name, prompt: D.role.prompt });

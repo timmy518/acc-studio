@@ -410,6 +410,9 @@ function isAllowedAgentRoute(method, rawPath) {
   if (rawPath.includes('//')) return false;
   const parts = rawPath.split('/');
   if (parts.some(seg => seg === '.' || seg === '..')) return false;
+  // Ordinary assignments are retired. Lead requests use command_workers
+  // and the server checks the identity of the running lead and its plan.
+  if (/^\/api\/agent\/delegate(?:\/|$)/i.test(rawPath)) return false;
   if (ALLOWED_EXACT_ROUTES.has(rawPath)) return true;
   return ALLOWED_AGENT_SUBPATH_RE.test(rawPath);
 }

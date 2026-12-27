@@ -144,7 +144,7 @@ function createAccounts({ broadcast, STATE_DIR, LOG, jobs, sessions, jobRoot, me
     const base = { agent: job.agent, session_id: job.sessionId, cwd: job.cwd, host: os.hostname(),
       project: path.basename(job.cwd || '') || 'default' };
     const records = [
-      { ...base, ts: startTs, role: 'user', summary: userSummary },
+      { ...base, ts: startTs, role: 'user', promptSource: job.promptSource, summary: userSummary },
       { ...base, ts: job.finishedAt, role: 'assistant', model: job.modelSeen || job.model || '', summary: String(answer) },
     ];
     fs.mkdirSync(path.dirname(LOG), { recursive: true });

@@ -10,8 +10,21 @@ process.env.AGENTCHAT_RELEASE_CHECK = '0';
 // These integration clients act as browser windows. Node fetch/http have no cookie jar.
 // Replay only the local cookie issued by their own loopback server, never a login.
 const suite = require('node:path').basename(process.argv[1] || '');
-if (['launch-defaults-test.js', 'system-completion-test.js', 'nas-coordinator-test.js'].includes(suite)) {
-  process.env.AGENT_CHAT_SANDBOX_DISABLE = '1'; // fixture CLIs only, not the live sandbox tests
+if (['launch-defaults-test.js', 'system-completion-test.js', 'nas-coordinator-test.js',
+  'token-opt-test.js', 'work-branch-test.js', 'prompt-language-test.js', 'terminal-test.js', 'agent-settings-test.js',
+  'context-index-test.js', 'claude-test.js', 'antigravity-test.js', 'preempt-test.js', 'http-test.js',
+  'turn-end-test.js', 'browser-pane-test.js', 'claude-limits-test.js', 'claude-cli-test.js', 'usage-cost-test.js',
+  'gemini-queue.js', 'subagents-test.js', 'window-test.js', 'context-usage-test.js', 'projects-window-test.js',
+  'commit-credit-window-test.js', 'delete-test.js', 'debate-test.js', 'i18n-test.js', 'attachment-upload-test.cjs',
+  'side-terminal-test.cjs', 'full-upgrade-test.js'].includes(suite)) {
+  if (['launch-defaults-test.js', 'system-completion-test.js', 'nas-coordinator-test.js', 'token-opt-test.js'].includes(suite)) {
+    process.env.AGENT_CHAT_SANDBOX_DISABLE = '1'; // fixture CLIs only, not the live sandbox tests
+  }
+  // The Node-based window fixtures have no browser cookie jar. Never add a user
+  // credential to a model request, to the running ACC instance, or to a worker.
+  const noWindow = (port, route, has) => !port || port === '47831' ||
+    /^\/api\/(?:agent\/|approval\/ask|work-branch|studio-agent|worker\/)/.test(route) ||
+    ['x-agent-key', 'x-work-key', 'x-work-cap'].some(has);
   const windows = new Map();
   const windowKeys = new Map();
   const loginKeys = new Map();
@@ -60,6 +73,7 @@ if (['launch-defaults-test.js', 'system-completion-test.js', 'nas-coordinator-te
     if (hostname !== '127.0.0.1') return fetch(url, init);
     const method = String(init.method || 'GET').toUpperCase();
     const headers = new Headers(init.headers);
+    if (noWindow(port, pathname, h => headers.has(h))) return fetch(url, init);
     const isRemoteProxy = headers.has('x-forwarded-for');
     const explicitCookie = headers.get('cookie');
     if (!isRemoteProxy && windows.has(port) && !explicitCookie) headers.set('cookie', windows.get(port));
@@ -67,7 +81,11 @@ if (['launch-defaults-test.js', 'system-completion-test.js', 'nas-coordinator-te
       const lkey = findLoginKey(explicitCookie);
       if (lkey) headers.set('x-window-key', lkey);
       else if (!isRemoteProxy) {
-        const k = windowKeys.get(port) || (windows.has(port) ? await ensureWindowKey(port) : null);
+        // A fixture may submit its first turn immediately. Ask for the same
+        // local key as the UI before work starts, never after it becomes busy.
+        const initWindow = !explicitCookie && pathname.startsWith('/api/') && headers.get('x-agent-chat') === '1';
+        const k = windowKeys.get(port) || (windows.has(port) || initWindow ? await ensureWindowKey(port) : null);
+        if (!explicitCookie && windows.has(port)) headers.set('cookie', windows.get(port));
         if (k) headers.set('x-window-key', k);
       }
     }
@@ -90,10 +108,11 @@ if (['launch-defaults-test.js', 'system-completion-test.js', 'nas-coordinator-te
   const request = http.request;
   http.request = function (opts, ...args) {
     const req = request.call(this, opts, ...args);
-    if (opts && opts.host === '127.0.0.1') {
+    if (opts && (opts.hostname || opts.host) === '127.0.0.1') {
       const port = String(opts.port);
       const method = String(opts.method || 'GET').toUpperCase();
       const reqPath = String(opts.path || '');
+      if (noWindow(port, reqPath, h => req.hasHeader(h))) return req;
       const isRemoteProxy = req.hasHeader('x-forwarded-for');
       if (!isRemoteProxy && windows.has(port) && !req.hasHeader('cookie')) req.setHeader('cookie', windows.get(port));
       const needsKey = method !== 'GET' && method !== 'HEAD' && reqPath !== '/api/window-key' && !req.hasHeader('x-window-key');
@@ -101,13 +120,15 @@ if (['launch-defaults-test.js', 'system-completion-test.js', 'nas-coordinator-te
         const lkey = findLoginKey(req.getHeader('cookie'));
         if (lkey) req.setHeader('x-window-key', lkey);
         else if (!isRemoteProxy && windowKeys.has(port)) req.setHeader('x-window-key', windowKeys.get(port));
-        else if (!isRemoteProxy && windows.has(port)) {
+        else if (!isRemoteProxy && (windows.has(port) || (!req.hasHeader('cookie') &&
+            reqPath.startsWith('/api/') && req.getHeader('x-agent-chat') === '1'))) {
           const chunks = [];
           const origWrite = req.write.bind(req);
           const origEnd = req.end.bind(req);
           req.write = function (...writeArgs) { chunks.push(writeArgs); return true; };
           req.end = function (...endArgs) {
             ensureWindowKey(port).then(k => {
+              if (!req.headersSent && !req.hasHeader('cookie') && windows.has(port)) req.setHeader('cookie', windows.get(port));
               if (k && !req.headersSent && !req.hasHeader('x-window-key')) req.setHeader('x-window-key', k);
               for (const w of chunks) origWrite(...w);
               origEnd(...endArgs);

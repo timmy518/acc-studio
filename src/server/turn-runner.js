@@ -48,9 +48,12 @@ function createTurnNotes(broadcast) {
   return { preStartNote, flushPreNotes };
 }
 
+const { promptSource } = require('./prompts');
+
 function startEvent(job) {
   return {
     ...(job.isolation && { isolation: job.isolation, effectiveTier: job.effectiveTier }),
+    promptSource: job.promptSource,
     jobId: job.id, agent: job.agent, group: job.sendGroup || null, cwd: job.cwd, mode: job.mode,
     model: job.model || '', effort: job.effort || '', resumeId: job.resumeId, fork: !!job.fork,
     root: job.root || null, cross: !!job.crossFrom, instr: !!job.instr, review: !!job.review,
@@ -109,6 +112,7 @@ function createTurnRunner({
 
   async function startJob(job) {
     // Reserve the queue slot before the first await, including on a cold catalog.
+    job.promptSource = promptSource(job);
     running[job.agent].add(job);
     if (!job.logicalStartedAt) {
       job.startedAt = new Date().toISOString();
@@ -118,6 +122,12 @@ function createTurnRunner({
       job.startedAt = job.logicalStartedAt;
     }
     job.status = 'running';
+    // Also close the queue race on upgrade: an old relay or free-standing
+    // delegation cannot start later when a slot becomes available.
+    if (job.promptSource.kind === 'peer' ||
+        (job.promptSource.kind === 'delegate' && !job.worker && job.delegateFromAgent !== 'gemini')) {
+      return finishJob(job, { ok: false, error: T('지휘 모드에서만 작업을 맡길 수 있습니다.') });
+    }
 
     // Opus H1 + M2: Enforce privilege ceiling whenever a parent job exists.
     const parentId = job.parentJobId || job.delegateFrom || job.reviewOf || '';
