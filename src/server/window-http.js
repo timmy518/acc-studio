@@ -23,10 +23,20 @@ function busyWindowHtml() {
   return `<!doctype html><html lang="${escHtml(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ACC Studio</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111318;color:#e6e8ee;font:14px/1.6 system-ui,sans-serif}.notice{padding:16px 22px;border:1px solid #2b303c;background:#181b22}</style></head><body><div class="notice">${escHtml(msg)}</div></body></html>`;
 }
 
-function json(res, code, obj) {
+function jsonHead(res, code) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+}
+
+function json(res, code, obj) {
+  jsonHead(res, code);
   res.end(JSON.stringify(obj));
 }
+
+// Allow a route to send already encoded JSON with exactly the same policy.
+json.serialized = (res, code, body) => {
+  jsonHead(res, code);
+  res.end(body);
+};
 
 function sameOrigin(req) {
   const origin = req.headers.origin;

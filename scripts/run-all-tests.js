@@ -33,6 +33,7 @@ const t = f => [node, ...prelude, '--test', f];
 const s = f => [node, ...prelude, f];
 const SUITES = [
   ['npm test', 'unit', [npm, 'test']],
+  ['low-memory', 'unit', [npm, 'run', 'test:low']],
   ['attribution', 'unit', t('tests/attribution-test.js')],
   ['project-registry', 'unit', t('tests/project-registry-test.js')],
   ['records-migration', 'unit', t('tests/records-migration-test.js')],
