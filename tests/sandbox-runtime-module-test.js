@@ -50,7 +50,8 @@ function runWsl(args, timeoutMs = 15000) {
 }
 
 function makeTempDir(t, prefix = 'acc-sandbox-test-') {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  // WSL cannot use a Windows short name as a Linux mount source.
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -626,10 +627,11 @@ test('finishTurn revokes once grants, keeps session grants, and preserves base i
       command: process.platform === 'win32' ? '[Console]::Write("A" * 80000)' : 'head -c 80000 /dev/zero | tr "\\0" "A"',
       cwd: workDir,
       tier: 'host',
-      timeoutMs: 15000,
+      // This checks the byte cap. Allow a cold PowerShell start under CI load.
+      timeoutMs: 60000,
     },
   );
-  assert.equal(bigRes.ok, true);
+  assert.equal(bigRes.ok, true, bigRes.error || bigRes.stderr.slice(0, 256));
   assert.equal(bigRes.exitCode, 0);
   assert.equal(Buffer.byteLength(bigRes.stdout, 'utf8'), 65536);
 
@@ -1048,7 +1050,7 @@ test('sandbox tiers reject the home, roots, secrets, browser data and blocked di
 
 test('only the verified Studio checkout can be a sandbox cwd under work state', async t => {
   const win = require('../src/sandbox/win-sandbox');
-  const state = fs.realpathSync.native(makeTempDir(t));
+  const state = makeTempDir(t);
   const work = path.join(state, 'work'), area = path.join(work, 'projects');
   const copy = path.join(area, 'verified'), sibling = path.join(area, 'sibling');
   const token = path.join(work, 'tokens'), blocked = path.join(work, 'private');

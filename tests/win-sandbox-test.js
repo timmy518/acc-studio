@@ -21,7 +21,19 @@ const winTest = (name, fn) => test(name, { skip: !windows, timeout: 45000 }, fn)
 let root, stateDir;
 test.before(() => {
   if (!windows) return;
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'acc-native-'));
+  // TEMP can use an 8.3 alias. A verified checkout must match the actual
+  // directory, and must not relax the check for links or alternate paths.
+  root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'acc-native-')));
+  // Start with the same private, inheritable ACL even on elevated runners
+  // where TEMP may be accessible via the Administrators group alone.
+  // Restrict only this new directory. Descendants still inherit, and the
+  // tests below compare their full pre/post ACLs and exercise real tokens.
+  const system = path.join(process.env.SystemRoot, 'System32');
+  const identity = execFileSync(path.join(system, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'],
+    { windowsHide: true, encoding: 'utf8' }).match(/S-1-\d+(?:-\d+)+/);
+  assert.ok(identity, 'Expected a Windows user SID');
+  execFileSync(path.join(system, 'icacls.exe'), [root, '/inheritance:r', '/grant:r',
+    '*' + identity[0] + ':(OI)(CI)F', '*S-1-5-18:(OI)(CI)F'], { windowsHide: true });
   stateDir = path.join(root, 'state');
 });
 test.after(() => {
@@ -479,7 +491,9 @@ winTest('Git hooks resist both overwrite and create, then cleanup restores ACLs 
   assert.notDeepEqual(acl(f.cwd), original[0]);
   assert.ok(f.cleanup() >= 3);
   assert.equal(fs.existsSync(plan.sandboxHome), false);
-  for (const [i, target] of targets.entries()) assert.ok(acl(target).equals(original[i]), 'ACL was not restored');
+  for (const [i, target] of targets.entries()) {
+    assert.ok(acl(target).equals(original[i]), 'ACL was not restored for ' + path.basename(target));
+  }
   const records = JSON.parse(fs.readFileSync(path.join(stateDir, 'sandbox', 'grants.json'), 'utf8'));
   assert.equal(records[plan.sidName], undefined);
   assert.equal(fs.readdirSync(path.dirname(plan.binPath)).some(file => file.endsWith('.acl')), false);
