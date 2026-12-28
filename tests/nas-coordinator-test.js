@@ -15,6 +15,26 @@ const vault = require('../src/auth/secret-vault');
 const { loadOrSaveConfig } = require('../bin/worker');
 const { createWorker } = require('../src/cluster/worker-agent');
 
+// A cold server can take longer than the old fixed polling loop. Do not
+// start the assertions until the endpoint for this scenario responds.
+async function waitForNas(child, url, output, headers) {
+  const signal = AbortSignal.timeout(60000);
+  let last = 'no response';
+  while (!signal.aborted) {
+    if (child.exitCode !== null || child.signalCode) throw Error('NAS server exited: ' + output());
+    try {
+      const response = await fetch(url, { headers, signal });
+      await response.body?.cancel();
+      if (response.ok) return;
+      last = 'HTTP ' + response.status;
+    } catch (error) {
+      if (!signal.aborted) last = error.cause?.code || error.name;
+    }
+    await wait(100);
+  }
+  assert.fail('NAS server did not become ready at ' + new URL(url).pathname + ': ' + last);
+}
+
 test('1. NAS vault-cli + start-worker store cluster & login tokens encrypted only (zero plaintext on disk)', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nas-vault-'));
   const stateDir = path.join(tmp, 'data', 'handoff', 'state');
@@ -95,11 +115,7 @@ test('2. NAS coordinator with NO local CLIs auto-offloads chat turns to online P
 
   let worker = null;
   try {
-    for (let i = 0; i < 120; i++) {
-      if (child.exitCode !== null) throw Error('NAS coordinator exited: ' + out);
-      try { if ((await fetch(base + '/api/work-versions/capabilities')).ok) break; } catch {}
-      await wait(100);
-    }
+    await waitForNas(child, base + '/api/work-versions/capabilities', () => out);
 
     // Verify zero plaintext cluster-token.txt was created!
     assert.equal(fs.existsSync(path.join(dataRoot, 'access', 'cluster-token.txt')), false);
@@ -308,11 +324,7 @@ test('3. NAS scrypt one-way login auth: zero plaintext, hot-reload set-password,
   });
 
   try {
-    for (let i = 0; i < 120; i++) {
-      if (child.exitCode !== null) throw Error('NAS auth server exited: ' + out);
-      try { const r = await fetch(base + '/login', { headers: proxyHeaders() }); if (r.ok) break; } catch {}
-      await wait(100);
-    }
+    await waitForNas(child, base + '/login', () => out, proxyHeaders());
 
     // 1) Legacy live_view.token was migrated to scrypt hash AND scrubbed from secrets.enc.json!
     assert.equal(vault.getSecret(stateDir, 'live_view.token'), null, 'legacy live_view.token must be scrubbed from vault');
@@ -542,11 +554,7 @@ test('5. Remote browser approval cards work end-to-end for Claude, Codex, and An
 
   let worker = null;
   try {
-    for (let i = 0; i < 120; i++) {
-      if (child.exitCode !== null) throw Error('NAS approval server exited: ' + out);
-      try { if ((await fetch(base + '/api/meta')).ok) break; } catch {}
-      await wait(100);
-    }
+    await waitForNas(child, base + '/api/meta', () => out);
     const stateDir = path.join(dataRoot, 'handoff', 'state');
     process.env.AGENTCHAT_MASTER_KEY_FILE = keyFile;
     const clusterToken = vault.getSecret(stateDir, 'cluster.token');

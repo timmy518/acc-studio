@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
-const { spawn } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
 
 const {
@@ -1022,7 +1022,13 @@ test('Python gate isolates py_compile and marks Python startup files for review'
   const trap = objects.put(db, Buffer.from('raise RuntimeError("must only compile")\n'));
   const files = { 'py_compile.py': trap, 'sitecustomize.py': trap, 'lib/usercustomize.py': trap };
   assert.deepEqual(gate.findProtectedChanges({}, files), Object.keys(files));
-  if (!findBin('python') && !findBin('py')) return t.skip('Python unavailable');
+  const python = findBin('python') || findBin('py');
+  if (!python) return t.skip('Python unavailable');
+  // Verify the isolated standard library first. On a cold runner the first
+  // interpreter start can consume the gate's entire compile budget.
+  execFileSync(python, ['-I', '-c', 'import py_compile'], {
+    cwd: makeTempDir(t), windowsHide: true, timeout: 60000, stdio: 'pipe',
+  });
   const check = () => gate.check(v, { files: {} }, { files }, { gates: { allowNoTests: true } });
   const valid = await check();
   assert.equal(valid.ok, true, JSON.stringify(valid.steps));
