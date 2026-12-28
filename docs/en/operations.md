@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-25 · v1.9.18
+> As of 2026-12-29 · v1.9.20
 
 This document covers how to keep the server running, when to use **Apply live** and **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
@@ -111,7 +111,7 @@ A clean `main` checkout from the official HTTPS URL advances only if the current
 
 Chat stays available during network failures. Checks retry after about ten minutes. Manual checks reuse results less than a minute old and respect GitHub rate limits. Set `AGENTCHAT_RELEASE_CHECK=0` when starting the server to disable external checks. Local file checks continue.
 
-**For publishers**, match the versions in `package.json` and `package-lock.json`, tag that commit with a name such as `v1.9.19`, write release notes and publish a GitHub Release marked as the latest stable version. Keep previous tags intact. Users on versions that predate this feature need one manual installation and server restart to receive future notifications.
+**For publishers**, match the versions in `package.json` and `package-lock.json`, tag that commit with a name such as `v1.9.20`, write release notes and publish a GitHub Release marked as the latest stable version. Keep previous tags intact. Users on versions that predate this feature need one manual installation and server restart to receive future notifications.
 
 ### Standalone Desktop
 

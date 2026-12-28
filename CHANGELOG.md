@@ -4,9 +4,12 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
-## Unreleased
+## 1.9.20 — 2026-12-29
 
-- Ask a model to [relay your request](docs/en/agent-tools.md#send_to_conversation) to the lead. [Chat cards](docs/en/screens.md) now identify who relayed it and pair lead guidance with replies.
+- New [Send messages](docs/en/screens.md) appear below the card. When the next step starts, each question and its reply move into the step list together. Expand a long reply to read it in full.
+- Select an option or enter your own answer on the chat card. [Requests relayed to the lead](docs/en/agent-tools.md#send_to_conversation) show the original text and the model that passed it on.
+- [Usage](docs/en/features.md) now avoids counting Claude session totals and subagent costs twice. It shows Opus 5.6 subagent costs separately and estimates Gemini Orchestrator costs at the planning model’s rates.
+- [History searches](docs/en/operations.md) and file snapshots run separately. ACC adjusts background work to the available CPU and memory.
 
 ## 1.9.19 — 2026-12-26
 
