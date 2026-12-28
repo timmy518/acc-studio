@@ -23,7 +23,8 @@ test.before(() => {
   if (!windows) return;
   // TEMP can use an 8.3 alias. A verified checkout must match the actual
   // directory, and must not relax the check for links or alternate paths.
-  root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'acc-native-')));
+  const temp = process.env.RUNNER_TEMP || os.tmpdir();
+  root = fs.realpathSync.native(fs.mkdtempSync(path.join(temp, 'acc-native-')));
   // Start with the same private, inheritable ACL even on elevated runners
   // where TEMP may be accessible via the Administrators group alone.
   // Restrict only this new directory. Descendants still inherit, and the
@@ -437,10 +438,21 @@ for (const tier of ['host', 'win']) {
         args: sb.buildHostJobArgs({ cwd: f.cwd, exe: process.execPath }),
       };
       const { child, done } = f.start(plan, () => {
-        const gc = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(()=>{},20000)'],
-          { detached: true, stdio: 'ignore', windowsHide: true });
-        gc.unref();
-        gc.on('spawn', () => console.log(gc.pid));
+        const fs = require('node:fs');
+        // Keep the grandchild independent of both the runner's pipes and the
+        // Windows NUL device. Use only handles to files in this test's cwd.
+        const input = fs.openSync('child.in', 'wx+');
+        const output = fs.openSync('child.out', 'wx+');
+        const script = 'console.log(process.pid); setTimeout(() => {}, 20000)';
+        try {
+          const gc = require('node:child_process').spawn(process.execPath, ['-e', script],
+            { detached: true, stdio: [input, output, output], windowsHide: true });
+          gc.unref();
+          gc.on('spawn', () => console.log(gc.pid));
+        } finally {
+          fs.closeSync(input);
+          fs.closeSync(output);
+        }
         process.stdin.once('data', () => process.exit(0));
       });
       const lines = readline.createInterface({ input: child.stdout })[Symbol.asyncIterator]();
@@ -448,7 +460,10 @@ for (const tier of ['host', 'win']) {
       if (line.done) assert.fail((await done).stderr);
       const pid = Number(line.value);
       assert.ok(Number.isSafeInteger(pid) && pid > 0);
-      await delay(150);
+      // A PID alone does not establish that the nested process started.
+      const output = path.join(f.cwd, 'child.out');
+      for (let i = 0; i < 200 && !fs.statSync(output).size && alive(pid); i++) await delay(25);
+      assert.equal(fs.readFileSync(output, 'utf8').trim(), String(pid), 'grandchild did not report ready');
       assert.equal(alive(pid), true, 'grandchild must be alive before closing job');
       if (killed) child.kill();
       else child.stdin.end('exit\n');
