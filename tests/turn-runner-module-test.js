@@ -271,3 +271,60 @@ test('a queued AI task or impersonating relay from an older server cannot launch
     assert.equal(f.results[0].ok, false);
   }
 });
+
+test('only explicit host and Windows choices without a container minimum can start before WSL', async t => {
+  const old = process.env.AGENT_CHAT_SANDBOX_DISABLE;
+  t.after(() => {
+    if (old === undefined) delete process.env.AGENT_CHAT_SANDBOX_DISABLE;
+    else process.env.AGENT_CHAT_SANDBOX_DISABLE = old;
+  });
+  for (const [isolation, minTier, onlyWin] of [
+    ['auto', null, false], ['win', null, true], ['host', null, true],
+    ['container', null, false], ['host', 'win', true], ['host', 'container', false],
+    ['win', 'container', false], ['unknown', null, false], ['auto', null, 'disabled'],
+  ]) {
+    const f = fixture({ isolation, minTier });
+    const disabled = onlyWin === 'disabled';
+    if (disabled) process.env.AGENT_CHAT_SANDBOX_DISABLE = '1';
+    else delete process.env.AGENT_CHAT_SANDBOX_DISABLE;
+    const gate = Promise.withResolvers(), waited = [];
+    let checked = false;
+    f.deps.binFor = () => 'test';
+    f.deps.sandboxReady = win => { waited.push(win); return gate.promise; };
+    f.deps.sandboxRuntime = { prepareTurn: async j => {
+      checked = true;
+      assert.equal(j, f.job);
+      return { ok: false, error: 'policy check' };
+    } };
+    const pending = f.run();
+    assert.deepEqual(waited, disabled ? [] : [onlyWin]);
+    assert.equal(checked, disabled);
+    gate.resolve();
+    await pending;
+    assert.equal(checked, true);
+    assert.equal(f.results[0].error, 'policy check');
+    assert.equal(f.launches.length, 0);
+  }
+});
+
+test('stopping during baseline capture cannot open a version or launch a CLI', async () => {
+  const f = fixture();
+  const gate = Promise.withResolvers();
+  f.deps.records.versions = {
+    studio: { runtime: { prepare() { return null; } } },
+    prepareTurnSnapshots(job, phase) {
+      assert.equal(phase, 'start');
+      assert.equal(job, f.job);
+      return gate.promise;
+    },
+  };
+  const pending = f.run();
+  assert.equal(f.job.status, 'running');
+  f.job.stopped = true;
+  gate.resolve(() => null);
+  await pending;
+  assert.equal(f.results.length, 1);
+  assert.equal(f.results[0].ok, false);
+  assert.equal(f.calls.includes('open'), false);
+  assert.equal(f.launches.length, 0);
+});

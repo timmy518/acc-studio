@@ -265,6 +265,17 @@ test('the update lock covers network waits, rejects a second apply, and catches 
   assert.equal(f.read('web/chat.html'), 'my work');
   assert.equal(f.holds(), 0);
 });
+test('shared engine sources and generated scanner fit the existing release manifest', () => {
+  const data = files('1.0.0');
+  for (const name of require('../scripts/shared-engine.json')) {
+    data[name] = fs.readFileSync(path.join(__dirname, '..', name));
+  }
+  const checked = manifest(tree(data));
+  assert.ok(checked.has('scripts/chunk/scan.c'));
+  assert.ok(checked.has('src/studio/core/chunk-wasm.js'));
+  assert.equal(checked.size, Object.keys(data).length);
+});
+
 test('tree validation rejects aliases, links, reserved files and traversal', () => {
   const entries = tree(files('1.0.0'));
   assert.equal(manifest(entries).size, entries.length);

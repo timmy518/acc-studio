@@ -13,8 +13,8 @@
     },
     "README.md": {
       "ko": "README.ko.md",
-      "enSha256": "395e6cc729a39893ffce467525a6bda3489cf0a3760281c3e0560172b3452844",
-      "koSha256": "547dc6fcb740b2a4f1f930fc64395f878f99d21db5418a8f0cb2bf4c47175037"
+      "enSha256": "65edbfc3270201a6b367fe01e7b48d0a77d6ee6abc269fd1defb2d28eafc8a63",
+      "koSha256": "ed9aa398caf166be5d1bfe0d038271eaae303e3758c3614ed2a6af25d31d7a44"
     },
     "deploy/NAS-install-guide.md": {
       "ko": "deploy/NAS-install-guide.ko.md",
@@ -88,8 +88,8 @@
     },
     "docs/en/lead-mode.md": {
       "ko": "docs/ko/lead-mode.md",
-      "enSha256": "c7848706ca8bc33128b77fac115e0b460445f3f95d9515684c47395af6465a1c",
-      "koSha256": "76725bd2628c3c30467bef84dec1f679135f52bea362ea12f6bb15445bffabb6"
+      "enSha256": "8a0f427216d241b34c547ffaf42643e341a4324aa0642d683794ba7f8b0f8ed5",
+      "koSha256": "429c8cfd1ea8c83b452aa33ee0295c939f551e4ddfb943efa054106bf79924de"
     },
     "docs/en/mcp.md": {
       "ko": "docs/ko/mcp.md",
@@ -98,8 +98,8 @@
     },
     "docs/en/operations.md": {
       "ko": "docs/ko/operations.md",
-      "enSha256": "95c42f01ade929ba39c3717b478d4bbf2cce8143e1bdc420e3929062416ccb4a",
-      "koSha256": "9b07a8c7fdfd7a01d016885e201f0890d14805aa30c730ee15f0b2eae80ec30b"
+      "enSha256": "9e5a6f313178cf6ed1f248b19708b53f4c0f3bf8b6141c06a564e90f1af3182c",
+      "koSha256": "45c79d46ce6509c920c5f5a5f2878cfe9865c9d7706837e4645eac77824d3167"
     },
     "docs/en/permissions.md": {
       "ko": "docs/ko/permissions.md",
@@ -118,8 +118,8 @@
     },
     "docs/en/screens.md": {
       "ko": "docs/ko/screens.md",
-      "enSha256": "a828de11db78336638a4ca97686c99aad167fbd06803110b14ca0a760e386e8d",
-      "koSha256": "cd28d150fd21cf27664c4acc35274fb4d91c0bade696cd88c5ccf35b3ed6c74d"
+      "enSha256": "68cf7d770e92a9eaa07c3b30a73b533bf7c6786f278fcffab55fe946506f825c",
+      "koSha256": "0f0cb3b95701e58bcb6a161635f863a5fddcea02dd7b09a419aa55386cd14f70"
     },
     "docs/en/security.md": {
       "ko": "docs/ko/security.md",

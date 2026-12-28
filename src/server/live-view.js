@@ -34,7 +34,8 @@ const { createPrompts, CONTEXT_END, byLang, toolsHeadVer } = require('./prompts'
 const { num, kstDay, createUsage } = require('./usage');
 const { claudeModelName, createClaudeCli } = require('./claude-cli');
 const { createSnapshots } = require('./snapshots');
-const { createConversations, readHead, readTail, stripContext } = require('./conversations');
+const { readTail, stripContext } = require('./conversations');
+const { timed, record: measureStep } = require('./service-timing');
 const i18n = require('./i18n'); // the UI language of the pages and of the server's own messages (settings.lang)
 const { T } = i18n;
 
@@ -75,7 +76,7 @@ const STUDIO_PAGE = process.env.WORK_STUDIO_UI === '1';
 const nasBackups = versions ? backupModule.automaticBackups(versions, backupConfig, { records: { log: LOG, stateDir: STATE_DIR, handoffDir: path.dirname(LOG) } }) : null;
 const { createWindowEvents, createWindowStatus, lanAddresses } = require('./window-status');
 const jobs = new Map();
-const windowEvents = createWindowEvents({ versions, jobs });
+const windowEvents = createWindowEvents({ versions, jobs, journal: LOG });
 const { broadcast } = windowEvents;
 const cluster = new (require('../cluster/cluster-coordinator').ClusterCoordinator)({
   onChange: (ev, data) => {
@@ -181,9 +182,10 @@ const { localCodex, refreshCodexModels, syncWorkerModelsCache, effectiveCodexMod
 });
 
 // The reader consults the current deletion timestamps on each rebuild.
-const { LOG_DIR, LOG_BASE, cache, isDeleted, rebuild, refresh, rotateIfNeeded } = require('./shared-log').createSharedLog({
+const { LOG_DIR, LOG_BASE, cache, isDeleted, rebuild, refresh: refreshLog, rotateIfNeeded } = require('./shared-log').createSharedLog({
   LOG, T, getDeleted: () => sessions.deleted,
 });
+const refresh = timed('journal.refresh', refreshLog);
 const timers = require('./server-timers');
 timers.startLogRotation(rotateIfNeeded);
 
@@ -199,43 +201,14 @@ const { claudeAppLinks, openElsewhere } = require('./open-session').createOpenSe
   NAME, T, rootOf, busyOf: root => busyOf(root), spawn, spawnSync: require('child_process').spawnSync, tmpdir: os.tmpdir,
 });
 
-// Conversation discovery shares the existing child-session indexes with usage and file views.
-const { ChildSessions, readWorkPage, tokenTotals: codexChildTotals } = require('./codex-child-sessions');
-const codexChildren = new ChildSessions();
-const claudeSubs = require('./claude-subagents'); // Claude subagents: a turn's live record of them, its usage outside the main loop, their files
-const claudeSubFiles = new claudeSubs.ClaudeSubagentFiles(CLAUDE_PROJECTS, { extra: () => profileFolders('claude').map(p => path.join(p, 'projects')) });
-const { createUsageLog, createChildUsageLog } = require('./usage-log');
-const { getUsageLog, recordUsage: appendUsage, codexModelOf } = createUsageLog({
-  STATE_DIR, USAGE_FILE, CODEX_SESSIONS, readHead, num, broadcast,
+const {
+  claudeSubs, claudeSubFiles, getUsageLog, recordUsage, codexModelOf, getChildUsage, codexChildren, readWorkPage,
+  conversationList, findConversation,
+} = require('./conversation-services').openConversationServices({
+  getSessions: () => sessions, getRunning: () => running, cache, STATE_DIR, USAGE_FILE, CODEX_SESSIONS,
+  num, broadcast, kstDay, AGENTS, profileFolders, CLAUDE_PROJECTS, CODEX_INDEX, importHome,
+  LOG, HELPER_FALLBACK, INTERNAL_DIR, norm, refresh, isDeleted, rootOf, claudeAppLinks, claudeModelName, convNameCache,
 });
-const { capture: captureChildUsage, getChildUsage } = createChildUsageLog({
-  STATE_DIR, getUsageLog, codexChildren, codexChildTotals, kstDay,
-});
-const { conversationList, findConversation, refreshCodexChildren } = createConversations({
-  getSessions: () => sessions, getEntries: () => cache.entries,
-  getRunning: () => running, getUsageLog, captureChildUsage,
-  AGENTS, profileFolders, CLAUDE_PROJECTS, CODEX_SESSIONS, CODEX_INDEX,
-  AGY_BRAIN: path.join(importHome, '.gemini', 'antigravity-cli', 'brain'),
-  LOG, HELPER_FALLBACK, INTERNAL_DIR, norm, refresh, isDeleted, rootOf,
-  claudeAppLinks, claudeModelName, codexChildren, claudeSubFiles, convNameCache,
-});
-
-// Capture a finished Codex run even if its last window has closed. Share
-// discovery with the conversation list and coalesce simultaneous finishes.
-let childScanQueued = false;
-function queueChildScan() {
-  if (childScanQueued) return;
-  childScanQueued = true;
-  setImmediate(() => {
-    childScanQueued = false;
-    refreshCodexChildren();
-  });
-}
-if (getUsageLog().some(r => r.agent === 'codex' && r.session_id)) queueChildScan();
-function recordUsage(job, u) {
-  appendUsage(job, u);
-  if (u && job.agent === 'codex' && job.sessionId) queueChildScan();
-}
 
 // Prompt composition reads the current state without owning a second copy.
 const { fmtTurn, transcriptOf, instructionsFor, roleFor, composePrompt } = createPrompts({
@@ -261,7 +234,7 @@ const {
   jobRoot, busyOf, lastAgentOf, lastChoiceFor, attachToConversation, agentLimitsOf,
   messenger, resolveConversation,
 } = messaging;
-const { holdWork, later, busyReason, underWayRoot, restartBlocker, scheduleExit } =
+const { holdWork, later, busyReason, underWayRoot, restartBlockerAsync: restartBlocker, scheduleExit } =
   require('./restart-guard').createRestartGuard({ jobs, T, entry: __filename, appRoot: APP_ROOT });
 
 // ---------- files touched by a turn ----------
@@ -346,7 +319,7 @@ const { sendBatch, forgetBatches, sharedConversationOf, mergeNote, linkConversat
 
 // The registry opens before conversation discovery. Session links also need the running jobs.
 const {
-  projEnv, resolveProject, markBranchSession, linkSession, convProjectOf, scheduleHookMap, writeHookMapNow, startProjectRecords,
+  projEnv, resolveProject, markBranchSession, linkSession, convProjectOf, scheduleHookMap, writeHookMapNow, startProjectRecords, needsRecordSeed,
 } = createProjectRecords({
   registry, versions, STATE_DIR, turnCtx, sessions, jobs, fileJournal, jobRoot, rootOf, norm, rememberAccount: job => accounts.remember(job),
   getClaudeIds: () => getClaudeIds(), saveSessions, broadcast, conversationList,
@@ -382,24 +355,37 @@ const securityGuardian = require('./security-guardian').createSecurityGuardian(s
 const { cliCommand } = require('./cli-command');
 const winSandbox = require('../sandbox/win-sandbox');
 const wslSandbox = require('../sandbox/wsl-sandbox');
-let probes = {}, sandboxReady;
-// Both probes use synchronous child processes. Run them off the HTTP event loop.
-function probeSandbox() {
+const probes = {};
+let sandboxReady, windowsReady;
+// The Windows compiler and the WSL probe are independent. Keep compilation
+// off the main thread and WSL cancellable even during an early restart.
+async function probeSandbox() {
+  const begin = performance.now();
   const { Worker } = require('node:worker_threads');
-  return new Promise((resolve, reject) => {
+  const binary = process.platform !== 'win32' ? { available: false } : new Promise((resolve, reject) => {
     const worker = new Worker(`
       const { parentPort, workerData } = require('node:worker_threads');
-      const runtime = require(workerData.module).createSandboxRuntime({ STATE_DIR: workerData.state });
-      parentPort.postMessage(runtime.refreshCapabilities());
-    `, { eval: true, workerData: { module: require.resolve('./sandbox-runtime'), state: STATE_DIR } });
+      parentPort.postMessage(require(workerData.module).ensureWinSandboxBinary(workerData.state));
+    `, { eval: true, workerData: { module: require.resolve('../sandbox/win-sandbox'), state: STATE_DIR } });
     worker.once('message', resolve);
     worker.once('error', reject);
     worker.once('exit', code => reject(Error('Sandbox probe exited: ' + code)));
-  }).then(result => {
-    probes = result;
-    sandboxRuntime.refreshCapabilities();
-    broadcast('meta.changed', {});
   });
+  // Both a Windows sandbox and an explicit host turn use the Windows
+  // process wrapper. Neither requires a Linux distribution. Auto mode and
+  // a container minimum must see the complete capability set.
+  windowsReady = Promise.resolve(binary).then(win => {
+    probes.win = win;
+    sandboxRuntime.refreshCapabilities();
+    measureStep('sandbox.windows', performance.now() - begin, true);
+  });
+  const [, wsl] = await Promise.all([
+    windowsReady,
+    wslSandbox.probeWslCapabilitiesAsync().finally(() => measureStep('sandbox.wsl', performance.now() - begin, true)),
+  ]);
+  probes.wsl = wsl;
+  sandboxRuntime.refreshCapabilities();
+  broadcast('meta.changed', {});
 }
 
 function turnGrants(job, grants = []) {
@@ -676,21 +662,25 @@ function buildGeneration(require, assets, live, initial) {
     console.error('codex-appserver.js를 읽지 못했습니다. Codex는 exec 방식으로 실행합니다:', e.message);
   }
 
-  const { beginTurnRecords, recoverCodexResume } = require('./turn-recording').createTurnRecording({
+  const { beginTurnRecords, prepareRecording, recoverCodexResume } = require('./turn-recording').createTurnRecording({
     versions, shouldVersion, sessions, teamRuns, debates, codexRunner, fileJournal, turnCtx,
     APP_ROOT, AUTO_EXCLUDES, roleFor, instructionsFor, toolsHeadVer, byLang, jobRoot, preStartNote,
     membersOf, transcriptOf, composePrompt, jobs, rewritePromptAttachments,
     getHiddenConvs: root => hiddenConversations(conversationList, root),
   });
   const { startJob } = createTurnRunner({
-    sandboxRuntime, sandboxReady: () => sandboxReady, binFor: job => leadBins[job.agent],
+    sandboxRuntime, sandboxReady: windowsOnly => (windowsOnly && windowsReady) || sandboxReady,
+    binFor: job => leadBins[job.agent],
     sessionGrantsOf: job => sandboxRuntime.getSessionGrants(job.sandboxKey || jobRoot(job) || job.id),
     accounts, command, jobs, turnCtx,
     getHiddenConvs: root => hiddenConversations(conversationList, root),
     approvalAsk,
     running, broadcast, finishJob, flushPreNotes, sessions,
     setup: { refreshCodexModels, applyDefaults, resolveProject, effortModel, maybeStartFresh, prepareCross },
-    records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
+    records: {
+      versions, shouldVersion, prepareRecording, snapshotsOn, takeSnapshot,
+      beginTurnRecords: timed('turn.open', beginTurnRecords),
+    },
     buildCommand, composePrompt, shouldUseWorker, runRemoteTurn, codexRunner, startCliProcess,
     antigravity: { agyCreditsOn, AGY_CREDITS_MSG, startAgyAcp, AGY_PRINT },
   });
@@ -698,7 +688,9 @@ function buildGeneration(require, assets, live, initial) {
   const { PAGE, pageAssets, i18nScript } = assets;
   // The ledger and active turns stay with the host. Each new report uses this
   // generation's validated rates, even for usage recorded before the update.
-  const { usageReport, accountUsage } = createUsage({ ...usageInputs, rates: require('./usage-rates').createRates() });
+  const reports = createUsage({ ...usageInputs, rates: require('./usage-rates').createRates() });
+  const usageReport = timed('usage.report', reports.usageReport);
+  const accountUsage = timed('usage.account', reports.accountUsage);
   const clusterRoutes = require('./cluster-routes').createClusterRoutes({
     cluster, versions, remoteTaskJobs, WEB_DIR, isLoopback, workRemoteOk, json, readBody,
     handleLine: live.handleLine, broadcast, approvalAsk, approvalSummary, askTool, userPrompts,
@@ -776,17 +768,27 @@ function buildGeneration(require, assets, live, initial) {
   return { startJob, finishJob, handleLine, handleRequest, stepsFile, turnFilesFor, contextResetLimit, assets };
 }
 
-startListeners({
-  address, proxy, handleRequest: live.handleRequest, reqTrust, lanAddresses,
-  startup: { LOG, CLAUDE_BIN, CODEX_BIN, AGY_BIN, AGY_PRINT, defaultCwd, TOKEN_FILE, LOGIN_GLOBAL_LIMIT },
-  onReady() {
-    // A local desktop supervisor can subscribe before starting the server.
-    // No update path, code or release source is accepted over HTTP.
-    require('node:diagnostics_channel').channel('acc-studio.server.ready').publish({ live });
-    const mockCli = process.env.NODE_TEST_CONTEXT && process.env.AGENT_CHAT_SANDBOX_DISABLE === '1';
-    sandboxReady = mockCli ? Promise.resolve() : probeSandbox();
-    sandboxReady.catch(e => console.warn('Sandbox probe:', e.message));
-    if (versions) setImmediate(() => checkStudioProjects(versions, cluster));
-    void startProjectRecords();
-  },
-});
+// A fresh profile must finish assigning existing conversations before
+// the first request. A previously migrated profile can listen immediately.
+function listen() {
+  startListeners({
+    address, proxy, handleRequest: live.handleRequest, reqTrust, lanAddresses,
+    startup: { LOG, CLAUDE_BIN, CODEX_BIN, AGY_BIN, AGY_PRINT, defaultCwd, TOKEN_FILE, LOGIN_GLOBAL_LIMIT },
+    onReady() {
+      // A local desktop supervisor can subscribe before starting the server.
+      // No update path, code or release source is accepted over HTTP.
+      require('node:diagnostics_channel').channel('acc-studio.server.ready').publish({ live });
+      // Standalone integration fixtures launch the same Node fake CLIs as
+      // node:test, but do not inherit NODE_TEST_CONTEXT.
+      const mockCli = process.env.AGENT_CHAT_SANDBOX_DISABLE === '1' && (process.env.NODE_TEST_CONTEXT ||
+        (process.env.SHARED_TEST_DIR && process.env.AGENT_CHAT_CLI_RUNNER === process.execPath));
+      sandboxReady = mockCli ? Promise.resolve() : probeSandbox();
+      sandboxReady.catch(e => console.warn('Sandbox probe:', e.message));
+      if (versions) setImmediate(() => checkStudioProjects(versions, cluster));
+      void startProjectRecords();
+    },
+  });
+}
+const indexReady = conversationList.warming?.();
+if (indexReady && needsRecordSeed()) indexReady.then(listen);
+else listen();

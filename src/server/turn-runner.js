@@ -1,5 +1,7 @@
 'use strict';
 
+const { turns: turnTimes, record: measureStep } = require('./service-timing');
+
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { needsCatalog, effortNames } = require('./model-choices');
@@ -71,7 +73,7 @@ function createTurnRunner({
   jobs = null, turnCtx = null, getHiddenConvs = null, approvalAsk = null,
   running, broadcast, finishJob, flushPreNotes, sessions,
   setup: { refreshCodexModels, applyDefaults, resolveProject, effortModel, maybeStartFresh, prepareCross },
-  records: { versions, shouldVersion, beginTurnRecords, snapshotsOn, takeSnapshot },
+  records: { versions, shouldVersion, beginTurnRecords, prepareRecording, snapshotsOn, takeSnapshot },
   buildCommand, composePrompt, shouldUseWorker, runRemoteTurn, codexRunner, startCliProcess,
   antigravity: { agyCreditsOn, AGY_CREDITS_MSG, startAgyAcp, AGY_PRINT },
 }) {
@@ -111,6 +113,7 @@ function createTurnRunner({
   }
 
   async function startJob(job) {
+    turnTimes.start(job);
     // Reserve the queue slot before the first await, including on a cold catalog.
     job.promptSource = promptSource(job);
     running[job.agent].add(job);
@@ -186,7 +189,16 @@ function createTurnRunner({
       }
       if (!job.remoteTurn) {
         try {
-          await sandboxReady?.();
+          // The runtime still validates every turn. An explicitly disabled
+          // sandbox uses no probe results. All automatic or higher-tier
+          // choices must wait for WSL before the policy can be resolved.
+          if (process.env.AGENT_CHAT_SANDBOX_DISABLE !== '1') {
+            const windowsOnly = (requestedTier === 'win' || requestedTier === 'host') && job.minTier !== 'container';
+            const probeStart = performance.now();
+            await sandboxReady?.(windowsOnly);
+            measureStep('sandbox.wait', performance.now() - probeStart, true);
+          }
+          if (job.status === 'done') return;
           if (job.stopped) return finishJob(job, { ok: false, error: T('사용자가 중단') });
           const root = job.root || (job.kind === 'fork' ? null : job.resumeId);
           const prevMeta = job.resumeId && sessions.resumeMeta?.[job.resumeId];
@@ -295,7 +307,15 @@ function createTurnRunner({
     if (job.turnOnlyTier) {
       recResult = { prompt: (job.recordedPromptPrefix || '') + bodyPrompt };
     } else {
-      recResult = beginTurnRecords(job, bin, bodyPrompt);
+      const probe = prepareRecording?.(bin);
+      if (probe) await probe;
+      if (job.status === 'done') return;
+      if (job.stopped) return finishJob(job, { ok: false, error: T('사용자가 중단') });
+      const scans = versions?.prepareTurnSnapshots?.(job, 'start', shouldVersion);
+      const prepared = scans && await scans;
+      if (job.status === 'done') return;
+      if (job.stopped) return finishJob(job, { ok: false, error: job.preempted ? T('새 요청으로 전환되어 중단') : T('사용자가 중단') });
+      recResult = beginTurnRecords(job, bin, bodyPrompt, prepared);
       if (!recResult.error && typeof recResult.prompt === 'string' && recResult.prompt.endsWith(bodyPrompt)) {
         job.recordedPromptPrefix = recResult.prompt.slice(0, recResult.prompt.length - bodyPrompt.length);
       }
@@ -328,6 +348,7 @@ function createTurnRunner({
         return finishJob(job, { ok: false, error: job.preempted ? T('새 요청으로 전환되어 중단') : T('사용자가 중단') });
       }
     }
+    turnTimes.dispatch(job);
     return launch(job, bin, args, prompt);
   }
 

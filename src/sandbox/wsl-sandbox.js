@@ -306,21 +306,64 @@ function emptyCapabilities(reason, extra = {}) {
   };
 }
 
+// Use one decision path for both the synchronous tooling API and the live
+// server. A synchronous WSL launch in a Worker can block process.exit until
+// the Windows command returns, even while the HTTP loop itself is free.
 function probeWslCapabilities(opts = {}) {
+  const runSync = opts.spawnSync || spawnSync;
+  const probe = probeCommands(opts);
+  let step = probe.next();
+  while (!step.done) {
+    let result;
+    try { result = runSync(...step.value); }
+    catch (error) { step = probe.throw(error); continue; }
+    step = probe.next(result);
+  }
+  return step.value;
+}
+
+function runProbe(file, args, options) {
+  return new Promise(resolve => {
+    const command = require('node:child_process').execFile(file, args, {
+      ...options, encoding: options.encoding || 'buffer',
+    }, (error, stdout) => {
+      process.removeListener('exit', stop);
+      if (error?.killed && error.signal) error.code = 'ETIMEDOUT';
+      resolve({ stdout, error, status: error ? 1 : 0 });
+    });
+    function stop() { try { command.kill(); } catch {} }
+    process.once('exit', stop);
+  });
+}
+
+async function probeWslCapabilitiesAsync(opts = {}) {
+  const run = opts.run || runProbe;
+  const probe = probeCommands(opts);
+  let step = probe.next();
+  while (!step.done) {
+    let result;
+    try { result = await run(...step.value); }
+    catch (error) { step = probe.throw(error); continue; }
+    step = probe.next(result);
+  }
+  return step.value;
+}
+
+function* probeCommands(opts = {}) {
   const platform = opts.platform || process.platform;
   if (platform !== 'win32') {
     return emptyCapabilities('non-windows');
   }
   const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 10000;
-  const runSync = opts.spawnSync || spawnSync;
+
 
   let listRes;
   try {
-    listRes = runSync('wsl.exe', ['-l', '-q'], {
+    listRes = yield ['wsl.exe', ['-l', '-q'], {
       timeout: timeoutMs,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    }];
   } catch {
     return emptyCapabilities('wsl-unavailable');
   }
@@ -335,12 +378,12 @@ function probeWslCapabilities(opts = {}) {
 
   let probeRes;
   try {
-    probeRes = runSync('wsl.exe', ['-d', distro, '--exec', '/bin/sh', '-lc', PROBE_SCRIPT], {
+    probeRes = yield ['wsl.exe', ['-d', distro, '--exec', '/bin/sh', '-lc', PROBE_SCRIPT], {
       timeout: timeoutMs,
       windowsHide: true,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    }];
   } catch {
     return emptyCapabilities('probe-failed', { distro });
   }
@@ -1219,7 +1262,7 @@ module.exports = {
   isForbiddenSandboxCwd,
   toWslPath,
   toWinPath,
-  probeWslCapabilities,
+  probeWslCapabilities, probeWslCapabilitiesAsync,
   isAllowedAgentRoute,
   startWslMcpRelay,
   buildBwrapArgs,

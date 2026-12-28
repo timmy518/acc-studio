@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const { timed, turns: turnTimes } = require('./service-timing');
 const { T } = require('./i18n');
 const { turnEnd } = require('./turn-end');
 const { TIER_RANK } = require('./sandbox-runtime');
@@ -38,6 +39,10 @@ function createTurnCompletion({
   snapshotStore, saveSnapshots, flushPreNotes, broadcast, running, messenger, pump,
   maybeAutoReview, refresh, maybeAutoName, jobs, setTimer = setTimeout,
 }) {
+  // Keep the running slot and restart guard until the final file set is
+  // available. A late CLI exit must not initiate a second completion.
+  const finalizing = new WeakSet();
+  const readChanges = id => versions.completionRecord?.(id) ?? versions.record(id);
   function rememberSession(job, ok) {
     const id = job.sessionId;
     if (!id) return;
@@ -89,14 +94,15 @@ function createTurnCompletion({
     saveSessions();
   }
 
-  function finishVersions(job, ok, error, finalText, usage) {
+  const finishVersions = timed('turn.close', commitVersions);
+  function commitVersions(job, ok, error, finalText, usage, prepared) {
     const result = () => ({
       ok, answer: finalText || job.text_out || '', error,
       model: job.modelSeen || usage?.model || job.model || null, usage: usage || null,
     });
     const cwdVersion = job.version;
     if (job.version) {
-      try { versions.finish(job.version, job, result()); } catch (e) { job.versionError = e.message; }
+      try { versions.finish(job.version, job, result(), prepared); } catch (e) { job.versionError = e.message; }
       if (job.versionError) {
         job.error = T('작업 버전 기록 불완전 · {0}{1}', job.versionError, job.error ? ' · ' + job.error : '');
         ok = false;
@@ -109,7 +115,7 @@ function createTurnCompletion({
       if (job.watchedBaselines?.length) {
         try {
           recorded.push(...versions.commitWatchedChanges(
-            job.watchedBaselines, job, job.watchedMeta.config, job.watchedMeta.workflow, job.watchedMeta.prompt, turnResult
+            job.watchedBaselines, job, job.watchedMeta.config, job.watchedMeta.workflow, job.watchedMeta.prompt, turnResult, ...(prepared ? [prepared] : [])
           ));
         } catch (e) { console.error('등록 프로젝트 버전 기록 실패', e.message); }
       }
@@ -133,7 +139,7 @@ function createTurnCompletion({
           // A fallback version may belong to another folder. Its relative paths
           // cannot be resolved against this working folder's journal.
           if (cwdVersion) {
-            const record = versions.record(cwdVersion);
+            const record = readChanges(cwdVersion);
             for (const change of record.final?.changes || []) {
               fileJournal.capture(job.fileJournal, change.file, 'finish');
             }
@@ -180,7 +186,7 @@ function createTurnCompletion({
     const done = Array.isArray(job.watchedVersions) ? [...job.watchedVersions] : [];
     if (versions && job.version && !done.some(v => v.version === job.version)) {
       try {
-        const rec = versions.record(job.version);
+        const rec = readChanges(job.version);
         const changedFiles = (rec.final?.changes || []).map(c => c.file);
         if (changedFiles.length) {
           const reg = versions.getRegisteredProject(rec.project);
@@ -242,7 +248,15 @@ function createTurnCompletion({
     enqueue(job);
   }
 
-  function finalizeTurn(job, { ok, error, finalText, usage, wasQueued }) {
+  function finalizeTurn(job, result) {
+    const work = versions?.prepareTurnSnapshots?.(job, 'finish');
+    if (!work) return publishTurn(job, result);
+    finalizing.add(job);
+    return work.then(prepared => publishTurn(job, result, prepared), () => publishTurn(job, result));
+  }
+
+  function publishTurn(job, { ok, error, finalText, usage, wasQueued, publishMessages }, prepared) {
+    publishMessages?.();
     job.switchingTier = false;
     job.turnOnlyTier = null;
     job.status = 'done';
@@ -262,7 +276,7 @@ function createTurnCompletion({
     rememberSession(job, ok);
     for (const a of approvalsOf(job.id)) approvalDecide(a.id, false, false, T('작업이 끝났습니다'));
 
-    ok = finishVersions(job, ok, error, finalText, mergedUsage);
+    ok = finishVersions(job, ok, error, finalText, mergedUsage, prepared);
     // Close the version and file journal before deciding the outcome used by records and the page.
     job.end = turnEnd(job, ok, wasQueued);
     recordTurnFiles(job);
@@ -274,6 +288,7 @@ function createTurnCompletion({
 
     const doneVersions = completedVersions(job);
     if (job.preNotes) flushPreNotes(job);
+    turnTimes.published(job);
     broadcast('job.done', {
       jobId: job.id, agent: job.agent, ok, end: job.end, error: job.error,
       sessionId: job.sessionId || null, root: job.root || null, forkedFrom: job.fork ? job.resumeId : null,
@@ -293,9 +308,10 @@ function createTurnCompletion({
     setTimer(() => jobs.delete(job.id), 10 * 60 * 1000);
   }
 
-  function finishJob(job, { ok, error, finalText, usage } = {}) {
+  function finishJob(job, { ok, error, finalText, usage } = {}, publishMessages) {
     // Both a result event and a process exit may arrive for this job.
-    if (job.status === 'done' || job.switchingTier) return;
+    if (job.status === 'done' || job.switchingTier || finalizing.has(job)) return;
+    turnTimes.finish(job);
     if (job.claudeHoldTimer) {
       clearTimeout(job.claudeHoldTimer);
       job.claudeHoldTimer = null;
@@ -359,7 +375,7 @@ function createTurnCompletion({
 
     job.pendingTierSwitch = null;
     sandboxRuntime?.finishTurn?.(job);
-    return finalizeTurn(job, { ok, error, finalText, usage, wasQueued });
+    return finalizeTurn(job, { ok, error, finalText, usage, wasQueued, publishMessages });
   }
 
   return { finishJob };

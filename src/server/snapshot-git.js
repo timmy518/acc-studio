@@ -5,6 +5,10 @@ const { hostGitFlags } = require('./snapshots');
 
 const FALLBACK_GIT_FLAGS = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath='];
 
+function collect(chunks) {
+  return chunks.length === 1 && Buffer.isBuffer(chunks[0]) ? chunks[0] : Buffer.concat(chunks);
+}
+
 // Project setup, history queries and snapshots share this Git runner. The snapshot
 // store owns the saved records. Read settings and running jobs at the time of use.
 function createSnapshotGit({ spawn, versions, sessions, jobs }) {
@@ -13,7 +17,9 @@ function createSnapshotGit({ spawn, versions, sessions, jobs }) {
   }
 
   function activeJobs() {
-    return [...jobs.values()].filter(job => job.status === 'running');
+    const running = [];
+    for (const job of jobs.values()) if (job.status === 'running') running.push(job);
+    return running;
   }
 
   function git(args, opts) {
@@ -46,7 +52,7 @@ function createSnapshotGit({ spawn, versions, sessions, jobs }) {
       });
       child.on('close', code => {
         clearTimeout(timer);
-        resolve({ code, out: Buffer.concat(out), err: Buffer.concat(err).toString('utf8') });
+        resolve({ code, out: collect(out), err: collect(err).toString('utf8') });
       });
     });
   }

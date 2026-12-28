@@ -86,4 +86,4 @@ function createSessionState(stateDir) {
   return { sessions, saveSessions, norm, skey, rootOf, membersOf };
 }
 
-module.exports = { createSessionState };
+module.exports = { createSessionState, norm };
