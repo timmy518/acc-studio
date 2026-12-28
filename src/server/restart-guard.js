@@ -8,7 +8,7 @@ const CHECKED_MODULES = Object.freeze([
   'sandbox-runtime.js', 'security-guardian.js',
   'prompts.js', 'usage.js', 'usage-rates.js', 'claude-limits.js', 'claude-cli.js',
   'codex-limits.js', 'agy-cli.js', 'subscription-limits.js', 'context-monitor.js',
-  'approvals.js', 'job-queue.js', 'agent-command.js', 'agent-settings.js', 'window-settings.js',
+  'approvals.js', 'user-prompts.js', 'job-queue.js', 'agent-command.js', 'agent-settings.js', 'window-settings.js',
   'conversation-purge.js', 'server-listeners.js', 'snapshot-git.js', 'file-scope.js',
   'work-stores.js', 'codex-appserver.js', 'codex-adapter.js', 'cli-runtime.js', 'session-state.js',
   'turn-runner.js', 'cli-process.js', 'turn-recording.js', 'remote-turn.js',

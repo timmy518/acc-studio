@@ -43,7 +43,7 @@ function createCodexAdapter({
   records: { versionEvent, markCompaction },
   steps: { stepText, stepThink },
   files: { captureTouchedBefore, addFile },
-  fileJournal, terminals,
+  fileJournal, terminals, userPrompts,
   approvals: { approvalAsk, approvalsOf, approvalDecide, codexAllowed, codexAllow },
 }) {
   function spawnEnv(job) {
@@ -70,6 +70,7 @@ function createCodexAdapter({
   }
 
   function cancelAsk(job, requestId) {
+    userPrompts?.cancel(job, requestId);
     for (const card of approvalsOf(job.id)) {
       if (card.requestId === requestId) {
         approvalDecide(card.id, false, false, T('Codex가 요청을 거두었습니다'));
@@ -90,6 +91,8 @@ function createCodexAdapter({
       stepText(job, text);
     },
     onTool,
+    onAsync: userPrompts?.asynchronous,
+    requestInput: userPrompts?.ask,
     onThink: (job, text) => stepThink(job, text),
     onExecOutput: (job, itemId, delta) => terminals.execOutput(job, itemId, delta),
     onNote: (job, note) => broadcast('job.note', { jobId: job.id, note }),

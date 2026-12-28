@@ -29,7 +29,7 @@ function mergeUsage(acc, u) {
 }
 
 function createTurnCompletion({
-  sandboxRuntime, enqueue,
+  sandboxRuntime, enqueue, userPrompts,
   accounts,
   command,
   sessions, skey, stripContext, markBranchSession, toolsHeadVer, linkSession, saveSessions,
@@ -246,6 +246,7 @@ function createTurnCompletion({
     job.switchingTier = false;
     job.turnOnlyTier = null;
     job.status = 'done';
+    userPrompts?.cancel(job);
     const mergedUsage = mergeUsage(job.usageAcc, usage);
     if (job.worker) job.workerAnswer = finalText || job.text_out || '';
     if (job.command) {
@@ -328,6 +329,7 @@ function createTurnCompletion({
       job.switchingTier = true;
       job.pendingTierSwitch = null;
       job.usageAcc = mergeUsage(job.usageAcc, usage);
+      userPrompts?.cancel(job);
       for (const a of approvalsOf(job.id)) approvalDecide(a.id, false, false, T('격리 수준을 전환합니다'));
       // Astra Medium: Close interrupted running step rows as 'stop' (not 'done').
       for (const s of job.steps || []) {
