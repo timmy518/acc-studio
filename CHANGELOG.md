@@ -4,6 +4,13 @@
 
 Changes in ACC Studio that users should know about, by version, newest first. The version is the `version` in `package.json`.
 
+## 1.10.0 — 2026-12-29
+
+- [Apply UI only](docs/en/operations.md#apply-live) lets you load a compatible window and its translations while server changes wait.
+- New requests and turns starting from the queue use the new code after validation. Running turns keep their original handlers through approvals, questions, remote execution and completion.
+- The server checks window responses and access controls before and after switching. A detected handler fault restores the previous generation without replaying a model call.
+- Start the server normally once to adopt this architecture. Changes to the listener, storage, authentication infrastructure or helper programs still need a normal restart when work is done.
+
 ## 1.9.20 — 2026-12-29
 
 - New [Send messages](docs/en/screens.md) appear below the card. When the next step starts, each question and its reply move into the step list together. Expand a long reply to read it in full.

@@ -112,7 +112,7 @@ function files(version) {
     'src/server/turn-end.js': 'module.exports={turnEnd:()=>"' + version + '"};',
   };
   for (const name of PAGE_FILES) data['web/' + name] = name.endsWith('.css') ? 'body{}' : '// page';
-  data['web/chat.html'] = '{{CHAT_TITLE}} <script>void 0</script>' + version;
+  data['web/chat.html'] = '<body data-acc-build="{{ACC_BUILD}}" data-acc-api="1">{{CHAT_TITLE}} <script>void 0</script></body>' + version;
   data['web/i18n/en.json'] = '{}';
   return data;
 }
@@ -198,8 +198,13 @@ test('a host change stays on disk until an explicit guarded restart', async t =>
   await f.service.check();
   const result = await f.service.install(confirm);
   assert.equal(result.status, 200, JSON.stringify(result.body));
-  assert.deepEqual(result.body.pending, { action: 'restart', version: '1.10.0' });
+  assert.deepEqual(result.body.pending, { action: 'window', version: '1.10.0' });
   assert.deepEqual((await f.live.inspect()).pending, result.body.pending);
+  const screen = await f.live.applyWindow();
+  assert.equal(screen.body.changed, true);
+  assert.deepEqual(screen.body.pending, { action: 'restart', version: '1.10.0' });
+  assert.deepEqual((await f.live.inspect()).pending, screen.body.pending);
+  assert.match(f.live.windowFor().PAGE, /1\.10\.0/);
   assert.equal(f.live.status().version, '1.9.19');
   assert.equal(f.live.handleRequest(), 'original');
   assert.equal(f.read('package.json'), f.next['package.json']);
@@ -381,4 +386,20 @@ test('official git checkout advances fast-forward only and can roll back without
   f.put('docs/removed.md', 'my edits');
   await assert.rejects(() => prepareRelease(options), { code: 'modified' });
   assert.equal(git('rev-parse', 'HEAD'), head);
+});
+
+test('late rollback checks the entire journal before changing any installed file', async t => {
+  const f = fixture(t);
+  const source = {
+    resolve: async () => old,
+    tree: async id => ({ sha: id, truncated: false, tree: tree(id === old ? f.current : f.next) }),
+    file: async (_, name) => Buffer.from(f.next[name]),
+  };
+  const plan = await prepareRelease({ root: f.root, current: '1.9.19', release: confirm, source });
+  await plan.write();
+  f.put('docs/new.md', 'edited after publish');
+  await assert.rejects(() => plan.rollback({ published: true }), { code: 'modified' });
+  for (const [name, value] of Object.entries(f.next)) {
+    assert.equal(f.read(name), name === 'docs/new.md' ? 'edited after publish' : value, name);
+  }
 });

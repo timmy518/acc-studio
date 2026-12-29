@@ -30,6 +30,10 @@ module.exports = {
     title: 'Update banner · Apply live',
     desc: 'The window shows the running and installed versions on the server PC. Choose Apply live and confirm to validate the new files.'
   },
+  'chat-update-window': {
+    title: 'Update banner · Apply UI only',
+    desc: 'If the server needs a restart, choose Apply UI only to load compatible window files first. Confirm and refresh the window. The server changes take effect when you restart it.'
+  },
   'chat-update-restart': {
     title: 'Update banner · Restart server',
     desc: 'When files used by the running host have changed, the banner asks you to restart the server once work is done.'
@@ -339,7 +343,7 @@ module.exports = {
   },
   'chat-panel-access': {
     title: 'Access panel',
-    desc: 'Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)", "Apply live", "Check for updates" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
+    desc: 'Access from other devices (plain password mode, server started in proxy mode): the password another device enters (a demo value) with "Copy", the number of signed-in devices, where the password file is (access\\password.txt in the program folder; W:\\acc-studio\\access\\password.txt in the demo), a note on the outside proxy mode, "Make a new password (signs out every device)", "Apply live", "Apply UI only", "Check for updates" and "Restart server". (Started with --lan, it also shows a line of local network addresses.)',
     how: 'Real (the password is a demo value; the password folder is W:\\acc-studio\\access on the demo drive)'
   },
   'chat-panel-instructions': {
@@ -485,7 +489,7 @@ module.exports = {
   },
   'chat-panel-access-hash': {
     title: 'Access panel · hashed method',
-    desc: 'The "Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", "Apply live" and "Check for updates" (on this PC only), the "Change password" boxes and the boxes to issue a new recovery code.',
+    desc: 'The "Access security · password / recovery code" panel of the hashed password method: the authentication method, the number of signed-in devices, whether an emergency recovery code is registered, "Sign out all other devices", "Apply live", "Apply UI only" and "Check for updates" (on this PC only), the "Change password" boxes and the boxes to issue a new recovery code.',
     how: 'Real (the demo password was stored as a hash and the server restarted)'
   },
 

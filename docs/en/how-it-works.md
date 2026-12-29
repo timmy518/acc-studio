@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/how-it-works.md)
 
-> As of 2026-12-25 · v1.9.15
+> As of 2026-12-29 · v1.10.0
 
 ACC Studio is a program in which one Node server (`src/server/live-view.js`) starts the Claude Code, Codex and Antigravity CLIs installed on this PC as processes, runs them, and passes their output to the browser in real time. It never calls a model API directly, so it uses the subscription you are signed in to in each CLI as it is. This document explains what happens, and in what order, from the moment a request comes in until it is left behind as an answer and a record, and which files the results end up in.
 
@@ -67,7 +67,10 @@ The parts are as follows.
 - **Browser**: the chat window (`/`) and the secondary screens. It sends requests to the server over HTTP and receives progress through a single SSE stream (`/api/events`). The conversation body is refreshed by re-reading `/api/entries` every 2 seconds, and the conversation list by `/api/sessions` every 15 seconds.
 - **Server startup** begins when `bin/server.js` checks for Node.js 24 or later and loads `src/server/live-view.js`. One process handles HTTP, queues, prompt assembly, CLI launches, approvals, work records, scheduled backups and cluster coordination.
 - `src/server/server-timers.js` registers each service’s timers. See [background tasks at startup](operations.md#background-tasks-at-startup) for the initial delays and repeat intervals.
-- For [Apply live](operations.md#apply-live), `buildGeneration` in `live-view.js` builds a new set of page assets, HTTP routes and turn handlers. After validation, `live-reload.js` switches one reference to publish the set. Each request selects its handler on arrival. Each turn selects its runner when it starts, including turns waiting in the queue. A `WeakMap` routes remote worker events and external completion requests back to the handlers that started the turn. The same server keeps the sessions, stores, queue, approvals, scheduled timers and event streams.
+- At startup, `host-image.js` copies program files to a private directory. Deferred imports, search and SQL workers, and MCP helpers use the same copy. Settings and conversation records stay in their original locations.
+- For [Apply live](operations.md#apply-live), `live-view.js` uses `server-generation.js` to prepare new HTTP routes and turn handlers while existing code keeps running. Both generations share one process, listener, stores, queue, approvals, timers and event streams. `generation-probe.js` checks rejection of an invalid origin and key, then checks HTML and script responses. `live-reload.js` switches the validated handlers together and repeats the checks shortly afterwards.
+- `generation-router.js` selects the current generation when an ordinary request arrives or a queued turn first starts. Re-entry into isolation, authenticated tool calls for that turn, remote worker events and completion stay with the generation that started the turn.
+- **Apply UI only** leaves server handlers in place. `window-generations.js` keeps up to eight builds of HTML and supporting assets. Deferred scripts request the build that served the page. Refresh the window if an expired build returns HTTP 410.
 - `src/server/usage-log.js` stores usage records. `src/server/usage.js` reads current records and model aliases, normalizes token counts, estimates costs and builds reports. It requests limit information through a callback.
 - `src/server/snapshot-git.js` reads the automatic snapshot setting and runs Git. `src/server/snapshots.js` saves and restores snapshots. It checks for running jobs before a restore and holds off restarts until the restore finishes. `server-timers.js` schedules old reference cleanup for 20 seconds after startup. `src/server/history-routes.js` reads the latest list on each request. `src/server/project-routes.js` handles manual snapshots and restores. Set `dry` on a restore request to preview the changes.
 - `src/server/claude-cli.js` reads the model name and version for each alias from local Claude turn startup events and `claude -p /cost`. It refreshes the model cache when the CLI executable changes size or modification time. It also runs `claude update`. `server-timers.js` schedules the checks. `window-status.js` serves the model list and update status through `/api/meta`. During an update, `job-queue.js` queues incoming Claude turns.
@@ -501,7 +504,7 @@ API groups (not a complete list).
 | Access | `/api/login`, `/api/logout`, `/api/auth/*`, `/api/token/rotate` | [security.md](security.md) |
 | Snapshots | `/api/snapshot`, `/api/snapshots`, `/api/restore`, `/api/gitinit` | The old pre-turn git snapshots and reverting |
 | Attachments | `/api/upload/start`, `/api/upload/chunk`, `/api/upload/list`, `/api/upload/cancel` | Start, write a piece, stage a file list, or cancel. Older windows use `/api/upload`. |
-| Operations | `/api/releases`, `/api/reload`, `/api/restart` | Check and install stable GitHub releases, apply live updates, check status and restart the server. [operations.md](operations.md) |
+| Operations | `/api/releases`, `GET /api/reload`, `POST /api/reload`, `POST /api/reload/window`, `/api/restart` | Check and install stable GitHub releases, apply live or UI-only updates, check status and restart the server. [operations.md](operations.md) |
 
 The shape of a few lookup APIs:
 

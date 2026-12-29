@@ -6,7 +6,7 @@
 
 **English** | [한국어](README.ko.md)
 
-[1.9.20 — 2026-12-29](CHANGELOG.md)
+[1.10.0 — 2026-12-29](CHANGELOG.md)
 
 <p align="center">
   <img src="docs/images/en/dark/chat-overview.png" alt="The whole chat window: the accent-coloured top bar, conversation list on the left, conversation in the middle, the two-line composer at the bottom, usage panel on the right" width="100%">
@@ -59,7 +59,7 @@ A single Node server starts the CLIs installed on this PC (`claude`, `codex`, `a
 - **Group folders into projects and push finished turns automatically.** Several folders can be grouped into one project, chosen per conversation. Folders registered with the work record can commit changed files and push them to GitHub when a turn ends. By default each project tracks its own registered folders. The server keeps concurrent turns separate until they finish, including runs longer than 12 hours. When turns start or finish in the same millisecond, the server uses event order to tell which files belong to each turn. Auto-push is turned on per project in the registered list on `/cluster`, and it pushes to a public repository only when that project allows it, after the public push check. → [Project registration and auto-push](docs/en/projects.md)
 - **Review corrected work history.** An old link to a detached version still opens the original snapshot. A restored change list shows the Git commits used to verify it. → [Work history](docs/en/version-control.md)
 - **Automatic backups and access from other devices.** Without any setup it backs up to a folder on this PC, and you can add a NAS or external disk as an **Extra location**. Other devices log in with a password. If you are already signed in, opening `/login` takes you back to the chat. There is also a cluster mode that attaches other PCs as workers. → [Automatic backup and restore](docs/en/backup.md), [Login, remote access, secret vault](docs/en/security.md), [Multi-device cluster](docs/en/cluster.md)
-- **Get notified of new stable GitHub releases on the server PC.** Choose **See what’s new** in the banner, review the changes and choose **Update**. You can also use **Tools ▾ → Check for updates**. Compatible changes apply while running turns and approvals stay active. If prompted, finish work before choosing **Restart server**. Choose **⟳ Refresh** in each window to keep your draft. Web and Desktop windows connected to the same server use the same rates. [Updating and compatibility](docs/en/operations.md#apply-live)
+- **Get notified of new stable GitHub releases on the server PC.** Choose **See what’s new** in the banner, review the changes and choose **Update**. You can also use **Tools ▾ → Check for updates**. Compatible changes apply while running turns and approvals stay active. To defer server changes, choose [**Apply UI only**](docs/images/en/dark/chat-update-window.png) for compatible window files. If prompted, finish work before choosing **Restart server**. Choose **⟳ Refresh** in each window to keep your draft. Web and Desktop windows connected to the same server use the same rates. [Updating and compatibility](docs/en/operations.md#apply-live)
 - **[Standalone in Desktop 0.6.0 or later](docs/en/operations.md#standalone-desktop)** receives this repository’s stable web releases automatically. Use **Desktop settings → Updates** to switch to manual updates or check now. The Windows app has a separate update channel.
 - **Run conversations in parallel.** Choose 1–4 or **Unlimited** under **Settings → Concurrent runs** (default 3 per model). At capacity the window explains the wait and links to settings. It offers **Interrupt and run now** only for the same model in the same conversation or session. → [Concurrency settings](docs/en/settings.md)
 
@@ -207,7 +207,7 @@ The detailed docs are in [docs/en/](docs/en/README.md), and the Korean edition w
 | Operations and security | Routes for reaching the window from a phone or from outside: same network, Tailscale app, Funnel, NAS reverse proxy | [remote-access.md](docs/en/remote-access.md) Access from outside |
 | | What counts as this PC, login and failure lockout, `--lan`, `--proxy` and `--tunnel-port`, secret vault, files never to commit | [security.md](docs/en/security.md) Login, remote access, secret vault |
 | | Attaching other PCs as workers, NAS Docker setup, Git Smart HTTP and WebDAV | [cluster.md](docs/en/cluster.md) Multi-device cluster and NAS Docker |
-| | Keeping the server running, **Apply live**, **Restart server**, billing caution, logs, troubleshooting, tests | [operations.md](docs/en/operations.md) Operations and troubleshooting |
+| | Keeping the server running, **Apply live**, **Apply UI only**, **Restart server**, billing caution, logs, troubleshooting, tests | [operations.md](docs/en/operations.md) Operations and troubleshooting |
 
 ## Screens at a glance
 
@@ -296,7 +296,12 @@ Expand a group to open its source files. The [implementation guide](docs/en/how-
 | [`server-listeners.js`](src/server/server-listeners.js) | Listen address and ports, duplicate server check, main and tunnel listeners |
 | [`server-timers.js`](src/server/server-timers.js) | Timing of log rotation, limit checks, scheduled jobs and startup cleanup |
 | [`restart-guard.js`](src/server/restart-guard.js) | Work that delays a restart, syntax checks for saved files and autostart loop detection |
+| [`host-image.js`](src/server/host-image.js) | Pin helper programs and deferred imports to the files used at startup |
 | [`live-reload.js`](src/server/live-reload.js) | Check candidate files, switch request and turn handlers and keep running turns on their original code |
+| [`server-generation.js`](src/server/server-generation.js) | Build request and turn handlers with shared resources |
+| [`generation-router.js`](src/server/generation-router.js) | Route new requests and first starts to current code and keep running turns with their original handlers |
+| [`generation-probe.js`](src/server/generation-probe.js) | Check access denials and UI responses before and after a switch |
+| [`window-generations.js`](src/server/window-generations.js) | Check UI compatibility and retain assets by build |
 | [`release-update.js`](src/server/release-update.js) · [`release-files.js`](src/server/release-files.js) | Check stable GitHub releases, verify and install the selected version, and recover from errors |
 | [`window-http.js`](src/server/window-http.js) | HTTP dispatch, origin and session checks, and blocking work during restart |
 | [`window-status.js`](src/server/window-status.js) | Window status, live events and replay on reconnect |

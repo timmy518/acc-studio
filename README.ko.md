@@ -6,7 +6,7 @@
 
 [English](README.md) | **한국어**
 
-[1.9.20 — 2026-12-29](CHANGELOG.ko.md)
+[1.10.0 — 2026-12-29](CHANGELOG.ko.md)
 
 <p align="center">
   <img src="docs/images/ko/dark/chat-overview.png" alt="대화창 전체: 강조색 머리줄, 왼쪽 대화 목록, 가운데 대화, 아래 두 줄 입력줄, 오른쪽 사용량 패널" width="100%">
@@ -59,7 +59,7 @@ Node 서버 하나가 이 PC에 설치된 CLI(`claude`, `codex`, `agy`)를 프�
 - **폴더를 프로젝트로 묶고, 끝난 턴을 자동으로 푸시합니다.** 폴더 여러 개를 한 프로젝트로 묶어 대화마다 정합니다. 작업 기록에 등록한 폴더는 턴이 끝나면 바뀐 파일을 커밋하고 GitHub에 푸시할 수 있습니다. 등록 폴더의 변경은 기본적으로 해당 프로젝트에서만 추적합니다. 12시간 넘게 계속되는 작업도 끝날 때까지 다른 턴과 구분합니다. 여러 턴이 같은 밀리초에 시작하거나 끝나도 처리 순서에 따라 각 턴이 고친 파일을 구분합니다. 자동 푸시는 `/cluster`의 등록 목록에서 프로젝트마다 켜고, 공개 저장소에는 그 프로젝트가 허용했을 때만 공개 푸시 검사를 거쳐 푸시합니다. → [프로젝트 등록과 자동 푸시](docs/ko/projects.md)
 - **작업 기록의 정정 내역을 확인합니다.** 대화에서 분리한 버전은 예전 링크로 원본을 볼 수 있습니다. 변경 목록을 복원한 버전은 확인에 사용한 Git 커밋을 보여 줍니다. → [작업 기록](docs/ko/version-control.md)
 - **자동으로 백업하고, 다른 기기에서도 접속합니다.** 아무 설정 없이 이 PC 폴더에 백업하고, NAS나 외장 디스크를 「추가 위치」로 더합니다. 다른 기기는 비밀번호로 로그인합니다. 이미 로그인한 기기에서 `/login`을 열면 대화창으로 돌아갑니다. 다른 PC를 워커로 붙이는 클러스터도 있습니다. → [자동 백업과 복원](docs/ko/backup.md), [로그인·외부 접속·암호 금고](docs/ko/security.md), [다기기 클러스터](docs/ko/cluster.md)
-- **GitHub에 새 정식 버전이 나오면 서버 PC에 알림이 뜹니다.** 상단의 「변경 내용 보기」에서 확인한 뒤 「업데이트」를 누르세요. 「도구 ▾ → 업데이트 확인」으로 직접 확인할 수도 있습니다. 호환되는 변경은 진행 중인 턴과 승인 카드를 유지한 채 적용됩니다. 재시작 안내가 뜨면 작업을 마친 뒤 「서버 다시 시작」을 누르세요. 각 창에서 「⟳ 새로고침」을 누르면 쓰던 글을 유지합니다. 웹판과 데스크톱판이 같은 서버에 연결되면 같은 단가로 사용량을 계산합니다. [업데이트 방법과 적용 범위](docs/ko/operations.md#무중단-적용)
+- **GitHub에 새 정식 버전이 나오면 서버 PC에 알림이 뜹니다.** 상단의 「변경 내용 보기」에서 확인한 뒤 「업데이트」를 누르세요. 「도구 ▾ → 업데이트 확인」으로 직접 확인할 수도 있습니다. 호환되는 변경은 진행 중인 턴과 승인 카드를 유지한 채 적용됩니다. 서버 변경을 미뤄야 한다면 [「화면만 적용」](docs/images/ko/dark/chat-update-window.png)으로 호환되는 화면부터 바꿀 수 있습니다. 재시작 안내가 뜨면 작업을 마친 뒤 「서버 다시 시작」을 누르세요. 각 창에서 「⟳ 새로고침」을 누르면 쓰던 글을 유지합니다. 웹판과 데스크톱판이 같은 서버에 연결되면 같은 단가로 사용량을 계산합니다. [업데이트 방법과 적용 범위](docs/ko/operations.md#무중단-적용)
 - **[데스크톱 0.6.0 이상에서 독립 실행](docs/ko/operations.md#데스크톱-독립-실행)**을 사용하면 이 저장소의 웹판 정식 배포를 자동으로 받습니다. 「데스크톱 설정 → 업데이트」에서 자동 적용을 끄거나 직접 확인할 수 있습니다. Windows 앱 자체는 별도로 업데이트합니다.
 - **새 대화를 동시에 실행합니다.** 「설정 → 동시 실행」에서 모델별로 1~4개 또는 **무제한**을 고릅니다(기본 3개). 한도에 걸리면 대기 이유와 설정 단추가 표시됩니다. 같은 모델이 같은 대화나 세션에서 작업 중일 때만 「끊고 바로 실행」이 나타납니다. → [동시 실행 설정](docs/ko/settings.md)
 
@@ -207,7 +207,7 @@ npm start
 | 운영·보안 | 휴대폰 등 밖에서 접속하는 길: 같은 네트워크, Tailscale 앱, Funnel, NAS 역방향 프록시 | [remote-access.md](docs/ko/remote-access.md) 밖에서 접속하기 |
 | | 이 PC 판정, 로그인과 실패 잠금, `--lan`·`--proxy`·`--tunnel-port`, 암호 금고, 커밋하면 안 되는 파일 | [security.md](docs/ko/security.md) 로그인·외부 접속·암호 금고 |
 | | 다른 PC를 워커로 붙이기, NAS Docker 구성, Git Smart HTTP·WebDAV | [cluster.md](docs/ko/cluster.md) 다기기 클러스터와 NAS Docker |
-| | 서버 상시 실행, 「무중단 적용」과 「서버 다시 시작」, 과금 주의, 로그, 문제 해결, 시험 | [operations.md](docs/ko/operations.md) 운영과 문제 해결 |
+| | 서버 상시 실행, 「무중단 적용」, 「화면만 적용」과 「서버 다시 시작」, 과금 주의, 로그, 문제 해결, 시험 | [operations.md](docs/ko/operations.md) 운영과 문제 해결 |
 
 ## 화면 한눈에
 
@@ -296,7 +296,12 @@ npm start
 | [`server-listeners.js`](src/server/server-listeners.js) | 접속 주소·포트 선택, 중복 실행 검사, 기본 서버와 터널 포트 열기 |
 | [`server-timers.js`](src/server/server-timers.js) | 공유 기록 분할, 한도 조회, 예약 작업 확인과 시작 후 정리 시점 |
 | [`restart-guard.js`](src/server/restart-guard.js) | 재시작을 기다려야 하는 작업, 저장된 파일의 문법과 자동 실행 루프 확인 |
+| [`host-image.js`](src/server/host-image.js) | 실행 도구와 지연 로딩 모듈을 서버가 시작할 때의 파일로 유지 |
 | [`live-reload.js`](src/server/live-reload.js) | 후보 파일 대조, 요청과 턴 처리 코드 전환, 기존 턴의 실행 코드 유지 |
+| [`server-generation.js`](src/server/server-generation.js) | 공유 자원으로 새 요청·턴 처리 함수 구성 |
+| [`generation-router.js`](src/server/generation-router.js) | 새 요청과 첫 실행을 현재 세대에 배정하고 진행 중인 턴의 세대 유지 |
+| [`generation-probe.js`](src/server/generation-probe.js) | 전환 전후의 접근 거부와 화면 응답 검사 |
+| [`window-generations.js`](src/server/window-generations.js) | 화면 호환성 검사와 빌드별 자산 보관 |
 | [`release-update.js`](src/server/release-update.js) · [`release-files.js`](src/server/release-files.js) | GitHub 정식 배포 확인, 승인한 버전의 파일 검사와 설치, 실패 시 복구 |
 | [`window-http.js`](src/server/window-http.js) | HTTP 요청 분배, 접속·출처 검사 순서와 재시작 중 작업 차단 |
 | [`window-status.js`](src/server/window-status.js) | 창 상태 조회와 실시간 이벤트, 재접속 시 작업 복원 |

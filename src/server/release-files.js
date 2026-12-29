@@ -129,9 +129,17 @@ async function archivePlan({ root, current, source, release }) {
         journal.push(change);
       }
     },
-    async rollback() {
+    async rollback({ published = false } = {}) {
+      // A late runtime fault must not partially rewind a later installation
+      // or a manual edit. Check the complete journal before the first write.
+      if (published) {
+        for (const { name, after } of journal) {
+          const current = await localFile(root, name);
+          if (after ? !current?.equals(after) : current) modified();
+        }
+      }
       let failed = false;
-      for (const change of journal.reverse()) {
+      for (const change of journal.slice().reverse()) {
         try { await replace(root, change.name, change.after, change.before); }
         catch { failed = true; } // never clobber an edit made during recovery
       }
@@ -272,6 +280,9 @@ async function prepareRelease(options) {
   changes.sort((a, b) => Number(a.name === 'package.json') - Number(b.name === 'package.json'));
   return {
     version: release.version,
+    // These programs are launched by path. The live host must keep its
+    // pinned helpers until the next ordinary start.
+    restart: changes.some(({ name }) => /^(?:bin|hooks|chrome-extension)\//.test(name)),
     async write() {
       await plan.write(changes);
       for (const { name } of changes) {

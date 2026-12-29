@@ -1295,3 +1295,33 @@ test('restart preflight rechecks the queue, and overlapping requests schedule on
   assert.deepEqual(replies.map(r => r.ends), [1, 1]);
   assert.deepEqual(second.calls, ['exit']);
 });
+
+test('the router hears an internal local read failure once, never an input error or a transport failure', async t => {
+  t.mock.method(console, 'error', () => {});
+  const { createRouter } = require('../src/server/generation-router');
+  const { http, deps } = fixture();
+  let calls = 0, failures = 0, error;
+  deps.windowStatus.match = () => () => { calls++; throw error; };
+  const server = { handlers: { handleRequest: http.createHandler(deps) } };
+  const { dispatch } = createRouter(() => server, generation => {
+    assert.equal(generation, server);
+    failures++;
+  });
+  async function request(url, options = {}) {
+    const req = { method: 'GET', headers: { host: 'localhost:80', 'x-agent-chat': '1' }, url, ...options };
+    const res = { setHeader() {}, writeHead(code) { this.code = code; this.headersSent = true; }, end() {} };
+    await dispatch.handleRequest(req, res);
+    return res.code;
+  }
+  error = Error('broken handler');
+  assert.equal(await request('/api/approval/list?x=1'), 500);
+  assert.equal(await request('/api/approval/list', { remote: true }), 500);
+  assert.equal(await request('/api/approval/list', { guest: true }), 200);
+  error = Object.assign(Error('storage'), { code: 'ENOSPC' });
+  assert.equal(await request('/api/approval/list'), 500);
+  assert.equal(failures, 0);
+  error = new TypeError('bad dependency');
+  assert.equal(await request('/api/approval/list'), 500);
+  assert.equal(failures, 1);
+  assert.equal(calls, 4);
+});

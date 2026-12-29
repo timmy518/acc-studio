@@ -2,9 +2,9 @@
 
 **English** | [한국어](../ko/operations.md)
 
-> As of 2026-12-29 · v1.9.20
+> As of 2026-12-29 · v1.10.0
 
-This document covers how to keep the server running, when to use **Apply live** and **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
+This document covers how to keep the server running, when to use **Apply live**, **Apply UI only** and **Restart server**, how the Claude CLI auto-update and the limit numbers are read, billing cautions, where to look at logs, a troubleshooting table, and how to run the tests. The repository has no autostart tool, so it describes the author's setup in general terms.
 
 ## Contents
 
@@ -95,9 +95,7 @@ The console messages are in Korean only.
 
 If a new conversation is waiting for capacity, open **Concurrency settings** on its card and raise the limit or choose **Unlimited**. This takes effect without a restart. Requests still wait for earlier turns in the same session or a Claude CLI update. [Concurrency settings](settings.md)
 
-**Rollout order** — verify the files, restart once, then apply compatible updates live. Copying the new files onto a server older than `1.7.0` leaves the old process in charge of requests. For that first upgrade, wait for all running and queued work to finish, then [restart the server](#restart-server).
-
-**When upgrading to 1.9.2 for the first time**, the server startup code also changes. Let running and queued work finish, then [restart the server once](#restart-server). After that, the banner tracks the update. [See the three buttons](screens.md).
+**Start the new host once.** Version 1.10.0 adds independent UI and server updates. If an older version is running, stage the new files and [restart the server](#restart-server) after queued and running work finishes. From then on, compatible updates can go live while the queue stays busy.
 
 ### Stable GitHub releases
 
@@ -117,7 +115,7 @@ Chat stays available during network failures. Checks retry after about ten minut
 
 [ACC Studio Desktop](https://github.com/timmy518/acc-studio-desktop) 0.6.0 or later checks this repository’s latest stable release when its dedicated server starts and about once an hour while it runs. **Publishing a stable web release alone** delivers compatible server and interface features to Desktop. Ordinary pushes and prereleases are excluded.
 
-In **Desktop settings → Updates**, **Apply stable web releases automatically** is on by default. Turn it off and choose **Check now** to review and apply updates manually. **Tools → Check for updates** in the standalone chat points to these settings.
+In **Desktop settings → Updates**, **Apply stable web releases automatically** is on by default. Turn it off and choose **Check now** to review and apply updates manually. **Tools → Check for updates** in the standalone chat points to these settings. The Access panel hides source update buttons while the app manages updates. Starting with Desktop 0.6.2, when a server fault rolls back a live update, the app also restores the last successful boot selection. It keeps any newer version already staged for startup.
 
 Background chats on the web and Desktop reload automatically once jobs, sends and uploads finish and there are no drafts, attachments or open panels. Use the refresh notice to update the chat you are viewing.
 
@@ -134,6 +132,7 @@ The server stages verified files in a separate directory. Compatible changes pre
 A visible window on the server PC checks the installed `package.json` about once a minute. A different version or a previous rejection prompts the server to check the files. Windows share the result. A pending local change or refresh takes priority. If you edited files without changing the version, check manually with **Access → Apply live** or the API below.
 
 - Choose **Apply live** and confirm to validate the current files again. If files are incomplete or a rate is invalid, the running code stays in use. Correct the files and try again.
+- [**Apply UI only**](../images/en/dark/chat-update-window.png) loads compatible chat files while leaving the running server code in place. You can also choose it in **Access**. Choose **⟳ Refresh** in each window to use the new UI and retain drafts and attachments. Apply the server changes separately.
 - **Restart server** appears for changes the running process cannot load. The banner stays if work is in progress or the autostart loop is missing. Refreshing the window alone leaves the server version unchanged.
 - **⟳ Refresh** appears when the server has applied an update and the window still has an older build. The first check also catches updates that arrived just after the page loaded. Remote windows show only this button.
 
@@ -143,39 +142,46 @@ When Web and Desktop share a server, the **running server** calculates both cost
 
 | Change | How to apply it |
 |---|---|
-| Chat HTML, scripts and styles bundled with the chat page, English translations | Apply live, then choose **⟳ Refresh** in open windows. |
-| Request and turn modules loaded directly by `buildGeneration` in `live-view.js` | Apply live. New requests and newly started turns use the update. |
+| Chat HTML, scripts, styles and English UI translations | For compatible files, choose Apply UI only or Apply live, then refresh each window. |
+| `server-generation.js` and request and turn modules registered as replaceable at startup, plus server translations | Apply live for incoming requests and turns starting for the first time. |
 | Price changes in `src/server/usage-rates.js` after starting on 1.9.2 | Apply live and reopen Usage to recalculate costs with the new rates. The original records stay intact. |
-| Startup, sign-in, ports, queue, session storage, scheduled timers, database or package dependencies | Restart normally after work finishes. |
-| Launchers, hooks, environment variables, installed packages themselves and local configuration | Outside the live update checks. Update those components separately and restart as needed. |
+| Host startup and generation switching, sign-in infrastructure, ports, session storage, scheduled timers, database, launchers, hooks, extension files or package dependencies | Restart normally after work finishes. |
+| Environment variables, installed packages themselves and local configuration | Outside the live update checks. Update those components separately and restart as needed. |
 
-Running turns finish with the code they started with. Turns already in the queue take the code in effect **when they start**. The port and process ID (PID) stay the same. Approval cards, event streams, terminals and browser tabs stay open. Conversation and model concurrency limits still apply.
+Running turns finish with the code they started with. Turns already in the queue take the code in effect **when they start**. Re-entry into isolation and authenticated tool calls stay with the original turn code. Requests continue while the server checks the update. A second update or restart must wait for that check to finish. The port and process ID (PID) stay the same. Approval cards, event streams, terminals and browser tabs stay open. Conversation and model concurrency limits still apply.
 
 ### Applying and verifying a change
 
 1. Back up the previous files. Copy the complete, trusted release into the **running installation** before applying it. This code runs with the server’s privileges.
 2. On the server PC, choose **Apply live** in the banner or in **Tools ▾ → Access** and confirm. With password file mode and remote access off, **Access** is hidden. Use the banner or the local API below.
-3. Check that `generation` increased under the same PID. Identical files return `changed: false` without advancing the generation. To switch back, restore the saved files and apply again. Running turns and stored data keep their state.
+3. Check `generation` and `version` under the same PID with `GET /api/reload`. A UI-only change advances `windowGeneration` and leaves the server generation unchanged. Identical files return `changed: false`.
 
-Run this example in PowerShell on the server PC. Adjust the address if you changed the default port. The first three lines only read status. The last line applies the update.
+This PowerShell example reads status on the server PC when local authentication allows it. Adjust the address if you changed the default port.
 
 ```powershell
 $uri = 'http://127.0.0.1:47862/api/reload'
 $headers = @{ 'X-Agent-Chat' = '1' }
 Invoke-RestMethod -Uri $uri -Headers $headers
-Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'application/json' -Body '{}'
 ```
 
-Both requests require a local, authenticated window request, the origin check and the dedicated header. They accept no file path or URL. In the `GET` response, `version` is the active package version, `generation` starts at 1 per process and `build` identifies the checked files. If `enabled` is false the server could not verify its baseline at startup.
+Status and updates require window authentication, an origin check and `X-Agent-Chat: 1` on the server PC. Use `POST /api/reload` for a live update or `POST /api/reload/window` for the UI alone. Both use JSON body `{}` and a valid `X-Window-Key`. The window sends the key when you use the buttons. Manage standalone servers in Desktop settings.
 
-`GET /api/reload?check=1` also returns `pending` without applying anything. A value of `null` means there is no action to show. Otherwise `action` is `apply`, `restart` or `retry`, with the installed version when available.
+In `GET /api/reload`, `build` identifies the last full build and `draining` counts turns still using earlier generations. `windowVersion` reports the package version read with the UI files, or `null` if unknown. If `enabled` is false, the server could not verify its baseline at startup.
 
-`GET /api/releases` returns the GitHub release check. Use `POST /api/releases` with `{"check":true}` for a manual check or with only the returned `release` fields `id`, `version` and `sha` to install that release. The caller cannot select a URL or installation path. A required restart appears as `pending.action` set to `restart`.
+`GET /api/reload?check=1` also returns `pending` without applying anything. A value of `null` means there is no action to show. Otherwise `action` is `apply`, `window`, `restart` or `retry`, with the installed version when available.
 
-- **409** — Retry if another update or restart is in progress or the files changed during verification. For `restart_required`, restart normally when work has finished. The server never forces an exit or starts an automatic restart on rejection.
+`GET /api/releases` returns the GitHub release check. Use `POST /api/releases` with `{"check":true}` for a manual check or with only the returned `release` fields `id`, `version` and `sha` to install that release. The caller cannot select a URL or installation path. If a restart is required, `pending.action` is `window` when a compatible new UI can be applied first and `restart` otherwise.
+
+- **409** — For `window_incompatible`, the current UI stays in use. Retry if another update or restart is in progress or the files changed during verification. For `restart_required`, restart normally when work has finished. The server never forces an exit or starts an automatic restart on rejection.
 - **422** — Reading files, parsing code, validating translations or building handlers failed. Check the server log, correct the files and apply again.
 
-The server compares JS and JSON under `src`, the [chat page file list](../../src/server/page-assets.js), package metadata and the lockfile. It reads a changed candidate twice, checks that both results agree and builds the request and turn handlers before switching them together. These checks do not verify release provenance or guarantee future behavior. Test each release before deploying it.
+A UI-only update checks the compatibility marker, syntax, translations and responses for the [chat files](../../src/server/page-assets.js) and compares the files again. It skips server modules and the lockfile. A full update also compares program files under `src`, `web`, `bin`, `hooks` and `chrome-extension`, package metadata and the lockfile. The server prepares new code in the same process with the same port and stores, then switches after response checks pass.
+
+**Automatic recovery** — If the post-switch probe fails or the server detects an internal fault in a new request or turn handler, it switches back one generation. If the UI fails its check after a UI-only update, the previous UI returns and the server generation stays the same. Ordinary model refusals, limits and cancellations do not trigger recovery. Requests and model calls are never replayed. Started turns and stored data keep their state.
+
+Check `rollback` in `GET /api/reload`. The field `window: true` indicates a UI-only recovery. The installer restores its own files only if they have not changed since installation. If `recovery: true` appears, check the installation folder or the Desktop boot selection before restarting. Use your backup to restore files copied by hand. This mechanism cannot recover from process exit or damaged data.
+
+The web server keeps a copy of program files in `.acc-host-*` under the installation folder. Leave it in place while the server runs. The server removes its copy on normal exit. After an abrupt stop, the next startup removes verified, unmodified copies left by stopped processes on this computer. A read-only installation that cannot create a copy can still serve requests and blocks in-place installation.
 
 ## Restart server
 
@@ -192,7 +198,7 @@ The server compares JS and JSON under `src`, the [chat page file list](../../src
   <img src="../images/en/dark/chat-panel-access.png" alt="The Access panel in a window on this PC (password file method, server started in proxy mode)" width="464">
 </p>
 
-*It shows the password, the number of signed-in devices, **Make a new password (signs out every device)**, **Apply live** and **Restart server**. Started with `--lan`, it also shows a line with the local network addresses.*
+*It shows the password, the number of signed-in devices, **Make a new password (signs out every device)**, **Apply live**, **Apply UI only**, **Check for updates** and **Restart server**. Started with `--lan`, it also shows a line with the local network addresses.*
 
 ### When you press it
 
@@ -643,7 +649,7 @@ What is in `.gitignore` and the check before pushing are in [security.md](securi
 - `src/server/project-routes.js` — Lists projects, registers paths, assigns conversations, creates folders and handles Git initialization and snapshot capture and restore requests.
 - `src/server/conversation-routes.js` — Handles settings and instruction updates, conversation names, visibility, grouping and deletion. Starting a new conversation clears only the selected models’ resume entries for the folder.
 - `src/server/window-http.js` — Shares one HTTP handler between the main and tunnel ports. Once a restart is accepted, even a request for new work whose body arrives late receives HTTP 503. Request body limits apply to the length of the decoded JavaScript string.
-- `src/server/page-assets.js` — Computes the page build ID from the HTML, CSS and JavaScript loaded at startup and the ETag of the current language script. A language setting change triggers a fresh calculation on the next read.
+- `src/server/page-assets.js` bundles chat files and the language script. `src/server/window-generations.js` identifies each window build using that bundle and the server code identifier.
 - `src/server/usage-log.js` — Loads readable rows with timestamps from `usage.jsonl` at startup. Each usage report adds a row in memory, appends it to disk and sends `usage.turn`. If the write fails, the running server can still show the row.
 - `src/server/turn-completion.js` — Finalizes a turn once even when both the CLI result and the process exit arrive. The outcome in `job.done` takes work version and file journal errors into account. Step records for stopped or failed turns include the same reason.
 - `src/server/remote-turn.js` — Keeps the conversation session when the NAS sends a turn to a worker. The task ID links live output and approval requests to that turn only while the coordinator waits for the result.

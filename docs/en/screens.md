@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/screens.md)
 
-> As of 2026-12-16 · v1.9.7
+> As of 2026-12-29 · v1.10.0
 
 ACC Studio has five screens: the chat window (`/`), the work record (`/versions`), automatic backup (`/backup`), the multi-device cluster (`/cluster`), and the login screen (`/login`) that appears when another device connects for the first time.
 This document shows, with screenshots, where everything is on each screen. Detailed usage is in the documents linked from each area.
@@ -47,7 +47,7 @@ All screenshots were taken on a demo server. They use a small made-up project (`
 | Automatic backup | `/backup` | Opens | The screen opens, but reading the backup status and changing settings work only on this PC (except on a server started as the NAS coordinator) |
 
 - By default the server accepts connections only from inside this PC. Other devices can connect only when the server is started with `--lan` or reached through a proxy or tunnel. Details are in [security.md](security.md).
-- A few things in the chat window also work only in a window opened on this PC: **Always allow** on approval cards, **In terminal** and the open-in-app items, **Make a new password**, **Apply live**, and **Restart server**.
+- A few things in the chat window also work only in a window opened on this PC: **Always allow** on approval cards, **In terminal** and the open-in-app items, **Make a new password**, **Apply live**, **Apply UI only**, and **Restart server**.
 - The work record screen opens only when the work version store is on (it is off with `WORK_VERSIONS_DISABLE=1`). See [settings-env.md](settings-env.md).
 
 ## Chat window
@@ -129,6 +129,12 @@ Choose **Apply live** and confirm to check the files. Compatible changes take ef
   <img src="../images/en/dark/chat-update-pending.png" alt="Running and installed versions with the Apply live button" width="100%">
 </p>
 
+When **Apply UI only** appears, you can use the compatible UI before restarting the server. Confirm and choose **⟳ Refresh**. The server changes take effect at restart.
+
+<p align="center">
+  <img src="../images/en/dark/chat-update-window.png" alt="Apply UI only button while a server restart is pending" width="100%">
+</p>
+
 If you see **Restart server**, let running and queued work finish first. The banner stays visible if a restart is refused. If the check fails, finish copying or correcting the files and try again.
 
 <p align="center">
@@ -141,7 +147,7 @@ If validation fails, the error appears below the button. The option to try again
   <img src="../images/en/dark/chat-update-retry.png" alt="Validation error below the Apply live button" width="100%">
 </p>
 
-Once the server has applied the update, choose **⟳ Refresh** to keep your draft, attachments, conversation, recipient and permission mode. This button also works on other devices. [Updating the server](operations.md#apply-live)
+When a newer build is ready, choose **⟳ Refresh** to keep your draft, attachments, conversation, recipient and permission mode. This button also works on other devices. [Updating the server](operations.md#apply-live)
 
 <p align="center">
   <img src="../images/en/dark/chat-update-ready.png" alt="Refresh in an open window after applying a new version" width="100%">
@@ -577,16 +583,16 @@ The warning appears below the panel's guide text and shows the overlapping folde
 Codex approvals: **When Codex asks for approval** (Show a card in this window / Decline without asking (old behaviour)) and the **Always allowed** list.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access.png" alt="Access panel with the password file method, Apply live and Restart server" width="464">
+  <img src="../images/en/dark/chat-panel-access.png" alt="Access panel with the password file method, Apply live, Apply UI only and Restart server" width="464">
 </p>
 
-The password file method shows the password and **Copy**, the number of signed-in devices, the password file location and the local network address (with `--lan`). **Apply live**, **Check for updates** and **Restart server** appear next to **Make a new password (signs out every device)**.
+The password file method shows the password and **Copy**, the number of signed-in devices, the password file location and the local network address (with `--lan`). **Apply live**, **Apply UI only**, **Check for updates** and **Restart server** appear next to **Make a new password (signs out every device)**.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access-hash.png" alt="Apply live in the Access panel on this PC with the hash method" width="464">
+  <img src="../images/en/dark/chat-panel-access-hash.png" alt="Apply live and Apply UI only in the Access panel on this PC with the hash method" width="464">
 </p>
 
-The hash method lets you change your password, issue an emergency recovery code and **Sign out all other devices**. On this PC, **Apply live** and **Check for updates** appear next to the sign-out button. With either method, click **Apply live** and confirm to apply compatible changes to new requests and newly started turns while existing jobs continue. See [Operations and troubleshooting](operations.md) for details.
+The hash method lets you change your password, issue an emergency recovery code and **Sign out all other devices**. On this PC, **Apply live**, **Apply UI only** and **Check for updates** appear next to the sign-out button. With either method, click **Apply live** and confirm to apply compatible changes to new requests and newly started turns while existing jobs continue. See [Operations and troubleshooting](operations.md) for details.
 
 <p align="center">
   <img src="../images/en/dark/chat-panel-instructions.png" alt="Fixed instructions" width="464">

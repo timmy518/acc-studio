@@ -2,7 +2,7 @@
 
 [English](../en/security.md) | **한국어**
 
-> 2026-12-26 기준 · 1.9.19
+> 2026-12-29 기준 · 1.10.0
 
 작업이 없을 때 이 PC에서 새 창을 열면 비밀번호를 묻지 않습니다. 작업 중에는 기존 창을 인증하고, 다른 기기는 비밀번호로 로그인합니다. 이 문서는 로그인 쿠키와 실패 잠금, 비밀번호 방식 두 가지와 바꾸는 법, `--lan`·`--proxy`·`--tunnel-port`의 뜻과 주의, 운영 비밀값을 담는 암호 금고, 커밋하면 안 되는 파일과 푸시 전 점검을 다룹니다. 휴대폰 등 밖에서 접속하는 길(같은 네트워크, Tailscale, Funnel, NAS 역방향 프록시)은 [remote-access.md](remote-access.md)에 있습니다.
 
@@ -107,7 +107,7 @@
 | 보이는 것 | 현재 비밀번호와 「복사」(작업 중에는 창 열쇠 확인 필요), 로그인된 기기 수, 비밀번호 파일 경로, 같은 네트워크 주소 | 인증 방식, 로그인된 기기 수, 복구 코드 등록 여부 |
 | 다른 기기 모두 로그아웃 | 「비밀번호 새로 만들기 (모든 기기 로그아웃)」 | 「다른 기기 모두 로그아웃」 (지금 기기는 남음) |
 | 비밀번호 바꾸기 | 비밀번호 파일 첫 줄을 고침 | 「비밀번호 변경」 |
-| 무중단 적용 | 이 PC에서만 가능 | 이 PC에서만 가능 |
+| 무중단 적용, 화면만 적용 | 이 PC에서만 가능 | 이 PC에서만 가능 |
 | GitHub 업데이트 확인과 설치 | 이 PC에서만 가능 | 이 PC에서만 가능 |
 | 그 밖 | 「서버 다시 시작」([operations.md](operations.md#서버-다시-시작)) | 「복구 코드 발급」 |
 
@@ -115,7 +115,7 @@
 - 다른 기기에서는 「도구 ▾」 아래쪽 「⎋ 로그아웃」으로 그 기기만 로그아웃합니다. 이 PC의 창에는 이 버튼이 없습니다.
 
 <p align="center">
-  <img src="../images/ko/dark/chat-panel-access-hash.png" alt="이 PC의 해시 방식 접속 패널에서 로그인된 기기 수, 다른 기기 모두 로그아웃, 무중단 적용, 비밀번호 변경, 복구 코드 발급" width="464">
+  <img src="../images/ko/dark/chat-panel-access-hash.png" alt="이 PC의 해시 방식 접속 패널에서 로그인된 기기 수, 다른 기기 모두 로그아웃, 무중단 적용, 화면만 적용, 비밀번호 변경, 복구 코드 발급" width="464">
 </p>
 
 ## 비밀번호 방식 두 가지
@@ -230,8 +230,8 @@ node deploy/vault-cli.js <명령> [항목 이름] [--state <상태 폴더>] [--m
 - 모든 요청에서 `Origin` 헤더가 있으면 `http://<Host>`나 `https://<Host>`와 같아야 합니다. 다르면 403 `forbidden`입니다.
 - 상태를 바꾸는 POST 요청에는 `X-Agent-Chat: 1` 헤더가 있어야 합니다. 화면은 이 헤더를 붙여 보냅니다. `/api/login`, `/api/logout`, `/api/restart`, `/api/token/rotate`에도 필요합니다.
 - 응답에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`를 붙입니다.
-- 무중단 적용, 서버 다시 시작, 비밀번호 새로 만들기는 서버 PC에서만 가능합니다. 백업 관리와 금고 상태의 NAS 예외는 [클러스터와 백업](#클러스터와-백업)을 참고하세요.
-- 무중단 적용 상태 조회(`GET /api/reload`)와 적용(`POST /api/reload`, JSON 본문 `{}`)은 모두 창 인증과 출처 검사를 통과한 이 PC의 요청에만 허용하며 `X-Agent-Chat: 1` 헤더가 필요합니다. 다른 기기에서는 로그인 후에도 사용할 수 없습니다.
+- 무중단 적용, 화면만 적용, 서버 다시 시작, 비밀번호 새로 만들기는 서버 PC에서만 가능합니다. 백업 관리와 금고 상태의 NAS 예외는 [클러스터와 백업](#클러스터와-백업)을 참고하세요.
+- 상태 조회(`GET /api/reload`), 무중단 적용(`POST /api/reload`), 화면만 적용(`POST /api/reload/window`)은 서버 PC의 창에서만 가능합니다. 창 인증과 출처 검사를 통과하고 `X-Agent-Chat: 1`을 보내야 합니다. 두 POST에는 유효한 `X-Window-Key`와 JSON 본문 `{}`를 사용합니다. 로그인한 원격 기기도 적용할 수 없습니다. 요청에 경로, URL, 코드 또는 강제 적용 옵션을 지정할 수 없습니다. 설치 폴더의 코드는 서버 권한으로 실행되므로 신뢰하는 파일만 넣으세요.
 - `/api/releases`도 같은 창 검사와 헤더를 요구합니다. 서버가 공식 저장소에 배포 정보와 커밋을 요청할 때 GitHub에는 접속 IP와 요청 경로가 보입니다. 대화·프롬프트·계정 정보는 보내지 않습니다. 변경 내용은 일반 텍스트로 표시하고 설치를 누른 뒤 승인한 커밋의 파일을 검증합니다. GitHub와 공식 저장소 게시자를 신뢰하는 방식입니다. 외부 확인은 `AGENTCHAT_RELEASE_CHECK=0`으로 끌 수 있습니다.
 - 서버는 설치 폴더의 코드를 읽으므로 신뢰할 수 있는 변경만 배포하세요. 요청으로 파일 경로나 URL을 지정할 수 없습니다. 서버 시작 방식이나 인증·저장소를 변경한 경우에는 [일반 재시작](operations.md#서버-다시-시작)이 필요합니다.
 - `hooks/handoff.js`는 로컬 기록의 모델 이름·역할·시각·세션 ID 등 필드를 검사합니다. `shared-log.js`는 잘못된 행을 걸러 내고 형식이 잘못된 모델 이름을 대체합니다. `web/chat.html`과 `web/versions.html`은 기록에서 읽은 이름과 속성값 등을 HTML에 넣기 전에 이스케이프합니다.
@@ -459,7 +459,7 @@ npm run check
 - [backup.md](backup.md) — 백업 암호와 금고 키
 - [cluster.md](cluster.md) — 클러스터 토큰
 - [settings-env.md](settings-env.md) — `LIVE_VIEW_*`, `AGENTCHAT_*` 환경변수
-- [operations.md](operations.md) — 「무중단 적용」, 「서버 다시 시작」, 문제 해결
+- [operations.md](operations.md) — 「무중단 적용」, 「화면만 적용」, 「서버 다시 시작」, 문제 해결
 - [environment.md](environment.md) — 작성자의 외부 접속 구성
 
 ## 근거 코드
@@ -469,7 +469,7 @@ npm run check
 - `src/server/sandbox-runtime.js`, `src/server/agent-routes.js`, `src/server/security-guardian.js` — 격리와 접근 검토
 - `src/server/snapshots.js`, `src/server/snapshot-git.js`, `src/versions/work-versions.js`, `src/studio/vcs/studio-catalog.js`, `src/studio/ops/studio-gate.js` — 호스트 Git과 구문 검사
 - `src/server/server-listeners.js` — 기본 주소와 포트, 프록시 사용 여부, 이 PC에서만 받는 터널 포트
-- `src/server/window-http.js` — 요청 출처 검사(`sameOrigin`), 워커와 창 인증 순서, `/api/reload`, 응답 헤더
+- `src/server/window-http.js` — 요청 출처 검사(`sameOrigin`), 워커와 창 인증 순서, `/api/reload`, `/api/reload/window`, 응답 헤더
 - `src/server/window-access.js` — 파일·해시 방식의 비밀번호 확인, 로그인 화면(`loginPage`), 세션 발급과 만료, 로그인 실패 제한, 비밀번호 변경과 복구, `/api/meta`에 보낼 접속 정보
 - `src/server/token-files.js` — 비밀번호 폴더·파일 이름과 1.3.0까지의 이름에서 옮기기(`settle`), 설명 파일 `README.txt`
 - `src/server/file-scope.js` — 옆 패널의 파일 열람 범위와 차단 목록

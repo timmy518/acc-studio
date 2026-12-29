@@ -37,11 +37,37 @@ function createTurnCompletion({
   approvalsOf, approvalDecide, versions, AUTO_EXCLUDES, fileJournal, jobRoot,
   recordTurnFiles, recordTurnSteps, recordUsage, ctxFinish, turnCtx, tcToolOn, getHiddenConvs = null,
   snapshotStore, saveSnapshots, flushPreNotes, broadcast, running, messenger, pump,
-  maybeAutoReview, refresh, maybeAutoName, jobs, setTimer = setTimeout,
+  maybeAutoReview, refresh, maybeAutoName, jobs, setTimer = setTimeout, releaseJob, onJobFault,
 }) {
   // Keep the running slot and restart guard until the final file set is
   // available. A late CLI exit must not initiate a second completion.
   const finalizing = new WeakSet();
+  const reported = new WeakSet();
+  // Only signal a bad build for programming faults. Storage and transport
+  // errors can occur under any generation, as can malformed persisted JSON.
+  function isFault(error) {
+    return error instanceof TypeError || error instanceof ReferenceError ||
+      error instanceof RangeError || error?.code === 'ERR_ASSERTION';
+  }
+
+  function report(job, error) {
+    console.error('Turn completion:', error?.message || error);
+    if (!job || !onJobFault || reported.has(job) || !isFault(error)) return;
+    reported.add(job);
+    try { onJobFault(job, error); } catch (e) { console.error('Turn fault handler:', e); }
+  }
+
+  // Notifications and independent cleanup steps must not change the recorded outcome.
+  function attempt(fn, job) {
+    try { return fn(); } catch (e) { report(job, e); }
+  }
+
+  function closeApprovals(job, reason) {
+    attempt(() => {
+      for (const a of approvalsOf(job.id)) attempt(() => approvalDecide(a.id, false, false, reason), job);
+    }, job);
+  }
+
   const readChanges = id => versions.completionRecord?.(id) ?? versions.record(id);
   function rememberSession(job, ok) {
     const id = job.sessionId;
@@ -102,7 +128,8 @@ function createTurnCompletion({
     });
     const cwdVersion = job.version;
     if (job.version) {
-      try { versions.finish(job.version, job, result(), prepared); } catch (e) { job.versionError = e.message; }
+      try { versions.finish(job.version, job, result(), prepared); }
+      catch (e) { report(job, e); job.versionError = e?.message || String(e); }
       if (job.versionError) {
         job.error = T('작업 버전 기록 불완전 · {0}{1}', job.versionError, job.error ? ' · ' + job.error : '');
         ok = false;
@@ -129,10 +156,10 @@ function createTurnCompletion({
       if (recorded.length) {
         job.watchedVersions = recorded;
         if (!job.version) job.version = recorded[0].version;
-        broadcast('job.note', { jobId: job.id, note: T`턴별 변경 기록 · ${recorded.map(r => T`${r.projectName} (${r.changedFiles.length}개 파일)`).join(', ')}` });
+        attempt(() => broadcast('job.note', { jobId: job.id, note: T`턴별 변경 기록 · ${recorded.map(r => T`${r.projectName} (${r.changedFiles.length}개 파일)`).join(', ')}` }), job);
       }
     }
-    try { versions?.watchEnd(job); } catch {}
+    attempt(() => versions?.watchEnd(job), job);
     if (job.fileJournal) {
       try {
         try {
@@ -148,7 +175,8 @@ function createTurnCompletion({
           fileJournal.stop(job.fileJournal, job.sessionId || jobRoot(job));
         }
       } catch (e) {
-        job.error = T('파일 버전 종료 기록 실패 · {0}', e.message);
+        report(job, e);
+        job.error = [job.error, T('파일 버전 종료 기록 실패 · {0}', e?.message || String(e))].filter(Boolean).join(' · ');
         ok = false;
         job.ok = false;
       }
@@ -156,21 +184,21 @@ function createTurnCompletion({
     return ok;
   }
 
-  function finishContext(job, finalText, usage) {
+  function finishContext(job, finalText, usage, record) {
     if (!turnCtx || !job.tc) return;
     try {
       if (tcToolOn(job) && job.sessionId) {
         const map = sessions.tcSessions || (sessions.tcSessions = {});
         map[job.sessionId] = job.finishedAt;
         prune(map, time => time, 1000);
-        saveSessions();
+        record(saveSessions);
       }
       turnCtx.finish(job, {
         ok: job.ok !== false, error: job.error || null, finalText: finalText || job.text_out || '',
         usage, ctxTokens: job.ctxTokens || 0, vcsId: job.version || null,
         files: (job.files || []).map(f => f && f.path).filter(Boolean), convRoot: jobRoot(job) || null,
       });
-    } catch { job.tc = null; }
+    } catch (e) { job.tc = null; report(job, e); }
   }
 
   function updateSnapshot(job) {
@@ -245,64 +273,96 @@ function createTurnCompletion({
     });
     running[job.agent].delete(job);
     job.status = 'new';
-    enqueue(job);
+    finalizing.delete(job);
+    return enqueue(job);
   }
 
   function finalizeTurn(job, result) {
-    const work = versions?.prepareTurnSnapshots?.(job, 'finish');
+    const work = attempt(() => versions?.prepareTurnSnapshots?.(job, 'finish'), job);
     if (!work) return publishTurn(job, result);
-    finalizing.add(job);
-    return work.then(prepared => publishTurn(job, result, prepared), () => publishTurn(job, result));
+    return Promise.resolve(work).then(prepared => publishTurn(job, result, prepared), e => {
+      report(job, e);
+      return publishTurn(job, result);
+    });
   }
 
-  function publishTurn(job, { ok, error, finalText, usage, wasQueued, publishMessages }, prepared) {
-    publishMessages?.();
+  function publishTurn(job, { ok, error, finalText, usage, wasQueued, publishMessages, waitsClosed }, prepared) {
     job.switchingTier = false;
     job.turnOnlyTier = null;
     job.status = 'done';
-    userPrompts?.cancel(job);
-    const mergedUsage = mergeUsage(job.usageAcc, usage);
-    if (job.worker) job.workerAnswer = finalText || job.text_out || '';
-    if (job.command) {
-      const incomplete = ok && command.checkCompletion(job);
-      if (incomplete) { ok = false; error = incomplete; }
-      command.stopChildren(job);
-    }
     job.ok = ok;
     job.error = error || null;
     job.finishedAt = new Date().toISOString();
-    try { accounts?.finish(job, finalText || job.text_out); }
-    catch { ok = job.ok = false; job.error = error = T('계정 대화 기록을 저장하지 못했습니다. 저장 공간과 연결을 확인하세요.'); }
-    rememberSession(job, ok);
-    for (const a of approvalsOf(job.id)) approvalDecide(a.id, false, false, T('작업이 끝났습니다'));
+    const answer = finalText || job.text_out || '';
 
-    ok = finishVersions(job, ok, error, finalText, mergedUsage, prepared);
-    // Close the version and file journal before deciding the outcome used by records and the page.
-    job.end = turnEnd(job, ok, wasQueued);
-    recordTurnFiles(job);
-    recordTurnSteps(job);
-    recordUsage(job, mergedUsage);
-    ctxFinish(job, mergedUsage);
-    finishContext(job, finalText, mergedUsage);
-    updateSnapshot(job);
+    // Keep the original failure/stop reason and let later writers see each failed save.
+    function record(fn, message) {
+      try { return fn(); }
+      catch (e) {
+        job.ok = false;
+        const detail = isFault(e) ? T('서버 내부 오류: {0}', e.name) : T('저장 실패: {0}', e?.message || String(e));
+        job.error = [job.error, message || detail].filter(Boolean).join(' · ');
+        job.end = turnEnd(job, false, wasQueued);
+        report(job, e);
+      }
+    }
 
-    const doneVersions = completedVersions(job);
-    if (job.preNotes) flushPreNotes(job);
-    turnTimes.published(job);
-    broadcast('job.done', {
-      jobId: job.id, agent: job.agent, ok, end: job.end, error: job.error,
-      sessionId: job.sessionId || null, root: job.root || null, forkedFrom: job.fork ? job.resumeId : null,
-      finalText: finalText || job.text_out || '', usage: mergedUsage || null, finishedAt: job.finishedAt,
-      files: job.files || [], cwd: job.cwd, version: job.version || null, versions: doneVersions,
-      snapshot: job.snapshot ? {
-        id: job.snapshot.id || null, commit: job.snapshot.commit || null, skipped: job.snapshot.skipped || null,
-      } : null,
-    });
-    running[job.agent].delete(job);
-    try { messenger.jobEnded(job, finalText || job.text_out || ''); } catch {}
-    pump();
-    if (!job.worker) { try { maybeAutoReview(job); } catch {} }
-    if (job.onDone) { try { job.onDone(job, finalText || job.text_out || ''); } catch {} }
+    try {
+      if (!waitsClosed) attempt(() => userPrompts?.cancel(job), job);
+      if (publishMessages) record(publishMessages);
+      const mergedUsage = mergeUsage(job.usageAcc, usage);
+      if (job.worker) job.workerAnswer = answer;
+      if (job.command) {
+        const incomplete = job.ok && record(() => command.checkCompletion(job));
+        if (incomplete) { job.ok = false; job.error = incomplete; }
+        attempt(() => command.stopChildren(job), job);
+      }
+      record(() => accounts?.finish(job, finalText || job.text_out),
+        T('계정 대화 기록을 저장하지 못했습니다. 저장 공간과 연결을 확인하세요.'));
+      record(() => rememberSession(job, job.ok));
+      if (!waitsClosed) {
+        waitsClosed = true;
+        closeApprovals(job, T('작업이 끝났습니다'));
+      }
+
+      record(() => finishVersions(job, job.ok, job.error, finalText, mergedUsage, prepared));
+      job.end = turnEnd(job, job.ok, wasQueued);
+      record(() => recordTurnFiles(job));
+      record(() => recordTurnSteps(job));
+      record(() => recordUsage(job, mergedUsage));
+      record(() => ctxFinish(job, mergedUsage));
+      finishContext(job, finalText, mergedUsage, record);
+      record(() => updateSnapshot(job));
+
+      const doneVersions = completedVersions(job);
+      if (job.preNotes) attempt(() => flushPreNotes(job), job);
+      turnTimes.published(job);
+      attempt(() => broadcast('job.done', {
+        jobId: job.id, agent: job.agent, ok: job.ok, end: job.end, error: job.error,
+        sessionId: job.sessionId || null, root: job.root || null, forkedFrom: job.fork ? job.resumeId : null,
+        finalText: answer, usage: mergedUsage || null, finishedAt: job.finishedAt,
+        files: job.files || [], cwd: job.cwd, version: job.version || null, versions: doneVersions,
+        snapshot: job.snapshot ? {
+          id: job.snapshot.id || null, commit: job.snapshot.commit || null, skipped: job.snapshot.skipped || null,
+        } : null,
+      }), job);
+    } catch (e) {
+      job.ok = false;
+      job.end = 'error';
+      job.error ||= T('서버 내부 오류: {0}', e?.message || String(e));
+      report(job, e);
+    } finally {
+      if (!waitsClosed) closeApprovals(job, T('작업이 끝났습니다'));
+      attempt(() => {
+        const active = running[job.agent];
+        if (active.has(job)) active.delete(job);
+      }, job);
+      attempt(() => releaseJob?.(job));
+      attempt(() => messenger.jobEnded(job, answer));
+      attempt(pump);
+    }
+    if (!job.worker) attempt(() => maybeAutoReview(job));
+    if (job.onDone) attempt(() => job.onDone(job, answer));
     // Give the hooks time to write the turn before choosing a name.
     if (!job.worker) setTimer(() => { refresh(); maybeAutoName(job).catch(() => {}); }, 4000);
     setTimer(() => jobs.delete(job.id), 10 * 60 * 1000);
@@ -311,7 +371,8 @@ function createTurnCompletion({
   function finishJob(job, { ok, error, finalText, usage } = {}, publishMessages) {
     // Both a result event and a process exit may arrive for this job.
     if (job.status === 'done' || job.switchingTier || finalizing.has(job)) return;
-    turnTimes.finish(job);
+    finalizing.add(job);
+    attempt(() => turnTimes.finish(job), job);
     if (job.claudeHoldTimer) {
       clearTimeout(job.claudeHoldTimer);
       job.claudeHoldTimer = null;
@@ -324,12 +385,12 @@ function createTurnCompletion({
     if (legIsolated) job.wasIsolated = true;
     job.finalWasIsolated = legIsolated;
 
-    const root = job.sandboxKey && jobRoot(job);
+    const root = job.sandboxKey && attempt(() => jobRoot(job), job);
     if (root && root !== job.sandboxKey) {
       (sessions.sandboxKeys ||= {})[root] = job.sandboxKey;
       const list = (sessions.sandboxProfileKeys ||= {})[root] || [];
       if (!list.includes(job.sandboxKey)) list.push(job.sandboxKey);
-      sandboxRuntime?.registerProfileKey?.(root, job.sandboxKey);
+      attempt(() => sandboxRuntime?.registerProfileKey?.(root, job.sandboxKey), job);
     }
 
     const prevTier = job.effectiveTier;
@@ -342,39 +403,52 @@ function createTurnCompletion({
 
     if (canSwitch) {
       // Astra H1: Keep logical turn running during pendingTierSwitch transition!
+      const switchGen = job.execGen;
       job.switchingTier = true;
       job.pendingTierSwitch = null;
       job.usageAcc = mergeUsage(job.usageAcc, usage);
-      userPrompts?.cancel(job);
-      for (const a of approvalsOf(job.id)) approvalDecide(a.id, false, false, T('격리 수준을 전환합니다'));
+      attempt(() => userPrompts?.cancel(job), job);
+      closeApprovals(job, T('격리 수준을 전환합니다'));
       // Astra Medium: Close interrupted running step rows as 'stop' (not 'done').
       for (const s of job.steps || []) {
         if (s.kind === 'tool' && s.state === 'run') {
           s.state = 'stop';
-          try { if (s.id) turnCtx?.toolState?.(job, String(s.id), 'stop'); } catch {}
-          broadcast('job.step', { jobId: job.id, step: s });
+          if (s.id) attempt(() => turnCtx?.toolState?.(job, String(s.id), 'stop'), job);
+          attempt(() => broadcast('job.step', { jobId: job.id, step: s }), job);
         }
       }
+      const abortSwitch = reason => finalizeTurn(job, {
+        ok: false, error: reason, finalText, usage: null, wasQueued, waitsClosed: true,
+      });
+      const failedSwitch = err => {
+        // enqueue may already have started a leg that finished synchronously.
+        if (job.execGen !== switchGen || job.status === 'done') return;
+        finalizing.add(job);
+        report(job, err);
+        return abortSwitch(err?.message || String(err));
+      };
       const afterSwitchCleanup = () => {
         if (job.stopped || job.timedOut || job.preempted) {
           const abortErr = job.timedOut ? T('시간 초과로 중단')
             : job.preempted ? T('새 요청으로 전환되어 중단')
             : T('사용자가 중단');
-          return finalizeTurn(job, { ok: false, error: abortErr, finalText, usage: null, wasQueued });
+          return abortSwitch(abortErr);
         }
-        return continueTurn(job, target, prevTier);
+        try {
+          const next = continueTurn(job, target, prevTier);
+          if (next?.then) return Promise.resolve(next).catch(failedSwitch);
+        } catch (err) { return failedSwitch(err); }
       };
-      const cleanup = sandboxRuntime?.finishTurn?.(job);
-      if (cleanup?.then) {
-        return cleanup.then(afterSwitchCleanup, err => {
-          finalizeTurn(job, { ok: false, error: err?.message || String(err), finalText, usage: null, wasQueued });
-        });
-      }
+      let cleanup;
+      try { cleanup = sandboxRuntime?.finishTurn?.(job); }
+      catch (err) { return failedSwitch(err); }
+      if (cleanup?.then) return cleanup.then(afterSwitchCleanup, failedSwitch);
       return afterSwitchCleanup();
     }
 
     job.pendingTierSwitch = null;
-    sandboxRuntime?.finishTurn?.(job);
+    const cleanup = attempt(() => sandboxRuntime?.finishTurn?.(job), job);
+    if (cleanup?.then) Promise.resolve(cleanup).catch(e => report(null, e));
     return finalizeTurn(job, { ok, error, finalText, usage, wasQueued, publishMessages });
   }
 

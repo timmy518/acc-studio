@@ -2,7 +2,7 @@
 
 **English** | [한국어](../ko/security.md)
 
-> As of 2026-12-26 · v1.9.19
+> As of 2026-12-29 · v1.10.0
 
 While idle, this PC opens a new window without a password. During work it verifies existing windows. Other devices sign in with a password. This document covers the sign-in cookie and the failure lock, the two password methods and how to change the password, what `--lan`, `--proxy` and `--tunnel-port` mean and what to watch out for, the secret vault that holds operational secrets, and the files you must not commit along with the check to run before pushing. The routes for reaching the window from a phone or from outside (same network, Tailscale, Funnel, NAS reverse proxy) are in [remote-access.md](remote-access.md).
 
@@ -107,7 +107,7 @@ Open **Tools ▾** → **Access**. When this menu is shown, and what it contains
 | What it shows | The current password and **Copy** (window key required during work), the number of signed-in devices, the password file path, the addresses on the same network | Authentication method, number of signed-in devices, whether a recovery code is registered |
 | Signing out every other device | **Make a new password (signs out every device)** | **Sign out all other devices** (the current device stays signed in) |
 | Changing the password | Edit the first line of the password file | **Change password** |
-| Apply live | This PC only | This PC only |
+| Apply live, Apply UI only | This PC only | This PC only |
 | Check for and install GitHub updates | This PC only | This PC only |
 | Other | **Restart server** ([operations.md](operations.md#restart-server)) | **Issue recovery code** |
 
@@ -115,7 +115,7 @@ Open **Tools ▾** → **Access**. When this menu is shown, and what it contains
 - On another device, **⎋ Sign out** near the bottom of **Tools ▾** signs out only that device. The window on this PC does not have this button.
 
 <p align="center">
-  <img src="../images/en/dark/chat-panel-access-hash.png" alt="The Access panel for the hash method on this PC with the number of signed-in devices, Sign out all other devices, Apply live, change password and issue recovery code" width="464">
+  <img src="../images/en/dark/chat-panel-access-hash.png" alt="The Access panel for the hash method on this PC with the number of signed-in devices, Sign out all other devices, Apply live, Apply UI only, change password and issue recovery code" width="464">
 </p>
 
 ## Two password methods
@@ -230,8 +230,8 @@ Cautions:
 - On every request, if there is an `Origin` header, it must equal `http://<Host>` or `https://<Host>`. Otherwise the answer is 403 `forbidden`.
 - POST requests that change state must carry the `X-Agent-Chat: 1` header. The screens send this header. This includes `/api/login`, `/api/logout`, `/api/restart` and `/api/token/rotate`.
 - Responses carry `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
-- **Apply live**, **Restart server** and password rotation require a window on the server PC. See [Cluster and backups](#cluster-and-backups) for the NAS exception for backup administration and vault status.
-- Checking live update status (`GET /api/reload`) and applying changes (`POST /api/reload` with JSON body `{}`) both require window authentication, an origin check and the `X-Agent-Chat: 1` header on this PC. Other devices cannot use either operation, even after signing in.
+- **Apply live**, **Apply UI only**, **Restart server** and password rotation require a window on the server PC. See [Cluster and backups](#cluster-and-backups) for the NAS exception for backup administration and vault status.
+- Status (`GET /api/reload`), live updates (`POST /api/reload`) and UI updates (`POST /api/reload/window`) require a window on the server PC, window authentication, an origin check and `X-Agent-Chat: 1`. Both POSTs use a valid `X-Window-Key` and JSON body `{}`. Signed-in remote devices cannot apply updates. Callers cannot supply paths, URLs, code or a force flag. Install only trusted files because application code runs with server privileges.
 - `/api/releases` requires the same window checks and header. GitHub sees the server’s IP address and request paths when it checks the official repository for release and commit information. Studio sends no conversations, prompts or account details. Notes appear as plain text. After confirmation, Studio verifies the files against the selected commit. This trusts GitHub and the official repository’s publisher. Set `AGENTCHAT_RELEASE_CHECK=0` to turn off external checks.
 - Deploy only trusted changes. The server reads code from its installation folder. Requests cannot specify a file path or URL. Changes to server startup, authentication or storage require a [normal restart](operations.md#restart-server).
 - `hooks/handoff.js` validates local log fields including agent, role, timestamp and session ID. `shared-log.js` filters malformed rows and replaces invalid agent names. `web/chat.html` and `web/versions.html` escape values such as names and attributes from records before inserting them into HTML.
@@ -459,7 +459,7 @@ This check looks only for set patterns. It cannot find things like people's name
 - [backup.md](backup.md) — the backup passphrase and the vault key
 - [cluster.md](cluster.md) — the cluster token
 - [settings-env.md](settings-env.md) — `LIVE_VIEW_*` and `AGENTCHAT_*` environment variables
-- [operations.md](operations.md) — **Apply live**, **Restart server**, troubleshooting
+- [operations.md](operations.md) — **Apply live**, **Apply UI only**, **Restart server**, troubleshooting
 - [environment.md](environment.md) — the author's outside access setup
 
 ## Source code
@@ -469,7 +469,7 @@ This check looks only for set patterns. It cannot find things like people's name
 - `src/server/sandbox-runtime.js`, `src/server/agent-routes.js`, `src/server/security-guardian.js` — isolation and access review
 - `src/server/snapshots.js`, `src/server/snapshot-git.js`, `src/versions/work-versions.js`, `src/studio/vcs/studio-catalog.js`, `src/studio/ops/studio-gate.js` — host Git and syntax checks
 - `src/server/server-listeners.js` — Main address and port, proxy mode and loopback-only tunnel listener
-- `src/server/window-http.js` — origin checks (`sameOrigin`), worker and window authentication order, `/api/reload` and response headers
+- `src/server/window-http.js` — origin checks (`sameOrigin`), worker and window authentication order, `/api/reload`, `/api/reload/window` and response headers
 - `src/server/window-access.js` — file and hash password verification, the sign-in page (`loginPage`), session creation and expiry, sign-in limits, password changes and recovery, and access information for `/api/meta`
 - `src/server/token-files.js` — the password folder and file names and the move from the names up to 1.3.0 (`settle`), the explanation file `README.txt`
 - `src/server/file-scope.js` — Side pane file scope and blocked paths
