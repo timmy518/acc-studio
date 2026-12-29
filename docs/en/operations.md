@@ -185,7 +185,7 @@ Check `rollback` in `GET /api/reload`. The field `window: true` indicates a UI-o
 
 The web server keeps a copy of program files in `.acc-host-*` under the installation folder. Leave it in place while the server runs. The server removes its copy on normal exit. After an abrupt stop, the next startup removes verified, unmodified copies left by stopped processes on this computer. A read-only installation that cannot create a copy can still serve requests and blocks in-place installation.
 
-When the server runs from a boot copy, it still finds jj and Dolt in `tools/bin` and reads the initial project list from `projects.local.json` in the installation folder. The paths set in `AGENTCHAT_TOOLS_DIR` and `AGENTCHAT_PROJECTS_SEED` take precedence.
+When the server runs from a boot copy, it still finds jj and Dolt in `tools/bin` and reads the initial project list from `projects.local.json` in the installation folder. The paths set in `AGENTCHAT_TOOLS_DIR` and `AGENTCHAT_PROJECTS_SEED` take precedence. Docker builds exclude temporary `.acc-host-*` copies in the installation folder.
 
 ## Restart server
 

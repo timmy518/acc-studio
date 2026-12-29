@@ -183,7 +183,7 @@ Invoke-RestMethod -Uri $uri -Headers $headers
 
 웹 서버는 실행 중에 쓸 프로그램 파일만 설치 폴더 아래 `.acc-host-*`에 보관합니다. 서버가 사용하는 동안 삭제하지 마세요. 정상 종료하면 지우고, 강제 종료 뒤에는 같은 PC에서 만든 온전한 사본인지 확인해 다음 기동 때 정리합니다. 사본을 만들 수 없는 읽기 전용 설치에서는 현재 서버를 유지하고 폴더 안의 파일을 바꾸는 설치를 차단합니다.
 
-기동 시 만든 프로그램 사본과 별개로, 서버는 설치 폴더의 `tools/bin`에서 jj와 Dolt를 찾고 `projects.local.json`에서 프로젝트 초기 설정을 읽습니다. `AGENTCHAT_TOOLS_DIR`와 `AGENTCHAT_PROJECTS_SEED`를 설정했다면 지정한 경로가 우선합니다.
+기동 시 만든 프로그램 사본과 별개로, 서버는 설치 폴더의 `tools/bin`에서 jj와 Dolt를 찾고 `projects.local.json`에서 프로젝트 초기 설정을 읽습니다. `AGENTCHAT_TOOLS_DIR`와 `AGENTCHAT_PROJECTS_SEED`를 설정했다면 지정한 경로가 우선합니다. Docker 빌드에서는 설치 폴더의 임시 기동 사본(`.acc-host-*`)을 제외합니다.
 
 ## 서버 다시 시작
 
