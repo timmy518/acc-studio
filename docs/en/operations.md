@@ -117,6 +117,8 @@ Chat stays available during network failures. Checks retry after about ten minut
 
 In **Desktop settings → Updates**, **Apply stable web releases automatically** is on by default. Turn it off and choose **Check now** to review and apply updates manually. **Tools → Check for updates** in the standalone chat points to these settings. The Access panel hides source update buttons while the app manages updates. Starting with Desktop 0.6.2, when a server fault rolls back a live update, the app also restores the last successful boot selection. It keeps any newer version already staged for startup.
 
+Desktop 0.6.0 and 0.6.1 still receive stable web releases. Starting with server 1.10.0, these apps stage subsequent updates for a normal startup because they cannot restore the boot selection after a live rollback. Even on 0.6.2, the first switch from the bundled server to a web release requires a normal start if their startup code or hooks differ. The current window stays in use until the server supports the features the new window requires.
+
 Background chats on the web and Desktop reload automatically once jobs, sends and uploads finish and there are no drafts, attachments or open panels. Use the refresh notice to update the chat you are viewing.
 
 <p align="center">
@@ -182,6 +184,8 @@ A UI-only update checks the compatibility marker, syntax, translations and respo
 Check `rollback` in `GET /api/reload`. The field `window: true` indicates a UI-only recovery. The installer restores its own files only if they have not changed since installation. If `recovery: true` appears, check the installation folder or the Desktop boot selection before restarting. Use your backup to restore files copied by hand. This mechanism cannot recover from process exit or damaged data.
 
 The web server keeps a copy of program files in `.acc-host-*` under the installation folder. Leave it in place while the server runs. The server removes its copy on normal exit. After an abrupt stop, the next startup removes verified, unmodified copies left by stopped processes on this computer. A read-only installation that cannot create a copy can still serve requests and blocks in-place installation.
+
+When the server runs from a boot copy, it still finds jj and Dolt in `tools/bin` and reads the initial project list from `projects.local.json` in the installation folder. The paths set in `AGENTCHAT_TOOLS_DIR` and `AGENTCHAT_PROJECTS_SEED` take precedence.
 
 ## Restart server
 
